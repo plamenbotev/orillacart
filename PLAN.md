@@ -1088,37 +1088,37 @@ the proposed additions.
 
 | Status | # | Priority | Item | Commit |
 |---|---|---|---|---|
-| ✅ | 752 | P2 | Closures made in different passes of a loop shared a block's `let` (and the loop variable): `[1,1]` for `[0,1]`, a regression of 745's by-reference capture. Each pass gets fresh bindings | |
-| ✅ | 753 | P2 | No nesting limit in the parser: ~100 000 nested brackets exhausted memory, a fatal error on save. A depth limit, a syntax error | |
-| ✅ | 754 | P2 | Dates quietly wrong: `time.parse("")` was now, `2026-02-30` became March 2, `time.add("2026-01-31", "1 month")` March 3; `jobs.push` `at` read in UTC. Invalid dates refused, months end on the month's last day, `at` in the shop's timezone | |
-| ✅ | 755 | P3 | Whole numbers past 64 bits became floats silently: an error | |
-| ✅ | 756 | P3 | Filters ignored arguments they don't take (`split(",", 2)`): argument counts checked as the package compiles | |
-| ✅ | 757 | P3 | `[1,2,3][-1]` was null while `"abc"[-1]` was "c": lists index from the end too | |
-| ✅ | 758 | P2 | `shop.orders.mark/unmark/is_marked` and `shop.products.*` took any filter id: another extension's or add-on's filter could be emptied. Only the extension's own filters | |
-| ✅ | 759 | P2 | Object references came from the first field of each kind or a field named `order`/`customer`/`product`: queries on a second reference filtered the first, erasure missed records, a number field named `order` was taken for an order. Every reference field indexed and erased by its own field; only declared reference fields are references; each checked to exist | |
-| ✅ | 760 | P2 | `after` paged by id whatever the sort: records skipped or repeated. A cursor of the sort value and the id | |
-| ✅ | 761 | P2 | Public GET routes could spend the hourly HTTP/email allowance with no per-visitor count. A public GET run that uses an allowance or writes is counted as a public write is | |
-| ✅ | 762 | P2 | `jobs.push`: no quota, no dedupe, 16 MB payloads, a job pushing itself doubled the queue. Hourly quota, per-run cap, payload cap, dedupe `key` | |
-| ✅ | 763 | P2 | `created_at`/`updated_at` could be ordered by but not filtered, against the docs: filterable | |
-| ✅ | 764 | P2 | `fee.of`, shipping rates, price adjustments and money object fields lost the amount's currency: a USD amount in a EUR shop is refused; money fields come back as money | |
-| ✅ | 765 | P3 | HTTP bodies, object queries and shop searches were not counted in the bytes budget; list/map object fields had no size cap. Counted; capped | |
-| ✅ | 766 | P3 | Marks counted as plain calls, object writes and product searches as one query: counted by the queries they make | |
-| ✅ | 767 | P3 | `http.*` header names and values were not checked for line breaks: refused | |
-| ✅ | 768 | P3 | An http answer of `{}` gave `json: null`; a body cut at 1 MB said nothing; an unparseable URL's error quoted the whole URL (keys in its query into the log). Map; `truncated: true`; the URL left out | |
-| ✅ | 769 | P3 | Object indexes: an index added in a later version missed the older records; long indexed text matched by prefix; `where: { f: null }` never matched. Re-indexed on update; exact compare; null matches the unset | |
-| ✅ | 770 | P3 | `respond.redirect` took 304–306; `order.fees` amounts were text; money in a job payload arrived as text; `shop.products.find`'s summary missed `published`, `attributes` | |
-| ✅ | 771 | P2 | Addition: multi-line strings (`"""…"""`) and interpolation (`"Hi #{name}"`) | |
-| ✅ | 772 | P2 | Addition: regular expressions: `matches` test, `regex.find`, `regex.find_all`, `regex.replace`, `regex.split`, with a backtracking limit | |
-| ✅ | 773 | P2 | Addition: `filter`, `reduce`, `sum`, `unique`, `group_by`, `sort_by`, `column`, `find` filters; `has` test for a map's key | |
-| ✅ | 774 | P3 | Addition: number literals `1e20`, `1_000` | |
-| ✅ | 775 | P2 | Addition: `cache.get/set/forget/remember` with a time to live, per extension | |
-| ✅ | 776 | P2 | Addition: `settings.set` for values a script keeps (renewed tokens) | |
-| ✅ | 777 | P2 | Addition: `log.info/warn/error` into the run log | |
-| ✅ | 778 | P2 | Addition: `objects.<type>.delete_where`, `update_where`, `upsert` on a unique field, atomic `increment` | |
-| ✅ | 779 | P2 | Addition: object queries give `next` and `has_more`; `in` / `not in` in `where` | |
-| ✅ | 780 | P2 | Addition: `jobs.push` gives an id and takes a dedupe `key`; `jobs.cancel` | |
-| ✅ | 781 | P2 | Addition: `shop.orders.search` | |
-| ✅ | 782 | P3 | Addition: `webhook.verify` for Stripe- and Svix-style signed headers | |
+| ✅ | 752 | P2 | Closures made in different passes of a loop shared a block's `let` (and the loop variable): `[1,1]` for `[0,1]`, a regression of 745's by-reference capture. Each pass gets fresh bindings | 6f2afc30 |
+| ✅ | 753 | P2 | No nesting limit in the parser: ~100 000 nested brackets exhausted memory, a fatal error on save. A depth limit, a syntax error | 6f2afc30 |
+| ✅ | 754 | P2 | Dates quietly wrong: `time.parse("")` was now, `2026-02-30` became March 2, `time.add("2026-01-31", "1 month")` March 3; `jobs.push` `at` read in UTC. Invalid dates refused, months end on the month's last day, `at` in the shop's timezone | 6f2afc30 |
+| ✅ | 755 | P3 | Whole numbers past 64 bits became floats silently: an error | 6f2afc30 |
+| ✅ | 756 | P3 | Filters ignored arguments they don't take (`split(",", 2)`): argument counts checked as the package compiles | 6f2afc30 |
+| ✅ | 757 | P3 | `[1,2,3][-1]` was null while `"abc"[-1]` was "c": lists index from the end too | 6f2afc30 |
+| ✅ | 758 | P2 | `shop.orders.mark/unmark/is_marked` and `shop.products.*` took any filter id: another extension's or add-on's filter could be emptied. Only the extension's own filters | 6f2afc30 |
+| ✅ | 759 | P2 | Object references came from the first field of each kind or a field named `order`/`customer`/`product`: queries on a second reference filtered the first, erasure missed records, a number field named `order` was taken for an order. Every reference field indexed and erased by its own field; only declared reference fields are references; each checked to exist | 6f2afc30 |
+| ✅ | 760 | P2 | `after` paged by id whatever the sort: records skipped or repeated. A cursor of the sort value and the id | 6f2afc30 |
+| ✅ | 761 | P2 | Public GET routes could spend the hourly HTTP/email allowance with no per-visitor count. A public GET run that uses an allowance or writes is counted as a public write is | 6f2afc30 |
+| ✅ | 762 | P2 | `jobs.push`: no quota, no dedupe, 16 MB payloads, a job pushing itself doubled the queue. Hourly quota, per-run cap, payload cap, dedupe `key` | 6f2afc30 |
+| ✅ | 763 | P2 | `created_at`/`updated_at` could be ordered by but not filtered, against the docs: filterable | 6f2afc30 |
+| ✅ | 764 | P2 | `fee.of`, shipping rates, price adjustments and money object fields lost the amount's currency: a USD amount in a EUR shop is refused; money fields come back as money | 6f2afc30 |
+| ✅ | 765 | P3 | HTTP bodies, object queries and shop searches were not counted in the bytes budget; list/map object fields had no size cap. Counted; capped | 6f2afc30 |
+| ✅ | 766 | P3 | Marks counted as plain calls, object writes and product searches as one query: counted by the queries they make | 6f2afc30 |
+| ✅ | 767 | P3 | `http.*` header names and values were not checked for line breaks: refused | 6f2afc30 |
+| ✅ | 768 | P3 | An http answer of `{}` gave `json: null`; a body cut at 1 MB said nothing; an unparseable URL's error quoted the whole URL (keys in its query into the log). Map; `truncated: true`; the URL left out | 6f2afc30 |
+| ✅ | 769 | P3 | Object indexes: an index added in a later version missed the older records; long indexed text matched by prefix; `where: { f: null }` never matched. Re-indexed on update; exact compare; null matches the unset | 6f2afc30 |
+| ✅ | 770 | P3 | `respond.redirect` took 304–306; `order.fees` amounts were text; money in a job payload arrived as text; `shop.products.find`'s summary missed `published`, `attributes` | 6f2afc30 |
+| ✅ | 771 | P2 | Addition: multi-line strings (`"""…"""`) and interpolation (`"Hi #{name}"`) | 6f2afc30 |
+| ✅ | 772 | P2 | Addition: regular expressions: `matches` test, `regex.find`, `regex.find_all`, `regex.replace`, `regex.split`, with a backtracking limit | 6f2afc30 |
+| ✅ | 773 | P2 | Addition: `filter`, `reduce`, `sum`, `unique`, `group_by`, `sort_by`, `column`, `find` filters; `has` test for a map's key | 6f2afc30 |
+| ✅ | 774 | P3 | Addition: number literals `1e20`, `1_000` | 6f2afc30 |
+| ✅ | 775 | P2 | Addition: `cache.get/set/forget/remember` with a time to live, per extension | 6f2afc30 |
+| ✅ | 776 | P2 | Addition: `settings.set` for values a script keeps (renewed tokens) | 6f2afc30 |
+| ✅ | 777 | P2 | Addition: `log.info/warn/error` into the run log | 6f2afc30 |
+| ✅ | 778 | P2 | Addition: `objects.<type>.delete_where`, `update_where`, `upsert` on a unique field, atomic `increment` | 6f2afc30 |
+| ✅ | 779 | P2 | Addition: object queries give `next` and `has_more`; `in` / `not in` in `where` | 6f2afc30 |
+| ✅ | 780 | P2 | Addition: `jobs.push` gives an id and takes a dedupe `key`; `jobs.cancel` | 6f2afc30 |
+| ✅ | 781 | P2 | Addition: `shop.orders.search` | 6f2afc30 |
+| ✅ | 782 | P3 | Addition: `webhook.verify` for Stripe- and Svix-style signed headers | 6f2afc30 |
 
 ## Deliberately not carried over
 
