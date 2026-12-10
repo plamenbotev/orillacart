@@ -46,12 +46,17 @@ final class Parser
 {
     public const array KEYWORDS = ['let', 'fn', 'if', 'elif', 'else', 'for', 'in', 'while', 'return', 'break', 'continue', 'try', 'catch', 'fail', 'assert', 'true', 'false', 'null', 'and', 'or', 'not', 'is'];
 
-    /** Binary operators by precedence, Twig's: higher binds tighter. */
+    /**
+     * Binary operators by precedence, Twig's: higher binds tighter. `~` is below `+` and `-`, as Twig 4 has it (3.15
+     * deprecated the old order): "Total: " ~ a + b adds first.
+     */
     private const array BINARY = [
         'or' => 10, 'and' => 15,
         '==' => 20, '!=' => 20, '<' => 20, '>' => 20, '<=' => 20, '>=' => 20, 'in' => 20, 'not in' => 20, 'starts with' => 20, 'ends with' => 20,
-        '..' => 25, '+' => 30, '-' => 30, '~' => 40, '*' => 60, '/' => 60, '//' => 60, '%' => 60, '??' => 300,
+        '..' => 25, '~' => 27, '+' => 30, '-' => 30, '*' => 60, '/' => 60, '//' => 60, '%' => 60, '**' => 200, '??' => 300,
     ];
+    /** The operators that group from the right: a ?? b ?? c, 2 ** 3 ** 2. */
+    private const array RIGHT = ['??', '**'];
     private const int NOT_PRECEDENCE = 50;
 
     /** @var list<Token> */
@@ -208,25 +213,22 @@ final class Parser
             switch ($token->value) {
                 case 'let':
                     $this->next();
-                    $name = $this->expect(TokenKind::Word);
-                    if (\in_array($name->value, self::KEYWORDS, true)) {
-                        throw new SyntaxError(\sprintf('"%s" cannot be a variable name', $name->value), $name->line, $name->column);
-                    }
+                    $name = $this->variable();
                     $this->expect(TokenKind::Punctuation, '=');
                     $this->skipNewlines();
 
-                    return new LetStmt($name->value, $this->expression(), $token->line, $token->column);
+                    return new LetStmt($name, $this->expression(), $token->line, $token->column);
                 case 'if':
                     return $this->ifStatement();
                 case 'for':
                     $this->next();
-                    $first = $this->expect(TokenKind::Word)->value;
+                    $first = $this->variable();
                     $key = null;
                     $value = $first;
                     if ($this->peek()->is(TokenKind::Punctuation, ',')) {
                         $this->next();
                         $key = $first;
-                        $value = $this->expect(TokenKind::Word)->value;
+                        $value = $this->variable();
                     }
                     $this->expect(TokenKind::Word, 'in');
                     $iterable = $this->expression();
@@ -256,7 +258,7 @@ final class Parser
                     $body = $this->block();
                     $this->skipNewlines();
                     $this->expect(TokenKind::Word, 'catch');
-                    $variable = $this->peek()->is(TokenKind::Word) ? $this->next()->value : null;
+                    $variable = $this->peek()->is(TokenKind::Word) ? $this->variable() : null;
 
                     return new TryStmt($body, $variable, $this->block(), $token->line, $token->column);
                 case 'fail':
@@ -338,8 +340,7 @@ final class Parser
             $token = $this->peek();
             $this->consumeOperator($op);
             $this->skipNewlines();
-            // `??` is right-associative; the rest left.
-            $right = $this->expression($declarative, $op === '??' ? self::BINARY[$op] - 1 : self::BINARY[$op]);
+            $right = $this->expression($declarative, \in_array($op, self::RIGHT, true) ? self::BINARY[$op] - 1 : self::BINARY[$op]);
             $left = new Binary($op, $left, $right, $token->line, $token->column);
         }
         if ($precedence === 0 && $this->peek()->is(TokenKind::Punctuation, '?')) {
@@ -409,8 +410,15 @@ final class Parser
         }
         if ($token->is(TokenKind::Punctuation, '-') || $token->is(TokenKind::Punctuation, '+')) {
             $this->next();
-            // Binds tighter than any binary operator: -a + b is (-a) + b.
-            return new Unary($token->value, $this->postfix($this->primary($declarative), $declarative), $token->line, $token->column);
+            // Binds tighter than any binary operator but `**`: -a + b is (-a) + b, -2 ** 2 is -(2 ** 2), as in arithmetic.
+            $operand = $this->postfix($this->primary($declarative), $declarative);
+            if (!$declarative && $this->peek()->is(TokenKind::Punctuation, '**')) {
+                $power = $this->next();
+                $this->skipNewlines();
+                $operand = new Binary('**', $operand, $this->expression(false, self::BINARY['**'] - 1), $power->line, $power->column);
+            }
+
+            return new Unary($token->value, $operand, $token->line, $token->column);
         }
 
         return $this->postfix($this->primary($declarative), $declarative);
@@ -491,7 +499,7 @@ final class Parser
         $token = $this->next();
         switch ($token->kind) {
             case TokenKind::Number:
-                return new Literal(str_contains($token->value, '.') ? (float) $token->value : (int) $token->value, $token->line, $token->column);
+                return new Literal(self::number($token), $token->line, $token->column);
             case TokenKind::Text:
                 return new Str($token->value, $token->line, $token->column);
             case TokenKind::Word:
@@ -533,6 +541,36 @@ final class Parser
         }
 
         throw new SyntaxError(\sprintf('Expected a value, not %s', $token->describe()), $token->line, $token->column);
+    }
+
+    /** A number as written, refused when PHP cannot hold it: a whole number past PHP_INT_MAX, a decimal past a float. */
+    private static function number(Token $token): int|float
+    {
+        if (str_contains($token->value, '.')) {
+            $number = (float) $token->value;
+            if (!is_finite($number)) {
+                throw new SyntaxError('The number is too large', $token->line, $token->column);
+            }
+
+            return $number;
+        }
+        $number = filter_var(ltrim($token->value, '0') === '' ? '0' : ltrim($token->value, '0'), FILTER_VALIDATE_INT);
+        if ($number === false) {
+            throw new SyntaxError(\sprintf('The whole number is larger than %d: write it as a decimal, or as a string', PHP_INT_MAX), $token->line, $token->column);
+        }
+
+        return $number;
+    }
+
+    /** A name a statement declares: a variable of `let`, `for` or `catch`. */
+    private function variable(): string
+    {
+        $name = $this->expect(TokenKind::Word);
+        if (\in_array($name->value, self::KEYWORDS, true)) {
+            throw new SyntaxError(\sprintf('"%s" cannot be a variable name', $name->value), $name->line, $name->column);
+        }
+
+        return $name->value;
     }
 
     private function word(Token $token, bool $declarative): Expr

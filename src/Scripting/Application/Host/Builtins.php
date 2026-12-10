@@ -23,15 +23,14 @@ final readonly class Builtins implements HostNamespace
         // Each only works a value out: none changes the shop or reaches outside it.
         return HostFunction::reading([
             new HostFunction('money', static function (Context $c, mixed $amount, mixed $currency = null): Money {
-                if ($currency !== null && preg_match('/^[A-Z]{3}$/', Ops::text($currency)) !== 1) {
-                    throw new ScriptError(\sprintf('"%s" is not a currency code such as EUR', Ops::text($currency)));
-                }
                 try {
-                    return $amount instanceof Money ? $amount : Money::of(Ops::text($amount));
+                    $money = $amount instanceof Money ? $amount : Money::of(self::decimal($amount));
                 } catch (RuleViolation $e) {
                     throw new ScriptError($e->getMessage());
                 }
-            }, 1, 2, 'money(amount, currency?): a money value from a number or a decimal string, exact to four decimals; amounts are in the shop\'s currency unless the host says otherwise'),
+
+                return $currency === null ? $money : Ops::inCurrency($money, Ops::text($currency));
+            }, 1, 2, 'money(amount, currency?): a money value from a number or a decimal string, exact to four decimals (a number with more is rounded half away from zero), in the currency given ("USD"); amounts the host gives with a currency are in it. Amounts in two currencies are never added, subtracted, compared or divided: amount.currency says which it is'),
             new HostFunction('unavailable', self::errorValue(ScriptFailure::UNAVAILABLE), 1, 2, 'unavailable(message, data?): the error value of a provider that cannot be reached; the shop tries again later'),
             new HostFunction('refused', self::errorValue(ScriptFailure::REFUSED), 1, 2, 'refused(message, data?): the error value of an answer to show whoever asked'),
             new HostFunction('error', self::errorValue(ScriptFailure::ERROR), 1, 2, 'error(message, data?): the error value of a problem to log'),
@@ -52,19 +51,27 @@ final readonly class Builtins implements HostNamespace
 
                 return str_contains($text, '.') ? (float) $text : (int) $text;
             }, 1, 1, 'num(value): the value as a number'),
-            new HostFunction('json.parse', static function (Context $c, mixed $text): mixed {
-                try {
-                    return json_decode(Ops::text($text), true, 64, JSON_THROW_ON_ERROR);
-                } catch (\JsonException $e) {
-                    throw new ScriptError('Not JSON: ' . $e->getMessage());
-                }
-            }, 1, 1, 'json.parse(text): the value the JSON text holds'),
+            new HostFunction('json.parse', static fn(Context $c, mixed $text): mixed => Ops::fromJson(Ops::text($text)), 1, 1, 'json.parse(text): the value the JSON text holds; {} is an empty map, whole numbers too large for a number are strings'),
             new HostFunction('settings.get', static function (Context $c, mixed $key): string|bool|null {
                 return $c->grant->settings[Ops::text($key)] ?? null;
             }, 1, 1, 'settings.get(key): the value of one of the extension\'s settings, as the manager saved it; null when none'),
-            new HostFunction('json.text', static fn(Context $c, mixed $value): string => $c->text((string) json_encode(Ops::plain($value, $c->room()), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)), 1, 1, 'json.text(value): the value as JSON'),
-            new HostFunction('debug', static fn(Context $c, mixed $value): mixed => $c->noted($value), 1, 1, 'debug(value): marks the value in a debugger\'s recording (design 71) and answers it; does nothing in a run not recorded, so it may stay in'),
+            new HostFunction('json.text', static fn(Context $c, mixed $value): string => $c->text(Ops::json($value, $c->room())), 1, 1, 'json.text(value): the value as JSON; {} an object', takesValues: true),
+            new HostFunction('debug', static fn(Context $c, mixed $value): mixed => $c->noted($value), 1, 1, 'debug(value): marks the value in a debugger\'s recording (design 71) and answers it; does nothing in a run not recorded, so it may stay in', takesValues: true),
         ]);
+    }
+
+    /** A number as money takes it: a float to the ten-thousandth, rounded half away from zero (0.1 + 0.2 is 0.3). */
+    private static function decimal(mixed $amount): string
+    {
+        if (\is_float($amount)) {
+            if (!is_finite($amount)) {
+                throw new ScriptError('The amount is not a number');
+            }
+
+            return number_format(round($amount, Money::DECIMALS), Money::DECIMALS, '.', '');
+        }
+
+        return Ops::text($amount);
     }
 
     private static function errorValue(string $kind): \Closure

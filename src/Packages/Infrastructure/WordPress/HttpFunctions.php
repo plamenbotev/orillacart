@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
@@ -36,7 +37,7 @@ final readonly class HttpFunctions implements HostNamespace
                 fn(Context $c, mixed $url, mixed $options = []): array => $this->request($c, strtoupper($method), $url, $options),
                 1,
                 2,
-                \sprintf('http.%s(url, { json?, body?, form?, headers?, timeout? }): a %s to a declared host; answers { status, headers, body, json }', $method, strtoupper($method)),
+                \sprintf('http.%s(url, { query?, json?, body?, form?, headers?, timeout? }): a %s to a declared host; query a map added to the address, encoded; answers { status, headers, body, json }', $method, strtoupper($method)),
                 'http',
                 HostFunction::HTTP,
                 writes: true,
@@ -61,16 +62,17 @@ final readonly class HttpFunctions implements HostNamespace
             throw new ScriptError('Calls out of the shop go over https.');
         }
         $options = \is_array($options) ? $options : [];
+        $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
         $headers = [];
         foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
             $headers[(string) $name] = Ops::text($value);
         }
         $body = null;
         if (\array_key_exists('json', $options)) {
-            $body = (string) json_encode(Ops::plain($options['json']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $body = Ops::json($options['json']);
             $headers['Content-Type'] ??= 'application/json';
         } elseif (\is_array($options['form'] ?? null)) {
-            $body = http_build_query(array_map(Ops::text(...), $options['form']));
+            $body = EncodingFunctions::query($options['form']);
             $headers['Content-Type'] ??= 'application/x-www-form-urlencoded';
         } elseif (isset($options['body'])) {
             $body = Ops::text($options['body']);
@@ -95,7 +97,12 @@ final readonly class HttpFunctions implements HostNamespace
             throw new ScriptFailure(ScriptFailure::UNAVAILABLE, \sprintf('%s did not answer: %s', $host, $response->get_error_message()));
         }
         $text = wp_remote_retrieve_body($response);
-        $json = json_decode($text, true);
+        // `{}` in the answer stays a map, as the script would send it back.
+        try {
+            $json = $text === '' ? null : Ops::fromJson($text);
+        } catch (ScriptError) {
+            $json = null;
+        }
         $answered = [];
         foreach (wp_remote_retrieve_headers($response) as $name => $value) {
             $answered[strtolower((string) $name)] = \is_array($value) ? implode(', ', array_map(static fn(mixed $part): string => \is_scalar($part) ? (string) $part : '', $value)) : (\is_scalar($value) ? (string) $value : '');

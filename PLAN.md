@@ -1060,6 +1060,27 @@ would have caught them sooner. Ordered by what each buys; 732–735 come first.
 | ⬜ | 737 | P2 | Races tested as races: `CartClaimTest` changes rows between two steps of one request; nothing runs two requests at once. A test helper with two real connections to one database, used for claiming a cart, placing an order from one cart twice, taking stock, and taking a reminder | |
 | ⬜ | 738 | P2 | Measure before building for size: a load test with a large catalog and a long order history (listing, search, checkout, the admin's lists), whose results choose among what design 55 left (offers cache, rollups, read replicas) | |
 
+## OrillaScript audit (2026-12-10)
+
+An audit of the extension language (lexer, parser, compiler, runtime, built-ins) with each finding run against the
+compiler. The user said fix all; a side note asked that money carry its currency rather than lose the option.
+
+| Status | # | Priority | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 739 | P1 | Declarations were never checked: `paymnet_gateway`, `on order_plced`, `every "hourli"`, an unknown option, a gateway without `start`, a handler with more parameters than the shop gives all compiled, enabled and never ran. Done: `ExtensionDeclarations` (the compiler's default `DeclarationRules`) checks kinds, names and words, options, functions and their arguments, required functions and handlers, events, schedules, slots, nesting, `needs` areas and levels, declarations twice, and the jobs and objects the code names; it says what was meant where it can tell | |
+| ✅ | 740 | P1 | Money with a number silently became a float (`money("9.99") + 1` was 10.99 as a float) and `money == 0` was always false. Done: money with a number is money, exact to four decimals; money compares with numbers | |
+| ✅ | 741 | P1 | Money division went through `1/divisor` at 8 decimals (`money("1000000") / 3` was 333333.33), money/money gave money, a tiny factor threw "not an exchange rate", an overflow was a host error. Done: exact scaling rounded half away from zero; money/money a number; money*money an error; every overflow a script error it can catch | |
+| ✅ | 742 | P1 | `money(x, "USD")` checked the currency and dropped it; amounts in two currencies could be mixed. Done: script money knows its currency (given to `money()`, or the `currency` of the map the host gave it in, kept beside the shop's Money); amounts in two currencies are never added, compared or divided; `amount.currency`; `payment.completed`/`refunded` take it and refuse a different one | |
+| ✅ | 743 | P1 | Errors a script could not catch, logged as "broke the host": an arity error (`ArgumentCountError`), JSON of invalid UTF-8, a shop rule violation from a host call. Done: host rule violations, JSON and value errors are script errors; JSON writes invalid UTF-8 as U+FFFD; arity is checked | |
+| ✅ | 744 | P2 | Calling an own function with too few arguments broke at run time; too many were dropped silently. Done: top-level calls checked as the package compiles, closures when called; a handler may take fewer of the shop's arguments than it is given | |
+| ✅ | 745 | P2 | A closure captured by value: `total = total + n` inside one changed nothing; a closure could not call itself. Done: captured by reference (the code gate allows `&` only in a closure's `use` list); `let f = fn…` may call `f` | |
+| ✅ | 746 | P2 | `let` was function-wide: `if false { let x = 1 }` then `return x` compiled and gave null. Done: a variable lives in its block; declaring a declared name is a finding | |
+| ✅ | 747 | P2 | `{}` was an empty list (`[]` in JSON, `is map` false), and `merge` renumbered number keys (maps by id lost them). Done: `{}` (and JSON's `{}`) is an empty map written `{}`; the host gets `[]` as an argument; `merge` keeps a map's keys | |
+| ✅ | 748 | P2 | `default` and `is empty` took 0 and money(0) as empty, unlike Twig: `qty|default(1)` replaced 0. Done: Twig's empty | |
+| ✅ | 749 | P2 | `~` bound tighter than `+` (`"Total: " ~ 1 + 2` failed), against the guide and Twig 4; no power operator. Done: `~` below `+ -`; `**`, right-associative, `-2 ** 2` is -4 | |
+| ✅ | 750 | P1 | Integrations lacked their tools: no URL encoding or `query:` on `http.*`, no base64 (HTTP Basic), no plain digest, no random value or UUID, flat forms only. Done: `url.encode/decode/query`, `base64.encode/decode`, `crypto.hash`, `crypto.random`, `crypto.uuid`, `http.*({ query })`, nested `form:` | |
+| ✅ | 751 | P3 | Smaller ones: `==` on lists or maps holding money or 1.0 was false; an integer literal past PHP_INT_MAX saturated and a long decimal became INF (blamed on the compiler by the gate); `"\ud800"` became ""; keywords as loop or catch variables; a map key or the extension block twice; `|amount` through a float; `trim(chars)` by bytes; no `round(…, "ceil"/"floor")`. Done, each | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

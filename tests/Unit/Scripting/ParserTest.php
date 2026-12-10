@@ -114,7 +114,7 @@ final class ParserTest extends TestCase
     {
         $expr = self::expression('1 + 2 * 3 ~ "x" == 7 and not b or c ?? d');
 
-        // (((1 + ((2 * 3) ~ "x")) == 7) and (not b)) or (c ?? d): as in Twig, ~ binds tighter than +.
+        // ((((1 + (2 * 3)) ~ "x") == 7) and (not b)) or (c ?? d): ~ below + and -, as Twig 4 has it.
         self::assertInstanceOf(Binary::class, $expr);
         self::assertSame('or', $expr->op);
         self::assertInstanceOf(Binary::class, $expr->left);
@@ -122,11 +122,11 @@ final class ParserTest extends TestCase
         self::assertInstanceOf(Binary::class, $expr->left->left);
         self::assertSame('==', $expr->left->left->op);
         self::assertInstanceOf(Binary::class, $expr->left->left->left);
-        self::assertSame('+', $expr->left->left->left->op);
-        self::assertInstanceOf(Binary::class, $expr->left->left->left->right);
-        self::assertSame('~', $expr->left->left->left->right->op);
-        self::assertInstanceOf(Binary::class, $expr->left->left->left->right->left);
-        self::assertSame('*', $expr->left->left->left->right->left->op);
+        self::assertSame('~', $expr->left->left->left->op);
+        self::assertInstanceOf(Binary::class, $expr->left->left->left->left);
+        self::assertSame('+', $expr->left->left->left->left->op);
+        self::assertInstanceOf(Binary::class, $expr->left->left->left->left->right);
+        self::assertSame('*', $expr->left->left->left->left->right->op);
         self::assertInstanceOf(Unary::class, $expr->left->right);
         self::assertInstanceOf(Binary::class, $expr->right);
         self::assertSame('??', $expr->right->op);

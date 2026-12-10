@@ -31,6 +31,9 @@ final readonly class HostFunction
      *                                                    that makes what the test needs (a customer, a product, an
      *                                                    order), undone with the test. Called in a test's body it
      *                                                    needs no permission; anywhere else it does.
+     * @param bool                              $takesValues whether it takes the script's values as they are, `{}`
+     *                                                    included (json.text writes it {}); others get `{}` as an
+     *                                                    empty array where it is an argument itself
      */
     public function __construct(
         public string $name,
@@ -43,6 +46,7 @@ final readonly class HostFunction
         public ?\Closure $inTests = null,
         public ?bool $writes = null,
         public ?\Closure $madeInTests = null,
+        public bool $takesValues = false,
     ) {}
 
     /**
@@ -54,6 +58,6 @@ final readonly class HostFunction
      */
     public static function reading(array $functions): array
     {
-        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests), $functions);
+        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests, $f->takesValues), $functions);
     }
 }

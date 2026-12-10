@@ -87,8 +87,10 @@ fn statements(items, limit) {
 }
 ```
 
-- `let x = …` declares. Declaring the same name twice in one scope is an error; assigning an undeclared name is
-  a finding at check time. A loop variable is declared by its loop.
+- `let x = …` declares. A variable lives in the block that declares it: a branch of `if`, a loop's body, `try`
+  or `catch`; after the block it is unknown, so declare it before the block (`let label = null`) when a branch
+  sets it. Declaring a name that is already declared is a finding, and so is assigning an undeclared one. A loop
+  variable is declared by its loop, a caught error by its `catch`.
 - `x.y = …`, `x["k"] = …` and `x[0] = …` assign into a map or list a variable holds. Values are copied on
   assignment; a function that changes its parameter changes nothing outside.
 - `return` with no value returns null. A function that runs off its end returns null.
@@ -96,13 +98,20 @@ fn statements(items, limit) {
   (see §7).
 - `assert test` and `assert test, "message"` fail with kind `assertion` when the test is false, naming the line.
   They are for an extension's own tests (§16) and for guarding what must hold.
-- `fn(x) { … }` as an expression is a closure. It sees the variables around it at the time it is made.
+- `fn(x) { … }` as an expression is a closure. It sees the variables around it as they are when it runs, and
+  changes them, so a closure can add up; `let f = fn(…) { … }` may call `f` itself.
+- A function is called with as many arguments as it takes: a top-level function's calls are checked as the
+  package compiles, a closure's when it is called. The shop gives a handler what it has; one may take fewer
+  (`fn quote(shipment)` without the settings).
 
 ```
 fn closures(base) {
   let add = fn(x) { return x + base }
   let twice = fn(f, x) { return f(f(x)) }
-  return [add(1), twice(add, 1), [1, 2]|map(add)]
+  let total = 0
+  [1, 2, 3]|map(fn(n) { total = total + n })
+  let countdown = fn(n) { return n <= 0 ? [] : [n]|merge(countdown(n - 1)) }
+  return [add(1), twice(add, 1), [1, 2]|map(add), total, countdown(3)]
 }
 ```
 
@@ -115,6 +124,7 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | `a.b`, `a["b"]`, `a[0]`                                     | a member of a map, an item of a list, a character of a string; null when absent |
 | `a ~ b`                                                     | text concatenation; numbers and money become text first                         |
 | `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `-a` | arithmetic; `//` is whole division                                              |
+| `a ** b`                                                    | `a` to the power of `b`; `-2 ** 2` is -4                                        |
 | `a == b`, `a != b`, `a < b`, `<=`, `>`, `>=`                | comparison                                                                      |
 | `a and b`, `a or b`, `not a`                                | logic, short-circuit                                                            |
 | `a in b`, `a not in b`                                      | membership in a list or map (by value), or a substring of a string              |
@@ -126,8 +136,9 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | `a is test`, `a is not test`                                | a test (§5)                                                                     |
 | `f(args)`, `ns.function(args)`                              | a call: a closure or top-level function, or a host function                     |
 
-Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`, `..`, `+ -`, `~`, `* / // %`,
-then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig.
+Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`, `..`, `~`, `+ -`, `* / // %`,
+`**`, then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig 4. `not` binds
+tighter than a comparison, as in Twig: `not a == b` is `(not a) == b`; write `a != b` or `not (a == b)`.
 
 ### Values
 
@@ -135,22 +146,31 @@ then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as 
 | ------- | ---------------------------- | ------------------------------------------------------------------------- |
 | null    | `null`                       | also what a missing key or a function without `return` gives              |
 | boolean | `true`, `false`              |                                                                           |
-| number  | `3`, `2.5`                   | a string that looks like a number counts in arithmetic                    |
-| money   | `money("19.90")`, `money(5)` | exact to four decimals; shop currency unless the host says otherwise      |
+| number  | `3`, `2.5`                   | a string that looks like a number counts in arithmetic; a whole number past 9 223 372 036 854 775 807 is a finding |
+| money   | `money("19.90")`, `money(5, "USD")` | exact to four decimals; `.currency` is the one given, or the one the host gave it in (a session's, an order's) |
 | string  | `"text"`, `'raw'`            | double quotes know `\n \t \r \" \\ \uXXXX`; single quotes know no escapes |
 | list    | `[1, 2, 3]`                  | a trailing comma is allowed; over several lines, line ends separate items |
-| map     | `{ a: 1, "b c": 2 }`         | keys are bare words or strings; order is kept                             |
+| map     | `{ a: 1, "b c": 2 }`         | keys are bare words or strings; order is kept; `{}` is an empty map, `{}` in JSON |
 | closure | `fn(x) { return x }`         |                                                                           |
 
-Money arithmetic is exact: money plus money, money times a number, money divided by a number; money plus a
-number is an error, and money compares only with money. `str(amount)` writes it with four decimals,
-`amount|round(2)` rounds, `amount|number(2)` formats it for a person. A string from a settings form or an API
-becomes money with `money(text)`.
+Money arithmetic is exact to four decimals: money plus or minus money or a number (`price + 1` adds one of the
+currency), money times or divided by a number, each rounded half away from zero; money divided by money is a
+number (`part / whole`), money times money an error, and an amount past 99 999 999 999.9999 an error the script
+may catch. Money compares with money and with numbers: `total == 0`, `total > 100`. Amounts in two currencies are never
+added, subtracted, compared or divided (an error), and `==` between them is false; an amount of no known currency
+goes with any. `payment.completed` and `payment.refunded` take an amount's currency when none is written. `str(amount)` writes it with
+four decimals, `amount|round(2)` rounds, `amount|number(2)` formats it for a person. A string from a settings form
+or an API becomes money with `money(text)`; a number with more than four decimals (`0.1 + 0.2`) is rounded.
+
+Lists and maps are PHP's arrays underneath: a map whose keys are 0, 1, 2… in order is a list (and JSON writes it
+as one), and a key written as a whole number (`"7"`) is the number 7. `merge` keeps such keys; `{}` stays a map.
 
 **Truthiness.** null, false, zero, an empty string, an empty list or map and zero money are false; everything
-else is true. `if x`, `x ?: y` and `x|default(y)` all use it. `x ?? y` tests only for null.
+else is true. `if x` and `x ?: y` use it. `x|default(y)` and `x is empty`, as in Twig, take only null, an empty
+string, false and an empty list or map: `0|default(1)` is 0. `x ?? y` tests only for null.
 
-**Equality.** `==` compares numbers by value, money by amount, and everything else exactly. `"1" == 1` is false.
+**Equality.** `==` compares numbers by value, money by amount (with money or a number), lists and maps by what
+they hold, and everything else exactly. `"1" == 1` is false.
 
 **Member access.** `a.b` on a map is `a["b"]`; on a list, `a[0]`; on a string, a character. A missing key gives
 null, never an error, so `order.shipping_address.city` is null when there is no shipping address and
@@ -164,25 +184,25 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | --------------------------------------- | --------------- | --------------------------------------------------------------- |
 | `abs`                                   | number, money   | without its sign                                                |
 | `capitalize`, `lower`, `upper`, `title` | text            | the usual cases                                                 |
-| `default(v)`                            | anything        | the value when truthy, else `v`                                 |
+| `default(v)`                            | anything        | the value unless empty (null, "", false, [], {}), else `v`      |
 | `first`, `last`                         | list, text      | the first or last item or character; null for an empty list     |
 | `join(sep)`                             | list            | the items as text with the separator                            |
 | `json`                                  | anything        | as JSON text                                                    |
 | `keys`, `values`                        | map             | its keys or values as a list                                    |
 | `length`                                | list, map, text | how many; same as `len(x)`                                      |
-| `map(fn)`                               | list, map       | each item through the closure                                   |
-| `merge(other)`                          | list, map       | the two together; a list appends, a map overrides by key        |
+| `map(fn)`                               | list, map       | each item through the closure, `fn(value)` or `fn(value, key)`  |
+| `merge(other)`                          | list, map       | the two together; a list appends, a map overrides by key (number keys kept) |
 | `number(decimals, point, thousands)`    | number, money   | formatted, `1234.5\|number(2, ",", ".")` → `1.234,50`; 0 to 20 decimals |
 | `replace({ from: to })`                 | text            | each `from` replaced by its `to`                                |
 | `reverse`                               | list, text      | backwards                                                       |
-| `round(decimals)`                       | number, money   | rounded; -20 to 20 decimals, money 0 to 4                       |
+| `round(decimals, method)`               | number, money   | rounded `"common"` (half away from zero), `"ceil"` or `"floor"`; -20 to 20 decimals, money 0 to 4 |
 | `slice(start, length)`                  | list, text      | a part; `length` may be left out                                |
 | `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning negative, zero or positive |
 | `split(sep)`                            | text            | a list; an empty separator splits into characters               |
 | `trim`, `trim(chars)`                   | text            | without surrounding whitespace or the given characters          |
 
-Tests: `x is defined` (not null), `empty` (not truthy), `null`, `number`, `string`, `money`, `list`, `map`,
-`iterable` (list or map), `even`, `odd`. `is not` negates.
+Tests: `x is defined` (not null), `empty` (null, "", false, an empty list or map), `null`, `number`, `string`,
+`money`, `list`, `map` (`{}` too), `iterable` (list or map), `even`, `odd`. `is not` negates.
 
 ```
 fn filters(order) {
@@ -199,8 +219,13 @@ fn filters(order) {
 ```
 
 **Money in text.** `|number(2)` formats money as it does a number (`"1,450.00"`), and `|amount` writes it as an
-API or a form wants it (`"1450.00"`, two decimals unless given: `|amount(4)`). Templates format with `|money`,
-which adds the shop's currency.
+API or a form wants it (`"1450.00"`, two decimals unless given: `|amount(4)`, exact: `money("1.005")|amount` is
+`"1.01"`). Templates format with `|money`, which adds the shop's currency.
+
+**Text for a provider.** `url.query({ email: email, page: 2 })` writes a query (`email=a%2Bb%40example.com&page=2`)
+and `http.get(url, { query: { … } })` adds one to the address; `url.encode(text)` makes one part safe.
+`base64.encode(id ~ ":" ~ secret)` is HTTP Basic sign-in's `Authorization: Basic …`. `crypto.hash("md5", text)`
+is a digest where a provider signs a payment's fields with one; `crypto.uuid()` an idempotency key.
 
 ## 6. Settings
 
@@ -473,6 +498,11 @@ order_action "resend_label" {
   }
 }
 
+job "resend" fn(payload) {
+  let order = shop.orders.find(payload.order)
+  # … ask the courier for the label again
+}
+
 order_column "vat" {
   label: "VAT number"
   fn value(order) { return order.fields.vat_number ?? "" }
@@ -509,6 +539,8 @@ the line's own or `order` for its share of a change to the whole order.
 ### Home, assistant tools, product blocks and mailing lists
 
 ```
+object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date }, index: [state, due] }
+
 home "tickets" {
   fn tiles() { return [home.tile("Open tickets", str(objects.ticket.count({ where: { state: "open" } })), null, "/wp-admin/admin.php?page=orillacart-extensions")] }
   fn needs_you() {
@@ -623,6 +655,8 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
 ## 9. Routes and pages
 
 ```
+object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date }, index: [state, due] }
+
 route GET "/tickets" { who: manager } fn(request) {
   return objects.ticket.query({ where: { state: request.query.state ?? "open" }, limit: 50 })
 }
@@ -684,6 +718,8 @@ page's, and it can be linked from the storefront's navigation like any other.
 An `admin_page` is a screen of the extension's own in the **Shop** menu of wp-admin, for the shop manager:
 
 ```
+object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date }, index: [state, due] }
+
 admin_page "/tickets" { title: "Tickets", template: "tickets-admin.html.twig" } fn(request) {
   return { open: objects.ticket.query({ where: { state: request.query.state ?? "open" }, limit: 50 }) }
 }
@@ -935,6 +971,8 @@ on order_placed fn(event) {
 job "review" fn(payload) {
   shop.orders.mark(payload.order, "needs_review")
 }
+
+object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date, tags: list }, index: [state, due] }
 
 every "daily" fn() {
   for ticket in objects.ticket.query({ where: { state: "open", "due <": time.today() }, limit: 200 }) {

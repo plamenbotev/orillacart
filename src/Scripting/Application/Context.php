@@ -8,7 +8,9 @@ use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * One run of a script: its budget, counted down by the generated code at every loop iteration and call, and the
@@ -198,12 +200,15 @@ final class Context
         $this->step();
         // The time host calls waited (HTTP, mail, queries) is the script's own: none starts once it is spent.
         $this->secondsLeft();
+        if (!$function->takesValues) {
+            $args = array_map(Ops::argument(...), $args);
+        }
         // A recording keeps the calls that reach the shop or past it, not the language's own helpers.
         if ($this->recorder === null || ($function->needs === null && $function->counts === HostFunction::CALL && $function->writes !== true)) {
-            return ($function->callable)($this, ...$captured, ...$args);
+            return $this->invoke($function, $captured, $args);
         }
         try {
-            $result = ($function->callable)($this, ...$captured, ...$args);
+            $result = $this->invoke($function, $captured, $args);
         } catch (\Throwable $e) {
             $this->recorder->call($name, $args, null, $e->getMessage(), $this->line(), \count($this->frames));
 
@@ -212,6 +217,24 @@ final class Context
         $this->recorder->call($name, $args, $result, null, $this->line(), \count($this->frames));
 
         return $result;
+    }
+
+    /**
+     * Calls the host function. What the shop refuses of the script's input (a rule of the shop's, an amount too
+     * large, JSON it cannot read, a value PHP refuses) is the script's error, which it may catch; anything else is
+     * the host's and goes on as it is.
+     *
+     * @param list<string> $captured
+     * @param list<mixed>  $args
+     */
+    private function invoke(HostFunction $function, array $captured, array $args): mixed
+    {
+        try {
+            // An amount the host gives in a map with a currency is in that currency (Ops::withCurrencies).
+            return Ops::withCurrencies(($function->callable)($this, ...$captured, ...$args));
+        } catch (RuleViolation|\JsonException|\ValueError $e) {
+            throw new ScriptError($e->getMessage(), 0, $e);
+        }
     }
 
     /**

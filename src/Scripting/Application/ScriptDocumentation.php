@@ -36,7 +36,10 @@ final readonly class ScriptDocumentation
         $out .= <<<'MD'
             A package is one or more `.ocs` files, compiled together, plus templates under `templates/`. Declarations
             at the top level say what the extension adds; the functions inside them are what the shop calls. A top-level
-            `fn` is the extension's own, callable from its other functions and the console.
+            `fn` is the extension's own, callable from its other functions and the console. The check reads the
+            declarations as the shop will: a kind, option, function, event, schedule, slot or permission it does not
+            have, a function the shop gives fewer arguments than it takes, one a kind cannot do without, a job or object
+            the code names but no declaration makes, are findings, each naming what was meant where it can tell.
 
             ```
             extension "payfast" {

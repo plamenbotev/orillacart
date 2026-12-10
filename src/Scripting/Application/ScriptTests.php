@@ -8,6 +8,7 @@ use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Dto\TestResult;
+use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Ops;
@@ -81,8 +82,9 @@ final readonly class ScriptTests
         }
         foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
             $fakes[] = new HostFunction('http.' . $method, static function (Context $c, mixed $url, mixed $options = []) use (&$http, $answers, $method): array {
-                $answer = self::answer($answers, strtoupper($method), Ops::text($url));
-                $http[] = ['method' => strtoupper($method), 'url' => Ops::text($url), 'status' => $answer['status']];
+                $url = EncodingFunctions::withQuery(Ops::text($url), \is_array($options) ? ($options['query'] ?? null) : null);
+                $answer = self::answer($answers, strtoupper($method), $url);
+                $http[] = ['method' => strtoupper($method), 'url' => $url, 'status' => $answer['status']];
 
                 return $answer;
             }, 1, 2, '', 'http', HostFunction::HTTP, writes: true);
@@ -123,7 +125,7 @@ final readonly class ScriptTests
         }
         $testGrant = new Grant($grant->extension, $grant->permissions, $grant->hosts, $settings);
         $fakes = array_map(static fn(HostFunction $f): HostFunction => $f->needs !== null && \in_array($f->needs, $declared, true)
-            ? new HostFunction($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, null, $f->counts, $f->inTests, $f->writes, $f->madeInTests)
+            ? new HostFunction($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, null, $f->counts, $f->inTests, $f->writes, $f->madeInTests, $f->takesValues)
             : $f, $fakes);
         $host = $this->scripts->catalog()->with($fakes);
         $script = $this->scripts->load($source, $scope, new Budget(), $testGrant, $narrow === null ? $host : $narrow($host), $recorder);
@@ -284,7 +286,7 @@ final readonly class ScriptTests
                 $effects[] = ['function' => $name, 'arguments' => array_map(Ops::plain(...), array_values($arguments))];
 
                 return $inTests($c, ...$arguments);
-            }, $function->leastArguments, $function->mostArguments, $function->summary, $needs, $function->counts, $inTests, $function->writes, $function->madeInTests);
+            }, $function->leastArguments, $function->mostArguments, $function->summary, $needs, $function->counts, $inTests, $function->writes, $function->madeInTests, $function->takesValues);
         }
 
         return $doubles;
@@ -317,8 +319,11 @@ final readonly class ScriptTests
         $json = $answer['json'] ?? null;
         $body = isset($answer['body']) ? Ops::text($answer['body']) : ($json === null ? '' : (string) json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         if ($json === null && $body !== '') {
-            $decoded = json_decode($body, true);
-            $json = \is_array($decoded) || \is_scalar($decoded) ? $decoded : null;
+            try {
+                $json = Ops::fromJson($body);
+            } catch (ScriptError) {
+                $json = null;
+            }
         }
         $headers = [];
         foreach (\is_array($answer['headers'] ?? null) ? $answer['headers'] : [] as $header => $value) {

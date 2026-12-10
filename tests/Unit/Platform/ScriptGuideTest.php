@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class ScriptGuideTest extends TestCase
 {
-    private const string HEADER = "extension \"guide\" {\n  needs: { orders: [read, write], products: [read, write], customers: [read, write], http: [\"api.payfast.example\", \"api.rates.example\", \"mail.example\"], templates: override }\n}\n";
+    private const string HEADER = "extension \"guide\" {\n  needs: { orders: [read, write], products: [read, write], customers: [read, create], http: [\"api.payfast.example\", \"api.rates.example\", \"mail.example\"], templates: override }\n}\n";
 
     public function testEveryExampleCompiles(): void
     {

@@ -65,6 +65,7 @@ final class ScriptTestsTest extends TestCase
         } fn() {
           quote(1)
         }
+        job "remind" fn(payload) { return payload }
         OCS;
 
     public function testEachTestRunsWithItsFakesAndTellsWhatWentWrong(): void
@@ -172,7 +173,8 @@ final class ScriptTestsTest extends TestCase
                 return 'made ' . $name;
             }),
         ]);
-        $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
+        // shop.things is a made-up namespace with a permission of its own: the shop's declaration rules know no such need.
+        $scripts = new Scripts(new Compiler($catalog, null), $catalog, new InMemoryScriptStore());
 
         $inATest = <<<'OCS'
             extension "maker" { name: "Maker" }
@@ -230,6 +232,8 @@ final class ScriptTestsTest extends TestCase
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $source = <<<'OCS'
             extension "trade" { name: "Trade", needs: { customers: read, products: read, orders: [read, write] } }
+            object "ticket" { fields: { subject: text } }
+            object "note" { fields: { text: text } }
 
             test "answered from the map" {
               shop: {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Scripting\Application;
 
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
 
@@ -38,6 +39,12 @@ abstract class CompiledScript
         $given = \count($args);
         $least = $reflection->getNumberOfRequiredParameters();
         $most = $reflection->isVariadic() ? \PHP_INT_MAX : $reflection->getNumberOfParameters();
+        // The shop gives a handler all it has (a gateway's start, the session and the settings); one that takes fewer
+        // gets the first of them. The extension's own functions, called from the console, take what they name.
+        if (!str_starts_with($method, 'fn_') && $given > $most) {
+            $args = \array_slice($args, 0, $most);
+            $given = $most;
+        }
         if ($given < $least || $given > $most) {
             $name = str_starts_with($method, 'fn_') ? substr($method, 3) : 'the function';
             $expected = $least === $most ? \sprintf('%d argument%s', $least, $least === 1 ? '' : 's') : \sprintf('%d to %d arguments', $least, $most);
@@ -45,6 +52,7 @@ abstract class CompiledScript
             throw new ScriptError(\sprintf('%s expects %s, %d given', $name, $expected, $given));
         }
 
-        return $reflection->invoke($this, ...$args);
+        // What the shop hands a handler (a session, an order) says its amounts' currency.
+        return Ops::argument($reflection->invoke($this, ...array_map(static fn(mixed $arg): mixed => Ops::withCurrencies($arg), $args)));
     }
 }

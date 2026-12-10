@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Scripting;
+
+use OrillaCart\Scripting\Application\ExtensionDeclarations;
+use OrillaCart\Scripting\Domain\Parser;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** What a package's declarations may say, found as it compiles instead of an extension that never runs. */
+final class ExtensionDeclarationsTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function mistakes(): iterable
+    {
+        yield 'a misspelt kind' => ['paymnet_gateway "x" { fn start(s) { return null } }', '"paymnet_gateway" is not something an extension declares: did you mean "payment_gateway"?'];
+        yield 'an event the shop does not have' => ['on order_plced fn(event) { }', 'The shop has no event "order_plced": did you mean "order_placed"?'];
+        yield 'a schedule there is not' => ['every "hourli" fn() { }', 'every runs hourly, twicedaily, daily, weekly, not "hourli"'];
+        yield 'a slot there is not' => ['slot "product_afterdetails" { template: "x.html.twig" }', 'did you mean "product_after_details"?'];
+        yield 'a misspelt option' => ['payment_gateway "x" { nmae: "X"; fn start(s) { return null } }', 'payment_gateway x takes no "nmae": did you mean "name"?'];
+        yield 'a function the shop does not call' => ['shipping_method "x" { fn quote(s) { return [] } fn qoute(s) { return [] } }', 'has no function "qoute" the shop calls: did you mean "quote"?'];
+        yield 'a function it cannot do without' => ['payment_gateway "x" { name: "X" }', 'payment_gateway x needs "fn start(…)"'];
+        yield 'more parameters than the shop gives' => ['cart_rule "x" { fn check(cart, more) { return [] } }', 'the shop gives "check" 1 argument, not 2'];
+        yield 'a handler with too many parameters' => ['route GET "/x" fn(request, more) { }', 'the shop gives its function 1 argument, not 2'];
+        yield 'a route without its handler' => ['route GET "/x" { who: public }', 'route GET /x needs its function'];
+        yield 'a method a route does not answer' => ['route FETCH "/x" fn(request) { }', 'A route answers GET, POST, PUT, PATCH, DELETE, not "FETCH"'];
+        yield 'a path without its slash' => ['page "shop/x" fn(request) { }', 'The path starts with "/"'];
+        yield 'fields on what has none' => ['fields on coupon { a: text }', 'Fields are written fields on product|order|customer'];
+        yield 'a permission there is not' => ['extension "x" { needs: { order: read } }', 'An extension cannot ask for "order": did you mean "orders"?'];
+        yield 'a level there is not' => ['extension "x" { needs: { customers: write } }', 'customers is asked for as read, create'];
+        yield 'a host that is an address' => ['extension "x" { needs: { http: ["https://api.example"] } }', 'http lists hosts as strings'];
+        yield 'a declaration twice' => ["job \"a\" fn(p) { }\njob \"a\" fn(p) { }", '"job a" is declared twice (the first at line 1)'];
+        yield 'settings inside a cart rule' => ["cart_rule \"x\" {\n  settings { a: text }\n  fn check(c) { return [] }\n}", '"settings" cannot be declared inside cart_rule'];
+        yield 'a job pushed that is not declared' => ['fn f() { jobs.push("remind", {}) }', 'The extension declares no job "remind"'];
+        yield 'an object used that is not declared' => ['fn f() { return objects.ticket.find(1) }', 'The extension declares no object "ticket"'];
+        yield 'a home with nothing to show' => ['home "x" { }', 'home x needs "fn tiles()", "fn needs_you()" or both'];
+    }
+
+    #[DataProvider('mistakes')]
+    public function testAMistakeIsAFinding(string $source, string $message): void
+    {
+        $findings = array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse($source . "\n")));
+
+        self::assertStringContainsString($message, implode("\n", $findings));
+    }
+
+    public function testAPackageWrittenAsTheShopReadsItHasNone(): void
+    {
+        $source = <<<'OCS'
+            extension "desk" { name: "Desk", version: "1.0", needs: { orders: [read, write], customers: [read, create], http: ["api.desk.example"], assets: [serve, scripts] } }
+            settings { key: secret { label: "Key" } }
+            payment_gateway "pay" {
+              name: "Pay"
+              settings { mode: choice { of: ["live", "test"] } }
+              fn start(session, settings) { return null }
+              fn check(reference, transaction, settings) { return null }
+            }
+            shipping_method "post" { fn quote(shipment) { return [] } }
+            route GET "/tickets/{id}" { who: manager, cache: 60 } fn(request) { return objects.ticket.find(1) }
+            page "/desk" { template: "desk.html.twig" } fn(request) { return {} }
+            slot "product_after_details" { template: "x.html.twig" } fn(context) { return {} }
+            fields on product { colour: text { label: "Colour" } }
+            object "ticket" { fields: { subject: text }, index: [subject] }
+            on order_placed fn(event) { jobs.push("remind", { order: event.order }) }
+            job "remind" fn(payload) { }
+            every "daily" fn() { }
+            home "desk" { fn tiles() { return [] } }
+            test "works" { now: "2026-11-07 10:00" } fn() { assert true }
+            fn own(a) { return a }
+            OCS;
+
+        self::assertSame([], array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse($source . "\n"))));
+    }
+}

@@ -11,11 +11,14 @@ Editors: Settings › Extensions checks and completes as you type; VS Code does 
 `tools/vscode`, a language server that asks the site.
 
 ## How a script reads
-Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, in, not in, starts with, ends with, and, or, not. Values: null, booleans, numbers, money(amount), strings, [lists], { maps }, fn(args) { }. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.
+Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, and, or, not; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers, money(amount), strings, [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.
 
 A package is one or more `.ocs` files, compiled together, plus templates under `templates/`. Declarations
 at the top level say what the extension adds; the functions inside them are what the shop calls. A top-level
-`fn` is the extension's own, callable from its other functions and the console.
+`fn` is the extension's own, callable from its other functions and the console. The check reads the
+declarations as the shop will: a kind, option, function, event, schedule, slot or permission it does not
+have, a function the shop gives fewer arguments than it takes, one a kind cannot do without, a job or object
+the code names but no declaration makes, are findings, each naming what was meant where it can tell.
 
 ```
 extension "payfast" {
@@ -101,7 +104,7 @@ failures count towards stopping the extension once an hour each, so nobody switc
 sending the input it breaks on ten times; a failure real traffic meets still stops it.
 
 ## Declarations
-- `extension "id" { name, version, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }`: what the extension is and what it asks for
+- `extension "id" { name, version, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }`: what the extension is and what it asks for
 - `settings { key: text|secret|boolean|number|choice { label, required, help, of } }`: the settings a manager fills in; read with settings.get(key)
 - `payment_gateway "id" { name; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }`: a payment provider
 - `shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }`: a shipping provider
@@ -150,12 +153,17 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - len(value): how many items a list or map has, or characters a string
 - max(a, b, …) or max(list): the greatest
 - min(a, b, …) or min(list): the least
-- money(amount, currency?): a money value from a number or a decimal string, exact to four decimals; amounts are in the shop's currency unless the host says otherwise
+- money(amount, currency?): a money value from a number or a decimal string, exact to four decimals (a number with more is rounded half away from zero), in the currency given ("USD"); amounts the host gives with a currency are in it. Amounts in two currencies are never added, subtracted, compared or divided: amount.currency says which it is
 - num(value): the value as a number
 - refused(message, data?): the error value of an answer to show whoever asked
 - str(value): the value as text
 - unavailable(message, data?): the error value of a provider that cannot be reached; the shop tries again later
 - values(map): its values as a list
+
+### base64
+
+- base64.decode(text): what base64 text (either kind) holds; text that is not base64 is an error
+- base64.encode(text, for_urls?): the text in base64, as HTTP Basic sign-in and many providers take it; for_urls true writes the URL-safe kind (- and _, no =)
 
 ### cart
 
@@ -165,7 +173,10 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### crypto
 
 - crypto.equals(expected, given): whether two strings are the same, in a time that tells nothing of where they differ: compare signatures with it, never with ==
+- crypto.hash("sha256", data, "hex"?): the digest of the data (sha256, sha384, sha512, or sha1 and md5 where a provider signs with them), written as hex or base64
 - crypto.hmac("sha256", data, key, "hex"?): the HMAC of the data with the key (sha256, sha384 or sha512), written as hex or base64
+- crypto.random(bytes?, "hex"?): that many random bytes (16 when not said, at most 256), written as hex or base64: a nonce, a state to check on return
+- crypto.uuid(): a new random UUID (version 4), as a provider's idempotency key takes one
 
 ### fee
 
@@ -188,11 +199,11 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### http
 
-- http.delete(url, { json?, body?, form?, headers?, timeout? }): a DELETE to a declared host; answers { status, headers, body, json } [needs http]
-- http.get(url, { json?, body?, form?, headers?, timeout? }): a GET to a declared host; answers { status, headers, body, json } [needs http]
-- http.patch(url, { json?, body?, form?, headers?, timeout? }): a PATCH to a declared host; answers { status, headers, body, json } [needs http]
-- http.post(url, { json?, body?, form?, headers?, timeout? }): a POST to a declared host; answers { status, headers, body, json } [needs http]
-- http.put(url, { json?, body?, form?, headers?, timeout? }): a PUT to a declared host; answers { status, headers, body, json } [needs http]
+- http.delete(url, { query?, json?, body?, form?, headers?, timeout? }): a DELETE to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
+- http.get(url, { query?, json?, body?, form?, headers?, timeout? }): a GET to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
+- http.patch(url, { query?, json?, body?, form?, headers?, timeout? }): a PATCH to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
+- http.post(url, { query?, json?, body?, form?, headers?, timeout? }): a POST to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
+- http.put(url, { query?, json?, body?, form?, headers?, timeout? }): a PUT to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
 
 ### jobs
 
@@ -200,8 +211,8 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### json
 
-- json.parse(text): the value the JSON text holds
-- json.text(value): the value as JSON
+- json.parse(text): the value the JSON text holds; {} is an empty map, whole numbers too large for a number are strings
+- json.text(value): the value as JSON; {} an object
 
 ### objects
 
@@ -287,6 +298,12 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - time.now(): this moment, as "2026-11-07T09:30:00+02:00"
 - time.parse(text): a date or moment written any usual way, as time.now() writes it
 - time.today(): the day, as "2026-11-07"
+
+### url
+
+- url.decode(text): the text an address part holds, its %xx decoded
+- url.encode(text): the text safe in a part of an address: a space as %20, & and + escaped
+- url.query({ key: value, … }): the map as an address's query, without the "?": email=a%2Bb%40example.com&page=2; a list or map inside as key[]=… or key[name]=…
 
 ## Filters
 

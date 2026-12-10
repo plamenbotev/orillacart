@@ -24,7 +24,7 @@ final class GeneratedCodeGate
         '\\' . Ops::class => T_DOUBLE_COLON,
         '\\' . Catchable::class => T_CATCH,
     ];
-    private const array OPS_METHODS = ['truthy', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test'];
+    private const array OPS_METHODS = ['truthy', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test', 'pow', 'emptyMap'];
     private const array CONTEXT_METHODS = ['step', 'bytes', 'room', 'call', 'enter', 'at', 'result', 'leave'];
     private const array WORDS = ['strict_types', 'NULL', 'null', 'true', 'false'];
     private const array PUNCTUATION = ['(', ')', '=', ';', '{', '}', ':', '[', ']', ',', '>', '<', '!', '?'];
@@ -128,6 +128,10 @@ final class GeneratedCodeGate
         if ($token->is(T_CLASS)) {
             return $previous?->is(T_FINAL) === true ? null : 'the class keyword out of place';
         }
+        if ($token->is(T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG)) {
+            // A closure's captured variable, by reference: only as `use (&$v_a, &$v_b)`.
+            return self::inUse($tokens, $index) && preg_match('/^\$v_[A-Za-z0-9_]+$/', self::next($tokens, $index)->text ?? '') === 1 ? null : 'a reference out of place';
+        }
         if ($token->is(self::KINDS)) {
             return null;
         }
@@ -174,6 +178,26 @@ final class GeneratedCodeGate
         }
 
         return \in_array($previous->text, [')', ']', '}', ...self::WORDS], true);
+    }
+
+    /**
+     * Whether the token is in a closure's `use (…)` list: back over variables, references and commas to the
+     * parenthesis, and `use` before it.
+     *
+     * @param list<\PhpToken> $tokens
+     */
+    private static function inUse(array $tokens, int $index): bool
+    {
+        for ($i = $index - 1; $i >= 0; --$i) {
+            $token = $tokens[$i];
+            if ($token->is([T_WHITESPACE, T_VARIABLE, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG]) || $token->text === ',') {
+                continue;
+            }
+
+            return $token->text === '(' && self::before($tokens, $i, 1)?->is(T_USE) === true;
+        }
+
+        return false;
     }
 
     /** @param list<\PhpToken> $tokens */

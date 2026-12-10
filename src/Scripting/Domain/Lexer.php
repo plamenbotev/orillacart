@@ -12,7 +12,7 @@ final class Lexer
 {
     /** Longest first, so `<=` is not read as `<` then `=`. */
     private const array PUNCTUATION = [
-        '...', '==', '!=', '<=', '>=', '??', '..', '//',
+        '...', '==', '!=', '<=', '>=', '??', '..', '//', '**',
         '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '=', '<', '>', '+', '-', '*', '/', '%', '~', '?', '|',
     ];
 
@@ -117,8 +117,19 @@ final class Lexer
             }
             if ($char === '\\' && $quote === '"') {
                 $next = $this->source[$this->offset + 1] ?? '';
-                if ($next === 'u' && preg_match('/u([0-9A-Fa-f]{4})/A', $this->source, $match, 0, $this->offset + 1) === 1) {
-                    $value .= mb_chr((int) hexdec($match[1]), 'UTF-8');
+                if ($next === 'u' && preg_match('/u([0-9A-Fa-f]{4})(?:\\\\u([0-9A-Fa-f]{4}))?/A', $this->source, $match, 0, $this->offset + 1) === 1) {
+                    $code = (int) hexdec($match[1]);
+                    $low = isset($match[2]) ? (int) hexdec($match[2]) : null;
+                    // A character past U+FFFF is written as JSON writes it, a pair of surrogates: "😀".
+                    if ($code >= 0xD800 && $code <= 0xDBFF && $low !== null && $low >= 0xDC00 && $low <= 0xDFFF) {
+                        $value .= (string) mb_chr(0x10000 + (($code - 0xD800) << 10) + ($low - 0xDC00), 'UTF-8');
+                        $this->offset += 12;
+                        continue;
+                    }
+                    if ($code >= 0xD800 && $code <= 0xDFFF) {
+                        throw new SyntaxError(\sprintf('"\\u%s" is half of a pair of surrogates: write the pair, as "\\ud83d\\ude00"', $match[1]), $this->line, $this->column());
+                    }
+                    $value .= (string) mb_chr($code, 'UTF-8');
                     $this->offset += 6;
                     continue;
                 }

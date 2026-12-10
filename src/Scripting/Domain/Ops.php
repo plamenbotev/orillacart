@@ -5,14 +5,29 @@ declare(strict_types=1);
 namespace OrillaCart\Scripting\Domain;
 
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * What the generated PHP does with values: every operator, member read, filter and test of the language is one of
  * these, so a script can do nothing PHP can that the language cannot. Values are null, bool, int, float, string,
- * Money, and arrays (lists and maps alike, as PHP has them); nothing else reaches a script.
+ * Money, arrays (lists and maps alike, as PHP has them) and the empty map `{}` (EmptyMap); nothing else reaches a
+ * script.
+ *
+ * Money with a number is money: `price + 1`, `price * 1.2`, `price / 3` are amounts, exact to four decimals and
+ * rounded half away from zero; `price == 0` compares the amount. Money divided by money is the number of times one
+ * goes into the other.
+ *
+ * Money a script holds knows its currency where it was told: `money("5", "USD")`, or an amount the host gave in a
+ * map with a `currency` (a payment session, an order, a catalog page priced in the shopper's currency). The shop's
+ * Money holds an amount only, so the currency is kept beside it, by the Money object (an amount is a new object
+ * each time). Amounts in two currencies are never added, subtracted, compared or divided: that is the script's
+ * error. An amount of no known currency goes with any, and the result takes the known one.
  */
 final class Ops
 {
+    /** @var \WeakMap<Money, string>|null the currency each amount the script holds is in, where it is known */
+    private static ?\WeakMap $currencies = null;
+
     /** The filters a script may use, Twig's names. */
     public const array FILTERS = [
         'abs', 'amount', 'capitalize', 'default', 'first', 'join', 'json', 'keys', 'last', 'length', 'lower', 'map', 'merge',
@@ -27,10 +42,103 @@ final class Ops
     /** The tests a script may use. */
     public const array TESTS = ['defined', 'empty', 'even', 'iterable', 'list', 'map', 'money', 'null', 'number', 'odd', 'string'];
 
+    /** The currency an amount is in, as a three-letter code; null where nobody said. */
+    public static function currencyOf(Money $money): ?string
+    {
+        return self::$currencies[$money] ?? null;
+    }
+
+    /**
+     * The amount in that currency: a new amount when it was another's already, so no value the script holds
+     * changes its currency.
+     */
+    public static function inCurrency(Money $money, ?string $currency): Money
+    {
+        if ($currency === null) {
+            return $money;
+        }
+        if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+            throw new ScriptError(\sprintf('"%s" is not a currency code such as EUR', $currency));
+        }
+        $known = self::currencyOf($money);
+        if ($known === $currency) {
+            return $money;
+        }
+        $tagged = $known === null ? $money : Money::fromTenThousandths($money->tenThousandths);
+        self::$currencies ??= new \WeakMap();
+        self::$currencies[$tagged] = $currency;
+
+        return $tagged;
+    }
+
+    /**
+     * Notes the currency of the amounts in a value the host gives a script: each amount under a map with a
+     * `currency` code is in it (a session's amount and its items', an order's totals and lines). Returns the value.
+     */
+    public static function withCurrencies(mixed $value, ?string $currency = null, int $depth = 0): mixed
+    {
+        if ($value instanceof Money) {
+            if ($currency !== null && self::currencyOf($value) === null) {
+                self::$currencies ??= new \WeakMap();
+                self::$currencies[$value] = $currency;
+            }
+
+            return $value;
+        }
+        if (\is_array($value) && $depth < self::DEPTH) {
+            $own = $value['currency'] ?? null;
+            if (\is_string($own) && preg_match('/^[A-Z]{3}$/', $own) === 1) {
+                $currency = $own;
+            }
+            foreach ($value as $item) {
+                if ($item instanceof Money || \is_array($item)) {
+                    self::withCurrencies($item, $currency, $depth + 1);
+                }
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * The currency a host function is told for an amount: the one written, else the amount's own; the two must agree.
+     */
+    public static function currencyFor(mixed $amount, mixed $currency): ?string
+    {
+        $written = $currency === null ? null : strtoupper(self::text($currency));
+        $own = $amount instanceof Money ? self::currencyOf($amount) : null;
+        if ($written !== null && $own !== null && $written !== $own) {
+            throw new ScriptError(\sprintf('The amount is in %s, not %s', $own, $written));
+        }
+
+        return $written ?? $own;
+    }
+
+    /** The currency two amounts share, or the one of them that has one; two different ones are the script's error. */
+    private static function shared(Money $a, Money $b, string $op): ?string
+    {
+        $first = self::currencyOf($a);
+        $second = self::currencyOf($b);
+        if ($first !== null && $second !== null && $first !== $second) {
+            throw new ScriptError(\sprintf('"%s" cannot take money in %s and money in %s: convert one first', $op, $first, $second));
+        }
+
+        return $first ?? $second;
+    }
+
+    /** `{}`: the empty map, which JSON writes as an object. */
+    public static function emptyMap(): EmptyMap
+    {
+        return EmptyMap::value();
+    }
+
     public static function truthy(mixed $value): bool
     {
         if ($value instanceof Money) {
             return !$value->isZero();
+        }
+        if ($value instanceof EmptyMap) {
+            return false;
         }
 
         return \is_array($value) ? $value !== [] : (bool) $value;
@@ -55,6 +163,7 @@ final class Ops
         if ($object instanceof Money && \is_string($key)) {
             return match ($key) {
                 'amount' => $object->toFixed(),
+                'currency' => self::currencyOf($object),
                 default => null,
             };
         }
@@ -71,6 +180,9 @@ final class Ops
      */
     public static function assign(mixed $root, array $path, mixed $value): array
     {
+        if ($root instanceof EmptyMap) {
+            $root = [];
+        }
         if (!\is_array($root)) {
             throw new ScriptError('Only a list or a map takes a member');
         }
@@ -88,23 +200,58 @@ final class Ops
         return $root;
     }
 
+    /**
+     * `a == b`: money equals money or a number of the same amount; 1 equals 1.0; lists and maps are equal when they
+     * hold equal values under the same keys (a list in the same order), `{}` and `[]` alike.
+     */
     public static function eq(mixed $a, mixed $b): bool
     {
         if ($a instanceof Money || $b instanceof Money) {
-            return $a instanceof Money && $b instanceof Money && $a->equals($b);
+            if ($a instanceof Money && $b instanceof Money) {
+                $first = self::currencyOf($a);
+                $second = self::currencyOf($b);
+
+                return ($first === null || $second === null || $first === $second) && $a->equals($b);
+            }
+            $number = $a instanceof Money ? $b : $a;
+            $money = $a instanceof Money ? $a : $b;
+
+            return (\is_int($number) || \is_float($number)) && self::compareMoney($money, $number) === 0;
         }
         if (\is_int($a) && \is_float($b) || \is_float($a) && \is_int($b)) {
             return (float) $a === (float) $b;
+        }
+        $a = $a instanceof EmptyMap ? [] : $a;
+        $b = $b instanceof EmptyMap ? [] : $b;
+        if (\is_array($a) && \is_array($b)) {
+            if (\count($a) !== \count($b)) {
+                return false;
+            }
+            foreach ($a as $key => $item) {
+                if (!\array_key_exists($key, $b) || !self::eq($item, $b[$key])) {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         return $a === $b;
     }
 
-    /** For `<`, `>`, `<=`, `>=`: numbers with numbers, strings with strings, money with money. */
+    /** For `<`, `>`, `<=`, `>=`: numbers with numbers, strings with strings, money with money or a number. */
     public static function cmp(mixed $a, mixed $b): int
     {
         if ($a instanceof Money && $b instanceof Money) {
+            self::shared($a, $b, 'compare');
+
             return $a->compare($b);
+        }
+        if ($a instanceof Money && (\is_int($b) || \is_float($b))) {
+            return self::compareMoney($a, $b);
+        }
+        if ($b instanceof Money && (\is_int($a) || \is_float($a))) {
+            return -self::compareMoney($b, $a);
         }
         if ((\is_int($a) || \is_float($a)) && (\is_int($b) || \is_float($b))) {
             return $a <=> $b;
@@ -116,48 +263,81 @@ final class Ops
         throw new ScriptError(\sprintf('Cannot compare %s with %s', self::kind($a), self::kind($b)));
     }
 
+    /** `a + b`: numbers, or money with money or a number (an amount of money). */
     public static function add(mixed $a, mixed $b): int|float|Money
     {
-        if ($a instanceof Money && $b instanceof Money) {
-            return $a->add($b);
+        if ($a instanceof Money || $b instanceof Money) {
+            [$first, $second] = [self::asMoney($a, '+'), self::asMoney($b, '+')];
+
+            return self::inCurrency(self::money(static fn(): Money => $first->add($second)), self::shared($first, $second, '+'));
         }
 
-        return self::number($a, '+') + self::number($b, '+');
+        return self::finite(self::number($a, '+') + self::number($b, '+'));
     }
 
     public static function sub(mixed $a, mixed $b): int|float|Money
     {
-        if ($a instanceof Money && $b instanceof Money) {
-            return $a->subtract($b);
+        if ($a instanceof Money || $b instanceof Money) {
+            [$first, $second] = [self::asMoney($a, '-'), self::asMoney($b, '-')];
+
+            return self::inCurrency(self::money(static fn(): Money => $first->subtract($second)), self::shared($first, $second, '-'));
         }
 
-        return self::number($a, '-') - self::number($b, '-');
+        return self::finite(self::number($a, '-') - self::number($b, '-'));
     }
 
     public static function mul(mixed $a, mixed $b): int|float|Money
     {
-        if ($a instanceof Money && !$b instanceof Money) {
-            return self::times($a, self::number($b, '*'));
+        if ($a instanceof Money && $b instanceof Money) {
+            throw new ScriptError('Money times money is no amount: multiply money by a number');
         }
-        if ($b instanceof Money && !$a instanceof Money) {
-            return self::times($b, self::number($a, '*'));
+        if ($a instanceof Money) {
+            return self::scaled($a, self::number($b, '*'), false);
+        }
+        if ($b instanceof Money) {
+            return self::scaled($b, self::number($a, '*'), false);
         }
 
-        return self::number($a, '*') * self::number($b, '*');
+        return self::finite(self::number($a, '*') * self::number($b, '*'));
     }
 
+    /** `a / b`: money by a number is money; money by money is how many times one goes into the other. */
     public static function div(mixed $a, mixed $b): int|float|Money
     {
-        $divisor = self::number($b, '/');
+        if ($b instanceof Money && !$a instanceof Money) {
+            throw new ScriptError('A number cannot be divided by money: divide money by a number, or by money');
+        }
+        $divisor = $b instanceof Money ? $b->tenThousandths : self::number($b, '/');
         if ((float) $divisor === 0.0) {
             throw new ScriptError('Division by zero');
         }
         if ($a instanceof Money) {
-            return self::times($a, 1 / $divisor);
-        }
-        $result = self::number($a, '/') / $divisor;
+            if ($b instanceof Money) {
+                self::shared($a, $b, '/');
 
-        return \is_int($result) ? $result : ($result === floor($result) && abs($result) < PHP_INT_MAX ? (int) $result : $result);
+                return self::whole($a->tenThousandths / $divisor);
+            }
+
+            return self::scaled($a, $divisor, true);
+        }
+
+        return self::whole(self::finite(self::number($a, '/') / $divisor));
+    }
+
+    /** `a ** b`: a to the power of b. */
+    public static function pow(mixed $a, mixed $b): int|float
+    {
+        $base = self::number($a, '**');
+        $exponent = self::number($b, '**');
+        if ((float) $base === 0.0 && $exponent < 0) {
+            throw new ScriptError('Division by zero');
+        }
+        $result = $base ** $exponent;
+        if (\is_float($result) && is_nan($result)) {
+            throw new ScriptError(\sprintf('%s ** %s is not a number', self::text($base), self::text($exponent)));
+        }
+
+        return self::finite($result);
     }
 
     public static function intdiv(mixed $a, mixed $b): int
@@ -185,7 +365,7 @@ final class Ops
     public static function neg(mixed $a): int|float|Money
     {
         if ($a instanceof Money) {
-            return Money::zero()->subtract($a);
+            return self::inCurrency(Money::zero()->subtract($a), self::currencyOf($a));
         }
 
         return -self::number($a, '-');
@@ -199,6 +379,9 @@ final class Ops
 
     public static function in(mixed $needle, mixed $haystack): bool
     {
+        if ($haystack instanceof EmptyMap) {
+            return false;
+        }
         if (\is_array($haystack)) {
             foreach ($haystack as $item) {
                 if (self::eq($needle, $item)) {
@@ -248,7 +431,7 @@ final class Ops
      */
     public static function iterable(mixed $value): array
     {
-        if ($value === null) {
+        if ($value === null || $value instanceof EmptyMap) {
             return [];
         }
         if (!\is_array($value)) {
@@ -268,8 +451,28 @@ final class Ops
         if (!$callable instanceof \Closure) {
             throw new ScriptError(\sprintf('Cannot call %s', self::kind($callable)));
         }
+        $takes = new \ReflectionFunction($callable)->getNumberOfParameters();
+        if (\count($args) !== $takes) {
+            throw new ScriptError(\sprintf('The function takes %d argument%s, not %d', $takes, $takes === 1 ? '' : 's', \count($args)));
+        }
 
         return $callable(...$args);
+    }
+
+    /**
+     * A function a filter calls (`map`, `sort`): with as many of the arguments as it takes, so `map(fn(v) { … })`
+     * and `map(fn(v, k) { … })` both work.
+     *
+     * @param list<mixed> $args
+     */
+    private static function callback(\Closure $callback, array $args, string $filter): mixed
+    {
+        $takes = new \ReflectionFunction($callback)->getNumberOfParameters();
+        if ($takes > \count($args)) {
+            throw new ScriptError(\sprintf('"%s" gives its function %d argument%s, not %d', $filter, \count($args), \count($args) === 1 ? '' : 's', $takes));
+        }
+
+        return $callback(...\array_slice($args, 0, $takes));
     }
 
     /** A map's key from an expression: a string or a whole number. */
@@ -312,13 +515,17 @@ final class Ops
      */
     public static function filter(string $name, mixed $value, array $args, int $room = self::ROOM): mixed
     {
+        if ($value instanceof EmptyMap && $name !== 'json' && $name !== 'default') {
+            $value = [];
+        }
         switch ($name) {
             case 'abs':
                 return $value instanceof Money ? ($value->isNegative() ? self::neg($value) : $value) : abs(self::number($value, 'abs'));
             case 'capitalize':
                 return mb_strtoupper(mb_substr(self::text($value), 0, 1)) . mb_strtolower(mb_substr(self::text($value), 1));
             case 'default':
-                return self::truthy($value) ? $value : ($args[0] ?? '');
+                // As Twig: only what is empty takes the default; 0 and money(0) are values.
+                return self::test('empty', $value, []) ? ($args[0] ?? '') : $value;
             case 'first':
                 return \is_array($value) ? ($value === [] ? null : $value[array_key_first($value)]) : mb_substr(self::text($value), 0, 1);
             case 'join':
@@ -334,7 +541,7 @@ final class Ops
 
                 return implode($separator, $texts);
             case 'json':
-                return (string) json_encode(self::plain($value, $room), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                return self::json($value, $room);
             case 'keys':
                 return array_keys(self::iterable($value));
             case 'last':
@@ -349,9 +556,23 @@ final class Ops
                     throw new ScriptError('"map" takes a function');
                 }
 
-                return array_map($callback, self::iterable($value));
+                $mapped = [];
+                foreach (self::iterable($value) as $key => $item) {
+                    $mapped[$key] = self::callback($callback, [$item, $key], 'map');
+                }
+
+                return $mapped;
             case 'merge':
-                return array_merge(self::iterable($value), self::iterable($args[0] ?? []));
+                // Lists are joined; a map takes the other's keys, its own replaced, numbers as keys kept (ids).
+                $with = $args[0] ?? [];
+                $first = self::iterable($value);
+                $second = self::iterable($with);
+                if (array_is_list($first) && array_is_list($second) && !$value instanceof EmptyMap && !$with instanceof EmptyMap) {
+                    return array_merge($first, $second);
+                }
+                $merged = array_replace($first, $second);
+
+                return $merged === [] ? EmptyMap::value() : $merged;
             case 'number':
                 $number = self::number($value, 'number');
                 $decimals = self::decimals($args[0] ?? 0, 'number', 0);
@@ -363,6 +584,13 @@ final class Ops
                 return number_format($number, $decimals, $point, $thousands);
             case 'amount':
                 // Money (or a number) as decimal text for an API or a form: "1450.00", no thousands separator.
+                if ($value instanceof Money) {
+                    // Exact: the amount rounded as the shop rounds, never through a float.
+                    $decimals = self::decimals($args[0] ?? 2, 'amount', 0, Money::DECIMALS);
+
+                    return $value->rounded($decimals)->format($decimals);
+                }
+
                 return number_format(self::number($value, 'amount'), self::decimals($args[0] ?? 2, 'amount', 0), '.', '');
             case 'replace':
                 $text = self::text($value);
@@ -386,11 +614,23 @@ final class Ops
 
                 return implode('', array_reverse(mb_str_split($text)));
             case 'round':
-                if ($value instanceof Money) {
-                    return $value->rounded(self::decimals($args[0] ?? 0, 'round', 0, Money::DECIMALS));
+                // As Twig: round(precision, "common"|"ceil"|"floor").
+                $method = self::text($args[1] ?? 'common');
+                if (!\in_array($method, ['common', 'ceil', 'floor'], true)) {
+                    throw new ScriptError(\sprintf('"round" rounds "common", "ceil" or "floor", not "%s"', $method));
                 }
+                if ($value instanceof Money) {
+                    return self::roundMoney($value, self::decimals($args[0] ?? 0, 'round', 0, Money::DECIMALS), $method);
+                }
+                $precision = self::decimals($args[0] ?? 0, 'round', -self::DECIMALS);
+                $number = self::number($value, 'round');
+                if ($method === 'common') {
+                    return round($number, $precision);
+                }
+                $factor = 10 ** $precision;
+                $rounded = ($method === 'ceil' ? ceil($number * $factor) : floor($number * $factor)) / $factor;
 
-                return round(self::number($value, 'round'), self::decimals($args[0] ?? 0, 'round', -self::DECIMALS));
+                return $precision <= 0 ? self::whole($rounded) : $rounded;
             case 'slice':
                 $start = (int) self::number($args[0] ?? 0, 'slice');
                 $length = isset($args[1]) ? (int) self::number($args[1], 'slice') : null;
@@ -400,7 +640,7 @@ final class Ops
                 $sorted = self::iterable($value);
                 $callback = $args[0] ?? null;
                 if ($callback instanceof \Closure) {
-                    uasort($sorted, static fn(mixed $a, mixed $b): int => (int) self::number($callback($a, $b), 'sort'));
+                    uasort($sorted, static fn(mixed $a, mixed $b): int => (int) self::number(self::callback($callback, [$a, $b], 'sort'), 'sort'));
                 } else {
                     uasort($sorted, self::cmp(...));
                 }
@@ -415,7 +655,8 @@ final class Ops
             case 'title':
                 return mb_convert_case(self::text($value), MB_CASE_TITLE);
             case 'trim':
-                return trim(self::text($value), self::text($args[0] ?? " \n\r\t\v\0"));
+                // By characters, not bytes: trimming "é" never leaves half of one.
+                return isset($args[0]) ? mb_trim(self::text($value), self::text($args[0])) : trim(self::text($value), " \n\r\t\v\0");
             case 'upper':
                 return mb_strtoupper(self::text($value));
             case 'values':
@@ -432,12 +673,13 @@ final class Ops
     {
         return match ($name) {
             'defined' => $value !== null,
-            'empty' => !self::truthy($value),
+            // As Twig: null, "", false, an empty list or map; not 0, not money(0).
+            'empty' => $value === null || $value === '' || $value === false || $value === [] || $value instanceof EmptyMap,
             'even' => (int) self::number($value, 'even') % 2 === 0,
             'odd' => (int) self::number($value, 'odd') % 2 !== 0,
-            'iterable' => \is_array($value),
+            'iterable' => \is_array($value) || $value instanceof EmptyMap,
             'list' => \is_array($value) && array_is_list($value),
-            'map' => \is_array($value) && !array_is_list($value),
+            'map' => \is_array($value) && !array_is_list($value) || $value instanceof EmptyMap,
             'money' => $value instanceof Money,
             'null' => $value === null,
             'number' => \is_int($value) || \is_float($value),
@@ -477,6 +719,54 @@ final class Ops
         self::measure($value, $room, $size, 0);
 
         return self::copy($value);
+    }
+
+    /**
+     * A value as JSON text: `{}` an object, text that is not UTF-8 written with U+FFFD where it breaks (a byte
+     * string from a provider), so writing JSON never fails on what a script holds.
+     */
+    public static function json(mixed $value, int $room = self::ROOM): string
+    {
+        try {
+            return (string) json_encode(self::plain($value, $room), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new ScriptError('Cannot write JSON: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * What a host function is given: the value as the script has it, but `{}` as an empty array at the top, where
+     * a host reads arguments as arrays. Inside a value, `{}` stays itself, so JSON the host writes keeps it.
+     */
+    public static function argument(mixed $value): mixed
+    {
+        return $value instanceof EmptyMap ? [] : $value;
+    }
+
+    /**
+     * The value JSON text holds, `{}` as the empty map.
+     */
+    public static function fromJson(string $text): mixed
+    {
+        try {
+            return self::maps(json_decode($text, false, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING));
+        } catch (\JsonException $e) {
+            throw new ScriptError('Not JSON: ' . $e->getMessage());
+        }
+    }
+
+    private static function maps(mixed $value): mixed
+    {
+        if ($value instanceof \stdClass) {
+            $map = [];
+            foreach (get_object_vars($value) as $key => $item) {
+                $map[$key] = self::maps($item);
+            }
+
+            return $map === [] ? EmptyMap::value() : $map;
+        }
+
+        return \is_array($value) ? array_map(self::maps(...), $value) : $value;
     }
 
     /**
@@ -522,6 +812,9 @@ final class Ops
         if ($value instanceof Money) {
             return $value->toFixed();
         }
+        if ($value instanceof EmptyMap) {
+            return new \stdClass();
+        }
         if (\is_array($value)) {
             return array_map(self::copy(...), $value);
         }
@@ -542,6 +835,7 @@ final class Ops
             \is_string($value) => 'a string',
             $value instanceof Money => 'money',
             \is_array($value) => array_is_list($value) ? 'a list' : 'a map',
+            $value instanceof EmptyMap => 'a map',
             $value instanceof \Closure => 'a function',
             default => 'a value',
         };
@@ -565,17 +859,103 @@ final class Ops
         throw new ScriptError(\sprintf('"%s" needs a number, not %s', $op, self::kind($value)));
     }
 
-    private static function times(Money $money, int|float $factor): Money
+    /**
+     * Money times or divided by a number: exact for whole numbers, else to the ten-thousandth, rounded half away
+     * from zero; past the largest amount it is the script's error, which it may catch.
+     */
+    private static function scaled(Money $money, int|float $factor, bool $divide): Money
     {
-        // Money::times takes whole quantities; a fraction goes through a (positive) rate, rounded as the shop rounds.
-        if (\is_int($factor)) {
-            return $money->times($factor);
-        }
-        if ($factor === 0.0) {
-            return Money::zero();
-        }
-        $scaled = $money->at(number_format(abs($factor), 8, '.', ''));
+        return self::inCurrency(self::money(static function () use ($money, $factor, $divide): Money {
+            if (!$divide && \is_int($factor)) {
+                return $money->times($factor);
+            }
+            if ($divide && \is_int($factor) && $money->tenThousandths % $factor === 0) {
+                return Money::fromTenThousandths(intdiv($money->tenThousandths, $factor));
+            }
+            $units = $divide ? $money->tenThousandths / $factor : $money->tenThousandths * $factor;
+            if (!is_finite($units) || abs($units) > PHP_INT_MAX / 2) {
+                throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+            }
 
-        return $factor < 0 ? Money::zero()->subtract($scaled) : $scaled;
+            return Money::fromTenThousandths((int) round($units));
+        }), self::currencyOf($money));
+    }
+
+    /** Money from a number written as an amount: 1.5 is 1.5000; more decimals are rounded half away from zero. */
+    private static function asMoney(mixed $value, string $op): Money
+    {
+        if ($value instanceof Money) {
+            return $value;
+        }
+        $number = self::number($value, $op);
+        if (\is_int($number)) {
+            if (abs($number) > intdiv(PHP_INT_MAX, 10000)) {
+                throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+            }
+
+            return Money::fromTenThousandths($number * 10000);
+        }
+        $units = round($number * 10000);
+        if (!is_finite($units) || abs($units) > PHP_INT_MAX / 2) {
+            throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+        }
+
+        return Money::fromTenThousandths((int) $units);
+    }
+
+    /** Money against a number: by the amount, the number taken to the ten-thousandth. */
+    private static function compareMoney(Money $money, int|float $number): int
+    {
+        if (abs($number) > 1e14) {
+            return $number > 0 ? -1 : 1;
+        }
+
+        return $money->compare(self::asMoney($number, '=='));
+    }
+
+    /** A rounding of money as `round(decimals, method)` asks. */
+    private static function roundMoney(Money $money, int $decimals, string $method): Money
+    {
+        if ($method === 'common') {
+            return self::inCurrency($money->rounded($decimals), self::currencyOf($money));
+        }
+        $step = 10 ** (Money::DECIMALS - $decimals);
+        $units = $money->tenThousandths;
+        $down = intdiv($units, $step) * $step;
+        if ($down !== $units && (($method === 'floor') === ($units < 0))) {
+            $down += $units < 0 ? -$step : $step;
+        }
+
+        return self::inCurrency(Money::fromTenThousandths($down), self::currencyOf($money));
+    }
+
+    /**
+     * Runs money arithmetic, its rule violations (an amount past the largest) the script's errors.
+     *
+     * @param \Closure(): Money $work
+     */
+    private static function money(\Closure $work): Money
+    {
+        try {
+            return $work();
+        } catch (RuleViolation $e) {
+            throw new ScriptError($e->getMessage());
+        }
+    }
+
+    /** A result too large for a number is the script's error, not INF carried on. */
+    private static function finite(int|float $number): int|float
+    {
+        if (\is_float($number) && is_infinite($number)) {
+            throw new ScriptError('The number is too large');
+        }
+
+        return $number;
+    }
+
+    /** A whole float as an integer, where it fits: 6 / 3 is 2. */
+    private static function whole(int|float $number): int|float
+    {
+        return \is_int($number) ? $number : ($number === floor($number) && abs($number) < PHP_INT_MAX ? (int) $number : $number);
     }
 }

@@ -62,6 +62,8 @@ final class Compiler
     private int $tempCount = 0;
     /** @var array<string, string> top-level function name → method */
     private array $topFunctions = [];
+    /** @var array<string, int> top-level function name → how many parameters it takes */
+    private array $topParams = [];
     /** @var list<string> the permissions the package declares */
     private array $needs = [];
 
@@ -81,7 +83,11 @@ final class Compiler
      */
     public const array WORDS = ['__' => [0, null, null], '_x' => [0, null, 1], '_n' => [0, 1, null], '_nx' => [0, 1, 3]];
 
-    public function __construct(private readonly HostCatalog $catalog) {}
+    /**
+     * @param DeclarationRules|null $rules what the declarations may say (the kinds, their functions and options): the
+     *                                     shop's by default; null checks only the code
+     */
+    public function __construct(private readonly HostCatalog $catalog, private readonly ?DeclarationRules $rules = new ExtensionDeclarations()) {}
 
     /**
      * @param string $classSuffix what tells this class from every other: the package's id and checksum
@@ -95,21 +101,31 @@ final class Compiler
         $this->methodCount = 0;
         $this->tempCount = 0;
         $this->topFunctions = [];
+        $this->topParams = [];
         $this->needs = [];
         $this->inTest = false;
         $this->words = [];
         $className = 'Script_' . preg_replace('/[^A-Za-z0-9_]/', '_', $classSuffix);
 
+        $extension = null;
         foreach ($program->declarations as $declaration) {
             if ($declaration->kind === 'fn' && $declaration->name !== null) {
                 if (isset($this->topFunctions[$declaration->name])) {
                     $this->finding($declaration, \sprintf('The function "%s" is declared twice', $declaration->name));
                 }
                 $this->topFunctions[$declaration->name] = 'fn_' . $declaration->name;
+                $this->topParams[$declaration->name] = \count($declaration->handler->params ?? []);
             }
             if ($declaration->kind === 'extension') {
+                if ($extension !== null) {
+                    $this->finding($declaration, \sprintf('The extension is declared twice: once is enough (the first is at line %d)', $extension->line));
+                }
+                $extension ??= $declaration;
                 $this->needs = $this->declaredNeeds($declaration);
             }
+        }
+        foreach ($this->rules?->check($program) ?? [] as $finding) {
+            $this->findings[] = $finding;
         }
         $manifest = [];
         foreach ($program->declarations as $declaration) {
@@ -134,7 +150,7 @@ final class Compiler
     }
 
     /**
-     * `extension { needs: { orders: read, customers: [read, write], http: ["api.example"] } }` → orders:read,
+     * `extension { needs: { orders: read, customers: [read, create], http: ["api.example"] } }` → orders:read,
      * customers:read, customers:write, http.
      *
      * @return list<string>
@@ -238,6 +254,9 @@ final class Compiler
                     $this->finding($key, 'A declaration\'s keys are words or strings');
                     continue;
                 }
+                if (\array_key_exists($key->value, $map)) {
+                    $this->finding($key, \sprintf('"%s" is given twice', $key->value));
+                }
                 $map[$key->value] = $this->declarative($value, $label . '.' . $key->value);
             }
 
@@ -285,7 +304,7 @@ final class Compiler
         $scope = new Scope($fn->params);
         $body = $this->body($fn->body, $scope, 3);
         $params = implode(', ', array_map(static fn(string $param): string => '$v_' . $param, $fn->params));
-        $declared = array_diff($scope->declared(), $fn->params);
+        $declared = array_diff($scope->all(), $fn->params);
         $init = $declared === [] ? '' : '            $v_' . implode(' = $v_', $declared) . " = null;\n";
         $this->methods[] = "    public function {$name}({$params})\n    {\n        \$this->c->step();\n        \$this->c->enter(" . self::literal($label) . ", {$fn->line});\n        try {\n{$init}{$body}            return \$this->c->result(null);\n        } finally {\n            \$this->c->leave();\n        }\n    }\n";
 
@@ -303,6 +322,29 @@ final class Compiler
         }
 
         return $code;
+    }
+
+    /**
+     * The statements of a block (a branch, a loop's body, a try or its catch): what they declare is theirs.
+     *
+     * @param list<Stmt>       $statements
+     * @param list<string>     $variables  what the block declares before its statements: a loop's, a catch's
+     */
+    private function block(array $statements, Scope $scope, int $depth, array $variables = [], ?Node $at = null): string
+    {
+        $scope->enterBlock();
+        try {
+            foreach ($variables as $variable) {
+                if ($scope->has($variable) && $at !== null) {
+                    $this->finding($at, \sprintf('"%s" is already declared here: name the loop\'s or the catch\'s variable differently', $variable));
+                }
+                $scope->declare($variable);
+            }
+
+            return $this->body($statements, $scope, $depth);
+        } finally {
+            $scope->leaveBlock();
+        }
     }
 
     private function statement(Stmt $statement, Scope $scope, int $depth): string
@@ -323,6 +365,13 @@ final class Compiler
     private function code(Stmt $statement, Scope $scope, int $depth, string $pad): string
     {
         if ($statement instanceof LetStmt) {
+            if ($scope->has($statement->name)) {
+                $this->finding($statement, \sprintf('"%s" is already declared: change it with "%s = …", or name the new one differently', $statement->name, $statement->name));
+            }
+            // A function may call itself by the name it is given: the name is declared first, and captured by reference.
+            if ($statement->value instanceof FnExpr) {
+                $scope->declare($statement->name);
+            }
             $value = $this->expr($statement->value, $scope);
             $scope->declare($statement->name);
 
@@ -335,24 +384,22 @@ final class Compiler
             $code = '';
             foreach ($statement->branches as $index => [$test, $body]) {
                 $keyword = $index === 0 ? 'if' : '} elseif';
-                $code .= "{$pad}{$keyword} (" . self::OPS . '::truthy(' . $this->expr($test, $scope) . ")) {\n" . $this->body($body, $scope, $depth + 1);
+                $code .= "{$pad}{$keyword} (" . self::OPS . '::truthy(' . $this->expr($test, $scope) . ")) {\n" . $this->block($body, $scope, $depth + 1);
             }
             if ($statement->else !== null) {
-                $code .= "{$pad}} else {\n" . $this->body($statement->else, $scope, $depth + 1);
+                $code .= "{$pad}} else {\n" . $this->block($statement->else, $scope, $depth + 1);
             }
 
             return $code . "{$pad}}\n";
         }
         if ($statement instanceof ForStmt) {
             $iterable = $this->expr($statement->iterable, $scope);
-            $scope->declare($statement->value);
             $as = '$v_' . $statement->value;
             if ($statement->key !== null) {
-                $scope->declare($statement->key);
                 $as = '$v_' . $statement->key . ' => ' . $as;
             }
             $scope->enterLoop();
-            $body = $this->body($statement->body, $scope, $depth + 1);
+            $body = $this->block($statement->body, $scope, $depth + 1, array_values(array_filter([$statement->key, $statement->value], static fn(?string $name): bool => $name !== null)), $statement);
             $scope->leaveLoop();
 
             return "{$pad}foreach (" . self::OPS . "::iterable({$iterable}) as {$as}) {\n{$pad}    \$this->c->step();\n{$body}{$pad}}\n";
@@ -360,7 +407,7 @@ final class Compiler
         if ($statement instanceof WhileStmt) {
             $test = $this->expr($statement->test, $scope);
             $scope->enterLoop();
-            $body = $this->body($statement->body, $scope, $depth + 1);
+            $body = $this->block($statement->body, $scope, $depth + 1);
             $scope->leaveLoop();
 
             return "{$pad}while (" . self::OPS . "::truthy({$test})) {\n{$pad}    \$this->c->step();\n{$body}{$pad}}\n";
@@ -377,14 +424,13 @@ final class Compiler
             return "{$pad}{$word};\n";
         }
         if ($statement instanceof TryStmt) {
-            $body = $this->body($statement->body, $scope, $depth + 1);
+            $body = $this->block($statement->body, $scope, $depth + 1);
             $caught = '$e_' . ++$this->tempCount;
             $assign = '';
             if ($statement->variable !== null) {
-                $scope->declare($statement->variable);
                 $assign = "{$pad}    \$v_{$statement->variable} = {$caught}->value();\n";
             }
-            $handler = $this->body($statement->handler, $scope, $depth + 1);
+            $handler = $this->block($statement->handler, $scope, $depth + 1, $statement->variable === null ? [] : [$statement->variable], $statement);
 
             return "{$pad}try {\n{$body}{$pad}} catch (" . self::CATCHABLE . " {$caught}) {\n{$assign}{$handler}{$pad}}\n";
         }
@@ -441,8 +487,19 @@ final class Compiler
             return '[' . implode(', ', array_map(fn(Expr $item): string => $this->expr($item, $scope), $expr->items)) . ']';
         }
         if ($expr instanceof MapLit) {
+            if ($expr->pairs === []) {
+                // An empty map is not an empty list: JSON writes it {} (Ops::emptyMap).
+                return self::OPS . '::emptyMap()';
+            }
             $pairs = [];
+            $written = [];
             foreach ($expr->pairs as [$key, $value]) {
+                if ($key instanceof Str) {
+                    if (isset($written[$key->value])) {
+                        $this->finding($key, \sprintf('"%s" is given twice', $key->value));
+                    }
+                    $written[$key->value] = true;
+                }
                 $pairs[] = ($key instanceof Str ? self::literal($key->value) : self::OPS . '::key(' . $this->expr($key, $scope) . ')') . ' => ' . $this->expr($value, $scope);
             }
 
@@ -553,6 +610,7 @@ final class Compiler
             '/' => "{$ops}::div({$left}, {$right})",
             '//' => "{$ops}::intdiv({$left}, {$right})",
             '%' => "{$ops}::mod({$left}, {$right})",
+            '**' => "{$ops}::pow({$left}, {$right})",
             '??' => "(({$left}) ?? ({$right}))",
             default => throw new \LogicException('Unknown operator ' . $expr->op),
         };
@@ -567,6 +625,11 @@ final class Compiler
                 return self::OPS . "::invoke(\$v_{$callee->name}, {$args})";
             }
             if (isset($this->topFunctions[$callee->name])) {
+                $takes = $this->topParams[$callee->name];
+                if (\count($expr->args) !== $takes) {
+                    $this->finding($expr, \sprintf('"%s" takes %d argument%s, not %d', $callee->name, $takes, $takes === 1 ? '' : 's', \count($expr->args)));
+                }
+
                 return '$this->' . $this->topFunctions[$callee->name] . '(...' . $args . ')';
             }
 
@@ -638,14 +701,18 @@ final class Compiler
         }
     }
 
+    /**
+     * A function written as a value. It sees the variables around it as they are when it runs, and changes them
+     * (they are captured by reference): `let total = 0`, then `items|map(fn(i) { total = total + i })` adds up.
+     */
     private function lambda(FnExpr $fn, Scope $outer): string
     {
         $scope = new Scope([...$outer->declared(), ...$fn->params]);
         $body = $this->body($fn->body, $scope, 4);
         $params = implode(', ', array_map(static fn(string $param): string => '$v_' . $param, $fn->params));
-        $captured = array_diff($outer->declared(), $fn->params);
-        $use = $captured === [] ? '' : ' use ($v_' . implode(', $v_', $captured) . ')';
-        $declared = array_diff($scope->declared(), $outer->declared(), $fn->params);
+        $captured = array_values(array_diff($outer->declared(), $fn->params));
+        $use = $captured === [] ? '' : ' use (&$v_' . implode(', &$v_', $captured) . ')';
+        $declared = array_diff($scope->all(), $outer->declared(), $fn->params);
         $init = $declared === [] ? '' : '                $v_' . implode(' = $v_', $declared) . " = null;\n";
 
         return "(function ({$params}){$use} {\n            \$this->c->step();\n            \$this->c->enter('fn', {$fn->line});\n            try {\n{$init}{$body}                return \$this->c->result(null);\n            } finally {\n                \$this->c->leave();\n            }\n        })";

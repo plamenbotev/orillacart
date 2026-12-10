@@ -72,6 +72,9 @@ final class GeneratedCodeGateTest extends TestCase
         yield 'a call of a closure made in place' => ['        return (function () { return null; })();', 'a call of a value after )'];
         yield 'a call of a member' => ["        return \$this->c->call('x', [])('id');", 'a call of a value after )'];
         yield 'a call of a word' => ["        return null('id');", 'a call of a value after null'];
+        yield 'a reference outside a use list' => ['        $v_a = &$v_b;', 'a reference out of place'];
+        yield 'a reference to another variable in a use list' => ['        return function () use (&$GLOBALS) { return null; };', 'a reference out of place'];
+        yield 'a reference parameter' => ['        return function (&$v_a) { return null; };', 'a reference out of place'];
         yield 'a callable string' => ["        return \\OrillaCart\\Scripting\\Domain\\Ops::invoke('system', ['ls']);", null];
     }
 
