@@ -68,6 +68,7 @@ final readonly class PackageService implements StoppedExtensions
         private ?Recordings $recordings = null,
         private ?AnonymousCaller $callers = null,
         private ?RateLimiter $limits = null,
+        private ?ExtensionCache $cache = null,
     ) {}
 
     /** The guard that lets one anonymous caller's failures count once an hour (TransientRateLimiter). */
@@ -164,6 +165,10 @@ final readonly class PackageService implements StoppedExtensions
         $package->enable($manifest->needs(), $command->grant, $this->clock->now());
         $this->describeFrom($package, $compiled);
         $this->packages->save($package);
+        // An index the version adds covers the records made before it.
+        foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
+            $this->objects?->reindex($slug, $type, $fields);
+        }
         $this->logger->info('The extension "{extension}" was enabled with the permissions {granted}.', ['extension' => $slug, 'granted' => $package->granted() === [] ? 'none' : implode(', ', $package->granted())]);
 
         return $this->view($package, $compiled, []);
@@ -188,6 +193,7 @@ final readonly class PackageService implements StoppedExtensions
         $this->versions?->forget($package);
         $this->translations?->forget($package);
         $this->assets?->forget($slug);
+        $this->cache?->forgetExtension($slug);
         $this->packages->remove($package);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
     }
@@ -642,7 +648,7 @@ final readonly class PackageService implements StoppedExtensions
     /**
      * The latest runs of an extension, newest first.
      *
-     * @return list<array{at: string, what: string, outcome: string, message: ?string, used: array<string, int|float>}>
+     * @return list<array{at: string, what: string, outcome: string, message: ?string, used: array<string, int|float>, log: list<array{level: string, message: string}>}>
      */
     public function runs(string $slug, int $limit = 50): array
     {
@@ -653,8 +659,24 @@ final readonly class PackageService implements StoppedExtensions
             'what' => $run->what(),
             'outcome' => $run->outcome(),
             'message' => $run->message(),
-            'used' => $run->used(),
+            'used' => array_filter($run->used(), static fn(mixed $value): bool => \is_int($value) || \is_float($value)),
+            'log' => self::logLines($run->used()['log'] ?? []),
         ], $this->runs?->recent($slug, $limit) ?? []);
+    }
+
+    /**
+     * @return list<array{level: string, message: string}>
+     */
+    private static function logLines(mixed $lines): array
+    {
+        $valid = [];
+        foreach (\is_array($lines) ? $lines : [] as $line) {
+            if (\is_array($line) && \is_string($line['level'] ?? null) && \is_string($line['message'] ?? null)) {
+                $valid[] = ['level' => $line['level'], 'message' => $line['message']];
+            }
+        }
+
+        return $valid;
     }
 
     /** The shop's own source of the template a file overrides, for the diff; null for a file that overrides nothing. */

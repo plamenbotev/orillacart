@@ -47,6 +47,7 @@ final class Version
      * settings (Setting::BLOCK_TYPES, Setting::$fields), and block patterns (Storefront\BlockPattern).
      * 29: the shop's products as shoppers find them, with its filters and their counts (Registry::catalog,
      * Catalog\CatalogQuery, CatalogPage, CatalogProduct, CatalogFacet).
+     * 30: finding the shop's orders (Orders::search, Order\OrderQuery).
      */
-    public const int CURRENT = 29;
+    public const int CURRENT = 30;
 }

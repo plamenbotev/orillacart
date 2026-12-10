@@ -87,6 +87,9 @@ final readonly class TransientRateLimiter implements RateLimiter
         // What one extension's scripts send out, all their runs together.
         'extension_emails' => [50, 3600],
         'extension_http' => [500, 3600],
+        // Jobs pushed: a job that pushes itself, or a public route that pushes, stops here; high enough for a job
+        // per order in a shop's busiest hour (orillacart_rate_limits changes it).
+        'extension_jobs' => [10000, 3600],
         // OAuth for AI assistants: anyone may register an app or ask for tokens.
         'oauth_register' => [20, 3600],
         // And from the network around the caller (an IPv6 /48, an IPv4 /24): the unconnected apps the shop keeps

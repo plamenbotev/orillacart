@@ -65,7 +65,7 @@ final class Lexer
                 continue;
             }
             if ($char === '"' || $char === "'") {
-                $tokens[] = $this->string($char);
+                array_push($tokens, ...$this->string($char));
                 continue;
             }
             $tokens[] = $this->punctuation();
@@ -85,70 +85,251 @@ final class Lexer
         return $token;
     }
 
+    /** `12`, `1.5`, `1_000_000` (underscores between digits, for reading), `1e20`, `2.5E-3`. */
     private function number(): Token
     {
-        preg_match('/[0-9]+(\.[0-9]+)?/A', $this->source, $match, 0, $this->offset);
+        preg_match('/[0-9]+(?:_[0-9]+)*(?:\.[0-9]+(?:_[0-9]+)*)?(?:[eE][+-]?[0-9]+)?/A', $this->source, $match, 0, $this->offset);
         $number = $match[0] ?? '';
-        $token = $this->token(TokenKind::Number, $number);
+        $token = $this->token(TokenKind::Number, str_replace('_', '', $number));
         $this->offset += \strlen($number);
 
         return $token;
     }
 
-    /** Double quotes take escapes (\n, \t, \", \\, \uXXXX); single quotes take the text as it is. */
-    private function string(string $quote): Token
+    /**
+     * A string's tokens. Single quotes take the text as it is. Double quotes take escapes (\n, \t, \r, \", \\, \#,
+     * \uXXXX) and `#{expression}`, as Twig writes it: `"Hi #{name}"` is `("Hi " ~ (name))`, so the parser sees a
+     * join. Three double quotes start a string of many lines, which ends at three more; when the closing quotes
+     * stand on their own line, their indentation is taken off every line, and the line break after the opening
+     * quotes and before the closing ones are not part of it.
+     *
+     * @return list<Token>
+     */
+    private function string(string $quote): array
     {
-        $startLine = $this->line;
-        $startColumn = $this->column();
-        ++$this->offset;
-        $value = '';
-        $length = \strlen($this->source);
-        while (true) {
-            if ($this->offset >= $length) {
-                throw new SyntaxError('The string is not closed', $startLine, $startColumn);
+        $line = $this->line;
+        $column = $this->column();
+        if ($quote === "'") {
+            $end = strpos($this->source, "'", $this->offset + 1);
+            $newline = strpos($this->source, "\n", $this->offset + 1);
+            if ($end === false || ($newline !== false && $newline < $end)) {
+                throw new SyntaxError($end === false ? 'The string is not closed' : 'The string is not closed before the end of the line', $line, $column);
             }
-            $char = $this->source[$this->offset];
-            if ($char === $quote) {
-                ++$this->offset;
-                break;
-            }
-            if ($char === "\n") {
-                throw new SyntaxError('The string is not closed before the end of the line', $startLine, $startColumn);
-            }
-            if ($char === '\\' && $quote === '"') {
-                $next = $this->source[$this->offset + 1] ?? '';
-                if ($next === 'u' && preg_match('/u([0-9A-Fa-f]{4})(?:\\\\u([0-9A-Fa-f]{4}))?/A', $this->source, $match, 0, $this->offset + 1) === 1) {
-                    $code = (int) hexdec($match[1]);
-                    $low = isset($match[2]) ? (int) hexdec($match[2]) : null;
-                    // A character past U+FFFF is written as JSON writes it, a pair of surrogates: "😀".
-                    if ($code >= 0xD800 && $code <= 0xDBFF && $low !== null && $low >= 0xDC00 && $low <= 0xDFFF) {
-                        $value .= (string) mb_chr(0x10000 + (($code - 0xD800) << 10) + ($low - 0xDC00), 'UTF-8');
-                        $this->offset += 12;
-                        continue;
-                    }
-                    if ($code >= 0xD800 && $code <= 0xDFFF) {
-                        throw new SyntaxError(\sprintf('"\\u%s" is half of a pair of surrogates: write the pair, as "\\ud83d\\ude00"', $match[1]), $this->line, $this->column());
-                    }
-                    $value .= (string) mb_chr($code, 'UTF-8');
-                    $this->offset += 6;
-                    continue;
-                }
-                $value .= match ($next) {
-                    'n' => "\n",
-                    't' => "\t",
-                    'r' => "\r",
-                    '"' => '"',
-                    '\\' => '\\',
-                    default => throw new SyntaxError(\sprintf('Unknown escape "\\%s" in the string', $next), $this->line, $this->column()),
-                };
-                $this->offset += 2;
-                continue;
-            }
-            $value .= $char;
-            ++$this->offset;
+            $value = substr($this->source, $this->offset + 1, $end - $this->offset - 1);
+            $this->offset = $end + 1;
+
+            return [new Token(TokenKind::Text, $value, $line, $column)];
+        }
+        $triple = substr_compare($this->source, '"""', $this->offset, 3) === 0;
+        $opening = $triple ? 3 : 1;
+        $close = $this->closing($this->offset + $opening, $triple, $line, $column);
+        $raw = substr($this->source, $this->offset + $opening, $close - $this->offset - $opening);
+        $this->advanceOver($close + $opening);
+        if ($triple) {
+            $raw = self::dedented($raw, $line, $column);
         }
 
-        return new Token(TokenKind::Text, $value, $startLine, $startColumn);
+        return $this->parts($raw, $line, $column + $opening);
+    }
+
+    /** Where the string that starts at $from ends: the offset of its closing quote(s), past escapes and `#{…}`. */
+    private function closing(int $from, bool $triple, int $line, int $column): int
+    {
+        $length = \strlen($this->source);
+        for ($at = $from; $at < $length; ++$at) {
+            $char = $this->source[$at];
+            if ($char === '\\') {
+                ++$at;
+                continue;
+            }
+            if ($char === "\n" && !$triple) {
+                throw new SyntaxError('The string is not closed before the end of the line: write a string of many lines between """ and """', $line, $column);
+            }
+            if ($char === '#' && ($this->source[$at + 1] ?? '') === '{') {
+                $at = self::interpolationEnd($this->source, $at + 2, $line, $column);
+                continue;
+            }
+            if ($char === '"' && (!$triple || substr_compare($this->source, '"""', $at, 3) === 0)) {
+                return $at;
+            }
+        }
+
+        throw new SyntaxError('The string is not closed', $line, $column);
+    }
+
+    /** The offset of the `}` that closes a `#{` whose expression starts at $from: braces and strings inside skipped. */
+    private static function interpolationEnd(string $source, int $from, int $line, int $column): int
+    {
+        $depth = 1;
+        $length = \strlen($source);
+        for ($at = $from; $at < $length; ++$at) {
+            $char = $source[$at];
+            if ($char === "\n") {
+                break;
+            }
+            if ($char === '"' || $char === "'") {
+                for (++$at; $at < $length && $source[$at] !== $char && $source[$at] !== "\n"; ++$at) {
+                    if ($source[$at] === '\\' && $char === '"') {
+                        ++$at;
+                    }
+                }
+                continue;
+            }
+            if ($char === '{') {
+                ++$depth;
+            } elseif ($char === '}' && --$depth === 0) {
+                return $at;
+            }
+        }
+
+        throw new SyntaxError('"#{" is not closed by "}" on its line', $line, $column);
+    }
+
+    /** Moves past a string to $offset, counting the lines it spans. */
+    private function advanceOver(int $offset): void
+    {
+        for ($at = $this->offset; $at < $offset; ++$at) {
+            if ($this->source[$at] === "\n") {
+                ++$this->line;
+                $this->lineStart = $at + 1;
+            }
+        }
+        $this->offset = $offset;
+    }
+
+    /** A string of many lines as meant: indented as the closing quotes are, without the first and last line breaks. */
+    private static function dedented(string $raw, int $line, int $column): string
+    {
+        if (str_starts_with($raw, "\r\n")) {
+            $raw = substr($raw, 2);
+        } elseif (str_starts_with($raw, "\n")) {
+            $raw = substr($raw, 1);
+        }
+        $lines = explode("\n", str_replace("\r\n", "\n", $raw));
+        $last = $lines[\count($lines) - 1];
+        if (\count($lines) === 1 || trim($last, " \t") !== '') {
+            return implode("\n", $lines);
+        }
+        array_pop($lines);
+        foreach ($lines as $index => $text) {
+            if (str_starts_with($text, $last)) {
+                $lines[$index] = substr($text, \strlen($last));
+            } elseif (trim($text, " \t") === '') {
+                $lines[$index] = '';
+            } else {
+                throw new SyntaxError(\sprintf('Line %d of the string is indented less than its closing """', $index + 1), $line + $index + 1, 1);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The tokens of a double-quoted string's text: one string, or a join of its texts and `#{…}` expressions.
+     *
+     * @return list<Token>
+     */
+    private function parts(string $raw, int $line, int $column): array
+    {
+        /** @var list<string|list<Token>> $parts */
+        $parts = [];
+        $buffer = '';
+        $length = \strlen($raw);
+        $lineOf = $line;
+        $columnBase = $column;
+        $lineStartAt = 0;
+        for ($at = 0; $at < $length; ++$at) {
+            $char = $raw[$at];
+            if ($char === "\n") {
+                ++$lineOf;
+                $lineStartAt = $at + 1;
+                $columnBase = 1;
+            }
+            if ($char === '#' && ($raw[$at + 1] ?? '') === '{') {
+                $end = self::interpolationEnd($raw, $at + 2, $lineOf, $columnBase + $at - $lineStartAt);
+                $inner = substr($raw, $at + 2, $end - $at - 2);
+                if (trim($inner) === '') {
+                    throw new SyntaxError('"#{}" holds no expression', $lineOf, $columnBase + $at - $lineStartAt);
+                }
+                $parts[] = $buffer;
+                $parts[] = self::shifted(self::tokens($inner), $lineOf, $columnBase + $at - $lineStartAt + 2);
+                $buffer = '';
+                $at = $end;
+                continue;
+            }
+            if ($char !== '\\') {
+                $buffer .= $char;
+                continue;
+            }
+            $next = $raw[$at + 1] ?? '';
+            if ($next === 'u' && preg_match('/u([0-9A-Fa-f]{4})(?:\\\\u([0-9A-Fa-f]{4}))?/A', $raw, $match, 0, $at + 1) === 1) {
+                $code = (int) hexdec($match[1]);
+                $low = isset($match[2]) ? (int) hexdec($match[2]) : null;
+                // A character past U+FFFF is written as JSON writes it, a pair of surrogates: "😀".
+                if ($code >= 0xD800 && $code <= 0xDBFF && $low !== null && $low >= 0xDC00 && $low <= 0xDFFF) {
+                    $buffer .= (string) mb_chr(0x10000 + (($code - 0xD800) << 10) + ($low - 0xDC00), 'UTF-8');
+                    $at += 11;
+                    continue;
+                }
+                if ($code >= 0xD800 && $code <= 0xDFFF) {
+                    throw new SyntaxError(\sprintf('"\\u%s" is half of a pair of surrogates: write the pair, as "\\ud83d\\ude00"', $match[1]), $lineOf, $columnBase + $at - $lineStartAt);
+                }
+                $buffer .= (string) mb_chr($code, 'UTF-8');
+                $at += 5;
+                continue;
+            }
+            $buffer .= match ($next) {
+                'n' => "\n",
+                't' => "\t",
+                'r' => "\r",
+                '"' => '"',
+                '\\' => '\\',
+                '#' => '#',
+                default => throw new SyntaxError(\sprintf('Unknown escape "\\%s" in the string', $next), $lineOf, $columnBase + $at - $lineStartAt),
+            };
+            ++$at;
+        }
+        if ($parts === []) {
+            return [new Token(TokenKind::Text, $buffer, $line, $column - 1)];
+        }
+        $parts[] = $buffer;
+        // ("text" ~ (expression) ~ "text" …): a string, whatever the expressions are.
+        $tokens = [new Token(TokenKind::Punctuation, '(', $line, $column - 1)];
+        foreach ($parts as $index => $part) {
+            if ($index > 0) {
+                $tokens[] = new Token(TokenKind::Punctuation, '~', $line, $column - 1);
+            }
+            if (\is_string($part)) {
+                $tokens[] = new Token(TokenKind::Text, $part, $line, $column - 1);
+                continue;
+            }
+            $tokens[] = new Token(TokenKind::Punctuation, '(', $part === [] ? $line : $part[0]->line, $part === [] ? $column : $part[0]->column);
+            array_push($tokens, ...$part);
+            $tokens[] = new Token(TokenKind::Punctuation, ')', $line, $column - 1);
+        }
+        $tokens[] = new Token(TokenKind::Punctuation, ')', $line, $column - 1);
+
+        return $tokens;
+    }
+
+    /**
+     * An expression's tokens placed where it stands in the source; its end dropped.
+     *
+     * @param list<Token> $tokens
+     *
+     * @return list<Token>
+     */
+    private static function shifted(array $tokens, int $line, int $column): array
+    {
+        $placed = [];
+        foreach ($tokens as $token) {
+            if ($token->kind === TokenKind::End || $token->kind === TokenKind::Newline) {
+                continue;
+            }
+            $placed[] = new Token($token->kind, $token->value, $line + $token->line - 1, $token->line === 1 ? $column + $token->column - 1 : $token->column);
+        }
+
+        return $placed;
     }
 
     private function punctuation(): Token

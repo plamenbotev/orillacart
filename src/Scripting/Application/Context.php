@@ -10,6 +10,7 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
@@ -23,6 +24,7 @@ final class Context
     private int $calls = 0;
     private int $httpCalls = 0;
     private int $emails = 0;
+    private int $jobs = 0;
     private int $queries = 0;
     private int $bytes = 0;
     private float $startedAt;
@@ -49,6 +51,76 @@ final class Context
         public readonly Grant $grant = new Grant(),
     ) {
         $this->startedAt = hrtime(true) / 1e9;
+    }
+
+    /** @var array<string, string|bool|null> settings the run saved, read as saved */
+    private array $changedSettings = [];
+    /** @var list<array{level: string, message: string}> */
+    private array $log = [];
+    public const int MOST_LOG_LINES = 20;
+
+    /** One of the extension's settings as the run sees it: as it saved it, or as the manager did. */
+    public function setting(string $key): string|bool|null
+    {
+        return \array_key_exists($key, $this->changedSettings) ? $this->changedSettings[$key] : ($this->grant->settings[$key] ?? null);
+    }
+
+    public function settingChanged(string $key, string|bool|null $value): void
+    {
+        $this->changedSettings[$key] = $value;
+    }
+
+    /** A line the script logged, for the run's record: the first MOST_LOG_LINES of them. */
+    public function logged(string $level, string $message): void
+    {
+        if (\count($this->log) < self::MOST_LOG_LINES) {
+            $this->log[] = ['level' => $level, 'message' => $message];
+        }
+    }
+
+    /** @return list<array{level: string, message: string}> */
+    public function log(): array
+    {
+        return $this->log;
+    }
+
+    /** The currency of what the run was handed, where it says one: the currency its answers' amounts are in. */
+    private ?string $currency = null;
+
+    public function runsIn(string $currency): void
+    {
+        $this->currency = strtoupper($currency);
+    }
+
+    /**
+     * An amount the run answers the shop with (a fee, a rate, an adjustment), as decimal text: money in another
+     * currency than the one the run was handed is the script's error, not an amount taken as this currency's.
+     */
+    public function amount(mixed $amount): ?string
+    {
+        if ($amount === null) {
+            return null;
+        }
+        $own = $amount instanceof Money ? Ops::currencyOf($amount) : null;
+        if ($own !== null && $this->currency !== null && $own !== $this->currency) {
+            throw new ScriptError(\sprintf('The amount is in %s, but the shop asked in %s: convert it first', $own, $this->currency));
+        }
+
+        return $amount instanceof Money ? $amount->toFixed() : Money::of(Ops::text($amount))->toFixed();
+    }
+
+    /** @var \Closure(): void|null called once, before the run's first call that spends or writes */
+    private ?\Closure $spending = null;
+
+    /**
+     * What to do before the run first spends what is counted by the hour or changes something: an HTTP call, an
+     * email, a job, a write. A public route's anonymous visitor is counted there; over its limit the call fails.
+     *
+     * @param \Closure(): void $spending
+     */
+    public function whenSpending(\Closure $spending): void
+    {
+        $this->spending = $spending;
     }
 
     /** Counts a loop iteration or a function call; stops the run when the steps or the time are used up. */
@@ -147,11 +219,47 @@ final class Context
         return $value;
     }
 
-    /** Counts bytes a string or list took; the generated code calls it for what can grow (`~`, filters). */
+    /**
+     * Counts bytes a string or list took; the generated code calls it for what can grow (`~`, filters).
+     *
+     * @template T
+     *
+     * @param T $value
+     *
+     * @return T
+     */
     public function bytes(mixed $value): mixed
     {
         $size = \is_string($value) ? \strlen($value) : (\is_array($value) ? \count($value) * 16 : 0);
         if (($this->bytes += $size) > $this->budget->bytes) {
+            throw new BudgetExceeded(\sprintf('The script made more than %d bytes of values', $this->budget->bytes));
+        }
+
+        return $value;
+    }
+
+    /**
+     * Counts queries a host function made beyond the one its call counts (a search reading what it found).
+     */
+    public function queried(int $more): void
+    {
+        if ($more > 0 && ($this->queries += $more) > $this->budget->queries) {
+            throw new BudgetExceeded(\sprintf('The script made more than %d queries', $this->budget->queries));
+        }
+    }
+
+    /**
+     * Counts what a host function gives the script, all of it, as the bytes it made: a search's results, an answer.
+     *
+     * @template T
+     *
+     * @param T $value
+     *
+     * @return T
+     */
+    public function measured(mixed $value): mixed
+    {
+        if (($this->bytes += Ops::size($value)) > $this->budget->bytes) {
             throw new BudgetExceeded(\sprintf('The script made more than %d bytes of values', $this->budget->bytes));
         }
 
@@ -196,6 +304,11 @@ final class Context
         }
         [$function, $captured] = $resolved;
         $this->allow($function);
+        if ($this->spending !== null && ($function->writes === true || \in_array($function->counts, [HostFunction::HTTP, HostFunction::EMAIL, HostFunction::JOB], true))) {
+            $spending = $this->spending;
+            $this->spending = null;
+            $spending();
+        }
         $this->count($function);
         $this->step();
         // The time host calls waited (HTTP, mail, queries) is the script's own: none starts once it is spent.
@@ -268,6 +381,9 @@ final class Context
         }
         if ($function->counts === HostFunction::EMAIL && ++$this->emails > $this->budget->emails) {
             throw new BudgetExceeded(\sprintf('The script sent more than %d emails', $this->budget->emails));
+        }
+        if ($function->counts === HostFunction::JOB && ++$this->jobs > $this->budget->jobs) {
+            throw new BudgetExceeded(\sprintf('The script pushed more than %d jobs', $this->budget->jobs));
         }
         if ($function->counts === HostFunction::QUERY && ++$this->queries > $this->budget->queries) {
             throw new BudgetExceeded(\sprintf('The script made more than %d queries', $this->budget->queries));

@@ -32,7 +32,7 @@ use Psr\Clock\ClockInterface;
 final readonly class ScriptTests
 {
     /** The stand-ins that only record what a test asked for: they reach no one and change nothing. */
-    public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push'];
+    public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push', 'jobs.cancel'];
 
     public function __construct(private Scripts $scripts) {}
 
@@ -95,11 +95,59 @@ final readonly class ScriptTests
         } catch (ScriptError $e) {
             return new TestResult($name, false, $e->getMessage(), null, [], [], []);
         }
-        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $at = null) use (&$jobs): null {
-            $jobs[] = ['name' => Ops::text($name), 'payload' => Ops::plain($payload), 'at' => $at === null ? null : Ops::text($at)];
+        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs): string {
+            $options = \is_string($options) ? ['at' => $options] : (\is_array($options) ? $options : []);
+            $job = ['name' => Ops::text($name), 'payload' => Ops::plain($payload), 'at' => ($options['at'] ?? null) === null ? null : Ops::text($options['at'])];
+            if (($options['key'] ?? null) !== null) {
+                $job['key'] = Ops::text($options['key']);
+            }
+            $jobs[] = $job;
+
+            return $job['name'] . ':' . ($job['key'] ?? (string) \count($jobs));
+        }, 1, 3, '', writes: true);
+        // What a run keeps (the cache, a setting) and says (the log) stays in the test: nothing of the shop's changes.
+        /** @var array<string, mixed> $kept */
+        $kept = [];
+        $fakes[] = new HostFunction('cache.get', static function (Context $c, mixed $key) use (&$kept): mixed {
+            return $kept[Ops::text($key)] ?? null;
+        }, 1, 1, '', writes: false);
+        $fakes[] = new HostFunction('cache.set', static function (Context $c, mixed $key, mixed $value, mixed $seconds) use (&$kept): null {
+            $kept[Ops::text($key)] = $value;
 
             return null;
-        }, 1, 3, '', writes: true);
+        }, 3, 3, '', writes: true);
+        $fakes[] = new HostFunction('cache.forget', static function (Context $c, mixed $key) use (&$kept): null {
+            unset($kept[Ops::text($key)]);
+
+            return null;
+        }, 1, 1, '', writes: true);
+        $fakes[] = new HostFunction('cache.remember', static function (Context $c, mixed $key, mixed $seconds, mixed $make) use (&$kept): mixed {
+            return $kept[Ops::text($key)] ??= Ops::invoke($make, []);
+        }, 3, 3, '', writes: true);
+        $fakes[] = new HostFunction('settings.set', static function (Context $c, mixed $key, mixed $value): null {
+            $c->settingChanged(Ops::text($key), $value === null ? null : (\is_bool($value) ? $value : Ops::text($value)));
+
+            return null;
+        }, 2, 2, '', writes: true);
+        foreach (['info', 'warn', 'error'] as $level) {
+            $fakes[] = new HostFunction('log.' . $level, static function (Context $c, mixed $message, mixed $data = null) use ($level): null {
+                $c->logged($level, mb_strimwidth(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)), 0, 500, '…'));
+
+                return null;
+            }, 1, 2, '', writes: false, takesValues: true);
+        }
+        $fakes[] = new HostFunction('jobs.cancel', static function (Context $c, mixed $id) use (&$jobs): bool {
+            foreach ($jobs as $index => $job) {
+                if ($job['name'] . ':' . ($job['key'] ?? (string) ($index + 1)) === Ops::text($id)) {
+                    unset($jobs[$index]);
+                    $jobs = array_values($jobs);
+
+                    return true;
+                }
+            }
+
+            return false;
+        }, 1, 1, '', writes: true);
         if (isset($props['now'])) {
             try {
                 $now = new \DateTimeImmutable(Ops::text($props['now']));
@@ -218,14 +266,14 @@ final readonly class ScriptTests
     /**
      * A function a test's map may answer: one that reads, past the script itself (the shop, the extension's records,
      * a namespace an add-on gives); not the language's own helpers, nor what a test answers otherwise (http, time,
-     * settings, jobs).
+     * settings, jobs, the cache, the log).
      */
     private static function mockable(HostFunction $function): bool
     {
         if ($function->writes !== false || \in_array($function->name, self::RECORDED, true)) {
             return false;
         }
-        foreach (['http.', 'time.', 'settings.', 'jobs.'] as $own) {
+        foreach (['http.', 'time.', 'settings.', 'jobs.', 'cache.', 'log.'] as $own) {
             if (str_starts_with($function->name, $own)) {
                 return false;
             }
@@ -298,7 +346,7 @@ final readonly class ScriptTests
      *
      * @param array<string, mixed> $answers
      *
-     * @return array{status: int, headers: array<string, string>, body: string, json: mixed}
+     * @return array{status: int, headers: array<string, string>, body: string, json: mixed, truncated: bool}
      */
     private static function answer(array $answers, string $method, string $url): array
     {
@@ -330,6 +378,6 @@ final readonly class ScriptTests
             $headers[strtolower((string) $header)] = Ops::text($value);
         }
 
-        return ['status' => isset($answer['status']) ? (int) Ops::text($answer['status']) : 200, 'headers' => $headers, 'body' => $body, 'json' => $json];
+        return ['status' => isset($answer['status']) ? (int) Ops::text($answer['status']) : 200, 'headers' => $headers, 'body' => $body, 'json' => $json, 'truncated' => Ops::truthy($answer['truncated'] ?? false)];
     }
 }

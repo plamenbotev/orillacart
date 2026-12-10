@@ -89,7 +89,7 @@ final class Values
         }
         $json = json_decode($notification->body, true);
 
-        return ['headers' => $headers, 'body' => $notification->body, 'json' => \is_array($json) ? $json : null, 'query' => $notification->query];
+        return ['headers' => $headers, 'body' => $notification->body, 'raw' => $notification->body, 'json' => \is_array($json) ? $json : null, 'query' => $notification->query];
     }
 
     /** @return array<string, mixed> */
@@ -201,7 +201,8 @@ final class Values
             'shipping_option' => $order->shippingOption,
             'note' => $order->note,
             'fields' => $order->fields,
-            'fees' => self::record($order->fees),
+            // Amounts, as the order's others are: money in the order's currency.
+            'fees' => array_map(static fn(string $amount): Money => Ops::inCurrency(Money::of($amount), $order->currency), $order->fees),
             'test' => $order->test,
         ];
     }

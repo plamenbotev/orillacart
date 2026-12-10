@@ -13,6 +13,15 @@ interface Orders
     public function find(int $number): ?OrderSummary;
 
     /**
+     * The orders the query finds, newest first: at most its limit (up to OrderQuery::MOST). Since version 30.
+     *
+     * @return list<OrderSummary>
+     *
+     * @throws \InvalidArgumentException for a status or payment state the shop does not have
+     */
+    public function search(OrderQuery $query): array;
+
+    /**
      * Marks the order for the order filter with this id; marking it again changes nothing. Since version 8.
      *
      * @param string $filterId an OrderFilter's id: lowercase letters, digits and underscores, up to 40

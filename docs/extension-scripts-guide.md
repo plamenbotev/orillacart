@@ -99,7 +99,11 @@ fn statements(items, limit) {
 - `assert test` and `assert test, "message"` fail with kind `assertion` when the test is false, naming the line.
   They are for an extension's own tests (§16) and for guarding what must hold.
 - `fn(x) { … }` as an expression is a closure. It sees the variables around it as they are when it runs, and
-  changes them, so a closure can add up; `let f = fn(…) { … }` may call `f` itself.
+  changes them, so a closure can add up; `let f = fn(…) { … }` may call `f` itself. Each pass of a loop has its
+  own variables: closures made in a loop each keep the item and the `let`s of their own pass
+  (`for i in [0, 1] { fs = fs|merge([fn() { return i }]) }` gives closures answering 0 and 1).
+- Code nests at most 200 deep (blocks in blocks, brackets in brackets); deeper is a finding as the file is read:
+  split it into functions.
 - A function is called with as many arguments as it takes: a top-level function's calls are checked as the
   package compiles, a closure's when it is called. The shop gives a handler what it has; one may take fewer
   (`fn quote(shipment)` without the settings).
@@ -121,7 +125,7 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 
 | Form                                                        | Meaning                                                                         |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `a.b`, `a["b"]`, `a[0]`                                     | a member of a map, an item of a list, a character of a string; null when absent |
+| `a.b`, `a["b"]`, `a[0]`, `a[-1]`                            | a member of a map, an item of a list (`-1` the last), a character of a string; null when absent |
 | `a ~ b`                                                     | text concatenation; numbers and money become text first                         |
 | `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `-a` | arithmetic; `//` is whole division                                              |
 | `a ** b`                                                    | `a` to the power of `b`; `-2 ** 2` is -4                                        |
@@ -129,6 +133,7 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | `a and b`, `a or b`, `not a`                                | logic, short-circuit                                                            |
 | `a in b`, `a not in b`                                      | membership in a list or map (by value), or a substring of a string              |
 | `a starts with b`, `a ends with b`                          | text prefix and suffix                                                          |
+| `a matches "/pattern/flags"`                                | whether the text matches the regular expression (see Matching below)            |
 | `a ?? b`                                                    | `a` unless it is null                                                           |
 | `a ? b : c`, `a ?: c`                                       | choice; the short form gives `a` when it is truthy                              |
 | `a..b`                                                      | a list of whole numbers from `a` to `b`, at most 10 000                         |
@@ -136,7 +141,7 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | `a is test`, `a is not test`                                | a test (§5)                                                                     |
 | `f(args)`, `ns.function(args)`                              | a call: a closure or top-level function, or a host function                     |
 
-Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`, `..`, `~`, `+ -`, `* / // %`,
+Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`/`matches`, `..`, `~`, `+ -`, `* / // %`,
 `**`, then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig 4. `not` binds
 tighter than a comparison, as in Twig: `not a == b` is `(not a) == b`; write `a != b` or `not (a == b)`.
 
@@ -146,12 +151,36 @@ tighter than a comparison, as in Twig: `not a == b` is `(not a) == b`; write `a 
 | ------- | ---------------------------- | ------------------------------------------------------------------------- |
 | null    | `null`                       | also what a missing key or a function without `return` gives              |
 | boolean | `true`, `false`              |                                                                           |
-| number  | `3`, `2.5`                   | a string that looks like a number counts in arithmetic; a whole number past 9 223 372 036 854 775 807 is a finding |
+| number  | `3`, `2.5`, `1_000_000`, `1e3` | a string that looks like a number counts in arithmetic; `_` separates digits; a number with an exponent is a decimal one; a whole number past 9 223 372 036 854 775 807 is a finding, and arithmetic that would pass it (`+`, `-`, `*`, `**`) an error the script may catch, never a silent decimal |
 | money   | `money("19.90")`, `money(5, "USD")` | exact to four decimals; `.currency` is the one given, or the one the host gave it in (a session's, an order's) |
-| string  | `"text"`, `'raw'`            | double quotes know `\n \t \r \" \\ \uXXXX`; single quotes know no escapes |
+| string  | `"text"`, `'raw'`, `"""…"""` | double quotes know `\n \t \r \" \\ \# \uXXXX` and `#{expression}`; single quotes know no escapes and no `#{}`; triple quotes span lines (below) |
 | list    | `[1, 2, 3]`                  | a trailing comma is allowed; over several lines, line ends separate items |
 | map     | `{ a: 1, "b c": 2 }`         | keys are bare words or strings; order is kept; `{}` is an empty map, `{}` in JSON |
 | closure | `fn(x) { return x }`         |                                                                           |
+
+**Text with values in it.** `"#{n} items to #{order.billing.city}"` writes each expression's value into the
+text, as `~` would; `\#` writes a `#` itself. A string between `"""` and `"""` may span lines, for a message or a
+piece of HTML: the line break after the opening quotes and the one before the closing quotes are dropped, and each
+line loses the indentation of the closing quotes, so it can be indented with the code. It knows the escapes and
+`#{}` of double quotes.
+
+```
+fn message(order) {
+  return """
+    Order #{order.number} is on its way.
+    It goes to #{order.shipping_address.city ?? order.billing.city}.
+    """
+}
+```
+
+**Matching.** `text matches "/^[A-Z]{2}-\\d+$/"` tests a regular expression, written between slashes with any of
+the flags `i` (any case), `m` (`^` and `$` at each line), `s` (`.` takes a line break) and `x` (spaces ignored);
+it always reads text as UTF-8. `regex.find(text, pattern)` gives the first match as `{ text, at, groups, named }`
+(`at` the character it starts at, `groups` the numbered groups, `named` those written `(?<name>…)`) or null;
+`regex.find_all` every match (at most 1000); `regex.replace(text, pattern, with)` replaces every match with a text
+(`$1` a group) or what `fn(match)` gives; `regex.split(text, pattern)` gives the pieces between matches. A pattern
+is at most 1000 characters, and one that would take too long (`/^(a+)+$/` on a long text) is an error the script
+may catch rather than the request's time.
 
 Money arithmetic is exact to four decimals: money plus or minus money or a number (`price + 1` adds one of the
 currency), money times or divided by a number, each rounded half away from zero; money divided by money is a
@@ -172,7 +201,8 @@ string, false and an empty list or map: `0|default(1)` is 0. `x ?? y` tests only
 **Equality.** `==` compares numbers by value, money by amount (with money or a number), lists and maps by what
 they hold, and everything else exactly. `"1" == 1` is false.
 
-**Member access.** `a.b` on a map is `a["b"]`; on a list, `a[0]`; on a string, a character. A missing key gives
+**Member access.** `a.b` on a map is `a["b"]`; on a list, `a[0]`, and `a[-1]` counts from the end; on a string,
+a character. A missing key gives
 null, never an error, so `order.shipping_address.city` is null when there is no shipping address and
 `order.shipping_address.city ?? order.billing.city` reads as intended.
 
@@ -185,7 +215,11 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `abs`                                   | number, money   | without its sign                                                |
 | `capitalize`, `lower`, `upper`, `title` | text            | the usual cases                                                 |
 | `default(v)`                            | anything        | the value unless empty (null, "", false, [], {}), else `v`      |
+| `column(key)`                           | list of maps    | each item's value under the key                                 |
+| `filter(fn)`                            | list, map       | the items for which `fn(value)` or `fn(value, key)` is truthy; a list stays a list |
+| `find(fn)`                              | list, map       | the first item for which the closure is truthy, or null         |
 | `first`, `last`                         | list, text      | the first or last item or character; null for an empty list     |
+| `group_by(key)`, `group_by(fn)`         | list            | a map of lists, by the items' value under the key or what the closure gives |
 | `join(sep)`                             | list            | the items as text with the separator                            |
 | `json`                                  | anything        | as JSON text                                                    |
 | `keys`, `values`                        | map             | its keys or values as a list                                    |
@@ -194,15 +228,21 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `merge(other)`                          | list, map       | the two together; a list appends, a map overrides by key (number keys kept) |
 | `number(decimals, point, thousands)`    | number, money   | formatted, `1234.5\|number(2, ",", ".")` → `1.234,50`; 0 to 20 decimals |
 | `replace({ from: to })`                 | text            | each `from` replaced by its `to`                                |
+| `reduce(fn, initial)`                   | list, map       | `fn(carry, value)` or `fn(carry, value, key)` over the items, from `initial` (null when left out) |
 | `reverse`                               | list, text      | backwards                                                       |
 | `round(decimals, method)`               | number, money   | rounded `"common"` (half away from zero), `"ceil"` or `"floor"`; -20 to 20 decimals, money 0 to 4 |
 | `slice(start, length)`                  | list, text      | a part; `length` may be left out                                |
 | `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning negative, zero or positive |
+| `sort_by(key)`, `sort_by(fn, "desc")`   | list            | by the items' value under the key or what the closure gives, `"asc"` or `"desc"`; equal ones keep their order, nulls go last either way |
 | `split(sep)`                            | text            | a list; an empty separator splits into characters               |
+| `sum`, `sum(key)`                       | list            | the numbers or money added, or the items' values under the key; money stays money |
 | `trim`, `trim(chars)`                   | text            | without surrounding whitespace or the given characters          |
+| `unique`                                | list            | each value once, the first kept (`1` and `1.0` are one; money by amount and currency) |
 
 Tests: `x is defined` (not null), `empty` (null, "", false, an empty list or map), `null`, `number`, `string`,
-`money`, `list`, `map` (`{}` too), `iterable` (list or map), `even`, `odd`. `is not` negates.
+`money`, `list`, `map` (`{}` too), `iterable` (list or map), `even`, `odd`, and `has("key")` (a map that has the
+key, even with null under it). `is not` negates. A filter or test given more or fewer arguments than it takes is a
+finding as the package compiles: `"a"|upper(1)` is `The filter "upper" takes 0 arguments, not 1`.
 
 ```
 fn filters(order) {
@@ -246,7 +286,10 @@ typed again. `goes_with: []` keeps it whatever changes, for a secret that goes t
 a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). The manager fills them on the Extensions screen; a secret is sealed in the
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
-block inside its declaration adds settings that only it sees. A provider whose required settings are empty is
+block inside its declaration adds settings that only it sees. `settings.set("token", value)` saves one of the
+declared settings as the manager would, checked the same way (a choice one of its values; null clears it): for
+what the script learns and keeps, a token it renewed or the day it last synchronised. `settings.get` answers the
+new value in the same run. A provider whose required settings are empty is
 not offered at all, so a script need not check for them.
 
 ## 7. Failing, and what the shop does about it
@@ -366,7 +409,7 @@ payment_gateway "payfast" {
 | `not_ready(settings, currency, decimals)`    | the settings, the shop's currency and its decimals                                                                                                                                                                                                                 | a message when the gateway cannot be offered, else null                        |
 | `reference(back)`                            | `back`: query (the return URL's parameters), cancelled                                                                                                                                                                                                             | the payment's reference, or null when the return is not this gateway's         |
 | `returned(reference, back, settings)`        | as above                                                                                                                                                                                                                                                           | a `payment.*` outcome                                                          |
-| `notified(notification, settings)`           | `notification`: headers (lower-case names), body, json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
+| `notified(notification, settings)`           | `notification`: headers (lower-case names), body, raw (the body as sent), json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
 | `check(reference, transaction_id, settings)` | what the shop knows                                                                                                                                                                                                                                                | a `payment.*` outcome                                                          |
 | `refund(request, settings)`                  | `request`: id, order_number, reference, transaction_id, amount, currency, reason                                                                                                                                                                                   | `payment.refunded(…)`, `payment.refund_pending(…)` or `payment.refund_done(…)` |
 
@@ -679,7 +722,9 @@ page "/support" { template: "support.html.twig" } fn(request) {
 A route lives at `/wp-json/orillacart/v1/x/<extension>/<path>` and runs through the shop's own REST pipeline:
 authorization, the REST nonce for browsers, API keys and OAuth for agents, the rate limit of a visitor's forms (a public
 route that changes something: 1 200 per caller in 10 minutes for all the extension's, or the route's own `limit: n`
-or `limit: none`; reads and signed-in callers are not counted: "Budgets and failures" in `docs/extension-scripts.md`),
+or `limit: none`; signed-in callers are not counted, and a public read only from the moment it spends: the first
+call that writes, mails, calls out or pushes a job counts the visitor, and one over the limit answers 429 with
+`Retry-After`; "Budgets and failures" in `docs/extension-scripts.md`),
 and the change log. `who` is `public`, `account` (a logged-in customer) or `manager` (the default). A manager route is also one of the
 assistant's tools, `x_<extension>_<method>_<path>` (`x_payfast_post_refunds`), unless it says `tool: false`; `tool:
 "name"` names it, `title`, `description`, `input` (a JSON schema of the body) and `risk` describe it, and without
@@ -691,11 +736,23 @@ the shop's data to another host. Path
 parameters are `{name}`.
 
 The handler receives one map: `method`, `path`, `params` (from the path), `query`, `body` (the JSON body as a
-map, or null), `headers` (lower-case names) and `user: { id, logged_in, manager }`. It answers with a map or
+map, or null), `raw` (the body as sent, byte for byte), `headers` (lower-case names: `accept`, `accept-language`,
+`content-type`, `user-agent`, `x-request-id`, and the signature headers of webhooks: Stripe's, Standard
+Webhooks' and Svix's, GitHub's, Shopify's, PayPal's; never cookies or `authorization`) and
+`user: { id, logged_in, manager }`.
+
+**Webhooks.** A provider that calls the shop back signs what it sends; a public route checks it before believing a
+word: `if not webhook.verify(request, settings.get("signing_secret"), "stripe") { return respond.error(401,
+"Not signed") }`. The schemes are `stripe` (`Stripe-Signature`), `standard` (Standard Webhooks, as Svix and
+others send them: `webhook-id`, `webhook-timestamp`, `webhook-signature`, the secret as `whsec_…`) and `github`
+(`X-Hub-Signature-256`). A timestamped signature more than five minutes from now is no match, so an old request
+sent again proves nothing; the comparison takes the same time whatever it finds. Another provider's scheme is
+`crypto.hmac` over `request.raw` and `crypto.equals` with the header. A gateway's `notified` gets the same `raw`
+and headers. It answers with a map or
 list, sent as JSON, or with one of `respond.json(data, status?)`, `respond.error(status, message)`,
 `respond.redirect(url, status?)` and `respond.html(template, data?, status?)`. A redirect goes to a path or
 address of the site, or over https to a host declared in `needs.http`; anywhere else is an error. Its status is
-301 to 308, 302 when left out. Because WordPress's REST server
+301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). Because WordPress's REST server
 answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. A stopped extension's routes
 answer 503 with a plain message. The same routes become the assistant's tools when declared as such (PLAN 331).
 
@@ -909,8 +966,9 @@ fn open(subject, order) {
 fn overdue() {
   return objects.ticket.query({ where: { state: "open", "due <": time.today() }, order_by: "due", limit: 100 })
 }
-fn next_page(after) { return objects.ticket.query({ order_by: "-id", limit: 50, after: after }) }
+fn next_page(after) { return objects.ticket.page({ where: { state: "open" }, order_by: "due", limit: 50, after: after }) }
 fn close(id) { return objects.ticket.update(id, { state: "closed" }) }
+fn close_all_of(order) { return objects.ticket.update_where({ order: order, state: "open" }, { state: "closed" }) }
 fn lead(product_id, days) { fields.set("product", product_id, "lead_time", days) }
 ```
 
@@ -920,12 +978,27 @@ default), `number`, `money`, `boolean`, `date` (`"2026-12-01"`), `datetime`, `ch
 takes `required` and `default`. A record always has `id`, `created_at` and `updated_at`.
 
 `objects.<type>.create(data)` answers the record with its id; `find(id)`, `update(id, data)` and `delete(id)` do
-what they say; `count({ where })` counts. `query({ where, order_by, limit, after })` filters on the fields in
-`index`, the references and `id` only; a filter on anything else is refused, since it would scan. A `where` key
-is a field name, or a field name, a space and one of `= != < <= > >=`: `{ "priority >=": 5 }`. `order_by` is an
-indexed field, `id`, `created_at` or `updated_at`, with a leading `-` for descending. `limit` is 1 to 200, 50
-by default; `after` is the last id of the previous page, for the next one. A reference field holds the id, and a
-record whose `customer` is erased under a personal data request goes with the customer. The id must be the shop's:
+what they say; `count({ where })` counts. `query({ where, order_by, limit, after })` gives a list of records and
+`page(…)` the same as `{ records, next, has_more }`. They filter on the fields in `index`, the reference fields
+(always indexed), `id`, `created_at` and `updated_at`; a filter on anything else is refused, since it would scan,
+and so is a key the query does not take. A `where` key is a field name, or a field name, a space and one of
+`= != < <= > >= in` and `not in`: `{ "priority >=": 5 }`, `{ "state in": ["open", "waiting"] }` (a list of at
+most 100). `{ due: null }` finds the records with no due date and `{ "due !=": null }` those with one; null
+compares with nothing else. `order_by` is an indexed field, `id`, `created_at` or `updated_at`, with a leading `-`
+for descending; records with no value come first, or last when descending. `limit` is 1 to 200, 50 by default. The next page starts at
+`after: page.next`, the `next` of the page before, which holds where it ended in any order; in the order of ids,
+the last id seen does as well.
+
+`upsert(field, data)` updates the record whose indexed `field` has `data`'s value, or creates one: for a record
+kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once may both create.
+`increment(id, field, by?)` adds to a number field under a lock, so two runs counting at once both count; it
+answers the record. `update_where(where, data)` and `delete_where(where)`, with `where` as a query has it, change or delete up to 200
+records a query finds and answer how many; more is done a page at a time.
+
+A reference field holds the id. A record whose reference field names a customer is erased with them under a
+personal data request, whichever field it is, and a record goes with an order deleted for good. A `money` field
+keeps its currency; a `list` or `map` is at most 64 KB as JSON. A text indexed past 150 characters is found by its
+whole value but sorts by its first 150. The id must be the shop's:
 a product or order it has, a customer who is one of its customers (not its staff, not another site's user);
 another is refused with which (`There is no customer 2 in this shop`).
 
@@ -1007,8 +1080,13 @@ every "daily" fn() {
   `events` and `slots`, what each handler receives and answers under `handlers`, and `permissions`, `kinds`,
   `limits`, `template_sandbox` and the shop's `templates` with what each gets; this guide is `GET /script-guide`
   and the `extensions_guide` resource, and the shop's REST API the `rest_api` resource.
-- `job "<name>" fn(payload)` runs when the extension calls `jobs.push("<name>", payload, at?)`, with `at` a
-  moment or `"30 minutes"` from now. A job that fails `unavailable` is retried; an error counts.
+- `job "<name>" fn(payload)` runs when the extension calls `jobs.push("<name>", payload, options?)`. `options` is
+  `{ at, key }`, or the `at` alone: a moment in the shop's timezone (`"2026-12-24 09:00"`) or `"30 minutes"` from
+  now. A `key` makes it one of a kind: a second push of the same name and key while the first waits is the first
+  (`jobs.push("sync", { id: 7 }, { key: "product-7" })`). `jobs.push` answers the job's id, and
+  `jobs.cancel(id)` takes back one that has not started (true when it did). The payload is kept as JSON, at most
+  64 KB, money as money in its currency. A run pushes at most 100 jobs, and an extension 10 000 an hour; past
+  that the push is an error. A job that fails `unavailable` is retried; an error counts.
 - `every "hourly|twicedaily|daily|weekly" fn()` runs on the shop's schedule, once per period, by whichever
   worker comes first.
 
@@ -1030,8 +1108,10 @@ fn fetch_rate(settings) {
 
 `http.get|post|put|patch|delete(url, options)` calls a host the extension declared under `needs.http` and the
 manager granted, over HTTPS only. Options: `json` (a value sent as JSON), `body` (text), `form` (a map sent as a
-form), `headers`, `timeout` (seconds, at most 5). The answer is `{ status, headers, body, json }`, with `json`
-the parsed body when it is JSON and the body cut at 1 MB. A host that does not answer is an `unavailable`
+form), `headers`, `timeout` (seconds, at most 5). The answer is `{ status, headers, body, json, truncated }`, with
+`json` the parsed body when it is JSON (`{}` an empty map), the body cut at 1 MB and `truncated` true when it was
+(then there is no `json`). What the answer holds counts against the run's bytes. A header name or value with a line
+break is an error. A host that does not answer is an `unavailable`
 failure. Five HTTP calls per run. The call goes only to a public address: a host that resolves to the server
 itself, a private network or a cloud's metadata address is refused, and redirects are not followed (a 3xx comes
 back as the answer; follow its `location` with another call, to a host also declared). `localhost`, `*.test` and
@@ -1039,13 +1119,25 @@ back as the answer; follow its `location` with another call, to a host also decl
 
 `json.parse(text)` and `json.text(value)` convert; `time.now()`, `time.today()`, `time.parse(text)`,
 `time.add(moment, "2 hours")`, `time.diff(from, to)` and `time.format(moment, "d.m.Y")` work in the shop's
-timezone and write moments as ISO 8601 text.
+timezone and write moments as ISO 8601 text. `time.parse` refuses an empty text and a date that is not one
+(`"2026-02-30"`), and `time.add(moment, "1 month")` from the 31st of January is the 28th of February, never
+March.
+
+**Keeping things for a while.** `cache.set(key, value, seconds)` keeps a value for the extension (64 KB at most as
+JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forget(key)` drops it and
+`cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes: a provider's
+access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them.
+
+**Saying what happened.** `log.info(message, data?)`, `log.warn` and `log.error` add a line to the run's record
+on the Extensions screen (Recent runs), the data as JSON, 500 characters at most and 20 lines a run; a warning or
+an error goes to the shop's log as well, where the manager looks for problems.
 
 ## 14. Reading the shop
 
 | Function                                                  | Needs                      | Gives                           |
 | --------------------------------------------------------- | -------------------------- | ------------------------------- |
 | `shop.orders.find(number)`                                | `orders: read`             | the order map (§8), or null     |
+| `shop.orders.search({ status, text, customer_id, placed_from, placed_before, paid, test, limit, before })` | `orders: read` | `{ orders, next }`, newest first |
 | `shop.orders.mark(number, filter)`, `unmark`, `is_marked` | `orders: write` / `read`   | the extension's order filters   |
 | `shop.orders.create(order)`                               | `orders: create`           | the order placed, its map       |
 | `shop.orders.quote(order)`                                | `orders: read`             | what it would cost, how it ships |
@@ -1070,6 +1162,13 @@ regular_price (money while a sale runs, else null), for_sale, available (null wh
 on_backorder, variations[{id, label, sku, price, regular_price, for_sale, available}], published (whether shoppers
 see it), attributes[{id, name, required, options[{id, name}]}] (every attribute it offers, its sets' too). A
 product's translation reads as its original.
+
+**Finding orders.** `shop.orders.search({ status: ["processing", "on_hold"], placed_from: "2026-12-01" })` gives
+the orders found, newest first, as `{ orders, next }`: `status` one or a list, `text` an order number or part of an
+email, a name, an address or a SKU, `customer_id`, `placed_from` and `placed_before` (in the shop's timezone),
+`paid` (`unpaid`, `paid`, `partly_refunded`, `refunded`), `test` (true for test orders only; when not said, none of
+them), `limit` (20, at most 100). `before: result.next` gives the page after. The orders and products a search
+reads count as queries, one for every five found, and what it gives against the run's bytes.
 
 **The customer map**: id, email, first_name, last_name, registered_at, billing and shipping_address (as the
 order map's, or null), group_ids, orders (how many they placed), addresses_from_order. Where the account keeps no

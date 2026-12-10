@@ -69,6 +69,16 @@ final class Scope
         $this->blocks[] = [];
     }
 
+    /**
+     * The names the innermost open block declared so far.
+     *
+     * @return list<string>
+     */
+    public function blockNames(): array
+    {
+        return $this->blocks === [] ? [] : $this->blocks[array_key_last($this->blocks)];
+    }
+
     public function leaveBlock(): void
     {
         foreach (array_pop($this->blocks) ?? [] as $name) {

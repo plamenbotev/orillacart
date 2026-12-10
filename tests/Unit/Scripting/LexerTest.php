@@ -38,7 +38,7 @@ final class LexerTest extends TestCase
     public function testAnUnclosedStringIsASyntaxErrorWhereItStarts(): void
     {
         $this->expectException(SyntaxError::class);
-        $this->expectExceptionMessage('The string is not closed before the end of the line (line 2, column 5)');
+        $this->expectExceptionMessage('The string is not closed before the end of the line: write a string of many lines between """ and """ (line 2, column 5)');
 
         Lexer::tokens("x\n  = \"open\n");
     }

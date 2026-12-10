@@ -1743,6 +1743,12 @@ function Translations( {
 	);
 }
 
+const LOG_TONES: Record< ExtensionRun[ 'log' ][ number ][ 'level' ], Tone > = {
+	info: 'neutral',
+	warn: 'warning',
+	error: 'danger',
+};
+
 const OUTCOME_TONES: Record< ExtensionRun[ 'outcome' ], Tone > = {
 	ok: 'success',
 	refused: 'info',
@@ -1806,6 +1812,14 @@ function Runs( { extension }: { extension: Extension } ) {
 										{ ' ' + r.message }
 									</span>
 								) }
+								{ ( r.log ?? [] ).map( ( line, index ) => (
+									<div key={ index } className="oc-muted">
+										<Badge tone={ LOG_TONES[ line.level ] }>
+											{ line.level }
+										</Badge>{ ' ' }
+										{ line.message }
+									</div>
+								) ) }
 							</>
 						),
 					},

@@ -43,6 +43,17 @@ final class MemoryJobQueue implements JobQueue
         }
     }
 
+    public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool
+    {
+        $id = $this->find($type, $uniqueKey);
+        if ($id === null || ($this->jobs[$id]['lockedUntil'] !== null && $this->jobs[$id]['lockedUntil'] > $now)) {
+            return false;
+        }
+        unset($this->jobs[$id]);
+
+        return true;
+    }
+
     public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array
     {
         $due = array_filter($this->jobs, static fn(array $job): bool => ($queues === [] || \in_array($job['queue'], $queues, true)) && $job['at'] <= $now && ($job['lockedUntil'] === null || $job['lockedUntil'] <= $now));

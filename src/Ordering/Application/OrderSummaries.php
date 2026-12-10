@@ -6,6 +6,7 @@ namespace OrillaCart\Ordering\Application;
 
 use OrillaCart\Extension\Order\OrderAddress;
 use OrillaCart\Extension\Order\OrderLine;
+use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Order\Orders;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Geography\Application\Dto\AddressData;
@@ -19,6 +20,7 @@ use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\Money;
 
 /**
@@ -57,6 +59,33 @@ final readonly class OrderSummaries implements Orders
         } catch (OrderNotFound) {
             return null;
         }
+    }
+
+    public function search(OrderQuery $query): array
+    {
+        $statuses = [];
+        foreach ($query->statuses as $status) {
+            $statuses[] = OrderStatus::tryFrom($status) ?? throw new \InvalidArgumentException(\sprintf('"%s" is not an order status: %s.', $status, implode(', ', array_map(static fn(OrderStatus $s): string => $s->value, OrderStatus::cases()))));
+        }
+        if ($query->paid !== null && !\in_array($query->paid, OrderQuery::PAYMENT_STATES, true)) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not a payment state: %s.', $query->paid, implode(', ', OrderQuery::PAYMENT_STATES)));
+        }
+        $search = new OrderSearch(
+            statuses: $statuses,
+            text: $query->text === null || trim($query->text) === '' ? null : trim($query->text),
+            customerId: $query->customerId,
+            placedFrom: $query->placedFrom,
+            placedBefore: $query->placedBefore,
+            paid: $query->paid,
+            test: $query->test,
+        );
+        $after = $query->before === null ? null : $this->records->find($query->before);
+        if ($query->before !== null && $after === null) {
+            return [];
+        }
+        $orders = $this->records->searchAfter($search, $after, max(1, min(OrderQuery::MOST, $query->limit)));
+
+        return array_map(static fn(Order $order): OrderSummary => self::summary(OrderView::fromOrder($order, true)), $orders);
     }
 
     /**

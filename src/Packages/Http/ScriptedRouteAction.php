@@ -30,7 +30,17 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
     /** Whether a visitor's answer came from the route's cache (hit) or was kept for the next (miss). */
     public const string CACHE_HEADER = 'X-OrillaCart-Cache';
     /** The request headers a script may read. */
-    private const array HEADERS = ['accept', 'accept-language', 'content-type', 'user-agent', 'x-request-id'];
+    /**
+     * The headers a script reads: what a browser or an app says of itself, and what providers sign their webhooks
+     * with (Stripe; Standard Webhooks, as Svix sends them; GitHub; Shopify; PayPal's), for webhook.verify. Never
+     * the cookies or the authorization, which are the caller's sign-in to the shop.
+     */
+    private const array HEADERS = [
+        'accept', 'accept-language', 'content-type', 'user-agent', 'x-request-id',
+        'stripe-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature', 'svix-id', 'svix-timestamp', 'svix-signature',
+        'x-hub-signature-256', 'x-shopify-hmac-sha256', 'x-signature', 'x-webhook-signature',
+        'paypal-transmission-id', 'paypal-transmission-time', 'paypal-transmission-sig', 'paypal-cert-url', 'paypal-auth-algo',
+    ];
 
     public function __construct(
         private ScriptedRouteHandler $handler,
@@ -105,9 +115,9 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
                 $headers[$name] = $request->getHeaderLine($name);
             }
         }
+        $raw = (string) $request->getBody();
         $body = $request->getParsedBody();
         if ($body === null || $body === []) {
-            $raw = (string) $request->getBody();
             $decoded = $raw === '' ? null : json_decode($raw, true);
             $body = \is_array($decoded) ? $decoded : ($raw === '' ? null : $raw);
         }
@@ -119,6 +129,8 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
             'params' => $params,
             'query' => $request->getQueryParams(),
             'body' => $body,
+            // The body as sent, byte for byte: what a webhook's signature is of.
+            'raw' => $raw,
             'headers' => $headers,
             'user' => ['id' => $userId, 'logged_in' => $userId !== null, 'manager' => $this->authorization->isGranted(Capability::MANAGE_SHOP)],
         ];

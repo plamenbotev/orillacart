@@ -26,7 +26,7 @@ class ExtensionRun
     private ?int $id = null;
 
     /**
-     * @param array<string, int|float> $used
+     * @param array<string, mixed> $used
      */
     public function __construct(
         #[ORM\Column(length: 40)]
@@ -68,7 +68,7 @@ class ExtensionRun
         return $this->message;
     }
 
-    /** @return array<string, int|float> */
+    /** @return array<string, mixed> */
     public function used(): array
     {
         return $this->used;

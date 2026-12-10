@@ -116,7 +116,7 @@ final class CompilerTest extends TestCase
         // Calls through Ops, the context and the class's own methods taken out, nothing else may be called.
         $bare = preg_replace('/(::|->|function )\w+\s*\(/', '#', $code) ?? '';
         preg_match_all('/\b([a-z_][a-z0-9_]*)\s*\(/i', $bare, $calls);
-        $allowed = ['declare', 'if', 'elseif', 'while', 'foreach', 'catch', 'function', 'use'];
+        $allowed = ['declare', 'if', 'elseif', 'while', 'foreach', 'catch', 'function', 'use', 'unset'];
         self::assertSame([], array_values(array_diff(array_unique($calls[1]), $allowed)), 'no bare PHP function is called');
         self::assertDoesNotMatchRegularExpression('/\bnew\b|\beval\b|\binclude\b|\brequire\b|\$GLOBALS|\$_[A-Z]+|`/', $code);
     }

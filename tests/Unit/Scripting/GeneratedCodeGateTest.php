@@ -75,6 +75,8 @@ final class GeneratedCodeGateTest extends TestCase
         yield 'a reference outside a use list' => ['        $v_a = &$v_b;', 'a reference out of place'];
         yield 'a reference to another variable in a use list' => ['        return function () use (&$GLOBALS) { return null; };', 'a reference out of place'];
         yield 'a reference parameter' => ['        return function (&$v_a) { return null; };', 'a reference out of place'];
+        yield 'an unset of the context' => ['        unset($this->c);', 'an unset of something but variables'];
+        yield 'an unset of a temporary' => ['        unset($t_1);', 'an unset of something but variables'];
         yield 'a callable string' => ["        return \\OrillaCart\\Scripting\\Domain\\Ops::invoke('system', ['ls']);", null];
     }
 

@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
+use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Domain\ExtensionObject;
 use OrillaCart\Packages\Domain\ExtensionValue;
@@ -68,22 +69,123 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function query(string $extension, string $type, ObjectQuery $query): array
     {
+        return $this->page($extension, $type, $query)['records'];
+    }
+
+    public function page(string $extension, string $type, ObjectQuery $query): array
+    {
         $builder = $this->filtered($extension, $type, $query);
-        if ($query->after !== null) {
-            $builder->andWhere($query->descending ? 'o.id < :after' : 'o.id > :after')->setParameter('after', $query->after);
+        $keys = $this->sorted($builder, $query);
+        if ($query->cursor !== null) {
+            if (\count($query->cursor) !== \count($keys)) {
+                throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+            }
+            $this->after($builder, $keys, $query->cursor, $query->descending);
         }
+        /** @var list<array<int|string, mixed>|ExtensionObject> $rows */
+        $rows = $builder->setMaxResults($query->limit + 1)->getQuery()->getResult();
+        $more = \count($rows) > $query->limit;
+        $rows = \array_slice($rows, 0, $query->limit);
+        $records = [];
+        $last = null;
+        foreach ($rows as $row) {
+            $object = $row instanceof ExtensionObject ? $row : $row[0];
+            \assert($object instanceof ExtensionObject);
+            $records[] = $object->toArray();
+            $last = [$object, \is_array($row) ? $row : []];
+        }
+        $next = null;
+        if ($more && $last !== null) {
+            [$object, $scalars] = $last;
+            $next = ObjectDefinitions::nextCursor($query->orderBy, match ($query->orderBy) {
+                'id' => [$object->id()],
+                'created_at', 'updated_at' => [$object->toArray()[$query->orderBy], $object->id()],
+                default => [self::numberKey($scalars['sortNumber'] ?? null), self::textKey($scalars['sortText'] ?? null), $object->id()],
+            });
+        }
+
+        return ['records' => $records, 'next' => $next, 'has_more' => $more];
+    }
+
+    /**
+     * Orders the query and says by what: the expressions, in order, the last always the id.
+     *
+     * @return list<string>
+     */
+    private function sorted(QueryBuilder $builder, ObjectQuery $query): array
+    {
         $direction = $query->descending ? 'DESC' : 'ASC';
-        if (\in_array($query->orderBy, ['id', 'created_at', 'updated_at'], true)) {
-            $builder->orderBy('o.' . lcfirst(str_replace('_', '', ucwords($query->orderBy, '_'))), $direction);
-        } else {
+        $keys = match ($query->orderBy) {
+            'id' => ['o.id'],
+            'created_at' => ['o.createdAt', 'o.id'],
+            'updated_at' => ['o.updatedAt', 'o.id'],
+            default => [self::NUMBER_KEY, self::TEXT_KEY, 'o.id'],
+        };
+        if (\count($keys) === 3) {
+            // Null values sort first, as the cursor reads them: what the COALESCEs make of them.
             $builder->leftJoin(ExtensionValue::class, 's', 'WITH', 's.extension = o.extension AND s.kind = :objectKind AND s.ownerId = o.id AND s.field = :sortField')
                 ->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter('sortField', $query->orderBy)
-                ->orderBy('s.valueNumber', $direction)->addOrderBy('s.valueText', $direction)->addOrderBy('o.id', $direction);
+                ->addSelect('s.valueNumber AS sortNumber', 's.valueText AS sortText')
+                // DQL orders by a path or an alias, not by COALESCE: the keys as hidden aliases.
+                ->addSelect(self::NUMBER_KEY . ' AS HIDDEN sortNumberKey', self::TEXT_KEY . ' AS HIDDEN sortTextKey');
         }
-        /** @var list<ExtensionObject> $objects */
-        $objects = $builder->setMaxResults($query->limit)->getQuery()->getResult();
+        $ordered = [self::NUMBER_KEY => 'sortNumberKey', self::TEXT_KEY => 'sortTextKey'];
+        foreach ($keys as $index => $key) {
+            $index === 0 ? $builder->orderBy($ordered[$key] ?? $key, $direction) : $builder->addOrderBy($ordered[$key] ?? $key, $direction);
+        }
 
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $objects);
+        return $keys;
+    }
+
+    private const string NUMBER_KEY = 'COALESCE(s.valueNumber, -999999999999999)';
+    private const string TEXT_KEY = "COALESCE(s.valueText, '')";
+
+    private static function numberKey(mixed $number): string
+    {
+        return is_numeric($number) ? number_format((float) $number, 4, '.', '') : '-999999999999999.0000';
+    }
+
+    private static function textKey(mixed $text): string
+    {
+        return \is_string($text) ? $text : '';
+    }
+
+    /**
+     * Only what comes after the cursor in the query's order: (a > x) or (a = x and b > y) or …
+     *
+     * @param list<string> $keys
+     * @param list<mixed>  $cursor
+     */
+    private function after(QueryBuilder $builder, array $keys, array $cursor, bool $descending): void
+    {
+        $comparison = $descending ? '<' : '>';
+        $ors = [];
+        foreach ($keys as $index => $key) {
+            $ands = [];
+            for ($before = 0; $before < $index; ++$before) {
+                $ands[] = "{$keys[$before]} = :cursor{$before}";
+            }
+            $ands[] = "{$key} {$comparison} :cursor{$index}";
+            $ors[] = '(' . implode(' AND ', $ands) . ')';
+        }
+        $builder->andWhere('(' . implode(' OR ', $ors) . ')');
+        foreach ($keys as $index => $key) {
+            $value = $cursor[$index] ?? null;
+            if (\in_array($key, ['o.createdAt', 'o.updatedAt'], true)) {
+                try {
+                    $value = new \DateTimeImmutable(\is_string($value) ? $value : '@0');
+                } catch (\Exception) {
+                    throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+                }
+            } elseif ($key === 'o.id') {
+                $value = \is_int($value) ? $value : 0;
+            } elseif ($key === self::NUMBER_KEY) {
+                $value = self::numberKey($value);
+            } else {
+                $value = self::textKey($value);
+            }
+            $builder->setParameter('cursor' . $index, $value);
+        }
     }
 
     public function count(string $extension, string $type, ObjectQuery $query): int
@@ -91,6 +193,58 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $count = $this->filtered($extension, $type, $query)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
 
         return is_numeric($count) ? (int) $count : 0;
+    }
+
+    public function increment(string $extension, string $type, int $id, string $field, int|float $by, array $indexed): ?array
+    {
+        $object = $this->object($extension, $type, $id);
+        if ($object === null) {
+            return null;
+        }
+        $connection = $this->entityManager->getConnection();
+        $table = $this->entityManager->getClassMetadata(ExtensionObject::class)->getTableName();
+        $connection->transactional(function () use ($connection, $table, $id, $field, $by): void {
+            // The row locked while it is read and written: another run adding at once waits, then adds to this.
+            $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? FOR UPDATE", [$id]);
+            $data = \is_string($json) ? json_decode($json, true) : null;
+            $data = \is_array($data) ? $data : [];
+            $current = $data[$field] ?? 0;
+            if (!\is_int($current) && !\is_float($current)) {
+                throw new ScriptError(\sprintf('"%s" is not a number to add to.', $field));
+            }
+            $sum = $current + $by;
+            if (\is_float($sum) && !is_finite($sum)) {
+                throw new ScriptError('The number is too large');
+            }
+            $data[$field] = $sum;
+            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ? WHERE id = ?", [(string) json_encode($data), $this->clock->now()->format('Y-m-d H:i:s'), $id]);
+        });
+        $this->entityManager->refresh($object);
+        $this->index($object, $indexed);
+
+        return $object->toArray();
+    }
+
+    public function reindex(string $extension, string $type, array $indexed, int $most = 5000): int
+    {
+        $done = [];
+        foreach ($indexed as $field) {
+            /** @var list<ExtensionObject> $missing */
+            $missing = $this->entityManager->createQuery('SELECT o FROM ' . ExtensionObject::class . ' o WHERE o.extension = :e AND o.type = :t AND NOT EXISTS (SELECT v.id FROM ' . ExtensionValue::class . ' v WHERE v.extension = o.extension AND v.kind = :k AND v.ownerId = o.id AND v.field = :f) ORDER BY o.id')
+                ->setParameter('e', $extension)->setParameter('t', $type)->setParameter('k', ExtensionValue::OBJECT)->setParameter('f', $field)
+                ->setMaxResults(max(1, $most - \count($done)))->getResult();
+            foreach ($missing as $object) {
+                if (!isset($done[$object->id()])) {
+                    $this->index($object, $indexed);
+                    $done[$object->id()] = true;
+                }
+            }
+            if (\count($done) >= $most) {
+                break;
+            }
+        }
+
+        return \count($done);
     }
 
     public function fieldValue(string $extension, string $kind, int $ownerId, string $field): mixed
@@ -165,10 +319,9 @@ final readonly class DoctrineObjectStore implements ObjectStore
      */
     private function referencesExist(array $data): void
     {
-        foreach (['product', 'order'] as $kind) {
-            $id = ExtensionObject::reference($data, $kind);
-            if ($id !== null && !$this->exists($kind, $id)) {
-                throw new ScriptError(\sprintf('There is no %s %d in this shop: a record\'s "%s" is one of the shop\'s %ss.', $kind, $id, $kind, $kind));
+        foreach (ExtensionObject::references($data) as $field => [$kind, $id]) {
+            if (($kind === 'product' || $kind === 'order') && !$this->exists($kind, $id)) {
+                throw new ScriptError(\sprintf('There is no %s %d in this shop: the record\'s "%s" is one of the shop\'s %ss.', $kind, $id, $field, $kind));
             }
         }
     }
@@ -193,45 +346,62 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function forgetCustomer(int $customerId): void
     {
-        /** @var list<ExtensionObject> $objects */
-        $objects = $this->entityManager->getRepository(ExtensionObject::class)->findBy(['customerId' => $customerId]);
-        foreach ($objects as $object) {
-            $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
-                ->setParameter('e', $object->extension())->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $object->id())->execute();
-        }
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionObject::class . ' o WHERE o.customerId = :c')->setParameter('c', $customerId)->execute();
+        $this->forgetReferring('customer', $customerId);
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :c')->setParameter('k', 'customer')->setParameter('c', $customerId)->execute();
     }
 
     public function forgetOrder(int $orderId): void
     {
-        /** @var list<ExtensionObject> $objects */
-        $objects = $this->entityManager->getRepository(ExtensionObject::class)->findBy(['orderId' => $orderId]);
-        foreach ($objects as $object) {
+        $this->forgetReferring('order', $orderId);
+        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
+    }
+
+    /** The records, of every extension, that name the customer or order in any of their fields, with their values. */
+    private function forgetReferring(string $kind, int $id): void
+    {
+        foreach ($this->referring(null, $kind, [$id]) as $object) {
             $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
                 ->setParameter('e', $object->extension())->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $object->id())->execute();
+            $this->entityManager->remove($object);
         }
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionObject::class . ' o WHERE o.orderId = :o')->setParameter('o', $orderId)->execute();
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
+        $this->entityManager->flush();
+    }
+
+    /**
+     * The records that name one of the ids of the kind, in their own column (the first reference) or in any
+     * reference field (indexed as `ref:<kind>`).
+     *
+     * @param list<int> $ids
+     *
+     * @return list<ExtensionObject>
+     */
+    private function referring(?string $extension, string $kind, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $builder = $this->entityManager->createQueryBuilder()->select('o')->from(ExtensionObject::class, 'o')
+            ->where("o.{$kind}Id IN (:ids) OR o.id IN (SELECT r.ownerId FROM " . ExtensionValue::class . ' r WHERE r.extension = o.extension AND r.kind = :objectKind AND r.valueText = :reference AND r.valueNumber IN (:numbers))')
+            ->setParameter('ids', $ids)->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter('reference', ExtensionValue::REFERENCE . $kind)
+            ->setParameter('numbers', array_map(static fn(int $id): string => number_format($id, 4, '.', ''), $ids))
+            ->orderBy('o.id', 'ASC');
+        if ($extension !== null) {
+            $builder->andWhere('o.extension = :extension')->setParameter('extension', $extension);
+        }
+        /** @var list<ExtensionObject> $objects */
+        $objects = $builder->getQuery()->getResult();
+
+        return $objects;
     }
 
     public function ofOrders(string $extension, array $orderIds): array
     {
-        if ($orderIds === []) {
-            return [];
-        }
-        /** @var list<ExtensionObject> $objects */
-        $objects = $this->entityManager->getRepository(ExtensionObject::class)->findBy(['extension' => $extension, 'orderId' => $orderIds], ['id' => 'ASC']);
-
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $objects);
+        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->referring($extension, 'order', array_values($orderIds)));
     }
 
     public function ofCustomer(string $extension, int $customerId): array
     {
-        /** @var list<ExtensionObject> $objects */
-        $objects = $this->entityManager->getRepository(ExtensionObject::class)->findBy(['extension' => $extension, 'customerId' => $customerId], ['id' => 'ASC']);
-
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $objects);
+        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->referring($extension, 'customer', [$customerId]));
     }
 
     public function all(string $extension): array
@@ -255,20 +425,34 @@ final readonly class DoctrineObjectStore implements ObjectStore
     }
 
     /**
-     * Keeps the indexed values of an object as its data is now.
+     * Keeps the indexed values of an object as its data is now: one row for each indexed field, an empty one for a
+     * field without a value (so `where: { f: null }` finds it, and a record missing a row is one to index again).
      *
      * @param list<string> $indexed
      */
     private function index(ExtensionObject $object, array $indexed): void
     {
         $data = $object->data();
+        $rows = [];
+        foreach ($this->entityManager->getRepository(ExtensionValue::class)->findBy(['extension' => $object->extension(), 'kind' => ExtensionValue::OBJECT, 'ownerId' => $object->id()]) as $row) {
+            $rows[$row->field()] = $row;
+        }
         foreach ($indexed as $field) {
             $value = $data[$field] ?? null;
-            if (\is_array($value) && isset($value['$ref'])) {
-                $value = $value['id'] ?? null;
+            $row = $rows[$field] ?? null;
+            if ($row === null) {
+                $row = new ExtensionValue($object->extension(), ExtensionValue::OBJECT, $object->id(), $field, null);
+                $this->entityManager->persist($row);
             }
-            $this->setField($object->extension(), ExtensionValue::OBJECT, $object->id(), $field, \is_array($value) ? json_encode($value) : $value);
+            if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
+                $row->setReference($value['$ref'], $value['id']);
+            } elseif (\is_array($value) && isset($value['$money']) && is_numeric($value['$money'])) {
+                $row->set((float) $value['$money']);
+            } else {
+                $row->set(\is_array($value) ? self::json($value) : $value);
+            }
         }
+        $this->entityManager->flush();
     }
 
     private function filtered(string $extension, string $type, ObjectQuery $query): QueryBuilder
@@ -278,32 +462,60 @@ final readonly class DoctrineObjectStore implements ObjectStore
             ->setParameter('extension', $extension)->setParameter('type', $type);
         foreach ($query->where as $index => [$field, $operator, $value, $kind]) {
             $parameter = 'w' . $index;
-            if ($kind === 'id' || \in_array($kind, ['product', 'order', 'customer'], true)) {
-                $column = $kind === 'id' ? 'o.id' : 'o.' . $kind . 'Id';
-                $id = \is_array($value) ? ($value['id'] ?? ($value['number'] ?? 0)) : $value;
-                $builder->andWhere("{$column} {$operator} :{$parameter}")->setParameter($parameter, is_numeric($id) ? (int) $id : 0);
-                continue;
-            }
-            $alias = 'f' . $index;
-            $builder->join(ExtensionValue::class, $alias, 'WITH', "{$alias}.extension = o.extension AND {$alias}.kind = :objectKind AND {$alias}.ownerId = o.id AND {$alias}.field = :{$parameter}f")
-                ->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter($parameter . 'f', $field);
-            // The column follows the field's declared kind, as the value was indexed: "2" in a text field is text.
-            if (\in_array($kind, ['number', 'money', 'boolean', 'object'], true)) {
-                $id = \is_array($value) ? ($value['id'] ?? 0) : $value;
-                $number = \is_bool($id) ? (int) $id : (is_numeric($id) ? (float) $id : (Ops::truthy($id) ? 1 : 0));
-                $builder->andWhere("{$alias}.valueNumber {$operator} :{$parameter}")->setParameter($parameter, number_format($number, 4, '.', ''));
-            } elseif (\in_array($kind, ['date', 'datetime'], true)) {
-                try {
-                    $moment = new \DateTimeImmutable(\is_string($value) ? $value : '@0');
-                } catch (\Exception) {
-                    throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? (string) $value : Ops::kind($value)));
-                }
-                $builder->andWhere("{$alias}.valueDate {$operator} :{$parameter}")->setParameter($parameter, $moment);
+            if ($kind === 'id' || $kind === 'moment') {
+                $column = $kind === 'id' ? 'o.id' : ($field === 'created_at' ? 'o.createdAt' : 'o.updatedAt');
+                $convert = $kind === 'id' ? self::id(...) : static fn(mixed $v): \DateTimeImmutable => self::moment($field, $v);
             } else {
-                $builder->andWhere("{$alias}.valueText {$operator} :{$parameter}")->setParameter($parameter, mb_substr(\is_string($value) ? $value : (\is_scalar($value) || $value === null ? Ops::text($value) : self::json($value)), 0, ExtensionValue::MAX_TEXT));
+                $alias = 'f' . $index;
+                $builder->join(ExtensionValue::class, $alias, 'WITH', "{$alias}.extension = o.extension AND {$alias}.kind = :objectKind AND {$alias}.ownerId = o.id AND {$alias}.field = :{$parameter}f")
+                    ->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter($parameter . 'f', $field);
+                // The column follows the field's declared kind, as the value was indexed: "2" in a text field is text.
+                [$column, $convert] = match (true) {
+                    \in_array($kind, ObjectDefinitions::REFERENCES, true) => ["{$alias}.valueNumber", static fn(mixed $v): string => number_format(self::id($v), 4, '.', '')],
+                    \in_array($kind, ['number', 'money', 'boolean'], true) => ["{$alias}.valueNumber", self::number(...)],
+                    \in_array($kind, ['date', 'datetime'], true) => ["{$alias}.valueDate", static fn(mixed $v): \DateTimeImmutable => self::moment($field, $v)],
+                    default => ["{$alias}.valueText", static fn(mixed $v): string => ExtensionValue::indexedText(\is_string($v) ? $v : (\is_scalar($v) ? Ops::text($v) : self::json($v)))],
+                };
+            }
+            if ($value === null) {
+                $builder->andWhere($operator === '=' ? "{$column} IS NULL" : "{$column} IS NOT NULL");
+            } elseif ($operator === 'in' || $operator === 'not in') {
+                $values = array_map($convert, array_values(array_filter(\is_array($value) ? $value : [], static fn(mixed $v): bool => $v !== null)));
+                if ($values === []) {
+                    // in nothing: nothing; not in nothing: everything.
+                    $operator === 'in' ? $builder->andWhere('1 = 0') : null;
+                    continue;
+                }
+                $builder->andWhere($operator === 'in' ? "{$column} IN (:{$parameter})" : "({$column} NOT IN (:{$parameter}) OR {$column} IS NULL)")->setParameter($parameter, $values);
+            } else {
+                $builder->andWhere("{$column} {$operator} :{$parameter}")->setParameter($parameter, $convert($value));
             }
         }
 
         return $builder;
+    }
+
+    private static function id(mixed $value): int
+    {
+        $id = \is_array($value) ? ($value['id'] ?? ($value['number'] ?? 0)) : $value;
+
+        return is_numeric($id) ? (int) $id : 0;
+    }
+
+    private static function number(mixed $value): string
+    {
+        $number = \is_array($value) ? ($value['$money'] ?? ($value['id'] ?? 0)) : $value;
+        $number = \is_bool($number) ? (int) $number : (is_numeric($number) ? (float) $number : (Ops::truthy($number) ? 1 : 0));
+
+        return number_format($number, 4, '.', '');
+    }
+
+    private static function moment(string $field, mixed $value): \DateTimeImmutable
+    {
+        try {
+            return new \DateTimeImmutable(\is_string($value) ? $value : '@0');
+        } catch (\Exception) {
+            throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? (string) $value : Ops::kind($value)));
+        }
     }
 }

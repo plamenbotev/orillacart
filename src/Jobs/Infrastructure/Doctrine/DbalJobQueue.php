@@ -153,6 +153,14 @@ final readonly class DbalJobQueue implements JobQueue
         }
     }
 
+    public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool
+    {
+        return $this->tables->connection()->executeStatement(
+            "DELETE FROM {$this->tables->jobs()} WHERE type = ? AND unique_key = ? AND (locked_until IS NULL OR locked_until <= ?)",
+            [$type, $uniqueKey, $now->format(self::MOMENT)],
+        ) > 0;
+    }
+
     public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void
     {
         $this->tables->connection()->transactional(function (Connection $connection) use ($job, $error, $at): void {

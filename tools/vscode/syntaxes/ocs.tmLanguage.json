@@ -24,15 +24,26 @@
 		"string": {
 			"patterns": [
 				{
+					"begin": "\"\"\"", "end": "\"\"\"", "name": "string.quoted.triple.ocs",
+					"patterns": [ { "include": "#escape" }, { "include": "#interpolation" } ]
+				},
+				{
 					"begin": "\"", "end": "\"", "name": "string.quoted.double.ocs",
-					"patterns": [ { "match": "\\\\(u[0-9A-Fa-f]{4}|[ntr\"\\\\])", "name": "constant.character.escape.ocs" } ]
+					"patterns": [ { "include": "#escape" }, { "include": "#interpolation" } ]
 				},
 				{ "begin": "'", "end": "'", "name": "string.quoted.single.ocs" }
 			]
 		},
-		"number": { "match": "\\b[0-9]+(\\.[0-9]+)?\\b", "name": "constant.numeric.ocs" },
+		"escape": { "match": "\\\\(u[0-9A-Fa-f]{4}|[ntr\"\\\\#])", "name": "constant.character.escape.ocs" },
+		"interpolation": {
+			"begin": "#\\{", "end": "\\}", "name": "meta.interpolation.ocs",
+			"beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.ocs" } },
+			"endCaptures": { "0": { "name": "punctuation.section.interpolation.end.ocs" } },
+			"patterns": [ { "include": "#string" }, { "include": "#number" }, { "include": "#keyword" }, { "include": "#atom" }, { "include": "#filter" }, { "include": "#call" }, { "include": "#operator" } ]
+		},
+		"number": { "match": "\\b[0-9]+(_[0-9]+)*(\\.[0-9]+(_[0-9]+)*)?([eE][+-]?[0-9]+)?\\b", "name": "constant.numeric.ocs" },
 		"keyword": {
-			"match": "\\b(let|fn|if|elif|else|for|in|while|return|break|continue|try|catch|fail|assert|and|or|not|is|starts with|ends with|not in)\\b",
+			"match": "\\b(let|fn|if|elif|else|for|in|while|return|break|continue|try|catch|fail|assert|and|or|not|is|starts with|ends with|not in|matches)\\b",
 			"name": "keyword.control.ocs"
 		},
 		"atom": { "match": "\\b(true|false|null)\\b", "name": "constant.language.ocs" },

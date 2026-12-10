@@ -27,28 +27,55 @@ final readonly class TimeFunctions implements HostNamespace
             new HostFunction('time.now', fn(Context $c): string => $this->clock->now()->format(self::FORMAT), 0, 0, 'time.now(): this moment, as "2026-11-07T09:30:00+02:00"'),
             new HostFunction('time.today', fn(Context $c): string => $this->clock->now()->format('Y-m-d'), 0, 0, 'time.today(): the day, as "2026-11-07"'),
             new HostFunction('time.parse', fn(Context $c, mixed $text): string => $this->moment($text)->format(self::FORMAT), 1, 1, 'time.parse(text): a date or moment written any usual way, as time.now() writes it'),
-            new HostFunction('time.add', fn(Context $c, mixed $moment, mixed $amount): string => $this->moment($moment)->modify(self::relative($amount))->format(self::FORMAT), 2, 2, 'time.add(moment, "30 days"): the moment later by that much ("-2 hours" earlier)'),
+            new HostFunction('time.add', fn(Context $c, mixed $moment, mixed $amount): string => self::add($this->moment($moment), $amount)->format(self::FORMAT), 2, 2, 'time.add(moment, "30 days"): the moment later by that much ("-2 hours" earlier); a month or a year later ends on the month\'s last day when the day is not in it ("2026-01-31" and "1 month" is "2026-02-28")'),
             new HostFunction('time.format', fn(Context $c, mixed $moment, mixed $format): string => $this->moment($moment)->format(Ops::text($format)), 2, 2, 'time.format(moment, "d.m.Y"): the moment written with PHP\'s date format'),
             new HostFunction('time.diff', fn(Context $c, mixed $from, mixed $to): int => $this->moment($to)->getTimestamp() - $this->moment($from)->getTimestamp(), 2, 2, 'time.diff(from, to): the seconds between'),
         ]);
     }
 
+    /**
+     * The moment a text writes, in the shop's timezone unless it names its own. An empty text, or a date that is
+     * not in the calendar ("2026-02-30", "2026-13-01"), is refused rather than taken as now or rolled over.
+     */
     private function moment(mixed $value): \DateTimeImmutable
     {
-        try {
-            return new \DateTimeImmutable(Ops::text($value), $this->clock->now()->getTimezone());
-        } catch (\Exception) {
-            throw new ScriptError(\sprintf('"%s" is not a date or a moment', Ops::text($value)));
-        }
+        return self::momentIn(Ops::text($value), $this->clock->now()->getTimezone());
     }
 
-    private static function relative(mixed $amount): string
+    /** The moment a text writes, in this timezone unless it names its own; a script error when it writes none. */
+    public static function momentIn(string $text, \DateTimeZone $zone): \DateTimeImmutable
     {
-        $text = Ops::text($amount);
-        if (preg_match('/^[-+]?\s*\d+\s+(second|minute|hour|day|week|month|year)s?$/', $text) !== 1) {
-            throw new ScriptError(\sprintf('"%s" is not an amount of time such as "30 days" or "-2 hours"', $text));
+        $refused = new ScriptError(\sprintf('"%s" is not a date or a moment', $text));
+        if (trim($text) === '') {
+            throw $refused;
+        }
+        try {
+            $moment = new \DateTimeImmutable($text, $zone);
+        } catch (\Exception) {
+            throw $refused;
+        }
+        $errors = \DateTimeImmutable::getLastErrors();
+        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+            throw $refused;
         }
 
-        return $text;
+        return $moment;
+    }
+
+    /** The moment later by an amount; by months or years the day is kept, or the month's last day when it has none. */
+    private static function add(\DateTimeImmutable $moment, mixed $amount): \DateTimeImmutable
+    {
+        $text = Ops::text($amount);
+        if (preg_match('/^([-+]?)\s*(\d+)\s+(second|minute|hour|day|week|month|year)s?$/', $text, $m) !== 1) {
+            throw new ScriptError(\sprintf('"%s" is not an amount of time such as "30 days" or "-2 hours"', $text));
+        }
+        $count = (int) $m[2] * ($m[1] === '-' ? -1 : 1);
+        if ($m[3] !== 'month' && $m[3] !== 'year') {
+            return $moment->modify(\sprintf('%+d %s', $count, $m[3]));
+        }
+        $months = $m[3] === 'year' ? $count * 12 : $count;
+        $first = $moment->setDate((int) $moment->format('Y'), (int) $moment->format('n'), 1)->modify(\sprintf('%+d months', $months));
+
+        return $first->setDate((int) $first->format('Y'), (int) $first->format('n'), min((int) $moment->format('j'), (int) $first->format('t')));
     }
 }

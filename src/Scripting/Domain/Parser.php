@@ -52,7 +52,7 @@ final class Parser
      */
     private const array BINARY = [
         'or' => 10, 'and' => 15,
-        '==' => 20, '!=' => 20, '<' => 20, '>' => 20, '<=' => 20, '>=' => 20, 'in' => 20, 'not in' => 20, 'starts with' => 20, 'ends with' => 20,
+        '==' => 20, '!=' => 20, '<' => 20, '>' => 20, '<=' => 20, '>=' => 20, 'in' => 20, 'not in' => 20, 'starts with' => 20, 'ends with' => 20, 'matches' => 20,
         '..' => 25, '~' => 27, '+' => 30, '-' => 30, '*' => 60, '/' => 60, '//' => 60, '%' => 60, '**' => 200, '??' => 300,
     ];
     /** The operators that group from the right: a ?? b ?? c, 2 ** 3 ** 2. */
@@ -62,6 +62,9 @@ final class Parser
     /** @var list<Token> */
     private array $tokens;
     private int $at = 0;
+    /** How deep the parse is in blocks and expressions; past MAX_DEPTH the source is refused rather than the stack. */
+    private int $depth = 0;
+    public const int MAX_DEPTH = 200;
 
     public function __construct(string $source)
     {
@@ -117,7 +120,7 @@ final class Parser
     /**
      * @return array{array<string, Expr>, array<string, FnExpr>, list<Declaration>}
      */
-    private function declarationBlock(): array
+    private function declarationBlockHere(): array
     {
         $this->expect(TokenKind::Punctuation, '{');
         $props = [];
@@ -187,7 +190,7 @@ final class Parser
      *
      * @return list<Stmt>
      */
-    private function block(): array
+    private function blockHere(): array
     {
         $this->expect(TokenKind::Punctuation, '{');
         $statements = [];
@@ -325,7 +328,7 @@ final class Parser
     /**
      * @param bool $declarative a bare word is a spec (`text`, `read`, `text { longest: 200 }`), not a variable
      */
-    private function expression(bool $declarative = false, int $precedence = 0): Expr
+    private function expressionHere(bool $declarative, int $precedence): Expr
     {
         $left = $this->unary($declarative);
         if ($declarative) {
@@ -383,7 +386,7 @@ final class Parser
                 return 'ends with';
             }
 
-            return \in_array($token->value, ['or', 'and', 'in'], true) ? $token->value : null;
+            return \in_array($token->value, ['or', 'and', 'in', 'matches'], true) ? $token->value : null;
         }
         if ($token->is(TokenKind::Punctuation) && isset(self::BINARY[$token->value])) {
             return $token->value;
@@ -546,7 +549,7 @@ final class Parser
     /** A number as written, refused when PHP cannot hold it: a whole number past PHP_INT_MAX, a decimal past a float. */
     private static function number(Token $token): int|float
     {
-        if (str_contains($token->value, '.')) {
+        if (str_contains($token->value, '.') || stripos($token->value, 'e') !== false) {
             $number = (float) $token->value;
             if (!is_finite($number)) {
                 throw new SyntaxError('The number is too large', $token->line, $token->column);
@@ -626,6 +629,46 @@ final class Parser
         $this->next();
 
         return new MapLit($pairs, $open->line, $open->column);
+    }
+
+    /** @param bool $declarative a bare word is a spec (`text`, `read`, `text { longest: 200 }`), not a variable */
+    private function expression(bool $declarative = false, int $precedence = 0): Expr
+    {
+        return $this->deeper(fn(): Expr => $this->expressionHere($declarative, $precedence));
+    }
+
+    /** @return list<Stmt> */
+    private function block(): array
+    {
+        return $this->deeper($this->blockHere(...));
+    }
+
+    /** @return array{array<string, Expr>, array<string, FnExpr>, list<Declaration>} */
+    private function declarationBlock(): array
+    {
+        return $this->deeper($this->declarationBlockHere(...));
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $parse
+     *
+     * @return T
+     */
+    private function deeper(\Closure $parse): mixed
+    {
+        if (++$this->depth > self::MAX_DEPTH) {
+            $token = $this->peek();
+            --$this->depth;
+
+            throw new SyntaxError(\sprintf('The code is nested more than %d deep: split it into functions', self::MAX_DEPTH), $token->line, $token->column);
+        }
+        try {
+            return $parse();
+        } finally {
+            --$this->depth;
+        }
     }
 
     private function peek(): Token

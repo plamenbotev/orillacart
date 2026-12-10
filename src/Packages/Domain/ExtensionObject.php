@@ -108,6 +108,10 @@ class ExtensionObject
     }
 
     /**
+     * The first reference of a kind among the record's values: the record's own column for it, which the database
+     * keeps in step with the product or order (deleted with it). Every reference field, the first and the others,
+     * is indexed beside the record as well, and found by its field.
+     *
      * @param array<string, mixed> $data
      */
     public static function reference(array $data, string $kind): ?int
@@ -117,8 +121,26 @@ class ExtensionObject
                 return $value['id'];
             }
         }
-        $value = $data[$kind] ?? null;
 
-        return \is_int($value) && $value > 0 ? $value : null;
+        return null;
+    }
+
+    /**
+     * Every reference among the record's values: field → [kind, id].
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, array{string, int}>
+     */
+    public static function references(array $data): array
+    {
+        $references = [];
+        foreach ($data as $field => $value) {
+            if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
+                $references[(string) $field] = [$value['$ref'], $value['id']];
+            }
+        }
+
+        return $references;
     }
 }

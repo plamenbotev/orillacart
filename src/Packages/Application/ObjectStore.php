@@ -40,6 +40,31 @@ interface ObjectStore
 
     public function count(string $extension, string $type, ObjectQuery $query): int;
 
+    /**
+     * A page of the records that match: the records, where the next page starts (null after the last), and whether
+     * there are more.
+     *
+     * @return array{records: list<array<string, mixed>>, next: ?string, has_more: bool}
+     */
+    public function page(string $extension, string $type, ObjectQuery $query): array;
+
+    /**
+     * Adds a number to a number field of a record, atomically: two runs adding at once both count.
+     *
+     * @param list<string> $indexed
+     *
+     * @return array<string, mixed>|null the record as saved, null when there is none
+     */
+    public function increment(string $extension, string $type, int $id, string $field, int|float $by, array $indexed): ?array;
+
+    /**
+     * Indexes the records of the type that miss a value of one of the fields (an index added in a later version),
+     * at most $most of them; how many it indexed.
+     *
+     * @param list<string> $indexed
+     */
+    public function reindex(string $extension, string $type, array $indexed, int $most = 5000): int;
+
     /** A field of the extension's on one of the shop's records. */
     public function fieldValue(string $extension, string $kind, int $ownerId, string $field): mixed;
 

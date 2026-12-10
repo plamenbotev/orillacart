@@ -79,6 +79,12 @@ final readonly class Jobs
         });
     }
 
+    /** Takes back the pending job of the type with this unique key, unless it runs now; whether there was one. */
+    public function cancel(string $type, string $uniqueKey): bool
+    {
+        return $this->queue->cancel($type, $uniqueKey, $this->clock->now());
+    }
+
     /** How many jobs of the type wait, due now or later. */
     public function pending(string $type): int
     {

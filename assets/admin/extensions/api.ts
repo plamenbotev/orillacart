@@ -63,6 +63,8 @@ export interface ExtensionRun {
 	outcome: 'ok' | 'refused' | 'unavailable' | 'error' | 'stopped';
 	message: string | null;
 	used: Record< string, number >;
+	/** What the script logged with log.info, log.warn and log.error. */
+	log: { level: 'info' | 'warn' | 'error'; message: string }[];
 }
 
 /** A declared setting with its shown value: secrets come as whether one is set. */

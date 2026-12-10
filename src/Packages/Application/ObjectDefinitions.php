@@ -8,6 +8,7 @@ use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\Money;
 
 /**
  * What an extension declared about its objects and fields, read from its manifest: the fields of each object
@@ -17,6 +18,10 @@ use OrillaCart\Scripting\Domain\ScriptError;
 final class ObjectDefinitions
 {
     public const array OWNERS = ['product', 'order', 'customer'];
+    /** The most a list or map field holds, as JSON. */
+    public const int MOST_BYTES = 65536;
+    /** The kinds of field that refer to a record: the shop's, or another of the extension's objects. */
+    public const array REFERENCES = ['product', 'order', 'customer', 'object'];
     public const array FIELD_KINDS = ['text', 'number', 'money', 'boolean', 'date', 'datetime', 'choice', 'list', 'map', 'product', 'order', 'customer', 'object'];
 
     /** @var array<string, array<string, array<string, array{string, array<string, mixed>}>>> extension → type → field → [kind, options] */
@@ -42,12 +47,50 @@ final class ObjectDefinitions
         return $this->objects[$extension][$type] ?? throw new ScriptError(\sprintf('The extension declares no object "%s".', $type));
     }
 
-    /** @return list<string> */
+    /**
+     * The fields to index: those the declaration indexes, and every reference, which queries, erasure and the
+     * personal data export find records by.
+     *
+     * @return list<string>
+     */
     public function indexed(string $extension, string $type): array
     {
-        $this->object($extension, $type);
+        return self::indexing($this->object($extension, $type), $this->indexed[$extension][$type] ?? []);
+    }
 
-        return $this->indexed[$extension][$type] ?? [];
+    /**
+     * @param array<string, array{string, array<string, mixed>}> $declared
+     * @param list<string>                                        $index
+     *
+     * @return list<string>
+     */
+    public static function indexing(array $declared, array $index): array
+    {
+        $fields = $index;
+        foreach ($declared as $field => [$kind]) {
+            if (\in_array($kind, self::REFERENCES, true) && !\in_array($field, $fields, true)) {
+                $fields[] = $field;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * What each object kind of a manifest indexes, for indexing the records again when an extension is enabled.
+     *
+     * @return array<string, list<string>> type → fields
+     */
+    public static function indexesOf(PackageManifest $manifest): array
+    {
+        $indexes = [];
+        foreach ($manifest->ofKind('object') as $declaration) {
+            $index = $declaration['props']['index'] ?? [];
+            $listed = array_values(array_filter(array_map(self::word(...), \is_array($index) ? $index : []), static fn(string $f): bool => $f !== ''));
+            $indexes[(string) $declaration['name']] = self::indexing(self::declaredFields($declaration['props']['fields'] ?? []), $listed);
+        }
+
+        return $indexes;
     }
 
     /**
@@ -108,24 +151,35 @@ final class ObjectDefinitions
     public static function query(mixed $map, array $declared, array $indexed): ObjectQuery
     {
         $map = \is_array($map) ? $map : [];
+        $unknown = array_diff(array_map(strval(...), array_keys($map)), ['where', 'order_by', 'limit', 'after']);
+        if ($unknown !== []) {
+            throw new ScriptError(\sprintf('A query takes where, order_by, limit and after, not "%s".', reset($unknown)));
+        }
         $where = [];
         foreach (\is_array($map['where'] ?? null) ? $map['where'] : [] as $key => $value) {
             $parts = explode(' ', trim((string) $key), 2);
             $field = $parts[0];
-            $operator = $parts[1] ?? '=';
-            if (!\in_array($operator, ['=', '!=', '<', '<=', '>', '>='], true)) {
-                throw new ScriptError(\sprintf('"%s" is not a comparison; use =, !=, <, <=, > or >=.', $operator));
+            $operator = trim($parts[1] ?? '=');
+            if (!\in_array($operator, ['=', '!=', '<', '<=', '>', '>=', 'in', 'not in'], true)) {
+                throw new ScriptError(\sprintf('"%s" is not a comparison; use =, !=, <, <=, >, >=, in or not in.', $operator));
             }
             $kind = $declared[$field][0] ?? null;
             if ($field === 'id') {
                 $kind = 'id';
-            } elseif (\in_array($kind, self::OWNERS, true) || ($kind === null && \in_array($field, self::OWNERS, true))) {
-                // A reference, by its declared kind or (undeclared) by the reference's own name.
-                $kind ??= $field;
+            } elseif ($field === 'created_at' || $field === 'updated_at') {
+                $kind = 'moment';
             } elseif ($kind === null || !\in_array($field, $indexed, true)) {
-                throw new ScriptError(\sprintf('"%s" is not indexed: a query filters on the fields the declaration indexes (%s), the references, or id.', $field, $indexed === [] ? 'none' : implode(', ', $indexed)));
+                throw new ScriptError(\sprintf('"%s" is not indexed: a query filters on the fields the declaration indexes (%s), the references, id, created_at or updated_at.', $field, $indexed === [] ? 'none' : implode(', ', $indexed)));
             }
-            $where[] = [$field, $operator, Ops::plain($value), $kind];
+            $value = Ops::plain($value);
+            if ($operator === 'in' || $operator === 'not in') {
+                if (!\is_array($value) || !array_is_list($value) || \count($value) > ObjectQuery::MOST_IN) {
+                    throw new ScriptError(\sprintf('"%s %s" takes a list of at most %d values.', $field, $operator, ObjectQuery::MOST_IN));
+                }
+            } elseif ($value === null && $operator !== '=' && $operator !== '!=') {
+                throw new ScriptError(\sprintf('"%s %s" cannot compare with null: = null and != null find what is empty and what is not.', $field, $operator));
+            }
+            $where[] = [$field, $operator, $value, $kind];
         }
         $orderBy = Ops::text($map['order_by'] ?? 'id');
         $descending = str_starts_with($orderBy, '-');
@@ -137,9 +191,44 @@ final class ObjectDefinitions
         if ($limit < 1 || $limit > ObjectQuery::MOST) {
             throw new ScriptError(\sprintf('A query takes 1 to %d records.', ObjectQuery::MOST));
         }
-        $after = isset($map['after']) ? (int) Ops::text($map['after']) : null;
 
-        return new ObjectQuery($where, $orderBy, $descending, $limit, $after);
+        return new ObjectQuery($where, $orderBy, $descending, $limit, self::cursor($map['after'] ?? null, $orderBy));
+    }
+
+    /**
+     * Where a page starts: the `next` of the page before (what its last record was sorted by and its id), or, for
+     * a query in the order of ids, the last id seen.
+     *
+     * @return list<mixed>|null
+     */
+    private static function cursor(mixed $after, string $orderBy): ?array
+    {
+        if ($after === null) {
+            return null;
+        }
+        if (\is_int($after) || (\is_string($after) && ctype_digit($after))) {
+            if ($orderBy !== 'id') {
+                throw new ScriptError('A query in another order than by id starts its next page at the `next` page() gave, not at an id.');
+            }
+
+            return [(int) $after];
+        }
+        $decoded = \is_string($after) ? json_decode((string) base64_decode(strtr($after, '-_', '+/'), true), true) : null;
+        if (!\is_array($decoded) || !array_is_list($decoded) || ($decoded[0] ?? null) !== $orderBy || !\is_int(end($decoded))) {
+            throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+        }
+
+        return \array_slice($decoded, 1);
+    }
+
+    /**
+     * A cursor for the page after a record: what it is sorted by, then its id.
+     *
+     * @param list<mixed> $key
+     */
+    public static function nextCursor(string $orderBy, array $key): string
+    {
+        return rtrim(strtr(base64_encode((string) json_encode([$orderBy, ...$key])), '+/', '-_'), '=');
     }
 
     private function read(string $extension): void
@@ -240,7 +329,8 @@ final class ObjectDefinitions
             case 'number':
                 return \is_int($value) || \is_float($value) ? $value : (is_numeric(Ops::text($value)) ? (float) Ops::text($value) : throw $wrong('a number'));
             case 'money':
-                return \OrillaCart\Packages\Application\Values::amount($value);
+                // Kept with its currency, and given back as money in it.
+                return Ops::pack($value instanceof Money ? $value : Money::of((string) Values::amount($value)));
             case 'boolean':
                 return Ops::truthy($value);
             case 'date':
@@ -259,9 +349,17 @@ final class ObjectDefinitions
 
                 return \in_array($text, $of, true) ? $text : throw new ScriptError(\sprintf('The field "%s" takes one of %s.', $field, implode(', ', $of)));
             case 'list':
-                return \is_array($value) && array_is_list($value) ? Ops::plain($value) : throw $wrong('a list');
             case 'map':
-                return \is_array($value) ? Ops::plain($value) : throw $wrong('a map');
+                if (!\is_array($value) || ($kind === 'list' && !array_is_list($value))) {
+                    throw $wrong($kind === 'list' ? 'a list' : 'a map');
+                }
+                $packed = Ops::pack($value);
+                $bytes = \strlen((string) json_encode($packed));
+                if ($bytes > self::MOST_BYTES) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, self::MOST_BYTES, $bytes));
+                }
+
+                return $packed;
             case 'product':
             case 'order':
             case 'customer':

@@ -58,7 +58,7 @@ final readonly class Scripts
      *
      * @throws \InvalidArgumentException when the source does not compile; the message lists the findings
      */
-    public function load(string $source, string $scope, Budget $budget = new Budget(), Grant $grant = new Grant(), ?HostCatalog $catalog = null, ?Recorder $recorder = null): CompiledScript
+    public function load(string $source, string $scope, Budget $budget = new Budget(), Grant $grant = new Grant(), ?HostCatalog $catalog = null, ?Recorder $recorder = null, ?\Closure $spending = null): CompiledScript
     {
         $debug = $recorder !== null;
         $key = self::key($this->store->site(), self::scoped($scope, $debug), $source);
@@ -73,6 +73,9 @@ final readonly class Scripts
         $context = new Context($catalog ?? $this->catalog, $budget, $grant);
         if ($recorder !== null) {
             $context->record($recorder);
+        }
+        if ($spending !== null) {
+            $context->whenSpending($spending);
         }
         $script = new $className($context);
         \assert($script instanceof CompiledScript);

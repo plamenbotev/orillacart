@@ -26,6 +26,11 @@ interface JobQueue
     public function push(array $jobs, \DateTimeImmutable $now): void;
 
     /**
+     * Removes the pending job of the type with this unique key, unless it is running now; whether one was removed.
+     */
+    public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool;
+
+    /**
      * Takes due jobs of the lanes (all lanes when none are named), oldest due first, for a while.
      *
      * @param list<string> $queues

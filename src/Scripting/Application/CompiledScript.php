@@ -36,6 +36,13 @@ abstract class CompiledScript
     public function run(string $method, mixed ...$args): mixed
     {
         $reflection = new \ReflectionMethod($this, $method);
+        // The currency of what the shop hands a handler (a cart, a shipment, a session): what it answers is in it.
+        foreach ($args as $arg) {
+            if (\is_array($arg) && \is_string($arg['currency'] ?? null) && $arg['currency'] !== '') {
+                $this->c->runsIn($arg['currency']);
+                break;
+            }
+        }
         $given = \count($args);
         $least = $reflection->getNumberOfRequiredParameters();
         $most = $reflection->isVariadic() ? \PHP_INT_MAX : $reflection->getNumberOfParameters();

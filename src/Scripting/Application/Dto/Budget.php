@@ -14,6 +14,7 @@ final readonly class Budget
         public int $httpCalls = 5,
         public int $queries = 50,
         public int $emails = 5,
+        public int $jobs = 100,
         public int $bytes = 16 * 1024 * 1024,
     ) {}
 }

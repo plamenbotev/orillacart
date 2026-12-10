@@ -327,10 +327,15 @@ final class Compiler
     /**
      * The statements of a block (a branch, a loop's body, a try or its catch): what they declare is theirs.
      *
-     * @param list<Stmt>       $statements
-     * @param list<string>     $variables  what the block declares before its statements: a loop's, a catch's
+     * Each time the block runs its variables are new ones: they are unset first, which parts them from any closure
+     * an earlier pass made (closures capture by reference), so a closure made in one pass of a loop keeps that
+     * pass's values. `$values` are what the block's `$variables` start as, set after that.
+     *
+     * @param list<Stmt>             $statements
+     * @param list<string>           $variables  what the block declares before its statements: a loop's, a catch's
+     * @param array<string, string>  $values     the PHP each of `$variables` starts as
      */
-    private function block(array $statements, Scope $scope, int $depth, array $variables = [], ?Node $at = null): string
+    private function block(array $statements, Scope $scope, int $depth, array $variables = [], ?Node $at = null, array $values = []): string
     {
         $scope->enterBlock();
         try {
@@ -340,11 +345,33 @@ final class Compiler
                 }
                 $scope->declare($variable);
             }
+            $body = $this->body($statements, $scope, $depth);
+            $pad = str_repeat('    ', $depth);
+            $names = $scope->blockNames();
+            $fresh = $names === [] ? '' : $pad . 'unset($v_' . implode(', $v_', $names) . ");\n";
+            foreach ($values as $variable => $value) {
+                $fresh .= "{$pad}\$v_{$variable} = {$value};\n";
+            }
 
-            return $this->body($statements, $scope, $depth);
+            return $fresh . $body;
         } finally {
             $scope->leaveBlock();
         }
+    }
+
+    /**
+     * A finding when a filter or a test is given more or fewer arguments than it takes.
+     *
+     * @param array{int, int} $takes
+     */
+    private function arity(Node $at, string $what, string $name, int $given, array $takes): void
+    {
+        [$least, $most] = $takes;
+        if ($given >= $least && $given <= $most) {
+            return;
+        }
+        $range = $least === $most ? (string) $least : $least . ' to ' . $most;
+        $this->finding($at, \sprintf('The %s "%s" takes %s argument%s, not %d', $what, $name, $range, $most === 1 && $least === 1 ? '' : 's', $given));
     }
 
     private function statement(Stmt $statement, Scope $scope, int $depth): string
@@ -394,12 +421,17 @@ final class Compiler
         }
         if ($statement instanceof ForStmt) {
             $iterable = $this->expr($statement->iterable, $scope);
-            $as = '$v_' . $statement->value;
+            // Into temporaries, then the pass's own variables: foreach would write through a captured reference.
+            $value = '$t_' . ++$this->tempCount;
+            $values = [$statement->value => $value];
+            $as = $value;
             if ($statement->key !== null) {
-                $as = '$v_' . $statement->key . ' => ' . $as;
+                $key = '$t_' . ++$this->tempCount;
+                $values = [$statement->key => $key] + $values;
+                $as = $key . ' => ' . $value;
             }
             $scope->enterLoop();
-            $body = $this->block($statement->body, $scope, $depth + 1, array_values(array_filter([$statement->key, $statement->value], static fn(?string $name): bool => $name !== null)), $statement);
+            $body = $this->block($statement->body, $scope, $depth + 1, array_keys($values), $statement, $values);
             $scope->leaveLoop();
 
             return "{$pad}foreach (" . self::OPS . "::iterable({$iterable}) as {$as}) {\n{$pad}    \$this->c->step();\n{$body}{$pad}}\n";
@@ -426,13 +458,10 @@ final class Compiler
         if ($statement instanceof TryStmt) {
             $body = $this->block($statement->body, $scope, $depth + 1);
             $caught = '$e_' . ++$this->tempCount;
-            $assign = '';
-            if ($statement->variable !== null) {
-                $assign = "{$pad}    \$v_{$statement->variable} = {$caught}->value();\n";
-            }
-            $handler = $this->block($statement->handler, $scope, $depth + 1, $statement->variable === null ? [] : [$statement->variable], $statement);
+            $variables = $statement->variable === null ? [] : [$statement->variable => "{$caught}->value()"];
+            $handler = $this->block($statement->handler, $scope, $depth + 1, array_keys($variables), $statement, $variables);
 
-            return "{$pad}try {\n{$body}{$pad}} catch (" . self::CATCHABLE . " {$caught}) {\n{$assign}{$handler}{$pad}}\n";
+            return "{$pad}try {\n{$body}{$pad}} catch (" . self::CATCHABLE . " {$caught}) {\n{$handler}{$pad}}\n";
         }
         if ($statement instanceof FailStmt) {
             return "{$pad}throw " . self::OPS . '::failure(' . $this->expr($statement->error, $scope) . ");\n";
@@ -536,6 +565,8 @@ final class Compiler
         if ($expr instanceof Filter) {
             if (!\in_array($expr->name, Ops::FILTERS, true)) {
                 $this->finding($expr, \sprintf('Unknown filter "%s"', $expr->name));
+            } else {
+                $this->arity($expr, 'filter', $expr->name, \count($expr->args), Ops::FILTER_ARGUMENTS[$expr->name]);
             }
 
             return '$this->c->bytes(' . self::OPS . '::filter(' . self::literal($expr->name) . ', ' . $this->expr($expr->value, $scope) . ', ' . $this->args($expr->args, $scope) . ', $this->c->room()))';
@@ -543,6 +574,8 @@ final class Compiler
         if ($expr instanceof Test) {
             if (!\in_array($expr->name, Ops::TESTS, true)) {
                 $this->finding($expr, \sprintf('Unknown test "%s"', $expr->name));
+            } else {
+                $this->arity($expr, 'test', $expr->name, \count($expr->args), Ops::TEST_ARGUMENTS[$expr->name] ?? [0, 0]);
             }
 
             return ($expr->negated ? '!' : '') . self::OPS . '::test(' . self::literal($expr->name) . ', ' . $this->expr($expr->value, $scope) . ', ' . $this->args($expr->args, $scope) . ')';
@@ -602,6 +635,7 @@ final class Compiler
             'not in' => "!{$ops}::in({$left}, {$right})",
             'starts with' => "{$ops}::startsWith({$left}, {$right})",
             'ends with' => "{$ops}::endsWith({$left}, {$right})",
+            'matches' => "{$ops}::matches({$left}, {$right})",
             '..' => "\$this->c->bytes({$ops}::range({$left}, {$right}))",
             '+' => "{$ops}::add({$left}, {$right})",
             '-' => "{$ops}::sub({$left}, {$right})",

@@ -50,7 +50,7 @@ final class ConformanceTest extends TestCase
         yield 'a type error caught' => ['failures', ['type'], ['error', '"+" needs a number, not a list', null]];
         yield 'nothing failed' => ['failures', ['none'], 'fine'];
         yield 'json' => ['json_roundtrip', [['a' => [1, 'x', null], 'b' => true]], ['a' => [1, 'x', null], 'b' => true]];
-        yield 'times' => ['times', [], ['2026-11-07', '2026-03-03T00:00:00+02:00', '31.01.2026', 7200, true]];
+        yield 'times' => ['times', [], ['2026-11-07', '2026-02-28T00:00:00+02:00', '31.01.2026', 7200, true]];
         yield 'conversions' => ['conversions', [], ['12', 'true', '', '1.5000', 2.5, 7, 'n: 1.5true']];
     }
 

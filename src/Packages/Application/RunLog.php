@@ -15,7 +15,7 @@ interface RunLog
     public const int KEPT = 500;
 
     /**
-     * @param array<string, int|float> $used
+     * @param array<string, mixed> $used
      */
     public function record(string $extension, string $what, string $outcome, ?string $message, array $used, \DateTimeImmutable $at): void;
 

@@ -587,6 +587,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(CategoryFiltersRepository::class, DoctrineCategoryFiltersRepository::class);
     $services->alias(ProductTexts::class, WordPressProductTexts::class);
     $services->alias(RateCache::class, TransientRateCache::class);
+    $services->alias(\OrillaCart\Packages\Application\ExtensionCache::class, \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache::class);
     $services->alias(ConsignmentRepository::class, DoctrineConsignmentRepository::class);
     $services->alias(ReturnRepository::class, DoctrineReturnRepository::class);
     $services->alias(CouponRepository::class, DoctrineCouponRepository::class);

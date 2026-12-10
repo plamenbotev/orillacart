@@ -8,6 +8,7 @@ use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 
@@ -39,12 +40,29 @@ final readonly class ScriptedRouteHandler
         if ($loaded->package->state() === PackageState::Stopped) {
             return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->package->name()));
         }
-        if ($caller !== null && $method !== 'GET' && ScriptedRoutes::who($declaration) === 'public') {
-            $this->count($loaded->package->slug(), $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
+        $spending = null;
+        if ($caller !== null && ScriptedRoutes::who($declaration) === 'public') {
+            $count = fn() => $this->count($loaded->package->slug(), $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
+            if ($method !== 'GET') {
+                $count();
+            } else {
+                // A read is not counted, unless it spends: an anonymous visitor's GETs that call out, mail, push jobs
+                // or write count as writes do, so no one visitor spends the extension's hourly allowance.
+                $spending = static function () use ($count): void {
+                    try {
+                        $count();
+                    } catch (HttpException $e) {
+                        throw new ScriptFailure(ScriptFailure::UNAVAILABLE, 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $e->details['retry_after'] ?? 60, 'too_many' => true]);
+                    }
+                };
+            }
         }
         try {
-            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request]);
+            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], $spending);
         } catch (HandlerFailed $e) {
+            if (\is_array($e->data) && ($e->data['too_many'] ?? false) === true) {
+                throw new HttpException(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $e->data['retry_after'] ?? 60]);
+            }
             return match ($e->kind) {
                 HandlerFailed::REFUSED => new ScriptResponse(ScriptResponse::ERROR, 400, message: $e->getMessage()),
                 HandlerFailed::UNAVAILABLE => new ScriptResponse(ScriptResponse::ERROR, 503, message: $e->getMessage()),

@@ -28,6 +28,7 @@ export const KEYWORDS = [
 	'starts',
 	'ends',
 	'with',
+	'matches',
 ];
 
 export const DECLARATIONS = [
@@ -70,8 +71,11 @@ interface State {
 
 function readString( stream: StringStream, quote: string ): boolean {
 	while ( ! stream.eol() ) {
+		if ( quote === '"""' && stream.match( '"""' ) ) {
+			return true;
+		}
 		const ch = stream.next();
-		if ( ch === '\\' && quote === '"' ) {
+		if ( ch === '\\' && quote !== "'" ) {
 			stream.next();
 			continue;
 		}
@@ -99,14 +103,18 @@ export const ocs = StreamLanguage.define< State >( {
 			stream.skipToEnd();
 			return 'comment';
 		}
-		if ( stream.match( /^"|^'/ ) ) {
+		if ( stream.match( /^"""|^"|^'/ ) ) {
 			const quote = stream.current();
 			if ( ! readString( stream, quote ) ) {
 				state.string = quote;
 			}
 			return 'string';
 		}
-		if ( stream.match( /^[0-9]+(\.[0-9]+)?/ ) ) {
+		if (
+			stream.match(
+				/^[0-9]+(_[0-9]+)*(\.[0-9]+(_[0-9]+)*)?([eE][+-]?[0-9]+)?/
+			)
+		) {
 			return 'number';
 		}
 		if ( stream.match( /^[A-Za-z_][A-Za-z0-9_]*/ ) ) {

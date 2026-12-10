@@ -24,7 +24,7 @@ final class GeneratedCodeGate
         '\\' . Ops::class => T_DOUBLE_COLON,
         '\\' . Catchable::class => T_CATCH,
     ];
-    private const array OPS_METHODS = ['truthy', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test', 'pow', 'emptyMap'];
+    private const array OPS_METHODS = ['truthy', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test', 'pow', 'matches', 'emptyMap'];
     private const array CONTEXT_METHODS = ['step', 'bytes', 'room', 'call', 'enter', 'at', 'result', 'leave'];
     private const array WORDS = ['strict_types', 'NULL', 'null', 'true', 'false'];
     private const array PUNCTUATION = ['(', ')', '=', ';', '{', '}', ':', '[', ']', ',', '>', '<', '!', '?'];
@@ -132,6 +132,10 @@ final class GeneratedCodeGate
             // A closure's captured variable, by reference: only as `use (&$v_a, &$v_b)`.
             return self::inUse($tokens, $index) && preg_match('/^\$v_[A-Za-z0-9_]+$/', self::next($tokens, $index)->text ?? '') === 1 ? null : 'a reference out of place';
         }
+        if ($token->is(T_UNSET)) {
+            // A block's variables made new: only as `unset($v_a, $v_b);`.
+            return self::unsetsVariables($tokens, $index) ? null : 'an unset of something but variables';
+        }
         if ($token->is(self::KINDS)) {
             return null;
         }
@@ -195,6 +199,43 @@ final class GeneratedCodeGate
             }
 
             return $token->text === '(' && self::before($tokens, $i, 1)?->is(T_USE) === true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the `unset` at $index is `unset($v_a, …);` and nothing else.
+     *
+     * @param list<\PhpToken> $tokens
+     */
+    private static function unsetsVariables(array $tokens, int $index): bool
+    {
+        $expect = '(';
+        for ($i = $index + 1; isset($tokens[$i]); ++$i) {
+            $token = $tokens[$i];
+            if ($token->is(T_WHITESPACE)) {
+                continue;
+            }
+            if ($expect === 'variable') {
+                if (!$token->is(T_VARIABLE) || preg_match('/^\$v_[A-Za-z0-9_]+$/', $token->text) !== 1) {
+                    return false;
+                }
+                $expect = ',)';
+            } elseif ($expect === ',)') {
+                if ($token->text === ')') {
+                    return self::next($tokens, $i)?->text === ';';
+                }
+                if ($token->text !== ',') {
+                    return false;
+                }
+                $expect = 'variable';
+            } else {
+                if ($token->text !== '(') {
+                    return false;
+                }
+                $expect = 'variable';
+            }
         }
 
         return false;

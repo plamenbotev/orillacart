@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application\Host;
 
 use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Packages\Application\ObjectStore;
+use OrillaCart\Packages\Domain\ExtensionObject;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
@@ -23,21 +25,77 @@ final readonly class ObjectFunctions implements HostNamespace
 {
     public function __construct(private ObjectStore $store, private ObjectDefinitions $definitions, private Accounts $accounts) {}
 
+    /** The most records one delete_where or update_where changes: more is a job's work, page by page. */
+    public const int MOST_CHANGED = 200;
+
     public function functions(): array
     {
         return [
-            new HostFunction('objects.*.create', fn(Context $c, string $type, mixed $data): array => $this->store->create($c->grant->extension, $type, $this->customersExist(ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), true)), $this->definitions->indexed($c->grant->extension, $type)), 1, 1, 'objects.<type>.create(data): a new record of the declared kind; answers it with its id', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => $this->store->find($c->grant->extension, $type, (int) Ops::text($id)), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
-            new HostFunction('objects.*.update', fn(Context $c, string $type, mixed $id, mixed $data): ?array => $this->store->update($c->grant->extension, $type, (int) Ops::text($id), $this->customersExist(ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), false)), $this->definitions->indexed($c->grant->extension, $type)), 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.create', fn(Context $c, string $type, mixed $data): array => self::out($this->store->create($c->grant->extension, $type, $this->checked($c, $type, $data, true), $this->definitions->indexed($c->grant->extension, $type))), 1, 1, 'objects.<type>.create(data): a new record of the declared kind; answers it with its id', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => self::out($this->store->find($c->grant->extension, $type, (int) Ops::text($id))), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.update', fn(Context $c, string $type, mixed $id, mixed $data): ?array => self::out($this->store->update($c->grant->extension, $type, (int) Ops::text($id), $this->checked($c, $type, $data, false), $this->definitions->indexed($c->grant->extension, $type))), 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->store->delete($c->grant->extension, $type, (int) Ops::text($id)), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $this->store->query($c->grant->extension, $type, ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type))), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match, on indexed fields; at most 200, the cursor `after` for the next page', null, HostFunction::QUERY, writes: false),
-            new HostFunction('objects.*.count', fn(Context $c, string $type, mixed $query = []): int => $this->store->count($c->grant->extension, $type, ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type))), 0, 1, 'objects.<type>.count({ where }): how many match', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => $this->store->fieldValue($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), (int) Ops::text($id), Ops::text($field)), 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => $this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), (int) Ops::text($id)), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured(self::out($this->store->query($c->grant->extension, $type, $this->query($c, $type, $query)))), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.page', function (Context $c, string $type, mixed $query = []): array {
+                $page = $this->store->page($c->grant->extension, $type, $this->query($c, $type, $query));
+
+                return $c->measured(['records' => self::out($page['records']), 'next' => $page['next'], 'has_more' => $page['has_more']]);
+            }, 0, 1, 'objects.<type>.page(query): as query, with where the next page starts: { records, next, has_more }; give `after: page.next` for the next', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.count', fn(Context $c, string $type, mixed $query = []): int => $this->store->count($c->grant->extension, $type, $this->query($c, $type, $query)), 0, 1, 'objects.<type>.count({ where }): how many match', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.delete_where', function (Context $c, string $type, mixed $where): int {
+                $removed = 0;
+                foreach ($this->matching($c, $type, $where) as $record) {
+                    $removed += $this->store->delete($c->grant->extension, $type, self::id($record)) ? 1 : 0;
+                }
+
+                return $removed;
+            }, 1, 1, 'objects.<type>.delete_where(where): removes the records that match, at most 200 at a time; how many it removed (200: there may be more)', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.update_where', function (Context $c, string $type, mixed $where, mixed $data): int {
+                $checked = $this->checked($c, $type, $data, false);
+                $indexed = $this->definitions->indexed($c->grant->extension, $type);
+                $changed = 0;
+                foreach ($this->matching($c, $type, $where) as $record) {
+                    $changed += $this->store->update($c->grant->extension, $type, self::id($record), $checked, $indexed) === null ? 0 : 1;
+                }
+
+                return $changed;
+            }, 2, 2, 'objects.<type>.update_where(where, data): changes the fields given on the records that match, at most 200 at a time; how many it changed', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.upsert', function (Context $c, string $type, mixed $key, mixed $data): array {
+                $field = Ops::text($key);
+                $map = self::map($data);
+                if (!\array_key_exists($field, $map) || $map[$field] === null) {
+                    throw new ScriptError(\sprintf('upsert finds the record by "%s": the data gives it.', $field));
+                }
+                $found = $this->store->query($c->grant->extension, $type, $this->query($c, $type, ['where' => [$field => $map[$field]], 'limit' => 2]));
+                if (\count($found) > 1) {
+                    throw new ScriptError(\sprintf('More than one record has this "%s": upsert changes one.', $field));
+                }
+                $indexed = $this->definitions->indexed($c->grant->extension, $type);
+                if ($found !== []) {
+                    return self::out($this->store->update($c->grant->extension, $type, self::id($found[0]), $this->checked($c, $type, $map, false), $indexed)) ?? [];
+                }
+
+                return self::out($this->store->create($c->grant->extension, $type, $this->checked($c, $type, $map, true), $indexed));
+            }, 2, 2, 'objects.<type>.upsert(field, data): changes the record whose indexed field has the data\'s value, or makes one; answers it', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.increment', function (Context $c, string $type, mixed $id, mixed $field, mixed $by = 1): ?array {
+                $name = Ops::text($field);
+                $declared = $this->definitions->object($c->grant->extension, $type);
+                if (($declared[$name][0] ?? null) !== 'number') {
+                    throw new ScriptError(\sprintf('increment adds to a number field; "%s" is not one.', $name));
+                }
+                $amount = $by;
+                if (!\is_int($amount) && !\is_float($amount)) {
+                    throw new ScriptError('increment adds a number.');
+                }
+
+                return self::out($this->store->increment($c->grant->extension, $type, (int) Ops::text($id), $name, $amount, $this->definitions->indexed($c->grant->extension, $type)));
+            }, 2, 3, 'objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null', null, HostFunction::QUERY, writes: true),
+            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => Ops::unpack($this->store->fieldValue($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), (int) Ops::text($id), Ops::text($field))), 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => self::out($this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), (int) Ops::text($id))), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $owner = $this->owner($c, $kind, Ops::text($field));
                 $declared = $this->definitions->fields($c->grant->extension, $owner);
-                $checked = $this->customersExist(ObjectDefinitions::check($declared, [Ops::text($field) => $value], false));
+                $checked = $this->referencesExist(ObjectDefinitions::check($declared, [Ops::text($field) => $value], false));
                 $ownerId = (int) Ops::text($id);
                 // A value is written on a record of the shop's; clearing one where there is none does nothing.
                 if ($checked[Ops::text($field)] !== null && !$this->exists($owner, $ownerId)) {
@@ -51,20 +109,66 @@ final readonly class ObjectFunctions implements HostNamespace
     }
 
     /**
-     * The customers the values name are the shop's: not its staff, not another site's users.
+     * The records a script reads: money as money again, in its currency.
+     *
+     * @template T of array<mixed>|null
+     *
+     * @param T $records
+     *
+     * @return T
+     */
+    private static function out(?array $records): ?array
+    {
+        $unpacked = $records === null ? null : Ops::unpack($records);
+        \assert($unpacked === null || \is_array($unpacked));
+
+        /** @var T $unpacked */
+        return $unpacked;
+    }
+
+    /** @param array<string, mixed> $record */
+    private static function id(array $record): int
+    {
+        return \is_int($record['id'] ?? null) ? $record['id'] : 0;
+    }
+
+    /** @return array<string, mixed> */
+    private function checked(Context $c, string $type, mixed $data, bool $whole): array
+    {
+        return $this->referencesExist(ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), $whole));
+    }
+
+    private function query(Context $c, string $type, mixed $query): ObjectQuery
+    {
+        return ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type));
+    }
+
+    /**
+     * The first records that match a where, for a change to many.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function matching(Context $c, string $type, mixed $where): array
+    {
+        if (!\is_array($where)) {
+            throw new ScriptError('It takes a where map, as a query has: { state: "closed" }.');
+        }
+
+        return $this->store->query($c->grant->extension, $type, $this->query($c, $type, ['where' => $where, 'limit' => self::MOST_CHANGED]));
+    }
+
+    /**
+     * The customers and objects the values name are there: a customer one of the shop's (not its staff, not another
+     * site's user); an object one of the extension's own. Products and orders the store checks.
      *
      * @param array<string, mixed> $data checked by ObjectDefinitions::check
      *
      * @return array<string, mixed>
      */
-    private function customersExist(array $data): array
+    private function referencesExist(array $data): array
     {
-        foreach ($data as $name => $value) {
-            $id = \is_array($value) && ($value['$ref'] ?? null) === 'customer' && \is_int($value['id'] ?? null) ? $value['id'] : null;
-            if ($id === null && $name === 'customer' && \is_int($value)) {
-                $id = $value;
-            }
-            if ($id !== null && !$this->accounts->isShopCustomer($id)) {
+        foreach (ExtensionObject::references($data) as $name => [$kind, $id]) {
+            if ($kind === 'customer' && !$this->accounts->isShopCustomer($id)) {
                 throw new ScriptError(\sprintf('There is no customer %d in this shop: "%s" is one of the shop\'s customers.', $id, $name));
             }
         }

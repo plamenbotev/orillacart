@@ -55,7 +55,7 @@ final readonly class ScriptRunner
      *
      * @throws HandlerFailed
      */
-    public function run(LoadedPackage $loaded, string $method, array $args): mixed
+    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null): mixed
     {
         $package = $loaded->package;
         $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings());
@@ -64,7 +64,7 @@ final readonly class ScriptRunner
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder(Debugging::secrets($package, $loaded->manifest)) : null;
         try {
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $grant, $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog()) : null, $recorder);
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $grant, $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog()) : null, $recorder, $spending);
             $result = $script->run($method, ...$args);
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
@@ -102,6 +102,9 @@ final readonly class ScriptRunner
             $context = new \ReflectionProperty(\OrillaCart\Scripting\Application\CompiledScript::class, 'c')->getValue($script);
             if ($context instanceof Context) {
                 $used = $context->used();
+                if ($context->log() !== []) {
+                    $used['log'] = $context->log();
+                }
                 $stack = $outcome === ExtensionRun::OK ? [] : $context->stack();
                 $recorder = $context->recorder();
             }

@@ -53,8 +53,8 @@ final readonly class Builtins implements HostNamespace
             }, 1, 1, 'num(value): the value as a number'),
             new HostFunction('json.parse', static fn(Context $c, mixed $text): mixed => Ops::fromJson(Ops::text($text)), 1, 1, 'json.parse(text): the value the JSON text holds; {} is an empty map, whole numbers too large for a number are strings'),
             new HostFunction('settings.get', static function (Context $c, mixed $key): string|bool|null {
-                return $c->grant->settings[Ops::text($key)] ?? null;
-            }, 1, 1, 'settings.get(key): the value of one of the extension\'s settings, as the manager saved it; null when none'),
+                return $c->setting(Ops::text($key));
+            }, 1, 1, 'settings.get(key): the value of one of the extension\'s settings, as the manager saved it (or settings.set in this run); null when none'),
             new HostFunction('json.text', static fn(Context $c, mixed $value): string => $c->text(Ops::json($value, $c->room())), 1, 1, 'json.text(value): the value as JSON; {} an object', takesValues: true),
             new HostFunction('debug', static fn(Context $c, mixed $value): mixed => $c->noted($value), 1, 1, 'debug(value): marks the value in a debugger\'s recording (design 71) and answers it; does nothing in a run not recorded, so it may stay in', takesValues: true),
         ]);

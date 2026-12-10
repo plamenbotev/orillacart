@@ -84,14 +84,18 @@ final readonly class ScriptDocumentation
 
             ## Budgets and failures
 
-            A run has 100 000 steps, 2 seconds, 16 MB of values, 5 000 calls (every builtin, filter and shop function; the extension's own functions are steps), 5 HTTP calls, 5 emails and 50 queries. A run that
-            exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
+            A run has 100 000 steps, 2 seconds, 16 MB of values, 5 000 calls (every builtin, filter and shop function; the extension's own functions are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
+            (a search counts one more for every five records it reads, and what a shop function gives counts against
+            the values). A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
             reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked, any other failure is
             a problem the shop logs. Ten failures in a row stop the extension; a manager enables it again after reading
-            the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails and makes 500
-            HTTP calls an hour.
+            the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
+            HTTP calls and pushes 10 000 jobs an hour. Amounts a run answers the shop with (a rate, a fee, an
+            adjustment) are in the currency it was asked in: money in another is an error, never taken as this one.
 
-            Routes are counted as the shop's own are (design 74). Reads and signed-in callers are not counted: a
+            Routes are counted as the shop's own are (design 74). Signed-in callers are not counted, and a public read
+            only from its first call that writes, mails, calls out or pushes a job, when it is counted as a public
+            write is and over the limit answered 429. Otherwise reads are not counted: a
             customer, a manager, an admin screen's `window.orillacart.api()` and an app with a key or token call as
             often as they need. Stopping a flood is the site's firewall's or CDN's work, before PHP starts; what a
             route runs is bounded by the run's budget above. A `public` route that changes something (POST, PUT,

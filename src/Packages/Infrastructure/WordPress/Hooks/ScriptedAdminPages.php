@@ -143,7 +143,7 @@ final class ScriptedAdminPages
         }
         $userId = get_current_user_id();
 
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'headers' => [], 'user' => ['id' => $userId > 0 ? $userId : null, 'logged_in' => $userId > 0, 'manager' => true]];
+        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ['id' => $userId > 0 ? $userId : null, 'logged_in' => $userId > 0, 'manager' => true]];
     }
 
     /** Where in the Shop submenu the System entry is, so the extensions' screens go before it; null to go last. */

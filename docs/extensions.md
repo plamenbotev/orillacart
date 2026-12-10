@@ -41,7 +41,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   products (`productWriting()`); 27 since making and finding customers (`Customers::create`, `search`) and quoting
   orders (`CreatesOrders::quote`); 28 since site blocks that hold blocks, know where they are and have an editing
   screen (`PlacedSiteBlock`), a block's own kinds of settings (`Setting::BLOCK_TYPES`) and block patterns
-  (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`).
+  (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
+  (`Orders::search` with an `OrderQuery`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -393,7 +394,11 @@ addresses, lines, totals, refunds, currency, payment, shipping, the customer's n
 `OrderLine` has, from API 7, `personalisation`: the answers to the shop's product forms (an engraving, a file by
 its name), each with its label and what it added to an item, and from API 21 `adjustments`: the changes to its
 price after its unit price as the order keeps them (kind, source, label, amount, scope, reason), so an adjuster
-can read back what it took off a placed order. Use it
+can read back what it took off a placed order. From API 30, `$registry->orders()->search(new OrderQuery(statuses:
+['processing'], placedFrom: $since, limit: 50))` gives the orders found, newest first: by statuses, text (a
+number, part of an email, name, address or SKU), customer, when placed, payment state and test orders (left out
+unless `test` is null or true), at most 100 a page; `before:` the last number of a page gives the next. A status
+or payment state the shop does not have is an `InvalidArgumentException`. Use it
 from the `orillacart_order_…` actions listed below, which pass only the number; keep the registry the
 `orillacart_extensions` action gave you.
 

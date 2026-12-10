@@ -64,6 +64,20 @@ final class ScriptedObjectsTest extends RestTestCase
         fn urgent_all() { return objects.ticket.query({ where: { state: "open" }, order_by: "id" }) }
         fn hourly_count() { return objects.ticket.count({ where: { state: "closed" } }) }
 
+        fn ranked(after) {
+          let p = objects.ticket.page({ where: { state: "open" }, order_by: "-priority", limit: 2, after: after })
+          return { subjects: p.records|column("subject"), next: p.next, more: p.has_more }
+        }
+        fn states_in(states) { return objects.ticket.query({ where: { "state in": states }, order_by: "id" })|column("subject") }
+        fn not_closed() { return objects.ticket.query({ where: { "state not in": ["closed"] }, order_by: "id" })|column("subject") }
+        fn undated() { return objects.ticket.query({ where: { due: null }, order_by: "id" })|column("subject") }
+        fn dated() { return objects.ticket.query({ where: { "due !=": null }, order_by: "id" })|column("subject") }
+        fn since(moment) { return objects.ticket.count({ where: { "created_at >=": moment } }) }
+        fn bump(id, by) { return objects.ticket.increment(id, "priority", by).priority }
+        fn upsert_code(code, subject) { return objects.ticket.upsert("code", { code: code, subject: subject, state: "open" }) }
+        fn close_low() { return objects.ticket.update_where({ "priority <": 3 }, { state: "closed" }) }
+        fn drop_closed() { return objects.ticket.delete_where({ state: "closed" }) }
+
         job "follow_up" fn(payload) { objects.ticket.create({ subject: "Follow up " ~ payload.who, state: "open" }) }
         fn later(who) { jobs.push("follow_up", { who: who }) }
         on order_placed fn(event) { objects.ticket.create({ subject: "Order " ~ event.order, state: "open" }) }
@@ -123,6 +137,44 @@ final class ScriptedObjectsTest extends RestTestCase
         self::assertCount(4, (array) $export['objects']);
         $this->request('DELETE', '/extensions/tickets', nonce: true);
         self::assertSame(404, $this->request('GET', '/extensions/tickets/data')->get_status(), 'uninstalled, records and all');
+    }
+
+    /**
+     * PLAN 758–769: pages that start where the last ended in any order, in and not in, null, the moments, and the
+     * writes that count, upsert and change many at once.
+     */
+    public function testRecordsArePagedFilteredCountedAndChangedTogether(): void
+    {
+        $low = $this->record($this->call('open', ['Low', 1]));
+        $this->call('open', ['Mid', 5]);
+        $this->call('open', ['High', 9]);
+        $this->call('open', ['Also mid', 5]);
+        $this->call('coded', ['x-1', '']);
+
+        $first = $this->assoc($this->call('ranked', [null]));
+        self::assertSame([['High', 'Also mid'], true], [$first['subjects'], $first['more']], 'ties by id, as descending');
+        $second = $this->assoc($this->call('ranked', [$first['next']]));
+        self::assertSame(['Mid', 'Low'], $second['subjects'], 'the page after starts after the last');
+        $third = $this->assoc($this->call('ranked', [$second['next']]));
+        self::assertSame([['Coded x-1'], false, null], [$third['subjects'], $third['more'], $third['next']], 'a record with no priority comes last when descending');
+
+        self::assertSame(['Low', 'Mid', 'High', 'Also mid', 'Coded x-1'], $this->call('states_in', [['open', 'waiting']]));
+        self::assertSame(['Coded x-1'], $this->call('undated'));
+        self::assertSame(['Low', 'Mid', 'High', 'Also mid'], $this->call('dated'));
+        self::assertSame(5, $this->call('since', ['2000-01-01']));
+        self::assertSame(0, $this->call('since', ['2999-01-01']));
+
+        self::assertSame(3, $this->call('bump', [$low['id'], 2]));
+        self::assertSame(2, $this->call('bump', [$low['id'], -1]));
+
+        $made = $this->record($this->call('upsert_code', ['y-1', 'Made']));
+        $kept = $this->record($this->call('upsert_code', ['y-1', 'Renamed']));
+        self::assertSame([$made['id'], 'Renamed'], [$kept['id'], $kept['subject']], 'the same record, changed');
+
+        self::assertSame(1, $this->call('close_low'), 'Low, at 2; records with no priority are not below 3');
+        self::assertSame(['Mid', 'High', 'Also mid', 'Coded x-1', 'Renamed'], $this->call('not_closed'));
+        self::assertSame(1, $this->call('drop_closed'));
+        self::assertSame(5, $this->call('count_open'));
     }
 
     public function testFieldsOnAProductAreKeptPerExtension(): void

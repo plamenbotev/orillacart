@@ -11,7 +11,7 @@ Editors: Settings › Extensions checks and completes as you type; VS Code does 
 `tools/vscode`, a language server that asks the site.
 
 ## How a script reads
-Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, and, or, not; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers, money(amount), strings, [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.
+Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], list[-1] (the last), a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, text matches "/pattern/flags" (i, m, s, x), and, or, not; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers (1_000, 1e3; whole-number arithmetic past 9223372036854775807 is an error), money(amount), strings ("…" with escapes and #{expression}, 'raw', """lines""" dedented to the closing quotes), [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once; each pass of a loop has its own, so a closure made in a loop keeps its pass. Code nests at most 200 deep. A filter or test takes as many arguments as it is written to. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.
 
 A package is one or more `.ocs` files, compiled together, plus templates under `templates/`. Declarations
 at the top level say what the extension adds; the functions inside them are what the shop calls. A top-level
@@ -70,14 +70,18 @@ orders the test needs, inside its rolled-back transaction.
 
 ## Budgets and failures
 
-A run has 100 000 steps, 2 seconds, 16 MB of values, 5 000 calls (every builtin, filter and shop function; the extension's own functions are steps), 5 HTTP calls, 5 emails and 50 queries. A run that
-exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
+A run has 100 000 steps, 2 seconds, 16 MB of values, 5 000 calls (every builtin, filter and shop function; the extension's own functions are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
+(a search counts one more for every five records it reads, and what a shop function gives counts against
+the values). A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
 reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked, any other failure is
 a problem the shop logs. Ten failures in a row stop the extension; a manager enables it again after reading
-the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails and makes 500
-HTTP calls an hour.
+the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
+HTTP calls and pushes 10 000 jobs an hour. Amounts a run answers the shop with (a rate, a fee, an
+adjustment) are in the currency it was asked in: money in another is an error, never taken as this one.
 
-Routes are counted as the shop's own are (design 74). Reads and signed-in callers are not counted: a
+Routes are counted as the shop's own are (design 74). Signed-in callers are not counted, and a public read
+only from its first call that writes, mails, calls out or pushes a job, when it is counted as a public
+write is and over the limit answered 429. Otherwise reads are not counted: a
 customer, a manager, an admin screen's `window.orillacart.api()` and an app with a key or token call as
 often as they need. Stopping a flood is the site's firewall's or CDN's work, before PHP starts; what a
 route runs is bounded by the run's budget above. A `public` route that changes something (POST, PUT,
@@ -127,10 +131,10 @@ sending the input it breaks on ten times; a failure real traffic meets still sto
 - `admin_page "/path" { title, template } fn(request)`: a screen of the extension's own in the Shop menu of wp-admin (design 60), for the shop manager: the entry is titled as declared and placed after the shop's groups, before System; the handler's map is the template's data; the screen runs in a sandboxed frame of its own (design 73): its scripts (asset(), assets: scripts) have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension's own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })
 - `slot "product_after_details" { template } fn(context)`: a template printed in a storefront slot
 - `template_data "storefront/product.html.twig" fn(context)`: what the extension adds to a template's context, under ext.<extension>
-- `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/count
+- `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null
 - `fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }`: fields the extension adds to the shop's records: fields.get/set/of; edited in the "Extensions" section of the record's screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label
 - `on order_placed fn(event)`: a handler run in the background after one of the shop's events
-- `job "name" fn(payload)`: a handler run in the background by jobs.push(name, payload)
+- `job "name" fn(payload)`: a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back
 - `every "hourly|twicedaily|daily|weekly" fn()`: a handler run on a schedule
 - `fn name(args) { … }`: a function of the extension's own, callable from its other functions and the console
 - `test "name" { http: { "POST https://…": { status, json } }, now: "2026-11-07 10:00", settings: { key: value }, shop: { "shop.customers.find": { … }, 'shop.products.find(7)': null } } fn() { … assert … }`: a test of the extension's own: run with http answered from the map, time standing at now, the settings given, the reads named in shop answered from it (shop.*, objects.<type>.find|query|count, fields.get|of: any call, or a call of the JSON arguments; amounts as money("9.00"); writes stay real), jobs recorded, records rolled back
@@ -164,6 +168,13 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 - base64.decode(text): what base64 text (either kind) holds; text that is not base64 is an error
 - base64.encode(text, for_urls?): the text in base64, as HTTP Basic sign-in and many providers take it; for_urls true writes the URL-safe kind (- and _, no =)
+
+### cache
+
+- cache.forget(key): drops the value kept under the key
+- cache.get(key): the value kept under the key, or null when nothing is or it expired
+- cache.remember(key, seconds, fn() { … }): the value kept under the key; when there is none, what the function gives, kept for so many seconds (null is not kept)
+- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it
 
 ### cart
 
@@ -199,29 +210,41 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### http
 
-- http.delete(url, { query?, json?, body?, form?, headers?, timeout? }): a DELETE to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
-- http.get(url, { query?, json?, body?, form?, headers?, timeout? }): a GET to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
-- http.patch(url, { query?, json?, body?, form?, headers?, timeout? }): a PATCH to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
-- http.post(url, { query?, json?, body?, form?, headers?, timeout? }): a POST to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
-- http.put(url, { query?, json?, body?, form?, headers?, timeout? }): a PUT to a declared host; query a map added to the address, encoded; answers { status, headers, body, json } [needs http]
+- http.delete(url, { query?, json?, body?, form?, headers?, timeout? }): a DELETE to a declared host; query a map added to the address, encoded; answers { status, headers, body, json, truncated } (the body cut at 1 MB says truncated: true, with no json); headers of one line each [needs http]
+- http.get(url, { query?, json?, body?, form?, headers?, timeout? }): a GET to a declared host; query a map added to the address, encoded; answers { status, headers, body, json, truncated } (the body cut at 1 MB says truncated: true, with no json); headers of one line each [needs http]
+- http.patch(url, { query?, json?, body?, form?, headers?, timeout? }): a PATCH to a declared host; query a map added to the address, encoded; answers { status, headers, body, json, truncated } (the body cut at 1 MB says truncated: true, with no json); headers of one line each [needs http]
+- http.post(url, { query?, json?, body?, form?, headers?, timeout? }): a POST to a declared host; query a map added to the address, encoded; answers { status, headers, body, json, truncated } (the body cut at 1 MB says truncated: true, with no json); headers of one line each [needs http]
+- http.put(url, { query?, json?, body?, form?, headers?, timeout? }): a PUT to a declared host; query a map added to the address, encoded; answers { status, headers, body, json, truncated } (the body cut at 1 MB says truncated: true, with no json); headers of one line each [needs http]
 
 ### jobs
 
-- jobs.push(name, payload?, at?): runs the extension's job of that name later, in the background, with the payload; at a moment when given
+- jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting
+- jobs.push(name, payload?, { at?, key? }): runs the extension's job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment, in the shop's timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job's id, for jobs.cancel
 
 ### json
 
 - json.parse(text): the value the JSON text holds; {} is an empty map, whole numbers too large for a number are strings
 - json.text(value): the value as JSON; {} an object
 
+### log
+
+- log.error(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run); also in the shop's log, where the shop manager sees problems
+- log.info(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run)
+- log.warn(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run); also in the shop's log, where the shop manager sees problems
+
 ### objects
 
 - objects.<type>.count({ where }): how many match
 - objects.<type>.create(data): a new record of the declared kind; answers it with its id
 - objects.<type>.delete(id): removes the record; whether there was one
+- objects.<type>.delete_where(where): removes the records that match, at most 200 at a time; how many it removed (200: there may be more)
 - objects.<type>.find(id): the record, or null
-- objects.<type>.query({ where, order_by, limit, after }): the records that match, on indexed fields; at most 200, the cursor `after` for the next page
+- objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null
+- objects.<type>.page(query): as query, with where the next page starts: { records, next, has_more }; give `after: page.next` for the next
+- objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way
 - objects.<type>.update(id, data): changes the fields given; answers the record, or null
+- objects.<type>.update_where(where, data): changes the fields given on the records that match, at most 200 at a time; how many it changed
+- objects.<type>.upsert(field, data): changes the record whose indexed field has the data's value, or makes one; answers it
 
 ### payment
 
@@ -241,16 +264,24 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 - price.adjustment(label, amount, line?, reason?): an amount taken off (negative) or added to the order or one of its lines
 
+### regex
+
+- regex.find(text, "/pattern/flags"): the first match, as { text, at, groups, named }, or null
+- regex.find_all(text, "/pattern/flags"): every match, as regex.find gives one (the first 1000)
+- regex.replace(text, "/pattern/flags", with): every match replaced: with a text ($1, ${2} for groups), or fn(match) { … } given { text, groups, named }
+- regex.split(text, "/pattern/flags"): the pieces between the matches (at most 1000)
+
 ### respond
 
 - respond.error(status, message): refuse the request with a status of 400 to 599 and a message
 - respond.html(template, data?, status?): one of the extension's templates rendered with the data; a route answers it as JSON { html }
 - respond.json(data, status?): the data as JSON
-- respond.redirect(url, status?): send the caller to a path or address of the site, or to a host the extension declared under needs.http
+- respond.redirect(url, status?): send the caller (301, 302, 303, 307 or 308; 302 when not said) to a path or address of the site, or to a host the extension declared under needs.http
 
 ### settings
 
-- settings.get(key): the value of one of the extension's settings, as the manager saved it; null when none
+- settings.get(key): the value of one of the extension's settings, as the manager saved it (or settings.set in this run); null when none
+- settings.set(key, value): saves one of the extension's declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once
 
 ### shipping
 
@@ -276,23 +307,24 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.orders.is_marked(number, filter_id): whether the order is under the filter [needs orders:read]
 - shop.orders.mark(number, filter_id): puts the order under the extension's order filter; false when there is no such order [needs orders:write]
 - shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency } [needs orders:read]
+- shop.orders.search({ status, text, customer_id, placed_from, placed_before, paid, test, limit, before }): the orders found, newest first: { orders, next }; status one or a list (processing, completed…), text a number or part of an email, name, address or SKU, paid unpaid|paid|partly_refunded|refunded, test true for test orders only (false, none of them, when not said); limit 20, at most 100; give `before: next` for the next page; a query more for every five found [needs orders:read]
 - shop.orders.unmark(number, filter_id): takes the order out of the filter [needs orders:write]
 - shop.products.add_variation(product_id, { options: { Colour: "Red" }, price, sku, sale_price, stock }): a variation of the options the product offers; price is the product's when left out. In a test's body it needs no permission for a product the test made [needs products:write; in tests: none]
 - shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product's own, keeping the ids of those named alike [needs products:write]
 - shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock }) [needs products:write]
 - shop.products.create({ name, price, type, sku, sale_price, description, short_description, categories: ["A > B"], tags, stock, stockrooms: { id: level }, stock_mode: tracked|always_available|unavailable, weight, featured, attributes: [{ name, options, required }], attribute_set_ids }): makes a draft product, as an import row would, and answers the product map; shop.products.publish puts it on sale. In a test's body it needs no permission [needs products:write; in tests: none]
-- shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }] }), or null [needs products:read]
+- shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, options }] }), or null [needs products:read]
 - shop.products.is_marked(product_id, filter_id): whether the product is under the filter [needs products:read]
 - shop.products.mark(product_id, filter_id): puts the product under the extension's product filter [needs products:write]
 - shop.products.publish(product_id): puts the product on sale; shoppers see it. In a test's body it needs no permission for a product the test made [needs products:publish; in tests: none]
-- shop.products.search({ sku, words, category_id, limit }): products by SKU, name or category, drafts too, newest first; up to limit (20, at most 100) [needs products:read]
+- shop.products.search({ sku, words, category_id, limit }): products by SKU, name or category, drafts too, newest first; up to limit (20, at most 100); a query more for every five found [needs products:read]
 - shop.products.trash(product_id): moves it to the trash; placed orders keep it [needs products:publish]
 - shop.products.unmark(product_id, filter_id): takes the product out of the filter [needs products:write]
 - shop.products.unpublish(product_id): takes it back to a draft [needs products:publish]
 
 ### time
 
-- time.add(moment, "30 days"): the moment later by that much ("-2 hours" earlier)
+- time.add(moment, "30 days"): the moment later by that much ("-2 hours" earlier); a month or a year later ends on the month's last day when the day is not in it ("2026-01-31" and "1 month" is "2026-02-28")
 - time.diff(from, to): the seconds between
 - time.format(moment, "d.m.Y"): the moment written with PHP's date format
 - time.now(): this moment, as "2026-11-07T09:30:00+02:00"
@@ -305,10 +337,14 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - url.encode(text): the text safe in a part of an address: a space as %20, & and + escaped
 - url.query({ key: value, … }): the map as an address's query, without the "?": email=a%2Bb%40example.com&page=2; a list or map inside as key[]=… or key[name]=…
 
+### webhook
+
+- webhook.verify(request, secret, "stripe"|"standard"|"github"): whether the route's request (or a gateway's notification) is signed with the secret as that provider signs (Standard Webhooks is Svix's and others'); a signature more than five minutes from now is no match
+
 ## Filters
 
-`abs`, `amount`, `capitalize`, `default`, `first`, `join`, `json`, `keys`, `last`, `length`, `lower`, `map`, `merge`, `number`, `replace`, `reverse`, `round`, `slice`, `sort`, `split`, `title`, `trim`, `upper`, `values`
+`abs`, `amount`, `capitalize`, `column`, `default`, `filter`, `find`, `first`, `group_by`, `join`, `json`, `keys`, `last`, `length`, `lower`, `map`, `merge`, `number`, `reduce`, `replace`, `reverse`, `round`, `slice`, `sort`, `sort_by`, `split`, `sum`, `title`, `trim`, `unique`, `upper`, `values`
 
 ## Tests
 
-`defined`, `empty`, `even`, `iterable`, `list`, `map`, `money`, `null`, `number`, `odd`, `string`
+`defined`, `empty`, `even`, `has`, `iterable`, `list`, `map`, `money`, `null`, `number`, `odd`, `string`

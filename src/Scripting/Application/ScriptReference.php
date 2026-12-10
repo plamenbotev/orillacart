@@ -38,10 +38,10 @@ final readonly class ScriptReference
         'admin_page "/path" { title, template } fn(request)' => 'a screen of the extension\'s own in the Shop menu of wp-admin (design 60), for the shop manager: the entry is titled as declared and placed after the shop\'s groups, before System; the handler\'s map is the template\'s data; the screen runs in a sandboxed frame of its own (design 73): its scripts (asset(), assets: scripts) have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension\'s own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })',
         'slot "product_after_details" { template } fn(context)' => 'a template printed in a storefront slot',
         'template_data "storefront/product.html.twig" fn(context)' => 'what the extension adds to a template\'s context, under ext.<extension>',
-        'object "type" { fields: { name: kind { options } }, index: [field, …] }' => 'a kind of record of the extension\'s: objects.<type>.create/find/update/delete/query/count',
+        'object "type" { fields: { name: kind { options } }, index: [field, …] }' => 'a kind of record of the extension\'s: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null',
         'fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }' => 'fields the extension adds to the shop\'s records: fields.get/set/of; edited in the "Extensions" section of the record\'s screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label',
         'on order_placed fn(event)' => 'a handler run in the background after one of the shop\'s events',
-        'job "name" fn(payload)' => 'a handler run in the background by jobs.push(name, payload)',
+        'job "name" fn(payload)' => 'a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back',
         'every "hourly|twicedaily|daily|weekly" fn()' => 'a handler run on a schedule',
         'fn name(args) { … }' => 'a function of the extension\'s own, callable from its other functions and the console',
         'test "name" { http: { "POST https://…": { status, json } }, now: "2026-11-07 10:00", settings: { key: value }, shop: { "shop.customers.find": { … }, \'shop.products.find(7)\': null } } fn() { … assert … }' => 'a test of the extension\'s own: run with http answered from the map, time standing at now, the settings given, the reads named in shop answered from it (shop.*, objects.<type>.find|query|count, fields.get|of: any call, or a call of the JSON arguments; amounts as money("9.00"); writes stay real), jobs recorded, records rolled back',
@@ -108,7 +108,7 @@ final readonly class ScriptReference
         'slot … fn(context)' => 'context: { slot, arguments }; see slots for what each passes. Answers a map added to the template\'s context.',
         'template_data … fn(context)' => 'context: the shop template\'s own context. Answers a map, under ext.<extension> in the template.',
         'on <event> fn(event)' => 'event: { event, arguments, order | product | cart }; see events for the arguments.',
-        'job … fn(payload)' => 'payload: what jobs.push gave.',
+        'job … fn(payload)' => 'payload: what jobs.push gave (money as money).',
         'assistant_tool.run(arguments, call)' => 'arguments: as the tool\'s input schema; call: { user_id, key_name }. Answers the tool\'s result (a map or text).',
         'payment_gateway.start(session) / handle(notification) / …' => 'session: { payment_id, order_number, amount, currency, return_url, cancel_url, notification_url, items[{name, sku, quantity, unit_amount}], breakdown, email, … }; notification: { headers, body, json, query }; see the guide\'s §8 for each gateway and courier handler.',
         'the product map' => 'shop.products.find(id): { id, name, type, sku, price (money), regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, required, options[{ id, name }] }] }, as shop.products.search, create and change answer it too; product_block.render(product, settings): product is { id, name, url, sku, price, regular_price, for_sale, available, rating, reviews, … }, the product shown; product_column.value(item) and product_filter rows: { product_id, variation_id, name, sku, price }. A product field of the extension\'s is read with fields.get("product", id, name).',
@@ -152,10 +152,22 @@ final readonly class ScriptReference
         'emails' => 5,
         'emails_per_hour' => 50,
         'http_calls_per_hour' => 500,
+        'jobs' => 100,
+        'jobs_per_hour' => 10000,
+        'job_payload_bytes' => 65536,
+        'nesting_depth' => 200,
         'query_records' => 200,
+        'query_in_values' => 100,
+        'object_list_or_map_bytes' => 65536,
+        'cache_value_bytes' => 65536,
+        'cache_longest_seconds' => 2592000,
+        'log_lines_per_run' => 20,
+        'regex_pattern_length' => 1000,
+        'regex_matches' => 1000,
+        'webhook_tolerance_seconds' => 300,
         'errors_in_a_row_before_stopped' => 10,
         // Each extension's public routes that change something, per caller in 10 minutes, unless a route declares
-        // its own limit; reads and signed-in callers are not counted (design 74).
+        // its own limit; signed-in callers are not counted, a public read only once it spends (design 74).
         'public_route_writes_per_10_minutes' => 1200,
         'route_cache_longest_seconds' => 3600,
         'template_loop_turns' => 100000,
@@ -170,7 +182,7 @@ final readonly class ScriptReference
     public function reference(): array
     {
         return [
-            'language' => 'Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, and, or, not; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers, money(amount), strings, [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.',
+            'language' => 'Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], list[-1] (the last), a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, text matches "/pattern/flags" (i, m, s, x), and, or, not; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers (1_000, 1e3; whole-number arithmetic past 9223372036854775807 is an error), money(amount), strings ("…" with escapes and #{expression}, \'raw\', """lines""" dedented to the closing quotes), [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once; each pass of a loop has its own, so a closure made in a loop keeps its pass. Code nests at most 200 deep. A filter or test takes as many arguments as it is written to. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.',
             'declarations' => self::DECLARATIONS,
             'functions' => array_values(array_map(static fn(HostFunction $function): array => [
                 'name' => $function->name,

@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Scripting\Domain\Ops;
 
 /**
  * The job that runs an extension's handler in the background: an `on <event>` handler after the event, a `job
@@ -57,7 +58,8 @@ final readonly class ExtensionJobHandler implements JobHandler
         foreach ($jobs as $job) {
             $slug = \is_string($job->payload['extension'] ?? null) ? $job->payload['extension'] : '';
             $method = \is_string($job->payload['method'] ?? null) ? $job->payload['method'] : '';
-            $arguments = \is_array($job->payload['arguments'] ?? null) ? array_values($job->payload['arguments']) : [];
+            // Money a script packed for its job is money again, in its currency.
+            $arguments = \is_array($job->payload['arguments'] ?? null) ? array_map(Ops::unpack(...), array_values($job->payload['arguments'])) : [];
             $package = $loaded[$slug] ?? null;
             if ($package === null || $method === '') {
                 $progress->done($job, JobOutcome::fail(\sprintf('The extension "%s" is gone.', $slug)));

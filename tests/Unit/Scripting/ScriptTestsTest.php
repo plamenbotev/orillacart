@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Scripting;
 
+use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Grant;
@@ -15,6 +17,7 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -153,6 +156,60 @@ final class ScriptTestsTest extends TestCase
         self::assertSame([['function' => 'shop.email.send', 'arguments' => ['ada@shop.example', 'Hi', '<p>Hi</p>']]], $results[0]->effects);
         self::assertFalse($results[1]->ok);
         self::assertStringContainsString('mail.raw does not run in tests', (string) $results[1]->message);
+    }
+
+    public function testWhatARunKeepsAndLogsStaysInItsTest(): void
+    {
+        // The shop's own cache, settings and log are never reached from a test.
+        $shopCache = new class implements ExtensionCache {
+            public function get(string $extension, string $key): mixed
+            {
+                throw new \LogicException('the shop\'s cache');
+            }
+
+            public function put(string $extension, string $key, mixed $value, int $seconds): void
+            {
+                throw new \LogicException('the shop\'s cache');
+            }
+
+            public function forget(string $extension, string $key): void
+            {
+                throw new \LogicException('the shop\'s cache');
+            }
+
+            public function forgetExtension(string $extension): void {}
+        };
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions($shopCache, new NullLogger(), static fn(): never => throw new \LogicException('the shop\'s settings'))->functions()]);
+        $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
+        $source = <<<'OCS'
+            extension "keeper" { name: "Keeper" }
+            settings { token: text { label: "Token" } }
+
+            fn token() {
+              return cache.remember("token", 600, fn() { return "t-" ~ settings.get("token") })
+            }
+
+            test "keeps a value and a setting" { settings: { token: "1" } } fn() {
+              assert token() == "t-1"
+              settings.set("token", "2")
+              assert settings.get("token") == "2"
+              assert token() == "t-1", "kept from before"
+              cache.forget("token")
+              assert token() == "t-2"
+              cache.set("n", money("5", "EUR"), 60)
+              assert cache.get("n").currency == "EUR"
+              log.info("renewed", { token: settings.get("token") })
+            }
+
+            test "starts with nothing kept" fn() {
+              assert cache.get("token") == null
+            }
+            OCS;
+
+        $results = new ScriptTests($scripts)->run($source . "\n", 'keeper_tests', new Grant('keeper'));
+
+        self::assertTrue($results[0]->ok, (string) $results[0]->message);
+        self::assertTrue($results[1]->ok, (string) $results[1]->message);
     }
 
     public function testASourceWithoutTestsHasNoResults(): void

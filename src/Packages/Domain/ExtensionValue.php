@@ -67,7 +67,7 @@ class ExtensionValue
         } elseif (\is_int($value) || \is_float($value)) {
             $this->valueNumber = number_format($value, 4, '.', '');
         } elseif (\is_string($value)) {
-            $this->valueText = mb_substr($value, 0, self::MAX_TEXT);
+            $this->valueText = self::indexedText($value);
             if (preg_match('/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?/', $value) === 1) {
                 try {
                     $this->valueDate = new \DateTimeImmutable($value);
@@ -78,6 +78,34 @@ class ExtensionValue
                 $this->valueNumber = number_format((float) $value, 4, '.', '');
             }
         }
+    }
+
+    /**
+     * An indexed reference: the id as a number, its kind beside it as text (`ref:customer`), so the records that name
+     * a customer in any of their fields are found on erasure.
+     */
+    public function setReference(string $kind, int $id): void
+    {
+        $this->value = ['v' => $id];
+        $this->valueText = self::REFERENCE . $kind;
+        $this->valueNumber = number_format($id, 4, '.', '');
+        $this->valueDate = null;
+    }
+
+    /** What a reference's kind is indexed as. */
+    public const string REFERENCE = 'ref:';
+
+    /**
+     * Text as its column holds it: as it is when it fits, else its beginning and a digest of the whole, so equality
+     * on a long text is equality of the whole text, not of its first characters; order goes by the beginning.
+     */
+    public static function indexedText(string $text): string
+    {
+        if (mb_strlen($text) <= self::MAX_TEXT) {
+            return $text;
+        }
+
+        return mb_substr($text, 0, self::MAX_TEXT - 41) . '#' . sha1($text);
     }
 
     public function field(): string

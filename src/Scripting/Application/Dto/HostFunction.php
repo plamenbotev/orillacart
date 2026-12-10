@@ -17,11 +17,13 @@ final readonly class HostFunction
     public const string HTTP = 'http';
     public const string QUERY = 'query';
     public const string EMAIL = 'email';
+    /** A job pushed: counted against the run's jobs. */
+    public const string JOB = 'job';
 
     /**
      * @param \Closure                          $callable takes the run's Context, the named segments, then the script's arguments, all mixed
      * @param string|null                       $needs    a permission such as `orders:read`, `http`; null for none
-     * @param self::CALL|self::HTTP|self::QUERY|self::EMAIL $counts
+     * @param self::CALL|self::HTTP|self::QUERY|self::EMAIL|self::JOB $counts
      * @param \Closure|null                     $inTests  takes what $callable takes, and stands in for it in tests
      * @param bool|null                         $writes   whether it changes something or reaches outside the shop
      *                                                    (a request that may only read refuses it); null, not

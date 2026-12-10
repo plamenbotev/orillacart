@@ -22,7 +22,7 @@ final readonly class ShippingFunctions implements HostNamespace
     public function functions(): array
     {
         return [
-            new HostFunction('shipping.rate', static fn(Context $c, mixed $code, mixed $name, mixed $price, mixed $deliveryDays = null, mixed $toPickupPoint = false): Rate => new Rate(Values::text($code), Values::text($name), Values::amount($price) ?? '0', $deliveryDays === null ? null : (int) Values::text($deliveryDays), Ops::truthy($toPickupPoint)), 3, 5, 'shipping.rate(code, name, price, delivery_days?, to_pickup_point?): one way to ship, offered at checkout', writes: false),
+            new HostFunction('shipping.rate', static fn(Context $c, mixed $code, mixed $name, mixed $price, mixed $deliveryDays = null, mixed $toPickupPoint = false): Rate => new Rate(Values::text($code), Values::text($name), $c->amount($price) ?? '0', $deliveryDays === null ? null : (int) Values::text($deliveryDays), Ops::truthy($toPickupPoint)), 3, 5, 'shipping.rate(code, name, price, delivery_days?, to_pickup_point?): one way to ship, offered at checkout', writes: false),
             new HostFunction('shipping.pickup_point', static fn(Context $c, mixed $id, mixed $name, mixed $address, mixed $hours = ''): PickupPoint => new PickupPoint(Values::text($id), Values::text($name), Values::text($address), Values::text($hours)), 3, 4, 'shipping.pickup_point(id, name, address, hours?): an office or locker the customer may choose', writes: false),
             new HostFunction('shipping.booked', static function (Context $c, mixed $number, mixed $trackingUrl = null, mixed $parcels = []): BookedShipment {
                 if (!\is_array($parcels)) {
