@@ -1,4 +1,5 @@
-/* The product page's own blocks: stock, SKU, short description, specifications, share, delivery estimate and promotions */
+/* The product page's own blocks: stock, SKU, short description, specifications, share, delivery estimate and
+   promotions */
 .orillacart-product-sku .orillacart-product__sku,
 .orillacart-product-stock .orillacart-stock {
 	margin: 0 0 0.5rem;
@@ -65,7 +66,7 @@
 
 .orillacart-share__link:hover,
 .orillacart-share__link:focus-visible {
-	border-color: currentColor;
+	border-color: currentcolor;
 }
 
 .orillacart-share .orillacart-message {
@@ -77,7 +78,7 @@
 	margin: 0.5rem 0;
 	padding: 0.5rem 0.75rem;
 	border-left: 4px solid var(--orillacart-success);
-	background: color-mix(in srgb, currentColor 4%, transparent);
+	background: color-mix(in srgb, currentcolor 4%, transparent);
 }
 
 .orillacart-delivery-estimate[hidden] {

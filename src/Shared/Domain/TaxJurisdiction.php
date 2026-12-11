@@ -13,7 +13,6 @@ final readonly class TaxJurisdiction
     public const string COUNTRY = 'country';
     public const string REGION = 'region';
     public const string LOCAL = 'local';
-    public const array LEVELS = [self::COUNTRY, self::REGION, self::LOCAL];
 
     /**
      * @param string      $country ISO 3166-1 alpha-2

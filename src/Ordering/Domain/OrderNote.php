@@ -85,9 +85,4 @@ class OrderNote
     {
         return $this->createdAt;
     }
-
-    public function userId(): ?int
-    {
-        return $this->userId;
-    }
 }

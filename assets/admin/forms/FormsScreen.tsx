@@ -28,7 +28,6 @@ import {
 	saveForm,
 	type FormInput,
 	type Placement,
-	type Scope,
 	type ShopForm,
 } from './api';
 import { draftsOf, FieldsEditor, type FieldDraft } from './FieldsEditor';
@@ -359,9 +358,7 @@ function FormCard( {
 								),
 							},
 						] }
-						onChange={ ( placement ) =>
-							set( { placement: placement as Placement } )
-						}
+						onChange={ ( placement ) => set( { placement } ) }
 					/>
 					<SelectControl
 						__next40pxDefaultSize
@@ -392,9 +389,7 @@ function FormCard( {
 								label: __( 'Some products', 'orillacart' ),
 							},
 						] }
-						onChange={ ( scope ) =>
-							set( { scope: scope as Scope } )
-						}
+						onChange={ ( scope ) => set( { scope } ) }
 					/>
 					{ draft.scope === 'categories' && (
 						<TermTokens

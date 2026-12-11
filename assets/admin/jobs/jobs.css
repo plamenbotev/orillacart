@@ -44,6 +44,7 @@
 }
 
 [id^="orillacart-admin-"] .orillacart-jobs__bar {
+	background: var(--orillacart-jobs-color);
 	display: block;
 	width: 100%;
 }
@@ -58,10 +59,6 @@
 
 [id^="orillacart-admin-"] .is-failed {
 	--orillacart-jobs-color: #d63638;
-}
-
-[id^="orillacart-admin-"] .orillacart-jobs__bar {
-	background: var(--orillacart-jobs-color);
 }
 
 [id^="orillacart-admin-"] .orillacart-jobs__legend span {

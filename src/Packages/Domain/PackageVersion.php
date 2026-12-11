@@ -42,11 +42,6 @@ class PackageVersion
         private \DateTimeImmutable $createdAt,
     ) {}
 
-    public function package(): Package
-    {
-        return $this->package;
-    }
-
     public function number(): int
     {
         return $this->number;

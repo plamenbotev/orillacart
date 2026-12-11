@@ -15,13 +15,13 @@
 
 /* Fields side by side line up at the bottom; nested controls keep their own spacing. */
 [id^="orillacart-admin-"]
-	.components-card-body
-	.components-flex
-	.components-base-control,
+.components-card-body
+.components-flex
+.components-base-control,
 [id^="orillacart-admin-"]
-	.components-card-body
-	.components-base-control
-	.components-base-control {
+.components-card-body
+.components-base-control
+.components-base-control {
 	margin-bottom: 0;
 }
 

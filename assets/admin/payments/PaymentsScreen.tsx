@@ -204,7 +204,7 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		save(
+		void save(
 			() =>
 				savePaymentMethod( method.gateway, {
 					...draft,

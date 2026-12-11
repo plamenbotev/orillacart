@@ -111,7 +111,7 @@ export function ExtensionsScreen() {
 	const reload = () => fetchExtensions().then( setExtensions ).catch( fail );
 
 	useEffect( () => {
-		reload();
+		void reload();
 	}, [] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const show = ( answered: Extension ) => {
@@ -134,11 +134,11 @@ export function ExtensionsScreen() {
 				onChange={ show }
 				onBack={ () => {
 					setOpen( null );
-					reload();
+					void reload();
 				} }
 				onRemoved={ () => {
 					setOpen( null );
-					reload();
+					void reload();
 				} }
 			/>
 		);
@@ -796,7 +796,7 @@ function ExtensionEditor( {
 					onClose={ () => setGranting( null ) }
 					onGrant={ ( grant ) => {
 						setGranting( null );
-						act(
+						void act(
 							enableExtension( extension.id, grant ),
 							__( 'Extension enabled.', 'orillacart' )
 						);

@@ -437,9 +437,7 @@ function SettingsCard( {
 						label={ __( 'Prices in the shop', 'orillacart' ) }
 						value={ shownInShop }
 						options={ shownOptions() }
-						onChange={ ( value ) =>
-							setShownInShop( value as PriceShown )
-						}
+						onChange={ ( value ) => setShownInShop( value ) }
 					/>
 					<SelectControl
 						__next40pxDefaultSize
@@ -453,9 +451,7 @@ function SettingsCard( {
 						) }
 						value={ shownInCart }
 						options={ shownOptions() }
-						onChange={ ( value ) =>
-							setShownInCart( value as PriceShown )
-						}
+						onChange={ ( value ) => setShownInCart( value ) }
 					/>
 					<TextControl
 						__next40pxDefaultSize

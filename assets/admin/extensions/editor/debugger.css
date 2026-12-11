@@ -35,6 +35,7 @@
 }
 
 @media (max-width: 960px) {
+
 	.oc-debugger__body {
 		grid-template-columns: minmax(0, 1fr);
 	}

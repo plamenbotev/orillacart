@@ -52,10 +52,4 @@ final readonly class TaskSchedule implements LifecycleListener
     {
         $this->deactivate();
     }
-
-    /** @return list<string> the cron hooks of the plugin's tasks */
-    public function hooks(): array
-    {
-        return array_keys($this->tasks->getProvidedServices());
-    }
 }

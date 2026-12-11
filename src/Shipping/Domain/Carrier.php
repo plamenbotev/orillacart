@@ -262,17 +262,6 @@ class Carrier
         return array_map(static fn(array $row): PickupLocation => new PickupLocation($row['id'], $row['name'], $row['address'], $row['hours'], Money::of($row['fee'])), $this->pickupLocations);
     }
 
-    public function pickupLocation(string $id): ?PickupLocation
-    {
-        foreach ($this->pickupLocations() as $location) {
-            if ($location->id === $id) {
-                return $location;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @return list<ShippingRate> in the order checkout lists them
      */

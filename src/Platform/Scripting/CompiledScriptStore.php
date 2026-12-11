@@ -87,18 +87,6 @@ final readonly class CompiledScriptStore implements ScriptStore
         }
     }
 
-    public function forget(string $keyPrefix): void
-    {
-        $folder = CacheFolders::path('scripts', $this->context->build);
-        if ($folder === null) {
-            return;
-        }
-        $files = glob($folder . '/' . self::safe($keyPrefix) . '*.php');
-        foreach ($files === false ? [] : $files as $file) {
-            @unlink($file);
-        }
-    }
-
     /** Defines the class of source that passed the gate: what the compiler made, from memory. */
     private static function evaluate(string $source): void
     {

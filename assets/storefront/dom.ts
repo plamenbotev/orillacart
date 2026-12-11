@@ -340,18 +340,15 @@ export function formBody(
 		let target = body;
 		for ( const key of path ) {
 			const next = target[ key ];
-			target = (
+			target =
 				next !== null &&
 				typeof next === 'object' &&
 				! Array.isArray( next )
 					? next
-					: ( target[ key ] = {} )
-			) as Record< string, Json >;
+					: ( target[ key ] = {} );
 		}
 		if ( types.lists?.includes( element.name ) ) {
-			const list = Array.isArray( target[ last ] )
-				? ( target[ last ] as Json[] )
-				: [];
+			const list = Array.isArray( target[ last ] ) ? target[ last ] : [];
 			list.push( value );
 			target[ last ] = list;
 		} else {

@@ -43,38 +43,8 @@ class FailedJob
         return $this->id;
     }
 
-    public function queue(): string
-    {
-        return $this->queue;
-    }
-
     public function type(): string
     {
         return $this->type;
-    }
-
-    public function uniqueKey(): ?string
-    {
-        return $this->uniqueKey;
-    }
-
-    public function payload(): string
-    {
-        return $this->payload;
-    }
-
-    public function error(): string
-    {
-        return $this->error;
-    }
-
-    public function attempts(): int
-    {
-        return $this->attempts;
-    }
-
-    public function failedAt(): \DateTimeImmutable
-    {
-        return $this->failedAt;
     }
 }

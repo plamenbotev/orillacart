@@ -199,23 +199,6 @@ abstract class OrderLine
         return $this->personalisation ?? [];
     }
 
-    /**
-     * The files the answers sent.
-     *
-     * @return list<int>
-     */
-    public function uploadIds(): array
-    {
-        $ids = [];
-        foreach ($this->personalisation() as $answer) {
-            if ($answer['upload_id'] !== null) {
-                $ids[] = $answer['upload_id'];
-            }
-        }
-
-        return $ids;
-    }
-
     /** The answers may name people: anonymising keeps the questions and what they cost, not the answers. */
     public function forgetPersonalisation(): void
     {

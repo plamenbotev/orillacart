@@ -1,0 +1,32 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"entry": [
+		"assets/admin/*/index.{ts,tsx}",
+		"assets/admin/extension-frame/bridge.ts",
+		"assets/storefront/index.ts",
+		"assets/**/test/**/*.test.{ts,tsx}",
+		"tests/e2e/**/*.{ts,js}",
+		"bin/*.mjs",
+		"webpack.config.js",
+		"eslint.config.cjs",
+		"jest.config.js"
+	],
+	"project": [
+		"assets/**/*.{ts,tsx}",
+		"tests/e2e/**/*.{ts,js}",
+		"bin/*.mjs",
+		"*.{js,cjs}"
+	],
+	"ignoreExportsUsedInFile": true,
+	"ignoreDependencies": [
+		"orillacart-bundled-dataviews",
+		"@typescript-eslint/eslint-plugin",
+		"@wordpress/eslint-plugin"
+	],
+	"ignoreIssues": {
+		"assets/admin/shared/ui/**": [
+			"exports",
+			"types"
+		]
+	}
+}

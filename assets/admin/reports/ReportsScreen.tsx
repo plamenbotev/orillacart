@@ -21,11 +21,9 @@ import { shopDateTime, shopToday } from '../shared/dates';
 import {
 	type CartsReport,
 	type CartTotals,
-	type Compare,
 	type CustomersReport,
 	fetchReport,
 	type Frame,
-	type Interval,
 	type RankingReport,
 	type CategoryRow,
 	type CouponRow,
@@ -246,9 +244,7 @@ export function ReportsScreen() {
 									label: __( 'Nothing', 'orillacart' ),
 								},
 							] }
-							onChange={ ( compare ) =>
-								update( { compare: compare as Compare } )
-							}
+							onChange={ ( compare ) => update( { compare } ) }
 						/>
 					</FlexItem>
 					{ ( tab === 'sales' || tab === 'customers' ) && (
@@ -280,7 +276,7 @@ export function ReportsScreen() {
 								] }
 								onChange={ ( interval ) =>
 									update( {
-										interval: interval as Interval | '',
+										interval,
 									} )
 								}
 							/>
@@ -686,9 +682,7 @@ function SalesTab( { report }: { report: SalesReport } ) {
 							{ value: 'orders', label: names.orders },
 							{ value: 'total', label: names.total },
 						] }
-						onChange={ ( value ) =>
-							setMetric( value as typeof metric )
-						}
+						onChange={ ( value ) => setMetric( value ) }
 					/>
 				</CardHeader>
 				<CardBody>
@@ -899,9 +893,7 @@ function ProductsTab( {
 								label: __( 'Items sold', 'orillacart' ),
 							},
 						] }
-						onChange={ ( sort ) =>
-							onQuery( { sort: sort as ReportQuery[ 'sort' ] } )
-						}
+						onChange={ ( sort ) => onQuery( { sort } ) }
 					/>
 					<LimitControl query={ query } onQuery={ onQuery } />
 				</Flex>

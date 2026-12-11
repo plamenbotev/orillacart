@@ -29,19 +29,4 @@ class RateLimitWindow
         #[ORM\Column]
         private \DateTimeImmutable $expiresAt,
     ) {}
-
-    public function bucket(): string
-    {
-        return $this->bucket;
-    }
-
-    public function hits(): int
-    {
-        return $this->hits;
-    }
-
-    public function expiresAt(): \DateTimeImmutable
-    {
-        return $this->expiresAt;
-    }
 }

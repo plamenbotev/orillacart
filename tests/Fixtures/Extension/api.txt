@@ -1,0 +1,976 @@
+version 30
+OrillaCart\Extension\Assistant\AssistantTool is interface
+OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
+OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
+OrillaCart\Extension\Assistant\AssistantTool::DELETING const = "deleting"
+OrillaCart\Extension\Assistant\AssistantTool::MONEY const = "money"
+OrillaCart\Extension\Assistant\AssistantTool::OPENING const = "opening"
+OrillaCart\Extension\Assistant\AssistantTool::PUBLISHING const = "publishing"
+OrillaCart\Extension\Assistant\AssistantTool::addOn(): string
+OrillaCart\Extension\Assistant\AssistantTool::capability(): string
+OrillaCart\Extension\Assistant\AssistantTool::description(): string
+OrillaCart\Extension\Assistant\AssistantTool::inputSchema(): array
+OrillaCart\Extension\Assistant\AssistantTool::name(): string
+OrillaCart\Extension\Assistant\AssistantTool::readOnly(): bool
+OrillaCart\Extension\Assistant\AssistantTool::risk(): ?string
+OrillaCart\Extension\Assistant\AssistantTool::run(array $arguments, OrillaCart\Extension\Assistant\ToolCall $call): ?array
+OrillaCart\Extension\Assistant\AssistantTool::title(): string
+OrillaCart\Extension\Assistant\ToolCall is final readonly class
+OrillaCart\Extension\Assistant\ToolCall::$keyName: ?string readonly
+OrillaCart\Extension\Assistant\ToolCall::$userId: int readonly
+OrillaCart\Extension\Assistant\ToolCall::__construct(int $userId, ?string $keyName): mixed
+OrillaCart\Extension\Assistant\ToolRefused is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Assistant\ToolRefused::$details: array readonly
+OrillaCart\Extension\Assistant\ToolRefused::__construct(string $message, array $details = optional): mixed
+OrillaCart\Extension\Cart\CartLineType is interface
+OrillaCart\Extension\Cart\CartLineType::id(): string
+OrillaCart\Extension\Cart\CartLineType::label(): string
+OrillaCart\Extension\Cart\CartLineType::lines(OrillaCart\Extension\Cart\CheckedCart $cart): array
+OrillaCart\Extension\Cart\CartLineType::removable(): bool
+OrillaCart\Extension\Cart\CartRefusal is final readonly class
+OrillaCart\Extension\Cart\CartRefusal::$lineId: ?int readonly
+OrillaCart\Extension\Cart\CartRefusal::$message: string readonly
+OrillaCart\Extension\Cart\CartRefusal::cart(string $message): OrillaCart\Extension\Cart\CartRefusal static
+OrillaCart\Extension\Cart\CartRefusal::line(int $lineId, string $message): OrillaCart\Extension\Cart\CartRefusal static
+OrillaCart\Extension\Cart\CartRule is interface
+OrillaCart\Extension\Cart\CartRule::check(OrillaCart\Extension\Cart\CheckedCart $cart): array
+OrillaCart\Extension\Cart\CartRule::id(): string
+OrillaCart\Extension\Cart\CheckedCart is final readonly class
+OrillaCart\Extension\Cart\CheckedCart::$currency: string readonly
+OrillaCart\Extension\Cart\CheckedCart::$customerId: ?int readonly
+OrillaCart\Extension\Cart\CheckedCart::$lines: array readonly
+OrillaCart\Extension\Cart\CheckedCart::__construct(?int $customerId, array $lines, string $currency): mixed
+OrillaCart\Extension\Cart\CheckedLine is final readonly class
+OrillaCart\Extension\Cart\CheckedLine::$id: int readonly
+OrillaCart\Extension\Cart\CheckedLine::$name: string readonly
+OrillaCart\Extension\Cart\CheckedLine::$productId: int readonly
+OrillaCart\Extension\Cart\CheckedLine::$quantity: int readonly
+OrillaCart\Extension\Cart\CheckedLine::$sku: ?string readonly
+OrillaCart\Extension\Cart\CheckedLine::$unitPrice: string readonly
+OrillaCart\Extension\Cart\CheckedLine::$variationId: ?int readonly
+OrillaCart\Extension\Cart\CheckedLine::__construct(int $id, int $productId, ?int $variationId, ?string $sku, string $name, int $quantity, string $unitPrice): mixed
+OrillaCart\Extension\Cart\KeptCharge is final readonly class
+OrillaCart\Extension\Cart\KeptCharge::$amount: string readonly
+OrillaCart\Extension\Cart\KeptCharge::$forProductIds: array readonly
+OrillaCart\Extension\Cart\KeptCharge::$label: string readonly
+OrillaCart\Extension\Cart\KeptCharge::$quantity: int readonly
+OrillaCart\Extension\Cart\KeptCharge::$taxGroupId: ?int readonly
+OrillaCart\Extension\Cart\KeptCharge::$taxable: bool readonly
+OrillaCart\Extension\Cart\KeptCharge::__construct(string $label, string $amount, int $quantity = optional, bool $taxable = optional, ?int $taxGroupId = optional, array $forProductIds = optional): mixed
+OrillaCart\Extension\Cart\KeptItem is final readonly class
+OrillaCart\Extension\Cart\KeptItem::$optionIds: array readonly
+OrillaCart\Extension\Cart\KeptItem::$productId: int readonly
+OrillaCart\Extension\Cart\KeptItem::$quantity: int readonly
+OrillaCart\Extension\Cart\KeptItem::__construct(int $productId, int $quantity, array $optionIds = optional): mixed
+OrillaCart\Extension\Catalog\AttributeDraft is final readonly class
+OrillaCart\Extension\Catalog\AttributeDraft::$name: string readonly
+OrillaCart\Extension\Catalog\AttributeDraft::$options: array readonly
+OrillaCart\Extension\Catalog\AttributeDraft::$required: bool readonly
+OrillaCart\Extension\Catalog\AttributeDraft::__construct(string $name, array $options, bool $required = optional): mixed
+OrillaCart\Extension\Catalog\AttributeSetSummary is final readonly class
+OrillaCart\Extension\Catalog\AttributeSetSummary::$active: bool readonly
+OrillaCart\Extension\Catalog\AttributeSetSummary::$attributes: array readonly
+OrillaCart\Extension\Catalog\AttributeSetSummary::$id: int readonly
+OrillaCart\Extension\Catalog\AttributeSetSummary::$name: string readonly
+OrillaCart\Extension\Catalog\AttributeSetSummary::__construct(int $id, string $name, bool $active, array $attributes): mixed
+OrillaCart\Extension\Catalog\AttributeSets is interface
+OrillaCart\Extension\Catalog\AttributeSets::all(): array
+OrillaCart\Extension\Catalog\AttributeSets::save(?int $id, string $name, array $attributes, bool $active = optional): OrillaCart\Extension\Catalog\AttributeSetSummary
+OrillaCart\Extension\Catalog\AttributeSummary is final readonly class
+OrillaCart\Extension\Catalog\AttributeSummary::$id: int readonly
+OrillaCart\Extension\Catalog\AttributeSummary::$name: string readonly
+OrillaCart\Extension\Catalog\AttributeSummary::$options: array readonly
+OrillaCart\Extension\Catalog\AttributeSummary::$required: bool readonly
+OrillaCart\Extension\Catalog\AttributeSummary::__construct(int $id, string $name, bool $required, array $options): mixed
+OrillaCart\Extension\Catalog\Catalog is interface
+OrillaCart\Extension\Catalog\Catalog::list(OrillaCart\Extension\Catalog\CatalogQuery $query): OrillaCart\Extension\Catalog\CatalogPage
+OrillaCart\Extension\Catalog\CatalogFacet is final readonly class
+OrillaCart\Extension\Catalog\CatalogFacet::$key: string readonly
+OrillaCart\Extension\Catalog\CatalogFacet::$label: string readonly
+OrillaCart\Extension\Catalog\CatalogFacet::$values: array readonly
+OrillaCart\Extension\Catalog\CatalogFacet::__construct(string $key, string $label, array $values): mixed
+OrillaCart\Extension\Catalog\CatalogPage is final readonly class
+OrillaCart\Extension\Catalog\CatalogPage::$cards: ?string readonly
+OrillaCart\Extension\Catalog\CatalogPage::$facets: array readonly
+OrillaCart\Extension\Catalog\CatalogPage::$page: int readonly
+OrillaCart\Extension\Catalog\CatalogPage::$pages: int readonly
+OrillaCart\Extension\Catalog\CatalogPage::$perPage: int readonly
+OrillaCart\Extension\Catalog\CatalogPage::$priceRange: ?array readonly
+OrillaCart\Extension\Catalog\CatalogPage::$products: array readonly
+OrillaCart\Extension\Catalog\CatalogPage::$sorts: array readonly
+OrillaCart\Extension\Catalog\CatalogPage::$total: int readonly
+OrillaCart\Extension\Catalog\CatalogPage::__construct(array $products, int $total, int $page, int $pages, int $perPage, array $facets = optional, ?array $priceRange = optional, ?string $cards = optional, array $sorts = optional): mixed
+OrillaCart\Extension\Catalog\CatalogProduct is final readonly class
+OrillaCart\Extension\Catalog\CatalogProduct::$featured: bool readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$forSale: bool readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$highestPrice: ?string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$id: int readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$image: ?array readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$inStock: bool readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$name: string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$onBackorder: bool readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$price: ?string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$regularPrice: ?string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$type: string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$url: string readonly
+OrillaCart\Extension\Catalog\CatalogProduct::$withTax: bool readonly
+OrillaCart\Extension\Catalog\CatalogProduct::__construct(int $id, string $name, string $type, string $url, ?array $image, ?string $price, ?string $regularPrice, ?string $highestPrice, bool $withTax, bool $forSale, bool $inStock, bool $onBackorder, bool $featured): mixed
+OrillaCart\Extension\Catalog\CatalogQuery is final readonly class
+OrillaCart\Extension\Catalog\CatalogQuery::$brandIds: array readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$cards: bool readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$categoryId: ?int readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$facets: bool readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$featured: bool readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$filters: array readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$inStock: bool readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$onSale: bool readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$page: int readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$perPage: int readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$priceMax: ?string readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$priceMin: ?string readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$sort: string readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$tagId: ?int readonly
+OrillaCart\Extension\Catalog\CatalogQuery::$words: ?string readonly
+OrillaCart\Extension\Catalog\CatalogQuery::MOST_PER_PAGE const = 24
+OrillaCart\Extension\Catalog\CatalogQuery::SORTS const = ["relevance","order","newest","name","price_asc","price_desc"]
+OrillaCart\Extension\Catalog\CatalogQuery::__construct(?string $words = optional, ?int $categoryId = optional, ?int $tagId = optional, array $brandIds = optional, array $filters = optional, ?string $priceMin = optional, ?string $priceMax = optional, bool $inStock = optional, bool $featured = optional, bool $onSale = optional, string $sort = optional, int $page = optional, int $perPage = optional, bool $facets = optional, bool $cards = optional): mixed
+OrillaCart\Extension\Catalog\Categories is interface
+OrillaCart\Extension\Catalog\Categories::all(): array
+OrillaCart\Extension\Catalog\Categories::ensure(string $path): int
+OrillaCart\Extension\Catalog\CategorySummary is final readonly class
+OrillaCart\Extension\Catalog\CategorySummary::$id: int readonly
+OrillaCart\Extension\Catalog\CategorySummary::$name: string readonly
+OrillaCart\Extension\Catalog\CategorySummary::$parentId: int readonly
+OrillaCart\Extension\Catalog\CategorySummary::$path: string readonly
+OrillaCart\Extension\Catalog\CategorySummary::$products: int readonly
+OrillaCart\Extension\Catalog\CategorySummary::__construct(int $id, string $name, int $parentId, string $path, int $products): mixed
+OrillaCart\Extension\Catalog\FindsProducts is interface
+OrillaCart\Extension\Catalog\FindsProducts::findProducts(string $text): array
+OrillaCart\Extension\Catalog\FindsProducts::id(): string
+OrillaCart\Extension\Catalog\ImportsProductColumn is interface extends OrillaCart\Extension\Catalog\ProductColumn
+OrillaCart\Extension\Catalog\ImportsProductColumn::import(OrillaCart\Extension\Catalog\ProductItem $item, string $value): void
+OrillaCart\Extension\Catalog\ProductColumn is interface
+OrillaCart\Extension\Catalog\ProductColumn::id(): string
+OrillaCart\Extension\Catalog\ProductColumn::label(): string
+OrillaCart\Extension\Catalog\ProductColumn::value(OrillaCart\Extension\Catalog\ProductItem $item): string
+OrillaCart\Extension\Catalog\ProductDraft is final readonly class
+OrillaCart\Extension\Catalog\ProductDraft::$attributeSetIds: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$attributes: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$categories: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$description: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$featured: ?bool readonly
+OrillaCart\Extension\Catalog\ProductDraft::$name: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$price: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$salePrice: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$shortDescription: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$sku: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$stock: ?int readonly
+OrillaCart\Extension\Catalog\ProductDraft::$stockMode: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$stockrooms: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$tags: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$type: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$weight: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::__construct(?string $name = optional, ?string $price = optional, ?string $type = optional, ?string $sku = optional, ?string $salePrice = optional, ?string $description = optional, ?string $shortDescription = optional, ?array $categories = optional, ?array $tags = optional, ?int $stock = optional, ?array $stockrooms = optional, ?string $stockMode = optional, ?string $weight = optional, ?bool $featured = optional, ?array $attributes = optional, ?array $attributeSetIds = optional): mixed
+OrillaCart\Extension\Catalog\ProductFilter is interface
+OrillaCart\Extension\Catalog\ProductFilter::id(): string
+OrillaCart\Extension\Catalog\ProductFilter::label(): string
+OrillaCart\Extension\Catalog\ProductItem is final readonly class
+OrillaCart\Extension\Catalog\ProductItem::$name: string readonly
+OrillaCart\Extension\Catalog\ProductItem::$price: string readonly
+OrillaCart\Extension\Catalog\ProductItem::$productId: int readonly
+OrillaCart\Extension\Catalog\ProductItem::$sku: ?string readonly
+OrillaCart\Extension\Catalog\ProductItem::$variationId: ?int readonly
+OrillaCart\Extension\Catalog\ProductItem::__construct(int $productId, ?int $variationId, string $name, ?string $sku, string $price): mixed
+OrillaCart\Extension\Catalog\ProductLanguages is interface
+OrillaCart\Extension\Catalog\ProductLanguages::languages(): array
+OrillaCart\Extension\Catalog\ProductLanguages::product(int $postId): int
+OrillaCart\Extension\Catalog\ProductLanguages::shown(int $productId, ?string $locale = optional): int
+OrillaCart\Extension\Catalog\ProductSummary is final readonly class
+OrillaCart\Extension\Catalog\ProductSummary::$attributes: array readonly
+OrillaCart\Extension\Catalog\ProductSummary::$available: ?int readonly
+OrillaCart\Extension\Catalog\ProductSummary::$forSale: bool readonly
+OrillaCart\Extension\Catalog\ProductSummary::$id: int readonly
+OrillaCart\Extension\Catalog\ProductSummary::$name: string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$onBackorder: bool readonly
+OrillaCart\Extension\Catalog\ProductSummary::$price: string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$published: ?bool readonly
+OrillaCart\Extension\Catalog\ProductSummary::$regularPrice: ?string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$sku: ?string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$type: string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$variations: array readonly
+OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional): mixed
+OrillaCart\Extension\Catalog\ProductVariationSummary is final readonly class
+OrillaCart\Extension\Catalog\ProductVariationSummary::$available: ?int readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$forSale: bool readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$id: int readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$label: string readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$price: string readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$regularPrice: ?string readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$sku: ?string readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::__construct(int $id, string $label, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available): mixed
+OrillaCart\Extension\Catalog\Products is interface
+OrillaCart\Extension\Catalog\Products::find(int $productId): ?OrillaCart\Extension\Catalog\ProductSummary
+OrillaCart\Extension\Catalog\Products::isMarked(int $productId, string $filterId): bool
+OrillaCart\Extension\Catalog\Products::mark(int $productId, string $filterId): bool
+OrillaCart\Extension\Catalog\Products::search(?string $sku = optional, ?string $words = optional, ?int $categoryId = optional, int $limit = optional): array
+OrillaCart\Extension\Catalog\Products::unmark(int $productId, string $filterId): void
+OrillaCart\Extension\Catalog\VariationDraft is final readonly class
+OrillaCart\Extension\Catalog\VariationDraft::$options: array readonly
+OrillaCart\Extension\Catalog\VariationDraft::$price: ?string readonly
+OrillaCart\Extension\Catalog\VariationDraft::$salePrice: ?string readonly
+OrillaCart\Extension\Catalog\VariationDraft::$sku: ?string readonly
+OrillaCart\Extension\Catalog\VariationDraft::$stock: ?int readonly
+OrillaCart\Extension\Catalog\VariationDraft::__construct(array $options = optional, ?string $price = optional, ?string $sku = optional, ?string $salePrice = optional, ?int $stock = optional): mixed
+OrillaCart\Extension\Catalog\WritesProducts is interface
+OrillaCart\Extension\Catalog\WritesProducts::addVariation(int $productId, OrillaCart\Extension\Catalog\VariationDraft $draft): OrillaCart\Extension\Catalog\ProductVariationSummary
+OrillaCart\Extension\Catalog\WritesProducts::change(int $productId, OrillaCart\Extension\Catalog\ProductDraft $changes): OrillaCart\Extension\Catalog\ProductSummary
+OrillaCart\Extension\Catalog\WritesProducts::changeVariation(int $productId, int $variationId, OrillaCart\Extension\Catalog\VariationDraft $changes): OrillaCart\Extension\Catalog\ProductVariationSummary
+OrillaCart\Extension\Catalog\WritesProducts::create(OrillaCart\Extension\Catalog\ProductDraft $draft): OrillaCart\Extension\Catalog\ProductSummary
+OrillaCart\Extension\Catalog\WritesProducts::publish(int $productId): void
+OrillaCart\Extension\Catalog\WritesProducts::trash(int $productId): void
+OrillaCart\Extension\Catalog\WritesProducts::unpublish(int $productId): void
+OrillaCart\Extension\Checkout\AddressCheck is interface
+OrillaCart\Extension\Checkout\AddressCheck::check(OrillaCart\Extension\Checkout\CheckedAddress $address): ?OrillaCart\Extension\Checkout\AddressSuggestion
+OrillaCart\Extension\Checkout\AddressCheck::id(): string
+OrillaCart\Extension\Checkout\AddressSuggestion is final readonly class
+OrillaCart\Extension\Checkout\AddressSuggestion::$city: ?string readonly
+OrillaCart\Extension\Checkout\AddressSuggestion::$message: string readonly
+OrillaCart\Extension\Checkout\AddressSuggestion::$postcode: ?string readonly
+OrillaCart\Extension\Checkout\AddressSuggestion::$state: ?string readonly
+OrillaCart\Extension\Checkout\AddressSuggestion::$street: ?string readonly
+OrillaCart\Extension\Checkout\AddressSuggestion::corrected(?string $street = optional, ?string $city = optional, ?string $postcode = optional, ?string $state = optional, string $message = optional): OrillaCart\Extension\Checkout\AddressSuggestion static
+OrillaCart\Extension\Checkout\AddressSuggestion::isCorrection(): bool
+OrillaCart\Extension\Checkout\AddressSuggestion::notFound(string $message): OrillaCart\Extension\Checkout\AddressSuggestion static
+OrillaCart\Extension\Checkout\CheckedAddress is final readonly class
+OrillaCart\Extension\Checkout\CheckedAddress::$city: string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::$country: string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::$kind: string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::$postcode: string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::$state: ?string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::$street: string readonly
+OrillaCart\Extension\Checkout\CheckedAddress::BILLING const = "billing"
+OrillaCart\Extension\Checkout\CheckedAddress::SHIPPING const = "shipping"
+OrillaCart\Extension\Checkout\CheckedAddress::__construct(string $kind, string $street, string $city, string $postcode, string $country, ?string $state = optional): mixed
+OrillaCart\Extension\Checkout\CheckoutField is final readonly class
+OrillaCart\Extension\Checkout\CheckoutField::$check: ?OrillaCart\Extension\Checkout\FieldCheck readonly
+OrillaCart\Extension\Checkout\CheckoutField::$choices: array readonly
+OrillaCart\Extension\Checkout\CheckoutField::$help: string readonly
+OrillaCart\Extension\Checkout\CheckoutField::$id: string readonly
+OrillaCart\Extension\Checkout\CheckoutField::$kind: string readonly
+OrillaCart\Extension\Checkout\CheckoutField::$label: string readonly
+OrillaCart\Extension\Checkout\CheckoutField::$longest: int readonly
+OrillaCart\Extension\Checkout\CheckoutField::$required: bool readonly
+OrillaCart\Extension\Checkout\CheckoutField::$section: string readonly
+OrillaCart\Extension\Checkout\CheckoutField::BILLING const = "billing"
+OrillaCart\Extension\Checkout\CheckoutField::CHECKBOX const = "checkbox"
+OrillaCart\Extension\Checkout\CheckoutField::CHOICE const = "choice"
+OrillaCart\Extension\Checkout\CheckoutField::ORDER const = "order"
+OrillaCart\Extension\Checkout\CheckoutField::SHIPPING const = "shipping"
+OrillaCart\Extension\Checkout\CheckoutField::TEXT const = "text"
+OrillaCart\Extension\Checkout\CheckoutField::TEXTAREA const = "textarea"
+OrillaCart\Extension\Checkout\CheckoutField::__construct(string $id, string $label, string $kind = optional, string $section = optional, bool $required = optional, array $choices = optional, string $help = optional, int $longest = optional, ?OrillaCart\Extension\Checkout\FieldCheck $check = optional): mixed
+OrillaCart\Extension\Checkout\Fee is final readonly class
+OrillaCart\Extension\Checkout\Fee::$amount: string readonly
+OrillaCart\Extension\Checkout\Fee::$asLine: bool readonly
+OrillaCart\Extension\Checkout\Fee::$label: string readonly
+OrillaCart\Extension\Checkout\Fee::$taxGroupId: ?int readonly
+OrillaCart\Extension\Checkout\Fee::$taxable: bool readonly
+OrillaCart\Extension\Checkout\Fee::__construct(string $label, string $amount, bool $taxable = optional, ?int $taxGroupId = optional, bool $asLine = optional): mixed
+OrillaCart\Extension\Checkout\FeeItem is final readonly class
+OrillaCart\Extension\Checkout\FeeItem::$name: string readonly
+OrillaCart\Extension\Checkout\FeeItem::$productId: int readonly
+OrillaCart\Extension\Checkout\FeeItem::$quantity: int readonly
+OrillaCart\Extension\Checkout\FeeItem::$total: string readonly
+OrillaCart\Extension\Checkout\FeeItem::$variationId: ?int readonly
+OrillaCart\Extension\Checkout\FeeItem::__construct(int $productId, ?int $variationId, string $name, int $quantity, string $total): mixed
+OrillaCart\Extension\Checkout\FeeQuery is final readonly class
+OrillaCart\Extension\Checkout\FeeQuery::$country: ?string readonly
+OrillaCart\Extension\Checkout\FeeQuery::$currency: string readonly
+OrillaCart\Extension\Checkout\FeeQuery::$customerId: ?int readonly
+OrillaCart\Extension\Checkout\FeeQuery::$items: array readonly
+OrillaCart\Extension\Checkout\FeeQuery::$paymentMethod: ?string readonly
+OrillaCart\Extension\Checkout\FeeQuery::$shipping: string readonly
+OrillaCart\Extension\Checkout\FeeQuery::$shippingOption: ?string readonly
+OrillaCart\Extension\Checkout\FeeQuery::$subtotal: string readonly
+OrillaCart\Extension\Checkout\FeeQuery::__construct(array $items, string $subtotal, string $shipping, ?string $shippingOption, ?string $paymentMethod, ?string $country, ?int $customerId, string $currency): mixed
+OrillaCart\Extension\Checkout\FieldCheck is interface
+OrillaCart\Extension\Checkout\FieldCheck::check(string $answer, OrillaCart\Extension\Checkout\FieldContext $context): ?string
+OrillaCart\Extension\Checkout\FieldContext is final readonly class
+OrillaCart\Extension\Checkout\FieldContext::$billingCountry: string readonly
+OrillaCart\Extension\Checkout\FieldContext::$customerId: ?int readonly
+OrillaCart\Extension\Checkout\FieldContext::$email: string readonly
+OrillaCart\Extension\Checkout\FieldContext::$shippingCountry: ?string readonly
+OrillaCart\Extension\Checkout\FieldContext::__construct(string $email, string $billingCountry, ?string $shippingCountry, ?int $customerId): mixed
+OrillaCart\Extension\Checkout\OrderFee is interface
+OrillaCart\Extension\Checkout\OrderFee::fee(OrillaCart\Extension\Checkout\FeeQuery $query): ?OrillaCart\Extension\Checkout\Fee
+OrillaCart\Extension\Checkout\OrderFee::id(): string
+OrillaCart\Extension\Customer\CustomerSummary is final readonly class
+OrillaCart\Extension\Customer\CustomerSummary::$addressesFromOrder: ?int readonly
+OrillaCart\Extension\Customer\CustomerSummary::$billing: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Customer\CustomerSummary::$email: string readonly
+OrillaCart\Extension\Customer\CustomerSummary::$firstName: string readonly
+OrillaCart\Extension\Customer\CustomerSummary::$groupIds: array readonly
+OrillaCart\Extension\Customer\CustomerSummary::$id: int readonly
+OrillaCart\Extension\Customer\CustomerSummary::$lastName: string readonly
+OrillaCart\Extension\Customer\CustomerSummary::$orders: int readonly
+OrillaCart\Extension\Customer\CustomerSummary::$registeredAt: DateTimeImmutable readonly
+OrillaCart\Extension\Customer\CustomerSummary::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Customer\CustomerSummary::__construct(int $id, string $email, string $firstName, string $lastName, DateTimeImmutable $registeredAt, ?OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $groupIds, int $orders, ?int $addressesFromOrder = optional): mixed
+OrillaCart\Extension\Customer\Customers is interface
+OrillaCart\Extension\Customer\Customers::create(OrillaCart\Extension\Customer\NewCustomer $customer): OrillaCart\Extension\Customer\CustomerSummary
+OrillaCart\Extension\Customer\Customers::find(int $customerId): ?OrillaCart\Extension\Customer\CustomerSummary
+OrillaCart\Extension\Customer\Customers::search(?string $email, ?string $words = optional, int $limit = optional): array
+OrillaCart\Extension\Customer\NewCustomer is final readonly class
+OrillaCart\Extension\Customer\NewCustomer::$billing: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Customer\NewCustomer::$email: string readonly
+OrillaCart\Extension\Customer\NewCustomer::$firstName: string readonly
+OrillaCart\Extension\Customer\NewCustomer::$lastName: string readonly
+OrillaCart\Extension\Customer\NewCustomer::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Customer\NewCustomer::$test: bool readonly
+OrillaCart\Extension\Customer\NewCustomer::__construct(string $email, string $firstName = optional, string $lastName = optional, ?OrillaCart\Extension\Order\OrderAddress $billing = optional, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, bool $test = optional): mixed
+OrillaCart\Extension\FailsClosed is interface
+OrillaCart\Extension\Home\HomeContributor is interface
+OrillaCart\Extension\Home\HomeContributor::id(): string
+OrillaCart\Extension\Home\HomeContributor::needsYou(): array
+OrillaCart\Extension\Home\HomeContributor::tiles(): array
+OrillaCart\Extension\Home\HomeLine is final readonly class
+OrillaCart\Extension\Home\HomeLine::$text: string readonly
+OrillaCart\Extension\Home\HomeLine::$tone: string readonly
+OrillaCart\Extension\Home\HomeLine::$url: string readonly
+OrillaCart\Extension\Home\HomeLine::ATTENTION const = "attention"
+OrillaCart\Extension\Home\HomeLine::INFO const = "info"
+OrillaCart\Extension\Home\HomeLine::WARNING const = "warning"
+OrillaCart\Extension\Home\HomeLine::__construct(string $text, string $url = optional, string $tone = optional): mixed
+OrillaCart\Extension\Home\HomeTile is final readonly class
+OrillaCart\Extension\Home\HomeTile::$detail: string readonly
+OrillaCart\Extension\Home\HomeTile::$label: string readonly
+OrillaCart\Extension\Home\HomeTile::$url: string readonly
+OrillaCart\Extension\Home\HomeTile::$value: string readonly
+OrillaCart\Extension\Home\HomeTile::__construct(string $label, string $value, string $detail = optional, string $url = optional): mixed
+OrillaCart\Extension\Home\HomeUrl is final class
+OrillaCart\Extension\Home\HomeUrl::absolute(string $url): bool static
+OrillaCart\Extension\Home\HomeUrl::link(string $url, Closure $sameSite): string static
+OrillaCart\Extension\Home\HomeUrl::relative(string $url): bool static
+OrillaCart\Extension\Invoice\EInvoiceFile is final readonly class
+OrillaCart\Extension\Invoice\EInvoiceFile::$buyerCountry: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$buyerEmail: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$buyerPeppolId: ?string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$buyerReference: ?string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$buyerTaxNumber: ?string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$filename: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$format: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$kind: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$number: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$orderNumber: int readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::$xml: string readonly
+OrillaCart\Extension\Invoice\EInvoiceFile::CII const = "cii"
+OrillaCart\Extension\Invoice\EInvoiceFile::CREDIT_NOTE const = "credit_note"
+OrillaCart\Extension\Invoice\EInvoiceFile::INVOICE const = "invoice"
+OrillaCart\Extension\Invoice\EInvoiceFile::UBL const = "ubl"
+OrillaCart\Extension\Invoice\EInvoiceFile::__construct(string $number, string $kind, int $orderNumber, string $format, string $filename, string $xml, string $buyerEmail, string $buyerCountry, ?string $buyerTaxNumber, ?string $buyerReference, ?string $buyerPeppolId = optional): mixed
+OrillaCart\Extension\Invoice\EInvoiceSender is interface
+OrillaCart\Extension\Invoice\EInvoiceSender::id(): string
+OrillaCart\Extension\Invoice\EInvoiceSender::label(): string
+OrillaCart\Extension\Invoice\EInvoiceSender::send(OrillaCart\Extension\Invoice\EInvoiceFile $file): void
+OrillaCart\Extension\Log is interface
+OrillaCart\Extension\Log::error(string $message, array $context = optional): void
+OrillaCart\Extension\Log::info(string $message, array $context = optional): void
+OrillaCart\Extension\Log::warning(string $message, array $context = optional): void
+OrillaCart\Extension\Marketing\ForgetsSubscribers is interface extends OrillaCart\Extension\Marketing\MailingList
+OrillaCart\Extension\Marketing\ForgetsSubscribers::forget(string $email): void
+OrillaCart\Extension\Marketing\MailingList is interface
+OrillaCart\Extension\Marketing\MailingList::id(): string
+OrillaCart\Extension\Marketing\MailingList::name(): string
+OrillaCart\Extension\Marketing\MailingList::subscribe(OrillaCart\Extension\Marketing\Subscriber $subscriber): void
+OrillaCart\Extension\Marketing\MailingList::unsubscribe(string $email): void
+OrillaCart\Extension\Marketing\Subscriber is final readonly class
+OrillaCart\Extension\Marketing\Subscriber::$consent: string readonly
+OrillaCart\Extension\Marketing\Subscriber::$email: string readonly
+OrillaCart\Extension\Marketing\Subscriber::$firstName: string readonly
+OrillaCart\Extension\Marketing\Subscriber::$lastName: string readonly
+OrillaCart\Extension\Marketing\Subscriber::$source: string readonly
+OrillaCart\Extension\Marketing\Subscriber::$subscribedAt: DateTimeImmutable readonly
+OrillaCart\Extension\Marketing\Subscriber::__construct(string $email, string $firstName, string $lastName, string $consent, DateTimeImmutable $subscribedAt, string $source): mixed
+OrillaCart\Extension\Notifications\Emails is interface
+OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional): bool
+OrillaCart\Extension\Order\CreatesOrders is interface
+OrillaCart\Extension\Order\CreatesOrders::create(OrillaCart\Extension\Order\NewOrderRequest $request): OrillaCart\Extension\Order\OrderSummary
+OrillaCart\Extension\Order\CreatesOrders::quote(OrillaCart\Extension\Order\NewOrderRequest $request): OrillaCart\Extension\Order\OrderQuote
+OrillaCart\Extension\Order\FindsOrders is interface
+OrillaCart\Extension\Order\FindsOrders::findOrders(string $text): array
+OrillaCart\Extension\Order\FindsOrders::id(): string
+OrillaCart\Extension\Order\NewOrderItem is final readonly class
+OrillaCart\Extension\Order\NewOrderItem::$optionIds: array readonly
+OrillaCart\Extension\Order\NewOrderItem::$productId: int readonly
+OrillaCart\Extension\Order\NewOrderItem::$quantity: int readonly
+OrillaCart\Extension\Order\NewOrderItem::$unitPrice: ?string readonly
+OrillaCart\Extension\Order\NewOrderItem::__construct(int $productId, int $quantity, array $optionIds = optional, ?string $unitPrice = optional): mixed
+OrillaCart\Extension\Order\NewOrderRequest is final readonly class
+OrillaCart\Extension\Order\NewOrderRequest::$billing: OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Order\NewOrderRequest::$customerId: ?int readonly
+OrillaCart\Extension\Order\NewOrderRequest::$email: string readonly
+OrillaCart\Extension\Order\NewOrderRequest::$emailCustomer: bool readonly
+OrillaCart\Extension\Order\NewOrderRequest::$fields: array readonly
+OrillaCart\Extension\Order\NewOrderRequest::$items: array readonly
+OrillaCart\Extension\Order\NewOrderRequest::$note: string readonly
+OrillaCart\Extension\Order\NewOrderRequest::$paid: bool readonly
+OrillaCart\Extension\Order\NewOrderRequest::$payment: ?string readonly
+OrillaCart\Extension\Order\NewOrderRequest::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Order\NewOrderRequest::$shippingOption: ?string readonly
+OrillaCart\Extension\Order\NewOrderRequest::$test: bool readonly
+OrillaCart\Extension\Order\NewOrderRequest::__construct(string $email, OrillaCart\Extension\Order\OrderAddress $billing, array $items, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, ?int $customerId = optional, ?string $shippingOption = optional, ?string $payment = optional, bool $paid = optional, string $note = optional, array $fields = optional, bool $emailCustomer = optional, bool $test = optional): mixed
+OrillaCart\Extension\Order\OrderAction is interface
+OrillaCart\Extension\Order\OrderAction::id(): string
+OrillaCart\Extension\Order\OrderAction::isAvailable(OrillaCart\Extension\Order\OrderSummary $order): bool
+OrillaCart\Extension\Order\OrderAction::label(): string
+OrillaCart\Extension\Order\OrderAction::run(OrillaCart\Extension\Order\OrderSummary $order): string
+OrillaCart\Extension\Order\OrderAddress is final readonly class
+OrillaCart\Extension\Order\OrderAddress::$city: string readonly
+OrillaCart\Extension\Order\OrderAddress::$country: string readonly
+OrillaCart\Extension\Order\OrderAddress::$firstName: string readonly
+OrillaCart\Extension\Order\OrderAddress::$lastName: string readonly
+OrillaCart\Extension\Order\OrderAddress::$phone: string readonly
+OrillaCart\Extension\Order\OrderAddress::$postcode: string readonly
+OrillaCart\Extension\Order\OrderAddress::$state: ?string readonly
+OrillaCart\Extension\Order\OrderAddress::$street: string readonly
+OrillaCart\Extension\Order\OrderAddress::__construct(string $firstName, string $lastName, string $street, string $city, string $postcode, string $country, ?string $state, string $phone): mixed
+OrillaCart\Extension\Order\OrderColumn is interface
+OrillaCart\Extension\Order\OrderColumn::id(): string
+OrillaCart\Extension\Order\OrderColumn::label(): string
+OrillaCart\Extension\Order\OrderColumn::value(OrillaCart\Extension\Order\OrderSummary $order): string
+OrillaCart\Extension\Order\OrderFilter is interface
+OrillaCart\Extension\Order\OrderFilter::id(): string
+OrillaCart\Extension\Order\OrderFilter::label(): string
+OrillaCart\Extension\Order\OrderLine is final readonly class
+OrillaCart\Extension\Order\OrderLine::$addOnType: ?string readonly
+OrillaCart\Extension\Order\OrderLine::$adjustments: array readonly
+OrillaCart\Extension\Order\OrderLine::$name: string readonly
+OrillaCart\Extension\Order\OrderLine::$personalisation: array readonly
+OrillaCart\Extension\Order\OrderLine::$productId: int readonly
+OrillaCart\Extension\Order\OrderLine::$quantity: int readonly
+OrillaCart\Extension\Order\OrderLine::$sku: ?string readonly
+OrillaCart\Extension\Order\OrderLine::$tax: string readonly
+OrillaCart\Extension\Order\OrderLine::$total: string readonly
+OrillaCart\Extension\Order\OrderLine::$type: string readonly
+OrillaCart\Extension\Order\OrderLine::$unitPrice: string readonly
+OrillaCart\Extension\Order\OrderLine::$variationId: ?int readonly
+OrillaCart\Extension\Order\OrderLine::__construct(int $productId, ?int $variationId, ?string $sku, string $name, int $quantity, string $unitPrice, string $total, string $tax, array $personalisation = optional, string $type = optional, ?string $addOnType = optional, array $adjustments = optional): mixed
+OrillaCart\Extension\Order\OrderPrices is interface
+OrillaCart\Extension\Order\OrderPrices::adjust(int $number, string $source, string $label, string $amount, ?int $line = optional, string $reason = optional): void
+OrillaCart\Extension\Order\OrderQuery is final readonly class
+OrillaCart\Extension\Order\OrderQuery::$before: ?int readonly
+OrillaCart\Extension\Order\OrderQuery::$customerId: ?int readonly
+OrillaCart\Extension\Order\OrderQuery::$limit: int readonly
+OrillaCart\Extension\Order\OrderQuery::$paid: ?string readonly
+OrillaCart\Extension\Order\OrderQuery::$placedBefore: ?DateTimeImmutable readonly
+OrillaCart\Extension\Order\OrderQuery::$placedFrom: ?DateTimeImmutable readonly
+OrillaCart\Extension\Order\OrderQuery::$statuses: array readonly
+OrillaCart\Extension\Order\OrderQuery::$test: ?bool readonly
+OrillaCart\Extension\Order\OrderQuery::$text: ?string readonly
+OrillaCart\Extension\Order\OrderQuery::MOST const = 100
+OrillaCart\Extension\Order\OrderQuery::PAYMENT_STATES const = ["unpaid","paid","partly_refunded","refunded"]
+OrillaCart\Extension\Order\OrderQuery::__construct(array $statuses = optional, ?string $text = optional, ?int $customerId = optional, ?DateTimeImmutable $placedFrom = optional, ?DateTimeImmutable $placedBefore = optional, ?string $paid = optional, ?bool $test = optional, int $limit = optional, ?int $before = optional): mixed
+OrillaCart\Extension\Order\OrderQuote is final readonly class
+OrillaCart\Extension\Order\OrderQuote::$currency: string readonly
+OrillaCart\Extension\Order\OrderQuote::$needsShipping: bool readonly
+OrillaCart\Extension\Order\OrderQuote::$payments: array readonly
+OrillaCart\Extension\Order\OrderQuote::$shipping: string readonly
+OrillaCart\Extension\Order\OrderQuote::$shippingOption: ?string readonly
+OrillaCart\Extension\Order\OrderQuote::$shippingOptions: array readonly
+OrillaCart\Extension\Order\OrderQuote::$subtotal: string readonly
+OrillaCart\Extension\Order\OrderQuote::$tax: string readonly
+OrillaCart\Extension\Order\OrderQuote::$total: string readonly
+OrillaCart\Extension\Order\OrderQuote::__construct(bool $needsShipping, array $shippingOptions, ?string $shippingOption, array $payments, string $subtotal, string $shipping, string $tax, string $total, string $currency): mixed
+OrillaCart\Extension\Order\OrderSummary is final readonly class
+OrillaCart\Extension\Order\OrderSummary::$billing: OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Order\OrderSummary::$currency: string readonly
+OrillaCart\Extension\Order\OrderSummary::$customerId: ?int readonly
+OrillaCart\Extension\Order\OrderSummary::$discount: string readonly
+OrillaCart\Extension\Order\OrderSummary::$email: string readonly
+OrillaCart\Extension\Order\OrderSummary::$fees: array readonly
+OrillaCart\Extension\Order\OrderSummary::$fields: array readonly
+OrillaCart\Extension\Order\OrderSummary::$lines: array readonly
+OrillaCart\Extension\Order\OrderSummary::$note: string readonly
+OrillaCart\Extension\Order\OrderSummary::$number: int readonly
+OrillaCart\Extension\Order\OrderSummary::$paidAt: ?DateTimeImmutable readonly
+OrillaCart\Extension\Order\OrderSummary::$payment: ?string readonly
+OrillaCart\Extension\Order\OrderSummary::$placedAt: DateTimeImmutable readonly
+OrillaCart\Extension\Order\OrderSummary::$refunded: string readonly
+OrillaCart\Extension\Order\OrderSummary::$shipping: ?string readonly
+OrillaCart\Extension\Order\OrderSummary::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
+OrillaCart\Extension\Order\OrderSummary::$shippingOption: ?string readonly
+OrillaCart\Extension\Order\OrderSummary::$shippingTotal: string readonly
+OrillaCart\Extension\Order\OrderSummary::$status: string readonly
+OrillaCart\Extension\Order\OrderSummary::$subtotal: string readonly
+OrillaCart\Extension\Order\OrderSummary::$tax: string readonly
+OrillaCart\Extension\Order\OrderSummary::$test: bool readonly
+OrillaCart\Extension\Order\OrderSummary::$total: string readonly
+OrillaCart\Extension\Order\OrderSummary::$transactionId: ?string readonly
+OrillaCart\Extension\Order\OrderSummary::__construct(int $number, string $status, DateTimeImmutable $placedAt, ?DateTimeImmutable $paidAt, string $email, ?int $customerId, OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $lines, string $subtotal, string $discount, string $shippingTotal, string $tax, string $total, string $refunded, string $currency, ?string $payment, ?string $transactionId, ?string $shipping, string $note, array $fields, array $fees = optional, bool $test = optional, ?string $shippingOption = optional): mixed
+OrillaCart\Extension\Order\Orders is interface
+OrillaCart\Extension\Order\Orders::find(int $number): ?OrillaCart\Extension\Order\OrderSummary
+OrillaCart\Extension\Order\Orders::isMarked(int $number, string $filterId): bool
+OrillaCart\Extension\Order\Orders::mark(int $number, string $filterId): bool
+OrillaCart\Extension\Order\Orders::search(OrillaCart\Extension\Order\OrderQuery $query): array
+OrillaCart\Extension\Order\Orders::unmark(int $number, string $filterId): void
+OrillaCart\Extension\Order\ShippingChoice is final readonly class
+OrillaCart\Extension\Order\ShippingChoice::$carrier: string readonly
+OrillaCart\Extension\Order\ShippingChoice::$id: string readonly
+OrillaCart\Extension\Order\ShippingChoice::$name: string readonly
+OrillaCart\Extension\Order\ShippingChoice::$price: string readonly
+OrillaCart\Extension\Order\ShippingChoice::$tax: string readonly
+OrillaCart\Extension\Order\ShippingChoice::$toPickupPoint: bool readonly
+OrillaCart\Extension\Order\ShippingChoice::$total: string readonly
+OrillaCart\Extension\Order\ShippingChoice::__construct(string $id, string $carrier, string $name, string $price, string $tax, string $total, bool $toPickupPoint = optional): mixed
+OrillaCart\Extension\Payment\ChecksPayments is interface extends OrillaCart\Extension\Payment\PaymentGateway
+OrillaCart\Extension\Payment\ChecksPayments::check(string $reference, ?string $transactionId, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentOutcome
+OrillaCart\Extension\Payment\ChecksRefunds is interface extends OrillaCart\Extension\Payment\RefundsPayments
+OrillaCart\Extension\Payment\ChecksRefunds::checkRefund(string $reference, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\RefundResult
+OrillaCart\Extension\Payment\ConfirmsNotifications is interface extends OrillaCart\Extension\Payment\ChecksPayments, OrillaCart\Extension\Payment\HandlesNotifications, OrillaCart\Extension\Payment\PaymentGateway
+OrillaCart\Extension\Payment\ConfirmsNotifications::NOTIFICATION_KEY const = "key"
+OrillaCart\Extension\Payment\HandlesNotifications is interface
+OrillaCart\Extension\Payment\HandlesNotifications::notified(OrillaCart\Extension\Payment\Notification $notification, OrillaCart\Extension\Settings $settings): ?OrillaCart\Extension\Payment\PaymentOutcome
+OrillaCart\Extension\Payment\HandlesReturns is interface
+OrillaCart\Extension\Payment\HandlesReturns::reference(OrillaCart\Extension\Payment\PaymentReturn $return): ?string
+OrillaCart\Extension\Payment\HandlesReturns::returned(string $reference, OrillaCart\Extension\Payment\PaymentReturn $return, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentOutcome
+OrillaCart\Extension\Payment\InvalidNotification is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Payment\NamesAccounts is interface extends OrillaCart\Extension\Payment\PaymentGateway
+OrillaCart\Extension\Payment\NamesAccounts::account(OrillaCart\Extension\Settings $settings): string
+OrillaCart\Extension\Payment\NamesNotifiedEvents is interface extends OrillaCart\Extension\Payment\HandlesNotifications
+OrillaCart\Extension\Payment\NamesNotifiedEvents::eventId(OrillaCart\Extension\Payment\Notification $notification): ?string
+OrillaCart\Extension\Payment\NamesNotifiedPayments is interface extends OrillaCart\Extension\Payment\HandlesNotifications
+OrillaCart\Extension\Payment\NamesNotifiedPayments::paymentReference(OrillaCart\Extension\Payment\Notification $notification): ?string
+OrillaCart\Extension\Payment\Notification is final readonly class
+OrillaCart\Extension\Payment\Notification::$body: string readonly
+OrillaCart\Extension\Payment\Notification::$headers: array readonly
+OrillaCart\Extension\Payment\Notification::$query: array readonly
+OrillaCart\Extension\Payment\Notification::__construct(array $headers, string $body, array $query = optional): mixed
+OrillaCart\Extension\Payment\Notification::header(string $name): string
+OrillaCart\Extension\Payment\PaymentAddress is final readonly class
+OrillaCart\Extension\Payment\PaymentAddress::$city: string readonly
+OrillaCart\Extension\Payment\PaymentAddress::$country: string readonly
+OrillaCart\Extension\Payment\PaymentAddress::$name: string readonly
+OrillaCart\Extension\Payment\PaymentAddress::$postcode: string readonly
+OrillaCart\Extension\Payment\PaymentAddress::$state: ?string readonly
+OrillaCart\Extension\Payment\PaymentAddress::$street: string readonly
+OrillaCart\Extension\Payment\PaymentAddress::__construct(string $name, string $street, string $city, string $postcode, string $country, ?string $state): mixed
+OrillaCart\Extension\Payment\PaymentBreakdown is final readonly class
+OrillaCart\Extension\Payment\PaymentBreakdown::$discount: string readonly
+OrillaCart\Extension\Payment\PaymentBreakdown::$handling: string readonly
+OrillaCart\Extension\Payment\PaymentBreakdown::$itemTotal: string readonly
+OrillaCart\Extension\Payment\PaymentBreakdown::$shipping: string readonly
+OrillaCart\Extension\Payment\PaymentBreakdown::$tax: string readonly
+OrillaCart\Extension\Payment\PaymentBreakdown::__construct(string $itemTotal, string $tax, string $shipping, string $discount, string $handling = optional): mixed
+OrillaCart\Extension\Payment\PaymentGateway is interface
+OrillaCart\Extension\Payment\PaymentGateway::defaultName(): string
+OrillaCart\Extension\Payment\PaymentGateway::id(): string
+OrillaCart\Extension\Payment\PaymentGateway::notReady(OrillaCart\Extension\Settings $settings, string $currency, int $decimals): ?string
+OrillaCart\Extension\Payment\PaymentGateway::settings(): array
+OrillaCart\Extension\Payment\PaymentGateway::start(OrillaCart\Extension\Payment\PaymentSession $session, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentStart
+OrillaCart\Extension\Payment\PaymentItem is final readonly class
+OrillaCart\Extension\Payment\PaymentItem::$name: string readonly
+OrillaCart\Extension\Payment\PaymentItem::$quantity: int readonly
+OrillaCart\Extension\Payment\PaymentItem::$sku: ?string readonly
+OrillaCart\Extension\Payment\PaymentItem::$unitAmount: string readonly
+OrillaCart\Extension\Payment\PaymentItem::__construct(string $name, ?string $sku, int $quantity, string $unitAmount): mixed
+OrillaCart\Extension\Payment\PaymentOutcome is final readonly class
+OrillaCart\Extension\Payment\PaymentOutcome::$amount: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$currency: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$reason: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$reference: string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$refundId: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$request: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$status: string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::$transactionId: ?string readonly
+OrillaCart\Extension\Payment\PaymentOutcome::CANCELLED const = "cancelled"
+OrillaCart\Extension\Payment\PaymentOutcome::COMPLETED const = "completed"
+OrillaCart\Extension\Payment\PaymentOutcome::DISPUTED const = "disputed"
+OrillaCart\Extension\Payment\PaymentOutcome::FAILED const = "failed"
+OrillaCart\Extension\Payment\PaymentOutcome::HELD const = "held"
+OrillaCart\Extension\Payment\PaymentOutcome::PENDING const = "pending"
+OrillaCart\Extension\Payment\PaymentOutcome::REFUNDED const = "refunded"
+OrillaCart\Extension\Payment\PaymentOutcome::cancelled(string $reference): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::completed(string $reference, string $transactionId, ?string $amount = optional, ?string $currency = optional): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::disputed(string $reference, string $reason, ?string $transactionId = optional): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::failed(string $reference, ?string $transactionId = optional): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::held(string $reference, ?string $transactionId = optional): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::pending(string $reference): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentOutcome::refunded(string $reference, string $refundId, string $amount, ?string $currency = optional, ?string $transactionId = optional, ?string $request = optional): OrillaCart\Extension\Payment\PaymentOutcome static
+OrillaCart\Extension\Payment\PaymentReturn is final readonly class
+OrillaCart\Extension\Payment\PaymentReturn::$cancelled: bool readonly
+OrillaCart\Extension\Payment\PaymentReturn::$query: array readonly
+OrillaCart\Extension\Payment\PaymentReturn::__construct(array $query, bool $cancelled): mixed
+OrillaCart\Extension\Payment\PaymentSession is final readonly class
+OrillaCart\Extension\Payment\PaymentSession::$amount: string readonly
+OrillaCart\Extension\Payment\PaymentSession::$breakdown: ?OrillaCart\Extension\Payment\PaymentBreakdown readonly
+OrillaCart\Extension\Payment\PaymentSession::$cancelUrl: string readonly
+OrillaCart\Extension\Payment\PaymentSession::$currency: string readonly
+OrillaCart\Extension\Payment\PaymentSession::$email: ?string readonly
+OrillaCart\Extension\Payment\PaymentSession::$items: array readonly
+OrillaCart\Extension\Payment\PaymentSession::$notificationUrl: string readonly
+OrillaCart\Extension\Payment\PaymentSession::$orderNumber: int readonly
+OrillaCart\Extension\Payment\PaymentSession::$payBy: ?DateTimeImmutable readonly
+OrillaCart\Extension\Payment\PaymentSession::$paymentId: int readonly
+OrillaCart\Extension\Payment\PaymentSession::$returnUrl: string readonly
+OrillaCart\Extension\Payment\PaymentSession::$shipTo: ?OrillaCart\Extension\Payment\PaymentAddress readonly
+OrillaCart\Extension\Payment\PaymentSession::__construct(int $paymentId, int $orderNumber, string $amount, string $currency, string $returnUrl, string $cancelUrl, string $notificationUrl = optional, array $items = optional, ?OrillaCart\Extension\Payment\PaymentBreakdown $breakdown = optional, ?OrillaCart\Extension\Payment\PaymentAddress $shipTo = optional, ?string $email = optional, ?DateTimeImmutable $payBy = optional): mixed
+OrillaCart\Extension\Payment\PaymentStart is final readonly class
+OrillaCart\Extension\Payment\PaymentStart::$redirectUrl: ?string readonly
+OrillaCart\Extension\Payment\PaymentStart::$reference: ?string readonly
+OrillaCart\Extension\Payment\PaymentStart::offline(): OrillaCart\Extension\Payment\PaymentStart static
+OrillaCart\Extension\Payment\PaymentStart::redirect(string $url, string $reference): OrillaCart\Extension\Payment\PaymentStart static
+OrillaCart\Extension\Payment\RefundRefused is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Payment\RefundRequest is final readonly class
+OrillaCart\Extension\Payment\RefundRequest::$amount: string readonly
+OrillaCart\Extension\Payment\RefundRequest::$currency: string readonly
+OrillaCart\Extension\Payment\RefundRequest::$id: string readonly
+OrillaCart\Extension\Payment\RefundRequest::$orderNumber: int readonly
+OrillaCart\Extension\Payment\RefundRequest::$reason: string readonly
+OrillaCart\Extension\Payment\RefundRequest::$reference: ?string readonly
+OrillaCart\Extension\Payment\RefundRequest::$transactionId: ?string readonly
+OrillaCart\Extension\Payment\RefundRequest::__construct(string $id, int $orderNumber, ?string $reference, ?string $transactionId, string $amount, string $currency, string $reason = optional): mixed
+OrillaCart\Extension\Payment\RefundResult is final readonly class
+OrillaCart\Extension\Payment\RefundResult::$pending: bool readonly
+OrillaCart\Extension\Payment\RefundResult::$reference: string readonly
+OrillaCart\Extension\Payment\RefundResult::done(string $reference): OrillaCart\Extension\Payment\RefundResult static
+OrillaCart\Extension\Payment\RefundResult::pending(string $reference): OrillaCart\Extension\Payment\RefundResult static
+OrillaCart\Extension\Payment\RefundsPayments is interface
+OrillaCart\Extension\Payment\RefundsPayments::refund(OrillaCart\Extension\Payment\RefundRequest $request, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\RefundResult
+OrillaCart\Extension\Pricing\AdjustedLine is final readonly class
+OrillaCart\Extension\Pricing\AdjustedLine::$index: int readonly
+OrillaCart\Extension\Pricing\AdjustedLine::$name: string readonly
+OrillaCart\Extension\Pricing\AdjustedLine::$net: string readonly
+OrillaCart\Extension\Pricing\AdjustedLine::$productId: int readonly
+OrillaCart\Extension\Pricing\AdjustedLine::$quantity: int readonly
+OrillaCart\Extension\Pricing\AdjustedLine::$variationId: ?int readonly
+OrillaCart\Extension\Pricing\AdjustedLine::__construct(int $index, int $productId, ?int $variationId, string $name, int $quantity, string $net): mixed
+OrillaCart\Extension\Pricing\Adjustment is final readonly class
+OrillaCart\Extension\Pricing\Adjustment::$amount: string readonly
+OrillaCart\Extension\Pricing\Adjustment::$label: string readonly
+OrillaCart\Extension\Pricing\Adjustment::$line: ?int readonly
+OrillaCart\Extension\Pricing\Adjustment::$reason: string readonly
+OrillaCart\Extension\Pricing\Adjustment::__construct(string $label, string $amount, ?int $line = optional, string $reason = optional): mixed
+OrillaCart\Extension\Pricing\AdjustmentQuery is final readonly class
+OrillaCart\Extension\Pricing\AdjustmentQuery::$currency: string readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::$customerId: ?int readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::$email: ?string readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::$fields: array readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::$lines: array readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::$orderNumber: ?int readonly
+OrillaCart\Extension\Pricing\AdjustmentQuery::__construct(array $lines, string $currency, ?int $customerId = optional, ?string $email = optional, ?int $orderNumber = optional, array $fields = optional): mixed
+OrillaCart\Extension\Pricing\OrderAdjuster is interface
+OrillaCart\Extension\Pricing\OrderAdjuster::adjust(OrillaCart\Extension\Pricing\AdjustmentQuery $query): array
+OrillaCart\Extension\Pricing\OrderAdjuster::id(): string
+OrillaCart\Extension\Pricing\PriceAdjuster is interface
+OrillaCart\Extension\Pricing\PriceAdjuster::adjust(OrillaCart\Extension\Pricing\PriceQuery $query): ?string
+OrillaCart\Extension\Pricing\PriceAdjuster::id(): string
+OrillaCart\Extension\Pricing\PriceQuery is final readonly class
+OrillaCart\Extension\Pricing\PriceQuery::$currency: string readonly
+OrillaCart\Extension\Pricing\PriceQuery::$customerId: ?int readonly
+OrillaCart\Extension\Pricing\PriceQuery::$price: string readonly
+OrillaCart\Extension\Pricing\PriceQuery::$productId: int readonly
+OrillaCart\Extension\Pricing\PriceQuery::$quantity: int readonly
+OrillaCart\Extension\Pricing\PriceQuery::$regularPrice: string readonly
+OrillaCart\Extension\Pricing\PriceQuery::$variationId: ?int readonly
+OrillaCart\Extension\Pricing\PriceQuery::__construct(int $productId, ?int $variationId, int $quantity, ?int $customerId, string $price, string $regularPrice, string $currency): mixed
+OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
+OrillaCart\Extension\ProviderUnavailable::__construct(string $provider, string $detail, ?Throwable $previous = optional): mixed
+OrillaCart\Extension\Registry is interface
+OrillaCart\Extension\Registry::addressCheck(OrillaCart\Extension\Checkout\AddressCheck $check): void
+OrillaCart\Extension\Registry::assistantTool(OrillaCart\Extension\Assistant\AssistantTool $tool): void
+OrillaCart\Extension\Registry::attributeSets(): OrillaCart\Extension\Catalog\AttributeSets
+OrillaCart\Extension\Registry::blockPattern(OrillaCart\Extension\Storefront\BlockPattern $pattern): void
+OrillaCart\Extension\Registry::cartLineType(OrillaCart\Extension\Cart\CartLineType $type): void
+OrillaCart\Extension\Registry::cartRule(OrillaCart\Extension\Cart\CartRule $rule): void
+OrillaCart\Extension\Registry::catalog(): OrillaCart\Extension\Catalog\Catalog
+OrillaCart\Extension\Registry::categories(): OrillaCart\Extension\Catalog\Categories
+OrillaCart\Extension\Registry::checkoutField(OrillaCart\Extension\Checkout\CheckoutField $field): void
+OrillaCart\Extension\Registry::customers(): OrillaCart\Extension\Customer\Customers
+OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvoiceSender $sender): void
+OrillaCart\Extension\Registry::emails(): OrillaCart\Extension\Notifications\Emails
+OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
+OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
+OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
+OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void
+OrillaCart\Extension\Registry::orderAdjuster(OrillaCart\Extension\Pricing\OrderAdjuster $adjuster): void
+OrillaCart\Extension\Registry::orderColumn(OrillaCart\Extension\Order\OrderColumn $column): void
+OrillaCart\Extension\Registry::orderCreation(): OrillaCart\Extension\Order\CreatesOrders
+OrillaCart\Extension\Registry::orderFee(OrillaCart\Extension\Checkout\OrderFee $fee): void
+OrillaCart\Extension\Registry::orderFilter(OrillaCart\Extension\Order\OrderFilter $filter): void
+OrillaCart\Extension\Registry::orderPrices(): OrillaCart\Extension\Order\OrderPrices
+OrillaCart\Extension\Registry::orderSearch(OrillaCart\Extension\Order\FindsOrders $search): void
+OrillaCart\Extension\Registry::orders(): OrillaCart\Extension\Order\Orders
+OrillaCart\Extension\Registry::paymentGateway(OrillaCart\Extension\Payment\PaymentGateway $gateway): void
+OrillaCart\Extension\Registry::priceAdjuster(OrillaCart\Extension\Pricing\PriceAdjuster $adjuster): void
+OrillaCart\Extension\Registry::productBlock(OrillaCart\Extension\Storefront\ProductBlock $block): void
+OrillaCart\Extension\Registry::productColumn(OrillaCart\Extension\Catalog\ProductColumn $column): void
+OrillaCart\Extension\Registry::productFilter(OrillaCart\Extension\Catalog\ProductFilter $filter): void
+OrillaCart\Extension\Registry::productLanguages(): OrillaCart\Extension\Catalog\ProductLanguages
+OrillaCart\Extension\Registry::productSearch(OrillaCart\Extension\Catalog\FindsProducts $search): void
+OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\WritesProducts
+OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
+OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
+OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
+OrillaCart\Extension\Registry::taxProvider(OrillaCart\Extension\Tax\TaxProvider $provider): void
+OrillaCart\Extension\Registry::templateFilter(OrillaCart\Extension\Storefront\TemplateFilter $filter): void
+OrillaCart\Extension\Registry::templates(): OrillaCart\Extension\Storefront\Templates
+OrillaCart\Extension\Registry::untrustedTemplates(OrillaCart\Extension\Storefront\UntrustedTemplateFolders $folders): void
+OrillaCart\Extension\Registry::version(): int
+OrillaCart\Extension\Setting is final readonly class
+OrillaCart\Extension\Setting::$choices: array readonly
+OrillaCart\Extension\Setting::$fields: array readonly
+OrillaCart\Extension\Setting::$goesWith: ?array readonly
+OrillaCart\Extension\Setting::$help: string readonly
+OrillaCart\Extension\Setting::$key: string readonly
+OrillaCart\Extension\Setting::$label: string readonly
+OrillaCart\Extension\Setting::$required: bool readonly
+OrillaCart\Extension\Setting::$type: string readonly
+OrillaCart\Extension\Setting::BLOCK_TYPES const = ["image","link","color","product","category","rich_text","list"]
+OrillaCart\Extension\Setting::BOOLEAN const = "boolean"
+OrillaCart\Extension\Setting::CATEGORY const = "category"
+OrillaCart\Extension\Setting::CHOICE const = "choice"
+OrillaCart\Extension\Setting::COLOR const = "color"
+OrillaCart\Extension\Setting::IMAGE const = "image"
+OrillaCart\Extension\Setting::LINK const = "link"
+OrillaCart\Extension\Setting::LIST const = "list"
+OrillaCart\Extension\Setting::NUMBER const = "number"
+OrillaCart\Extension\Setting::PRODUCT const = "product"
+OrillaCart\Extension\Setting::RICH_TEXT const = "rich_text"
+OrillaCart\Extension\Setting::SECRET const = "secret"
+OrillaCart\Extension\Setting::TEXT const = "text"
+OrillaCart\Extension\Setting::__construct(string $key, string $label, string $type = optional, bool $required = optional, string $help = optional, array $choices = optional, ?array $goesWith = optional, array $fields = optional): mixed
+OrillaCart\Extension\Settings is final readonly class
+OrillaCart\Extension\Settings::__construct(array $values = optional): mixed
+OrillaCart\Extension\Settings::all(): array
+OrillaCart\Extension\Settings::flag(string $key): bool
+OrillaCart\Extension\Settings::text(string $key): string
+OrillaCart\Extension\Shipping\BookedShipment is final readonly class
+OrillaCart\Extension\Shipping\BookedShipment::$number: string readonly
+OrillaCart\Extension\Shipping\BookedShipment::$parcels: array readonly
+OrillaCart\Extension\Shipping\BookedShipment::$trackingUrl: ?string readonly
+OrillaCart\Extension\Shipping\BookedShipment::__construct(string $number, ?string $trackingUrl = optional, array $parcels = optional): mixed
+OrillaCart\Extension\Shipping\CreatesShipments is interface
+OrillaCart\Extension\Shipping\CreatesShipments::cancelShipment(string $shipmentNumber, OrillaCart\Extension\Settings $settings): void
+OrillaCart\Extension\Shipping\CreatesShipments::createShipment(OrillaCart\Extension\Shipping\ShipmentRequest $request, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Shipping\BookedShipment
+OrillaCart\Extension\Shipping\CreatesShipments::label(string $shipmentNumber, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Shipping\Label
+OrillaCart\Extension\Shipping\Label is final readonly class
+OrillaCart\Extension\Shipping\Label::$content: string readonly
+OrillaCart\Extension\Shipping\Label::$mimeType: string readonly
+OrillaCart\Extension\Shipping\Label::__construct(string $content, string $mimeType = optional): mixed
+OrillaCart\Extension\Shipping\OffersPickupPoints is interface
+OrillaCart\Extension\Shipping\OffersPickupPoints::pickupPoints(OrillaCart\Extension\Shipping\PickupQuery $query, OrillaCart\Extension\Settings $settings): array
+OrillaCart\Extension\Shipping\PickupPoint is final readonly class
+OrillaCart\Extension\Shipping\PickupPoint::$address: string readonly
+OrillaCart\Extension\Shipping\PickupPoint::$hours: string readonly
+OrillaCart\Extension\Shipping\PickupPoint::$id: string readonly
+OrillaCart\Extension\Shipping\PickupPoint::$name: string readonly
+OrillaCart\Extension\Shipping\PickupPoint::__construct(string $id, string $name, string $address, string $hours = optional): mixed
+OrillaCart\Extension\Shipping\PickupQuery is final readonly class
+OrillaCart\Extension\Shipping\PickupQuery::$city: ?string readonly
+OrillaCart\Extension\Shipping\PickupQuery::$country: string readonly
+OrillaCart\Extension\Shipping\PickupQuery::$postcode: ?string readonly
+OrillaCart\Extension\Shipping\PickupQuery::$service: string readonly
+OrillaCart\Extension\Shipping\PickupQuery::__construct(string $service, string $country, ?string $postcode, ?string $city): mixed
+OrillaCart\Extension\Shipping\Rate is final readonly class
+OrillaCart\Extension\Shipping\Rate::$code: string readonly
+OrillaCart\Extension\Shipping\Rate::$deliveryDays: ?int readonly
+OrillaCart\Extension\Shipping\Rate::$name: string readonly
+OrillaCart\Extension\Shipping\Rate::$price: string readonly
+OrillaCart\Extension\Shipping\Rate::$toPickupPoint: bool readonly
+OrillaCart\Extension\Shipping\Rate::__construct(string $code, string $name, string $price, ?int $deliveryDays = optional, bool $toPickupPoint = optional): mixed
+OrillaCart\Extension\Shipping\Shipment is final readonly class
+OrillaCart\Extension\Shipping\Shipment::$country: string readonly
+OrillaCart\Extension\Shipping\Shipment::$currency: string readonly
+OrillaCart\Extension\Shipping\Shipment::$dimensionUnit: string readonly
+OrillaCart\Extension\Shipping\Shipment::$items: array readonly
+OrillaCart\Extension\Shipping\Shipment::$postcode: ?string readonly
+OrillaCart\Extension\Shipping\Shipment::$state: ?string readonly
+OrillaCart\Extension\Shipping\Shipment::$subtotal: string readonly
+OrillaCart\Extension\Shipping\Shipment::$weightUnit: string readonly
+OrillaCart\Extension\Shipping\Shipment::__construct(string $country, ?string $state, ?string $postcode, array $items, string $subtotal, string $currency, string $weightUnit, string $dimensionUnit): mixed
+OrillaCart\Extension\Shipping\Shipment::dimensionalWeight(?string $unit = optional, int $divisor = optional): string
+OrillaCart\Extension\Shipping\Shipment::length(?string $value, string $unit): ?string
+OrillaCart\Extension\Shipping\Shipment::weight(?string $unit = optional): string
+OrillaCart\Extension\Shipping\ShipmentItem is final readonly class
+OrillaCart\Extension\Shipping\ShipmentItem::$height: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentItem::$length: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentItem::$name: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentItem::$quantity: int readonly
+OrillaCart\Extension\Shipping\ShipmentItem::$weight: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentItem::$width: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentItem::__construct(int $quantity, ?string $weight = optional, ?string $length = optional, ?string $width = optional, ?string $height = optional, ?string $name = optional): mixed
+OrillaCart\Extension\Shipping\ShipmentRequest is final readonly class
+OrillaCart\Extension\Shipping\ShipmentRequest::$cashOnDelivery: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$city: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$contents: OrillaCart\Extension\Shipping\Shipment readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$country: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$declaredValue: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$email: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$parcels: int readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$phone: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$pickupPointId: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$postcode: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$recipientName: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$reference: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$service: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$state: ?string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$street: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::__construct(string $reference, string $service, string $recipientName, string $phone, string $email, string $street, string $city, string $postcode, string $country, ?string $state, ?string $pickupPointId, OrillaCart\Extension\Shipping\Shipment $contents, ?string $cashOnDelivery, string $declaredValue, int $parcels = optional): mixed
+OrillaCart\Extension\Shipping\ShippingMethod is interface
+OrillaCart\Extension\Shipping\ShippingMethod::id(): string
+OrillaCart\Extension\Shipping\ShippingMethod::isReady(OrillaCart\Extension\Settings $settings): bool
+OrillaCart\Extension\Shipping\ShippingMethod::name(): string
+OrillaCart\Extension\Shipping\ShippingMethod::quote(OrillaCart\Extension\Shipping\Shipment $shipment, OrillaCart\Extension\Settings $settings): array
+OrillaCart\Extension\Shipping\ShippingMethod::settings(): array
+OrillaCart\Extension\Shipping\Tracking is final readonly class
+OrillaCart\Extension\Shipping\Tracking::$description: string readonly
+OrillaCart\Extension\Shipping\Tracking::$status: string readonly
+OrillaCart\Extension\Shipping\Tracking::BOOKED const = "booked"
+OrillaCart\Extension\Shipping\Tracking::DELIVERED const = "delivered"
+OrillaCart\Extension\Shipping\Tracking::ON_THE_WAY const = "on_the_way"
+OrillaCart\Extension\Shipping\Tracking::RETURNED const = "returned"
+OrillaCart\Extension\Shipping\Tracking::__construct(string $status, string $description = optional): mixed
+OrillaCart\Extension\Shipping\TracksShipments is interface
+OrillaCart\Extension\Shipping\TracksShipments::track(string $shipmentNumber, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Shipping\Tracking
+OrillaCart\Extension\Shipping\Units is final class
+OrillaCart\Extension\Shipping\Units::DIMENSIONAL_DIVISOR const = 5000
+OrillaCart\Extension\Shipping\Units::LENGTH const = {"cm":1,"m":100,"mm":0.1,"in":2.54}
+OrillaCart\Extension\Shipping\Units::WEIGHT const = {"kg":1,"g":0.001,"lb":0.45359237,"oz":0.028349523125}
+OrillaCart\Extension\Shipping\Units::convert(string $value, float $factor): string static
+OrillaCart\Extension\Shipping\Units::decimal(float $value): string static
+OrillaCart\Extension\Shipping\Units::lengthFactor(string $from, string $to): float static
+OrillaCart\Extension\Shipping\Units::weightFactor(string $from, string $to): float static
+OrillaCart\Extension\Storefront\BlockEditor is final readonly class
+OrillaCart\Extension\Storefront\BlockEditor::$document: string readonly
+OrillaCart\Extension\Storefront\BlockEditor::$extension: string readonly
+OrillaCart\Extension\Storefront\BlockEditor::__construct(string $document, string $extension = optional): mixed
+OrillaCart\Extension\Storefront\BlockPattern is interface
+OrillaCart\Extension\Storefront\BlockPattern::categories(): array
+OrillaCart\Extension\Storefront\BlockPattern::content(): string
+OrillaCart\Extension\Storefront\BlockPattern::description(): string
+OrillaCart\Extension\Storefront\BlockPattern::id(): string
+OrillaCart\Extension\Storefront\BlockPattern::title(): string
+OrillaCart\Extension\Storefront\BlockPlace is final readonly class
+OrillaCart\Extension\Storefront\BlockPlace::$content: string readonly
+OrillaCart\Extension\Storefront\BlockPlace::$postId: ?int readonly
+OrillaCart\Extension\Storefront\BlockPlace::$preview: bool readonly
+OrillaCart\Extension\Storefront\BlockPlace::__construct(?int $postId = optional, bool $preview = optional, string $content = optional): mixed
+OrillaCart\Extension\Storefront\PlacedSiteBlock is interface extends OrillaCart\Extension\Storefront\SiteBlock
+OrillaCart\Extension\Storefront\PlacedSiteBlock::editor(): ?OrillaCart\Extension\Storefront\BlockEditor
+OrillaCart\Extension\Storefront\PlacedSiteBlock::inner(): bool
+OrillaCart\Extension\Storefront\PlacedSiteBlock::renderIn(array $settings, OrillaCart\Extension\Storefront\BlockPlace $place): string
+OrillaCart\Extension\Storefront\ProductBlock is interface
+OrillaCart\Extension\Storefront\ProductBlock::description(): string
+OrillaCart\Extension\Storefront\ProductBlock::id(): string
+OrillaCart\Extension\Storefront\ProductBlock::render(OrillaCart\Extension\Storefront\ShownProduct $product, array $settings): string
+OrillaCart\Extension\Storefront\ProductBlock::title(): string
+OrillaCart\Extension\Storefront\ShownProduct is final readonly class
+OrillaCart\Extension\Storefront\ShownProduct::$available: ?int readonly
+OrillaCart\Extension\Storefront\ShownProduct::$forSale: bool readonly
+OrillaCart\Extension\Storefront\ShownProduct::$id: int readonly
+OrillaCart\Extension\Storefront\ShownProduct::$name: string readonly
+OrillaCart\Extension\Storefront\ShownProduct::$price: string readonly
+OrillaCart\Extension\Storefront\ShownProduct::$rating: ?string readonly
+OrillaCart\Extension\Storefront\ShownProduct::$regularPrice: ?string readonly
+OrillaCart\Extension\Storefront\ShownProduct::$reviews: int readonly
+OrillaCart\Extension\Storefront\ShownProduct::$sku: ?string readonly
+OrillaCart\Extension\Storefront\ShownProduct::$url: string readonly
+OrillaCart\Extension\Storefront\ShownProduct::__construct(int $id, string $name, string $url, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, ?string $rating, int $reviews): mixed
+OrillaCart\Extension\Storefront\SiteBlock is interface
+OrillaCart\Extension\Storefront\SiteBlock::description(): string
+OrillaCart\Extension\Storefront\SiteBlock::id(): string
+OrillaCart\Extension\Storefront\SiteBlock::render(array $settings): string
+OrillaCart\Extension\Storefront\SiteBlock::settings(): array
+OrillaCart\Extension\Storefront\SiteBlock::title(): string
+OrillaCart\Extension\Storefront\TemplateFailed is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Storefront\TemplateFilter is interface
+OrillaCart\Extension\Storefront\TemplateFilter::apply(mixed $value, array $arguments): mixed
+OrillaCart\Extension\Storefront\TemplateFilter::isHtml(): bool
+OrillaCart\Extension\Storefront\TemplateFilter::name(): string
+OrillaCart\Extension\Storefront\Templates is interface
+OrillaCart\Extension\Storefront\Templates::exists(string $name): bool
+OrillaCart\Extension\Storefront\Templates::names(): array
+OrillaCart\Extension\Storefront\Templates::original(string $name): ?string
+OrillaCart\Extension\Storefront\Templates::render(string $name, array $context = optional): string
+OrillaCart\Extension\Storefront\UntrustedTemplateFolders is interface
+OrillaCart\Extension\Storefront\UntrustedTemplateFolders::folders(): array
+OrillaCart\Extension\Tax\TaxAddress is final readonly class
+OrillaCart\Extension\Tax\TaxAddress::$city: string readonly
+OrillaCart\Extension\Tax\TaxAddress::$country: string readonly
+OrillaCart\Extension\Tax\TaxAddress::$postcode: string readonly
+OrillaCart\Extension\Tax\TaxAddress::$region: ?string readonly
+OrillaCart\Extension\Tax\TaxAddress::$street: string readonly
+OrillaCart\Extension\Tax\TaxAddress::__construct(string $country, ?string $region, string $postcode = optional, string $city = optional, string $street = optional): mixed
+OrillaCart\Extension\Tax\TaxLine is final readonly class
+OrillaCart\Extension\Tax\TaxLine::$amount: string readonly
+OrillaCart\Extension\Tax\TaxLine::$code: string readonly
+OrillaCart\Extension\Tax\TaxLine::$country: string readonly
+OrillaCart\Extension\Tax\TaxLine::$exempt: bool readonly
+OrillaCart\Extension\Tax\TaxLine::$jurisdiction: string readonly
+OrillaCart\Extension\Tax\TaxLine::$level: string readonly
+OrillaCart\Extension\Tax\TaxLine::$name: string readonly
+OrillaCart\Extension\Tax\TaxLine::$percent: string readonly
+OrillaCart\Extension\Tax\TaxLine::$region: ?string readonly
+OrillaCart\Extension\Tax\TaxLine::$taxable: string readonly
+OrillaCart\Extension\Tax\TaxLine::COUNTRY const = "country"
+OrillaCart\Extension\Tax\TaxLine::LOCAL const = "local"
+OrillaCart\Extension\Tax\TaxLine::REGION const = "region"
+OrillaCart\Extension\Tax\TaxLine::__construct(string $name, string $percent, string $country, ?string $region, string $level, string $code, string $jurisdiction, string $taxable, string $amount, bool $exempt = optional): mixed
+OrillaCart\Extension\Tax\TaxProvider is interface
+OrillaCart\Extension\Tax\TaxProvider::commit(OrillaCart\Extension\Tax\TaxedOrder $order): string
+OrillaCart\Extension\Tax\TaxProvider::id(): string
+OrillaCart\Extension\Tax\TaxProvider::label(): string
+OrillaCart\Extension\Tax\TaxProvider::quote(OrillaCart\Extension\Tax\TaxRequest $request): OrillaCart\Extension\Tax\TaxResult
+OrillaCart\Extension\Tax\TaxProvider::refund(OrillaCart\Extension\Tax\TaxedOrder $order, OrillaCart\Extension\Tax\TaxRefund $refund): void
+OrillaCart\Extension\Tax\TaxProvider::void(OrillaCart\Extension\Tax\TaxedOrder $order): void
+OrillaCart\Extension\Tax\TaxRefund is final readonly class
+OrillaCart\Extension\Tax\TaxRefund::$amount: string readonly
+OrillaCart\Extension\Tax\TaxRefund::$date: string readonly
+OrillaCart\Extension\Tax\TaxRefund::$full: bool readonly
+OrillaCart\Extension\Tax\TaxRefund::$tax: string readonly
+OrillaCart\Extension\Tax\TaxRefund::__construct(string $amount, string $tax, string $date, bool $full): mixed
+OrillaCart\Extension\Tax\TaxRequest is final readonly class
+OrillaCart\Extension\Tax\TaxRequest::$currency: string readonly
+OrillaCart\Extension\Tax\TaxRequest::$customerId: ?int readonly
+OrillaCart\Extension\Tax\TaxRequest::$date: string readonly
+OrillaCart\Extension\Tax\TaxRequest::$exemption: ?string readonly
+OrillaCart\Extension\Tax\TaxRequest::$exemptionReason: ?string readonly
+OrillaCart\Extension\Tax\TaxRequest::$lines: array readonly
+OrillaCart\Extension\Tax\TaxRequest::$orderNumber: ?int readonly
+OrillaCart\Extension\Tax\TaxRequest::$shipFrom: OrillaCart\Extension\Tax\TaxAddress readonly
+OrillaCart\Extension\Tax\TaxRequest::$shipTo: OrillaCart\Extension\Tax\TaxAddress readonly
+OrillaCart\Extension\Tax\TaxRequest::__construct(string $currency, string $date, OrillaCart\Extension\Tax\TaxAddress $shipFrom, OrillaCart\Extension\Tax\TaxAddress $shipTo, array $lines, ?int $customerId = optional, ?string $exemption = optional, ?string $exemptionReason = optional, ?int $orderNumber = optional): mixed
+OrillaCart\Extension\Tax\TaxRequestLine is final readonly class
+OrillaCart\Extension\Tax\TaxRequestLine::$amount: string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$id: string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$kind: string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$name: string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$productId: ?int readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$quantity: int readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$serviceCode: ?string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$sku: ?string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::$taxCode: ?string readonly
+OrillaCart\Extension\Tax\TaxRequestLine::FEE const = "fee"
+OrillaCart\Extension\Tax\TaxRequestLine::ITEM const = "item"
+OrillaCart\Extension\Tax\TaxRequestLine::SHIPPING const = "shipping"
+OrillaCart\Extension\Tax\TaxRequestLine::__construct(string $id, string $kind, string $name, ?string $taxCode, int $quantity, string $amount, ?int $productId = optional, ?string $sku = optional, ?string $serviceCode = optional): mixed
+OrillaCart\Extension\Tax\TaxResult is final readonly class
+OrillaCart\Extension\Tax\TaxResult::$lines: array readonly
+OrillaCart\Extension\Tax\TaxResult::__construct(array $lines): mixed
+OrillaCart\Extension\Tax\TaxedOrder is final readonly class
+OrillaCart\Extension\Tax\TaxedOrder::$currency: string readonly
+OrillaCart\Extension\Tax\TaxedOrder::$customerId: ?int readonly
+OrillaCart\Extension\Tax\TaxedOrder::$date: string readonly
+OrillaCart\Extension\Tax\TaxedOrder::$exemption: ?string readonly
+OrillaCart\Extension\Tax\TaxedOrder::$lines: array readonly
+OrillaCart\Extension\Tax\TaxedOrder::$number: int readonly
+OrillaCart\Extension\Tax\TaxedOrder::$reference: ?string readonly
+OrillaCart\Extension\Tax\TaxedOrder::$shipFrom: OrillaCart\Extension\Tax\TaxAddress readonly
+OrillaCart\Extension\Tax\TaxedOrder::$shipTo: OrillaCart\Extension\Tax\TaxAddress readonly
+OrillaCart\Extension\Tax\TaxedOrder::$taxes: array readonly
+OrillaCart\Extension\Tax\TaxedOrder::__construct(int $number, string $currency, string $date, OrillaCart\Extension\Tax\TaxAddress $shipFrom, OrillaCart\Extension\Tax\TaxAddress $shipTo, array $lines, array $taxes, ?int $customerId = optional, ?string $exemption = optional, ?string $reference = optional): mixed
+OrillaCart\Extension\TestsSettings is interface
+OrillaCart\Extension\TestsSettings::test(OrillaCart\Extension\Settings $settings): ?string
+OrillaCart\Extension\Version is final class
+OrillaCart\Extension\Version::CURRENT const

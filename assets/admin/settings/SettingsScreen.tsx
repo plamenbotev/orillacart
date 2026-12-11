@@ -616,7 +616,7 @@ export function SettingsScreen() {
 										onChange={ ( value ) =>
 											update(
 												'guests_at_unpaid_limit',
-												value as SettingsInput[ 'guests_at_unpaid_limit' ]
+												value
 											)
 										}
 									/>
@@ -718,10 +718,7 @@ export function SettingsScreen() {
 										},
 									] }
 									onChange={ ( value ) =>
-										update(
-											'free_items_on_return',
-											value as SettingsInput[ 'free_items_on_return' ]
-										)
+										update( 'free_items_on_return', value )
 									}
 								/>
 							</Field>

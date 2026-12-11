@@ -45,21 +45,6 @@ class IndexedValue
         return $this->id;
     }
 
-    public function productId(): int
-    {
-        return $this->productId;
-    }
-
-    public function variantId(): ?int
-    {
-        return $this->variantId;
-    }
-
-    public function facet(): string
-    {
-        return $this->facet;
-    }
-
     public function value(): string
     {
         return $this->value;

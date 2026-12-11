@@ -234,7 +234,7 @@ export function CouponForm( {
 					id={ formId }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						save( () =>
+						void save( () =>
 							saveCoupon( coupon?.id ?? null, fields )
 						).then( ( saved ) => saved && onSaved( saved ) );
 					} }
@@ -302,7 +302,7 @@ export function CouponForm( {
 									label: KIND_LABELS[ kind ],
 								} ) ) }
 								onChange={ ( value ) => {
-									const kind = value as Kind;
+									const kind = value;
 									setFields( {
 										...fields,
 										kind,

@@ -59,11 +59,6 @@ final readonly class JobWorkers
         return $this->registry->workers($this->clock->now()->modify(\sprintf('-%d seconds', self::ALIVE_SECONDS)));
     }
 
-    public function running(): int
-    {
-        return \count($this->workers());
-    }
-
     /** How many running workers serve the lane. */
     public function serving(string $queue): int
     {

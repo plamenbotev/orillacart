@@ -36,33 +36,8 @@ class JobStat
         private string $type,
     ) {}
 
-    public function hour(): \DateTimeImmutable
-    {
-        return $this->hour;
-    }
-
     public function type(): string
     {
         return $this->type;
-    }
-
-    public function done(): int
-    {
-        return $this->done;
-    }
-
-    public function retried(): int
-    {
-        return $this->retried;
-    }
-
-    public function failed(): int
-    {
-        return $this->failed;
-    }
-
-    public function runtimeMs(): int
-    {
-        return $this->runtimeMs;
     }
 }

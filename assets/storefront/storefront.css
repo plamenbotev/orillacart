@@ -2,11 +2,30 @@
  * Storefront styles: layout only. Fonts, colours and buttons come from the theme (buttons use the theme's
  * .wp-element-button style). Themes adjust the shop through these custom properties.
  */
-:where(.orillacart-products, .orillacart-product, .orillacart-product-gallery, .orillacart-product-price, .orillacart-product-rating, .orillacart-product-image, .orillacart-breadcrumbs, .orillacart-product-row, .orillacart-wishlist-list, .orillacart-reviews, .orillacart-cart, .orillacart-checkout, .orillacart-receipt, .orillacart-account, .orillacart-mini-cart, .orillacart-product-filters, .orillacart-product-search, .orillacart-category-tiles) {
+:where(
+.orillacart-products,
+.orillacart-product,
+.orillacart-product-gallery,
+.orillacart-product-price,
+.orillacart-product-rating,
+.orillacart-product-image,
+.orillacart-breadcrumbs,
+.orillacart-product-row,
+.orillacart-wishlist-list,
+.orillacart-reviews,
+.orillacart-cart,
+.orillacart-checkout,
+.orillacart-receipt,
+.orillacart-account,
+.orillacart-mini-cart,
+.orillacart-product-filters,
+.orillacart-product-search,
+.orillacart-category-tiles
+) {
 	--orillacart-gap: 1.5rem;
 	--orillacart-star: #d99a00;
-	--orillacart-border: color-mix(in srgb, currentColor 18%, transparent);
-	--orillacart-muted: color-mix(in srgb, currentColor 65%, transparent);
+	--orillacart-border: color-mix(in srgb, currentcolor 18%, transparent);
+	--orillacart-muted: color-mix(in srgb, currentcolor 65%, transparent);
 	--orillacart-error: #b32d2e;
 	--orillacart-success: #1e7e34;
 	--orillacart-radius: 4px;
@@ -135,7 +154,7 @@ fieldset[aria-invalid="true"] {
 .orillacart-notice {
 	padding: 0.75rem 1rem;
 	border-left: 4px solid var(--orillacart-border);
-	background: color-mix(in srgb, currentColor 4%, transparent);
+	background: color-mix(in srgb, currentcolor 4%, transparent);
 }
 
 .orillacart-notice--error {
@@ -192,7 +211,7 @@ fieldset[aria-invalid="true"] {
 .orillacart-categories .orillacart-categories__below {
 	margin-top: 0.5rem;
 	padding-top: 0.5rem;
-	border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	border-top: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
 	font-size: 0.9375em;
 }
 
@@ -285,12 +304,14 @@ fieldset[aria-invalid="true"] {
 }
 
 @media (max-width: 781px) {
+
 	.orillacart-products__grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
 @media (max-width: 480px) {
+
 	.orillacart-products__grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -310,6 +331,7 @@ fieldset[aria-invalid="true"] {
 }
 
 @media (max-width: 781px) {
+
 	.orillacart-category-tiles__grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -331,7 +353,7 @@ fieldset[aria-invalid="true"] {
 	aspect-ratio: 4 / 3;
 	object-fit: cover;
 	border-radius: var(--orillacart-radius);
-	background: color-mix(in srgb, currentColor 6%, transparent);
+	background: color-mix(in srgb, currentcolor 6%, transparent);
 }
 
 .orillacart-category-tile__name {
@@ -341,7 +363,7 @@ fieldset[aria-invalid="true"] {
 /* Without pictures: each name in a frame of its own. */
 .orillacart-category-tile__link:not(:has(.orillacart-category-tile__image, .orillacart-category-tile__no-image)) {
 	padding: 1rem;
-	border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	border: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
 	border-radius: var(--orillacart-radius);
 }
 
@@ -383,7 +405,7 @@ fieldset[aria-invalid="true"] {
 	gap: var(--orillacart-gap);
 	align-items: start;
 	padding-block: 1rem;
-	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	border-top: 1px solid color-mix(in srgb, currentcolor 12%, transparent);
 }
 
 .orillacart-product-row-item:first-child {
@@ -425,6 +447,7 @@ fieldset[aria-invalid="true"] {
 }
 
 @media (max-width: 600px) {
+
 	.orillacart-product-row-item {
 		grid-template-columns: 5rem minmax(0, 1fr);
 	}
@@ -455,7 +478,7 @@ fieldset[aria-invalid="true"] {
 	aspect-ratio: 1;
 	object-fit: cover;
 	border-radius: var(--orillacart-radius);
-	background: color-mix(in srgb, currentColor 6%, transparent);
+	background: color-mix(in srgb, currentcolor 6%, transparent);
 }
 
 .orillacart-product-card__name {
@@ -515,6 +538,7 @@ fieldset[aria-invalid="true"] {
 }
 
 @media (max-width: 600px) {
+
 	.orillacart-cart__table thead {
 		display: none;
 	}
@@ -561,6 +585,7 @@ fieldset[aria-invalid="true"] {
 }
 
 @media (max-width: 781px) {
+
 	.orillacart-checkout__form {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -657,7 +682,7 @@ fieldset[aria-invalid="true"] {
 .orillacart-mini-cart__count {
 	min-width: 1.5em;
 	padding: 0 0.375em;
-	border: 1px solid currentColor;
+	border: 1px solid currentcolor;
 	border-radius: 1em;
 	text-align: center;
 	font-size: 0.8em;
@@ -691,7 +716,7 @@ fieldset[aria-invalid="true"] {
 .orillacart-button--secondary {
 	background: transparent;
 	color: inherit;
-	border: 1px solid currentColor;
+	border: 1px solid currentcolor;
 }
 
 /* Product gallery: thumbnails that show their picture in the page's main image */
@@ -712,7 +737,7 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-gallery__thumb[aria-pressed="true"] {
-	border-color: currentColor;
+	border-color: currentcolor;
 }
 
 .orillacart-gallery__thumb img {
@@ -856,7 +881,9 @@ fieldset[aria-invalid="true"] {
 
 .orillacart-stars::before {
 	content: "★★★★★";
-	background: linear-gradient(90deg, var(--orillacart-star, #d99a00) calc(var(--orillacart-rating, 0) / 5 * 100%), var(--orillacart-border, #ccc) 0);
+	--orillacart-filled: calc(var(--orillacart-rating, 0) / 5 * 100%);
+	--orillacart-stops: var(--orillacart-star, #d99a00) var(--orillacart-filled), var(--orillacart-border, #ccc) 0;
+	background: linear-gradient(90deg, var(--orillacart-stops));
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
@@ -976,7 +1003,7 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-stars-input__choices input:focus-visible + label {
-	outline: 2px solid currentColor;
+	outline: 2px solid currentcolor;
 	outline-offset: 2px;
 }
 
@@ -992,7 +1019,7 @@ fieldset[aria-invalid="true"] {
 .orillacart-withdrawal-link a {
 	display: inline-block;
 	padding: 0.375rem 0.875rem;
-	border: 1px solid currentColor;
+	border: 1px solid currentcolor;
 	border-radius: 4px;
 	text-decoration: none;
 }

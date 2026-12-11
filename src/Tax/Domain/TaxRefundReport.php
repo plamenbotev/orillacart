@@ -37,14 +37,4 @@ class TaxRefundReport
     {
         return $this->reference;
     }
-
-    public function orderId(): int
-    {
-        return $this->orderId;
-    }
-
-    public function reportedAt(): \DateTimeImmutable
-    {
-        return $this->reportedAt;
-    }
 }

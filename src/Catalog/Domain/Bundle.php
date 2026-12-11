@@ -53,12 +53,6 @@ final readonly class Bundle
         }
     }
 
-    /** Whether the customer has choices to make or optional items to add. */
-    public function asksTheCustomer(): bool
-    {
-        return array_filter($this->items, static fn(BundleItem $item): bool => $item->asksTheCustomer()) !== [];
-    }
-
     /**
      * The items one bundle holds with the customer's picks, each with its variation; without picks, the first
      * variation of each choice and no optional items.

@@ -97,11 +97,6 @@ class DownloadGrant
         return $this->linePosition;
     }
 
-    public function fileId(): int
-    {
-        return $this->fileId;
-    }
-
     public function name(): string
     {
         return $this->name;
@@ -155,11 +150,6 @@ class DownloadGrant
             $this->remaining !== null && $this->remaining < 1 => 'There are no downloads left for this file.',
             default => null,
         };
-    }
-
-    public function lastDownloadedAt(): ?\DateTimeImmutable
-    {
-        return $this->lastDownloadedAt;
     }
 
     public function lastDownloadedBy(): ?string

@@ -67,11 +67,6 @@ class EmailTemplate
         return $this->updatedAt;
     }
 
-    public function updatedBy(): ?int
-    {
-        return $this->updatedBy;
-    }
-
     public function change(string $source, \DateTimeImmutable $at, ?int $by): void
     {
         if (trim($source) === '' || \strlen($source) > self::MAX_LENGTH) {

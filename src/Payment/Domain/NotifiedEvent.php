@@ -25,11 +25,6 @@ class NotifiedEvent
         private \DateTimeImmutable $receivedAt,
     ) {}
 
-    public function eventId(): string
-    {
-        return $this->eventId;
-    }
-
     public function receivedAt(): \DateTimeImmutable
     {
         return $this->receivedAt;

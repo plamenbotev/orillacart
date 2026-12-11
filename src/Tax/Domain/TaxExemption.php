@@ -218,13 +218,6 @@ class TaxExemption
         $this->remindedAt = $now;
     }
 
-    /** It runs out within the days given from today, and the customer was not told yet. */
-    public function expiresSoon(\DateTimeImmutable $today, int $days): bool
-    {
-        return $this->status === ExemptionStatus::Approved && $this->remindedAt === null && $this->expiresOn !== null
-            && $this->expiresOn->format('Y-m-d') >= $today->format('Y-m-d') && $this->expiresOn->format('Y-m-d') <= $today->modify("+{$days} days")->format('Y-m-d');
-    }
-
     private function review(\DateTimeImmutable $now): void
     {
         if ($this->status !== ExemptionStatus::Pending) {

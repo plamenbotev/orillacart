@@ -6,9 +6,6 @@ namespace OrillaCart\Platform\Twig;
 
 use OrillaCart\Platform\CacheFolders;
 use OrillaCart\Platform\PluginContext;
-use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
-use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Twig\Environment;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
@@ -37,7 +34,6 @@ final readonly class EmailTwig
         private PluginContext $context,
         private TwigFactory $files,
         private EditedTemplateLoader $edited,
-        private Strictness $strictness,
         private ?ShopExtension $extension = null,
     ) {}
 
@@ -59,10 +55,5 @@ final readonly class EmailTwig
         new Sandbox($twig, $policy);
 
         return $twig;
-    }
-
-    public function renderer(?NormalizerInterface $normalizer = null, LoggerInterface $logger = new NullLogger()): TwigRenderer
-    {
-        return new TwigRenderer($this->create(), $normalizer, $logger, $this->strictness);
     }
 }

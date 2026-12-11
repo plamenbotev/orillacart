@@ -1143,6 +1143,24 @@ the latest, and one with advisories published since the last green run.
 | ✅ | 788 | P2 | WordPress 7.2 drops a script's text with its tag where older ones left the text: two integration tests expected the text. They hold on both | 9855db7f |
 | ✅ | 789 | P2 | WordPress 7.2's editor starts a block's inner blocks with an empty paragraph, not an "Add block" button: the e2e test of an extension's block finds either. Tested up to 7.2 | 9855db7f |
 
+## Checks that hold an agent's work (2026-12-12)
+
+What a session checks should not depend on the session: one command for every check, and the checks that were
+missing. Mutation testing (Infection) is left for later, by the user's word.
+
+| Status | # | Priority | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 790 | P1 | `bin/check`: every check that needs no WordPress, in CI's order, all run and the failed listed; groups `php`, `js`, `repo`, and `site` for the build, integration and browser tests. CI runs the same command, a group to a job | |
+| ✅ | 791 | P2 | `bin/check-on-stop`, a Stop hook for an assistant: runs the groups whose files changed since they last passed, blocks finishing while one fails | |
+| ✅ | 792 | P2 | ESLint with the rules that need types: `no-floating-promises`, `no-misused-promises`, `await-thenable`, `switch-exhaustiveness-check`, `no-unnecessary-type-assertion`. 10 promises nobody waited for marked, 42 casts that did nothing gone, a switch names every kind | |
+| ✅ | 793 | P2 | Knip: three request functions nothing called removed (`renameDownload`, `exportExtension`, `saveStock`), re-exports nothing used | |
+| ✅ | 794 | P2 | Dead PHP: `shipmonk/dead-code-detector` in PHPStan, with `tools/phpstan/CalledFromOutside.php` for what WordPress, add-ons, compiled scripts and templates call. 106 members nothing used removed from 57 files | |
+| ✅ | 795 | P2 | `composer-dependency-analyser`: seven libraries used but not named are named (psr/cache, psr/container, psr/http-factory, psr/http-message, doctrine/collections, doctrine/event-manager, symfony/filesystem), `nyholm/psr7-server` nothing used is gone | |
+| ✅ | 796 | P2 | The extension API held to adding only: `tests/Fixtures/Extension/api.txt` (975 lines), `ExtensionApiSurfaceTest`, `bin/extension-api` that refuses what breaks add-ons and asks for a higher `Version::CURRENT` for what is new. (roave/backward-compatibility-check would put symfony/console back to 7 and judges the whole plugin, not `src/Extension`) | |
+| ✅ | 797 | P3 | stylelint for the CSS, twig-cs-fixer for the templates, actionlint and zizmor for the workflow (checkouts keep no credentials), shellcheck for the shell scripts | |
+| ✅ | 798 | P2 | Found by the new checks: `InMemoryApiKeys` lived in another test's file, so `AssistantKeysTest` passed only after it (its own file now); two `grep -q` under `pipefail` in `bin/smoke-test-release` could fail on a match; a Deptrac violation from 6f2afc30 that CI never reached (`ExtensionFunctions` named a Symfony attribute in the Application layer: the closure comes from `config/services.php`) | |
+| ✅ | 799 | P2 | `AGENTS.md` for whoever changes the repository, person or agent: what to run before a change is done, where things are, the rules the checks hold, what goes with every change. `CLAUDE.md` imports it | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

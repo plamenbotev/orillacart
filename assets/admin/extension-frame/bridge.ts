@@ -53,7 +53,7 @@ function ask< T >( request: Request ): Promise< T > {
 			resolve: resolve as ( value: unknown ) => void,
 			reject,
 		} );
-		send( { ...request, source: FROM_FRAME, id } as FrameMessage );
+		send( { ...request, source: FROM_FRAME, id } );
 	} );
 }
 

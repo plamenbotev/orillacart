@@ -680,7 +680,7 @@ function ChangeStatus( {
 			className="oc-modal-form"
 			onSubmit={ ( event ) => {
 				event.preventDefault();
-				move();
+				void move();
 			} }
 		>
 			<p>
@@ -703,7 +703,7 @@ function ChangeStatus( {
 					value,
 					label: STATUS_LABELS[ value ],
 				} ) ) }
-				onChange={ ( value ) => setStatus( value as Status ) }
+				onChange={ ( value ) => setStatus( value ) }
 			/>
 			<TextControl
 				__next40pxDefaultSize

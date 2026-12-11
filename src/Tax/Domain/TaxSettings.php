@@ -134,14 +134,4 @@ final readonly class TaxSettings
     {
         return new self(TaxBasis::ShippingAddress, null);
     }
-
-    public function equals(self $other): bool
-    {
-        return $this->basis === $other->basis && $this->defaultGroupId === $other->defaultGroupId && $this->pricesIncludeTax === $other->pricesIncludeTax
-            && $this->reverseCharge === $other->reverseCharge && $this->roundsEachLine === $other->roundsEachLine && $this->originRegions === $other->originRegions
-            && $this->provider === $other->provider && $this->whenProviderFails === $other->whenProviderFails && $this->acceptsCertificates === $other->acceptsCertificates
-            && $this->shownInShop === $other->shownInShop && $this->shownInCart === $other->shownInCart && $this->priceSuffix === $other->priceSuffix
-            && $this->samePriceEverywhere === $other->samePriceEverywhere && $this->shippingTaxedAsItems === $other->shippingTaxedAsItems
-            && $this->euThreshold === $other->euThreshold;
-    }
 }

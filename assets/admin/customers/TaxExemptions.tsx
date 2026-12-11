@@ -167,7 +167,7 @@ export function TaxExemptions( {
 				onChange={ ( reason ) =>
 					setForm( {
 						...form,
-						reason: reason as TaxExemption[ 'reason' ],
+						reason,
 					} )
 				}
 			/>

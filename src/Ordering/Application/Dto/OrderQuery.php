@@ -79,34 +79,6 @@ final readonly class OrderQuery
         return clone($this, ['test' => $test]);
     }
 
-    public function withPage(int $page, int $perPage): self
-    {
-        return new self(
-            $this->status,
-            $this->search,
-            $this->customerId,
-            $page,
-            $perPage,
-            $this->attention,
-            $this->placedFrom,
-            $this->placedBefore,
-            $this->payment,
-            $this->minTotal,
-            $this->maxTotal,
-            $this->placedBy,
-            $this->orderBy,
-            $this->order,
-            $this->paid,
-            $this->shipped,
-            $this->shipping,
-            $this->country,
-            $this->deliveryFrom,
-            $this->deliveryUntil,
-            $this->has,
-            $this->currency,
-        );
-    }
-
     /** @return list<string> */
     public function statuses(): array
     {

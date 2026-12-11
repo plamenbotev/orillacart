@@ -177,7 +177,7 @@ class ClassicPost {
 	}
 
 	private submitted( form: HTMLFormElement, event: SubmitEvent ): void {
-		const submitter = event.submitter as HTMLElement | null;
+		const submitter = event.submitter;
 		// The preview shows the post as it stands; the shop's details go when it is saved.
 		if ( this.sending || submitter?.id === 'post-preview' ) {
 			return;

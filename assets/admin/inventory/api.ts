@@ -59,15 +59,3 @@ export function fetchStock(
 ): Promise< Stock > {
 	return apiFetch< Stock >( { path: `${ BASE }/stock/${ kind }/${ id }` } );
 }
-
-export function saveStock(
-	kind: StockItemKind,
-	id: number,
-	levels: Stock[ 'levels' ]
-): Promise< Stock > {
-	return apiFetch< Stock >( {
-		path: `${ BASE }/stock/${ kind }/${ id }`,
-		method: 'PUT',
-		data: { levels },
-	} );
-}

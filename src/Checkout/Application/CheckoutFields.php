@@ -25,9 +25,6 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class CheckoutFields
 {
-    /** What a ticked box is kept as. */
-    public const string YES = FieldAnswers::YES;
-
     public function __construct(
         private InstalledExtensions $extensions,
         private LoggerInterface $logger,

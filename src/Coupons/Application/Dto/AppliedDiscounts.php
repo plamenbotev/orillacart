@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Application\Dto;
 
-use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\Text;
 
 /**
@@ -24,17 +23,6 @@ final readonly class AppliedDiscounts
         public array $refused = [],
         public array $gifts = [],
     ) {}
-
-    /** What the coupons take off the item, by its index in the order. */
-    public function forLine(int $index): Money
-    {
-        $sum = Money::zero();
-        foreach ($this->coupons as $coupon) {
-            $sum = $sum->add(Money::of($coupon->lines[$index] ?? '0'));
-        }
-
-        return $sum;
-    }
 
     /** Whether the free shipping covers every way to ship, not only the cheapest. */
     public function freeShippingEveryRate(): bool
@@ -57,11 +45,5 @@ final readonly class AppliedDiscounts
         }
 
         return false;
-    }
-
-    /** @return list<string> */
-    public function codes(): array
-    {
-        return array_map(static fn(AppliedCoupon $coupon): string => $coupon->code, $this->coupons);
     }
 }

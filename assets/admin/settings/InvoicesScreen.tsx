@@ -328,10 +328,7 @@ export function InvoicesScreen() {
 									},
 								] }
 								onChange={ ( value ) =>
-									field(
-										'e_invoices',
-										value as InvoiceSettings[ 'e_invoices' ]
-									)
+									field( 'e_invoices', value )
 								}
 							/>
 						</Field>

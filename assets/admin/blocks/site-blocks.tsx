@@ -449,6 +449,11 @@ export function SettingControl( {
 					onChange={ onChange }
 				/>
 			);
+		case 'text':
+		case 'number':
+		case 'link':
+			// The text field below.
+			break;
 	}
 	return (
 		<TextControl

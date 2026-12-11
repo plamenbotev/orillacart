@@ -43,34 +43,4 @@ class JobWorker
     {
         return $this->name;
     }
-
-    public function queues(): string
-    {
-        return $this->queues;
-    }
-
-    public function startedAt(): \DateTimeImmutable
-    {
-        return $this->startedAt;
-    }
-
-    public function seenAt(): \DateTimeImmutable
-    {
-        return $this->seenAt;
-    }
-
-    public function working(): ?string
-    {
-        return $this->working;
-    }
-
-    public function jobsDone(): int
-    {
-        return $this->jobsDone;
-    }
-
-    public function memory(): int
-    {
-        return $this->memory;
-    }
 }

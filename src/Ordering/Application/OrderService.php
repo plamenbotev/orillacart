@@ -74,8 +74,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final readonly class OrderService
 {
-    /** How long a customer has to finish paying at a provider before the order is cancelled. */
-    public const string PAYMENT_WINDOW = Order::PAYMENT_WINDOW;
     /** How long an order is left as it is before a manager erases its customer by hand. */
     public const int QUIET_DAYS = 30;
 

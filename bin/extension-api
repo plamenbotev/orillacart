@@ -1,0 +1,29 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Writes tests/Fixtures/Extension/api.txt, the extension API as add-ons see it. Run after changing src/Extension.
+// The API changes only by adding (Extension\Version): a line that goes or changes is refused unless --breaking
+// says it is meant, and a new line needs a higher Version::CURRENT.
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use OrillaCart\Extension\Version;
+use OrillaCart\Tests\Fixtures\Extension\ApiSurface;
+
+$kept = is_file(ApiSurface::FILE) ? explode("\n", trim((string) file_get_contents(ApiSurface::FILE))) : [];
+$keptVersion = (int) substr((string) array_shift($kept), strlen('version '));
+$changes = ApiSurface::changes(array_values($kept), ApiSurface::lines());
+
+if ($changes['breaking'] !== [] && !in_array('--breaking', $argv, true)) {
+    fwrite(STDERR, "These would break add-ons written for API $keptVersion:\n  - " . implode("\n  - ", $changes['breaking'])
+        . "\nThe extension API changes only by adding. Keep the old member beside the new one, or run again with --breaking if add-ons are meant to change.\n");
+    exit(1);
+}
+if (($changes['added'] !== [] || $changes['breaking'] !== []) && $kept !== [] && Version::CURRENT <= $keptVersion) {
+    fwrite(STDERR, "The API changed but Version::CURRENT is still $keptVersion. Raise it in src/Extension/Version.php and say there what version " . ($keptVersion + 1) . " adds:\n  + "
+        . implode("\n  + ", $changes['added']) . "\n");
+    exit(1);
+}
+file_put_contents(ApiSurface::FILE, ApiSurface::text());
+echo 'Wrote tests/Fixtures/Extension/api.txt: API ', Version::CURRENT, ', ', count(ApiSurface::lines()), ' lines, ', count($changes['added']), " new.\n";

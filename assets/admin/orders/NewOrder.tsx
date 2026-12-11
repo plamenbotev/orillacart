@@ -90,7 +90,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 	useEffect( () => {
 		if ( items.length === 0 ) {
 			// Drops a quote still on its way for the items there were.
-			latestQuote( Promise.resolve( null ) ).then( setQuote );
+			void latestQuote( Promise.resolve( null ) ).then( setQuote );
 			return undefined;
 		}
 		const timer = window.setTimeout( () => {

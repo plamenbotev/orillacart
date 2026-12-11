@@ -23,11 +23,6 @@ final readonly class CatalogItemsRemoved implements PublicEvent
         public array $optionIds = [],
     ) {}
 
-    public function isEmpty(): bool
-    {
-        return $this->productIds === [] && $this->variationIds === [] && $this->optionIds === [];
-    }
-
     public function hookName(): string
     {
         return 'catalog_items_removed';

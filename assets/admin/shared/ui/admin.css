@@ -83,6 +83,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--oc-space-2);
+
 	/* Level with the title's first line, whichever wraps. */
 	min-height: 30px;
 }
@@ -190,6 +191,7 @@
 }
 
 /* Fields: a width that says what goes in, side by side in a row */
+
 /*
  * A field's size narrows the control, not its label or help: a 7rem input reads as a count, but its help is a
  * sentence and takes the row. Controls outside a Field are bounded too, at "l", so nothing spans the page unless it
@@ -228,19 +230,19 @@
 }
 
 :is(.oc-section, .oc-field)
-	:is(
-		.components-text-control__input,
-		.components-textarea-control__input,
-		.components-input-control__container,
-		.components-combobox-control__suggestions-container,
-		.components-form-token-field__input-container
-	) {
+:is(
+	.components-text-control__input,
+	.components-textarea-control__input,
+	.components-input-control__container,
+	.components-combobox-control__suggestions-container,
+	.components-form-token-field__input-container
+) {
 	max-width: var(--oc-field-width);
 }
 
 /* A table's inputs fill their cells */
 .oc-table
-	:is(.components-text-control__input, .components-input-control__container) {
+:is(.components-text-control__input, .components-input-control__container) {
 	max-width: none;
 }
 
@@ -380,6 +382,7 @@
 }
 
 @keyframes oc-shimmer {
+
 	from {
 		background-position: 200% 0;
 	}
@@ -390,6 +393,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
 	.oc-skeleton__line {
 		animation: none;
 	}
@@ -408,12 +412,14 @@ body.folded .oc-toasts {
 }
 
 @media (max-width: 960px) {
+
 	.oc-toasts {
 		left: calc(36px + var(--oc-space-5));
 	}
 }
 
 @media (max-width: 782px) {
+
 	.oc-toasts,
 	body.folded .oc-toasts {
 		right: var(--oc-space-4);
@@ -652,6 +658,7 @@ body.folded .oc-toasts {
 }
 
 @media (max-width: 782px) {
+
 	.oc-page__header--sticky {
 		top: 46px;
 		margin: 0 -10px var(--oc-space-4);
@@ -668,6 +675,7 @@ body.folded .oc-toasts {
 }
 
 @media (min-width: 1280px) {
+
 	.oc-columns {
 		grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
 	}

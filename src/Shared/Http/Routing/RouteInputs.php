@@ -78,7 +78,6 @@ final class RouteInputs
             $hasDefault = $parameter->isDefaultValueAvailable();
             $fields[] = new InputField(
                 strtolower((string) preg_replace(self::SNAKE, '_$0', $name)),
-                $name,
                 $documented[$name]['type'] ?? (string) $parameter->getType(),
                 !$hasDefault,
                 $hasDefault ? $parameter->getDefaultValue() : null,

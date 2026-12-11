@@ -11,7 +11,6 @@ final readonly class InputField
 {
     /**
      * @param string                             $name        as the client sends it, in snake_case
-     * @param string                             $property    the constructor parameter
      * @param string                             $type        the docblock's type when it has one ("list<int>"), else PHP's ("?string")
      * @param bool                               $required    the parameter has no default
      * @param mixed                              $default     the default, when it has one
@@ -20,7 +19,6 @@ final readonly class InputField
      */
     public function __construct(
         public string $name,
-        public string $property,
         public string $type,
         public bool $required,
         public mixed $default,

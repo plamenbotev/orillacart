@@ -24,6 +24,9 @@ parameters:
         - tools/phpstan/wp-cli.stub.php
     treatPhpDocTypesAsCertain: false
 
+    # Dead code (shipmonk/dead-code-detector): what nothing calls, reads or writes. What only something outside
+    # our PHP calls is named in tools/phpstan/CalledFromOutside.php.
+
     # Hooks are registered only by the WordPress registrars and the per-area escape hatch,
     # so integration code cannot spread into a catch-all again.
     disallowedFunctionCalls:
@@ -38,3 +41,9 @@ parameters:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
                 - tests/*
+
+services:
+    -
+        class: OrillaCart\Tools\PHPStan\CalledFromOutside
+        tags:
+            - shipmonk.deadCode.memberUsageProvider

@@ -293,9 +293,7 @@ export function ProductPanels() {
 								value: 'virtual',
 							},
 						] }
-						onChange={ ( type ) =>
-							change( { type: type as ProductInput[ 'type' ] } )
-						}
+						onChange={ ( type ) => change( { type } ) }
 					/>
 					<MoneyControl
 						label={ __( 'Price', 'orillacart' ) }
@@ -451,8 +449,7 @@ export function ProductPanels() {
 						] }
 						onChange={ ( value ) =>
 							change( {
-								price_visibility:
-									value as ProductInput[ 'price_visibility' ],
+								price_visibility: value,
 							} )
 						}
 					/>
@@ -530,8 +527,7 @@ export function ProductPanels() {
 						options={ STOCK_MODES }
 						onChange={ ( mode ) =>
 							change( {
-								stock_mode:
-									mode as ProductInput[ 'stock_mode' ],
+								stock_mode: mode,
 							} )
 						}
 					/>
@@ -551,8 +547,7 @@ export function ProductPanels() {
 							options={ BACKORDERS }
 							onChange={ ( value ) =>
 								change( {
-									backorders:
-										value as ProductInput[ 'backorders' ],
+									backorders: value,
 								} )
 							}
 						/>

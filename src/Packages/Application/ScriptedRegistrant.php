@@ -38,9 +38,6 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class ScriptedRegistrant implements Registrant
 {
-    /** The declaration kinds and what they are registered as. */
-    public const array KINDS = ['payment_gateway', 'shipping_method', 'cart_rule', 'order_fee', 'price_adjuster', 'order_adjuster', 'checkout_field', 'order_action', 'order_column', 'product_column', 'order_filter', 'product_filter', 'home', 'assistant_tool', 'product_block', 'site_block', 'mailing_list', 'pattern'];
-
     public function __construct(
         private PackageService $packages,
         private ScriptRunner $runner,

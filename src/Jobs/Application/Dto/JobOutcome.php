@@ -57,9 +57,4 @@ final readonly class JobOutcome
     {
         return $this->kind === self::RETRY;
     }
-
-    public function isFail(): bool
-    {
-        return $this->kind === self::FAIL;
-    }
 }

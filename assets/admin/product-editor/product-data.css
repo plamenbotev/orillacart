@@ -41,6 +41,7 @@
 }
 
 @media (max-width: 781px) {
+
 	.orillacart-product-data__body {
 		grid-template-columns: minmax(0, 1fr);
 	}

@@ -170,11 +170,6 @@ class Refund
         return $this->reason;
     }
 
-    public function userId(): ?int
-    {
-        return $this->userId;
-    }
-
     public function status(): RefundStatus
     {
         return $this->status;

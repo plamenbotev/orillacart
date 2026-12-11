@@ -36,14 +36,4 @@ class MarkedProduct
             throw new \InvalidArgumentException(\sprintf('"%s" is not a filter id: lowercase letters, digits and underscores, up to 40.', $mark));
         }
     }
-
-    public function productId(): int
-    {
-        return $this->productId;
-    }
-
-    public function mark(): string
-    {
-        return $this->mark;
-    }
 }

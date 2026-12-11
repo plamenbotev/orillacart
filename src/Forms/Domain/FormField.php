@@ -101,21 +101,6 @@ final readonly class FormField
         }
     }
 
-    /** What an item adds when the field has this answer: the choice's price, or the field's own. */
-    public function priceOf(string $answer): ?string
-    {
-        if ($this->kind !== FieldKind::Choice) {
-            return $this->price;
-        }
-        foreach ($this->choices as $choice) {
-            if ($choice->value === $answer) {
-                return $choice->price;
-            }
-        }
-
-        return null;
-    }
-
     public function hasPrice(): bool
     {
         return $this->price !== null || array_filter($this->choices, static fn(FieldChoice $choice): bool => $choice->price !== null) !== [];

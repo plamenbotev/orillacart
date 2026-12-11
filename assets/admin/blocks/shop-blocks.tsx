@@ -219,7 +219,7 @@ export function BrandsEdit( {
 						] }
 						onChange={ ( source ) =>
 							setAttributes( {
-								source: source as BrandsAttributes[ 'source' ],
+								source,
 							} )
 						}
 					/>
@@ -253,7 +253,7 @@ export function BrandsEdit( {
 						] }
 						onChange={ ( layout ) =>
 							setAttributes( {
-								layout: layout as BrandsAttributes[ 'layout' ],
+								layout,
 							} )
 						}
 					/>

@@ -19,7 +19,8 @@ export function useBusy(): [
 		}
 		running.current = true;
 		setBusy( true );
-		work().finally( () => {
+		// The work shows its own failure; here only the flag is cleared.
+		void work().finally( () => {
 			running.current = false;
 			setBusy( false );
 		} );

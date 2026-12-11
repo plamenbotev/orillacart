@@ -34,10 +34,4 @@ final readonly class Charge
     {
         return $of < 1 ? 0 : min($count, intdiv($back * $count, $of));
     }
-
-    /** The shop's own, which the shop may take off again. */
-    public function isShops(): bool
-    {
-        return $this->source === self::SHOP;
-    }
 }

@@ -641,7 +641,7 @@ function ChangeStatusModal( { order, onClose, onSaved, onError }: ModalProps ) {
 						value: next,
 						label: STATUS_LABELS[ next ],
 					} ) ) }
-					onChange={ ( value ) => setStatus( value as Status ) }
+					onChange={ ( value ) => setStatus( value ) }
 				/>
 				{ status === 'cancelled' && (
 					<p>

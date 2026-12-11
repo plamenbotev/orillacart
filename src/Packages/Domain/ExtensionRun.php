@@ -48,11 +48,6 @@ class ExtensionRun
         return $this->id ?? 0;
     }
 
-    public function extension(): string
-    {
-        return $this->extension;
-    }
-
     public function what(): string
     {
         return $this->what;

@@ -100,17 +100,6 @@ final readonly class DeliverySchedule
         return new DeliveryEstimate($first, $first, $now->setTime(0, 0)->modify('+1 day'));
     }
 
-    public function slot(string $id): ?DeliverySlot
-    {
-        foreach ($this->slots as $slot) {
-            if ($slot->id === $id) {
-                return $slot;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @return array{weekdays: list<int>, lead_days: int, cutoff: ?string, days_ahead: int, closed: list<string>, slots: list<array{id: string, from: string, to: string, limit: ?int}>, required: bool}
      */

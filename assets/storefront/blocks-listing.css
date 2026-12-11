@@ -58,7 +58,7 @@
 
 .orillacart-active-filters__chip:hover,
 .orillacart-active-filters__chip:focus-visible {
-	border-color: currentColor;
+	border-color: currentcolor;
 }
 
 .orillacart-active-filters__remove {

@@ -11,9 +11,6 @@ namespace OrillaCart\Tax\Domain;
  */
 final class TaxNumber
 {
-    /** The countries whose numbers are checked here. */
-    public const array COUNTRIES = ['GB', 'CH', 'NO', 'AU', 'NZ', 'CA'];
-
     /**
      * The number written the usual way ("GB980780684", "CHE116281710", "NO974760673MVA", "51824753556", "49091850",
      * "123456782RT0001"), or null when it is not one of the country's; a country without a check here keeps what

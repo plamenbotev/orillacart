@@ -73,12 +73,6 @@ final readonly class ListingScope
         );
     }
 
-    /** The category, tag or brand is the block's or the page's, not the shopper's to change. */
-    public function fixed(): bool
-    {
-        return $this->category !== '' || $this->tag !== '' || $this->brand !== null;
-    }
-
     /**
      * The shopper's choices within it, from the address.
      *

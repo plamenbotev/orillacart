@@ -26,10 +26,4 @@ final readonly class SetupAnswers
 
         return $section instanceof $class ? $section : null;
     }
-
-    /** @return array<string, object> */
-    public function all(): array
-    {
-        return $this->sections;
-    }
 }

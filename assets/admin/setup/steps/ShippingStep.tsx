@@ -181,7 +181,7 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 						] }
 						onChange={ ( value ) =>
 							change( row.zone, {
-								prices: value as ZonePrices[ 'prices' ],
+								prices: value,
 							} )
 						}
 					/>

@@ -37,9 +37,4 @@ final readonly class NexusThresholds
     {
         return new self(new NexusThreshold(self::USUAL_SALES, null));
     }
-
-    public function of(string $state): NexusThreshold
-    {
-        return $this->states[$state] ?? $this->everywhere;
-    }
 }

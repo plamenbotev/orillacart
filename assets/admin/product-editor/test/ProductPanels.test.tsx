@@ -68,7 +68,7 @@ function editorState( state: { saving: boolean } ) {
 function notices(): string[] {
 	return select( noticesStore )
 		.getNotices()
-		.map( ( notice ) => notice.content as string );
+		.map( ( notice ) => notice.content );
 }
 
 const product = {

@@ -20,7 +20,4 @@ interface AgentEndpoints
 
     /** The link that hands the session's cart to the buyer's browser at the shop's checkout, signed for it alone. */
     public function continueUrl(string $checkoutId): string;
-
-    /** Whether a link's signature is the session's. */
-    public function verify(string $checkoutId, string $signature): bool;
 }

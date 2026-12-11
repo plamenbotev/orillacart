@@ -266,7 +266,7 @@ export function StockScreen() {
 						] }
 						onChange={ ( kind ) =>
 							filter( {
-								kind: kind as StockSheetQuery[ 'kind' ],
+								kind,
 							} )
 						}
 					/>

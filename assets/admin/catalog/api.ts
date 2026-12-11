@@ -395,18 +395,6 @@ export function uploadDownload(
 	} );
 }
 
-export function renameDownload(
-	productId: number,
-	fileId: number,
-	name: string
-): Promise< Download > {
-	return apiFetch< Download >( {
-		path: `${ BASE }/products/${ productId }/downloads/${ fileId }`,
-		method: 'PUT',
-		data: { name },
-	} );
-}
-
 export function removeDownload(
 	productId: number,
 	fileId: number

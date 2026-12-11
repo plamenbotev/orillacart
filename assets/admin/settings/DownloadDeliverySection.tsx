@@ -116,9 +116,7 @@ export function DownloadDeliverySection() {
 							label={ __( 'Who sends the files', 'orillacart' ) }
 							value={ method }
 							options={ METHODS }
-							onChange={ ( value ) =>
-								setMethod( value as DeliveryMethod )
-							}
+							onChange={ ( value ) => setMethod( value ) }
 						/>
 					</Field>
 					{ method === 'x_accel_redirect' && (

@@ -437,17 +437,6 @@ export const fetchOriginal = ( id: string, path: string ) =>
 		path: `${ BASE }/extensions/${ id }/files/${ encodeURIComponent( path ) }/original`,
 	} );
 
-export const exportExtension = ( id: string ) =>
-	apiFetch< {
-		id: string;
-		name: string;
-		version: string;
-		files: Record< string, string >;
-		format: string;
-	} >( {
-		path: `${ BASE }/extensions/${ id }/export`,
-	} );
-
 export const importExtension = ( payload: unknown ) =>
 	apiFetch< Extension >( {
 		path: `${ BASE }/extensions/import`,

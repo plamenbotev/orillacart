@@ -55,21 +55,6 @@ class IndexedProduct
         private \DateTimeImmutable $publishedAt,
     ) {}
 
-    public function productId(): int
-    {
-        return $this->productId;
-    }
-
-    public function locale(): string
-    {
-        return $this->locale;
-    }
-
-    public function isOriginal(): bool
-    {
-        return $this->original;
-    }
-
     public function title(): string
     {
         return $this->title;
@@ -78,36 +63,5 @@ class IndexedProduct
     public function text(): string
     {
         return $this->text;
-    }
-
-    /** @return array{?string, ?string} */
-    public function prices(): array
-    {
-        return [$this->priceMin, $this->priceMax];
-    }
-
-    public function isInStock(): bool
-    {
-        return $this->inStock;
-    }
-
-    public function isFeatured(): bool
-    {
-        return $this->featured;
-    }
-
-    public function isOnSale(): bool
-    {
-        return $this->onSale;
-    }
-
-    public function menuOrder(): int
-    {
-        return $this->menuOrder;
-    }
-
-    public function publishedAt(): \DateTimeImmutable
-    {
-        return $this->publishedAt;
     }
 }

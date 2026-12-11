@@ -115,11 +115,6 @@ final readonly class Webhooks
         }
     }
 
-    public function webhook(int $id): ?Webhook
-    {
-        return $this->webhooks->find($id);
-    }
-
     /**
      * The user's account was deleted, their role changed, or they were taken off the site: the webhooks in their
      * name are switched off while they no longer manage the shop, and the shop is told.

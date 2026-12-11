@@ -10,7 +10,7 @@ import { useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
-import type { AdjustmentKind, AttributeInput } from './api';
+import type { AttributeInput } from './api';
 import { SortableItem, move } from './SortableItem';
 
 interface Props {
@@ -280,8 +280,7 @@ export function AttributesEditor( { attributes, onChange }: Props ) {
 										onChange={ ( kind ) =>
 											updateOption( index, optionIndex, {
 												...option,
-												adjustment_kind:
-													kind as AdjustmentKind,
+												adjustment_kind: kind,
 											} )
 										}
 									/>

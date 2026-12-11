@@ -73,8 +73,9 @@ function openBoxesPanel() {
 	if (
 		preferences.get( 'core/edit-post', 'metaBoxesMainIsOpen' ) === undefined
 	) {
+		const store: unknown = dispatch( 'core/preferences' );
 		(
-			dispatch( 'core/preferences' ) as unknown as {
+			store as {
 				set: ( scope: string, name: string, value: unknown ) => void;
 			}
 		 ).set( 'core/edit-post', 'metaBoxesMainIsOpen', true );

@@ -163,4 +163,4 @@ export function deleteCoupon( id: number ): Promise< unknown > {
 	return apiFetch( { path: `${ BASE }/coupons/${ id }`, method: 'DELETE' } );
 }
 
-export { type Named, fetchProducts, fetchTerms } from '../shared/CatalogTokens';
+export { fetchTerms } from '../shared/CatalogTokens';

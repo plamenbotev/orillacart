@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+#
+# Every check that needs no WordPress, in one command and in one order: what CI runs, so that what passes here
+# passes there. Run it before calling a change done.
+#
+#   bin/check            the PHP, the scripts and the repository's own files
+#   bin/check php        one group: php, js or repo (several may be named)
+#   bin/check site       what needs the test site up (npx wp-env start): the build, integration and browser tests
+#
+# Every step runs even after one fails; the failed ones are listed at the end, and the exit code is theirs.
+# A tool that is not installed here runs from its container image or fails its step: no step is skipped quietly.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 2
+
+# Pinned, so the same linter judges here and in CI.
+ACTIONLINT_IMAGE='rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667' # 1.7.12
+SHELLCHECK_IMAGE='koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f' # 0.12.0
+COMPOSER_IMAGE='composer@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50' # 2
+ZIZMOR_VERSION='1.33.1'
+SHELL_SCRIPTS=(bin/build bin/check bin/check-on-stop bin/einvoice-validators bin/make-pot bin/smoke-test-release bin/test-clean-site)
+
+failed=()
+
+step() {
+    local name="$1"
+    shift
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::$name"; else printf '\n==> %s\n' "$name"; fi
+    if "$@"; then
+        [ -n "${GITHUB_ACTIONS:-}" ] && echo "::endgroup::"
+        return 0
+    fi
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::endgroup::" && echo "::error title=bin/check::$name failed"
+    failed+=("$name")
+    return 0
+}
+
+in_docker() {
+    local image="$1"
+    shift
+    command -v docker > /dev/null || { echo "docker is not here to run $image" >&2; return 127; }
+    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT":/repo -w /repo "$image" "$@"
+}
+
+# Composer as installed, or from its image where the machine's own does not start (a PHP without intl).
+composer_() {
+    if composer --version > /dev/null 2>&1; then composer "$@"; else in_docker "$COMPOSER_IMAGE" composer "$@"; fi
+}
+
+# The pinned image where there is Docker, so the version is the same everywhere; else the one installed.
+actionlint_() {
+    if command -v docker > /dev/null; then in_docker "$ACTIONLINT_IMAGE"; else actionlint; fi
+}
+
+shellcheck_() {
+    if command -v docker > /dev/null; then
+        in_docker "$SHELLCHECK_IMAGE" --severity=warning "${SHELL_SCRIPTS[@]}"
+    else
+        shellcheck --severity=warning "${SHELL_SCRIPTS[@]}"
+    fi
+}
+
+zizmor_() {
+    if command -v zizmor > /dev/null; then
+        zizmor .github/workflows
+    elif command -v uvx > /dev/null; then
+        uvx "zizmor@$ZIZMOR_VERSION" .github/workflows
+    elif command -v pipx > /dev/null; then
+        pipx run "zizmor==$ZIZMOR_VERSION" .github/workflows
+    else
+        echo "zizmor needs uvx or pipx" >&2
+        return 127
+    fi
+}
+
+# The scripts need the Node of .nvmrc; nvm brings it where the shell's own is older.
+node_() {
+    local wanted
+    wanted="$(cat .nvmrc)"
+    if [ "$(node -v 2> /dev/null | sed 's/^v\([0-9]*\).*/\1/')" != "$wanted" ] && [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+        # shellcheck source=/dev/null
+        . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use "$wanted" > /dev/null
+    fi
+    [ "$(node -v 2> /dev/null | sed 's/^v\([0-9]*\).*/\1/')" = "$wanted" ] || { echo "Node $wanted is needed (.nvmrc), this is $(node -v 2> /dev/null || echo none)" >&2; return 1; }
+}
+
+php_group() {
+    step 'composer.json is valid' composer_ validate --strict
+    step 'Known vulnerabilities in the libraries the plugin ships' composer_ audit --locked --no-dev
+    step 'Libraries used against libraries named (composer-dependency-analyser)' vendor/bin/composer-dependency-analyser
+    step 'Code style (php-cs-fixer)' vendor/bin/php-cs-fixer fix --dry-run --diff
+    step 'Templates (twig-cs-fixer)' vendor/bin/twig-cs-fixer lint
+    step 'Static analysis and dead code (PHPStan)' vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+    step 'Architecture rules (Deptrac)' vendor/bin/deptrac analyse --no-progress --no-cache --fail-on-uncovered
+    step 'Module rules (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress --no-cache
+    step 'Unit tests (PHPUnit)' vendor/bin/phpunit --testsuite unit
+}
+
+js_group() {
+    if ! node_; then
+        failed+=('Node of .nvmrc')
+        return
+    fi
+    step 'Known vulnerabilities in the packages the scripts ship' npm audit --omit=dev
+    step 'Types (tsc)' npm run --silent typecheck
+    step 'Scripts (ESLint, with the rules that need types)' npm run --silent lint:js
+    step 'Styles (stylelint)' npm run --silent lint:css
+    step 'Which script may import which (dependency-cruiser)' npm run --silent lint:deps
+    step 'Unused files, exports and packages (Knip)' npm run --silent lint:unused
+    step 'Unit tests (Jest)' npm run --silent test:js
+}
+
+repo_group() {
+    step 'Workflows (actionlint)' actionlint_
+    step 'Workflows, for what an attacker could use (zizmor)' zizmor_
+    step 'Shell scripts (shellcheck)' shellcheck_
+}
+
+site_group() {
+    if ! node_; then
+        failed+=('Node of .nvmrc')
+        return
+    fi
+    step 'Build of the scripts' npm run --silent build
+    step 'Integration tests (the test site must be up)' npm run --silent test:integration
+    step 'Browser tests' npm run --silent test:e2e
+}
+
+groups=("$@")
+[ ${#groups[@]} -eq 0 ] && groups=(php js repo)
+for group in "${groups[@]}"; do
+    case "$group" in
+        php | js | repo | site) "${group}_group" ;;
+        *)
+            echo "bin/check: no group '$group' (php, js, repo, site)" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ ${#failed[@]} -gt 0 ]; then
+    printf '\nFAILED (%d):\n' "${#failed[@]}"
+    printf '  - %s\n' "${failed[@]}"
+    exit 1
+fi
+printf '\nAll checks passed (%s).\n' "${groups[*]}"

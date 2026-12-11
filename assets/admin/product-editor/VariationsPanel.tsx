@@ -245,7 +245,7 @@ function VariationRow( {
 				onChange={ ( mode ) =>
 					setDraft( {
 						...draft,
-						stock_mode: mode as VariationInput[ 'stock_mode' ],
+						stock_mode: mode,
 					} )
 				}
 			/>
@@ -264,10 +264,7 @@ function VariationRow( {
 					onChange={ ( value ) =>
 						setDraft( {
 							...draft,
-							backorders:
-								value === ''
-									? null
-									: ( value as VariationInput[ 'backorders' ] ),
+							backorders: value === '' ? null : value,
 						} )
 					}
 				/>

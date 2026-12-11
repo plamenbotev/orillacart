@@ -31,8 +31,6 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
  */
 final readonly class ProductsBlock implements BlockDefinition
 {
-    public const array SORTS = ShopListing::SORTS;
-
     public function __construct(
         private ShopListing $listing,
         private ProductCategories $categories,

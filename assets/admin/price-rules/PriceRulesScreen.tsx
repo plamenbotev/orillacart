@@ -141,7 +141,7 @@ export function PriceRulesScreen() {
 		fetchRules().then( setRules ).catch( fail );
 	};
 	useEffect( () => {
-		load();
+		void load();
 		fetchGroups().then( setGroups ).catch( fail );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
@@ -367,7 +367,7 @@ function AutomaticDiscounts( {
 			.then( setDiscounts )
 			.catch( onError );
 	useEffect( () => {
-		load();
+		void load();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
 
@@ -584,7 +584,7 @@ function RuleForm( {
 									} ) ) }
 									onChange={ ( value ) =>
 										setTier( index, {
-											kind: value as TierKind,
+											kind: value,
 										} )
 									}
 								/>

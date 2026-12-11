@@ -628,13 +628,17 @@ function FailedCard( { overview, changed, onDone, onError }: FailedCardProps ) {
 						label: __( 'Retry', 'orillacart' ),
 						isPrimary: true,
 						supportsBulk: true,
-						callback: ( items ) => retry( ids( items ) ),
+						callback: ( items ) => {
+							void retry( ids( items ) );
+						},
 					},
 					{
 						id: 'delete',
 						label: __( 'Delete', 'orillacart' ),
 						supportsBulk: true,
-						callback: ( items ) => remove( ids( items ) ),
+						callback: ( items ) => {
+							void remove( ids( items ) );
+						},
 					},
 				] }
 				empty={

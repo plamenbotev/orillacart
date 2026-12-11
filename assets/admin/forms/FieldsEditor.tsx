@@ -18,7 +18,6 @@ import {
 	type FieldKind,
 	type FormField,
 	type Placement,
-	type Section,
 } from './api';
 
 /**
@@ -325,7 +324,7 @@ function FieldForm( {
 				options={ kinds }
 				onChange={ ( kind ) =>
 					set( {
-						kind: kind as FieldKind,
+						kind,
 						longest: kind === 'textarea' ? 1000 : 200,
 					} )
 				}
@@ -513,9 +512,7 @@ function FieldForm( {
 							label: __( 'With the order note', 'orillacart' ),
 						},
 					] }
-					onChange={ ( section ) =>
-						set( { section: section as Section } )
-					}
+					onChange={ ( section ) => set( { section } ) }
 				/>
 			) }
 			<SelectControl
@@ -621,7 +618,7 @@ function ChoicesEditor( {
 						...draft,
 						field: {
 							...field,
-							display: display as 'list' | 'buttons',
+							display,
 						},
 					} )
 				}

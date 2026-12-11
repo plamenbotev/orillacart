@@ -283,7 +283,7 @@ export function BundlePanel( {
 				onChange={ ( value ) =>
 					onChange( {
 						...bundle,
-						pricing: value as Bundle[ 'pricing' ],
+						pricing: value,
 					} )
 				}
 			/>

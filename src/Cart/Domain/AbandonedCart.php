@@ -109,11 +109,6 @@ class AbandonedCart
         return $this->orderTotal;
     }
 
-    public function recoveredAt(): ?\DateTimeImmutable
-    {
-        return $this->recoveredAt;
-    }
-
     /** An order was placed from it: no reminder goes any more. */
     public function isOrdered(): bool
     {

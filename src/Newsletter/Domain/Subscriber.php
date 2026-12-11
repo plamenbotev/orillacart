@@ -205,9 +205,4 @@ class Subscriber
     {
         return $this->unsubscribedAt;
     }
-
-    public function customerId(): ?int
-    {
-        return $this->customerId;
-    }
 }

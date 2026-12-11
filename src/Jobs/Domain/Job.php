@@ -63,58 +63,8 @@ class Job
         return $this->id;
     }
 
-    public function queue(): string
-    {
-        return $this->queue;
-    }
-
     public function type(): string
     {
         return $this->type;
-    }
-
-    public function uniqueKey(): ?string
-    {
-        return $this->uniqueKey;
-    }
-
-    public function payload(): string
-    {
-        return $this->payload;
-    }
-
-    public function version(): int
-    {
-        return $this->version;
-    }
-
-    public function availableAt(): \DateTimeImmutable
-    {
-        return $this->availableAt;
-    }
-
-    public function attempts(): int
-    {
-        return $this->attempts;
-    }
-
-    public function lockedUntil(): ?\DateTimeImmutable
-    {
-        return $this->lockedUntil;
-    }
-
-    public function lockedBy(): ?string
-    {
-        return $this->lockedBy;
-    }
-
-    public function lastError(): ?string
-    {
-        return $this->lastError;
-    }
-
-    public function createdAt(): \DateTimeImmutable
-    {
-        return $this->createdAt;
     }
 }

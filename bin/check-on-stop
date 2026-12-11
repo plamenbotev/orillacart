@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+#
+# For an assistant's Stop hook (.claude/settings.local.json): runs the groups of bin/check whose files changed
+# since they last passed, and says no to stopping while one fails. A group whose files are as they were when it
+# passed costs nothing. When the files are as they were at the last failure, the assistant has seen it and
+# chose to stop (it may need its user): it may, and the user is told.
+#
+# Reads the hook's JSON on stdin, answers with the hook's JSON on stdout.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 0
+STATE="$ROOT/var/check"
+mkdir -p "$STATE"
+cat > /dev/null
+
+# The files a group judges: when none of them changed, its verdict stands.
+files_of() {
+    case "$1" in
+        php) echo 'src tests config migrations templates tools/phpstan bin/*.php orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
+        js) echo 'assets blocks tests/e2e package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
+        repo) echo '.github bin' ;;
+    esac
+}
+
+fingerprint() {
+    # shellcheck disable=SC2046 # the paths are meant to split
+    git ls-files -co --exclude-standard -z -- $(files_of "$1") | xargs -0 -r sha1sum 2> /dev/null | sha256sum | cut -d' ' -f1
+}
+
+stale=()
+prints=()
+for group in php js repo; do
+    print="$(fingerprint "$group")"
+    if [ "$(cat "$STATE/$group.passed" 2> /dev/null)" != "$print" ]; then
+        stale+=("$group")
+        prints+=("$print")
+    fi
+done
+if [ ${#stale[@]} -eq 0 ]; then
+    rm -f "$STATE/failed"
+    exit 0
+fi
+
+all="${stale[*]}:${prints[*]}"
+if [ "$(cat "$STATE/failed" 2> /dev/null)" = "$all" ]; then
+    printf '{"systemMessage": "bin/check still fails (%s) and nothing changed since: see var/check/last.log"}\n' "${stale[*]}"
+    exit 0
+fi
+
+still=()
+for i in "${!stale[@]}"; do
+    group="${stale[$i]}"
+    if bin/check "$group" > "$STATE/$group.log" 2>&1; then
+        # Formatters may not have run, but a check could have rewritten nothing: the print taken before stands.
+        echo "${prints[$i]}" > "$STATE/$group.passed"
+    else
+        still+=("$group")
+    fi
+done
+if [ ${#still[@]} -eq 0 ]; then
+    rm -f "$STATE/failed"
+    exit 0
+fi
+
+echo "$all" > "$STATE/failed"
+: > "$STATE/last.log"
+reason="bin/check failed. Fix these before finishing, then run bin/check again:"
+for group in "${still[@]}"; do
+    cat "$STATE/$group.log" >> "$STATE/last.log"
+    reason+="$(sed -n '/^FAILED/,$p' "$STATE/$group.log" | sed 's/^FAILED.*/ ['"$group"']/' | tr '\n' ' ')"
+done
+reason+=" The full output is in var/check/last.log."
+python3 -c 'import json, sys; print(json.dumps({"decision": "block", "reason": sys.argv[1]}))' "$reason"

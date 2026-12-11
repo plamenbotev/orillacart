@@ -185,5 +185,28 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
   transaction (the in-memory repositories fail a test that writes outside one), on the aggregate read again under
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
-- **Static**: PHPStan, Deptrac (the layers, and the modules with `--config-file=deptrac.modules.yaml`),
-  php-cs-fixer, ESLint (`npm run lint:js`), and dependency-cruiser for the scripts' imports (`npm run lint:deps`).
+- **Static**, all in one command: `bin/check` runs what follows in CI's order and lists what failed; CI runs the
+  same command, a group to a job (`bin/check php`, `js`, `repo`), so what passes here passes there. `bin/check site`
+  adds the build and the integration and browser tests, with the test site up.
+
+  | Group | What it checks | With |
+  | --- | --- | --- |
+  | `php` | Types, and code nothing calls, reads or writes | PHPStan at max with `shipmonk/dead-code-detector`; what only WordPress, add-ons, compiled scripts or the templates call is named in `tools/phpstan/CalledFromOutside.php` |
+  | | Layers and modules | Deptrac (`deptrac.yaml`, `deptrac.modules.yaml`), without its cache |
+  | | The libraries named against those used | `composer validate`, `composer audit`, `composer-dependency-analyser` |
+  | | Style of the PHP and of the templates | php-cs-fixer, twig-cs-fixer |
+  | | The unit tests, with the extension API's kept lines | PHPUnit |
+  | `js` | Types, and what `tsc` leaves: a promise nobody waits for, a switch that misses a case | `tsc`, ESLint with typescript-eslint's typed rules (`eslint.config.cjs`) |
+  | | Which script may import which | dependency-cruiser |
+  | | Files, exports and packages nothing uses | Knip (`knip.json`) |
+  | | Styles, known vulnerabilities, the unit tests | stylelint, `npm audit`, Jest |
+  | `repo` | The workflows, and what an attacker could use in them; the shell scripts | actionlint, zizmor, shellcheck, at the versions `bin/check` pins |
+
+- **The extension API changes only by adding** (`Extension\Version`), and a file holds it to that:
+  `tests/Fixtures/Extension/api.txt` has a line for every class, constant, property and method of
+  `OrillaCart\Extension`, and a unit test fails when the code and the file differ. `bin/extension-api` writes the
+  file: it refuses a line that goes or changes (a method removed, an argument one must now give, another return
+  type) unless `--breaking` says add-ons are meant to change, and a new line needs a higher `Version::CURRENT`.
+- **An assistant does not finish on a red check**: `bin/check-on-stop`, as a Stop hook of the assistant's own
+  settings (`.claude/settings.local.json`, not in the repository), runs the groups whose files changed since they
+  last passed and says no to stopping while one fails.

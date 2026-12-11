@@ -1,0 +1,102 @@
+# Working on OrillaCart
+
+For whoever changes this repository, person or agent. It says what to run and which rules the checks hold you
+to; how the plugin is built is in [docs/architecture.md](docs/architecture.md), and what is planned and done is
+in [PLAN.md](PLAN.md).
+
+OrillaCart is a WordPress shop plugin: PHP 8.5 on Doctrine, Symfony's container and Twig; the admin screens are
+React and TypeScript on WordPress's components; the storefront is blocks, Twig templates and one script.
+
+## Before you call a change done
+
+```
+bin/check          # every check that needs no WordPress: PHP, scripts, workflows and shell scripts
+bin/check site     # the build, the integration tests and the browser tests (npx wp-env start first)
+```
+
+`bin/check` runs every step even after one fails and lists the failed ones. CI runs the same command, so run it
+after your last edit, not before it. A change that touches the database, WordPress hooks, the container
+(`config/services.php`) or anything a shopper or the admin sees needs `bin/check site` too.
+
+Do not quiet a check to get past it: no baseline, no ignore comment, no skipped test, no rule switched off for
+one file. Fix what it found, or change the rule for everyone and say why in the config.
+
+## Setting up
+
+- PHP 8.5 with Composer, Node 22 (`.nvmrc`), Docker for the test site.
+- `composer install && npm ci && npm run build`, then `npx wp-env start`: the site is at `localhost:8888`, the
+  test site the tests use at `localhost:8889`.
+- `npm run demo` fills the shop with sample data.
+
+## Where things are
+
+| Path | Holds |
+| --- | --- |
+| `src/<Module>/{Domain,Application,Http,Infrastructure}` | The plugin, a folder per module, each in the same four layers |
+| `src/Extension` | The extension API: the only classes add-ons may use |
+| `config/services.php` | The container's wiring |
+| `migrations/` | Database migrations (`npm run db:diff` writes one from the mappings) |
+| `templates/` | Twig templates of the storefront, the emails and the invoices |
+| `assets/admin/<screen>/`, `assets/storefront/` | The admin screens and the storefront's script |
+| `blocks/` | The blocks' `block.json` files |
+| `tests/Unit`, `tests/Integration`, `tests/e2e`, `tests/Fixtures` | Tests without WordPress, with it, in a browser, and the fakes they share |
+| `docs/` | The architecture, the add-on and script guides, the REST reference, the designs (`docs/designs`) |
+| `bin/` | The build, the checks and the generators of the docs |
+
+## Rules the checks hold
+
+**PHP**
+
+- The layers (`deptrac.yaml`): Domain knows no WordPress, container or HTTP; Application calls WordPress only
+  through an interface it declares; only Infrastructure calls WordPress. The modules sit in tiers
+  (`deptrac.modules.yaml`) and make no cycle.
+- No `add_action` or `add_filter` outside the registrars: a hook is a contract with its registrar in
+  `Platform\WordPress`, or an `#[AsHook]` class in `<Module>/Infrastructure/WordPress/Hooks`.
+- What an Application class needs from the container comes through its constructor and `config/services.php`,
+  not through a Symfony attribute in the class.
+- PHPStan runs at its highest level with strict rules, and reports code nothing uses. What only WordPress,
+  add-ons, compiled scripts or the templates call is named in `tools/phpstan/CalledFromOutside.php`; add to it
+  only what truly has such a caller.
+- A library the code uses is named in `composer.json`, and one it no longer uses leaves it.
+- **The extension API changes only by adding.** After a change in `src/Extension` run `bin/extension-api`: it
+  refuses a member that goes or changes, and asks for a higher `Version::CURRENT`, with a line there on what the
+  version adds, for anything new.
+
+**Scripts**
+
+- Imports (`.dependency-cruiser.cjs`): `shared/` knows no screen; a screen imports from another only its data
+  modules (`.ts`), never a component; a component two screens show lives in a domain folder or in `shared/`.
+- A promise is awaited, caught, or marked with `void` where the callee shows its own failure. A `switch` over a
+  union names every case.
+- No file, export or package that nothing uses (Knip).
+- Format with `npx wp-scripts format`, not with Prettier alone.
+
+**Tests**
+
+- A fix comes with the test that failed before it. Unit tests use the fakes in `tests/Fixtures`; a class that
+  two tests share has its own file.
+- Integration tests leave the database as they found it and pass in any order.
+- CI installs the newest WordPress, while the plugin supports older ones: assert what holds on both.
+
+## With every change
+
+- **Docs in the same commit.** What changes behaviour changes its page in `docs/`. The generated ones have a
+  command, and a unit test fails when they are stale: `bin/script-docs`, `bin/rest-docs`, `bin/extension-api`.
+- **PLAN.md.** A piece of work is a numbered row there, marked done with its commit; the commit's subject ends
+  with the numbers, as in `… (PLAN 790–798)`.
+- **A choice of shop policy is a setting** the owner makes in the admin, not a constant in the code. What a shop
+  lists (columns, filters, fields) is open to add-ons through the extension API.
+- **Text a person reads is translatable** (`__()` with the `orillacart` domain) and plain: say what happened and
+  what to do.
+- **New code that acts for a paid order skips test orders**: they never mail, invoice or count.
+
+## Security
+
+Money, personal data and other people's code pass through this plugin.
+
+- Allow what is known, refuse the rest: an allow-list, not a list of the forbidden.
+- Every route declares who may call it (`#[Route(…, capability: …)]`); a public write is rate-limited.
+- Extension scripts and others' templates run sandboxed. New compiler output must be allowed by
+  `GeneratedCodeGate`, and new template functions by the sandbox policy.
+- Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through
+  `Shared\WordPress\OutboundRequests`.

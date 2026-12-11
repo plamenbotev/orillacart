@@ -12,7 +12,6 @@ final readonly class UpgradeOutcome
     private const string CURRENT = 'current';
     private const string UPGRADED = 'upgraded';
     private const string BUSY = 'busy';
-    private const string PAUSED = 'paused';
     private const string FAILED = 'failed';
     private const string NO_SHOP = 'no_shop';
 
@@ -44,12 +43,6 @@ final readonly class UpgradeOutcome
         return new self(self::BUSY);
     }
 
-    /** The last try failed a short while ago; the site is left alone for a while. */
-    public static function paused(string $error): self
-    {
-        return new self(self::PAUSED, [], $error);
-    }
-
     public static function failed(string $error): self
     {
         return new self(self::FAILED, [], $error);
@@ -74,11 +67,6 @@ final readonly class UpgradeOutcome
     public function isBusy(): bool
     {
         return $this->kind === self::BUSY;
-    }
-
-    public function isPaused(): bool
-    {
-        return $this->kind === self::PAUSED;
     }
 
     public function isFailed(): bool

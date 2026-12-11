@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Application;
 
-use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Domain\PriceHistoryRepository;
 use OrillaCart\Catalog\Domain\PricePoint;
@@ -100,13 +99,5 @@ final readonly class PriceHistory
         }
 
         return $lowest;
-    }
-
-    /**
-     * @return list<string> the items of the offer, the product and its variations
-     */
-    public static function items(ProductOffer $offer): array
-    {
-        return ["product:{$offer->id}", ...array_map(static fn(OfferedVariation $variation): string => "variation:{$variation->id}", $offer->variations)];
     }
 }

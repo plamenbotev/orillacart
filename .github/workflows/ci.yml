@@ -22,26 +22,19 @@ jobs:
         php: ['8.5']
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: mysqli, pdo_sqlite
           coverage: none
           tools: composer:v2
-      - run: composer validate --strict
       - run: composer install --no-interaction --no-progress
-      - name: Known vulnerabilities in the libraries the plugin ships
-        run: composer audit --locked --no-dev
-      - name: Code style
-        run: vendor/bin/php-cs-fixer fix --dry-run --diff
-      - name: Static analysis
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
-      - name: Architecture rules
-        run: vendor/bin/deptrac analyse --no-progress --fail-on-uncovered
-      - name: Module rules
-        run: vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress --no-cache
-      - name: Unit tests
-        run: vendor/bin/phpunit --testsuite unit
+      # composer.json, known vulnerabilities, the libraries named against those used, code style, the templates,
+      # PHPStan with dead code, both Deptrac configs and the unit tests: one command, the same as on a desk.
+      - name: Every check of the PHP (bin/check php)
+        run: bin/check php
       # The log needs a login to read; annotations do not.
       - name: Tell of the tests that failed
         if: failure()
@@ -52,25 +45,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Known vulnerabilities in the packages the scripts ship
-        run: npm audit --omit=dev
-      - run: npm run typecheck
-      - run: npm run lint:js
-      - name: Which script may import which (.dependency-cruiser.cjs)
-        run: npm run lint:deps
-      - run: npm run test:js
+      # Known vulnerabilities, types, ESLint, stylelint, dependency-cruiser, Knip and the unit tests.
+      - name: Every check of the scripts (bin/check js)
+        run: bin/check js
       - run: npm run build
+
+  repository:
+    name: Workflows and shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # actionlint, zizmor and shellcheck, at the versions bin/check pins.
+      - name: Every check of the repository's own files (bin/check repo)
+        run: bin/check repo
 
   integration:
     name: Integration (wp-env)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
@@ -94,6 +98,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
@@ -112,7 +118,7 @@ jobs:
           docker run -d --name oc-opensearch --network "$network" -p 9200:9200 \
             -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e OPENSEARCH_JAVA_OPTS='-Xms512m -Xmx512m' \
             opensearchproject/opensearch@sha256:72fe2fc84be8295906b8efca020b46c58ed45c8da60cd9b8b49e1991e38e89a4 # 2.19.1
-          for attempt in $(seq 1 60); do curl -fs http://localhost:9200 > /dev/null && break; sleep 2; done
+          for _ in $(seq 1 60); do curl -fs http://localhost:9200 > /dev/null && break; sleep 2; done
           curl -fs http://localhost:9200
       - run: npm run test:opensearch
 
@@ -123,6 +129,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'

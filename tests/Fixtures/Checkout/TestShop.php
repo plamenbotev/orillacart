@@ -669,7 +669,7 @@ final class TestShop
         $this->emailTemplateRecords = new InMemoryEmailTemplates();
         $edited = new EditedTemplateLoader($this->emailTemplateRecords, $this->languages);
         $strictness = new Strictness();
-        $emailTwig = new EmailTwig($context, $twigFiles, $edited, $strictness, $shopExtension)->create();
+        $emailTwig = new EmailTwig($context, $twigFiles, $edited, $shopExtension)->create();
         $this->emailTemplates = new TwigRenderer($emailTwig, new SerializerFactory()->create(), $this->logger, $strictness);
         $this->templateEditing = new EmailTemplateEditing($context, $twigFiles, $edited, $strictness, $emailTwig);
         $this->consignmentRecords = new InMemoryConsignmentRepository();

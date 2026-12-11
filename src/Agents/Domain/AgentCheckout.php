@@ -19,8 +19,6 @@ class AgentCheckout
 {
     public const string INCOMPLETE = 'incomplete';
     public const string REQUIRES_ESCALATION = 'requires_escalation';
-    public const string READY_FOR_COMPLETE = 'ready_for_complete';
-    public const string COMPLETE_IN_PROGRESS = 'complete_in_progress';
     public const string COMPLETED = 'completed';
     public const string CANCELED = 'canceled';
     /** How long a session lasts: UCP's default. */
@@ -142,11 +140,6 @@ class AgentCheckout
         $this->updatedAt = $now;
     }
 
-    public function agent(): string
-    {
-        return $this->agent;
-    }
-
     public function status(\DateTimeImmutable $now): string
     {
         return $this->expiresAt <= $now && !$this->isFinal() ? self::CANCELED : $this->status;
@@ -177,11 +170,6 @@ class AgentCheckout
     public function orderId(): ?int
     {
         return $this->orderId;
-    }
-
-    public function createdAt(): \DateTimeImmutable
-    {
-        return $this->createdAt;
     }
 
     public function expiresAt(): \DateTimeImmutable

@@ -780,11 +780,6 @@ class Order
         return $this->attention;
     }
 
-    public function attentionSince(): ?\DateTimeImmutable
-    {
-        return $this->attentionSince;
-    }
-
     /**
      * Something the shop has to look at, whatever the status: the reasons add up until the shop marks it handled.
      *
@@ -975,18 +970,6 @@ class Order
         }
 
         return $taken;
-    }
-
-    /** Whether some of its items still hold stock that could be put back. */
-    public function isRestockable(): bool
-    {
-        foreach ($this->lines as $line) {
-            if ($line->restockable() > 0) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

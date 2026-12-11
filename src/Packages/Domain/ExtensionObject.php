@@ -92,11 +92,6 @@ class ExtensionObject
         return $this->data;
     }
 
-    public function customerId(): ?int
-    {
-        return $this->customerId;
-    }
-
     /**
      * The record as a script sees it: its data with id, type and the moments.
      *

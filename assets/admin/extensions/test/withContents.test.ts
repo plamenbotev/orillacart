@@ -23,8 +23,8 @@ describe( 'withContents', () => {
 			withContents( answered, before ).files?.map( ( f ) => f.content )
 		).toEqual( [ 'new', 'big', null ] );
 		expect(
-			withContents( answered, { ...before, id: 'other' } as Extension )
-				.files?.[ 1 ]?.content
+			withContents( answered, { ...before, id: 'other' } ).files?.[ 1 ]
+				?.content
 		).toBeNull();
 	} );
 } );

@@ -27,23 +27,8 @@ class IndexedVariant
         private bool $inStock,
     ) {}
 
-    public function variantId(): int
-    {
-        return $this->variantId;
-    }
-
-    public function productId(): int
-    {
-        return $this->productId;
-    }
-
     public function price(): ?string
     {
         return $this->price;
-    }
-
-    public function isInStock(): bool
-    {
-        return $this->inStock;
     }
 }

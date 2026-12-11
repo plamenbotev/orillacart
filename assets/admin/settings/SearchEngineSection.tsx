@@ -152,9 +152,7 @@ export function SearchEngineSection() {
 									),
 								},
 							] }
-							onChange={ ( value ) =>
-								setEngine( value as Engine )
-							}
+							onChange={ ( value ) => setEngine( value ) }
 						/>
 					</Field>
 					{ engine === 'opensearch' && (

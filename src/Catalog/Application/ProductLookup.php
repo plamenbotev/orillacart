@@ -67,14 +67,6 @@ final readonly class ProductLookup
     }
 
     /**
-     * @return list<int>
-     */
-    public function idsUsingSet(int $setId): array
-    {
-        return $this->products->idsUsingSet($setId);
-    }
-
-    /**
      * @return list<int> in ascending order, after the given id
      */
     public function ids(int $afterId, int $limit): array

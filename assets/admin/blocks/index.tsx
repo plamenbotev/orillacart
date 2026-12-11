@@ -168,7 +168,7 @@ function ProductsEdit( {
 						] }
 						onChange={ ( layout ) =>
 							setAttributes( {
-								layout: layout as ProductsAttributes[ 'layout' ],
+								layout,
 							} )
 						}
 					/>
@@ -242,7 +242,7 @@ function ProductsEdit( {
 						] }
 						onChange={ ( sort ) =>
 							setAttributes( {
-								sort: sort as ProductsAttributes[ 'sort' ],
+								sort,
 							} )
 						}
 					/>
@@ -427,7 +427,7 @@ function CategoriesEdit( {
 						] }
 						onChange={ ( source ) =>
 							setAttributes( {
-								source: source as CategoriesAttributes[ 'source' ],
+								source,
 							} )
 						}
 					/>

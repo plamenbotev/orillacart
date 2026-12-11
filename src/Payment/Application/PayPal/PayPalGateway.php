@@ -346,11 +346,6 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
         return new PayPalAccount(trim($settings->text('client_id')), trim($settings->text('client_secret')), $settings->flag('sandbox'), trim($settings->text('webhook_id')));
     }
 
-    public static function decimals(string $currency): ?int
-    {
-        return self::CURRENCIES[$currency] ?? null;
-    }
-
     /**
      * Whether PayPal sent the webhook for this shop's webhook id. Headers not in PayPal's shape are refused before
      * anything is asked; the signature is verified against PayPal's certificate, kept a day, so a webhook costs no

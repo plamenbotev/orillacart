@@ -18,7 +18,4 @@ interface ScriptStore
 
     /** Keeps the source under the key and defines the class. */
     public function put(string $key, string $className, string $source): void;
-
-    /** Forgets what was kept under the key, or everything of a prefix. */
-    public function forget(string $keyPrefix): void;
 }
