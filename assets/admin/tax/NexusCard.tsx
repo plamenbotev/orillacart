@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { money } from '../orders/labels';
+import { money } from '../shared/money';
 import { useBusy } from '../shared/useBusy';
 import { useSavedCopy } from '../shared/useUnsavedChanges';
 import { fetchStates, type State } from '../shared/geography';

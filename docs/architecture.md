@@ -148,6 +148,22 @@ module that keeps history implements it, and the daily task gathers them by tag.
 - `assets/storefront`: the shop's own script. The shop's pages are blocks (`blocks/`), whose PHP in Storefront
   renders Twig templates (`templates/`).
 
+Which script may import which is in [.dependency-cruiser.cjs](../.dependency-cruiser.cjs), what Deptrac is to the
+PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
+
+| Folder of `assets/admin` | Holds | May import |
+| --- | --- | --- |
+| `shared/`, `mount.tsx` | What every screen uses: the UI parts, money, dates, the API helpers | Itself and packages |
+| Domain folders: `catalog/`, `inventory/`, `balances/`, `discounts/` | The parts and requests several screens share about one subject (the coupon form, the balance card) | `shared/`, each other, any folder's data modules |
+| A screen's folder (every other one) | `index.tsx` that webpack builds, the screen's components (`.tsx`), its data modules (`.ts`: requests, types, labels) | Its own files, `shared/`, the domain folders, and other screens' data modules |
+| `extension-frame/` | What runs in an extension's sandboxed frame; `host.ts` is the admin's end | Itself only; the admin imports `host.ts` alone |
+
+- A screen never imports another screen's component: one that two screens show moves to a domain folder or to
+  `shared/`. A new domain folder is named in the config's `DOMAIN_FOLDERS`.
+- A data module imports no component of its folder, so importing a screen's requests brings no screen along.
+- Nothing imports an entry (`index.ts(x)`), a test folder, or itself through its imports (types included).
+- The admin and the storefront import nothing of each other.
+
 ## Tests and checks
 
 - **Unit** (`tests/Unit`): no WordPress, fakes in `tests/Fixtures`.
@@ -170,4 +186,4 @@ module that keeps history implements it, and the daily task gathers them by tag.
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
 - **Static**: PHPStan, Deptrac (the layers, and the modules with `--config-file=deptrac.modules.yaml`),
-  php-cs-fixer, and ESLint (`npm run lint:js`).
+  php-cs-fixer, ESLint (`npm run lint:js`), and dependency-cruiser for the scripts' imports (`npm run lint:deps`).

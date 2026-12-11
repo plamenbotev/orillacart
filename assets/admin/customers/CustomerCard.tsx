@@ -15,9 +15,9 @@ import {
 	fetchStoreCredit,
 	type GiftCardDetail,
 } from '../gift-cards/api';
-import { AdjustForm, BalanceEntries } from '../gift-cards/BalanceCard';
+import { AdjustForm, BalanceEntries } from '../balances/BalanceCard';
 import { useConfirm } from '../shared/useConfirm';
-import { money } from '../orders/labels';
+import { money } from '../shared/money';
 import {
 	addNote,
 	type Customer,

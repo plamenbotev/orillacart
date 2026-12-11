@@ -12,10 +12,9 @@ import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
 import { fetchStockrooms } from '../inventory/api';
-import { when } from '../orders/labels';
-import { searchProducts } from '../orders/products';
+import { searchProducts } from '../catalog/products';
 import { errorMessage } from '../shared/api';
-import { fromLocal } from '../shared/dates';
+import { fromLocal, when } from '../shared/dates';
 import { useLatest } from '../shared/useLatest';
 import {
 	fetchStockHistory,

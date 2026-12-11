@@ -1,3 +1,5 @@
+import { __, sprintf } from '@wordpress/i18n';
+
 /**
  * Dates as the shop enters and reads them: in its own time zone (Settings → General), not the browser's, so
  * a sale set to start at midnight starts at the shop's midnight wherever the manager sits.
@@ -187,3 +189,29 @@ export const shopDate = (
 	iso: string,
 	timeZone: string | undefined = shopZone()
 ): string => shopDateTime( iso, { dateStyle: 'medium' }, timeZone );
+
+/**
+ * @param date An ISO 8601 date from the API.
+ * @return The date and time on the shop's clock, in the browser's language.
+ */
+export function when( date: string ): string {
+	const ago = daysAgo( date );
+	const time = shopDateTime( date, { timeStyle: 'short' } );
+	if ( ago === 0 ) {
+		/* translators: %s: a time */
+		return sprintf( __( 'Today, %s', 'orillacart' ), time );
+	}
+	if ( ago === 1 ) {
+		/* translators: %s: a time */
+		return sprintf( __( 'Yesterday, %s', 'orillacart' ), time );
+	}
+	if ( ago > 1 && ago < 7 ) {
+		return shopDateTime( date, {
+			weekday: 'long',
+			hour: 'numeric',
+			minute: '2-digit',
+		} );
+	}
+
+	return shopDateTime( date );
+}

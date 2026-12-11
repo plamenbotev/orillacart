@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { NEW_COUPON } from '../api';
-import { CouponForm, CouponsScreen, discountLabel } from '../CouponsScreen';
+import { CouponsScreen } from '../CouponsScreen';
+import { CouponForm, discountLabel } from '../../discounts/CouponForm';
 import { forgetContentLanguages } from '../../shared/Translations';
 
 jest.mock( '@wordpress/api-fetch' );

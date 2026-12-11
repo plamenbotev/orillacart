@@ -26,7 +26,8 @@ import {
 	STATUSES,
 } from './api';
 import { ordersQuery, viewArgs, viewFromArgs } from './listView';
-import { STATUS_LABELS, money, when } from './labels';
+import { STATUS_LABELS } from './labels';
+import { money } from '../shared/money';
 import { NewOrder } from './NewOrder';
 import { OrderDetail } from './OrderDetail';
 import { useLatest } from '../shared/useLatest';
@@ -39,7 +40,7 @@ import {
 	StatusBadge,
 	notify,
 } from '../shared/ui';
-import { shopDay } from '../shared/dates';
+import { shopDay, when } from '../shared/dates';
 
 type Payments = { value: string; label: string }[];
 

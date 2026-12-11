@@ -12,7 +12,7 @@ import {
 	fetchProductChoices,
 	searchProducts,
 	type ProductChoice,
-} from './products';
+} from '../catalog/products';
 
 export interface PickedItem {
 	product_id: number;

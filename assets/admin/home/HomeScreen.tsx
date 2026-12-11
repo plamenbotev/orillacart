@@ -4,7 +4,9 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { check } from '@wordpress/icons';
 
 import { errorMessage } from '../shared/api';
-import { STATUS_LABELS, money, when } from '../orders/labels';
+import { STATUS_LABELS } from '../orders/labels';
+import { money } from '../shared/money';
+import { when } from '../shared/dates';
 import type { OrderSummary } from '../orders/api';
 import {
 	Badge,

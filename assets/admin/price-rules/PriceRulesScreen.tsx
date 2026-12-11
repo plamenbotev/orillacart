@@ -20,7 +20,7 @@ import {
 	CouponForm,
 	couponFields,
 	discountLabel,
-} from '../coupons/CouponsScreen';
+} from '../discounts/CouponForm';
 import { errorMessage } from '../shared/api';
 import {
 	fetchTerms,

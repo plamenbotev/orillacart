@@ -58,7 +58,9 @@ import {
 	type ShippingOption,
 	type Status,
 } from './api';
-import { EMAIL_LABELS, STATUS_LABELS, money, when } from './labels';
+import { EMAIL_LABELS, STATUS_LABELS } from './labels';
+import { money } from '../shared/money';
+import { when } from '../shared/dates';
 import { AccountCard, DownloadsCard, ShipmentsCard } from './OrderCards';
 import { ReturnsCard } from './ReturnsCard';
 import { type ItemRow, ItemRows } from './ItemRows';

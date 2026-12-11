@@ -14,7 +14,7 @@ import {
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { money } from '../orders/labels';
+import { money } from '../shared/money';
 import { errorMessage } from '../shared/api';
 import { ProductTokens } from '../shared/CatalogTokens';
 import { MoneyControl } from '../shared/MoneyControl';
@@ -34,7 +34,7 @@ import {
 	newGiftCardCode,
 	saveGiftCardSettings,
 } from './api';
-import { AdjustForm, BalanceEntries } from './BalanceCard';
+import { AdjustForm, BalanceEntries } from '../balances/BalanceCard';
 import { fromLocal, shopDate } from '../shared/dates';
 import { Badge, Page } from '../shared/ui';
 

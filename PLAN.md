@@ -1120,6 +1120,18 @@ the proposed additions.
 | ✅ | 781 | P2 | Addition: `shop.orders.search` | 6f2afc30 |
 | ✅ | 782 | P3 | Addition: `webhook.verify` for Stripe- and Svix-style signed headers | 6f2afc30 |
 
+## The admin's scripts in layers (2026-12-11)
+
+The React side had no check of what imports what, as the PHP has with Deptrac: 49 imports went from one screen's
+folder into another's. dependency-cruiser holds the rules now, with nothing excepted.
+
+| Status | # | Priority | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 783 | P2 | dependency-cruiser with eleven rules in `.dependency-cruiser.cjs`: `shared/` knows no screen, a screen takes only data modules (`.ts`) from another, data modules and domain folders carry no screen's component, entries and tests are not imported, admin and storefront apart, the extension frame apart, no cycles, nothing unresolved. `npm run lint:deps`, a CI step, docs/architecture.md | |
+| ✅ | 784 | P2 | `orders/labels` was nine screens' money and dates: `money`, `currencyDecimals`, `roundDecimal` to `shared/money.ts`, `when` to `shared/dates.ts`; the order's and the emails' labels stay | |
+| ✅ | 785 | P3 | The product search two screens use: `orders/products.ts` to `catalog/products.ts` | |
+| ✅ | 786 | P3 | Components two screens show, to domain folders: the balance card (gift cards, a customer's store credit) to `balances/`, the coupon form (coupons, automatic discounts) out of `CouponsScreen.tsx` to `discounts/CouponForm.tsx` | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

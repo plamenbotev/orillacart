@@ -14,7 +14,7 @@ import {
 } from './api';
 import { CustomerCard } from './CustomerCard';
 import { InvitationsSection } from './InvitationsSection';
-import { money } from '../orders/labels';
+import { money } from '../shared/money';
 import { useLatest } from '../shared/useLatest';
 import { shopDate } from '../shared/dates';
 import { EmptyState, Page, notify } from '../shared/ui';

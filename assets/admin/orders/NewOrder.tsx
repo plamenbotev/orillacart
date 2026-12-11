@@ -19,7 +19,7 @@ import { AddressFields } from '../shared/AddressFields';
 import { errorMessage } from '../shared/api';
 import { createOrder, type OrderQuote, quoteOrder } from './api';
 import { type ItemRow, ItemRows } from './ItemRows';
-import { money } from './labels';
+import { money } from '../shared/money';
 import { useLatest } from '../shared/useLatest';
 import { Page } from '../shared/ui';
 

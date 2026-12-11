@@ -22,7 +22,8 @@ import {
 	refundOrder,
 	retryRefund,
 } from './api';
-import { currencyDecimals, money, roundDecimal, when } from './labels';
+import { currencyDecimals, money, roundDecimal } from '../shared/money';
+import { when } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
 import { useLatest } from '../shared/useLatest';
 import { MoneyControl } from '../shared/MoneyControl';

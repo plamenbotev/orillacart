@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { money } from '../orders/labels';
+import { money } from '../shared/money';
 import { errorMessage } from '../shared/api';
 import { shopDateTime, shopToday } from '../shared/dates';
 import {

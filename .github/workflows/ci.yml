@@ -61,6 +61,8 @@ jobs:
         run: npm audit --omit=dev
       - run: npm run typecheck
       - run: npm run lint:js
+      - name: Which script may import which (.dependency-cruiser.cjs)
+        run: npm run lint:deps
       - run: npm run test:js
       - run: npm run build
 

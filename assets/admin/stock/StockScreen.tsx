@@ -10,7 +10,7 @@ import {
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { searchProducts } from '../orders/products';
+import { searchProducts } from '../catalog/products';
 import { errorMessage } from '../shared/api';
 import {
 	changeLevels,

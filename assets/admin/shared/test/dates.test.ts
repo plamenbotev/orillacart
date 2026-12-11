@@ -1,4 +1,4 @@
-import { fromLocal, shopClock, shopToday, toLocal } from '../dates';
+import { fromLocal, shopClock, shopToday, toLocal, when } from '../dates';
 
 describe( 'shop dates', () => {
 	it( 'shows and reads moments in the shop’s time zone, not the browser’s', () => {
@@ -41,5 +41,25 @@ describe( 'shop dates', () => {
 		expect( shopClock( '2026-03-01T22:00:00+00:00', '+05:30' ) ).toBe(
 			'03:30'
 		);
+	} );
+} );
+
+describe( 'when', () => {
+	beforeEach( () => {
+		window.orillacartTimeZone = 'UTC';
+		jest.useFakeTimers().setSystemTime(
+			new Date( '2026-11-06T09:00:00Z' )
+		);
+	} );
+	afterEach( () => {
+		jest.useRealTimers();
+		delete window.orillacartTimeZone;
+	} );
+
+	it( 'says today and yesterday, the weekday within the week, and the date after', () => {
+		expect( when( '2026-11-06T05:52:00Z' ) ).toMatch( /^Today, 5:52/ );
+		expect( when( '2026-11-05T15:35:00Z' ) ).toMatch( /^Yesterday, 3:35/ );
+		expect( when( '2026-11-03T08:21:00Z' ) ).toMatch( /^Tuesday/ );
+		expect( when( '2026-10-23T05:52:00Z' ) ).toMatch( /Oct 23, 2026/ );
 	} );
 } );

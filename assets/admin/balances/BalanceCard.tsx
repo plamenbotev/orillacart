@@ -2,8 +2,8 @@ import { Button, Flex, FlexItem, TextControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { money } from '../orders/labels';
-import type { GiftCardDetail } from './api';
+import { money } from '../shared/money';
+import type { GiftCardDetail } from '../gift-cards/api';
 import { shopDateTime } from '../shared/dates';
 import { useUnsavedChanges } from '../shared/useUnsavedChanges';
 

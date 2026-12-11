@@ -19,7 +19,7 @@ import {
 	type Order,
 	type OrderReturns,
 } from './api';
-import { money } from './labels';
+import { money } from '../shared/money';
 import { useConfirm } from '../shared/useConfirm';
 
 const STATUS: Record< ItemReturn[ 'status' ], string > = {
