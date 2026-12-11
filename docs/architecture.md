@@ -207,6 +207,7 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
   `OrillaCart\Extension`, and a unit test fails when the code and the file differ. `bin/extension-api` writes the
   file: it refuses a line that goes or changes (a method removed, an argument one must now give, another return
   type) unless `--breaking` says add-ons are meant to change, and a new line needs a higher `Version::CURRENT`.
-- **An assistant does not finish on a red check**: `bin/check-on-stop`, as a Stop hook of the assistant's own
-  settings (`.claude/settings.local.json`, not in the repository), runs the groups whose files changed since they
-  last passed and says no to stopping while one fails.
+- **The checks where they cannot be forgotten**: `bin/install-hooks` puts `bin/check changed`, the groups whose
+  files changed since they last passed, into a git pre-push hook (a push is refused while a check fails) and into
+  a Stop hook for Claude Code (`bin/check-on-stop`: a session does not finish on a red check). Both are on the
+  developer's machine only, and a push or a stop after a green `bin/check` costs nothing.

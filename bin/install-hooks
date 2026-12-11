@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# Puts `bin/check changed` where it cannot be forgotten, on this machine only (neither file is in the repository):
+#
+#   bin/install-hooks          both of the below
+#   bin/install-hooks git      a pre-push hook: a push is refused while a check fails
+#   bin/install-hooks claude   a Stop hook for Claude Code: a session does not finish on a red check
+#   bin/install-hooks remove   takes both away again
+#
+# Only the groups whose files changed since they last passed run, so a push or a stop after a green bin/check
+# costs nothing. Run it again at any time: it changes nothing that is already there.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+MARK='# installed by bin/install-hooks'
+SETTINGS="$ROOT/.claude/settings.local.json"
+
+git_hook() {
+    local hook
+    hook="$(git rev-parse --git-path hooks)/pre-push"
+    if [ -e "$hook" ] && ! grep -qF "$MARK" "$hook"; then
+        echo "git: $hook is yours, left as it is. Add this line to it: bin/check changed" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$hook")"
+    printf '#!/usr/bin/env bash\n%s\n# A push is refused while a check fails; git push --no-verify goes past it.\nexec "$(git rev-parse --show-toplevel)/bin/check" changed\n' "$MARK" > "$hook"
+    chmod +x "$hook"
+    echo "git: pre-push runs bin/check changed ($hook)"
+}
+
+# Adds or removes the Stop hook in the settings, leaving everything else in the file as it is.
+claude_hook() {
+    mkdir -p "$(dirname "$SETTINGS")"
+    python3 - "$SETTINGS" "$1" << 'PY'
+import json, os, sys
+
+path, action = sys.argv[1], sys.argv[2]
+command = '"$CLAUDE_PROJECT_DIR"/bin/check-on-stop'
+settings = json.load(open(path)) if os.path.exists(path) else {}
+stop = settings.setdefault('hooks', {}).setdefault('Stop', [])
+ours = lambda entry: any(hook.get('command') == command for hook in entry.get('hooks', []))
+had = any(ours(entry) for entry in stop)
+stop[:] = [entry for entry in stop if not ours(entry)]
+if action == 'add':
+    stop.append({'hooks': [{'type': 'command', 'command': command, 'timeout': 900, 'statusMessage': 'Running bin/check on what changed'}]})
+if not stop:
+    del settings['hooks']['Stop']
+if not settings['hooks']:
+    del settings['hooks']
+with open(path, 'w') as file:
+    json.dump(settings, file, indent=2)
+    file.write('\n')
+if action == 'add':
+    print('claude: the Stop hook ' + ('was already there' if had else 'is in .claude/settings.local.json; open /hooks once in a running session to load it'))
+else:
+    print('claude: the Stop hook ' + ('is gone' if had else 'was not there'))
+PY
+}
+
+remove() {
+    local hook
+    hook="$(git rev-parse --git-path hooks)/pre-push"
+    if [ -e "$hook" ] && grep -qF "$MARK" "$hook"; then
+        rm "$hook"
+        echo "git: pre-push is gone"
+    else
+        echo "git: no pre-push of ours"
+    fi
+    [ -e "$SETTINGS" ] && claude_hook remove
+    return 0
+}
+
+case "${1:-all}" in
+    all)
+        git_hook
+        claude_hook add
+        ;;
+    git) git_hook ;;
+    claude) claude_hook add ;;
+    remove) remove ;;
+    *)
+        echo "bin/install-hooks: git, claude, remove, or nothing for both" >&2
+        exit 2
+        ;;
+esac

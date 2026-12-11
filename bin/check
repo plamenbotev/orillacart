@@ -6,6 +6,8 @@
 #   bin/check            the PHP, the scripts and the repository's own files
 #   bin/check php        one group: php, js or repo (several may be named)
 #   bin/check site       what needs the test site up (npx wp-env start): the build, integration and browser tests
+#   bin/check changed    only the groups whose files changed since they last passed: what the hooks run
+#                        (bin/install-hooks)
 #
 # Every step runs even after one fails; the failed ones are listed at the end, and the exit code is theirs.
 # A tool that is not installed here runs from its container image or fails its step: no step is skipped quietly.
@@ -19,7 +21,7 @@ ACTIONLINT_IMAGE='rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d352068
 SHELLCHECK_IMAGE='koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f' # 0.12.0
 COMPOSER_IMAGE='composer@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50' # 2
 ZIZMOR_VERSION='1.33.1'
-SHELL_SCRIPTS=(bin/build bin/check bin/check-on-stop bin/einvoice-validators bin/make-pot bin/smoke-test-release bin/test-clean-site)
+SHELL_SCRIPTS=(bin/build bin/check bin/check-on-stop bin/install-hooks bin/einvoice-validators bin/make-pot bin/smoke-test-release bin/test-clean-site)
 
 failed=()
 
@@ -127,13 +129,60 @@ site_group() {
     step 'Browser tests' npm run --silent test:e2e
 }
 
+# The files a group judges: while none of them changes, its verdict stands (var/check/<group>.passed).
+files_of() {
+    case "$1" in
+        php) echo 'src tests config migrations templates tools/phpstan bin/*.php orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
+        js) echo 'assets blocks tests/e2e package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
+        repo) echo '.github bin' ;;
+    esac
+}
+
+fingerprint() {
+    # shellcheck disable=SC2046 # the paths are meant to split
+    git ls-files -co --exclude-standard -z -- $(files_of "$1") | xargs -0 -r sha1sum 2> /dev/null | sha256sum | cut -d' ' -f1
+}
+
+STATE="$ROOT/var/check"
+mkdir -p "$STATE"
+
+# The groups whose files are not as they were when the group last passed.
+stale_groups() {
+    local group
+    for group in php js repo; do
+        [ "$(cat "$STATE/$group.passed" 2> /dev/null)" = "$(fingerprint "$group")" ] || echo "$group"
+    done
+}
+
 groups=("$@")
 [ ${#groups[@]} -eq 0 ] && groups=(php js repo)
+case "${groups[0]}" in
+    # For the hooks (bin/install-hooks): which groups would run, with their files' prints.
+    stale)
+        for group in $(stale_groups); do echo "$group:$(fingerprint "$group")"; done
+        exit 0
+        ;;
+    changed)
+        mapfile -t groups < <(stale_groups)
+        if [ ${#groups[@]} -eq 0 ]; then
+            echo 'Nothing changed since the checks last passed.'
+            exit 0
+        fi
+        ;;
+esac
+
 for group in "${groups[@]}"; do
     case "$group" in
-        php | js | repo | site) "${group}_group" ;;
+        php | js | repo)
+            before=${#failed[@]}
+            print="$(fingerprint "$group")"
+            "${group}_group"
+            # Passed as the files were when it started: the next `bin/check changed` leaves the group out.
+            if [ ${#failed[@]} -eq "$before" ]; then echo "$print" > "$STATE/$group.passed"; else rm -f "$STATE/$group.passed"; fi
+            ;;
+        site) site_group ;;
         *)
-            echo "bin/check: no group '$group' (php, js, repo, site)" >&2
+            echo "bin/check: no group '$group' (php, js, repo, site, or changed)" >&2
             exit 2
             ;;
     esac

@@ -12,6 +12,7 @@ React and TypeScript on WordPress's components; the storefront is blocks, Twig t
 ```
 bin/check          # every check that needs no WordPress: PHP, scripts, workflows and shell scripts
 bin/check site     # the build, the integration tests and the browser tests (npx wp-env start first)
+bin/check changed  # only the groups whose files changed since they last passed
 ```
 
 `bin/check` runs every step even after one fails and lists the failed ones. CI runs the same command, so run it
@@ -27,6 +28,9 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 - `composer install && npm ci && npm run build`, then `npx wp-env start`: the site is at `localhost:8888`, the
   test site the tests use at `localhost:8889`.
 - `npm run demo` fills the shop with sample data.
+- `bin/install-hooks` puts the checks where they cannot be forgotten, on your machine only: a git pre-push hook
+  and a Stop hook for Claude Code, both running `bin/check changed` (the groups whose files changed since they
+  last passed). `bin/install-hooks git` or `claude` for one of them, `remove` to take them away.
 
 ## Where things are
 
