@@ -89,8 +89,9 @@ test( "an extension's block is edited in its frame, holds blocks, and runs its s
 		timeout: 20000,
 	} );
 
-	// A block the owner places inside it: the appender starts a paragraph there.
-	await panel.getByRole( 'button', { name: /^Add/ } ).first().click();
+	// A block the owner places inside it: the appender starts a paragraph there. A button before WordPress 7.2,
+	// an empty paragraph since: both are labelled "Add …".
+	await panel.locator( '[aria-label^="Add"]' ).first().click();
 	await page.keyboard.type( 'Inside the panel' );
 
 	const post = await editor.publishPost();

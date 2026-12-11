@@ -2,7 +2,7 @@
 Contributors: orillacart
 Tags: ecommerce, shop, cart, checkout
 Requires at least: 6.7
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.5
 Stable tag: 2.0.0-dev
 License: GPLv3 or later

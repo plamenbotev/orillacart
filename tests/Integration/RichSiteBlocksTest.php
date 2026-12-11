@@ -121,7 +121,8 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsString($values['hero']['url'] ?? null);
         self::assertStringContainsString('/hero-', $values['hero']['url']);
         self::assertSame([$product, $term['term_id']], [$values['pick'], $values['group']]);
-        self::assertSame('<p>Hi</p>1', $values['intro'], 'formatted text is cleaned as a post');
+        // WordPress 7.2 drops a script's text with its tag; before it the text stayed.
+        self::assertMatchesRegularExpression('~^<p>Hi</p>1?$~', $values['intro'], 'formatted text is cleaned as a post');
         $items = $values['tabs'];
         self::assertIsArray($items);
         $first = $items[0] ?? null;
