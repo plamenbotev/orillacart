@@ -22,11 +22,9 @@ return (new Configuration())
     ->ignoreUnknownClassesRegex('~^(WP_|wpdb$|hyperdb$|LudicrousDB$|WpOrg\\\\|mysqli|GdImage$|Transliterator$|Factory$)~')
     // The container's configurator functions are loaded by its loader, not by the autoloader.
     ->ignoreUnknownFunctionsRegex('~^(WP_CLI|Symfony\\\\Component\\\\DependencyInjection\\\\Loader\\\\Configurator)\\\\~')
-    // The extensions are WordPress's own requirements or optional here: the Status screen says which are missing.
-    ->ignoreErrorsOnExtensions([
-        'ext-ctype', 'ext-curl', 'ext-dom', 'ext-exif', 'ext-fileinfo', 'ext-filter', 'ext-libxml', 'ext-mbstring',
-        'ext-openssl', 'ext-pcntl', 'ext-simplexml', 'ext-sodium', 'ext-tokenizer', 'ext-zip', 'ext-zlib',
-    ], [ErrorType::SHADOW_DEPENDENCY])
+    // PHP's extensions are left out: the analyser sees only those the PHP it runs on has loaded, so the same
+    // code passed on one machine and failed on another. Which the plugin needs is the Status screen's to say.
+    ->disableExtensionsAnalysis()
     // Not named in the code: the serializer reads properties through property-access, and property-info's
     // PhpStanExtractor reads doc types through these two.
     ->ignoreErrorsOnPackages(
