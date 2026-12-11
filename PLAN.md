@@ -1139,9 +1139,9 @@ the latest, and one with advisories published since the last green run.
 
 | Status | # | Priority | Item | Commit |
 |---|---|---|---|---|
-| ✅ | 787 | P1 | `composer audit` failed: Twig 3.30.0 (sandbox bypasses, fixed in 3.31.1) and symfony/serializer 8.1.11 (fixed in 8.1.12). Twig 3.31.1, serializer 8.1.14 | |
-| ✅ | 788 | P2 | WordPress 7.2 drops a script's text with its tag where older ones left the text: two integration tests expected the text. They hold on both | |
-| ✅ | 789 | P2 | WordPress 7.2's editor starts a block's inner blocks with an empty paragraph, not an "Add block" button: the e2e test of an extension's block finds either. Tested up to 7.2 | |
+| ✅ | 787 | P1 | `composer audit` failed: Twig 3.30.0 (sandbox bypasses, fixed in 3.31.1) and symfony/serializer 8.1.11 (fixed in 8.1.12). Twig 3.31.1, serializer 8.1.14 | 9855db7f |
+| ✅ | 788 | P2 | WordPress 7.2 drops a script's text with its tag where older ones left the text: two integration tests expected the text. They hold on both | 9855db7f |
+| ✅ | 789 | P2 | WordPress 7.2's editor starts a block's inner blocks with an empty paragraph, not an "Add block" button: the e2e test of an extension's block finds either. Tested up to 7.2 | 9855db7f |
 
 ## Deliberately not carried over
 
