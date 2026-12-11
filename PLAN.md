@@ -1160,7 +1160,7 @@ missing. Mutation testing (Infection) is left for later, by the user's word.
 | ✅ | 797 | P3 | stylelint for the CSS, twig-cs-fixer for the templates, actionlint and zizmor for the workflow (checkouts keep no credentials), shellcheck for the shell scripts | d48f54df |
 | ✅ | 798 | P2 | Found by the new checks: `InMemoryApiKeys` lived in another test's file, so `AssistantKeysTest` passed only after it (its own file now); two `grep -q` under `pipefail` in `bin/smoke-test-release` could fail on a match; a Deptrac violation from 6f2afc30 that CI never reached (`ExtensionFunctions` named a Symfony attribute in the Application layer: the closure comes from `config/services.php`) | d48f54df |
 | ✅ | 799 | P2 | `AGENTS.md` for whoever changes the repository, person or agent: what to run before a change is done, where things are, the rules the checks hold, what goes with every change. `CLAUDE.md` imports it | d48f54df |
-| ✅ | 800 | P2 | `bin/install-hooks` for any developer: a git pre-push hook and Claude Code's Stop hook, both running `bin/check changed` (only the groups whose files changed since they last passed; a group that passes in any `bin/check` is remembered). Adds, removes, leaves other settings and a pre-push of one's own alone | |
+| ✅ | 800 | P2 | `bin/install-hooks` for any developer: a git pre-push hook and Claude Code's Stop hook, both running `bin/check changed` (only the groups whose files changed since they last passed; a group that passes in any `bin/check` is remembered). Adds, removes, leaves other settings and a pre-push of one's own alone | 44acd42b |
 
 ## Deliberately not carried over
 
