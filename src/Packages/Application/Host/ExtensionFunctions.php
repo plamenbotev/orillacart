@@ -15,7 +15,6 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
-use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
  * What an extension keeps of its own between runs and says about them: `cache.*` (values for a while),
@@ -32,7 +31,7 @@ final readonly class ExtensionFunctions implements HostNamespace
     public function __construct(
         private ExtensionCache $cache,
         private LoggerInterface $logger,
-        #[AutowireServiceClosure(PackageService::class)]
+        /** The package service, built when first asked for: config/services.php hands the closure over. */
         private \Closure $packages,
     ) {}
 

@@ -412,6 +412,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Twig\Environment;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $container): void {
@@ -721,6 +722,8 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$twig', service('orillacart.email_twig'));
     $services->get(EmailWriter::class)->arg('$templates', service('orillacart.email_templates'));
     $services->get(EmailTemplateEditing::class)->arg('$twig', service('orillacart.email_twig'));
+    // Built when first asked for: the package service needs what needs these functions.
+    $services->get(\OrillaCart\Packages\Application\Host\ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
     $services->alias(TemplateEditing::class, EmailTemplateEditing::class);
     $services->alias(TemplateRenderer::class, TwigRenderer::class)->public();
     $services->alias(Translations::class, GettextTranslations::class);
