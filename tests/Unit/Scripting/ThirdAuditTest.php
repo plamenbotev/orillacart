@@ -4,22 +4,25 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Scripting;
 
+use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Host\Builtins;
+use OrillaCart\Scripting\Application\Host\RegexFunctions;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
-/** What the third audit of the language found and added (PLAN 802–819), each as the script now sees it. */
+/** What the third audit of the language found and added (PLAN 802–821), each as the script now sees it. */
 final class ThirdAuditTest extends TestCase
 {
     private const string NOW = '2026-12-10 12:00:00';
@@ -181,9 +184,43 @@ fn f() { return [g(1), g(1, 5, "z"), RATE, ZONES.eu[1], ZONES.fee + 1, ZONES.low
         self::assertSame(2000 * 910, $script->run('fn_f'));
     }
 
+    public function testAMapFieldTakesAnEmptyMap(): void
+    {
+        // `{}`, written so or what a filter left of a map: once refused as "takes a map, not a map".
+        $checked = ObjectDefinitions::check(['extra' => ['map', []]], ['extra' => EmptyMap::value()], false);
+        self::assertSame('{"extra":{}}', json_encode($checked));
+    }
+
+    public function testWhatAHostFunctionGivesAndTheRunKeepsIsHeld(): void
+    {
+        // Sixty lists of a thousand numbers, each made by json.parse and kept: about a megabyte.
+        $script = self::load(self::NUMBERS . "  let keep = []\n  for i in 1..60 {\n    keep = keep|merge([json.parse(text)])\n  }\n  return len(keep)\n}", new Budget(bytes: 200_000));
+        $this->expectException(BudgetExceeded::class);
+        $this->expectExceptionMessage('The script holds more than 200000 bytes of values');
+        $script->run('fn_f');
+    }
+
+    public function testWhatAHostFunctionGivesAndTheRunLetsGoOfIsNotHeld(): void
+    {
+        $script = self::load(self::NUMBERS . "  let last = 0\n  for i in 1..300 {\n    last = len(json.parse(text))\n  }\n  return last\n}", new Budget(bytes: 200_000));
+        self::assertSame(1024, $script->run('fn_f'));
+    }
+
+    public function testWhatAFunctionTheHostCallsKeepsIsHeld(): void
+    {
+        // The replacement is the script's function, run in the middle of the host's work: what it keeps is the script's.
+        $script = self::load("fn f() {\n  let piece = \"0123456789\"|split(\"\")|join(\"0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789\")\n  let keep = []\n  for i in 1..600 {\n    regex.replace(\"a\", \"/a/\", fn(found) {\n      keep = keep|merge([piece ~ i])\n      return \"b\"\n    })\n  }\n  return len(keep)\n}", new Budget(bytes: 200_000));
+        $this->expectException(BudgetExceeded::class);
+        $this->expectExceptionMessage('The script holds more than 200000 bytes of values');
+        $script->run('fn_f');
+    }
+
+    /** The start of a function with `text`, a list of 1024 numbers written as JSON. */
+    private const string NUMBERS = "fn f() {\n  let t = \"1\"\n  for i in 1..10 {\n    t = t ~ \",\" ~ t\n  }\n  let text = \"[\" ~ t ~ \"]\"\n";
+
     private static function catalog(): HostCatalog
     {
-        return HostCatalog::of([...new Builtins()->functions(), ...new TimeFunctions(new MockClock(self::NOW))->functions()]);
+        return HostCatalog::of([...new Builtins()->functions(), ...new TimeFunctions(new MockClock(self::NOW))->functions(), ...new RegexFunctions()->functions()]);
     }
 
     private static function load(string $source, Budget $budget = new Budget()): CompiledScript

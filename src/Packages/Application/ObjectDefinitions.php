@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
+use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\Money;
@@ -350,6 +351,10 @@ final class ObjectDefinitions
                 return \in_array($text, $of, true) ? $text : throw new ScriptError(\sprintf('The field "%s" takes one of %s.', $field, implode(', ', $of)));
             case 'list':
             case 'map':
+                if ($kind === 'map' && $value instanceof EmptyMap) {
+                    // `{}`: a map with nothing in it, kept as one.
+                    return $value;
+                }
                 if (!\is_array($value) || ($kind === 'list' && !array_is_list($value))) {
                     throw $wrong($kind === 'list' ? 'a list' : 'a map');
                 }

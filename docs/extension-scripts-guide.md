@@ -378,8 +378,9 @@ delete, and each `shop.*.find` or `shop.orders.create`). A call is a function th
 the functions without a namespace (`len()`, `str()`, `money()`, `min()`), `json`, `time`, `regex`, `crypto`,
 `url`, `base64`, `html`, `webhook`, the filters and the extension's own functions, so a loop may use them on
 every pass. The 16 MB are what the run holds, not what it ever made: a text or a list built up piece by piece in
-a loop costs what it is at the end, and a value no variable keeps costs nothing; what a shop function gives is
-counted when it is given. These are per handler call, not per
+a loop costs what it is at the end, and a value no variable keeps costs nothing. What a function of the host
+gives (a search's results, `json.parse`'s list) is held as what the run built itself, for as long as it keeps it;
+the memory the shop takes for its own work is not the run's. These are per handler call, not per
 request, and they are ample for anything an extension should do inline. Work that needs more belongs in a job
 (§12). The time counts what host calls wait for: no call starts once it is spent, and an HTTP call waits at most
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
@@ -1035,7 +1036,7 @@ records a query finds and answer how many; more is done a page at a time.
 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
 personal data request, whichever field it is, and a record goes with an order deleted for good. A `money` field
-keeps its currency; a `list` or `map` is at most 64 KB as JSON. A text indexed past 150 characters is found by its
+keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A text indexed past 150 characters is found by its
 whole value but sorts by its first 150. The id must be the shop's:
 a product or order it has, a customer who is one of its customers (not its staff, not another site's user);
 another is refused with which (`There is no customer 2 in this shop`).

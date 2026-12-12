@@ -26,14 +26,13 @@ final class Context
     private int $emails = 0;
     private int $jobs = 0;
     private int $queries = 0;
-    private int $bytes = 0;
     private float $startedAt;
 
     /**
      * The functions running, outermost first, each with the line it is at (design 71): where an error happened
      * and what called it, in every run.
      *
-     * @var list<array{fn: string, line: int, returned: bool}>
+     * @var list<array{fn: string, line: int, returned: bool, fromHost: bool}>
      */
     private array $frames = [];
 
@@ -52,40 +51,56 @@ final class Context
     ) {
         $this->startedAt = hrtime(true) / 1e9;
         $this->heldAtStart = memory_get_usage();
+        $this->turnedAt = $this->heldAtStart;
     }
 
     /** The memory PHP had in use when the run began: what the script holds is counted from here. */
     private int $heldAtStart;
-    /** The memory host functions and a recording took while they worked: the shop's, not the script's. */
+    /** The memory the host took for its own work (a host function, a recording): the shop's, not the script's. */
     private int $outside = 0;
+    /** Whether the host works now, not the script; and PHP's memory when the one last took over from the other. */
+    private bool $hostWorks = false;
+    private int $turnedAt;
     /** The most the run held at once. */
     private int $most = 0;
 
     /**
-     * The bytes of values the run holds now: what it built and still keeps (by PHP's own count of its memory, less
-     * what the host took for its own work), and all a host function gave it. A value it lets go of is no longer
-     * held, so a text or a list that grows item by item in a loop costs what it is at the end, not every copy on
-     * the way.
+     * The bytes of values the run holds now: what it built and still keeps, by PHP's own count of its memory less
+     * what the host took for its own work. A value it lets go of is no longer held, so a text or a list that grows
+     * item by item in a loop costs what it is at the end, not every copy on the way. While the host works, the
+     * script holds what it held when the host began.
      */
     private function held(): int
     {
-        $held = max(0, memory_get_usage() - $this->heldAtStart - $this->outside) + $this->bytes;
+        $held = max(0, ($this->hostWorks ? $this->turnedAt : memory_get_usage()) - $this->heldAtStart - $this->outside);
         $this->most = max($this->most, $held);
 
         return $held;
     }
 
-    /** Stops the run when it holds more than its bytes. */
-    private function holds(): void
+    /** Stops the run when it holds more than its bytes, or would with so many more. */
+    private function holds(int $more = 0): void
     {
-        if ($this->held() > $this->budget->bytes) {
+        if ($this->held() + $more > $this->budget->bytes) {
             throw new BudgetExceeded(\sprintf('The script holds more than %d bytes of values', $this->budget->bytes));
         }
     }
 
+    /** The host or the script takes over: the memory taken since the last turn is the one's that worked. */
+    private function turn(bool $toHost): void
+    {
+        $now = memory_get_usage();
+        if ($this->hostWorks) {
+            $this->outside += $now - $this->turnedAt;
+        }
+        $this->turnedAt = $now;
+        $this->hostWorks = $toHost;
+    }
+
     /**
      * Runs what is the host's own work (a host function, a line of a recording): the memory it takes is not the
-     * script's.
+     * script's. A function of the script the host calls meanwhile (cache.remember's, a replacement's) is the
+     * script's again: enter() and leave() turn it over and back.
      *
      * @template T
      *
@@ -95,12 +110,32 @@ final class Context
      */
     private function outside(\Closure $work): mixed
     {
-        $before = memory_get_usage();
+        $was = $this->hostWorks;
+        $this->turn(true);
         try {
             return $work();
         } finally {
-            $this->outside += memory_get_usage() - $before;
+            $this->turn($was);
         }
+    }
+
+    /**
+     * Runs a host function. What it gives back is the script's from then on, held as any value it built: counted
+     * by its size (Ops::size), within what the call took.
+     *
+     * @param \Closure(): mixed $work
+     */
+    private function given(\Closure $work): mixed
+    {
+        $before = $this->outside;
+        $result = $this->outside($work);
+        $took = $this->outside - $before;
+        if ($took > 0) {
+            $this->outside -= min($took, Ops::size($result));
+        }
+        $this->holds();
+
+        return $result;
     }
 
     /** @var array<string, string|bool|null> settings the run saved, read as saved */
@@ -202,7 +237,12 @@ final class Context
     /** A function of the script starts: its name as the script wrote it, and its line. */
     public function enter(string $function, int $line): void
     {
-        $this->frames[] = ['fn' => $function, 'line' => $line, 'returned' => false];
+        // Called by the host in the middle of its work (a callback): what it builds is the script's.
+        $fromHost = $this->hostWorks;
+        if ($fromHost) {
+            $this->turn(false);
+        }
+        $this->frames[] = ['fn' => $function, 'line' => $line, 'returned' => false, 'fromHost' => $fromHost];
         if ($this->recorder !== null) {
             $this->outside(fn() => $this->recorder->enter($function, $line, \count($this->frames)));
         }
@@ -248,6 +288,9 @@ final class Context
             // An error goes through: the stack is kept as it was where the error left the innermost function.
             $this->failedAt ??= array_map(static fn(array $f): array => ['fn' => $f['fn'], 'line' => $f['line']], [...$this->frames, $frame]);
             $this->outside(fn() => $this->recorder?->unwound(\count($this->frames) + 1));
+        }
+        if ($frame !== null && $frame['fromHost']) {
+            $this->turn(true);
         }
     }
 
@@ -305,7 +348,8 @@ final class Context
     }
 
     /**
-     * Counts what a host function gives the script, all of it, as the bytes it made: a search's results, an answer.
+     * What a host function is about to give the script, all of it (a search's results, an answer): the run stops
+     * here when it would hold too much with it, before the host does more work for it.
      *
      * @template T
      *
@@ -315,8 +359,7 @@ final class Context
      */
     public function measured(mixed $value): mixed
     {
-        $this->bytes += Ops::size($value);
-        $this->holds();
+        $this->holds(Ops::size($value));
 
         return $value;
     }
@@ -332,11 +375,10 @@ final class Context
         return $left;
     }
 
-    /** Counts the bytes of text a host function made, as measured() does a value. */
+    /** A text a host function is about to give the script, checked as measured() checks a value. */
     public function text(string $text): string
     {
-        $this->bytes += \strlen($text);
-        $this->holds();
+        $this->holds(\strlen($text));
 
         return $text;
     }
@@ -400,7 +442,7 @@ final class Context
     {
         try {
             // An amount the host gives in a map with a currency is in that currency (Ops::withCurrencies).
-            return Ops::withCurrencies($this->outside(fn(): mixed => ($function->callable)($this, ...$captured, ...$args)));
+            return Ops::withCurrencies($this->given(fn(): mixed => ($function->callable)($this, ...$captured, ...$args)));
         } catch (RuleViolation|\JsonException|\ValueError $e) {
             throw new ScriptError($e->getMessage(), 0, $e);
         }

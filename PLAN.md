@@ -1196,6 +1196,8 @@ the host namespaces (`shop.*`, `http`, `cart`), the declarations, the in-package
 | ✅ | 817 | P2 | Parameters with a default, `fn label(order, short = false, sep = ", ")`: a value written out, those with one last; top-level functions' calls checked as the package compiles, closures' and filters' functions when called | a6c5eafe |
 | ✅ | 818 | P2 | Constants, `let NAME = value` at the top level: a number, a string, true, false, null, `money("…")`, a list or a map of those, or an earlier constant, read by name in every function and never changed | a6c5eafe |
 | ✅ | 819 | P3 | `m.f(1)` on a function kept in a map stays refused as the package compiles (a method call on a value is far more often another language's habit than this); the finding names `m["f"](1)` | a6c5eafe |
+| ✅ | 820 | P1 | The run's 16 MB count what a host function gives it: a value `json.parse`, a search or a split returned and the run kept was written off as the host's memory, so a loop could keep any amount. The host and the script now take turns in the count (a function of the script the host calls, as a replacement's, is the script's again), and what a host function returns is the script's by its size; a host function's own work is not counted while it runs, so a search that loads much cannot stop the run that asked | |
+| ✅ | 821 | P2 | A `map` field of a record takes `{}`: it was refused as "takes a map, not a map", which a filter that empties a map (804) now gives | |
 
 ## Deliberately not carried over
 
