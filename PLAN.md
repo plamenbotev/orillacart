@@ -1169,7 +1169,7 @@ there" by key. What lists lacked were the two operations.
 
 | Status | # | Priority | Item | Commit |
 |---|---|---|---|---|
-| ✅ | 801 | P3 | Filters `intersect(other)` and `without(other)`: the items that are, or are not, among another list's or map's, equal as `unique` tells them, each side walked once (the other's looked up by identity, not compared one by one) | |
+| ✅ | 801 | P3 | Filters `intersect(other)` and `without(other)`: the items that are, or are not, among another list's or map's, equal as `unique` tells them, each side walked once (the other's looked up by identity, not compared one by one) | 43368f87 |
 
 ## Deliberately not carried over
 
