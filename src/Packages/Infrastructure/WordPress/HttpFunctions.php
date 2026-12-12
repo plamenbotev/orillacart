@@ -10,7 +10,6 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
@@ -62,33 +61,8 @@ final readonly class HttpFunctions implements HostNamespace
         }
         $options = HostRules::httpOptions('http.' . strtolower($method), $options);
         $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
-        $headers = [];
-        foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
-            $name = (string) $name;
-            $value = Ops::text($value);
-            // A line break would start a header of its own, written by whoever gave the value.
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
-                throw new ScriptError(\sprintf('"%s" is not a header a request can send: a name of letters, digits and -, a value of one line.', mb_strimwidth($name, 0, 40, '…')));
-            }
-            $headers[$name] = $value;
-        }
-        // A content type the script gave, in any case, is the one sent.
-        $typed = \in_array('content-type', array_map(strtolower(...), array_keys($headers)), true);
-        $body = null;
-        if (\array_key_exists('json', $options)) {
-            $body = Ops::json($options['json']);
-            if (!$typed) {
-                $headers['Content-Type'] = 'application/json';
-            }
-        } elseif (\is_array($options['form'] ?? null)) {
-            $body = EncodingFunctions::query($options['form']);
-            if (!$typed) {
-                $headers['Content-Type'] = 'application/x-www-form-urlencoded';
-            }
-        } elseif (isset($options['body'])) {
-            $body = Ops::text($options['body']);
-        }
-        $timeout = isset($options['timeout']) ? min(self::MOST_SECONDS, max(1, (int) Ops::text($options['timeout']))) : self::MOST_SECONDS;
+        [$headers, $body] = HostRules::httpSent($options);
+        $timeout = isset($options['timeout']) ? min(self::MOST_SECONDS, max(1, Ops::integer($options['timeout']))) : self::MOST_SECONDS;
         // A call waits no longer than the run has left.
         $timeout = min((float) $timeout, $c->secondsLeft());
         $this->quota->take($c, HourlyQuota::HTTP, 'HTTP calls');
@@ -126,6 +100,6 @@ final readonly class HttpFunctions implements HostNamespace
             $answered[strtolower((string) $name)] = \is_array($value) ? implode(', ', array_map(static fn(mixed $part): string => \is_scalar($part) ? (string) $part : '', $value)) : (\is_scalar($value) ? (string) $value : '');
         }
 
-        return ['status' => (int) wp_remote_retrieve_response_code($response), 'headers' => $answered, 'body' => $text, 'json' => \is_array($json) || \is_scalar($json) || $json instanceof EmptyMap ? $json : null, 'truncated' => $truncated];
+        return ['status' => (int) wp_remote_retrieve_response_code($response), 'headers' => $answered, 'body' => $text, 'json' => \is_array($json) || \is_scalar($json) || Ops::isMap($json) ? $json : null, 'truncated' => $truncated];
     }
 }

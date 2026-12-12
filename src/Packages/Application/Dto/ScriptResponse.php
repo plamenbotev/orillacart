@@ -23,4 +23,29 @@ final readonly class ScriptResponse
         public ?string $url = null,
         public string $message = '',
     ) {}
+
+    /**
+     * A script's value as a JSON answer: a map as it is, a list as a list, anything else under `result`. A map
+     * with no keys, or under 0, 1, 2…, at the top is its items, which WordPress writes as a list; inside the
+     * answer such a map stays one.
+     *
+     * @param mixed $plain what Ops::plain() made of the value
+     */
+    public static function json(mixed $plain, int $status = 200): self
+    {
+        if ($plain instanceof \stdClass) {
+            $plain = [];
+        } elseif ($plain instanceof \ArrayObject) {
+            $plain = $plain->getArrayCopy();
+        }
+        if (!\is_array($plain)) {
+            return new self(self::JSON, $status, ['result' => $plain]);
+        }
+        $map = [];
+        foreach ($plain as $key => $item) {
+            $map[(string) $key] = $item;
+        }
+
+        return new self(self::JSON, $status, $map);
+    }
 }

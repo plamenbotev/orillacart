@@ -46,6 +46,8 @@ final class Ops
     ];
     /** @var array<string, array{int, int}> the arguments each test takes */
     public const array TEST_ARGUMENTS = ['has' => [1, 1]];
+    /** About the bytes PHP takes for one short text in a list, past its letters: what a split into pieces costs. */
+    private const int PIECE = 48;
     /** The bytes a filter may make when the caller does not say: the shop's ceiling for one run. */
     public const int ROOM = 16 * 1024 * 1024;
     /** How deep a value may nest for `json` and the host: deeper is a script's mistake, or a value built to blow up. */
@@ -93,27 +95,48 @@ final class Ops
     public static function withCurrencies(mixed $value, ?string $currency = null, int $depth = 0): mixed
     {
         if ($value instanceof Money) {
-            if ($currency !== null && self::currencyOf($value) === null) {
-                self::$currencies ??= new \WeakMap();
-                self::$currencies[$value] = $currency;
+            if ($currency === null || self::currencyOf($value) !== null) {
+                return $value;
             }
+            // An amount of its own, not the one given: money the script made and passed through a function
+            // (debug(), error()) is still the script's, and does not change under it.
+            $own = clone $value;
+            self::$currencies ??= new \WeakMap();
+            self::$currencies[$own] = $currency;
 
-            return $value;
+            return $own;
+        }
+        if ($value instanceof NumberedMap) {
+            $items = self::withCurrencies($value->items, $currency, $depth);
+
+            return self::$retagged && \is_array($items) ? self::mapOf($items) : $value;
         }
         if (\is_array($value) && $depth < self::DEPTH) {
+            self::walked(\count($value));
             $own = $value['currency'] ?? null;
             if (\is_string($own) && preg_match('/^[A-Z]{3}$/', $own) === 1) {
                 $currency = $own;
             }
-            foreach ($value as $item) {
-                if ($item instanceof Money || \is_array($item)) {
-                    self::withCurrencies($item, $currency, $depth + 1);
+            foreach ($value as $key => $item) {
+                if ($item instanceof Money || \is_array($item) || $item instanceof NumberedMap) {
+                    $with = self::withCurrencies($item, $currency, $depth + 1);
+                    if ($with instanceof Money ? $with !== $item : self::$retagged) {
+                        $value[$key] = $with;
+                        $changed = true;
+                    }
                 }
             }
+            self::$retagged = $changed ?? false;
+
+            return $value;
         }
+        self::$retagged = false;
 
         return $value;
     }
+
+    /** Whether the list or map withCurrencies() last walked came back changed: its unchanged ones are not copied. */
+    private static bool $retagged = false;
 
     /**
      * The currency a host function is told for an amount: the one written, else the amount's own; the two must agree.
@@ -147,6 +170,31 @@ final class Ops
         return EmptyMap::value();
     }
 
+    /**
+     * A map the script made, as the value that stays one: `{}` with no keys, a NumberedMap while its keys are
+     * 0, 1, 2…, the array itself otherwise.
+     *
+     * @param array<mixed> $map
+     *
+     * @return array<mixed>|EmptyMap|NumberedMap
+     */
+    public static function mapOf(array $map): array|EmptyMap|NumberedMap
+    {
+        return $map === [] ? EmptyMap::value() : (array_is_list($map) ? new NumberedMap($map) : $map);
+    }
+
+    /** Whether the value is a map: one of keys of its own, `{}`, or one whose keys are 0, 1, 2… */
+    public static function isMap(mixed $value): bool
+    {
+        return $value instanceof EmptyMap || $value instanceof NumberedMap || \is_array($value) && !array_is_list($value);
+    }
+
+    /** A list's or a map's items as PHP's array, whichever way the map is kept; anything else as it is. */
+    public static function items(mixed $value): mixed
+    {
+        return $value instanceof EmptyMap ? [] : ($value instanceof NumberedMap ? $value->items : $value);
+    }
+
     public static function truthy(mixed $value): bool
     {
         if ($value instanceof Money) {
@@ -167,22 +215,31 @@ final class Ops
     /** `a.name`, `a[key]`: null when there is no such member, as Twig without strict variables. */
     public static function get(mixed $object, mixed $key): mixed
     {
+        // A map under 0, 1, 2… is read by its keys; only a list counts from its end.
+        $list = \is_array($object) && array_is_list($object);
+        $object = $object instanceof NumberedMap ? $object->items : $object;
         if (\is_array($object)) {
-            if (\is_int($key) && $key < 0 && array_is_list($object)) {
+            if (\is_int($key) && $key < 0 && $list) {
                 // A list counts from its end as text does: [1, 2, 3][-1] is 3.
                 return $object[\count($object) + $key] ?? null;
             }
             if (\is_int($key) || \is_string($key)) {
                 return $object[$key] ?? null;
             }
-            if (\is_float($key) && $key === floor($key)) {
+            if (\is_float($key) && $key === floor($key) && abs($key) < PHP_INT_MAX) {
                 return $object[(int) $key] ?? null;
             }
 
             return null;
         }
         if (\is_string($object) && \is_int($key)) {
-            return mb_substr($object, $key, 1) === '' ? null : mb_substr($object, $key, 1);
+            // A place the text has not: before its first letter, counted from the end, as after its last.
+            $length = mb_strlen($object);
+            if ($key < -$length || $key >= $length) {
+                return null;
+            }
+
+            return mb_substr($object, $key, 1);
         }
         if ($object instanceof Money && \is_string($key)) {
             return match ($key) {
@@ -196,21 +253,47 @@ final class Ops
     }
 
     /**
-     * `a.b.c = value` on a copy of a: PHP's arrays are values, so the caller keeps the result.
+     * `a.b.c = value`: the variable's own list or map is changed where it stands and given back, so a list filled
+     * item by item costs its items, not its length each time (a copy is made only of what another variable
+     * also holds, as PHP's arrays do). What it cannot do it refuses before it changes anything.
      *
      * @param list<mixed> $path
      *
+     * @return array<mixed>|EmptyMap|NumberedMap
+     */
+    public static function assign(mixed &$root, array $path, mixed $value): array|EmptyMap|NumberedMap
+    {
+        if (!$root instanceof NumberedMap && !$root instanceof EmptyMap) {
+            return self::assigned($root, $path, $value);
+        }
+        // A map stays a map whatever its keys: its items are taken out (the variable let go of them, so they
+        // are changed where they stand), changed as a map's, and kept again as the map they now are.
+        $items = self::items($root);
+        $was = $root instanceof EmptyMap ? $root : null;
+        $root = null;
+        try {
+            self::assigned($items, $path, $value, false);
+        } catch (\Throwable $e) {
+            $root = $was ?? self::mapOf(\is_array($items) ? $items : []);
+
+            throw $e;
+        }
+
+        return $root = self::mapOf(\is_array($items) ? $items : []);
+    }
+
+    /**
+     * @param list<mixed> $path
+     * @param bool|null   $list whether the root is a list; null when its array tells
+     *
      * @return array<mixed>
      */
-    public static function assign(mixed $root, array $path, mixed $value): array
+    private static function assigned(mixed &$root, array $path, mixed $value, ?bool $list = null): array
     {
-        $list = \is_array($root) && array_is_list($root);
-        if ($root instanceof EmptyMap) {
-            $root = [];
-        }
         if (!\is_array($root)) {
             throw new ScriptError('Only a list or a map takes a member');
         }
+        $list ??= array_is_list($root);
         $key = array_shift($path);
         if (!\is_int($key) && !\is_string($key)) {
             throw new ScriptError('A key is a string or a number');
@@ -233,7 +316,24 @@ final class Ops
 
             return $root;
         }
-        $root[$key] = self::assign($root[$key] ?? EmptyMap::value(), $path, $value);
+        // The member is taken out while it is changed, so it too is changed where it stands; put back as it
+        // was when the change is refused further in.
+        $had = \array_key_exists($key, $root);
+        // A member that is not there is made: a list when its first item goes to place 0, a map otherwise.
+        $member = $had ? $root[$key] : (($path[0] ?? null) === 0 ? [] : EmptyMap::value());
+        if ($had) {
+            $root[$key] = null;
+        }
+        try {
+            self::assign($member, $path, $value);
+        } catch (\Throwable $e) {
+            if ($had) {
+                $root[$key] = $member;
+            }
+
+            throw $e;
+        }
+        $root[$key] = $member;
 
         return $root;
     }
@@ -259,12 +359,12 @@ final class Ops
         if (\is_int($a) && \is_float($b) || \is_float($a) && \is_int($b)) {
             return (float) $a === (float) $b;
         }
-        $a = $a instanceof EmptyMap ? [] : $a;
-        $b = $b instanceof EmptyMap ? [] : $b;
+        [$a, $b] = [self::items($a), self::items($b)];
         if (\is_array($a) && \is_array($b)) {
             if (\count($a) !== \count($b)) {
                 return false;
             }
+            self::walked(\count($a));
             foreach ($a as $key => $item) {
                 if (!\array_key_exists($key, $b) || !self::eq($item, $b[$key])) {
                     return false;
@@ -310,7 +410,9 @@ final class Ops
             return self::inCurrency(self::money(static fn(): Money => $first->add($second)), self::shared($first, $second, '+'));
         }
 
-        return self::wholeOnly($a, $b, '+', self::finite(self::number($a, '+') + self::number($b, '+')));
+        [$x, $y] = [self::number($a, '+'), self::number($b, '+')];
+
+        return self::wholeOnly($x, $y, '+', self::finite($x + $y));
     }
 
     public static function sub(mixed $a, mixed $b): int|float|Money
@@ -321,7 +423,9 @@ final class Ops
             return self::inCurrency(self::money(static fn(): Money => $first->subtract($second)), self::shared($first, $second, '-'));
         }
 
-        return self::wholeOnly($a, $b, '-', self::finite(self::number($a, '-') - self::number($b, '-')));
+        [$x, $y] = [self::number($a, '-'), self::number($b, '-')];
+
+        return self::wholeOnly($x, $y, '-', self::finite($x - $y));
     }
 
     public static function mul(mixed $a, mixed $b): int|float|Money
@@ -336,7 +440,9 @@ final class Ops
             return self::scaled($b, self::number($a, '*'), false);
         }
 
-        return self::wholeOnly($a, $b, '*', self::finite(self::number($a, '*') * self::number($b, '*')));
+        [$x, $y] = [self::number($a, '*'), self::number($b, '*')];
+
+        return self::wholeOnly($x, $y, '*', self::finite($x * $y));
     }
 
     /** `a / b`: money by a number is money; money by money is how many times one goes into the other. */
@@ -365,6 +471,7 @@ final class Ops
     /** `a ** b`: a to the power of b. */
     public static function pow(mixed $a, mixed $b): int|float
     {
+        self::noMoney($a, $b, '**');
         $base = self::number($a, '**');
         $exponent = self::number($b, '**');
         if ((float) $base === 0.0 && $exponent < 0) {
@@ -381,6 +488,7 @@ final class Ops
     /** `a // b`: how many whole times b goes into a, rounded down (-7 // 2 is -4); whole numbers exactly, whatever their size. */
     public static function intdiv(mixed $a, mixed $b): int
     {
+        self::noMoney($a, $b, '//');
         $divisor = self::number($b, '//');
         if ((float) $divisor === 0.0) {
             throw new ScriptError('Division by zero');
@@ -408,6 +516,7 @@ final class Ops
     /** `a % b`: what `//` leaves over, so a == (a // b) * b + a % b: it has the sign of b (-7 % 2 is 1). */
     public static function mod(mixed $a, mixed $b): int|float
     {
+        self::noMoney($a, $b, '%');
         $divisor = self::number($b, '%');
         if ((float) $divisor === 0.0) {
             throw new ScriptError('Division by zero');
@@ -419,9 +528,17 @@ final class Ops
 
             return $rest !== 0 && ($rest < 0) !== ($divisor < 0) ? $rest + $divisor : $rest;
         }
-        $rest = fmod($dividend, $divisor);
+        $rest = self::finite(fmod($dividend, $divisor));
 
         return $rest !== 0.0 && ($rest < 0) !== ($divisor < 0) ? $rest + $divisor : $rest;
+    }
+
+    /** `%`, `//` and `**` are of numbers: money in them would come out a plain number, its currency and its cents' exactness gone without a word. */
+    private static function noMoney(mixed $a, mixed $b, string $operator): void
+    {
+        if ($a instanceof Money || $b instanceof Money) {
+            throw new ScriptError(\sprintf('"%s" takes numbers, not money: money is added, subtracted, multiplied and divided; num(price.amount) is its amount as a number', $operator));
+        }
     }
 
     public static function neg(mixed $a): int|float|Money
@@ -432,20 +549,157 @@ final class Ops
 
         $number = self::number($a, '-');
 
-        return self::wholeOnly($number, 0, '-', -$number);
+        return self::wholeOnly($number, 0, '-', self::finite(-$number));
     }
 
     /** `a ~ b`: strings; numbers and money by their text; null as nothing. */
     public static function concat(mixed $a, mixed $b): string
     {
-        return self::text($a) . self::text($b);
+        $a = self::text($a);
+        $b = self::text($b);
+        if (\strlen($a) + \strlen($b) > self::LARGE) {
+            self::spare($a, $b);
+        }
+
+        return $a . $b;
+    }
+
+    /** Asked now and then in the middle of a walk through a value: the run's own check of its time and memory. */
+    private static ?\Closure $watch = null;
+    private static int $walked = 0;
+
+    /**
+     * Sets who is asked in the middle of long walks, and gives who was: a run sets its own check as it starts and
+     * puts the earlier one back as it ends.
+     */
+    public static function watched(?\Closure $watch): ?\Closure
+    {
+        $was = self::$watch;
+        self::$watch = $watch;
+
+        return $was;
+    }
+
+    /** @var (\Closure(): int)|null says how many bytes the running script's values take at most; null outside a run */
+    private static ?\Closure $holding = null;
+
+    /** Sets who says what the run's values take at most, and gives who did: set and put back as watched() is. */
+    /**
+     * @param (\Closure(): int)|null $holding
+     *
+     * @return (\Closure(): int)|null
+     */
+    public static function held(?\Closure $holding): ?\Closure
+    {
+        $was = self::$holding;
+        self::$holding = $holding;
+
+        return $was;
+    }
+
+    /**
+     * Counts the items a walk through a value passed (comparing, copying, telling apart) and asks the run's check
+     * every so many. A list may hold itself twice, and that one twice again: sixty steps make a value of 2^60
+     * items that takes no memory, and a walk through it must be able to end.
+     */
+    public static function walked(int $items): void
+    {
+        if ((self::$walked += $items + 1) >= 1 << 13) {
+            self::$walked = 0;
+            if (self::$watch !== null) {
+                (self::$watch)();
+            }
+        }
+    }
+
+    /** From so many bytes or items on, a value's work is checked against what the server has left. */
+    private const int LARGE = 1 << 18;
+    /** The memory left to PHP that a run keeps clear of: running into PHP's own limit ends the whole request. */
+    public const int SPARE = 4 * 1024 * 1024;
+
+    /** PHP's memory_limit as last read, and the bytes it says: read again when the setting changes. */
+    private static ?string $limitRead = null;
+    private static int $limit = PHP_INT_MAX;
+
+    /** The bytes PHP may still take before its memory_limit, which no script's budget may outrun. */
+    public static function serverHasLeft(): int
+    {
+        $written = trim((string) \ini_get('memory_limit'));
+        if ($written !== self::$limitRead) {
+            self::$limitRead = $written;
+            $number = (int) $written;
+            self::$limit = $number <= 0 ? PHP_INT_MAX : $number * match (strtolower(substr($written, -1))) {
+                'g' => 1024 ** 3,
+                'm' => 1024 ** 2,
+                'k' => 1024,
+                default => 1,
+            };
+        }
+
+        // What PHP took from the system, not only what is in use: its limit counts the first.
+        return self::$limit === PHP_INT_MAX ? PHP_INT_MAX : self::$limit - memory_get_usage(true);
+    }
+
+    /**
+     * Stops the run before work on large values could take PHP past its own memory: a sort, a merge or a join
+     * takes a few times what its values hold while it works, and PHP ends the whole request when it has no more.
+     * Small values are not looked at, so this costs nothing where there is no risk.
+     */
+    public static function spare(mixed ...$values): void
+    {
+        $left = self::serverHasLeft();
+        if ($left === PHP_INT_MAX) {
+            return;
+        }
+        $most = intdiv(max(0, $left - self::SPARE), 3);
+        // Nothing the script works on is larger than all it holds, which the run knows without a walk: asked on
+        // every call and every filter, this must cost nothing where there is room.
+        $held = self::$holding !== null ? (self::$holding)() : memory_get_usage();
+        if ($held <= $most) {
+            return;
+        }
+        $bytes = 0;
+        // A text held in many places is one text: told by its length and its ends, which is enough for a guess
+        // that errs towards letting the work begin (the run's own budget still counts what it makes).
+        $seen = [];
+        foreach ($values as $value) {
+            $value = $value instanceof NumberedMap ? $value->items : $value;
+            if (\is_string($value) && \strlen($value) > self::LARGE) {
+                $bytes += \strlen($value);
+            } elseif (\is_array($value) && \count($value) > self::LARGE >> 6) {
+                // Walked only as far as it takes to know it is too much: a list holding itself over and over is
+                // small in memory and endless to walk.
+                $walk = [$value];
+                while ($walk !== [] && $bytes <= $most) {
+                    $list = array_pop($walk);
+                    $bytes += \count($list) * self::PIECE;
+                    foreach ($list as $item) {
+                        if (\is_string($item)) {
+                            $length = \strlen($item);
+                            if ($length <= 64) {
+                                $bytes += $length;
+                            } elseif (!isset($seen[$mark = $length . ':' . substr($item, 0, 16) . substr($item, -16)])) {
+                                $seen[$mark] = true;
+                                $bytes += $length;
+                            }
+                        } elseif (\is_array($item)) {
+                            $walk[] = $item;
+                        } elseif ($item instanceof NumberedMap) {
+                            $walk[] = $item->items;
+                        }
+                    }
+                }
+            }
+        }
+        // Nothing the script holds is larger than all PHP holds.
+        if (min($bytes, $held) > $most) {
+            throw new BudgetExceeded('The server has too little memory left for the script to go on');
+        }
     }
 
     public static function in(mixed $needle, mixed $haystack): bool
     {
-        if ($haystack instanceof EmptyMap) {
-            return false;
-        }
+        $haystack = self::items($haystack);
         if (\is_array($haystack)) {
             foreach ($haystack as $item) {
                 if (self::eq($needle, $item)) {
@@ -534,8 +788,8 @@ final class Ops
      */
     public static function range(mixed $a, mixed $b): array
     {
-        $from = (int) self::number($a, '..');
-        $to = (int) self::number($b, '..');
+        $from = self::int($a, '..');
+        $to = self::int($b, '..');
         if (abs($to - $from) >= 10000) {
             throw new ScriptError('A range holds at most 10 000 numbers');
         }
@@ -552,9 +806,10 @@ final class Ops
      */
     public static function iterable(mixed $value, ?string $taker = null): array
     {
-        if ($value === null || $value instanceof EmptyMap) {
+        if ($value === null) {
             return [];
         }
+        $value = self::items($value);
         if (!\is_array($value)) {
             throw new ScriptError($taker === null
                 ? \sprintf('"for" walks a list or a map, not %s', self::kind($value))
@@ -639,21 +894,31 @@ final class Ops
     }
 
     /** A text that is the same for equal values: 1 and 1.0 alike, money by amount and currency, lists and maps deeply. */
-    private static function identity(mixed $value): string
+    private static function identity(mixed $value, int $depth = 0): string
     {
         if ($value instanceof Money) {
             return 'm' . $value->tenThousandths . ':' . (self::currencyOf($value) ?? '');
         }
-        if (\is_float($value) && $value === floor($value) && abs($value) < PHP_INT_MAX) {
-            $value = (int) $value;
+        if (\is_float($value)) {
+            // A decimal by every digit it has, as == compares it: 0.1 + 0.2 is not 0.3 here either.
+            return $value === floor($value) && abs($value) < PHP_INT_MAX ? 'int:' . (int) $value : 'float:' . \sprintf('%.17g', $value);
         }
-        if (\is_array($value) || $value instanceof EmptyMap) {
-            $items = $value instanceof EmptyMap ? [] : $value;
+        $value = self::items($value);
+        if (\is_array($value)) {
+            if ($depth >= self::DEPTH) {
+                throw new ScriptError(\sprintf('A value nested more than %d levels deep cannot be told from another', self::DEPTH));
+            }
+            $items = $value;
+            self::walked(\count($items));
             if (!array_is_list($items)) {
                 ksort($items);
             }
 
-            return (array_is_list($items) ? 'l' : 'h') . serialize(array_map(self::identity(...), $items));
+            return (array_is_list($items) ? 'l' : 'h') . serialize(array_map(static fn(mixed $item): string => self::identity($item, $depth + 1), $items));
+        }
+        if (\is_string($value)) {
+            // A long text is read through to tell it apart: time, as a walk through a list is.
+            self::walked(\strlen($value) >> 10);
         }
 
         return get_debug_type($value) . ':' . self::text($value);
@@ -665,11 +930,11 @@ final class Ops
         if (\is_int($value) || \is_string($value)) {
             return $value;
         }
-        if (\is_float($value) && $value === floor($value)) {
+        if (\is_float($value) && $value === floor($value) && abs($value) < PHP_INT_MAX) {
             return (int) $value;
         }
 
-        throw new ScriptError(\sprintf('A key is a string or a number, not %s', self::kind($value)));
+        throw new ScriptError(\is_float($value) ? \sprintf('A key is a string or a whole number, not %s', self::text($value)) : \sprintf('A key is a string or a number, not %s', self::kind($value)));
     }
 
     /** `fail x`: x an error value from unavailable(), refused() or error(), or a message. */
@@ -699,26 +964,27 @@ final class Ops
      */
     public static function filter(string $name, mixed $value, array $args, int $room = self::ROOM): mixed
     {
-        $result = self::filtered($name, $value, $args, $room);
-        // A map with nothing left of it is still a map: JSON writes it {}, not [].
-        if ($result === [] && \in_array($name, self::KEEP_THEIR_KIND, true) && ($value instanceof EmptyMap || \is_array($value) && !array_is_list($value))) {
-            return EmptyMap::value();
-        }
+        self::spare($value, ...$args);
+        $map = self::isMap($value);
+        $result = self::filtered($name, $name === 'json' || $name === 'default' ? $value : self::items($value), $args, $room, $map);
 
-        return $result;
+        // What is left of a map is still a map, whatever keys it has left: {} with none, never a list.
+        return $map && \is_array($result) && \in_array($name, self::KEEP_THEIR_KIND, true) ? self::mapOf($result) : $result;
     }
 
     /**
      * @param list<mixed> $args
      */
-    private static function filtered(string $name, mixed $value, array $args, int $room): mixed
+    private static function filtered(string $name, mixed $value, array $args, int $room, bool $map): mixed
     {
-        if ($value instanceof EmptyMap && $name !== 'json' && $name !== 'default') {
-            $value = [];
-        }
         switch ($name) {
             case 'abs':
-                return $value instanceof Money ? ($value->isNegative() ? self::neg($value) : $value) : abs(self::number($value, 'abs'));
+                if ($value instanceof Money) {
+                    return $value->isNegative() ? self::neg($value) : $value;
+                }
+                $number = self::number($value, 'abs');
+
+                return self::wholeOnly($number, 0, 'abs', self::finite(abs($number)));
             case 'capitalize':
                 return mb_strtoupper(mb_substr(self::text($value), 0, 1)) . mb_strtolower(mb_substr(self::text($value), 1));
             case 'default':
@@ -764,13 +1030,12 @@ final class Ops
                 // Lists are joined; a map takes the other's keys, its own replaced, numbers as keys kept (ids).
                 $with = $args[0] ?? [];
                 $first = self::iterable($value, $name);
-                $second = self::iterable($with);
-                if (array_is_list($first) && array_is_list($second) && !$value instanceof EmptyMap && !$with instanceof EmptyMap) {
+                $second = self::iterable($with, $name);
+                if (!$map && !self::isMap($with)) {
                     return array_merge($first, $second);
                 }
-                $merged = array_replace($first, $second);
 
-                return $merged === [] ? EmptyMap::value() : $merged;
+                return self::mapOf(array_replace($first, $second));
             case 'number':
                 $number = self::number($value, 'number');
                 $decimals = self::decimals($args[0] ?? 0, 'number', 0);
@@ -786,14 +1051,14 @@ final class Ops
                     // Exact: the amount rounded as the shop rounds, never through a float.
                     $decimals = self::decimals($args[0] ?? 2, 'amount', 0, Money::DECIMALS);
 
-                    return $value->rounded($decimals)->format($decimals);
+                    return self::money(static fn(): Money => $value->rounded($decimals))->format($decimals);
                 }
 
                 return number_format(self::number($value, 'amount'), self::decimals($args[0] ?? 2, 'amount', 0), '.', '');
             case 'replace':
                 $text = self::text($value);
                 $pairs = $args[0] ?? [];
-                if (!\is_array($pairs) && !$pairs instanceof EmptyMap) {
+                if (!\is_array($pairs) && !self::isMap($pairs)) {
                     throw new ScriptError(\sprintf('"replace" takes a map of what to replace with what, as {"a": "b"}, not %s', self::kind($pairs)));
                 }
                 $pairs = self::iterable($pairs);
@@ -801,7 +1066,16 @@ final class Ops
                 // Each match is replaced once, so the text plus every match's replacement bounds what it makes.
                 $size = \strlen($text);
                 foreach ($pairs as $from => $to) {
-                    if ($from !== '' && \strlen($to) > \strlen($from)) {
+                    // A list's places are numbers again as keys: "0" and "1" are the texts replaced.
+                    $from = (string) $from;
+                    if ($from === '') {
+                        // Nothing to look for: PHP would warn of it and go on.
+                        unset($pairs[$from]);
+                        continue;
+                    }
+                    // Each pair is a pass over the text: a long text and many pairs are a long time.
+                    self::walked(\strlen($text) >> 10);
+                    if (\strlen($to) > \strlen($from)) {
                         self::fits($size += substr_count($text, $from) * (\strlen($to) - \strlen($from)), $room);
                     }
                 }
@@ -809,12 +1083,17 @@ final class Ops
                 return strtr($text, $pairs);
             case 'reverse':
                 if (\is_array($value)) {
-                    return array_reverse($value, !array_is_list($value));
+                    return array_reverse($value, $map);
                 }
                 $text = self::text($value);
-                self::fits(mb_strlen($text) * 16 + \strlen($text), $room);
+                self::fits(2 * \strlen($text), $room);
+                // A stretch at a time: a list of every letter of a long text would take many times the text.
+                $reversed = '';
+                foreach (array_reverse(mb_str_split($text, 4096)) as $stretch) {
+                    $reversed .= implode('', array_reverse(mb_str_split($stretch)));
+                }
 
-                return implode('', array_reverse(mb_str_split($text)));
+                return $reversed;
             case 'round':
                 // As Twig: round(precision, "common"|"ceil"|"floor").
                 $method = self::text($args[1] ?? 'common');
@@ -826,32 +1105,47 @@ final class Ops
                 }
                 $precision = self::decimals($args[0] ?? 0, 'round', -self::DECIMALS);
                 $number = self::number($value, 'round');
+                if (\is_int($number) && $precision >= 0) {
+                    // A whole number is at every decimal place already, and stays whole.
+                    return $number;
+                }
                 if ($method === 'common') {
-                    return round($number, $precision);
+                    return $precision <= 0 ? self::whole(self::finite(round($number, $precision))) : round($number, $precision);
                 }
                 $factor = 10 ** $precision;
-                $rounded = ($method === 'ceil' ? ceil($number * $factor) : floor($number * $factor)) / $factor;
+                $scaled = $number * $factor;
+                // 0.07 * 100 is 7.000000000000001 to a computer: what is a whole number but for the last digit
+                // a decimal can hold is that whole number, and is not rounded up or down from it.
+                $near = round($scaled);
+                $rounded = self::finite((abs($scaled - $near) <= abs($scaled) * 1e-14 ? $near : ($method === 'ceil' ? ceil($scaled) : floor($scaled))) / $factor);
 
                 return $precision <= 0 ? self::whole($rounded) : $rounded;
             case 'slice':
-                $start = (int) self::number($args[0] ?? 0, 'slice');
-                $length = isset($args[1]) ? (int) self::number($args[1], 'slice') : null;
+                $start = self::place(self::int($args[0] ?? 0, 'slice'));
+                $length = isset($args[1]) ? self::place(self::int($args[1], 'slice')) : null;
 
-                return \is_array($value) ? \array_slice($value, $start, $length, !array_is_list($value)) : mb_substr(self::text($value), $start, $length);
+                return \is_array($value) ? \array_slice($value, $start, $length, $map) : mb_substr(self::text($value), $start, $length);
             case 'sort':
                 $sorted = self::iterable($value, $name);
                 $callback = $args[0] ?? null;
                 if ($callback instanceof \Closure) {
                     uasort($sorted, static fn(mixed $a, mixed $b): int => self::order(self::callback($callback, [$a, $b], 'sort')));
+                } elseif ($callback !== null) {
+                    // A key or a direction given here was passed over, and the list came back in its own order.
+                    throw new ScriptError(\sprintf('"sort" takes a function of two items, and was given %s: sort(fn(a, b) { return a.price - b.price }), or sort_by("price") to sort by a key', self::kind($callback)));
                 } else {
-                    uasort($sorted, self::cmp(...));
+                    uasort($sorted, static function (mixed $a, mixed $b): int {
+                        self::walked(1);
+
+                        return self::cmp($a, $b);
+                    });
                 }
 
-                return \is_array($value) && array_is_list($value) ? array_values($sorted) : $sorted;
+                return $map ? $sorted : array_values($sorted);
             case 'split':
                 $by = self::text($args[0] ?? '');
                 $text = self::text($value);
-                self::fits(($by === '' ? mb_strlen($text) : substr_count($text, $by) + 1) * 16 + \strlen($text), $room);
+                self::fits(($by === '' ? mb_strlen($text) : substr_count($text, $by) + 1) * self::PIECE + \strlen($text), $room);
 
                 return $by === '' ? mb_str_split($text) : explode($by, $text);
             case 'title':
@@ -866,17 +1160,19 @@ final class Ops
             case 'filter':
                 // The items the function says yes to: fn(value, key). A list stays a list.
                 $kept = [];
+                $test = self::fn($args[0] ?? null, 'filter');
                 foreach (self::iterable($value, $name) as $key => $item) {
-                    if (self::truthy(self::callback(self::fn($args[0] ?? null, 'filter'), [$item, $key], 'filter'))) {
+                    if (self::truthy(self::callback($test, [$item, $key], 'filter'))) {
                         $kept[$key] = $item;
                     }
                 }
 
-                return \is_array($value) && array_is_list($value) ? array_values($kept) : $kept;
+                return $map ? $kept : array_values($kept);
             case 'find':
                 // The first item the function says yes to, or null.
+                $test = self::fn($args[0] ?? null, 'find');
                 foreach (self::iterable($value, $name) as $key => $item) {
-                    if (self::truthy(self::callback(self::fn($args[0] ?? null, 'find'), [$item, $key], 'find'))) {
+                    if (self::truthy(self::callback($test, [$item, $key], 'find'))) {
                         return $item;
                     }
                 }
@@ -885,6 +1181,7 @@ final class Ops
             case 'reduce':
                 // fn(carry, value, key) over the items, from the initial value, or from the first item when none is given.
                 $items = self::iterable($value, $name);
+                $join = self::fn($args[0] ?? null, 'reduce');
                 $carry = $args[1] ?? null;
                 if (\count($args) < 2 && $items !== []) {
                     // No start given: the first item is the start, and the function joins the rest to it.
@@ -893,7 +1190,7 @@ final class Ops
                     unset($items[$first]);
                 }
                 foreach ($items as $key => $item) {
-                    $carry = self::callback(self::fn($args[0] ?? null, 'reduce'), [$carry, $item, $key], 'reduce');
+                    $carry = self::callback($join, [$carry, $item, $key], 'reduce');
                 }
 
                 return $carry;
@@ -920,14 +1217,14 @@ final class Ops
                     }
                 }
 
-                return \is_array($value) && array_is_list($value) ? array_values($unique) : $unique;
+                return $map ? $unique : array_values($unique);
             case 'intersect':
             case 'without':
                 // The items that are (intersect) or are not (without) among the other's, equal as `unique` tells
                 // them. The other's are looked up by their identity, so the work grows with the two lengths added,
                 // not multiplied.
                 $other = $args[0] ?? null;
-                if (!\is_array($other) && !$other instanceof EmptyMap) {
+                if (!\is_array($other) && !self::isMap($other)) {
                     throw new ScriptError(\sprintf('"%s" takes a list or a map, not %s', $name, self::kind($other)));
                 }
                 $among = [];
@@ -941,7 +1238,7 @@ final class Ops
                     }
                 }
 
-                return \is_array($value) && array_is_list($value) ? array_values($kept) : $kept;
+                return $map ? $kept : array_values($kept);
             case 'group_by':
                 // A map from each key (an item's value of it, or what fn(item) gives) to the list of its items.
                 $by = $args[0] ?? null;
@@ -951,7 +1248,7 @@ final class Ops
                     $groups[$group][] = $item;
                 }
 
-                return $groups === [] ? EmptyMap::value() : $groups;
+                return self::mapOf($groups);
             case 'sort_by':
                 // By an item's value of a key, or what fn(item) gives; "desc" the other way. Equal ones keep their order.
                 $direction = self::text($args[1] ?? 'asc');
@@ -972,6 +1269,7 @@ final class Ops
 
                         return $nulls !== 0 ? $nulls : $position[$a] <=> $position[$b];
                     }
+                    self::walked(1);
                     $compared = self::cmp($keys[$a], $keys[$b]);
 
                     $compared = $direction === 'desc' ? -$compared : $compared;
@@ -983,7 +1281,7 @@ final class Ops
                     $sorted[$key] = $items[$key];
                 }
 
-                return \is_array($value) && array_is_list($value) ? array_values($sorted) : $sorted;
+                return $map ? $sorted : array_values($sorted);
         }
 
         throw new ScriptError(\sprintf('Unknown filter "%s"', $name));
@@ -998,13 +1296,13 @@ final class Ops
             'defined' => $value !== null,
             // As Twig: null, "", false, an empty list or map; not 0, not money(0).
             'empty' => $value === null || $value === '' || $value === false || $value === [] || $value instanceof EmptyMap,
-            'even' => (int) self::number($value, 'even') % 2 === 0,
+            'even' => self::rest($value, 'even') === 0.0,
             // `map is has("key")`: whether a map (or a list, by index) holds the key, even when its value is null.
             'has' => \is_array($value) && \array_key_exists(self::key($args[0] ?? null), $value),
-            'odd' => (int) self::number($value, 'odd') % 2 !== 0,
-            'iterable' => \is_array($value) || $value instanceof EmptyMap,
+            'odd' => self::rest($value, 'odd') === 1.0,
+            'iterable' => \is_array($value) || self::isMap($value),
             'list' => \is_array($value) && array_is_list($value),
-            'map' => \is_array($value) && !array_is_list($value) || $value instanceof EmptyMap,
+            'map' => self::isMap($value),
             'money' => $value instanceof Money,
             'null' => $value === null,
             'number' => \is_int($value) || \is_float($value),
@@ -1022,7 +1320,10 @@ final class Ops
         if (\is_bool($value)) {
             return $value ? 'true' : 'false';
         }
-        if (\is_int($value) || \is_float($value) || \is_string($value)) {
+        if (\is_float($value)) {
+            return self::decimal($value);
+        }
+        if (\is_int($value) || \is_string($value)) {
             return (string) $value;
         }
         if ($value instanceof Money) {
@@ -1030,6 +1331,28 @@ final class Ops
         }
 
         throw new ScriptError(\sprintf('Cannot make text of %s', self::kind($value)));
+    }
+
+    /**
+     * A decimal as text: the fewest digits that read back as the same number (0.1 is "0.1", 0.1 + 0.2 is
+     * "0.30000000000000004", 5.0 is "5"), as JSON writes it, on every server: PHP's own text of a decimal follows
+     * a setting of the server (`precision`), and a script must not.
+     */
+    private static function decimal(float $value): string
+    {
+        if (!is_finite($value)) {
+            return (string) $value;
+        }
+        $text = '0';
+        foreach ([15, 16, 17] as $digits) {
+            // H is G without the server's locale: a point, never a comma.
+            $text = \sprintf("%.{$digits}H", $value);
+            if ((float) $text === $value) {
+                break;
+            }
+        }
+
+        return $text === '-0' ? '0' : $text;
     }
 
     /**
@@ -1063,7 +1386,13 @@ final class Ops
         if ($value instanceof Money) {
             return ['$money' => $value->toFixed(), 'currency' => self::currencyOf($value)];
         }
+        if ($value instanceof EmptyMap || $value instanceof NumberedMap) {
+            // Kept as a map: what is read back is {} or a map under 0, 1, 2…, not a list.
+            return ['$map' => array_map(self::packed(...), self::iterable($value))];
+        }
         if (\is_array($value)) {
+            self::walked(\count($value));
+
             return array_map(self::packed(...), $value);
         }
 
@@ -1086,7 +1415,10 @@ final class Ops
             return \is_string($value['currency'] ?? null) ? self::inCurrency($money, $value['currency']) : $money;
         }
 
-        return array_map(static fn(mixed $item): mixed => self::unpack($item, $depth + 1), $value);
+        self::walked(\count($value));
+        $items = array_map(static fn(mixed $item): mixed => self::unpack($item, $depth + 1), $value);
+
+        return array_keys($items) === ['$map'] && \is_array($items['$map']) ? self::mapOf($items['$map']) : $items;
     }
 
     /**
@@ -1095,10 +1427,16 @@ final class Ops
      */
     public static function json(mixed $value, int $room = self::ROOM): string
     {
+        // A decimal by the fewest digits that read back the same, whatever the server's setting says.
+        $precision = ini_set('serialize_precision', '-1');
         try {
             return (string) json_encode(self::plain($value, $room), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new ScriptError('Cannot write JSON: ' . $e->getMessage());
+        } finally {
+            if (\is_string($precision)) {
+                ini_set('serialize_precision', $precision);
+            }
         }
     }
 
@@ -1108,7 +1446,7 @@ final class Ops
      */
     public static function argument(mixed $value): mixed
     {
-        return $value instanceof EmptyMap ? [] : $value;
+        return self::items($value);
     }
 
     /**
@@ -1131,7 +1469,12 @@ final class Ops
                 $map[$key] = self::maps($item);
             }
 
-            return $map === [] ? EmptyMap::value() : $map;
+            return self::mapOf($map);
+        }
+
+        if (\is_float($value) && !is_finite($value)) {
+            // 1e999 is JSON, and no number a script can work with.
+            throw new ScriptError('Not JSON a script can read: a number in it is too large');
         }
 
         return \is_array($value) ? array_map(self::maps(...), $value) : $value;
@@ -1143,6 +1486,7 @@ final class Ops
      */
     private static function measure(mixed $value, int $room, int &$size, int $depth): void
     {
+        $value = $value instanceof NumberedMap ? $value->items : $value;
         if (\is_string($value)) {
             self::fits($size += \strlen($value), $room);
         } elseif (\is_array($value)) {
@@ -1156,11 +1500,34 @@ final class Ops
         }
     }
 
-    /** About the bytes a value takes: its texts' lengths, and some for each item of a list or map. */
-    public static function size(mixed $value): int
+    /**
+     * About the bytes a value takes, counted no further than $most: a list that holds itself over and over is
+     * small in memory and endless to walk, so whoever only asks "is it more than this" asks here.
+     */
+    public static function sizeUpTo(mixed $value, int $most): int
     {
+        $value = $value instanceof NumberedMap ? $value->items : $value;
+        if (\is_string($value)) {
+            return \strlen($value);
+        }
+        if (!\is_array($value)) {
+            return 0;
+        }
         $size = 0;
-        self::measure($value, PHP_INT_MAX, $size, 0);
+        $walk = [$value];
+        while ($walk !== [] && $size < $most) {
+            $list = array_pop($walk);
+            $size += \count($list) * 16;
+            foreach ($list as $item) {
+                if (\is_string($item)) {
+                    $size += \strlen($item);
+                } elseif (\is_array($item)) {
+                    $walk[] = $item;
+                } elseif ($item instanceof NumberedMap) {
+                    $walk[] = $item->items;
+                }
+            }
+        }
 
         return $size;
     }
@@ -1192,7 +1559,15 @@ final class Ops
         if ($value instanceof EmptyMap) {
             return new \stdClass();
         }
+        if ($value instanceof NumberedMap) {
+            self::walked(\count($value->items));
+
+            // JSON writes it an object ({"0": …}), and a template walks it and reads its keys as a map's.
+            return new \ArrayObject(array_map(self::copy(...), $value->items));
+        }
         if (\is_array($value)) {
+            self::walked(\count($value));
+
             return array_map(self::copy(...), $value);
         }
         if ($value instanceof \Closure) {
@@ -1212,7 +1587,7 @@ final class Ops
             \is_string($value) => 'a string',
             $value instanceof Money => 'money',
             \is_array($value) => array_is_list($value) ? 'a list' : 'a map',
-            $value instanceof EmptyMap => 'a map',
+            $value instanceof EmptyMap, $value instanceof NumberedMap => 'a map',
             $value instanceof \Closure => 'a function',
             default => 'a value',
         };
@@ -1226,14 +1601,35 @@ final class Ops
         if ($value instanceof Money) {
             return (float) $value->toFixed();
         }
+        // A text is no number, whatever it says ("100" > "20" compares texts, so "100" - "20" does not count
+        // them), and neither is true or false: num() makes a number of a text that says one.
         if (\is_string($value) && is_numeric($value)) {
-            return str_contains($value, '.') || stripos($value, 'e') !== false ? (float) $value : (int) $value;
-        }
-        if (\is_bool($value)) {
-            return $value ? 1 : 0;
+            throw new ScriptError(\sprintf('"%s" needs a number, not the text "%s": num() makes a number of it', $op, mb_strimwidth($value, 0, 40, '…')));
         }
 
         throw new ScriptError(\sprintf('"%s" needs a number, not %s', $op, self::kind($value)));
+    }
+
+    /**
+     * The number a numeric text says: "12" whole, "1.5" and "1e3" decimals. One PHP cannot hold (a whole number
+     * past 9223372036854775807, a decimal past 1.8e308) is the script's error, never the nearest it can.
+     */
+    public static function numeric(string $text): int|float
+    {
+        $decimal = (float) $text;
+        if (!is_finite($decimal)) {
+            throw new ScriptError('The number is too large');
+        }
+        if (str_contains($text, '.') || stripos($text, 'e') !== false) {
+            return $decimal;
+        }
+        // Near the largest whole number a decimal cannot tell: the digits themselves say whether it fits.
+        $written = ltrim((string) preg_replace('/^(\s*)([+-]?)0*(?=\d)/', '$2', $text), '+');
+        if (abs($decimal) >= 9.2e18 && (string) (int) $text !== trim($written)) {
+            throw new ScriptError(\sprintf('%s is larger than the largest whole number, %d: keep it as text, or write it as a decimal', trim($text), PHP_INT_MAX));
+        }
+
+        return (int) $text;
     }
 
     /**
@@ -1267,23 +1663,24 @@ final class Ops
         $number = self::number($value, $op);
         if (\is_int($number)) {
             if (abs($number) > intdiv(PHP_INT_MAX, 10000)) {
-                throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+                throw new ScriptError('The amount is larger than 99999999999.9999.');
             }
 
-            return Money::fromTenThousandths($number * 10000);
+            return self::money(static fn(): Money => Money::fromTenThousandths($number * 10000));
         }
         $units = round($number * 10000);
         if (!is_finite($units) || abs($units) > PHP_INT_MAX / 2) {
-            throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+            throw new ScriptError('The amount is larger than 99999999999.9999.');
         }
 
-        return Money::fromTenThousandths((int) $units);
+        return self::money(static fn(): Money => Money::fromTenThousandths((int) $units));
     }
 
     /** Money against a number: by the amount, the number taken to the ten-thousandth. */
     private static function compareMoney(Money $money, int|float $number): int
     {
-        if (abs($number) > 1e14) {
+        // Past the largest amount there is nothing to round to: every amount is below it, or above its negative.
+        if (abs($number) >= 1e11) {
             return $number > 0 ? -1 : 1;
         }
 
@@ -1294,7 +1691,7 @@ final class Ops
     private static function roundMoney(Money $money, int $decimals, string $method): Money
     {
         if ($method === 'common') {
-            return self::inCurrency($money->rounded($decimals), self::currencyOf($money));
+            return self::inCurrency(self::money(static fn(): Money => $money->rounded($decimals)), self::currencyOf($money));
         }
         $step = 10 ** (Money::DECIMALS - $decimals);
         $units = $money->tenThousandths;
@@ -1303,7 +1700,7 @@ final class Ops
             $down += $units < 0 ? -$step : $step;
         }
 
-        return self::inCurrency(Money::fromTenThousandths($down), self::currencyOf($money));
+        return self::inCurrency(self::money(static fn(): Money => Money::fromTenThousandths($down)), self::currencyOf($money));
     }
 
     /**
@@ -1323,7 +1720,7 @@ final class Ops
     /** A result too large for a number is the script's error, not INF carried on. */
     private static function finite(int|float $number): int|float
     {
-        if (\is_float($number) && is_infinite($number)) {
+        if (\is_float($number) && !is_finite($number)) {
             throw new ScriptError('The number is too large');
         }
 
@@ -1341,6 +1738,66 @@ final class Ops
         }
 
         return $result;
+    }
+
+    /**
+     * A whole number a function of the shop is given: an id, a limit, a count of days. 12, 12.0 and "12" are;
+     * "12abc", 1.9, "soon" and true are the script's error, never 12, 1 or 0. Nothing given (null) is 0.
+     */
+    public static function integer(mixed $value): int
+    {
+        if ($value === null) {
+            return 0;
+        }
+        if (\is_int($value)) {
+            return $value;
+        }
+        if (\is_float($value) && $value === floor($value) && abs($value) < PHP_INT_MAX) {
+            return (int) $value;
+        }
+        if (\is_string($value) && preg_match('/^\s*-?\d{1,18}\s*$/', $value) === 1) {
+            return (int) $value;
+        }
+
+        throw new ScriptError(\sprintf('A whole number is expected here, not %s', \is_scalar($value) ? '"' . mb_strimwidth(self::text($value), 0, 40, '…') . '"' : self::kind($value)));
+    }
+
+    /**
+     * A yes or no a function of the shop is given (paid, featured, test): true or false, and nothing else. "false"
+     * and 0 are the script's error, never a yes or a no guessed from them.
+     */
+    public static function flag(mixed $value, string $what): bool
+    {
+        if (\is_bool($value)) {
+            return $value;
+        }
+
+        throw new ScriptError(\sprintf('%s is true or false, not %s', $what, \is_scalar($value) ? '"' . mb_strimwidth(self::text($value), 0, 40, '…') . '"' : self::kind($value)));
+    }
+
+    /** What a number leaves over two: a whole number counted exactly, however large. */
+    private static function rest(mixed $value, string $test): float
+    {
+        $number = self::number($value, $test);
+
+        return \is_int($number) ? (float) abs($number % 2) : abs(fmod($number, 2.0));
+    }
+
+    /** A number as a whole one, cut at its point; one too large to be a whole number is the script's error. */
+    private static function int(mixed $value, string $op): int
+    {
+        $number = self::number($value, $op);
+        if (\is_float($number) && (!is_finite($number) || abs($number) >= PHP_INT_MAX)) {
+            throw new ScriptError(\sprintf('"%s" takes a whole number, and %s is too large to be one', $op, self::text($number)));
+        }
+
+        return (int) $number;
+    }
+
+    /** A place in a text or a list, within what PHP's own functions count to. */
+    private static function place(int $at): int
+    {
+        return max(-2147483647, min(2147483647, $at));
     }
 
     /** A whole float as an integer, where it fits: 6 / 3 is 2. */

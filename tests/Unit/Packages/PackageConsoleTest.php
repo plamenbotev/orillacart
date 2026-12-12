@@ -97,6 +97,16 @@ final class PackageConsoleTest extends TestCase
         self::assertSame([null, null], array_map(static fn($file): ?string => $file->content, $service->check('peek')->files ?? []));
     }
 
+    public function testDeletingAFileDescribesTheExtensionFromTheFilesLeft(): void
+    {
+        $service = $this->service();
+        $service->writeFile('peek', 'broken.ocs', "fn (\n");
+        // While it does not compile, the name its files give is not yet the extension's.
+        self::assertSame('Peek', $service->writeFile('peek', 'main.ocs', str_replace('name: "Peek"', 'name: "Peek Two"', self::APPROVED) . "\n")->name);
+
+        self::assertSame('Peek Two', $service->deleteFile('peek', 'broken.ocs')->name, 'as saving a file would have named it');
+    }
+
     public function testASecretWithoutGoesWithIsPointedOutWhereItIsDeclared(): void
     {
         $service = $this->service();

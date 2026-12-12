@@ -13,7 +13,11 @@ interface ExtensionCache
     /** The value kept under the key, or null when nothing is (or it expired). */
     public function get(string $extension, string $key): mixed;
 
-    /** Keeps the value for at most so many seconds. */
+    /**
+     * Keeps the value for at most so many seconds.
+     *
+     * @throws \OrillaCart\Scripting\Domain\ScriptError when the extension keeps as much as it may already (CacheRoom)
+     */
     public function put(string $extension, string $key, mixed $value, int $seconds): void;
 
     public function forget(string $extension, string $key): void;

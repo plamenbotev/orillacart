@@ -8,7 +8,6 @@ use OrillaCart\Extension\Catalog\FindsProducts;
 use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderFilter;
-use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
 
@@ -50,6 +49,6 @@ final class ScriptedFilter extends ScriptedProvider implements OrderFilter, Find
             return [];
         }
 
-        return array_values(array_map(static fn(mixed $id): int => (int) Values::text($id), Ops::iterable($answer === null ? [] : $answer)));
+        return array_values(array_map(static fn(mixed $id): int => Ops::integer($id), Ops::iterable($answer === null ? [] : $answer)));
     }
 }

@@ -24,6 +24,35 @@ describe( 'a frame', () => {
 		expect( isOwnRoute( 'loyalty', '/x/loyalty/..%2f..%2forders' ) ).toBe(
 			false
 		);
+		expect(
+			isOwnRoute( 'loyalty', '/x/loyalty/points?filter[status]=open&p=2' )
+		).toBe( true );
+		expect( isOwnRoute( 'loyalty', '/x/loyalty/a%20b/' ) ).toBe( true );
+	} );
+
+	it( 'cannot send its call to another route of the site', () => {
+		// WordPress reads rest_route from the query before the path: the call would go there as the manager.
+		for ( const path of [
+			'/x/loyalty?rest_route=/wp/v2/users',
+			'/x/loyalty/points?a=1&rest_route=/wp/v2/users',
+			'/x/loyalty?%72est_route=/wp/v2/users',
+			'/x/loyalty?rest.route=/wp/v2/users',
+			'/x/loyalty?rest route=/wp/v2/users',
+			'/x/loyalty?rest_route[]=/wp/v2/users',
+			'/x/loyalty?REST_ROUTE=/wp/v2/users',
+			'/x/loyalty?_method=DELETE',
+			'/x/loyalty?_envelope=1',
+			'/x/loyalty/%3Frest_route=/wp/v2/users',
+			'/x/loyalty/a%252fb',
+			'/x/loyalty/a%0Ab',
+			'/x/loyalty/a%00',
+			'/x/loyalty#?rest_route=/wp/v2/users',
+		] ) {
+			expect( [ path, isOwnRoute( 'loyalty', path ) ] ).toEqual( [
+				path,
+				false,
+			] );
+		}
 	} );
 
 	it( "opens only the admin's screens", () => {

@@ -41,7 +41,7 @@ final readonly class PaymentFunctions implements HostNamespace
     private static function provider(Context $c, string $url): string
     {
         $host = parse_url($url, \PHP_URL_HOST);
-        if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) !== 1 && preg_match('#^https://#i', $url) === 1 && \is_string($host) && \in_array(strtolower($host), $c->grant->hosts, true)) {
+        if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) !== 1 && preg_match('#^https://#i', $url) === 1 && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $c->grant->hosts), true)) {
             return $url;
         }
 

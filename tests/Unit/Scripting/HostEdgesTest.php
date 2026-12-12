@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Scripting;
+
+use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Customer\CustomerSummary;
+use OrillaCart\Extension\Registry;
+use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
+use OrillaCart\Packages\Application\CacheRoom;
+use OrillaCart\Packages\Application\Dto\ScriptResponse;
+use OrillaCart\Packages\Application\Host\HourlyQuota;
+use OrillaCart\Packages\Application\Values;
+use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCart\Scripting\Application\Compiler;
+use OrillaCart\Scripting\Application\Context;
+use OrillaCart\Scripting\Application\Dto\Budget;
+use OrillaCart\Scripting\Application\Dto\Finding;
+use OrillaCart\Scripting\Application\Dto\Grant;
+use OrillaCart\Scripting\Application\ExtensionDeclarations;
+use OrillaCart\Scripting\Application\Host\Builtins;
+use OrillaCart\Scripting\Application\Host\EncodingFunctions;
+use OrillaCart\Scripting\Application\Host\HostRules;
+use OrillaCart\Scripting\Application\Host\RegexFunctions;
+use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Scripting\Domain\EmptyMap;
+use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
+
+/**
+ * What was left open when the language's meaning was decided (PLAN 868–879): a yes or no is true or false, an
+ * extension's cache has a bound, an http call's options are of their kinds, a search that reads what it found
+ * counts it, and a map in a route's answer stays a map.
+ */
+final class HostEdgesTest extends TestCase
+{
+    public function testAYesOrNoIsTrueOrFalse(): void
+    {
+        self::assertTrue(Ops::flag(true, 'paid'));
+        $order = ['email' => 'ada@shop.example', 'billing' => ['first_name' => 'Ada'], 'items' => [['product_id' => 5]]];
+        self::assertTrue(Values::orderRequest(['paid' => true] + $order)->paid);
+        self::assertTrue(Values::catalogQuery(['in_stock' => true])->inStock);
+        foreach ([
+            [static fn(): mixed => Values::orderRequest(['paid' => 'false'] + $order), 'paid is true or false, not "false"'],
+            [static fn(): mixed => Values::orderRequest(['test' => 0] + $order), 'test is true or false, not "0"'],
+            // It was no filter at all: every product, in stock or not.
+            [static fn(): mixed => Values::catalogQuery(['in_stock' => 1]), 'in_stock is true or false, not "1"'],
+            [static fn(): mixed => Values::catalogQuery(['on_sale' => 'yes']), 'on_sale is true or false, not "yes"'],
+            [static fn(): mixed => Values::productDraft(['name' => 'Cup', 'featured' => 'no']), 'featured is true or false, not "no"'],
+            [static fn(): mixed => Ops::flag([], 'active'), 'active is true or false, not a list'],
+        ] as [$work, $message]) {
+            try {
+                $work();
+                self::fail('Taken: ' . $message);
+            } catch (ScriptError $e) {
+                self::assertStringContainsString($message, $e->getMessage());
+            }
+        }
+        $context = new Context(HostCatalog::of(new EncodingFunctions()->functions()), new Budget(), new Grant('x', []));
+        self::assertSame('YT8-', $context->call('base64.encode', ['a?>', true]));
+        $this->expectExceptionMessage('for_urls is true or false, not "url"');
+        $context->call('base64.encode', ['a?>', 'url']);
+    }
+
+    public function testAnExtensionsCacheHasABound(): void
+    {
+        $ledger = [];
+        for ($i = 0; $i < HostRules::CACHE_KEYS; ++$i) {
+            $ledger = CacheRoom::taken($ledger, 'k' . $i, 100, 2000, 1000);
+        }
+        self::assertCount(HostRules::CACHE_KEYS, $ledger);
+        // A key it keeps already is kept again, in the place of what it held.
+        self::assertSame([3000, 50], CacheRoom::taken($ledger, 'k7', 50, 3000, 1000)['k7']);
+        try {
+            CacheRoom::taken($ledger, 'one-more', 100, 2000, 1000);
+            self::fail('A key more than the most was kept.');
+        } catch (ScriptError $e) {
+            self::assertStringContainsString('keeps 1000 values already', $e->getMessage());
+        }
+        // What expired is no longer counted.
+        self::assertSame(['one-more' => [5000, 100]], CacheRoom::taken($ledger, 'one-more', 100, 5000, 2000));
+
+        $full = [];
+        for ($i = 0; $i < 128; ++$i) {
+            $full = CacheRoom::taken($full, 'big' . $i, HostRules::CACHE_BYTES, 2000, 1000);
+        }
+        try {
+            CacheRoom::taken($full, 'big-more', 1, 2000, 1000);
+            self::fail('A byte more than the most was kept.');
+        } catch (ScriptError $e) {
+            self::assertStringContainsString('may keep 8388608 in all', $e->getMessage());
+        }
+        self::assertSame(['a' => [5, 6]], CacheRoom::read(['a' => [5, 6], 'b' => 'x', 3 => [1, 2], 'c' => ['1', 2]]));
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function wrongOptions(): iterable
+    {
+        yield 'headers as a text' => [['headers' => 'Authorization: Bearer x'], 'takes headers as a map'];
+        yield 'headers as a list' => [['headers' => ['a', 'b']], 'takes headers as a map'];
+        yield 'a form as a text' => [['form' => 'a=1'], 'takes form as a map'];
+        yield 'a body that is a map' => [['body' => ['a' => 1]], 'takes body as a text'];
+        yield 'two bodies' => [['json' => ['a' => 1], 'body' => 'a=1'], 'sends one body: json and body were given'];
+        yield 'a form and JSON' => [['json' => null, 'form' => ['a' => 1]], 'sends one body: json and form were given'];
+    }
+
+    #[DataProvider('wrongOptions')]
+    public function testAnHttpCallsOptionsAreOfTheirKinds(mixed $options, string $message): void
+    {
+        self::assertSame([], HostRules::httpOptions('http.post', EmptyMap::value()));
+        self::assertSame(['headers' => [], 'form' => []], HostRules::httpOptions('http.post', ['headers' => EmptyMap::value(), 'form' => EmptyMap::value()]));
+        self::assertSame([['X-A' => '1'], 'a=1'], HostRules::httpSent(HostRules::httpOptions('http.post', ['headers' => ['X-A' => 1], 'body' => 'a=1'])));
+        $this->expectException(ScriptError::class);
+        $this->expectExceptionMessage($message);
+        HostRules::httpOptions('http.post', $options);
+    }
+
+    public function testAMatchWithNoNamedGroupHasAnEmptyMapOfThem(): void
+    {
+        $context = new Context(HostCatalog::of(new RegexFunctions()->functions()), new Budget(), new Grant('x', []));
+        $match = $context->call('regex.find', ['order 12', '/(\d+)/']);
+        self::assertIsArray($match);
+        self::assertInstanceOf(EmptyMap::class, $match['named']);
+        self::assertSame('{"at":6,"text":"12","groups":["12"],"named":{}}', Ops::json($match));
+        $named = $context->call('regex.find', ['order 12', '/(?<number>\d+)/']);
+        self::assertIsArray($named);
+        self::assertSame(['number' => '12'], $named['named']);
+    }
+
+    public function testASearchOfCustomersCountsWhatItRead(): void
+    {
+        $limiter = new class implements RateLimiter {
+            public function hit(string $guard, string $caller, ?array $limit = null): ?int
+            {
+                return null;
+            }
+        };
+        $customers = self::createStub(Customers::class);
+        $customers->method('search')->willReturn(array_map(static fn(int $id): CustomerSummary => new CustomerSummary($id, "c{$id}@shop.example", 'Ada', 'L', new \DateTimeImmutable('2026-01-01'), null, null, [], 0), range(1, 20)));
+        $registry = self::createStub(Registry::class);
+        $registry->method('customers')->willReturn($customers);
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
+        $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
+
+        self::assertCount(20, (array) $context->call('shop.customers.search', [['words' => 'ada']]));
+        self::assertSame(5, $context->used()['queries'], 'the search, and one for every five it read');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function handlersGivenPeople(): iterable
+    {
+        yield 'an order column' => ['order_column "vat" { label: "VAT" fn value(order) { return order.email } }', 'order_column vat is given the order, with its customer\'s email and addresses: ask for it with needs: { orders: read }'];
+        yield 'an order action' => ['order_action "ship" { label: "Ship" fn available(order) { return true } fn run(order) { return "ok" } }', 'needs: { orders: read }'];
+        yield 'an adjuster' => ['order_adjuster "club" { fn adjust(query) { return [] } }', 'needs: { customers: read }'];
+        yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
+        yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
+    }
+
+    #[DataProvider('handlersGivenPeople')]
+    public function testAHandlerGivenAnOrderOrACustomerAsksForThePermission(string $declaration, string $finding): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $findings = static fn(string $needs): string => implode("\n", array_map(
+            static fn(Finding $found): string => $found->message,
+            new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\"{$needs} }\n{$declaration}\n", 'given_' . md5($needs . $declaration))->findings,
+        ));
+        self::assertStringContainsString($finding, $findings(''));
+        self::assertSame('', $findings(', needs: { orders: read, customers: read }'));
+    }
+
+    public function testAHandlerGivenNoOneAsksForNothing(): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $source = "extension \"x\" { name: \"X\" }\nproduct_column \"w\" { label: \"W\" fn value(item) { return item.sku } }\ncheckout_field \"gift\" { label: \"Gift\", kind: checkbox, section: order }\nslot \"cart_after\" fn(arguments) { return \"\" }\n";
+        self::assertSame([], new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile($source, 'given_none')->findings);
+    }
+
+    public function testTwoFieldsNeverShareAnExportColumn(): void
+    {
+        self::assertSame('x_loyalty_points', ScriptedFieldColumn::idOf('loyalty', 'points'));
+        self::assertNotSame(ScriptedFieldColumn::idOf('a', 'b_c'), ScriptedFieldColumn::idOf('a_b', 'c'));
+        $long = str_repeat('l', 30);
+        $first = ScriptedFieldColumn::idOf($long, 'delivery_window_from');
+        self::assertNotSame($first, ScriptedFieldColumn::idOf($long, 'delivery_window_to'), 'cut at forty they were one');
+        self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]{0,39}$/', $first);
+        self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]{0,39}$/', ScriptedFieldColumn::idOf('a_b', 'c'));
+    }
+
+    public function testAMapInARoutesAnswerStaysAMap(): void
+    {
+        $answer = ScriptResponse::json(Ops::plain(['by_row' => Ops::mapOf([0 => 'a', 1 => 'b']), 'none' => EmptyMap::value(), 'list' => ['a', 'b']]));
+        self::assertSame('{"by_row":{"0":"a","1":"b"},"none":{},"list":["a","b"]}', json_encode($answer->data));
+        // At the top the answer is its items: no `result` around a map.
+        self::assertSame([], ScriptResponse::json(Ops::plain(EmptyMap::value()))->data);
+        self::assertSame(['0' => 'a'], ScriptResponse::json(Ops::plain(Ops::mapOf([0 => 'a'])))->data);
+        self::assertSame(['result' => 5], ScriptResponse::json(5)->data);
+        self::assertSame(201, ScriptResponse::json(['a' => 1], 201)->status);
+    }
+}

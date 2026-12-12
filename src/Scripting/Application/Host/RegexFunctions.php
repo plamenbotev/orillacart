@@ -6,6 +6,8 @@ namespace OrillaCart\Scripting\Application\Host;
 
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 
@@ -37,19 +39,47 @@ final readonly class RegexFunctions implements HostNamespace
             }, 2, 2, 'regex.find(text, "/pattern/flags"): the first match, as { text, at, groups, named }, or null'),
             new HostFunction('regex.find_all', static function (Context $c, mixed $text, mixed $pattern): array {
                 $subject = Ops::text($text);
+                // Only the first matches are found: preg_match_all would hold every match of a long text before any is
+                // let go (a megabyte of text matched letter by letter took hundreds of megabytes).
                 $all = [];
-                Ops::regex(static function (string $php) use ($subject, &$all): int|false {
-                    return preg_match_all($php, $subject, $all, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+                Ops::regex(static function (string $php) use ($subject, &$all): ?string {
+                    $all = [];
+
+                    return preg_replace_callback($php, static function (array $groups) use ($subject, &$all): string {
+                        $all[] = self::match($subject, self::captured($groups));
+
+                        return self::captured($groups)[0][0] ?? '';
+                    }, $subject, self::MOST, flags: PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
                 }, $pattern);
 
-                return $c->bytes(array_map(static fn(array $groups): array => self::match($subject, $groups), \array_slice($all, 0, self::MOST)));
+                return $c->bytes($all);
             }, 2, 2, 'regex.find_all(text, "/pattern/flags"): every match, as regex.find gives one (the first 1000)'),
             new HostFunction('regex.replace', static function (Context $c, mixed $text, mixed $pattern, mixed $with): string {
                 $subject = Ops::text($text);
+                $room = $c->room();
                 if ($with instanceof \Closure) {
-                    $replaced = Ops::regex(static fn(string $php): ?string => preg_replace_callback($php, static fn(array $groups): string => Ops::text(Ops::invoke($with, [self::plainMatch($groups)])), $subject, -1, flags: PREG_UNMATCHED_AS_NULL), $pattern);
+                    // What the replacements add up to is counted as they are made: none is made past the run's room.
+                    $made = \strlen($subject);
+                    $replaced = Ops::regex(static function (string $php) use ($subject, $with, $room, &$made): ?string {
+                        $made = \strlen($subject);
+
+                        return preg_replace_callback($php, static function (array $groups) use ($with, $room, &$made): string {
+                            $text = Ops::text(Ops::invoke($with, [self::plainMatch($groups)]));
+                            if (($made += \strlen($text)) > $room) {
+                                throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+                            }
+
+                            return $text;
+                        }, $subject, -1, flags: PREG_UNMATCHED_AS_NULL);
+                    }, $pattern);
                 } else {
                     $replacement = Ops::text($with);
+                    // The most the text can become: each match its replacement, each `$1` in it at most the whole text.
+                    $matches = Ops::regex(static fn(string $php): int|false => preg_match_all($php, $subject), $pattern);
+                    $most = \strlen($subject) + (int) $matches * \strlen($replacement) + (substr_count($replacement, '$') + substr_count($replacement, '\\')) * \strlen($subject);
+                    if ($most > $room) {
+                        throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+                    }
                     $replaced = Ops::regex(static fn(string $php): ?string => preg_replace($php, $replacement, $subject), $pattern);
                 }
                 if (!\is_string($replaced)) {
@@ -71,9 +101,28 @@ final readonly class RegexFunctions implements HostNamespace
     }
 
     /**
+     * What a replacing callback is given under PREG_OFFSET_CAPTURE: each group as its text and where it is.
+     *
+     * @param array<mixed> $groups
+     *
+     * @return array<int|string, array{?string, int}>
+     */
+    private static function captured(array $groups): array
+    {
+        $captured = [];
+        foreach ($groups as $key => $group) {
+            if (\is_array($group) && (\is_string($group[0] ?? null) || ($group[0] ?? null) === null) && \is_int($group[1] ?? null)) {
+                $captured[$key] = [$group[0] ?? null, $group[1]];
+            }
+        }
+
+        return $captured;
+    }
+
+    /**
      * @param array<int|string, array{?string, int}> $groups what PREG_OFFSET_CAPTURE gives
      *
-     * @return array{text: string, at: int, groups: list<?string>, named: array<string, ?string>}
+     * @return array{text: string, at: int, groups: list<?string>, named: array<string, ?string>|EmptyMap}
      */
     private static function match(string $subject, array $groups): array
     {
@@ -88,7 +137,7 @@ final readonly class RegexFunctions implements HostNamespace
     /**
      * @param array<int|string, ?string> $groups
      *
-     * @return array{text: string, groups: list<?string>, named: array<string, ?string>}
+     * @return array{text: string, groups: list<?string>, named: array<string, ?string>|EmptyMap}
      */
     private static function plainMatch(array $groups): array
     {
@@ -102,6 +151,7 @@ final readonly class RegexFunctions implements HostNamespace
             }
         }
 
-        return ['text' => (string) ($groups[0] ?? ''), 'groups' => $numbered, 'named' => $named];
+        // No named group is an empty map, not an empty list: match.named.code is null, and JSON writes {}.
+        return ['text' => (string) ($groups[0] ?? ''), 'groups' => $numbered, 'named' => $named === [] ? EmptyMap::value() : $named];
     }
 }

@@ -36,14 +36,14 @@ final readonly class JobFunctions implements HostNamespace
             new HostFunction('jobs.push', function (Context $c, mixed $name, mixed $payload = null, mixed $options = null): string {
                 $name = Ops::text($name);
                 $method = $this->method($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
-                [$at, $key] = HostRules::jobOptions($options, $c->now($this->clock->now()));
+                [$at, $key] = HostRules::jobOptions(Ops::argument($options), $c->now($this->clock->now()));
                 $packed = HostRules::jobPayload($payload);
                 $this->quota->take($c, HourlyQuota::JOBS, 'jobs');
                 $id = $key ?? bin2hex(random_bytes(12));
                 $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, 'method' => $method, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
 
                 return $name . ':' . $id;
-            }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB),
+            }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB, takesValues: true),
             new HostFunction('jobs.cancel', function (Context $c, mixed $id): bool {
                 $id = Ops::text($id);
                 $at = strpos($id, ':');

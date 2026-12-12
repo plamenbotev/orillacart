@@ -59,7 +59,16 @@ abstract class CompiledScript
             throw new ScriptError(\sprintf('%s expects %s, %d given', $name, $expected, $given));
         }
 
-        // What the shop hands a handler (a session, an order) says its amounts' currency.
-        return Ops::argument($reflection->invoke($this, ...array_map(static fn(mixed $arg): mixed => Ops::withCurrencies($arg), $args)));
+        // A long walk through a value (comparing, copying) asks this run now and then whether it may go on.
+        $was = Ops::watched($this->c->watch(...));
+        $held = Ops::held($this->c->holding(...));
+        $this->c->handed(...$args);
+        try {
+            // What the shop hands a handler (a session, an order) says its amounts' currency.
+            return Ops::argument($reflection->invoke($this, ...array_map(static fn(mixed $arg): mixed => Ops::withCurrencies($arg), $args)));
+        } finally {
+            Ops::watched($was);
+            Ops::held($held);
+        }
     }
 }

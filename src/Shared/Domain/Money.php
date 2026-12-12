@@ -80,7 +80,8 @@ final readonly class Money implements \Stringable
 
     public function times(int $quantity): self
     {
-        if ($quantity !== 0 && abs($this->tenThousandths) > intdiv(self::MAX_UNITS, abs($quantity))) {
+        // The smallest whole number has no positive twin (abs() of it is no whole number): any amount times it is too large.
+        if ($quantity !== 0 && $this->tenThousandths !== 0 && ($quantity === PHP_INT_MIN || abs($this->tenThousandths) > intdiv(self::MAX_UNITS, abs($quantity)))) {
             throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: [self::MAX]);
         }
 

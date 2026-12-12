@@ -26,11 +26,14 @@ final class SettingValues
      *                                              changes one setting without sending the rest); sent empty
      *                                              (or false), it is cleared
      *
+     * @param bool                       $keepSecrets the owner's own code changes a setting (a sync's last run): it
+     *                                              reads the secrets as it is, so they stay where they are
+     *
      * @return array<string, string|bool> every declared setting, in their order
      *
      * @throws RuleViolation for an undeclared setting, or a value of the wrong kind
      */
-    public static function accept(array $fields, array $saved, array $submitted, string $owner): array
+    public static function accept(array $fields, array $saved, array $submitted, string $owner, bool $keepSecrets = false): array
     {
         $byKey = [];
         foreach ($fields as $field) {
@@ -63,7 +66,7 @@ final class SettingValues
             }
             // A saved secret goes only where it was typed for: a change to what it goes with forgets it unless
             // typed again. One that declares nothing goes with every other setting.
-            $moved = array_any($field->goesWith ?? array_keys($values), static fn(string $other): bool => isset($changed[$other]));
+            $moved = !$keepSecrets && array_any($field->goesWith ?? array_keys($values), static fn(string $other): bool => isset($changed[$other]));
             $ordered[$key] = self::value($field, $submitted[$key] ?? null, $moved ? null : ($saved[$key] ?? null));
         }
 

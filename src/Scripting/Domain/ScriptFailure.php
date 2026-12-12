@@ -18,7 +18,7 @@ final class ScriptFailure extends \RuntimeException implements Catchable
 
     public function __construct(public readonly string $kind, string $message, public readonly mixed $data = null)
     {
-        parent::__construct($message);
+        parent::__construct(mb_scrub($message, 'UTF-8'));
     }
 
     public function value(): array

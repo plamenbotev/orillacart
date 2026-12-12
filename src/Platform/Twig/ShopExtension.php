@@ -11,6 +11,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\CurrencyPosition;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\WordPress\SlotContent;
 use OrillaCart\Tax\Application\TaxCalculator;
 use OrillaCart\Tax\Domain\TaxNumber;
 use OrillaCart\Tax\Domain\TaxSettings;
@@ -199,7 +200,8 @@ final class ShopExtension extends AbstractExtension
      * Runs the action orillacart_<name> with the arguments and gives what its callbacks printed. Add-ons are
      * trusted code, like any plugin hooked into WordPress, so the output is not escaped. An email's template runs
      * in the sandbox, written by whoever edits emails in the admin: it reaches only the email_ slots, never the
-     * shop's other actions (orillacart_order_paid and the like, which would act).
+     * shop's other actions (orillacart_order_paid and the like, which would act). On the storefront, where an
+     * extension's template runs too, it reaches the slots there are (SlotContent::SLOTS) and nothing else.
      *
      * @param array<array-key, mixed> $arguments
      */
@@ -207,6 +209,11 @@ final class ShopExtension extends AbstractExtension
     {
         if (($twig->getGlobals()[self::STOREFRONT] ?? false) !== true && $twig->hasExtension(SandboxExtension::class) && $twig->getExtension(SandboxExtension::class)->isSandboxed() && !str_starts_with($name, 'email_')) {
             throw new SecurityNotAllowedFunctionError(\sprintf('An email reaches only the email_ slots, not "%s".', $name), 'slot');
+        }
+        // The slots there are, and no other action of the shop: a template an extension wrote runs here too, and
+        // orillacart_order_paid, orillacart_newsletter_unsubscribed or a scheduled task's hook would act, not print.
+        if (!\in_array($name, SlotContent::SLOTS, true)) {
+            throw new SecurityNotAllowedFunctionError(\sprintf('There is no slot "%s": the slots are %s.', $name, implode(', ', SlotContent::SLOTS)), 'slot');
         }
         if (!\function_exists('do_action')) {
             return '';

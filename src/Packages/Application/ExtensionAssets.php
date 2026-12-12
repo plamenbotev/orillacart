@@ -80,6 +80,12 @@ final class ExtensionAssets
 
             return null;
         }
+        // An SVG opened at its own address is a document of the site: one that does more than draw is a script.
+        if (str_ends_with($name, '.svg') && !\in_array(self::SCRIPTS, $package->granted(), true) && !PlainSvg::is($content)) {
+            $this->logger->warning('The extension "{extension}" was not granted "assets: scripts", and its SVG {name} does more than draw (a script, a style, a link, an event): it is not served.', ['extension' => $extension, 'name' => $name]);
+
+            return null;
+        }
 
         return $this->files->publish($extension, ltrim($name, '/'), $content);
     }

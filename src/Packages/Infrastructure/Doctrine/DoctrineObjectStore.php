@@ -513,7 +513,8 @@ final readonly class DoctrineObjectStore implements ObjectStore
     private static function moment(string $field, mixed $value): \DateTimeImmutable
     {
         try {
-            return new \DateTimeImmutable(\is_string($value) ? $value : '@0');
+            // A number or an empty text is no date: it was 1970, or now, and matched everything or nothing.
+            return \is_string($value) && trim($value) !== '' ? new \DateTimeImmutable($value) : throw new \InvalidArgumentException('not a date');
         } catch (\Exception) {
             throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? (string) $value : Ops::kind($value)));
         }

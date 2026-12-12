@@ -77,9 +77,7 @@ final readonly class ScriptedRouteHandler
             return $answer;
         }
         // A map or a value: JSON, as the common case needs no respond.json().
-        $plain = Ops::plain($answer);
-
-        return new ScriptResponse(ScriptResponse::JSON, 200, \is_array($plain) ? self::map($plain) : ['result' => $plain]);
+        return ScriptResponse::json(Ops::plain($answer));
     }
 
     /**
@@ -117,20 +115,5 @@ final readonly class ScriptedRouteHandler
         if ($wait !== null) {
             throw new HttpException(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait]);
         }
-    }
-
-    /**
-     * @param array<mixed> $value
-     *
-     * @return array<string, mixed>
-     */
-    private static function map(array $value): array
-    {
-        $map = [];
-        foreach ($value as $key => $item) {
-            $map[(string) $key] = $item;
-        }
-
-        return $map;
     }
 }

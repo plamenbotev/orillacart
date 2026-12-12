@@ -26,7 +26,7 @@ final readonly class EncodingFunctions implements HostNamespace
             new HostFunction('base64.encode', static function (Context $c, mixed $text, mixed $forUrls = false): string {
                 $encoded = base64_encode(Ops::text($text));
 
-                return $c->text(Ops::truthy($forUrls) ? rtrim(strtr($encoded, '+/', '-_'), '=') : $encoded);
+                return $c->text(Ops::flag($forUrls ?? false, 'for_urls') ? rtrim(strtr($encoded, '+/', '-_'), '=') : $encoded);
             }, 1, 2, 'base64.encode(text, for_urls?): the text in base64, as HTTP Basic sign-in and many providers take it; for_urls true writes the URL-safe kind (- and _, no =)'),
             new HostFunction('base64.decode', static function (Context $c, mixed $text): string {
                 $text = strtr(Ops::text($text), '-_', '+/');
@@ -85,12 +85,14 @@ final readonly class EncodingFunctions implements HostNamespace
      */
     private static function texts(array $values): array
     {
+        Ops::walked(\count($values));
         $texts = [];
         foreach ($values as $key => $value) {
             if ($value === null) {
                 continue;
             }
-            $texts[$key] = \is_array($value) ? self::texts($value) : Ops::text($value instanceof EmptyMap ? '' : $value);
+            $value = Ops::items($value);
+            $texts[$key] = \is_array($value) ? ($value === [] ? '' : self::texts($value)) : Ops::text($value);
         }
 
         return $texts;

@@ -287,14 +287,14 @@ final class Values
             filters: $filters,
             priceMin: $amount($map['price_min'] ?? null),
             priceMax: $amount($map['price_max'] ?? null),
-            inStock: ($map['in_stock'] ?? false) === true,
-            featured: ($map['featured'] ?? false) === true,
-            onSale: ($map['on_sale'] ?? false) === true,
+            inStock: Ops::flag($map['in_stock'] ?? false, 'in_stock'),
+            featured: Ops::flag($map['featured'] ?? false, 'featured'),
+            onSale: Ops::flag($map['on_sale'] ?? false, 'on_sale'),
             sort: isset($map['sort']) ? self::text($map['sort']) : '',
             page: $id($map['page'] ?? null) ?? 1,
             perPage: $id($map['per_page'] ?? null) ?? 12,
-            facets: ($map['facets'] ?? false) === true,
-            cards: ($map['cards'] ?? false) === true,
+            facets: Ops::flag($map['facets'] ?? false, 'facets'),
+            cards: Ops::flag($map['cards'] ?? false, 'cards'),
         );
     }
 
@@ -353,7 +353,7 @@ final class Values
             stockrooms: $stockrooms,
             stockMode: self::optionalText($map['stock_mode'] ?? null),
             weight: self::optionalText($map['weight'] ?? null),
-            featured: isset($map['featured']) ? $map['featured'] === true : null,
+            featured: isset($map['featured']) ? Ops::flag($map['featured'], 'featured') : null,
             attributes: isset($map['attributes']) ? self::attributeDrafts($map['attributes']) : null,
             attributeSetIds: isset($map['attribute_set_ids']) ? array_map(static fn(mixed $id): int => self::whole($id, 'attribute_set_ids'), \is_array($map['attribute_set_ids']) ? array_values($map['attribute_set_ids']) : throw new ScriptError('attribute_set_ids is a list of ids.')) : null,
         );
@@ -405,7 +405,7 @@ final class Values
             }
             self::only($attribute, ['name', 'options', 'required'], 'An attribute');
 
-            return new AttributeDraft(self::text($attribute['name'] ?? ''), array_values(array_map(self::text(...), $attribute['options'])), ($attribute['required'] ?? false) === true);
+            return new AttributeDraft(self::text($attribute['name'] ?? ''), array_values(array_map(self::text(...), $attribute['options'])), Ops::flag($attribute['required'] ?? false, 'required'));
         }, $list);
     }
 
@@ -413,7 +413,7 @@ final class Values
      * @param array<mixed> $map
      * @param list<string> $keys
      */
-    private static function only(array $map, array $keys, string $what): void
+    public static function only(array $map, array $keys, string $what): void
     {
         $unknown = array_diff(array_map(strval(...), array_keys($map)), $keys);
         if ($unknown !== []) {
@@ -487,7 +487,7 @@ final class Values
             return \is_array($value) ? self::orderAddress($value) : throw new ScriptError(\sprintf('%s is an address: { first_name, last_name, street, city, postcode, country, state, phone }.', $key));
         };
 
-        return new NewCustomer(self::text($map['email'] ?? ''), self::text($map['first_name'] ?? ''), self::text($map['last_name'] ?? ''), $address('billing'), $address('shipping_address'), Ops::truthy($map['test'] ?? false));
+        return new NewCustomer(self::text($map['email'] ?? ''), self::text($map['first_name'] ?? ''), self::text($map['last_name'] ?? ''), $address('billing'), $address('shipping_address'), Ops::flag($map['test'] ?? false, 'test'));
     }
 
     /** @return array<string, mixed> */
@@ -506,6 +506,9 @@ final class Values
         ];
     }
 
+    /** What shop.orders.create and shop.orders.quote take; another key is a misspelt one, and said so. */
+    private const array ORDER_KEYS = ['email', 'customer_id', 'billing', 'shipping_address', 'items', 'shipping_option', 'payment', 'paid', 'note', 'fields', 'email_customer', 'test'];
+
     /**
      * `shop.orders.create({ email, customer_id, billing: { first_name, … }, shipping_address, items: [{ product_id,
      * quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields })` as a request.
@@ -516,6 +519,7 @@ final class Values
      */
     public static function orderRequest(array $map): NewOrderRequest
     {
+        self::only($map, self::ORDER_KEYS, 'An order');
         $billing = $map['billing'] ?? null;
         if (!\is_array($billing)) {
             throw new ScriptError('An order has a billing address: { first_name, last_name, street, city, postcode, country, state, phone }.');
@@ -525,8 +529,9 @@ final class Values
             if (!\is_array($item)) {
                 throw new ScriptError('An order\'s items are maps: { product_id, quantity, option_ids, unit_price }.');
             }
-            $optionIds = \is_array($item['option_ids'] ?? null) ? array_map(static fn(mixed $id): int => (int) self::text($id), array_values($item['option_ids'])) : [];
-            $items[] = new NewOrderItem((int) self::text($item['product_id'] ?? 0), (int) self::text($item['quantity'] ?? 1), $optionIds, self::amount($item['unit_price'] ?? null));
+            self::only($item, ['product_id', 'quantity', 'option_ids', 'unit_price'], 'An order\'s item');
+            $optionIds = \is_array($item['option_ids'] ?? null) ? array_map(Ops::integer(...), array_values($item['option_ids'])) : [];
+            $items[] = new NewOrderItem(Ops::integer($item['product_id'] ?? 0), Ops::integer($item['quantity'] ?? 1), $optionIds, self::amount($item['unit_price'] ?? null));
         }
         $fields = [];
         foreach (\is_array($map['fields'] ?? null) ? $map['fields'] : [] as $key => $value) {
@@ -539,20 +544,21 @@ final class Values
             self::orderAddress($billing),
             $items,
             \is_array($shipping) ? self::orderAddress($shipping) : null,
-            isset($map['customer_id']) && $map['customer_id'] !== '' ? (int) self::text($map['customer_id']) : null,
+            isset($map['customer_id']) && $map['customer_id'] !== '' ? Ops::integer($map['customer_id']) : null,
             self::optionalText($map['shipping_option'] ?? null),
             self::optionalText($map['payment'] ?? null),
-            Ops::truthy($map['paid'] ?? false),
+            Ops::flag($map['paid'] ?? false, 'paid'),
             self::text($map['note'] ?? ''),
             $fields,
-            Ops::truthy($map['email_customer'] ?? false),
-            Ops::truthy($map['test'] ?? false),
+            Ops::flag($map['email_customer'] ?? false, 'email_customer'),
+            Ops::flag($map['test'] ?? false, 'test'),
         );
     }
 
     /** @param array<mixed> $map */
     private static function orderAddress(array $map): OrderAddress
     {
+        self::only($map, ['first_name', 'last_name', 'street', 'city', 'postcode', 'country', 'state', 'phone'], 'An address');
         return new OrderAddress(self::text($map['first_name'] ?? ''), self::text($map['last_name'] ?? ''), self::text($map['street'] ?? ''), self::text($map['city'] ?? ''), self::text($map['postcode'] ?? ''), self::text($map['country'] ?? ''), self::optionalText($map['state'] ?? null), self::text($map['phone'] ?? ''));
     }
 
@@ -641,7 +647,18 @@ final class Values
             return null;
         }
 
-        return $value instanceof Money ? $value->toFixed() : Money::of(\OrillaCart\Scripting\Domain\Ops::text($value))->toFixed();
+        if ($value instanceof Money) {
+            return $value->toFixed();
+        }
+        // A number as money() takes it, rounded to the ten-thousandth; what is no amount is the script's error.
+        if (\is_float($value)) {
+            $value = is_finite($value) ? number_format(round($value, Money::DECIMALS), Money::DECIMALS, '.', '') : 'not a number';
+        }
+        try {
+            return Money::of(\OrillaCart\Scripting\Domain\Ops::text($value))->toFixed();
+        } catch (\OrillaCart\Shared\Domain\RuleViolation $e) {
+            throw new \OrillaCart\Scripting\Domain\ScriptError($e->getMessage());
+        }
     }
 
     public static function text(mixed $value): string

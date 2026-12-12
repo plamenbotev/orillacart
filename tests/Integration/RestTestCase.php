@@ -190,6 +190,10 @@ abstract class RestTestCase extends TestCase
     protected function data(\WP_REST_Response $response): array
     {
         $data = $response->get_data();
+        if ($data instanceof \stdClass) {
+            // An answer written as it was made (an extension's route, whose maps stay maps): read as a client reads it.
+            $data = json_decode((string) wp_json_encode($data), true);
+        }
         self::assertIsArray($data);
 
         return $data;

@@ -21,6 +21,8 @@ use OrillaCart\Shared\Domain\RuleViolation;
 final class Context
 {
     private int $steps = 0;
+    /** The statements run, for the clock asked every so many. */
+    private int $lines = 0;
     private int $calls = 0;
     private int $httpCalls = 0;
     private int $emails = 0;
@@ -78,11 +80,29 @@ final class Context
         return $held;
     }
 
+    /** The bytes of what the shop handed the run as it began: its values, though not counted as held. */
+    private int $handed = 0;
+
+    /** Notes what the shop handed the run (a cart, an order), by its size. */
+    public function handed(mixed ...$values): void
+    {
+        $this->handed = Ops::sizeUpTo($values, $this->budget->bytes + 1);
+    }
+
+    /** At most what the run's values take: what it made and what it was handed. */
+    public function holding(): int
+    {
+        return $this->held() + $this->handed;
+    }
+
     /** Stops the run when it holds more than its bytes, or would with so many more. */
     private function holds(int $more = 0): void
     {
         if ($this->held() + $more > $this->budget->bytes) {
             throw new BudgetExceeded(\sprintf('The script holds more than %d bytes of values', $this->budget->bytes));
+        }
+        if (Ops::serverHasLeft() < Ops::SPARE + $more) {
+            throw new BudgetExceeded('The server has too little memory left for the script to go on');
         }
     }
 
@@ -131,7 +151,7 @@ final class Context
         $result = $this->outside($work);
         $took = $this->outside - $before;
         if ($took > 0) {
-            $this->outside -= min($took, Ops::size($result));
+            $this->outside -= min($took, Ops::sizeUpTo($result, $took));
         }
         $this->holds();
 
@@ -206,7 +226,21 @@ final class Context
             throw new ScriptError(\sprintf('The amount is in %s, but the shop asked in %s: convert it first', $own, $this->currency));
         }
 
-        return $amount instanceof Money ? $amount->toFixed() : Money::of(Ops::text($amount))->toFixed();
+        if ($amount instanceof Money) {
+            return $amount->toFixed();
+        }
+        // A number as money() takes it: 10 / 3 is 3.3333, rounded half away from zero.
+        if (\is_float($amount)) {
+            if (!is_finite($amount)) {
+                throw new ScriptError('The amount is not a number');
+            }
+            $amount = number_format(round($amount, Money::DECIMALS), Money::DECIMALS, '.', '');
+        }
+        try {
+            return Money::of(Ops::text($amount))->toFixed();
+        } catch (RuleViolation $e) {
+            throw new ScriptError($e->getMessage());
+        }
     }
 
     /** @var \Closure(): void|null called once, before the run's first call that spends or writes */
@@ -230,11 +264,27 @@ final class Context
             throw new BudgetExceeded(\sprintf('The script ran more than %d steps', $this->budget->steps));
         }
         if (($this->steps & 63) === 0) {
-            if (hrtime(true) / 1e9 - $this->startedAt > $this->budget->seconds) {
-                throw new BudgetExceeded(\sprintf('The script ran longer than %s seconds', $this->budget->seconds));
-            }
+            $this->clock();
             // What grows without a filter or a join (a map filled key by key, a deep recursion) is seen here.
             $this->holds();
+        }
+    }
+
+    /**
+     * Asked in the middle of a long walk through a value (Ops::walked): the run's time and memory, as a step
+     * checks them, so one comparison or copy cannot outlast the budget.
+     */
+    public function watch(): void
+    {
+        $this->clock();
+        $this->holds();
+    }
+
+    /** Stops the run when its seconds are over. */
+    private function clock(): void
+    {
+        if (hrtime(true) / 1e9 - $this->startedAt > $this->budget->seconds) {
+            throw new BudgetExceeded(\sprintf('The script ran longer than %s seconds', $this->budget->seconds));
         }
     }
 
@@ -276,9 +326,21 @@ final class Context
         }
         // Past an error the script caught: it is no longer where the run failed.
         $this->failedAt = null;
+        // Lines without a loop or a call are on the clock too: a long file of slow filters is a long run.
+        if ((++$this->lines & 15) === 0) {
+            $this->clock();
+        }
         if ($vars !== null) {
             $this->outside(fn() => $this->recorder?->line($line, $top + 1, $vars));
         }
+    }
+
+    /** The line a test stands on (a while's, an elif's), which is run without a statement of its own: always true. */
+    public function on(int $line): bool
+    {
+        $this->at($line);
+
+        return true;
     }
 
     /** What the function returns, on its way out. */
@@ -347,6 +409,8 @@ final class Context
      */
     public function bytes(mixed $value): mixed
     {
+        // A filter is where a run's time goes when it is not in a loop.
+        $this->clock();
         $this->holds();
 
         return $value;
@@ -374,7 +438,7 @@ final class Context
      */
     public function measured(mixed $value): mixed
     {
-        $this->holds(Ops::size($value));
+        $this->holds(Ops::sizeUpTo($value, $this->budget->bytes + 1));
 
         return $value;
     }
@@ -401,7 +465,10 @@ final class Context
     /** The bytes the run may still make: what a filter checks before it makes them. */
     public function room(): int
     {
-        return max(0, $this->budget->bytes - $this->held());
+        $left = Ops::serverHasLeft();
+
+        // A filter's work takes a few times what it makes: a third of what the server has left, at most.
+        return max(0, min($this->budget->bytes - $this->held(), $left === PHP_INT_MAX ? PHP_INT_MAX : intdiv($left - Ops::SPARE, 3)));
     }
 
     /**
@@ -457,6 +524,9 @@ final class Context
     {
         try {
             // An amount the host gives in a map with a currency is in that currency (Ops::withCurrencies).
+            // Work on large values is not begun where the server has too little memory left for it.
+            Ops::spare(...$args);
+
             return Ops::withCurrencies($this->given(fn(): mixed => ($function->callable)($this, ...$captured, ...$args)));
         } catch (RuleViolation|\JsonException|\ValueError $e) {
             throw new ScriptError($e->getMessage(), 0, $e);

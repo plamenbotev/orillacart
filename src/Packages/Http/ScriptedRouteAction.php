@@ -64,7 +64,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
         if ($cached !== null && $this->answers !== null) {
             $known = $this->answers->get($cached[1], $path, $query);
             if ($known !== null) {
-                return $this->json->ok($known['body'], $known['status'])->withHeader(self::CACHE_HEADER, 'hit');
+                return $this->json->exact($known['body'], $known['status'])->withHeader(self::CACHE_HEADER, 'hit');
             }
         }
         $answer = $this->handler->handle($method, $route->path, $map, $this->caller($request));
@@ -80,7 +80,8 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
                 ? $this->redirect->to((string) $answer->url, $answer->status)
                 : $this->json->error($answer->status, $answer->status >= 500 ? 'orillacart_extension_failed' : 'orillacart_extension_refused', $answer->message);
         }
-        $response = $this->json->ok($body, $answer->status);
+        // Written as the script made it: a map inside the answer stays a map ({} and {"0": …}), not a list.
+        $response = $this->json->exact($body, $answer->status);
         if ($cached === null || $this->answers === null) {
             return $response;
         }

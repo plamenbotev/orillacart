@@ -29,7 +29,9 @@ final class Recorder
     public const string REDACTED = '•••';
 
     /** Keys whose values are secrets wherever they appear. */
-    private const string SECRET_KEY = '/pass(word)?|secret|token|api[_-]?key|authori[sz]ation|cookie|^key$/i';
+    private const string SECRET_KEY = '/pass(word)?|secret|token|api[_-]?key|auth|bearer|credential|signature|[_-]sig$|private|cookie|^key$/i';
+    /** How many values learned in a run are remembered as secrets. */
+    private const int MOST_LEARNED = 200;
 
     /** @var list<array<string, mixed>> */
     private array $events = [];
@@ -39,7 +41,53 @@ final class Recorder
     /**
      * @param list<string> $secrets values never shown: the extension's secret settings
      */
-    public function __construct(private readonly array $secrets = []) {}
+    public function __construct(private array $secrets = []) {}
+
+    /** Whether a setting's, a header's or a variable's name says its value is a secret. */
+    public static function namesASecret(string $key): bool
+    {
+        return preg_match(self::SECRET_KEY, $key) === 1;
+    }
+
+    /** Whether a text holds a secret: as it is, a piece of one, or one written in base64, hex or for an address. */
+    private function hides(string $value): bool
+    {
+        foreach ($this->secrets as $secret) {
+            if ($secret === '') {
+                continue;
+            }
+            if (str_contains($value, $secret) || str_contains($value, rawurlencode($secret)) || (\strlen($value) >= 6 && str_contains($secret, $value))) {
+                return true;
+            }
+        }
+        // "Basic dXNlcjprZXk=": what a long run of base64 or hex letters says, read back.
+        if ($this->secrets !== [] && preg_match_all('~[A-Za-z0-9+/_-]{12,}={0,2}~', $value, $runs) > 0) {
+            foreach (\array_slice($runs[0], 0, 20) as $run) {
+                $read = [base64_decode(strtr($run, '-_', '+/'), true), ctype_xdigit($run) && \strlen($run) % 2 === 0 ? hex2bin($run) : false];
+                foreach ($read as $text) {
+                    foreach ($this->secrets as $secret) {
+                        if (\is_string($text) && $secret !== '' && str_contains($text, $secret)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** A message with the secrets it quotes taken out. */
+    private function clean(string $message): string
+    {
+        foreach ($this->secrets as $secret) {
+            if ($secret !== '') {
+                $message = str_replace($secret, self::REDACTED, $message);
+            }
+        }
+
+        return $message;
+    }
 
     /** @param array<string, mixed> $vars */
     public function line(int $line, int $depth, array $vars): void
@@ -72,7 +120,9 @@ final class Recorder
      */
     public function call(string $name, array $args, mixed $result, ?string $error, int $line, int $depth): void
     {
-        $this->add(['k' => 'call', 'name' => $name, 'args' => array_map(fn(mixed $arg): mixed => $this->shape($arg, 0), $args), 'result' => $error === null ? $this->shape($result, 0) : null, 'error' => $error, 'line' => $line, 'depth' => $depth]);
+        // settings.set("token", value), cache.set("api_key", value): the name the value is kept under says what it is.
+        $named = \is_string($args[0] ?? null) && isset($args[1]) && self::namesASecret($args[0]);
+        $this->add(['k' => 'call', 'name' => $name, 'args' => array_map(fn(mixed $arg, int $at): mixed => $this->shape($arg, 0, $named && $at === 1 ? $args[0] : null), $args, array_keys($args)), 'result' => $error === null ? $this->shape($result, 0) : null, 'error' => $error === null ? null : $this->clean($error), 'line' => $line, 'depth' => $depth]);
     }
 
     public function noted(mixed $value, int $line, int $depth): void
@@ -83,7 +133,7 @@ final class Recorder
     public function failed(string $message, int $line, int $depth): void
     {
         // The end of a run is always kept, cut or not.
-        $this->events[] = ['k' => 'error', 'message' => $message, 'line' => $line, 'depth' => $depth];
+        $this->events[] = ['k' => 'error', 'message' => $this->clean($message), 'line' => $line, 'depth' => $depth];
     }
 
     /** @return list<array<string, mixed>> */
@@ -117,6 +167,11 @@ final class Recorder
     public function shape(mixed $value, int $depth, int|string|null $key = null): mixed
     {
         if ($key !== null && \is_string($key) && preg_match(self::SECRET_KEY, $key) === 1 && $value !== null && $value !== '') {
+            // A token the run was given under such a name is a secret wherever it goes next: a variable, a cache.
+            if (\is_string($value) && \strlen($value) >= 8 && \count($this->secrets) < self::MOST_LEARNED && !\in_array($value, $this->secrets, true)) {
+                $this->secrets[] = $value;
+            }
+
             return self::REDACTED;
         }
         if ($value === null || \is_bool($value) || \is_int($value)) {
@@ -132,10 +187,8 @@ final class Recorder
             return ['$fn' => true];
         }
         if (\is_string($value)) {
-            foreach ($this->secrets as $secret) {
-                if ($secret !== '' && str_contains($value, $secret)) {
-                    return self::REDACTED;
-                }
+            if ($this->hides($value)) {
+                return self::REDACTED;
             }
             if (!mb_check_encoding($value, 'UTF-8')) {
                 return ['$bytes' => \strlen($value)];
@@ -143,8 +196,10 @@ final class Recorder
 
             return mb_strlen($value) > self::MAX_TEXT ? ['$text' => mb_substr($value, 0, self::MAX_TEXT), 'length' => mb_strlen($value)] : $value;
         }
+        $numbered = $value instanceof \OrillaCart\Scripting\Domain\NumberedMap;
+        $value = $numbered ? $value->items : $value;
         if (\is_array($value)) {
-            $list = array_is_list($value);
+            $list = !$numbered && array_is_list($value);
             if ($depth >= self::MAX_DEPTH) {
                 return ['$more' => \count($value), 'list' => $list];
             }

@@ -75,15 +75,20 @@ final readonly class CompiledScriptStore implements ScriptStore
         if ($refused !== null) {
             throw new \InvalidArgumentException('The compiled code was refused: ' . $refused);
         }
+        // Defined before it is kept: a class PHP will not take is not there to be loaded again.
+        if (!class_exists($className, false)) {
+            try {
+                self::evaluate($source);
+            } catch (\Throwable $e) {
+                throw new \InvalidArgumentException('PHP does not take the compiled code: ' . $e->getMessage(), 0, $e);
+            }
+        }
         $path = $this->path($key);
         if ($path !== null) {
             $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
             if (file_put_contents($temporary, $this->signed($key, $source)) === false || !rename($temporary, $path)) {
                 @unlink($temporary);
             }
-        }
-        if (!class_exists($className, false)) {
-            self::evaluate($source);
         }
     }
 

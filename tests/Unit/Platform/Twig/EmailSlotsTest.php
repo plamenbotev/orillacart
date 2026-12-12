@@ -46,6 +46,18 @@ final class EmailSlotsTest extends TestCase
         self::assertSame('', $this->environment(false)->createTemplate("{{ slot('product_after_form', 7) }}")->render());
     }
 
+    public function testTheStorefrontReachesNoActionThatIsNotASlot(): void
+    {
+        foreach (['order_paid', 'newsletter_unsubscribed', 'send_webhook', 'run_jobs'] as $action) {
+            try {
+                $this->environment(false)->createTemplate("{{ slot('{$action}', 7) }}")->render();
+                self::fail('a template fired the shop\'s action ' . $action);
+            } catch (SecurityError $e) {
+                self::assertStringContainsString('There is no slot "' . $action . '"', $e->getMessage());
+            }
+        }
+    }
+
     private function environment(bool $email): Environment
     {
         $geography = new GeographyService(new InMemoryCountryRepository());

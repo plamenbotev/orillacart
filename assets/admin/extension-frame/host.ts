@@ -34,22 +34,56 @@ export type Frame = {
 
 const frames = new Set< Frame >();
 
+// A query's name as a route reads it: page, filter[status]. Not rest_route, which WordPress reads before the
+// path and would send the call, with the manager's sign-in, to any route of the site; not WordPress's own
+// (_method, _envelope, _jsonp); and nothing PHP would rename to one of them (a dot or a space becomes _).
+const QUERY_NAME = /^[A-Za-z][A-Za-z0-9_-]*(\[[A-Za-z0-9_-]*\])*$/;
+
 /**
- * Whether a path is one of the extension's routes: /x/<extension>, or under it.
+ * Whether a path is one of the extension's routes: /x/<extension>, or under it, with a query of plain names.
+ * What is not known to be the extension's is refused: the call is made as the manager who has the screen open.
  *
  * @param extension The extension the frame is.
  * @param path      The path the frame asked for.
  */
 export function isOwnRoute( extension: string, path: string ): boolean {
-	if ( path.includes( '..' ) || path.includes( '\\' ) ) {
+	if ( path.includes( '#' ) ) {
 		return false;
 	}
+	const at = path.indexOf( '?' );
+	const route = at === -1 ? path : path.slice( 0, at );
 	const own = `/x/${ extension }`;
-	return (
-		path === own ||
-		path.startsWith( `${ own }/` ) ||
-		path.startsWith( `${ own }?` )
-	);
+	if ( route !== own && ! route.startsWith( `${ own }/` ) ) {
+		return false;
+	}
+	for ( const segment of route.slice( own.length ).split( '/' ) ) {
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent( segment );
+		} catch {
+			return false;
+		}
+		if (
+			decoded === '.' ||
+			decoded.includes( '..' ) ||
+			/[\/\\?#%]/.test( decoded ) ||
+			[ ...decoded ].some( ( letter ) => letter < ' ' )
+		) {
+			return false;
+		}
+	}
+	if ( at === -1 ) {
+		return true;
+	}
+	for ( const name of new URLSearchParams( path.slice( at + 1 ) ).keys() ) {
+		if (
+			! QUERY_NAME.test( name ) ||
+			name.toLowerCase().startsWith( 'rest_route' )
+		) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**

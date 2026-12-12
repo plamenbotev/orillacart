@@ -95,6 +95,45 @@ final class ExtensionAssetsTest extends TestCase
         $this->assets = new ExtensionAssets($repository, $files, $logger);
     }
 
+    public function testAnSvgThatDoesMoreThanDrawNeedsThePermissionForScripts(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-09');
+        $this->package->write('assets/icons/run.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.cookie)</script></svg>', $at);
+        $this->package->enable(['assets'], ['assets'], $at);
+        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/star.svg'));
+        self::assertSame('', $this->assets->tag('loyalty', 'icons/run.svg'), 'opened in a frame it would run as the site');
+
+        $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], $at);
+        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/run.svg'));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function svgs(): iterable
+    {
+        $svg = static fn(string $inside, string $attributes = ''): string => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"' . $attributes . '>' . $inside . '</svg>';
+        yield 'a picture' => [$svg('<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><g fill="url(#g)"><path d="M0 0h10v10z"/><use href="#a"/><text x="1" y="2">Hi</text></g>'), true];
+        yield 'with a declaration' => ['<?xml version="1.0" encoding="UTF-8"?>' . $svg('<circle r="4"/>'), true];
+        yield 'a script' => [$svg('<script>alert(1)</script>'), false];
+        yield 'a script in capitals' => [$svg('<SCRIPT>alert(1)</SCRIPT>'), false];
+        yield 'an event' => [$svg('<circle r="4"/>', ' onload="alert(1)"'), false];
+        yield 'a page inside' => [$svg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" src="javascript:alert(1)"/></foreignObject>'), false];
+        yield 'a link' => [$svg('<a xlink:href="javascript:alert(1)"><circle r="4"/></a>'), false];
+        yield 'a picture from elsewhere' => [$svg('<use href="https://evil.example/x.svg#a"/>'), false];
+        yield 'an animation' => [$svg('<set attributeName="href" to="javascript:alert(1)"/>'), false];
+        yield 'a style sheet' => [$svg('<style>@import url(https://evil.example/x.css);</style>'), false];
+        yield 'a paint from elsewhere' => [$svg('<rect fill="url(https://evil.example/x)"/>'), false];
+        yield 'an entity' => ['<!DOCTYPE svg [<!ENTITY x "<script>alert(1)</script>">]>' . $svg('&x;'), false];
+        yield 'not XML' => ['<svg><path></svg>', false];
+        yield 'not an SVG' => ['<html><body/></html>', false];
+        yield 'nothing' => ['', false];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('svgs')]
+    public function testAPlainSvgOnlyDraws(string $svg, bool $plain): void
+    {
+        self::assertSame($plain, \OrillaCart\Packages\Application\PlainSvg::is($svg));
+    }
+
     public function testAnEnabledExtensionsFilesArePrintedAsTagsOnceAndServed(): void
     {
         $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], new \DateTimeImmutable('2026-11-09'));

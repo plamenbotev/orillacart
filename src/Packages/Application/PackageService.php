@@ -125,11 +125,14 @@ final readonly class PackageService implements StoppedExtensions
     {
         $package = $this->get($slug);
         $package->removeFile($path, $this->clock->now());
+        // As a saved file does: what the files left declare (name, version) is the extension's from now.
+        $compiled = $this->compile($package);
+        $this->describeFrom($package, $compiled);
         $this->packages->save($package);
         $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now());
         $this->translations?->changed($package);
 
-        return $this->view($package, $this->compile($package), []);
+        return $this->view($package, $compiled, []);
     }
 
     /** The static check as it stands: the view with its findings. */
@@ -203,9 +206,33 @@ final readonly class PackageService implements StoppedExtensions
      */
     public function saveSettings(string $slug, SavePackageSettings $command): PackageView
     {
+        return $this->savedSettings($slug, $command->settings, false);
+    }
+
+    /**
+     * `settings.set(key, value)` of the extension's own script: one setting, null to clear it. The secrets stay:
+     * a manager's change to what a secret goes with forgets it, a script's note of its last run does not.
+     *
+     * @throws PackageRuleViolation as saveSettings()
+     */
+    public function setSetting(string $slug, string $key, string|bool|null $value): void
+    {
+        if ($value === null) {
+            $fields = $this->settingFields($this->get($slug))[0] ?? [];
+            $field = array_find($fields, static fn(Setting $field): bool => $field->key === $key);
+            $value = $field !== null && \in_array($field->type, [Setting::BOOLEAN, Setting::SECRET], true) ? false : '';
+        }
+        $this->savedSettings($slug, [$key => $value], true);
+    }
+
+    /**
+     * @param array<string, string|bool> $settings
+     */
+    private function savedSettings(string $slug, array $settings, bool $keepSecrets): PackageView
+    {
         $package = $this->get($slug);
         [$fields, $running] = $this->settingFields($package) ?? [[], []];
-        $values = SettingValues::accept($fields, $package->settings(), $command->settings, $package->name());
+        $values = SettingValues::accept($fields, $package->settings(), $settings, $package->name(), $keepSecrets);
         $missing = SettingValues::missing($running, $values);
         if ($missing !== null) {
             throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);

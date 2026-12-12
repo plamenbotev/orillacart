@@ -158,7 +158,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - max(a, b, …) or max(list): the greatest
 - min(a, b, …) or min(list): the least
 - money(amount, currency?): a money value from a number or a decimal string, exact to four decimals (a number with more is rounded half away from zero), in the currency given ("USD"); amounts the host gives with a currency are in it. Amounts in two currencies are never added, subtracted, compared or divided: amount.currency says which it is
-- num(value): the value as a number
+- num(value): the number a text says ("3", "2.5", "1e3"), or the amount of money as a number; a text is no number in arithmetic until num() makes it one
 - refused(message, data?): the error value of an answer to show whoever asked
 - str(value): the value as text
 - unavailable(message, data?): the error value of a provider that cannot be reached; the shop tries again later
@@ -174,7 +174,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - cache.forget(key): drops the value kept under the key
 - cache.get(key): the value kept under the key, or null when nothing is or it expired
 - cache.remember(key, seconds, fn() { … }): the value kept under the key; when there is none, what the function gives, kept for so many seconds (null is not kept)
-- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it
+- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time
 
 ### cart
 
@@ -294,13 +294,13 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### shop
 
 - shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one's attributes, keeping the ids of those named alike [needs products:write]
-- shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] } [needs products:read]
+- shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; a query more for every five sets [needs products:read]
 - shop.catalog.list({ words, category_id, tag_id, brand_ids, filters: { key: [values] }, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards }): a page of the products shoppers find, as the shop's own listing finds them, only what is on sale, in the shopper's language and currency, priced as shown to them: { products: [{ id, name, type, url, image { url, alt, width, height }, price, regular_price, highest_price, with_tax, for_sale, in_stock, on_backorder, featured }], total, page, pages, per_page, facets: [{ key, label, values: [{ value, label, count, chosen }] }] (with facets: true), price_range { low, high }, cards (the shop's cards as HTML, with cards: true), sorts }; per_page up to 24, sort relevance (with words), order, newest, name, price_asc or price_desc
 - shop.categories.ensure("Lighting > Desk lamps"): the category's id, made with its parents where missing [needs products:write]
 - shop.categories.list(): every product category { id, name, parent_id, path, products }, by path [needs products:read]
 - shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer's account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test's body [needs customers:create; in tests: none]
 - shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order's and addresses_from_order its number (else null) [needs customers:read]
-- shop.customers.search({ email, words, limit }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100) [needs customers:read]
+- shop.customers.search({ email, words, limit }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100); a query more for every five found [needs customers:read]
 - shop.email.send(to, subject, html, reply_to?): an email in the shop's layout, from its address; true when the mail system took it [needs email:send]
 - shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields }): places the order as the shop does by hand, and answers the order map; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test's body [needs orders:create; in tests: none]
 - shop.orders.find(number): the order, or null [needs orders:read]

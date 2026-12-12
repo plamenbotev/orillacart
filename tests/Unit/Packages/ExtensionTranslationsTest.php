@@ -58,7 +58,7 @@ use Twig\Loader\ChainLoader;
 final class ExtensionTranslationsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
-        extension "greeter" { name: "Greeter" }
+        extension "greeter" { name: "Greeter", needs: { orders: read } }
 
         settings {
           greeting: text { label: "Greeting", help: "What it says" }

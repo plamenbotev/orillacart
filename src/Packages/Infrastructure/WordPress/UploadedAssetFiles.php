@@ -39,6 +39,15 @@ final readonly class UploadedAssetFiles implements AssetFiles
                 Allow from all
             </IfModule>
             SetHandler none
+            <IfModule mod_headers.c>
+                Header set X-Content-Type-Options "nosniff"
+            </IfModule>
+        </FilesMatch>
+        <FilesMatch "\.svg$">
+            <IfModule mod_headers.c>
+                # An SVG opened at its own address draws, and runs nothing.
+                Header set Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+            </IfModule>
         </FilesMatch>
         <IfModule mod_php.c>
             php_flag engine off

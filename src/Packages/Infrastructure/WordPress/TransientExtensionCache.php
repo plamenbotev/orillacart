@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
+use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\ExtensionCache;
 
 /**
  * Extensions' kept values in WordPress transients: in the object cache where the site has one, in the options
  * table otherwise, gone after their time either way. A generation per extension, counted up when it is
- * uninstalled, leaves what it kept unread until it expires.
+ * uninstalled, leaves what it kept unread until it expires. Beside the values, a ledger per extension of its keys
+ * (CacheRoom) holds all it keeps to a bound; two requests writing at once may each miss the other's key in it,
+ * which the next write that prunes it forgives.
  */
 final readonly class TransientExtensionCache implements ExtensionCache
 {
     private const string PREFIX = 'orillacart_xc_';
     private const string GENERATIONS = 'orillacart_extension_cache_generations';
+    private const string LEDGER = 'orillacart_xc_ledger_';
 
     public function get(string $extension, string $key): mixed
     {
@@ -25,12 +29,22 @@ final readonly class TransientExtensionCache implements ExtensionCache
 
     public function put(string $extension, string $key, mixed $value, int $seconds): void
     {
-        set_transient($this->name($extension, $key), ['v' => $value], max(1, $seconds));
+        $name = $this->name($extension, $key);
+        $seconds = max(1, $seconds);
+        $ledger = CacheRoom::taken(CacheRoom::read(get_option($this->ledger($extension), [])), substr($name, -32), \strlen(serialize($value)), time() + $seconds, time());
+        update_option($this->ledger($extension), $ledger, false);
+        set_transient($name, ['v' => $value], $seconds);
     }
 
     public function forget(string $extension, string $key): void
     {
-        delete_transient($this->name($extension, $key));
+        $name = $this->name($extension, $key);
+        delete_transient($name);
+        $ledger = CacheRoom::read(get_option($this->ledger($extension), []));
+        if (isset($ledger[substr($name, -32)])) {
+            unset($ledger[substr($name, -32)]);
+            update_option($this->ledger($extension), $ledger, false);
+        }
     }
 
     public function forgetExtension(string $extension): void
@@ -38,6 +52,12 @@ final readonly class TransientExtensionCache implements ExtensionCache
         $generations = self::generations();
         $generations[$extension] = ($generations[$extension] ?? 0) + 1;
         update_option(self::GENERATIONS, $generations, false);
+        delete_option($this->ledger($extension));
+    }
+
+    private function ledger(string $extension): string
+    {
+        return self::LEDGER . md5($extension);
     }
 
     private function name(string $extension, string $key): string

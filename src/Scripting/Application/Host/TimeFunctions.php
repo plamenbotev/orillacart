@@ -86,6 +86,9 @@ final readonly class TimeFunctions implements HostNamespace
         if (preg_match('/^([-+]?)\s*(\d+)\s+(second|minute|hour|day|week|month|year)s?$/', $text, $m) !== 1) {
             throw new ScriptError(\sprintf('"%s" is not an amount of time such as "30 days" or "-2 hours"', $text));
         }
+        if (\strlen($m[2]) > 6) {
+            throw new ScriptError(\sprintf('"%s" is further than a moment can be moved: at most 999999 of a unit', $text));
+        }
         $count = (int) $m[2] * ($m[1] === '-' ? -1 : 1);
         if ($m[3] !== 'month' && $m[3] !== 'year') {
             return $moment->modify(\sprintf('%+d %s', $count, $m[3]));

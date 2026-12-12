@@ -116,7 +116,7 @@ final class FilterBudgetTest extends TestCase
     public function testDecimalsWithinTheBoundsWork(): void
     {
         self::assertSame('1.00000000000000000000', Ops::filter('number', 1, [20]));
-        self::assertSame(1200.0, Ops::filter('round', 1234.5, [-2]));
+        self::assertSame(1200, Ops::filter('round', 1234.5, [-2]));
         $rounded = Ops::filter('round', Money::of('1.2346'), [2]);
         self::assertInstanceOf(Money::class, $rounded);
         self::assertSame('1.2300', $rounded->toFixed());

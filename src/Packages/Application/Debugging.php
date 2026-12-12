@@ -97,6 +97,12 @@ final class Debugging
                 $secrets[] = $value;
             }
         }
+        // And what is kept under a name that says so, wherever it was declared (a gateway's own settings).
+        foreach ($values as $key => $value) {
+            if (\is_string($value) && \strlen($value) >= 4 && Recorder::namesASecret((string) $key) && !\in_array($value, $secrets, true)) {
+                $secrets[] = $value;
+            }
+        }
 
         return $secrets;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Application\Host;
 
+use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 
@@ -17,6 +18,9 @@ final class HostRules
     /** The longest a value is kept: 30 days. */
     public const int CACHE_SECONDS = 2592000;
     public const int CACHE_BYTES = 65536;
+    /** The most keys one extension keeps at a time, and the most bytes under all of them. */
+    public const int CACHE_KEYS = 1000;
+    public const int CACHE_TOTAL_BYTES = 8388608;
     public const int JOB_PAYLOAD_BYTES = 65536;
     public const array HTTP_OPTIONS = ['query', 'json', 'body', 'form', 'headers', 'timeout'];
 
@@ -37,7 +41,11 @@ final class HostRules
             throw new ScriptError('null is not kept: cache.forget(key) drops a value');
         }
         $packed = Ops::pack($value);
-        $bytes = \strlen((string) json_encode($packed));
+        $json = json_encode($packed);
+        if ($json === false) {
+            throw new ScriptError('The value cannot be kept: ' . json_last_error_msg());
+        }
+        $bytes = \strlen($json);
         if ($bytes > self::CACHE_BYTES) {
             throw new ScriptError(\sprintf('A kept value is at most %d bytes as JSON, not %d', self::CACHE_BYTES, $bytes));
         }
@@ -47,7 +55,7 @@ final class HostRules
 
     public static function cacheSeconds(mixed $seconds): int
     {
-        $number = (int) Ops::text($seconds);
+        $number = Ops::integer($seconds);
         if ($number < 1 || $number > self::CACHE_SECONDS) {
             throw new ScriptError(\sprintf('A value is kept for 1 to %d seconds (30 days)', self::CACHE_SECONDS));
         }
@@ -137,6 +145,9 @@ final class HostRules
         if ($options === null) {
             return [];
         }
+        if ($options instanceof EmptyMap) {
+            return [];
+        }
         if (!\is_array($options)) {
             throw new ScriptError(\sprintf('%s takes its options as a map: { %s }', $function, implode(', ', self::HTTP_OPTIONS)));
         }
@@ -144,7 +155,63 @@ final class HostRules
         if ($unknown !== []) {
             throw new ScriptError(\sprintf('%s takes no option "%s": it takes %s', $function, reset($unknown), implode(', ', self::HTTP_OPTIONS)));
         }
+        // A map where a map is meant, a text where a text is: headers given as a text were sent as none.
+        foreach (['headers', 'form'] as $name) {
+            $given = $options[$name] ?? null;
+            if ($given instanceof EmptyMap) {
+                $options[$name] = [];
+            } elseif ($given !== null && (!\is_array($given) || ($given !== [] && array_is_list($given)))) {
+                throw new ScriptError(\sprintf('%s takes %s as a map: { name: value }', $function, $name));
+            }
+        }
+        if (isset($options['body']) && !\is_string($options['body'])) {
+            throw new ScriptError(\sprintf('%s takes body as a text: json sends a value as JSON, form a map as a form', $function));
+        }
+        $bodies = array_keys(array_filter(['json' => \array_key_exists('json', $options), 'form' => isset($options['form']), 'body' => isset($options['body'])]));
+        if (\count($bodies) > 1) {
+            throw new ScriptError(\sprintf('%s sends one body: %s were given', $function, implode(' and ', $bodies)));
+        }
 
         return $options;
+    }
+
+    /**
+     * What an http call sends: its headers and its body, checked as the shop checks them, so a test refuses the
+     * header and the body the shop would refuse.
+     *
+     * @param array<mixed> $options as httpOptions() gave them
+     *
+     * @return array{array<string, string>, string|null} the headers and the body
+     */
+    public static function httpSent(array $options): array
+    {
+        $headers = [];
+        foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
+            $name = (string) $name;
+            $value = Ops::text($value);
+            // A line break would start a header of its own, written by whoever gave the value.
+            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
+                throw new ScriptError(\sprintf('"%s" is not a header a request can send: a name of letters, digits and -, a value of one line.', mb_strimwidth($name, 0, 40, '…')));
+            }
+            $headers[$name] = $value;
+        }
+        // A content type the script gave, in any case, is the one sent.
+        $typed = \in_array('content-type', array_map(strtolower(...), array_keys($headers)), true);
+        $body = null;
+        if (\array_key_exists('json', $options)) {
+            $body = Ops::json($options['json']);
+            if (!$typed) {
+                $headers['Content-Type'] = 'application/json';
+            }
+        } elseif (\is_array($options['form'] ?? null)) {
+            $body = EncodingFunctions::query($options['form']);
+            if (!$typed) {
+                $headers['Content-Type'] = 'application/x-www-form-urlencoded';
+            }
+        } elseif (isset($options['body'])) {
+            $body = Ops::text($options['body']);
+        }
+
+        return [$headers, $body];
     }
 }

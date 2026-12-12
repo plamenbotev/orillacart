@@ -32,7 +32,22 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
 
     public function id(): string
     {
-        return substr('x_' . $this->section->extension . '_' . $this->field->name, 0, self::LONGEST_ID);
+        return self::idOf($this->section->extension, $this->field->name);
+    }
+
+    /**
+     * x_<extension>_<field> where that names one field only: as long as an id may be, and of an extension with no
+     * underscore in its name (x_a_b_c is a's b_c, never a_b's c). Any other ends in a part of its own, so two
+     * fields never share a column.
+     */
+    public static function idOf(string $extension, string $field): string
+    {
+        $plain = 'x_' . $extension . '_' . $field;
+        if (\strlen($plain) <= self::LONGEST_ID && !str_contains($extension, '_')) {
+            return $plain;
+        }
+
+        return rtrim(substr($plain, 0, self::LONGEST_ID - 9), '_') . '_' . substr(md5($extension . "\0" . $field), 0, 8);
     }
 
     public function label(): string

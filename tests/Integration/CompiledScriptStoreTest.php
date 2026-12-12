@@ -37,12 +37,12 @@ final class CompiledScriptStoreTest extends RestTestCase
         $path = $folder . '/' . $key . '.php';
         $file = (string) file_get_contents($path);
         self::assertMatchesRegularExpression('/\n\/\/ signed [0-9a-f]{32}\n$/', $file);
-        self::assertTrue($store->load($key, $namespace . '\\Script_' . preg_replace('/[^A-Za-z0-9]+/', '_', $scope) . '_' . Scripts::checksum($source)));
+        self::assertTrue($store->load($key, $scripts->className($scope, $source)));
 
         // Signed for another key: moved to this one, it is refused as an edited file is.
         $other = Scripts::key($site, $scope, "fn g() { return 1 }\n");
         file_put_contents($folder . '/' . $other . '.php', $file);
-        self::assertFalse($store->load($other, $namespace . '\\Script_' . preg_replace('/[^A-Za-z0-9]+/', '_', $scope) . '_' . Scripts::checksum($source)));
+        self::assertFalse($store->load($other, $scripts->className($scope, $source)));
         self::assertFileDoesNotExist($folder . '/' . $other . '.php');
 
         // Edited after signing: the signature no longer matches, the file goes, and the class is not defined by it.

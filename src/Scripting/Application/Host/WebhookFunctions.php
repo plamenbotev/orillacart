@@ -27,11 +27,12 @@ final readonly class WebhookFunctions implements HostNamespace
     public function functions(): array
     {
         return HostFunction::reading([
-            new HostFunction('webhook.verify', fn(Context $c, mixed $request, mixed $secret, mixed $scheme): bool => $this->verify($request, Ops::text($secret), Ops::text($scheme)), 3, 3, 'webhook.verify(request, secret, "stripe"|"standard"|"github"): whether the route\'s request (or a gateway\'s notification) is signed with the secret as that provider signs (Standard Webhooks is Svix\'s and others\'); a signature more than five minutes from now is no match'),
+            new HostFunction('webhook.verify', fn(Context $c, mixed $request, mixed $secret, mixed $scheme): bool => $this->verify($request, Ops::text($secret), Ops::text($scheme), $c->now($this->clock->now())), 3, 3, 'webhook.verify(request, secret, "stripe"|"standard"|"github"): whether the route\'s request (or a gateway\'s notification) is signed with the secret as that provider signs (Standard Webhooks is Svix\'s and others\'); a signature more than five minutes from now is no match'),
         ]);
     }
 
-    private function verify(mixed $request, string $secret, string $scheme): bool
+    /** @param \DateTimeImmutable $now the run's moment: the clock's, or the one a test stands at */
+    private function verify(mixed $request, string $secret, string $scheme, \DateTimeImmutable $now): bool
     {
         if (!\in_array($scheme, self::SCHEMES, true)) {
             throw new ScriptError(\sprintf('webhook.verify knows %s, not "%s": for another, crypto.hmac and crypto.equals check what it signs', implode(', ', self::SCHEMES), $scheme));
@@ -49,13 +50,13 @@ final readonly class WebhookFunctions implements HostNamespace
         $body = $request['raw'];
 
         return match ($scheme) {
-            'stripe' => $this->stripe($headers['stripe-signature'] ?? '', $body, $secret),
-            'standard' => $this->standard($headers, $body, $secret),
+            'stripe' => $this->stripe($headers['stripe-signature'] ?? '', $body, $secret, $now),
+            'standard' => $this->standard($headers, $body, $secret, $now),
             'github' => self::matches(hash_hmac('sha256', $body, $secret), self::after($headers['x-hub-signature-256'] ?? '', 'sha256=')),
         };
     }
 
-    private function stripe(string $header, string $body, string $secret): bool
+    private function stripe(string $header, string $body, string $secret, \DateTimeImmutable $now): bool
     {
         $timestamp = null;
         $signatures = [];
@@ -67,7 +68,7 @@ final readonly class WebhookFunctions implements HostNamespace
                 $signatures[] = $value;
             }
         }
-        if ($timestamp === null || !$this->recent($timestamp)) {
+        if ($timestamp === null || !self::recent($timestamp, $now)) {
             return false;
         }
         $expected = hash_hmac('sha256', $timestamp . '.' . $body, $secret);
@@ -81,12 +82,12 @@ final readonly class WebhookFunctions implements HostNamespace
     }
 
     /** @param array<string, string> $headers */
-    private function standard(array $headers, string $body, string $secret): bool
+    private function standard(array $headers, string $body, string $secret, \DateTimeImmutable $now): bool
     {
         $id = $headers['webhook-id'] ?? $headers['svix-id'] ?? '';
         $timestamp = $headers['webhook-timestamp'] ?? $headers['svix-timestamp'] ?? '';
         $signatures = $headers['webhook-signature'] ?? $headers['svix-signature'] ?? '';
-        if ($id === '' || !ctype_digit($timestamp) || !$this->recent((int) $timestamp)) {
+        if ($id === '' || !ctype_digit($timestamp) || !self::recent((int) $timestamp, $now)) {
             return false;
         }
         $key = base64_decode(str_starts_with($secret, 'whsec_') ? substr($secret, 6) : $secret, true);
@@ -104,9 +105,9 @@ final readonly class WebhookFunctions implements HostNamespace
         return false;
     }
 
-    private function recent(int $timestamp): bool
+    private static function recent(int $timestamp, \DateTimeImmutable $now): bool
     {
-        return abs($this->clock->now()->getTimestamp() - $timestamp) <= self::TOLERANCE;
+        return abs($now->getTimestamp() - $timestamp) <= self::TOLERANCE;
     }
 
     private static function after(string $text, string $prefix): string

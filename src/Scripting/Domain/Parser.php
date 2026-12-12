@@ -67,6 +67,15 @@ final class Parser
     /** How deep the parse is in blocks and expressions; past MAX_DEPTH the source is refused rather than the stack. */
     private int $depth = 0;
     public const int MAX_DEPTH = 200;
+    /**
+     * How many operations may stand on one another in an expression: `a.b.c`, `a + b + c` and `a|x|y` each put
+     * one on the last, with no bracket to count. PHP reads the compiled code, and frees the parsed one, a level
+     * at a time; past some thousands it cannot.
+     */
+    public const int MAX_HEIGHT = 1000;
+    /** The height of the expression last parsed, and the tallest of those parsed since it was last set to 0. */
+    private int $height = 0;
+    private int $peak = 0;
 
     public function __construct(string $source)
     {
@@ -371,6 +380,7 @@ final class Parser
             // A declaration's values are data: no operators, no calls.
             return $left;
         }
+        $height = $this->height;
         while (true) {
             $op = $this->binaryOperator();
             if ($op === null || self::BINARY[$op] <= $precedence) {
@@ -388,29 +398,40 @@ final class Parser
             }
             $this->consumeOperator($op);
             $this->skipNewlines();
+            $this->peak = 0;
             $right = $this->expression($declarative, \in_array($op, self::RIGHT, true) ? self::BINARY[$op] - 1 : self::BINARY[$op]);
+            $height = $this->taller($height, $token);
             $left = new Binary($op, $left, $right, $token->line, $token->column);
         }
         if ($precedence === 0 && $this->peek()->is(TokenKind::Punctuation, '?')) {
             $token = $this->next();
             $this->skipNewlines();
+            $this->peak = 0;
             if ($this->peek()->is(TokenKind::Punctuation, ':')) {
                 $this->next();
                 $this->skipNewlines();
+                $else = $this->expression($declarative);
+                $this->height = $this->taller($height, $token);
 
-                return new Ternary($left, $left, $this->expression($declarative), $token->line, $token->column);
+                return new Ternary($left, $left, $else, $token->line, $token->column);
             }
             $then = $this->expression($declarative);
+            // The line may end after `a ? b`: only a ":" on a later line takes the breaks before it.
+            $mark = $this->at;
             $this->skipNewlines();
             $else = new Literal(null, $token->line, $token->column);
             if ($this->peek()->is(TokenKind::Punctuation, ':')) {
                 $this->next();
                 $this->skipNewlines();
                 $else = $this->expression($declarative);
+            } else {
+                $this->at = $mark;
             }
+            $this->height = $this->taller($height, $token);
 
             return new Ternary($left, $then, $else, $token->line, $token->column);
         }
+        $this->height = $height;
 
         return $left;
     }
@@ -453,29 +474,63 @@ final class Parser
         $token = $this->peek();
         if ($token->is(TokenKind::Word, 'not')) {
             $this->next();
+            $this->peak = 0;
+            $operand = $this->expression($declarative, self::NOT_PRECEDENCE);
+            $this->height = $this->taller(0, $token);
 
-            return new Unary('not', $this->expression($declarative, self::NOT_PRECEDENCE), $token->line, $token->column);
+            return new Unary('not', $operand, $token->line, $token->column);
         }
         if ($token->is(TokenKind::Punctuation, '-') || $token->is(TokenKind::Punctuation, '+')) {
             $this->next();
             // Binds tighter than any binary operator but `**`: -a + b is (-a) + b, -2 ** 2 is -(2 ** 2), as in arithmetic.
-            $operand = $this->postfix($this->primary($declarative), $declarative);
-            if (!$declarative && $this->peek()->is(TokenKind::Punctuation, '**')) {
-                $power = $this->next();
-                $this->skipNewlines();
-                $operand = new Binary('**', $operand, $this->expression(false, self::BINARY['**'] - 1), $power->line, $power->column);
+            $operand = $this->postfix($this->first($declarative), $declarative);
+            $height = $this->height;
+            // `??` binds tighter than anything, the sign too: -a ?? b is -(a ?? b).
+            foreach (['??', '**'] as $tighter) {
+                if (!$declarative && $this->peek()->is(TokenKind::Punctuation, $tighter)) {
+                    $operator = $this->next();
+                    $this->skipNewlines();
+                    $this->peak = 0;
+                    $right = $this->expression(false, self::BINARY[$tighter] - 1);
+                    $height = $this->taller($height, $operator);
+                    $operand = new Binary($tighter, $operand, $right, $operator->line, $operator->column);
+                }
             }
+            $this->height = $height + 1;
 
             return new Unary($token->value, $operand, $token->line, $token->column);
         }
 
-        return $this->postfix($this->primary($declarative), $declarative);
+        return $this->postfix($this->first($declarative), $declarative);
+    }
+
+    /** A primary, its height taken: one more than the tallest expression it holds (a list's items, a function's body). */
+    private function first(bool $declarative): Expr
+    {
+        $this->peak = 0;
+        $expr = $this->primary($declarative);
+        $this->height = $this->peak + 1;
+
+        return $expr;
+    }
+
+    /** The height of an operation put on one of height $height and on the expressions parsed since the peak was set to 0. */
+    private function taller(int $height, Token $at): int
+    {
+        $height = max($height, $this->peak) + 1;
+        if ($height > self::MAX_HEIGHT) {
+            throw new SyntaxError(\sprintf('More than %d operations stand on one another here: give parts of the expression names with let', self::MAX_HEIGHT), $at->line, $at->column);
+        }
+
+        return $height;
     }
 
     private function postfix(Expr $expr, bool $declarative): Expr
     {
+        $height = $this->height;
         while (true) {
             $token = $this->peek();
+            $this->peak = 0;
             if ($token->is(TokenKind::Punctuation, '.')) {
                 $this->next();
                 $name = $this->expect(TokenKind::Word);
@@ -515,8 +570,11 @@ final class Parser
                 }
                 $expr = new Test($expr, $name->value, $args, $negated, $token->line, $token->column);
             } else {
+                $this->height = $height;
+
                 return $expr;
             }
+            $height = $this->taller($height, $token);
         }
     }
 
@@ -683,7 +741,11 @@ final class Parser
     /** @param bool $declarative a bare word is a spec (`text`, `read`, `text { longest: 200 }`), not a variable */
     private function expression(bool $declarative = false, int $precedence = 0): Expr
     {
-        return $this->deeper(fn(): Expr => $this->expressionHere($declarative, $precedence));
+        $peak = $this->peak;
+        $expr = $this->deeper(fn(): Expr => $this->expressionHere($declarative, $precedence));
+        $this->peak = max($peak, $this->height);
+
+        return $expr;
     }
 
     /** @return list<Stmt> */

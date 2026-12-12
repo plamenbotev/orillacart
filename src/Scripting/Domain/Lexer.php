@@ -20,14 +20,33 @@ final class Lexer
     private int $line = 1;
     private int $lineStart = 0;
 
-    public function __construct(private readonly string $source) {}
+    /** How deep a string's `#{…}` may hold strings with `#{…}` of their own. */
+    private const int MOST_NESTED = 8;
+
+    /** @param int $nested how many `#{…}` this source stands inside */
+    public function __construct(private readonly string $source, private readonly int $nested = 0) {}
 
     /**
      * @return list<Token>
      */
     public static function tokens(string $source): array
     {
+        // None of the marks that make text read in another order than it is written (U+202A–202E, U+2066–2069):
+        // the code a reviewer reads must be the code that runs.
+        if (preg_match('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $source, $mark, PREG_OFFSET_CAPTURE) === 1) {
+            throw self::misplaced($source, $mark[0][1], 'A mark that changes the direction text is shown in stands here: write it as an escape ("\\u202e") if it is meant');
+        }
+
         return new self($source)->all();
+    }
+
+    /** A syntax error at a byte of the source. */
+    private static function misplaced(string $source, int $offset, string $message): SyntaxError
+    {
+        $before = substr($source, 0, $offset);
+        $lineStart = strrpos($before, "\n");
+
+        return new SyntaxError($message, substr_count($before, "\n") + 1, $offset - ($lineStart === false ? -1 : $lineStart));
     }
 
     /**
@@ -87,8 +106,8 @@ final class Lexer
 
     private function word(): Token
     {
-        preg_match('/[A-Za-z_][A-Za-z0-9_]*/A', $this->source, $match, 0, $this->offset);
-        $word = $match[0] ?? '';
+        // Counted, not matched: a pattern gives up on a very long word, and a word of no letters would never end.
+        $word = substr($this->source, $this->offset, strspn($this->source, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_', $this->offset));
         $token = $this->token(TokenKind::Word, $word);
         $this->offset += \strlen($word);
 
@@ -98,12 +117,32 @@ final class Lexer
     /** `12`, `1.5`, `1_000_000` (underscores between digits, for reading), `1e20`, `2.5E-3`. */
     private function number(): Token
     {
-        preg_match('/[0-9]+(?:_[0-9]+)*(?:\.[0-9]+(?:_[0-9]+)*)?(?:[eE][+-]?[0-9]+)?/A', $this->source, $match, 0, $this->offset);
-        $number = $match[0] ?? '';
+        $end = $this->digits($this->offset);
+        if (($this->source[$end] ?? '') === '.' && ctype_digit($this->source[$end + 1] ?? '')) {
+            $end = $this->digits($end + 1);
+        }
+        if (\in_array($this->source[$end] ?? '', ['e', 'E'], true)) {
+            $exponent = $end + 1 + (\in_array($this->source[$end + 1] ?? '', ['+', '-'], true) ? 1 : 0);
+            if (ctype_digit($this->source[$exponent] ?? '')) {
+                $end = $exponent + strspn($this->source, '0123456789', $exponent);
+            }
+        }
+        $number = substr($this->source, $this->offset, $end - $this->offset);
         $token = $this->token(TokenKind::Number, str_replace('_', '', $number));
         $this->offset += \strlen($number);
 
         return $token;
+    }
+
+    /** Where the digits that start at $from end: `1_000_000`, an underscore only between two digits. */
+    private function digits(int $from): int
+    {
+        $end = $from + strspn($this->source, '0123456789', $from);
+        while (($this->source[$end] ?? '') === '_' && ctype_digit($this->source[$end + 1] ?? '')) {
+            $end += 1 + strspn($this->source, '0123456789', $end + 1);
+        }
+
+        return $end;
     }
 
     /**
@@ -262,7 +301,16 @@ final class Lexer
                     throw new SyntaxError('"#{}" holds no expression', $lineOf, $columnBase + $at - $lineStartAt);
                 }
                 $parts[] = $buffer;
-                $parts[] = self::shifted(self::tokens($inner), $lineOf, $columnBase + $at - $lineStartAt + 2);
+                if ($this->nested >= self::MOST_NESTED) {
+                    throw new SyntaxError(\sprintf('"#{…}" stands inside more than %d others: give the inner texts names with let', self::MOST_NESTED), $lineOf, $columnBase + $at - $lineStartAt);
+                }
+                try {
+                    $within = new self($inner, $this->nested + 1)->all();
+                } catch (SyntaxError $e) {
+                    // Where it is in the file, not in the expression.
+                    throw new SyntaxError($e->problem, $lineOf + $e->sourceLine - 1, $e->sourceLine === 1 ? $columnBase + $at - $lineStartAt + 2 + $e->sourceColumn - 1 : $e->sourceColumn);
+                }
+                $parts[] = self::shifted($within, $lineOf, $columnBase + $at - $lineStartAt + 2);
                 $buffer = '';
                 $at = $end;
                 continue;

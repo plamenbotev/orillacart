@@ -21,31 +21,17 @@ final readonly class RespondFunctions implements HostNamespace
     public function functions(): array
     {
         return [
-            new HostFunction('respond.json', static fn(Context $c, mixed $data, mixed $status = 200): ScriptResponse => new ScriptResponse(ScriptResponse::JSON, self::status($status, 200, 299), self::map(Ops::plain($data))), 1, 2, 'respond.json(data, status?): the data as JSON', writes: false),
-            new HostFunction('respond.html', static fn(Context $c, mixed $template, mixed $data = [], mixed $status = 200): ScriptResponse => new ScriptResponse(ScriptResponse::HTML, self::status($status, 200, 299), self::map(Ops::plain($data)), Values::text($template)), 1, 3, 'respond.html(template, data?, status?): one of the extension\'s templates rendered with the data; a route answers it as JSON { html }', writes: false),
+            new HostFunction('respond.json', static fn(Context $c, mixed $data, mixed $status = 200): ScriptResponse => ScriptResponse::json(Ops::plain($data), self::status($status, 200, 299)), 1, 2, 'respond.json(data, status?): the data as JSON', writes: false),
+            new HostFunction('respond.html', static fn(Context $c, mixed $template, mixed $data = [], mixed $status = 200): ScriptResponse => new ScriptResponse(ScriptResponse::HTML, self::status($status, 200, 299), ScriptResponse::json(Ops::plain($data))->data, Values::text($template)), 1, 3, 'respond.html(template, data?, status?): one of the extension\'s templates rendered with the data; a route answers it as JSON { html }', writes: false),
             new HostFunction('respond.redirect', fn(Context $c, mixed $url, mixed $status = 302): ScriptResponse => new ScriptResponse(ScriptResponse::REDIRECT, self::redirectStatus($status), null, null, $this->target($c, Values::text($url))), 1, 2, 'respond.redirect(url, status?): send the caller (301, 302, 303, 307 or 308; 302 when not said) to a path or address of the site, or to a host the extension declared under needs.http', writes: false),
             new HostFunction('respond.error', static fn(Context $c, mixed $status, mixed $message): ScriptResponse => new ScriptResponse(ScriptResponse::ERROR, self::status($status, 400, 599), null, null, null, Values::text($message)), 2, 2, 'respond.error(status, message): refuse the request with a status of 400 to 599 and a message', writes: false),
         ];
     }
 
-    /** @return array<string, mixed> */
-    private static function map(mixed $value): array
-    {
-        if (!\is_array($value)) {
-            return ['result' => $value];
-        }
-        $map = [];
-        foreach ($value as $key => $item) {
-            $map[(string) $key] = $item;
-        }
-
-        return $map;
-    }
-
     /** A status that redirects: 304, 305 and 306 send no one anywhere. */
     private static function redirectStatus(mixed $status): int
     {
-        $code = (int) Values::text($status);
+        $code = Ops::integer($status);
         if (!\in_array($code, [301, 302, 303, 307, 308], true)) {
             throw new ScriptError(\sprintf('A redirect is 301, 302, 303, 307 or 308, not %s', Values::text($status)));
         }
@@ -61,7 +47,7 @@ final readonly class RespondFunctions implements HostNamespace
             return $same;
         }
         $host = parse_url($url, PHP_URL_HOST);
-        if (preg_match('/[\x00-\x20\\\\]/', $url) !== 1 && parse_url($url, PHP_URL_SCHEME) === 'https' && \is_string($host) && \in_array(strtolower($host), $c->grant->hosts, true)) {
+        if (preg_match('/[\x00-\x20\\\\]/', $url) !== 1 && parse_url($url, PHP_URL_SCHEME) === 'https' && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $c->grant->hosts), true)) {
             return $url;
         }
 
@@ -70,7 +56,7 @@ final readonly class RespondFunctions implements HostNamespace
 
     private static function status(mixed $status, int $least, int $most): int
     {
-        $code = (int) Values::text($status);
+        $code = Ops::integer($status);
         if ($code < $least || $code > $most) {
             throw new ScriptError(\sprintf('A status here is %d to %d, not %d', $least, $most, $code));
         }

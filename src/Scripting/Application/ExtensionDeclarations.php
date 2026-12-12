@@ -107,6 +107,26 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $seen[$label] ??= $declaration->line;
             array_push($findings, ...$this->declaration($declaration, null));
         }
+        $needs = self::needed($program);
+        foreach ($program->declarations as $declaration) {
+            if ($declaration->kind !== 'template_data' || $declaration->name === null) {
+                continue;
+            }
+            $need = ScriptReference::templateData($declaration->name);
+            if ($need === false) {
+                $findings[] = self::finding($declaration, \sprintf('template_data adds to a template of the storefront ("storefront/product.html.twig") or of the extension\'s own, not to "%s"', $declaration->name));
+            } elseif ($need !== null && !\in_array($need, $needs, true)) {
+                $findings[] = self::finding($declaration, \sprintf('"%s" shows a customer\'s own data, which the handler is given: ask for it with needs: { %s } in the extension', $declaration->name, str_replace(':', ': ', $need)));
+            }
+        }
+        // A handler that is given an order or a customer reads them as shop.orders.find would: the manager who
+        // enables the extension is told, by the permission it asks for.
+        foreach ($program->declarations as $declaration) {
+            $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->name, array_keys($declaration->functions));
+            if ($need !== null && !\in_array($need[0], $needs, true)) {
+                $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
+            }
+        }
         foreach (self::calls($program) as $call) {
             $finding = self::named($call, $jobs, $objects);
             if ($finding !== null) {
@@ -115,6 +135,33 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
 
         return $findings;
+    }
+
+    /**
+     * The permissions the extension asks for, as a grant names them: `orders:read`.
+     *
+     * @return list<string>
+     */
+    private static function needed(Program $program): array
+    {
+        $needs = [];
+        foreach ($program->declarations as $declaration) {
+            $map = $declaration->kind === 'extension' ? ($declaration->props['needs'] ?? null) : null;
+            foreach ($map instanceof MapLit ? $map->pairs : [] as [$key, $value]) {
+                if (!$key instanceof Str) {
+                    continue;
+                }
+                foreach ($value instanceof ListLit ? $value->items : [$value] as $item) {
+                    if ($item instanceof Spec) {
+                        $needs[] = $key->value . ':' . $item->name;
+                    } elseif ($item instanceof Str) {
+                        $needs[] = $key->value . ':' . $item->value;
+                    }
+                }
+            }
+        }
+
+        return $needs;
     }
 
     /**
@@ -258,14 +305,16 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $items = $value instanceof ListLit ? $value->items : [$value];
             foreach ($items as $item) {
                 if ($levels === null) {
-                    if (!$item instanceof Str || $item->value === '' || str_contains($item->value, '/') || str_contains($item->value, ':')) {
-                        $findings[] = self::finding($item, 'http lists hosts as strings: http: ["api.example.com"]');
+                    // A host by its name, and nothing else: no address, port, path, number or *, which would
+                    // name more than the one host a manager reads and agrees to.
+                    if (!$item instanceof Str || preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $item->value) !== 1) {
+                        $findings[] = self::finding($item, 'http lists hosts by name, as strings: http: ["api.example.com"] (no https://, port, path, number or *)');
                     }
                     continue;
                 }
                 $level = $item instanceof Spec ? $item->name : ($item instanceof Str ? $item->value : null);
                 if ($level === null || !\in_array($level, $levels, true)) {
-                    $known = implode(', ', \array_slice($levels, 0, -1)) . ' or ' . $levels[\count($levels) - 1];
+                    $known = \count($levels) === 1 ? $levels[0] : implode(', ', \array_slice($levels, 0, -1)) . ' or ' . $levels[\count($levels) - 1];
                     $findings[] = self::finding($item, $level === null ? \sprintf('%s is asked for as %s', $area, $known) : \sprintf('%s has no "%s": it is asked for as %s', $area, $level, $known));
                 }
             }

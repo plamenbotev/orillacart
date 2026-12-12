@@ -71,6 +71,59 @@ final readonly class ScriptReference
         'settings_changed' => 'arguments: [the settings now, the settings before] (maps of the shop\'s settings).',
     ];
 
+    /**
+     * The storefront templates whose context holds a customer's or an order's data, and the permission an
+     * extension needs to be handed it by `template_data`.
+     */
+    public const array TEMPLATE_DATA_NEEDS = [
+        'storefront/account.html.twig' => 'customers:read',
+        'storefront/checkout.html.twig' => 'customers:read',
+        'storefront/withdrawal.html.twig' => 'customers:read',
+        'storefront/receipt.html.twig' => 'orders:read',
+    ];
+
+    /** Templates no extension adds to: what they are given is a link's token and nothing to build on. */
+    public const array TEMPLATE_DATA_NEVER = ['storefront/email-confirmation.html.twig', 'storefront/receipt-expired.html.twig'];
+
+    /**
+     * The permission a declaration needs for what its handler is given, and what that is: an order with its
+     * customer's email and addresses, or the customer themselves. Null for one that is given neither. A carrier,
+     * a payment gateway and a mailing list are given an address or an email as what they are for, and say so by
+     * their kind.
+     *
+     * @param list<string> $functions the functions the declaration has
+     *
+     * @return array{string, string}|null
+     */
+    public static function handlerNeeds(string $kind, ?string $name, array $functions): ?array
+    {
+        return match (true) {
+            $kind === 'order_column', $kind === 'order_action' => ['orders:read', 'the order, with its customer\'s email and addresses'],
+            $kind === 'order_adjuster' => ['customers:read', 'the customer\'s id and email'],
+            $kind === 'checkout_field' && \in_array('check', $functions, true) => ['customers:read', 'the customer\'s id and email (in check\'s context)'],
+            $kind === 'slot' && $name === 'account_after' => ['customers:read', 'the customer viewing their account'],
+            default => null,
+        };
+    }
+
+    /**
+     * Whether `template_data` may name a template: the storefront's and the extension's own (never an email's,
+     * an invoice's or the admin's, which hold codes, links and addresses), and for some a permission.
+     *
+     * @param string|null $extension the extension's id, whose own templates are under `x/<id>/`; null when it is
+     *                               not known yet (the check of the source), where any extension's passes
+     *
+     * @return string|null|false the permission it takes, null for none, false when the extension may not
+     */
+    public static function templateData(string $template, ?string $extension = null): string|false|null
+    {
+        if (preg_match('~^storefront/[a-z0-9_-]+\.html\.twig$~', $template) === 1) {
+            return \in_array($template, self::TEMPLATE_DATA_NEVER, true) ? false : (self::TEMPLATE_DATA_NEEDS[$template] ?? null);
+        }
+        // Its own are named x/<id>/…: any extension's while the id is not known, this one's when it is.
+        return str_starts_with($template, $extension === null ? 'x/' : 'x/' . $extension . '/') && !str_contains($template, '..') ? null : false;
+    }
+
     /** What the storefront passes each slot, as `context.arguments` of `slot "<name>" fn(context)`. */
     public const array SLOTS = [
         'product_before_form' => '[product id]: the product shown',
@@ -84,7 +137,7 @@ final readonly class ScriptReference
         'checkout_after_billing' => '[]',
         'checkout_after_shipping' => '[]',
         'checkout_before_place_order' => '[]',
-        'account_after' => '[section ("orders", "order", "downloads", "addresses", "emails", "wishlist", "tax-exemptions"), customer {id, email, first_name, last_name}]: the customer viewing their account; a who: account route of the extension can serve them',
+        'account_after' => 'needs customers: read. [section ("orders", "order", "downloads", "addresses", "emails", "wishlist", "tax-exemptions"), customer {id, email, first_name, last_name}]: the customer viewing their account; a who: account route of the extension can serve them',
         'receipt_after' => '[order number]: the order the customer is looking at',
         'email_after_order' => '[order number, for_shop (boolean: the shop\'s copy of the email, not the customer\'s)]',
     ];
@@ -94,19 +147,19 @@ final readonly class ScriptReference
      * explains them, this is the list a model can look up.
      */
     public const array HANDLERS = [
-        'order_adjuster.adjust(query)' => 'query: { lines[{index, product_id, variation_id, name, quantity, net}], currency, customer_id, email, order_number, fields }; fields are the answers so far to checkout\'s questions by field id as text (a ticked box "1", an unticked one absent; the checkout prices again when a box or choice changes; an edited order brings its own). Answers a list of price.adjustment(label, amount, line?, reason?), amount below zero to take off. The order keeps each as an adjustment with this adjuster\'s id as source.',
+        'order_adjuster.adjust(query)' => 'needs customers: read. query: { lines[{index, product_id, variation_id, name, quantity, net}], currency, customer_id, email, order_number, fields }; fields are the answers so far to checkout\'s questions by field id as text (a ticked box "1", an unticked one absent; the checkout prices again when a box or choice changes; an edited order brings its own). Answers a list of price.adjustment(label, amount, line?, reason?), amount below zero to take off. The order keeps each as an adjustment with this adjuster\'s id as source.',
         'price_adjuster.adjust(query)' => 'query: { product_id, variation_id, quantity, customer_id, price, regular_price, currency }. Answers the new price (money or text) or null.',
         'order_fee.fee(query)' => 'query: { items[{product_id, variation_id, name, quantity, unit_price, total}], subtotal, shipping, shipping_option, payment_method, country, customer_id, currency }. Answers fee.of(label, amount, taxable?, tax_group_id?, as_line?) or null.',
         'cart_rule.check(cart)' => 'cart: { customer_id, currency, lines[{id, product_id, variation_id, sku, name, quantity, unit_price}] }. Answers a list of cart.refuse(message) and cart.refuse_line(line_id, message), empty or null for none.',
-        'checkout_field.check(answer, context)' => 'answer: the text given (a ticked box "1"); context: { email, billing_country, shipping_country (null when nothing ships), customer_id }. Answers null or true to accept, or the message to show.',
-        'order_action.available(order) / run(order)' => 'order: the order map. available answers a boolean; run does the work and answers the message to show.',
-        'order_column.value(order) / product_column.value(item)' => 'order: the order map; item: { product_id, variation_id, sku, name, … }. Answers the text of the cell.',
+        'checkout_field.check(answer, context)' => 'needs customers: read. answer: the text given (a ticked box "1"); context: { email, billing_country, shipping_country (null when nothing ships), customer_id }. Answers null or true to accept, or the message to show.',
+        'order_action.available(order) / run(order)' => 'needs orders: read. order: the order map. available answers a boolean; run does the work and answers the message to show.',
+        'order_column.value(order) / product_column.value(item)' => 'an order_column needs orders: read. order: the order map; item: { product_id, variation_id, sku, name, … }. Answers the text of the cell.',
         'order_filter.find(text) / product_filter.find(text)' => 'text: what was searched. Answers a list of ids under the filter, [] for none.',
         'route … fn(request)' => 'request: { method, path, params, query, body (the JSON body as a map, or null), headers (lower-case names), user: { id, logged_in, manager } }. Answers a map or list sent as JSON, or respond.json(data, status?), respond.error(status, message), respond.redirect(url, status?), respond.html(template, data?, status?). A template\'s script (a file under assets/, printed with asset()) calls one with window.orillacart.api(method, "/x/<extension>/<path>", body), which carries the REST nonce; api_url(path) gives the URL in a template, json_data(value) data for the script. What a template prints is cleaned of inline code: no <script> but JSON data and asset()\'s, no on… attributes, no javascript: links.',
         'page … fn(request)' => 'request: as a route\'s, with the page\'s query string. Answers the template\'s data. The page shows where the Extension page block is placed (see the page declaration): the assistant places it with create_landing_page and publish_page.',
         'admin_page … fn(request)' => 'request: as a route\'s, with the screen\'s query string, as the manager. Answers the template\'s data; fail refused(message) shows the message instead of the screen.',
         'slot … fn(context)' => 'context: { slot, arguments }; see slots for what each passes. Answers a map added to the template\'s context.',
-        'template_data … fn(context)' => 'context: the shop template\'s own context. Answers a map, under ext.<extension> in the template.',
+        'template_data … fn(context)' => 'context: the shop template\'s own context. Answers a map, under ext.<extension> in the template. Storefront templates only; the account, the checkout and the withdrawal form need customers: read, the receipt orders: read.',
         'on <event> fn(event)' => 'event: { event, arguments, order | product | cart }; see events for the arguments.',
         'job … fn(payload)' => 'payload: what jobs.push gave (money as money).',
         'assistant_tool.run(arguments, call)' => 'arguments: as the tool\'s input schema; call: { user_id, key_name }. Answers the tool\'s result (a map or text).',

@@ -35,7 +35,8 @@ final readonly class ScriptTests
     /** The stand-ins that only record what a test asked for: they reach no one and change nothing. */
     public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push', 'jobs.cancel'];
 
-    public function __construct(private Scripts $scripts) {}
+    /** @param ClockInterface|null $clock the shop's, for the timezone a test's `now` is written in */
+    public function __construct(private Scripts $scripts, private ?ClockInterface $clock = null) {}
 
     /**
      * @param (callable(callable(): TestResult, string): TestResult)|null $isolate runs one test (by its name) so that what it wrote is undone
@@ -53,9 +54,15 @@ final readonly class ScriptTests
         $script = $this->scripts->load($source, $scope, new Budget(), $grant);
         $results = [];
         $jobs = [];
+        $settings = [];
         foreach ($script::manifest() as $declaration) {
             if ($declaration['kind'] === 'job' && $declaration['handler'] !== null && \is_string($declaration['name'])) {
                 $jobs[] = $declaration['name'];
+            }
+            foreach ([$declaration, ...array_filter(\is_array($declaration['nested'] ?? null) ? $declaration['nested'] : [], \is_array(...))] as $block) {
+                if (($block['kind'] ?? null) === 'settings' && \is_array($block['props'] ?? null)) {
+                    array_push($settings, ...array_map(strval(...), array_keys($block['props'])));
+                }
             }
         }
         foreach ($script::manifest() as $declaration) {
@@ -63,7 +70,7 @@ final readonly class ScriptTests
                 continue;
             }
             $recorder = $debug !== null && ($declaration['name'] ?? 'test') === $debug ? new Recorder($secrets) : null;
-            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $declared, $recorder, $jobs);
+            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $declared, $recorder, $jobs, $settings);
             $results[] = $isolate === null ? $one() : $isolate($one, $declaration['name'] ?? 'test');
         }
 
@@ -75,8 +82,9 @@ final readonly class ScriptTests
      * @param (\Closure(HostCatalog): HostCatalog)|null                         $narrow
      * @param list<string>                                                     $declared
      * @param list<string>                                                     $declaredJobs the jobs the extension declares
+     * @param list<string>                                                     $declaredSettings the settings it declares, its providers' own among them
      */
-    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, array $declared, ?Recorder $recorder = null, array $declaredJobs = []): TestResult
+    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, array $declared, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = []): TestResult
     {
         $standsAt = null;
         $name = $declaration['name'] ?? 'test';
@@ -97,7 +105,10 @@ final readonly class ScriptTests
                 if (parse_url($url, PHP_URL_SCHEME) !== 'https') {
                     throw new ScriptError('Calls out of the shop go over https.');
                 }
-                $url = EncodingFunctions::withQuery($url, HostRules::httpOptions('http.' . $method, $options)['query'] ?? null);
+                $options = HostRules::httpOptions('http.' . $method, $options);
+                // The headers and the body are made as the shop makes them, so what it refuses is refused here.
+                HostRules::httpSent($options);
+                $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
                 $answer = self::answer($answers, strtoupper($method), $url);
                 $http[] = ['method' => strtoupper($method), 'url' => $url, 'status' => $answer['status']];
 
@@ -113,6 +124,7 @@ final readonly class ScriptTests
         $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs, $declaredJobs): string {
             // Refused as the shop would refuse it: a job not declared, an option it has not, a payload too large.
             $name = HostRules::jobName($name, $declaredJobs);
+            $options = Ops::argument($options);
             HostRules::jobOptions($options, $c->now(new \DateTimeImmutable()));
             HostRules::jobPayload($payload);
             $options = \is_string($options) ? ['at' => $options] : (\is_array($options) ? $options : []);
@@ -123,40 +135,47 @@ final readonly class ScriptTests
             $jobs[] = $job;
 
             return $job['name'] . ':' . ($job['key'] ?? (string) \count($jobs));
-        }, 1, 3, '', writes: true);
+        }, 1, 3, '', null, HostFunction::JOB, writes: true, takesValues: true);
         // What a run keeps (the cache, a setting) and says (the log) stays in the test: nothing of the shop's changes.
         /** @var array<string, mixed> $kept */
         $kept = [];
+        // Counted as the shop counts them (a query each), and kept as the shop keeps them: as JSON, so what is
+        // read back is a copy, money still money, and what JSON cannot hold is refused when it is set.
+        $stored = static fn(mixed $value): mixed => json_decode((string) json_encode(HostRules::cacheValue($value)), true);
         $fakes[] = new HostFunction('cache.get', static function (Context $c, mixed $key) use (&$kept): mixed {
-            return $kept[HostRules::cacheKey($key)] ?? null;
-        }, 1, 1, '', writes: false);
-        $fakes[] = new HostFunction('cache.set', static function (Context $c, mixed $key, mixed $value, mixed $seconds) use (&$kept): null {
-            HostRules::cacheValue($value);
+            return Ops::unpack($kept[HostRules::cacheKey($key)] ?? null);
+        }, 1, 1, '', null, HostFunction::QUERY, writes: false);
+        $fakes[] = new HostFunction('cache.set', static function (Context $c, mixed $key, mixed $value, mixed $seconds) use (&$kept, $stored): null {
+            $packed = $stored($value);
             HostRules::cacheSeconds($seconds);
-            $kept[HostRules::cacheKey($key)] = $value;
+            $kept[HostRules::cacheKey($key)] = $packed;
 
             return null;
-        }, 3, 3, '', writes: true);
+        }, 3, 3, '', null, HostFunction::QUERY, writes: true, takesValues: true);
         $fakes[] = new HostFunction('cache.forget', static function (Context $c, mixed $key) use (&$kept): null {
             unset($kept[HostRules::cacheKey($key)]);
 
             return null;
-        }, 1, 1, '', writes: true);
-        $fakes[] = new HostFunction('cache.remember', static function (Context $c, mixed $key, mixed $seconds, mixed $make) use (&$kept): mixed {
+        }, 1, 1, '', null, HostFunction::QUERY, writes: true);
+        $fakes[] = new HostFunction('cache.remember', static function (Context $c, mixed $key, mixed $seconds, mixed $make) use (&$kept, $stored): mixed {
             $name = HostRules::cacheKey($key);
+            HostRules::cacheSeconds($seconds);
             if (isset($kept[$name])) {
-                return $kept[$name];
+                return Ops::unpack($kept[$name]);
             }
             $value = Ops::invoke($make, []);
             if ($value !== null) {
-                HostRules::cacheValue($value);
-                HostRules::cacheSeconds($seconds);
-                $kept[$name] = $value;
+                $kept[$name] = $stored($value);
+
+                return Ops::unpack($kept[$name]);
             }
 
             return $value;
-        }, 3, 3, '', writes: true);
-        $fakes[] = new HostFunction('settings.set', static function (Context $c, mixed $key, mixed $value): null {
+        }, 3, 3, '', null, HostFunction::QUERY, writes: true);
+        $fakes[] = new HostFunction('settings.set', static function (Context $c, mixed $key, mixed $value) use ($declaredSettings): null {
+            if (!\in_array(Ops::text($key), $declaredSettings, true)) {
+                throw new ScriptError(\sprintf('"%s" is not a setting the extension declares: add it to its settings { … }.', Ops::text($key)));
+            }
             $c->settingChanged(Ops::text($key), $value === null ? null : (\is_bool($value) ? $value : Ops::text($value)));
 
             return null;
@@ -182,9 +201,10 @@ final readonly class ScriptTests
         }, 1, 1, '', writes: true);
         if (isset($props['now'])) {
             try {
-                $now = new \DateTimeImmutable(Ops::text($props['now']));
+                // In the shop's timezone unless it names its own, as time.parse reads a moment; "" is no moment.
+                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock?->now()->getTimezone() ?? new \DateTimeZone(date_default_timezone_get()));
                 $standsAt = $now;
-            } catch (\Exception) {
+            } catch (ScriptError) {
                 return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($props['now'])), null, [], [], []);
             }
             array_push($fakes, ...new TimeFunctions(new readonly class ($now) implements ClockInterface {
@@ -402,7 +422,7 @@ final readonly class ScriptTests
         }
         $answer = \is_array($found) ? $found : ['body' => $found];
         $json = $answer['json'] ?? null;
-        $body = isset($answer['body']) ? Ops::text($answer['body']) : ($json === null ? '' : (string) json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $body = isset($answer['body']) ? Ops::text($answer['body']) : ($json === null ? '' : Ops::json($json));
         if ($json === null && $body !== '') {
             try {
                 $json = Ops::fromJson($body);
@@ -415,6 +435,9 @@ final readonly class ScriptTests
             $headers[strtolower((string) $header)] = Ops::text($value);
         }
 
-        return ['status' => isset($answer['status']) ? (int) Ops::text($answer['status']) : 200, 'headers' => $headers, 'body' => $body, 'json' => $json, 'truncated' => Ops::truthy($answer['truncated'] ?? false)];
+        $truncated = Ops::truthy($answer['truncated'] ?? false);
+
+        // A body cut short is no JSON, as with the shop.
+        return ['status' => isset($answer['status']) ? Ops::integer($answer['status']) : 200, 'headers' => $headers, 'body' => $body, 'json' => $truncated ? null : $json, 'truncated' => $truncated];
     }
 }

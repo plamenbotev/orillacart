@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Packages\Application\ExtensionEmails;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\Values;
@@ -16,6 +17,8 @@ use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCart\Settings\Domain\SettingsRepository;
+use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
@@ -34,14 +37,50 @@ final readonly class ShopFunctions implements HostNamespace
         #[AutowireServiceClosure(PackageService::class)]
         private \Closure $packages,
         private ClockInterface $clock,
+        private ?SettingsRepository $settings = null,
     ) {}
+
+    /** @param array<mixed> $order */
+    private function orderRequest(array $order): \OrillaCart\Extension\Order\NewOrderRequest
+    {
+        foreach (\is_array($order['items'] ?? null) ? $order['items'] : [] as $item) {
+            if (\is_array($item)) {
+                $this->priced($item, 'unit_price');
+            }
+        }
+
+        return Values::orderRequest($order);
+    }
+
+    /**
+     * A price a script writes is in the shop's currency: money in another is refused, not taken as that many of
+     * the shop's (money("5", "USD") is not five euros).
+     *
+     * @param array<mixed> $map
+     *
+     * @return array<mixed> the map, as it was given
+     */
+    private function priced(array $map, string ...$keys): array
+    {
+        $shop = $this->settings?->load()->currency->code;
+        foreach ($keys as $key) {
+            $price = $map[$key] ?? null;
+            $own = $price instanceof Money ? Ops::currencyOf($price) : null;
+            if ($own !== null && $shop !== null && $own !== $shop) {
+                throw new ScriptError(\sprintf('The %s is in %s, and the shop prices in %s: convert it first.', str_replace('_', ' ', $key), $own, $shop));
+            }
+        }
+
+        return $map;
+    }
 
     public function functions(): array
     {
         return [
             new HostFunction('shop.orders.search', function (Context $c, mixed $query = null): array {
                 $query = $query === null ? [] : self::map($query, 'shop.orders.search');
-                $limit = isset($query['limit']) ? (int) Values::text($query['limit']) : 20;
+                Values::only($query, ['status', 'text', 'customer_id', 'placed_from', 'placed_before', 'paid', 'test', 'limit', 'before'], 'shop.orders.search');
+                $limit = isset($query['limit']) ? Ops::integer($query['limit']) : 20;
                 try {
                     $orders = $this->registry()->orders()->search(new OrderQuery(
                         statuses: array_map(Values::text(...), \is_array($query['status'] ?? null) ? array_values($query['status']) : (isset($query['status']) ? [$query['status']] : [])),
@@ -50,9 +89,9 @@ final readonly class ShopFunctions implements HostNamespace
                         placedFrom: isset($query['placed_from']) ? $this->moment($c, $query['placed_from']) : null,
                         placedBefore: isset($query['placed_before']) ? $this->moment($c, $query['placed_before']) : null,
                         paid: Values::optionalText($query['paid'] ?? null),
-                        test: \array_key_exists('test', $query) ? ($query['test'] === null ? null : Ops::truthy($query['test'])) : false,
+                        test: \array_key_exists('test', $query) ? ($query['test'] === null ? null : Ops::flag($query['test'], 'test')) : false,
                         limit: $limit,
-                        before: isset($query['before']) ? (int) Values::text($query['before']) : null,
+                        before: isset($query['before']) ? Ops::integer($query['before']) : null,
                     ));
                 } catch (\InvalidArgumentException $e) {
                     throw new ScriptError($e->getMessage());
@@ -63,36 +102,36 @@ final readonly class ShopFunctions implements HostNamespace
 
                 return $c->measured(['orders' => array_map(Values::order(...), $orders), 'next' => \count($orders) >= max(1, min(OrderQuery::MOST, $limit)) ? $last : null]);
             }, 0, 1, 'shop.orders.search({ status, text, customer_id, placed_from, placed_before, paid, test, limit, before }): the orders found, newest first: { orders, next }; status one or a list (processing, completed…), text a number or part of an email, name, address or SKU, paid unpaid|paid|partly_refunded|refunded, test true for test orders only (false, none of them, when not said); limit 20, at most 100; give `before: next` for the next page; a query more for every five found', 'orders:read', HostFunction::QUERY, writes: false),
-            new HostFunction('shop.orders.find', fn(Context $c, mixed $number): ?array => ($order = $this->registry()->orders()->find((int) Values::text($number))) === null ? null : Values::order($order), 1, 1, 'shop.orders.find(number): the order, or null', 'orders:read', HostFunction::QUERY, writes: false),
-            new HostFunction('shop.orders.mark', fn(Context $c, mixed $number, mixed $mark): bool => $this->mark($c, 'order_filter', $mark, fn() => $this->registry()->orders()->mark((int) Values::text($number), Values::text($mark))), 2, 2, 'shop.orders.mark(number, filter_id): puts the order under the extension\'s order filter; false when there is no such order', 'orders:write', HostFunction::QUERY, writes: true),
+            new HostFunction('shop.orders.find', fn(Context $c, mixed $number): ?array => ($order = $this->registry()->orders()->find(Ops::integer($number))) === null ? null : Values::order($order), 1, 1, 'shop.orders.find(number): the order, or null', 'orders:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.orders.mark', fn(Context $c, mixed $number, mixed $mark): bool => $this->mark($c, 'order_filter', $mark, fn() => $this->registry()->orders()->mark(Ops::integer($number), Values::text($mark))), 2, 2, 'shop.orders.mark(number, filter_id): puts the order under the extension\'s order filter; false when there is no such order', 'orders:write', HostFunction::QUERY, writes: true),
             new HostFunction('shop.orders.unmark', function (Context $c, mixed $number, mixed $mark): null {
                 $this->mark($c, 'order_filter', $mark, function () use ($number, $mark): bool {
-                    $this->registry()->orders()->unmark((int) Values::text($number), Values::text($mark));
+                    $this->registry()->orders()->unmark(Ops::integer($number), Values::text($mark));
 
                     return true;
                 });
 
                 return null;
             }, 2, 2, 'shop.orders.unmark(number, filter_id): takes the order out of the filter', 'orders:write', HostFunction::QUERY, writes: true),
-            new HostFunction('shop.orders.is_marked', fn(Context $c, mixed $number, mixed $mark): bool => $this->mark($c, 'order_filter', $mark, fn() => $this->registry()->orders()->isMarked((int) Values::text($number), Values::text($mark))), 2, 2, 'shop.orders.is_marked(number, filter_id): whether the order is under the filter', 'orders:read', HostFunction::QUERY, writes: false),
-            new HostFunction('shop.products.mark', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->mark((int) Values::text($productId), Values::text($mark))), 2, 2, 'shop.products.mark(product_id, filter_id): puts the product under the extension\'s product filter', 'products:write', HostFunction::QUERY, writes: true),
+            new HostFunction('shop.orders.is_marked', fn(Context $c, mixed $number, mixed $mark): bool => $this->mark($c, 'order_filter', $mark, fn() => $this->registry()->orders()->isMarked(Ops::integer($number), Values::text($mark))), 2, 2, 'shop.orders.is_marked(number, filter_id): whether the order is under the filter', 'orders:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.products.mark', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->mark(Ops::integer($productId), Values::text($mark))), 2, 2, 'shop.products.mark(product_id, filter_id): puts the product under the extension\'s product filter', 'products:write', HostFunction::QUERY, writes: true),
             new HostFunction('shop.products.unmark', function (Context $c, mixed $productId, mixed $mark): null {
                 $this->mark($c, 'product_filter', $mark, function () use ($productId, $mark): bool {
-                    $this->registry()->products()->unmark((int) Values::text($productId), Values::text($mark));
+                    $this->registry()->products()->unmark(Ops::integer($productId), Values::text($mark));
 
                     return true;
                 });
 
                 return null;
             }, 2, 2, 'shop.products.unmark(product_id, filter_id): takes the product out of the filter', 'products:write', HostFunction::QUERY, writes: true),
-            new HostFunction('shop.products.find', fn(Context $c, mixed $productId): ?array => ($product = $this->registry()->products()->find((int) Values::text($productId))) === null ? null : Values::product($product), 1, 1, 'shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, options }] }), or null', 'products:read', HostFunction::QUERY, writes: false),
-            new HostFunction('shop.customers.find', fn(Context $c, mixed $customerId): ?array => ($customer = $this->registry()->customers()->find((int) Values::text($customerId))) === null ? null : Values::customer($customer), 1, 1, 'shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order\'s and addresses_from_order its number (else null)', 'customers:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.products.find', fn(Context $c, mixed $productId): ?array => ($product = $this->registry()->products()->find(Ops::integer($productId))) === null ? null : Values::product($product), 1, 1, 'shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, options }] }), or null', 'products:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.customers.find', fn(Context $c, mixed $customerId): ?array => ($customer = $this->registry()->customers()->find(Ops::integer($customerId))) === null ? null : Values::customer($customer), 1, 1, 'shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order\'s and addresses_from_order its number (else null)', 'customers:read', HostFunction::QUERY, writes: false),
             ...$this->customers(),
-            new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo))), 3, 4, 'shop.email.send(to, subject, html, reply_to?): an email in the shop\'s layout, from its address; true when the mail system took it', 'email:send', HostFunction::EMAIL, static fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => true, writes: true),
-            new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields }): places the order as the shop does by hand, and answers the order map; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create(Values::orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
-            new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote(Values::orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo))), 3, 4, 'shop.email.send(to, subject, html, reply_to?): an email in the shop\'s layout, from its address; true when the mail system took it', 'email:send', HostFunction::EMAIL, static fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => self::wouldSend(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo)), writes: true),
+            new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields }): places the order as the shop does by hand, and answers the order map; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
+            new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote($this->orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
             ...$this->catalog(),
-            new HostFunction('shop.products.is_marked', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->isMarked((int) Values::text($productId), Values::text($mark))), 2, 2, 'shop.products.is_marked(product_id, filter_id): whether the product is under the filter', 'products:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.products.is_marked', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->isMarked(Ops::integer($productId), Values::text($mark))), 2, 2, 'shop.products.is_marked(product_id, filter_id): whether the product is under the filter', 'products:read', HostFunction::QUERY, writes: false),
         ];
     }
 
@@ -106,7 +145,7 @@ final readonly class ShopFunctions implements HostNamespace
     private function catalog(): array
     {
         $writing = fn() => $this->registry()->productWriting();
-        $create = fn(Context $c, mixed $product): array => Values::product($writing()->create(Values::productDraft(self::map($product, 'shop.products.create'))));
+        $create = fn(Context $c, mixed $product): array => Values::product($writing()->create(Values::productDraft($this->priced(self::map($product, 'shop.products.create'), 'price', 'sale_price'))));
         // In a test, what it made is the test's: it may go on to add variations to it and publish it, permission or not.
         $testCreate = static function (Context $c, mixed $product) use ($create): array {
             $made = $create($c, $product);
@@ -123,9 +162,9 @@ final readonly class ShopFunctions implements HostNamespace
         };
         $functions = [
             ['shop.products.create', $create, 1, 1, 'shop.products.create({ name, price, type, sku, sale_price, description, short_description, categories: ["A > B"], tags, stock, stockrooms: { id: level }, stock_mode: tracked|always_available|unavailable, weight, featured, attributes: [{ name, options, required }], attribute_set_ids }): makes a draft product, as an import row would, and answers the product map; shop.products.publish puts it on sale. In a test\'s body it needs no permission', 'products:write', $testCreate, true],
-            ['shop.products.change', fn(Context $c, mixed $id, mixed $product): array => Values::product($writing()->change(self::id($id), Values::productDraft(self::map($product, 'shop.products.change')))), 2, 2, 'shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product\'s own, keeping the ids of those named alike', 'products:write'],
-            ['shop.products.add_variation', fn(Context $c, mixed $id, mixed $variation): array => Values::variation($writing()->addVariation(self::id($id), Values::variationDraft(self::map($variation, 'shop.products.add_variation')))), 2, 2, 'shop.products.add_variation(product_id, { options: { Colour: "Red" }, price, sku, sale_price, stock }): a variation of the options the product offers; price is the product\'s when left out. In a test\'s body it needs no permission for a product the test made', 'products:write', null, 'own'],
-            ['shop.products.change_variation', fn(Context $c, mixed $id, mixed $variationId, mixed $variation): array => Values::variation($writing()->changeVariation(self::id($id), self::id($variationId), Values::variationDraft(self::map($variation, 'shop.products.change_variation')))), 3, 3, 'shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock })', 'products:write'],
+            ['shop.products.change', fn(Context $c, mixed $id, mixed $product): array => Values::product($writing()->change(self::id($id), Values::productDraft($this->priced(self::map($product, 'shop.products.change'), 'price', 'sale_price')))), 2, 2, 'shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product\'s own, keeping the ids of those named alike', 'products:write'],
+            ['shop.products.add_variation', fn(Context $c, mixed $id, mixed $variation): array => Values::variation($writing()->addVariation(self::id($id), Values::variationDraft($this->priced(self::map($variation, 'shop.products.add_variation'), 'price', 'sale_price')))), 2, 2, 'shop.products.add_variation(product_id, { options: { Colour: "Red" }, price, sku, sale_price, stock }): a variation of the options the product offers; price is the product\'s when left out. In a test\'s body it needs no permission for a product the test made', 'products:write', null, 'own'],
+            ['shop.products.change_variation', fn(Context $c, mixed $id, mixed $variationId, mixed $variation): array => Values::variation($writing()->changeVariation(self::id($id), self::id($variationId), Values::variationDraft($this->priced(self::map($variation, 'shop.products.change_variation'), 'price', 'sale_price')))), 3, 3, 'shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock })', 'products:write'],
             ['shop.products.publish', function (Context $c, mixed $id) use ($writing): null {
                 $writing()->publish(self::id($id));
 
@@ -143,9 +182,10 @@ final readonly class ShopFunctions implements HostNamespace
             }, 1, 1, 'shop.products.trash(product_id): moves it to the trash; placed orders keep it', 'products:publish'],
             ['shop.attributes.save_set', function (Context $c, mixed $set): array {
                 $set = self::map($set, 'shop.attributes.save_set');
+                Values::only($set, ['id', 'name', 'attributes', 'active'], 'An attribute set');
                 $id = isset($set['id']) ? self::id($set['id']) : null;
 
-                return Values::attributeSet($this->registry()->attributeSets()->save($id, Values::text($set['name'] ?? ''), Values::attributeDrafts($set['attributes'] ?? []), Ops::truthy($set['active'] ?? true)));
+                return Values::attributeSet($this->registry()->attributeSets()->save($id, Values::text($set['name'] ?? ''), Values::attributeDrafts($set['attributes'] ?? []), Ops::flag($set['active'] ?? true, 'active')));
             }, 1, 1, 'shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one\'s attributes, keeping the ids of those named alike', 'products:write'],
             ['shop.categories.ensure', fn(Context $c, mixed $path): int => $this->registry()->categories()->ensure(Values::text($path)), 1, 1, 'shop.categories.ensure("Lighting > Desk lamps"): the category\'s id, made with its parents where missing', 'products:write'],
         ];
@@ -165,22 +205,29 @@ final readonly class ShopFunctions implements HostNamespace
         }
         $made[] = new HostFunction('shop.products.search', function (Context $c, mixed $query = null): array {
             $query = $query === null ? [] : self::map($query, 'shop.products.search');
+            Values::only($query, ['sku', 'words', 'category_id', 'limit'], 'shop.products.search');
 
             $found = $this->registry()->products()->search(
                 Values::optionalText($query['sku'] ?? null),
                 Values::optionalText($query['words'] ?? null),
                 isset($query['category_id']) ? self::id($query['category_id']) : null,
-                isset($query['limit']) ? (int) Values::text($query['limit']) : 20,
+                isset($query['limit']) ? Ops::integer($query['limit']) : 20,
             );
             // Each product is read in queries of its own: a query counted for every five.
             $c->queried(intdiv(\count($found), 5));
 
             return $c->measured(array_map(Values::product(...), $found));
         }, 0, 1, 'shop.products.search({ sku, words, category_id, limit }): products by SKU, name or category, drafts too, newest first; up to limit (20, at most 100); a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
-        $made[] = new HostFunction('shop.attributes.sets', fn(Context $c): array => array_map(Values::attributeSet(...), $this->registry()->attributeSets()->all()), 0, 0, 'shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }', 'products:read', HostFunction::QUERY, writes: false);
+        $made[] = new HostFunction('shop.attributes.sets', function (Context $c): array {
+            $sets = $this->registry()->attributeSets()->all();
+            // Each set is read with its attributes and their options: a query counted for every five.
+            $c->queried(intdiv(\count($sets), 5));
+
+            return $c->measured(array_map(Values::attributeSet(...), $sets));
+        }, 0, 0, 'shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; a query more for every five sets', 'products:read', HostFunction::QUERY, writes: false);
         // What a shopper sees, as the shop lists it (design 74): no permission, as it gives a visitor nothing new.
         $made[] = new HostFunction('shop.catalog.list', fn(Context $c, mixed $query = null): array => $c->measured(Values::catalogPage($this->registry()->catalog()->list($this->catalogQuery($query)))), 0, 1, 'shop.catalog.list({ words, category_id, tag_id, brand_ids, filters: { key: [values] }, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards }): a page of the products shoppers find, as the shop\'s own listing finds them, only what is on sale, in the shopper\'s language and currency, priced as shown to them: { products: [{ id, name, type, url, image { url, alt, width, height }, price, regular_price, highest_price, with_tax, for_sale, in_stock, on_backorder, featured }], total, page, pages, per_page, facets: [{ key, label, values: [{ value, label, count, chosen }] }] (with facets: true), price_range { low, high }, cards (the shop\'s cards as HTML, with cards: true), sorts }; per_page up to 24, sort relevance (with words), order, newest, name, price_asc or price_desc', null, HostFunction::QUERY, writes: false);
-        $made[] = new HostFunction('shop.categories.list', fn(Context $c): array => array_map(Values::category(...), $this->registry()->categories()->all()), 0, 0, 'shop.categories.list(): every product category { id, name, parent_id, path, products }, by path', 'products:read', HostFunction::QUERY, writes: false);
+        $made[] = new HostFunction('shop.categories.list', fn(Context $c): array => $c->measured(array_map(Values::category(...), $this->registry()->categories()->all())), 0, 0, 'shop.categories.list(): every product category { id, name, parent_id, path, products }, by path', 'products:read', HostFunction::QUERY, writes: false);
 
         return $made;
     }
@@ -210,13 +257,18 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.customers.create', $create, 1, 1, 'shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer\'s account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test\'s body', 'customers:create', HostFunction::QUERY, $testCreate, writes: true, madeInTests: $testCreate),
             new HostFunction('shop.customers.search', function (Context $c, mixed $query = null): array {
                 $query = $query === null ? [] : self::map($query, 'shop.customers.search');
+                Values::only($query, ['email', 'words', 'limit'], 'shop.customers.search');
 
-                return $c->measured(array_map(Values::customer(...), $this->registry()->customers()->search(
+                $found = $this->registry()->customers()->search(
                     Values::optionalText($query['email'] ?? null),
                     Values::optionalText($query['words'] ?? null),
-                    isset($query['limit']) ? (int) Values::text($query['limit']) : 20,
-                )));
-            }, 0, 1, 'shop.customers.search({ email, words, limit }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100)', 'customers:read', HostFunction::QUERY, writes: false),
+                    isset($query['limit']) ? Ops::integer($query['limit']) : 20,
+                );
+                // Each customer is read with their addresses and orders: a query counted for every five.
+                $c->queried(intdiv(\count($found), 5));
+
+                return $c->measured(array_map(Values::customer(...), $found));
+            }, 0, 1, 'shop.customers.search({ email, words, limit }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100); a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
         ];
     }
 
@@ -246,7 +298,7 @@ final readonly class ShopFunctions implements HostNamespace
 
     private static function id(mixed $value): int
     {
-        $id = (int) Values::text($value);
+        $id = Ops::integer($value);
 
         return $id > 0 ? $id : throw new ScriptError(\sprintf('"%s" is not an id.', Values::text($value)));
     }
@@ -273,6 +325,18 @@ final readonly class ShopFunctions implements HostNamespace
         return $registry;
     }
 
+    /** In a test no email is sent, and one the shop would refuse is refused all the same. */
+    private static function wouldSend(string $to, string $subject, string $body, ?string $replyTo): bool
+    {
+        try {
+            ExtensionEmails::checked($to, $subject, $body, $replyTo);
+        } catch (\InvalidArgumentException $e) {
+            throw new ScriptError($e->getMessage());
+        }
+
+        return true;
+    }
+
     /**
      * @param \Closure(): bool $work
      */
@@ -295,7 +359,7 @@ final readonly class ShopFunctions implements HostNamespace
      */
     private function request(Context $c, array $order): \OrillaCart\Extension\Order\NewOrderRequest
     {
-        $request = Values::orderRequest($order);
+        $request = $this->orderRequest($order);
         if ($request->emailCustomer && !$request->test) {
             $c->mails('shop.orders.create');
             $this->quota->take($c, HourlyQuota::EMAILS, 'emails');

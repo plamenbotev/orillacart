@@ -28,7 +28,14 @@ final readonly class ExtensionEmails implements Emails
         private LoggerInterface $logger,
     ) {}
 
-    public function send(string $to, string $subject, string $html, ?string $replyTo = null): bool
+    /**
+     * What an email must be before it is written: the shop refuses the rest, and so does a test that sends none.
+     *
+     * @return array{string, string} the address and the subject, as they are sent
+     *
+     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, a body too large
+     */
+    public static function checked(string $to, string $subject, string $html, ?string $replyTo = null): array
     {
         $to = trim($to);
         if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
@@ -44,6 +51,13 @@ final readonly class ExtensionEmails implements Emails
         if ($replyTo !== null && filter_var(trim($replyTo), \FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not an email address to reply to.', $replyTo));
         }
+
+        return [$to, $subject];
+    }
+
+    public function send(string $to, string $subject, string $html, ?string $replyTo = null): bool
+    {
+        [$to, $subject] = self::checked($to, $subject, $html, $replyTo);
         try {
             $email = $this->writer->write(self::TEMPLATE, self::KIND, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], $replyTo === null ? null : trim($replyTo));
         } catch (EmailNotWritten $e) {
@@ -52,7 +66,8 @@ final readonly class ExtensionEmails implements Emails
             return false;
         }
         if (!$this->mailer->send($email)) {
-            $this->logger->warning('An extension\'s email to {to} was not sent: the mail system refused it.', ['to' => $to]);
+            // Without the address: a log is no place for a customer's.
+            $this->logger->warning('An extension\'s email was not sent: the mail system refused it.');
 
             return false;
         }

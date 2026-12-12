@@ -99,8 +99,12 @@ fn statements(items, limit) {
 - `x.y = …`, `x["k"] = …` and `x[0] = …` assign into a map or list a variable holds. Values are copied on
   assignment; a function that changes its parameter changes nothing outside. A list stays a list: `list[-1] = x`
   changes its last item, as `list[-1]` reads it, and `list[len(list)] = x` adds one at the end; a place further
-  out is an error, since it would leave holes. For values under numbers of your own (ids), start from a map, `{}`.
-  Adding in a loop with `list = list|merge([x])` works as well; neither costs more than the list it ends with.
+  out is an error, since it would leave holes. For values under numbers of your own (ids, hours, days), start from
+  a map, `{}`: a map takes any key, `counts[0] = 1` then `counts[3] = 1`, and stays a map whatever its keys are.
+  A member that is not there yet is made: `m.rows[0] = x` starts a list, any other key (`m.byId[7] = x`,
+  `m.totals.net = x`) a map.
+  Adding in a loop with `list[len(list)] = x` costs the item; `list = list|merge([x])` works as well, and copies
+  the list each time, which tells past some thousands of items.
 - A line that only works a value out is a finding, since nothing keeps the value: `a == 2` where `a = 2` was meant,
   a name on its own, or a sum carried on with `+ b` at the start of the next line (end the line above with the
   operator instead). A call, a `fail` and a filter given a function (`items|map(fn(i) { … })`) do something and
@@ -118,7 +122,13 @@ fn statements(items, limit) {
   own variables: closures made in a loop each keep the item and the `let`s of their own pass
   (`for i in [0, 1] { fs = fs|merge([fn() { return i }]) }` gives closures answering 0 and 1).
 - Code nests at most 200 deep (blocks in blocks, brackets in brackets); deeper is a finding as the file is read:
-  split it into functions.
+  split it into functions. An expression puts at most 1000 operations on one another (`a.b.c…`, `a + b + c…`,
+  `x|f|g…`), and a `#{…}` stands inside at most 8 others: give the parts names with `let`.
+- Two top-level functions differ by more than capital letters (`total` and `Total` are one name to the shop).
+- A file compiles to a bounded amount of code: a large constant used in very many places, or thousands of
+  functions made as values among thousands of variables, is a finding. Keep large data in a function that returns it.
+- The marks that make text show in another order than it is written (U+202A–202E, U+2066–2069) are refused in a
+  file; where one is meant, write its escape (`"\u202e"`).
 - A function is called with as many arguments as it takes: a top-level function's calls are checked as the
   package compiles, a closure's when it is called. The shop gives a handler what it has; one may take fewer
   (`fn quote(shipment)` without the settings).
@@ -160,7 +170,9 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | `f(args)`, `ns.function(args)`                              | a call: a closure or top-level function, or a host function                     |
 
 Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`/`matches`, `..`, `~`, `+ -`, `* / // %`,
-`**`, then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig 4. `not` binds
+`**`, then `??` (which binds tighter than anything, a sign in front too: `-a ?? b` is `-(a ?? b)`). A filter
+or a test (`x|abs`, `x is odd`) takes what stands right before it, before any operator or sign: `-3|abs` is
+`-(3|abs)`, and `2 ** 3 is odd` is `2 ** (3 is odd)`; put brackets round what is meant. So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig 4. `not` binds
 tighter than a comparison, as in Twig, so `not a == b` would be `(not a) == b`, which nobody means: it is refused
 as the file is read. Write `a != b`, `a not in b`, or `not (a == b)`.
 
@@ -173,11 +185,11 @@ list or map. A text with anything in it is true, `"0"` too: it is a code or an a
 | ------- | ---------------------------- | ------------------------------------------------------------------------- |
 | null    | `null`                       | also what a missing key or a function without `return` gives              |
 | boolean | `true`, `false`              |                                                                           |
-| number  | `3`, `2.5`, `1_000_000`, `1e3` | a string that looks like a number counts in arithmetic; `_` separates digits; a number with an exponent is a decimal one; a whole number past 9 223 372 036 854 775 807 is a finding, and arithmetic that would pass it (`+`, `-`, `*`, `**`) an error the script may catch, never a silent decimal |
+| number  | `3`, `2.5`, `1_000_000`, `1e3` | a text is no number, whatever it says: `"3" + 4` is an error, and `num("3") + 4` is 7 (`"100" > "20"` compares texts, so arithmetic does not count them either); neither is `true` or `false` (`true + 1` is an error); `_` separates digits; a number with an exponent is a decimal one; a whole number past 9 223 372 036 854 775 807 is a finding, and arithmetic that would pass it (`+`, `-`, `*`, `**`, `abs`) an error the script may catch, never a silent decimal; so is a string of a number too large to be one (`"99999999999999999999" + 0`, `num("1e999")`), and JSON holding one |
 | money   | `money("19.90")`, `money(5, "USD")` | exact to four decimals; `.currency` is the one given, or the one the host gave it in (a session's, an order's) |
 | string  | `"text"`, `'raw'`, `"""…"""` | double quotes know `\n \t \r \" \\ \# \uXXXX` and `#{expression}`; single quotes know no escapes and no `#{}`; triple quotes span lines (below) |
 | list    | `[1, 2, 3]`                  | a trailing comma is allowed; over several lines, line ends separate items |
-| map     | `{ a: 1, "b c": 2 }`         | keys are bare words or strings; order is kept; `{}` is an empty map, `{}` in JSON |
+| map     | `{ a: 1, "b c": 2 }`         | keys are bare words, strings or whole numbers, `(expression)` one worked out; order is kept; `{}` is an empty map, `{}` in JSON |
 | closure | `fn(x) { return x }`         |                                                                           |
 
 **Text with values in it.** `"#{n} items to #{order.billing.city}"` writes each expression's value into the
@@ -198,7 +210,7 @@ fn message(order) {
 **Matching.** `text matches "/^[A-Z]{2}-\\d+$/"` tests a regular expression, written between slashes with any of
 the flags `i` (any case), `m` (`^` and `$` at each line), `s` (`.` takes a line break) and `x` (spaces ignored);
 it always reads text as UTF-8. `regex.find(text, pattern)` gives the first match as `{ text, at, groups, named }`
-(`at` the character it starts at, `groups` the numbered groups, `named` those written `(?<name>…)`) or null;
+(`at` the character it starts at, `groups` the numbered groups, `named` a map of those written `(?<name>…)`, `{}` when there are none) or null;
 `regex.find_all` every match (at most 1000); `regex.replace(text, pattern, with)` replaces every match with a text
 (`$1` a group) or what `fn(match)` gives; `regex.split(text, pattern)` gives the pieces between matches. A pattern
 is at most 1000 characters, and one that would take too long (`/^(a+)+$/` on a long text) is an error the script
@@ -209,12 +221,20 @@ currency), money times or divided by a number, each rounded half away from zero;
 number (`part / whole`), money times money an error, and an amount past 99 999 999 999.9999 an error the script
 may catch. Money compares with money and with numbers: `total == 0`, `total > 100`. Amounts in two currencies are never
 added, subtracted, compared or divided (an error), and `==` between them is false; an amount of no known currency
-goes with any. `payment.completed` and `payment.refunded` take an amount's currency when none is written. `str(amount)` writes it with
+goes with any. `%`, `//` and `**` are of numbers: money in them is an error (it would come out a plain number);
+`num(price.amount)` is an amount as a number. `payment.completed` and `payment.refunded` take an amount's currency when none is written. `str(amount)` writes it with
 four decimals, `amount|round(2)` rounds, `amount|number(2)` formats it for a person. A string from a settings form
 or an API becomes money with `money(text)`; a number with more than four decimals (`0.1 + 0.2`) is rounded.
 
-Lists and maps are PHP's arrays underneath: a map whose keys are 0, 1, 2… in order is a list (and JSON writes it
-as one), and a key written as a whole number (`"7"`) is the number 7. `merge` keeps such keys; `{}` stays a map.
+A map is a map whatever its keys: one made as a map (`{}` filled key by key, `{ 0: "a" }`, what `group_by`
+gives, a JSON object) stays one when its keys are 0, 1, 2…, so `is map` is true of it, JSON writes it
+`{"0": …}`, `merge` replaces by key, `m[-1]` reads the key -1 and a filter leaves a map of it. It equals the list
+of the same items (`{ 0: "a" } == ["a"]`, as `{} == []`), and a value kept with `cache.set`, a job's payload or an
+object's field is read back the map or the list it was. A key written as a whole number (`"7"`) is the number 7.
+
+**A decimal as text** is written by the fewest digits that read back as the same number, on every server:
+`str(0.1)` is `"0.1"`, `str(5.0)` is `"5"`, and `str(0.1 + 0.2)` is `"0.30000000000000004"`, which is what the
+sum is, and what `|json` writes. For a person, round it or format it: `|round(2)`, `|number(2)`; for amounts, use money.
 
 **Truthiness.** null, false, zero, an empty string, an empty list or map and zero money are false; everything
 else is true. `if x` and `x ?: y` use it. `x|default(y)` and `x is empty`, as in Twig, take only null, an empty
@@ -248,14 +268,14 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `keys`, `values`                        | map             | its keys or values as a list                                    |
 | `length`                                | list, map, text | how many; same as `len(x)`                                      |
 | `map(fn)`                               | list, map       | each item through the closure, `fn(value)` or `fn(value, key)`  |
-| `merge(other)`                          | list, map       | the two together; a list appends, a map overrides by key (number keys kept) |
+| `merge(other)`                          | list, map       | the two together; two lists append, and where either is a map the other's keys replace its own (number keys kept) |
 | `number(decimals, point, thousands)`    | number, money   | formatted, `1234.5\|number(2, ",", ".")` → `1.234,50`; 0 to 20 decimals |
 | `replace({ from: to })`                 | text            | each `from` replaced by its `to`                                |
 | `reduce(fn, initial)`                   | list, map       | `fn(carry, value)` or `fn(carry, value, key)` over the items, from `initial`; without one, from the first item (`[1, 2, 3]\|reduce(fn(a, b) { return a + b })` is 6; null for an empty list) |
 | `reverse`                               | list, text      | backwards                                                       |
-| `round(decimals, method)`               | number, money   | rounded `"common"` (half away from zero), `"ceil"` or `"floor"`; -20 to 20 decimals, money 0 to 4 |
+| `round(decimals, method)`               | number, money   | rounded `"common"` (half away from zero), `"ceil"` or `"floor"`; -20 to 20 decimals, money 0 to 4. `"ceil"` and `"floor"` leave what is already at the place as it is (`0.07\|round(2, "ceil")` is 0.07). A whole number stays whole (`10\|round(2)` is 10), and rounding to no decimals gives one (`2.5\|round` is 3) |
 | `slice(start, length)`                  | list, text      | a part; `length` may be left out                                |
-| `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning a number or money: negative, zero or positive, however small (`a.price - b.price`); a boolean (`a < b`) is an error |
+| `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning a number or money: negative, zero or positive, however small (`a.price - b.price`); a boolean (`a < b`) is an error, and so is anything but a function (`sort("price")`: that is `sort_by`) |
 | `sort_by(key)`, `sort_by(fn, "desc")`   | list            | by the items' value under the key or what the closure gives, `"asc"` or `"desc"`; equal ones keep their order, nulls go last either way |
 | `split(sep)`                            | text            | a list; an empty separator splits into characters               |
 | `sum`, `sum(key)`                       | list            | the numbers or money added, or the items' values under the key; money stays money |
@@ -321,7 +341,8 @@ a secret without `goes_with` goes with every other setting, so any change asks f
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
 block inside its declaration adds settings that only it sees. `settings.set("token", value)` saves one of the
-declared settings as the manager would, checked the same way (a choice one of its values; null clears it): for
+declared settings as the manager would, checked the same way (a choice one of its values; null clears it), and
+leaves the extension's secrets where they are (a manager's change to what a secret goes with forgets it): for
 what the script learns and keeps, a token it renewed or the day it last synchronised. `settings.get` answers the
 new value in the same run. A provider whose required settings are empty is
 not offered at all, so a script need not check for them.
@@ -380,12 +401,17 @@ the functions without a namespace (`len()`, `str()`, `money()`, `min()`), `json`
 every pass. The 16 MB are what the run holds, not what it ever made: a text or a list built up piece by piece in
 a loop costs what it is at the end, and a value no variable keeps costs nothing. What a function of the host
 gives (a search's results, `json.parse`'s list) is held as what the run built itself, for as long as it keeps it;
-the memory the shop takes for its own work is not the run's. These are per handler call, not per
+the memory the shop takes for its own work is not the run's. Whatever the budget, a run stops before the server's
+own memory ends (`The server has too little memory left for the script to go on`), and before it begins work on
+large values the server has no room for: a script cannot end the request it runs in. The seconds hold inside one
+operation too: comparing, copying or telling apart a value asks the clock as it goes, so a list built to hold
+itself over and over (`l = [l, l]` in a loop) is stopped like any long loop. These are per handler call, not per
 request, and they are ample for anything an extension should do inline. Work that needs more belongs in a job
 (§12). The time counts what host calls wait for: no call starts once it is spent, and an HTTP call waits at most
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
-long text, `join` with a long separator) stops the run before it does; a value nests at most 64 levels for `json`
-and the host. Across runs an extension sends at most 50 emails and makes 500 HTTP calls an hour; past that the
+long text, `join` with a long separator) stops the run before it does; a value nests at most 64 levels for `json`,
+for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
+the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails and makes 500 HTTP calls an hour; past that the
 call is an `unavailable` failure with `data.retry_after` in seconds.
 
 ## 8. Providers
@@ -602,6 +628,11 @@ order_filter "needs_invoice" {
 - `order_action`: `available(order)` decides whether the button shows; `run(order)` does the work and answers
   the message to show. `order` is the order summary (§8, "The order map").
 - `order_column` and `product_column`: `value(row)` answers the text of the cell in exports.
+- **A handler that is given an order or a customer needs the permission to read them**, so the manager who
+  enables the extension is told: `order_action` and `order_column` need `orders: read` (they get the order, with
+  its customer's email and addresses); `order_adjuster`, a `checkout_field` with `check`, and the `account_after`
+  slot need `customers: read` (they get the customer's id and email). Without it the check says which to ask
+  for. A carrier, a payment gateway and a mailing list get an address or an email as what they are for.
 - `order_filter` and `product_filter`: a filter of the admin lists. An extension puts records under it with
   `shop.orders.mark(number, "needs_invoice")` (needs `orders: write`) and takes them out with `unmark`; `find(text)`
   answers ids for a search under the filter, `[]` for none.
@@ -788,7 +819,7 @@ others send them: `webhook-id`, `webhook-timestamp`, `webhook-signature`, the se
 sent again proves nothing; the comparison takes the same time whatever it finds. Another provider's scheme is
 `crypto.hmac` over `request.raw` and `crypto.equals` with the header. A gateway's `notified` gets the same `raw`
 and headers. It answers with a map or
-list, sent as JSON, or with one of `respond.json(data, status?)`, `respond.error(status, message)`,
+list, sent as JSON (a map inside the answer stays a map, `{}` and `{ 0: … }` too; at the top of the answer WordPress writes such a map as a list, so give it a key), or with one of `respond.json(data, status?)`, `respond.error(status, message)`,
 `respond.redirect(url, status?)` and `respond.html(template, data?, status?)`. A redirect goes to a path or
 address of the site, or over https to a host declared in `needs.http`; anywhere else is an error. Its status is
 301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). Because WordPress's REST server
@@ -834,7 +865,7 @@ an origin of their own, so no cookies, no nonce and nothing of the admin's page 
 
 | Call                                        | Answers                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
-| `orillacart.api(method, path, body)`        | one of the extension's own routes, `/x/<extension>/…` (any other is a 403), as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
+| `orillacart.api(method, path, body)`        | one of the extension's own routes, `/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
 | `orillacart.notice(text, tone)`             | a notice above the screen; tone `success`, `error`, `warning` or `info`         |
 | `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
@@ -952,8 +983,12 @@ template_data "storefront/product.html.twig" fn(context) {
   The static check refuses an inline script, an `on…` attribute and a `javascript:` link in the template's text,
   so this is said before it is shown. `json_data(value)` prints `<script type="application/json">` with the
   value as JSON, which cannot close the tag; the theme's templates are not touched.
-- `template_data "<template>" fn(context)`: adds to the context of one of the shop's own templates, under
-  `ext.<extension>`; in the template, `{{ ext.greeter.badge }}`.
+- `template_data "<template>" fn(context)`: adds to the context of one of the storefront's own templates, under
+  `ext.<extension>`; in the template, `{{ ext.greeter.badge }}`. The handler is given the template's context, so
+  only `storefront/…` templates and the extension's own (`x/<id>/…`) can be named (never an email, an invoice or an admin
+  screen), the account, the
+  checkout and the withdrawal form take `customers: read`, the receipt `orders: read`, and the two pages that
+  hold only a link's token (`email-confirmation`, `receipt-expired`) take no additions.
 - With the permission `templates: override`, a file at `templates/storefront/product.html.twig` in the package
   replaces the shop's template of that name for the site. The theme's override still wins over the extension's.
 - **Scripts and styles of its own.** A file under `assets/` in the package (`.js`, `.css` or `.svg`; its name is
@@ -973,7 +1008,8 @@ template_data "storefront/product.html.twig" fn(context) {
   written under the site's uploads with a name that carries a hash of its content: browsers cache it for long
   and a change is a new URL. The name is written as a string, so the check can see the file is in the package;
   `asset()` needs `assets: serve` under `needs` for stylesheets and SVG, and `assets: [serve, scripts]` for
-  scripts too: a script runs in the browser of whoever opens a page it is on, the manager included, so it is a
+  scripts too, and for an SVG that does more than draw (a `<script>`, `<style>`, `<a>`, `<foreignObject>`, an
+  `on…` attribute, a reference that is not to a part of the picture itself): a script runs in the browser of whoever opens a page it is on, the manager included, so it is a
   permission of its own, and the manager reads that, granting it. The script may use `window.orillacart.api()` to
   call the extension's routes. Plain JavaScript and CSS, as the package has them: a bundle built elsewhere is a
   file like any other.
@@ -1032,7 +1068,8 @@ the last id seen does as well.
 kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once may both create.
 `increment(id, field, by?)` adds to a number field under a lock, so two runs counting at once both count; it
 answers the record. `update_where(where, data)` and `delete_where(where)`, with `where` as a query has it, change or delete up to 200
-records a query finds and answer how many; more is done a page at a time.
+records a query finds and answer how many; more is done a page at a time. The `where` names something (for
+every record, `{ "id >": 0 }`), and each 25 records changed count as a query of the run's 50.
 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
 personal data request, whichever field it is, and a record goes with an order deleted for good. A `money` field
@@ -1064,7 +1101,8 @@ The shop shows and uses the fields without a line of script for it:
   as the tool `save_record_fields`.
 - **Templates.** Under `ext.<extension>.product` on the product page (`ext.lead_times.product.lead_time`),
   `ext.<extension>.order` in an order's emails and invoice, `ext.<extension>.customer` where a customer is shown.
-- **Exports and imports.** A field on a product or an order is a column of the export, `x_<extension>_<field>`,
+- **Exports and imports.** A field on a product or an order is a column of the export, `x_<extension>_<field>`
+  (ending in a few letters of its own where that would be longer than 40 or the extension's id has an underscore),
   named by its label, chosen on the export screen as any other; a product's column imports too, an empty cell
   clearing the field and `yes`/`no` for a boolean. `column: false` leaves a field out of the files.
 - **Search facets.** A product field saying `filter: true` goes into the search index as if it were an attribute
@@ -1148,9 +1186,10 @@ fn fetch_rate(settings) {
 ```
 
 `http.get|post|put|patch|delete(url, options)` calls a host the extension declared under `needs.http` and the
-manager granted, over HTTPS only. Options: `json` (a value sent as JSON), `body` (text), `form` (a map sent as a
+manager granted, over HTTPS only. A host is declared by its name (`"api.example.com"`): no `https://`, port, path,
+number or `*`, so what the manager agrees to is the hosts it reads. Options: `json` (a value sent as JSON), `body` (text), `form` (a map sent as a
 form), `headers`, `timeout` (seconds, at most 5), `query`; an option it does not know is an error that lists
-them. `json` and `form` say their content type unless `headers` gives one, in any case. The answer is `{ status, headers, body, json, truncated }`, with
+them, and so is one of the wrong kind (`headers` or `form` that is no map, a `body` that is no text) or more than one of `json`, `form` and `body`. `json` and `form` say their content type unless `headers` gives one, in any case. The answer is `{ status, headers, body, json, truncated }`, with
 `json` the parsed body when it is JSON (`{}` an empty map), the body cut at 1 MB and `truncated` true when it was
 (then there is no `json`). What the answer holds counts against the run's bytes. A header name or value with a line
 break is an error. A host that does not answer is an `unavailable`
@@ -1168,8 +1207,8 @@ March.
 
 **Keeping things for a while.** `cache.set(key, value, seconds)` keeps a value for the extension (64 KB at most as
 JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forget(key)` drops it and
-`cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes: a provider's
-access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them.
+`cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes (and answers it
+as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
 
 **Saying what happened.** `log.info(message, data?)`, `log.warn` and `log.error` add a line to the run's record
 on the Extensions screen (Recent runs), the data as JSON, 500 characters at most and 20 lines a run; a warning or
@@ -1206,12 +1245,20 @@ on_backorder, variations[{id, label, sku, price, regular_price, for_sale, availa
 see it), attributes[{id, name, required, options[{id, name}]}] (every attribute it offers, its sets' too). A
 product's translation reads as its original.
 
+**What the maps take.** A map given to a function of the shop holds the keys the function names: one it does
+not know (`statuses` for `status`, `qty` for `quantity`) is an error that says so, not a key left unread. A yes or
+no (`paid`, `test`, `featured`, `in_stock`, `active`, `required`, and `taxable`, `as_line`, `to_pickup_point`,
+`for_urls` among the arguments) is `true` or `false`: `"false"`, `0` and `"yes"` are errors, as a text is no
+number. A search that reads what it found (`shop.orders.search`, `shop.products.search`, `shop.customers.search`,
+`shop.attributes.sets`) counts one query more of the run's 50 for every five it found.
+
 **Finding orders.** `shop.orders.search({ status: ["processing", "on_hold"], placed_from: "2026-12-01" })` gives
 the orders found, newest first, as `{ orders, next }`: `status` one or a list, `text` an order number or part of an
 email, a name, an address or a SKU, `customer_id`, `placed_from` and `placed_before` (in the shop's timezone;
 `"yesterday"` and `"-7 days"` count from now, a test's `now` in a test),
 `paid` (`unpaid`, `paid`, `partly_refunded`, `refunded`), `test` (true for test orders only; when not said, none of
-them), `limit` (20, at most 100). `before: result.next` gives the page after. The orders and products a search
+them), `limit` (20, at most 100). `before: result.next` gives the page after. A key a search or an order does
+not have (`statuses`, `qty`) is an error that names the ones it takes, never a search of everything. The orders and products a search
 reads count as queries, one for every five found, and what it gives against the run's bytes.
 
 **The customer map**: id, email, first_name, last_name, registered_at, billing and shipping_address (as the
@@ -1240,8 +1287,8 @@ run: a reminder run that has more to send pushes a job per email (§12).
 **Placing an order.** `shop.orders.create({ email, customer_id, billing: { first_name, last_name, street, city,
 postcode, country, state, phone }, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }],
 shipping_option, payment, paid, note, fields, email_customer, test })` places it as the shop does by hand:
-priced as checkout prices it (a `unit_price` as agreed, else the catalogue's, with the extension's own adjusters
-applying), its stock taken, the checkout's questions answered with `fields`, on hold until paid unless `paid`
+priced as checkout prices it (a `unit_price` as agreed, in the shop's currency: money in another is an error, not
+that many of the shop's; else the catalogue's, with the extension's own adjusters applying), its stock taken, the checkout's questions answered with `fields`, on hold until paid unless `paid`
 says so. The customer is emailed only when `email_customer` is true, which is mail as `shop.email.send` is: it
 needs `email: send` as well and counts against the run's emails and the extension's emails an hour. `test: true` makes it a test order: never
 emailed, no invoice number, not counted, removed with the shop's test data; an order of a test customer is one
@@ -1262,7 +1309,8 @@ attributes: [{ name: "Colour", options: ["Red", "Blue"], required: true }], attr
 as one row of an import would: every value checked as a cell is, a refused call changing nothing, categories made
 with their parents where missing, `stock` the level in the shop's first stockroom. It is a draft, seen by nobody but
 the shop, until `shop.products.publish(id)`, which needs `products: publish` of its own, as do `unpublish` and
-`trash`. `change(id, { … })` changes what the map gives; `attributes` replace the product's own and keep the ids
+`trash`. A `price` or a `sale_price` is in the shop's currency: money in another (`money("5", "USD")` in a shop
+of euros) is an error. `change(id, { … })` changes what the map gives; `attributes` replace the product's own and keep the ids
 of those named alike, so variations and orders naming their options stay right. `add_variation(id, { options:
 { Colour: "Blue" }, price, sku, sale_price, stock })` adds one of the options the product offers.
 `shop.attributes.save_set({ id, name, attributes, active })` makes a set (no id) or replaces one's attributes the
@@ -1400,14 +1448,19 @@ saved files are tested; files sent with the request are refused. Inside a test:
 - `http.*` answer from the test's `http` map and nothing leaves the shop. A key is `"METHOD url"`, `"url"` for any
   method, or a prefix ending in `*`. The answer is `{ status, json | body, headers }`, status 200 when absent. A
   request the map does not answer fails the test and says what key to add. A call the shop would refuse fails
-  here too: a host the extension did not declare, an address that is not https, an option `http` has not.
+  here too: a host the extension did not declare, an address that is not https, an option `http` has not, a
+  header that is none. An answer saying `truncated: true` has no `json`, as a body cut short has none.
 - `time.*` stand at `now` when given, so dates in the output are stable; a job's `at` and a search's
   `placed_from` count from it too.
 - `settings.get` reads the test's `settings` only: the saved settings, secrets among them, are never read in a test.
+  `settings.set` changes them for the test, and refuses a setting the extension does not declare.
 - `jobs.push` records the job instead of queuing it; the result lists what was pushed. A job the extension does
-  not declare, an option it has not or a payload over 64 KB fails as in the shop.
+  not declare, an option it has not or a payload over 64 KB fails as in the shop, and each counts against the
+  run's jobs as there.
 - `cache.*` keep their values for the test only, and refuse what the shop's cache does: null, a key of nothing,
-  seconds outside 1 to 30 days, a value over 64 KB.
+  seconds outside 1 to 30 days, a value over 64 KB. Each call counts as a query of the run's 50, and what is read
+  back is a copy of what was kept, as in the shop.
+- `shop.email.send` sends nothing, and refuses the address, the subject and the body the shop would refuse.
 - `objects.*` and `fields.*` work on the shop's database inside a transaction rolled back after the test, so a test
   may create records and read them back and leaves none behind. Tests run on this shop's data: a record or field
   naming a product, order or customer the shop has not fails with which (`There is no customer 2 in this shop`),
@@ -1527,8 +1580,11 @@ so it may stay in.
   variables there, the last steps and the calls to the shop.
 
 A recording keeps at most 10,000 steps (it says so when the run went on past them), texts cut at 200 characters,
-lists and maps their first 50 items. Secrets never show: a secret setting's value, wherever it is in a text, and
-anything under a key that names a password, a token or a key is `•••`. Recordings of live runs hold what those runs
+lists and maps their first 50 items. Secrets are hidden: a secret setting's value wherever it is in a text (whole, a piece of it, or written in
+base64, hex or for an address, as in `"Basic " ~ base64.encode(user ~ ":" ~ key)`), anything under a name that
+says a password, a token, a key, a signature or an authorization, a value the run was given under such a name
+wherever it goes next, and all of these inside an error's message, are `•••`. A value a script works out of a
+secret in a way of its own (a digest, a cipher) is not known to be one: name the variable for what it holds. Recordings of live runs hold what those runs
 saw, customers' data among it: they are kept 24 hours, the latest 20 per extension, then deleted.
 
 Every failure, recorded or not, says where it happened and what called it: the run log's message ends with

@@ -68,6 +68,9 @@ final class Compiler
     private array $constants = [];
     /** @var list<string> the permissions the package declares */
     private array $needs = [];
+    /** The bytes of code written more than once from one place in the source: see grows(). */
+    private int $grown = 0;
+    private const int MOST_GROWN = 4 * 1024 * 1024;
 
     /** How a declaration keeps an amount written money("9.00"): a map of this one key, the amount as text. */
     public const string MONEY = '$money';
@@ -111,11 +114,17 @@ final class Compiler
         $className = 'Script_' . preg_replace('/[^A-Za-z0-9_]/', '_', $classSuffix);
 
         $extension = null;
+        $lowered = [];
+        $this->grown = 0;
         foreach ($program->declarations as $declaration) {
             if ($declaration->kind === 'fn' && $declaration->name !== null) {
                 if (isset($this->topFunctions[$declaration->name])) {
                     $this->finding($declaration, \sprintf('The function "%s" is declared twice', $declaration->name));
+                } elseif (isset($lowered[strtolower($declaration->name)])) {
+                    // PHP, which runs the compiled functions, tells names apart by their letters only.
+                    $this->finding($declaration, \sprintf('The functions "%s" and "%s" differ only in capital letters: name one of them differently', $lowered[strtolower($declaration->name)], $declaration->name));
                 }
+                $lowered[strtolower($declaration->name)] = $declaration->name;
                 $this->topFunctions[$declaration->name] = 'fn_' . $declaration->name;
                 $params = $declaration->handler->params ?? [];
                 $this->topParams[$declaration->name] = [\count($params) - \count($declaration->handler->defaults ?? []), \count($params)];
@@ -131,6 +140,33 @@ final class Compiler
         foreach ($this->rules?->check($program) ?? [] as $finding) {
             $this->findings[] = $finding;
         }
+        try {
+            $manifest = $this->everything($program);
+        } catch (\OverflowException) {
+            // Said as a finding where it began; the rest is not written.
+            $manifest = [];
+        }
+        if ($this->findings !== []) {
+            return new Compiled($namespace . '\\' . $className, null, $this->findings, $this->words);
+        }
+
+        $source = "<?php\n\ndeclare(strict_types=1);\n\nnamespace " . $namespace . ";\n\n"
+            . "/** Generated from a script package: do not edit. */\n"
+            . "final class {$className} extends \\" . CompiledScript::class . "\n{\n"
+            . "    public static function manifest(): array\n    {\n        return " . $this->indent($this->phpArray($manifest), 2) . ";\n    }\n"
+            . ($this->methods === [] ? '' : "\n" . implode("\n", $this->methods))
+            . "}\n";
+
+        return new Compiled($namespace . '\\' . $className, $source, [], $this->words);
+    }
+
+    /**
+     * The constants, the functions and the declarations written out; what is declared, for the manifest.
+     *
+     * @return list<mixed>
+     */
+    private function everything(Program $program): array
+    {
         foreach ($program->declarations as $declaration) {
             if ($declaration->kind === 'let' && $declaration->name !== null && isset($declaration->props['value'])) {
                 $this->constant($declaration, $declaration->name, $declaration->props['value']);
@@ -147,18 +183,8 @@ final class Compiler
             }
             $manifest[] = $this->declaration($declaration);
         }
-        if ($this->findings !== []) {
-            return new Compiled($namespace . '\\' . $className, null, $this->findings, $this->words);
-        }
 
-        $source = "<?php\n\ndeclare(strict_types=1);\n\nnamespace " . $namespace . ";\n\n"
-            . "/** Generated from a script package: do not edit. */\n"
-            . "final class {$className} extends \\" . CompiledScript::class . "\n{\n"
-            . "    public static function manifest(): array\n    {\n        return " . $this->indent($this->phpArray($manifest), 2) . ";\n    }\n"
-            . ($this->methods === [] ? '' : "\n" . implode("\n", $this->methods))
-            . "}\n";
-
-        return new Compiled($namespace . '\\' . $className, $source, [], $this->words);
+        return $manifest;
     }
 
     /**
@@ -225,7 +251,7 @@ final class Compiler
             $expr instanceof Unary => $expr->op === '-' && $expr->operand instanceof Literal,
             $expr instanceof ListLit => array_all($expr->items, $this->written(...)),
             $expr instanceof MapLit => array_all($expr->pairs, fn(array $pair): bool => $pair[0] instanceof Str && $this->written($pair[1])),
-            $expr instanceof Call => $expr->callee instanceof Name && $expr->callee->name === 'money' && $expr->args !== [] && array_all($expr->args, static fn(Expr $arg): bool => $arg instanceof Literal || $arg instanceof Str),
+            $expr instanceof Call => $expr->callee instanceof Name && $expr->callee->name === 'money' && !isset($this->topFunctions['money']) && $expr->args !== [] && array_all($expr->args, static fn(Expr $arg): bool => $arg instanceof Literal || $arg instanceof Str),
             default => false,
         };
     }
@@ -467,7 +493,10 @@ final class Compiler
     {
         $pad = str_repeat('    ', $depth);
 
-        return $pad . '$this->c->at(' . $statement->line . ($this->debug ? ', ' . $this->variables($scope) : '') . ");\n" . $this->code($statement, $scope, $depth, $pad);
+        $variables = $this->debug ? ', ' . $this->variables($scope) : '';
+        $this->grows(\strlen($variables), $statement);
+
+        return $pad . '$this->c->at(' . $statement->line . $variables . ");\n" . $this->code($statement, $scope, $depth, $pad);
     }
 
     /** The variables in scope as a map of their names, for the debug build. */
@@ -491,7 +520,8 @@ final class Compiler
             $value = $this->expr($statement->value, $scope);
             $scope->declare($statement->name);
 
-            return "{$pad}\$v_{$statement->name} = {$value};\n";
+            // A new variable, not the one of this name an earlier block had: a function made there keeps that one.
+            return "{$pad}unset(\$v_{$statement->name});\n{$pad}\$v_{$statement->name} = {$value};\n";
         }
         if ($statement instanceof AssignStmt) {
             return $pad . $this->assignment($statement, $scope) . "\n";
@@ -499,8 +529,9 @@ final class Compiler
         if ($statement instanceof IfStmt) {
             $code = '';
             foreach ($statement->branches as $index => [$test, $body]) {
-                $keyword = $index === 0 ? 'if' : '} elseif';
-                $code .= "{$pad}{$keyword} (" . self::OPS . '::truthy(' . $this->expr($test, $scope) . ")) {\n" . $this->block($body, $scope, $depth + 1);
+                // An elif's test is on its own line, which an error in it names.
+                $keyword = $index === 0 ? 'if (' : "} elseif (\$this->c->on({$test->line}) && ";
+                $code .= "{$pad}{$keyword}" . self::OPS . '::truthy(' . $this->expr($test, $scope) . ")) {\n" . $this->block($body, $scope, $depth + 1);
             }
             if ($statement->else !== null) {
                 $code .= "{$pad}} else {\n" . $this->block($statement->else, $scope, $depth + 1);
@@ -511,6 +542,9 @@ final class Compiler
         if ($statement instanceof ForStmt) {
             $iterable = $this->expr($statement->iterable, $scope);
             // Into temporaries, then the pass's own variables: foreach would write through a captured reference.
+            if ($statement->key !== null && $statement->key === $statement->value) {
+                $this->finding($statement, \sprintf('The key and the value are both named "%s": name one of them differently', $statement->key));
+            }
             $value = '$t_' . ++$this->tempCount;
             $values = [$statement->value => $value];
             $as = $value;
@@ -531,7 +565,8 @@ final class Compiler
             $body = $this->block($statement->body, $scope, $depth + 1);
             $scope->leaveLoop();
 
-            return "{$pad}while (" . self::OPS . "::truthy({$test})) {\n{$pad}    \$this->c->step();\n{$body}{$pad}}\n";
+            // The test runs again after each pass: an error in it is at its line, not at the body's last.
+            return "{$pad}while (\$this->c->on({$statement->line}) && " . self::OPS . "::truthy({$test})) {\n{$pad}    \$this->c->step();\n{$body}{$pad}}\n";
         }
         if ($statement instanceof ReturnStmt) {
             return $pad . 'return $this->c->result(' . ($statement->value === null ? 'null' : $this->expr($statement->value, $scope)) . ");\n";
@@ -634,13 +669,20 @@ final class Compiler
                 $pairs[] = ($key instanceof Str ? self::literal($key->value) : self::OPS . '::key(' . $this->expr($key, $scope) . ')') . ' => ' . $this->expr($value, $scope);
             }
 
-            return '[' . implode(', ', $pairs) . ']';
+            // PHP would take a map that begins at 0 for a list: such a one, and one whose first key is worked
+            // out, is kept as the map it is (Ops::mapOf).
+            $first = $expr->pairs[0][0];
+            $array = '[' . implode(', ', $pairs) . ']';
+
+            return $first instanceof Str && $first->value !== '0' ? $array : self::OPS . '::mapOf(' . $array . ')';
         }
         if ($expr instanceof Name) {
             if ($scope->has($expr->name)) {
                 return '$v_' . $expr->name;
             }
             if (isset($this->constants[$expr->name])) {
+                $this->grows(\strlen($this->constants[$expr->name]), $expr);
+
                 return $this->constants[$expr->name];
             }
             $this->finding($expr, $this->catalog->knows($expr->name)
@@ -778,7 +820,14 @@ final class Compiler
         }
         if ($callee instanceof Member) {
             $root = $this->root($callee);
-            if ($root !== null && !$scope->has($root->name)) {
+            if ($root !== null && !$scope->has($root->name) && !isset($this->constants[$root->name])) {
+                if (!$this->named($callee)) {
+                    // name[1].f(): no function of the shop is reached through a place in a value.
+                    $this->finding($expr, $this->catalog->knows($root->name) ? \sprintf('"%s" is a namespace: its functions are called by name, as %s.name(…)', $root->name, $root->name) : self::unknown($root->name));
+
+                    return 'null';
+                }
+
                 return $this->hostCall($this->dotted($callee), $expr, $args);
             }
             $this->finding($expr, $root !== null && $this->catalog->knows($root->name)
@@ -853,6 +902,7 @@ final class Compiler
         $params = $this->params($fn);
         $captured = array_values(array_diff($outer->declared(), $fn->params));
         $use = $captured === [] ? '' : ' use (&$v_' . implode(', &$v_', $captured) . ')';
+        $this->grows(\strlen($use), $fn);
         $declared = array_diff($scope->all(), $outer->declared(), $fn->params);
         $init = $declared === [] ? '' : '                $v_' . implode(' = $v_', $declared) . " = null;\n";
 
@@ -875,6 +925,33 @@ final class Compiler
         }
 
         return $expr instanceof Name ? $expr : null;
+    }
+
+    /** Whether a chain is names and dots only, as a function of the shop is written: shop.orders.find. */
+    private function named(Expr $expr): bool
+    {
+        while ($expr instanceof Member) {
+            $expr = $expr->object;
+        }
+
+        return $expr instanceof Name;
+    }
+
+    /**
+     * Counts code that is written again and again from one place in the source (a constant where it is used,
+     * the variables a function made as a value takes with it, a debug build's variables at each line): a short
+     * file can ask for more of it than the server can hold.
+     */
+    private function grows(int $bytes, Node $at): void
+    {
+        $before = $this->grown;
+        $this->grown += $bytes;
+        if ($before <= self::MOST_GROWN && $this->grown > self::MOST_GROWN) {
+            $this->finding($at, 'The script compiles to too much code: a large constant used in many places, or very many functions made as values among very many variables. Keep large data in a function that returns it, and split long functions');
+        }
+        if ($this->grown > 4 * self::MOST_GROWN) {
+            throw new \OverflowException('The script compiles to too much code');
+        }
     }
 
     private function dotted(Expr $expr): string
@@ -911,7 +988,7 @@ final class Compiler
             $items = [];
             $list = array_is_list($value);
             foreach ($value as $key => $item) {
-                $items[] = ($list ? '' : self::literal($key) . ' => ') . $this->phpArray($item);
+                $items[] = ($list ? '' : self::literal((string) $key) . ' => ') . $this->phpArray($item);
             }
 
             return '[' . implode(', ', $items) . ']';
@@ -929,6 +1006,10 @@ final class Compiler
     {
         if (\is_string($value)) {
             return "'" . strtr($value, ['\\' => '\\\\', "'" => "\\'"]) . "'";
+        }
+        // A number below zero as the code of a function writes it: the gate knows no minus sign.
+        if ((\is_int($value) || \is_float($value)) && $value < 0 && $value !== PHP_INT_MIN) {
+            return self::OPS . '::neg(' . var_export(-$value, true) . ')';
         }
 
         return var_export($value, true);

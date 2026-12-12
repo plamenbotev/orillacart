@@ -32,9 +32,9 @@ final readonly class ObjectFunctions implements HostNamespace
     {
         return [
             new HostFunction('objects.*.create', fn(Context $c, string $type, mixed $data): array => self::out($this->store->create($c->grant->extension, $type, $this->checked($c, $type, $data, true), $this->definitions->indexed($c->grant->extension, $type))), 1, 1, 'objects.<type>.create(data): a new record of the declared kind; answers it with its id', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => self::out($this->store->find($c->grant->extension, $type, (int) Ops::text($id))), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
-            new HostFunction('objects.*.update', fn(Context $c, string $type, mixed $id, mixed $data): ?array => self::out($this->store->update($c->grant->extension, $type, (int) Ops::text($id), $this->checked($c, $type, $data, false), $this->definitions->indexed($c->grant->extension, $type))), 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->store->delete($c->grant->extension, $type, (int) Ops::text($id)), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => self::out($this->store->find($c->grant->extension, $type, Ops::integer($id))), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.update', fn(Context $c, string $type, mixed $id, mixed $data): ?array => self::out($this->store->update($c->grant->extension, $type, Ops::integer($id), $this->checked($c, $type, $data, false), $this->definitions->indexed($c->grant->extension, $type))), 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->store->delete($c->grant->extension, $type, Ops::integer($id)), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured(self::out($this->store->query($c->grant->extension, $type, $this->query($c, $type, $query)))), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.page', function (Context $c, string $type, mixed $query = []): array {
                 $page = $this->store->page($c->grant->extension, $type, $this->query($c, $type, $query));
@@ -47,6 +47,8 @@ final readonly class ObjectFunctions implements HostNamespace
                 foreach ($this->matching($c, $type, $where) as $record) {
                     $removed += $this->store->delete($c->grant->extension, $type, self::id($record)) ? 1 : 0;
                 }
+                // Each record is a write of its own: twenty-five of them count as a query.
+                $c->queried(intdiv($removed, 25));
 
                 return $removed;
             }, 1, 1, 'objects.<type>.delete_where(where): removes the records that match, at most 200 at a time; how many it removed (200: there may be more)', null, HostFunction::QUERY, writes: true),
@@ -57,6 +59,7 @@ final readonly class ObjectFunctions implements HostNamespace
                 foreach ($this->matching($c, $type, $where) as $record) {
                     $changed += $this->store->update($c->grant->extension, $type, self::id($record), $checked, $indexed) === null ? 0 : 1;
                 }
+                $c->queried(intdiv($changed, 25));
 
                 return $changed;
             }, 2, 2, 'objects.<type>.update_where(where, data): changes the fields given on the records that match, at most 200 at a time; how many it changed', null, HostFunction::QUERY, writes: true),
@@ -88,15 +91,15 @@ final readonly class ObjectFunctions implements HostNamespace
                     throw new ScriptError('increment adds a number.');
                 }
 
-                return self::out($this->store->increment($c->grant->extension, $type, (int) Ops::text($id), $name, $amount, $this->definitions->indexed($c->grant->extension, $type)));
+                return self::out($this->store->increment($c->grant->extension, $type, Ops::integer($id), $name, $amount, $this->definitions->indexed($c->grant->extension, $type)));
             }, 2, 3, 'objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null', null, HostFunction::QUERY, writes: true),
-            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => Ops::unpack($this->store->fieldValue($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), (int) Ops::text($id), Ops::text($field))), 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => self::out($this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), (int) Ops::text($id))), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => Ops::unpack($this->store->fieldValue($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id), Ops::text($field))), 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => self::out($this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), Ops::integer($id))), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $owner = $this->owner($c, $kind, Ops::text($field));
                 $declared = $this->definitions->fields($c->grant->extension, $owner);
                 $checked = $this->referencesExist(ObjectDefinitions::check($declared, [Ops::text($field) => $value], false));
-                $ownerId = (int) Ops::text($id);
+                $ownerId = Ops::integer($id);
                 // A value is written on a record of the shop's; clearing one where there is none does nothing.
                 if ($checked[Ops::text($field)] !== null && !$this->exists($owner, $ownerId)) {
                     throw new ScriptError(\sprintf('There is no %s %s in this shop to write "%s" on.', $owner, Ops::text($id), Ops::text($field)));
@@ -152,6 +155,10 @@ final readonly class ObjectFunctions implements HostNamespace
     {
         if (!\is_array($where)) {
             throw new ScriptError('It takes a where map, as a query has: { state: "closed" }.');
+        }
+        if ($where === []) {
+            // A map a mistake left empty would match every record there is.
+            throw new ScriptError('It takes what to match, as { state: "closed" }: for every record, { "id >": 0 }.');
         }
 
         return $this->store->query($c->grant->extension, $type, $this->query($c, $type, ['where' => $where, 'limit' => self::MOST_CHANGED]));

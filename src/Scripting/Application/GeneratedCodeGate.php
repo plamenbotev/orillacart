@@ -24,8 +24,8 @@ final class GeneratedCodeGate
         '\\' . Ops::class => T_DOUBLE_COLON,
         '\\' . Catchable::class => T_CATCH,
     ];
-    private const array OPS_METHODS = ['truthy', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test', 'pow', 'matches', 'emptyMap'];
-    private const array CONTEXT_METHODS = ['step', 'bytes', 'room', 'call', 'enter', 'at', 'result', 'leave'];
+    private const array OPS_METHODS = ['truthy', 'mapOf', 'get', 'assign', 'eq', 'cmp', 'add', 'sub', 'mul', 'div', 'intdiv', 'mod', 'neg', 'concat', 'in', 'startsWith', 'endsWith', 'range', 'iterable', 'invoke', 'key', 'failure', 'assert', 'filter', 'test', 'pow', 'matches', 'emptyMap'];
+    private const array CONTEXT_METHODS = ['step', 'bytes', 'room', 'call', 'enter', 'at', 'on', 'result', 'leave'];
     private const array WORDS = ['strict_types', 'NULL', 'null', 'true', 'false'];
     private const array PUNCTUATION = ['(', ')', '=', ';', '{', '}', ':', '[', ']', ',', '>', '<', '!', '?'];
     private const array KINDS = [
@@ -53,6 +53,13 @@ final class GeneratedCodeGate
     {
         if (!str_starts_with($source, "<?php\n")) {
             return 'the source does not start with the PHP open tag';
+        }
+        try {
+            // Read once as PHP will read it: code PHP cannot parse (an expression too deep for it) is not kept or
+            // run. The tokens checked are the plain ones: parsing renames some, and the rules go by the names.
+            \PhpToken::tokenize($source, TOKEN_PARSE);
+        } catch (\ParseError $e) {
+            return 'PHP cannot read it: ' . $e->getMessage();
         }
         $tokens = array_values(\PhpToken::tokenize($source));
         $previous = null;

@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
+use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
@@ -151,7 +152,13 @@ final class ObjectDefinitions
      */
     public static function query(mixed $map, array $declared, array $indexed): ObjectQuery
     {
+        if ($map !== null && !\is_array($map) && !$map instanceof EmptyMap) {
+            throw new ScriptError(\sprintf('A query is a map, as { where: { state: "open" }, limit: 20 }, not %s.', Ops::kind($map)));
+        }
         $map = \is_array($map) ? $map : [];
+        if (isset($map['where']) && !\is_array($map['where']) && !$map['where'] instanceof EmptyMap) {
+            throw new ScriptError(\sprintf('where is a map of fields and what they are, as { state: "open" }, not %s.', Ops::kind($map['where'])));
+        }
         $unknown = array_diff(array_map(strval(...), array_keys($map)), ['where', 'order_by', 'limit', 'after']);
         if ($unknown !== []) {
             throw new ScriptError(\sprintf('A query takes where, order_by, limit and after, not "%s".', reset($unknown)));
@@ -188,7 +195,7 @@ final class ObjectDefinitions
         if (!\in_array($orderBy, ['id', 'created_at', 'updated_at', ...$indexed], true)) {
             throw new ScriptError(\sprintf('"%s" is not indexed: a query orders by an indexed field, id, created_at or updated_at.', $orderBy));
         }
-        $limit = (int) Ops::text($map['limit'] ?? 50);
+        $limit = Ops::integer($map['limit'] ?? 50);
         if ($limit < 1 || $limit > ObjectQuery::MOST) {
             throw new ScriptError(\sprintf('A query takes 1 to %d records.', ObjectQuery::MOST));
         }
@@ -324,11 +331,19 @@ final class ObjectDefinitions
         switch ($kind) {
             case 'text':
                 $text = Ops::text($value);
-                $longest = isset($options['longest']) ? (int) Ops::text($options['longest']) : 2000;
+                $longest = isset($options['longest']) ? Ops::integer($options['longest']) : 2000;
 
                 return mb_strlen($text) > $longest ? throw new ScriptError(\sprintf('The field "%s" takes up to %d characters.', $field, $longest)) : $text;
             case 'number':
-                return \is_int($value) || \is_float($value) ? $value : (is_numeric(Ops::text($value)) ? (float) Ops::text($value) : throw $wrong('a number'));
+                if (\is_float($value) && !is_finite($value)) {
+                    throw $wrong('a number');
+                }
+                if (\is_int($value) || \is_float($value)) {
+                    return $value;
+                }
+
+                // A text of a number too large to be one is the script's error (Ops::numeric), not infinity kept.
+                return \is_string($value) && is_numeric($value) ? Ops::numeric($value) : throw $wrong('a number');
             case 'money':
                 // Kept with its currency, and given back as money in it.
                 return Ops::pack($value instanceof Money ? $value : Money::of((string) Values::amount($value)));
@@ -345,11 +360,11 @@ final class ObjectDefinitions
                 return \is_bool($value) || \is_int($value) || \is_float($value) ? Ops::truthy($value) : throw $wrong('true or false');
             case 'date':
             case 'datetime':
-                $text = Ops::text($value);
+                // As time.parse reads one: "" is no date, and 30 February is not 2 March.
                 try {
-                    $moment = new \DateTimeImmutable($text);
-                } catch (\Exception) {
-                    throw $wrong('a date');
+                    $moment = TimeFunctions::momentIn(\is_string($value) ? $value : '', new \DateTimeZone(date_default_timezone_get()));
+                } catch (ScriptError) {
+                    throw $wrong(\is_string($value) ? \sprintf('a date, which "%s" is not', mb_strimwidth($value, 0, 40, '…')) : 'a date');
                 }
 
                 return $kind === 'date' ? $moment->format('Y-m-d') : $moment->format(\DATE_ATOM);
@@ -364,11 +379,15 @@ final class ObjectDefinitions
                     // `{}`: a map with nothing in it, kept as one.
                     return $value;
                 }
-                if (!\is_array($value) || ($kind === 'list' && !array_is_list($value))) {
+                if ($kind === 'map' ? !Ops::isMap($value) && $value !== [] : !\is_array($value) || !array_is_list($value)) {
                     throw $wrong($kind === 'list' ? 'a list' : 'a map');
                 }
                 $packed = Ops::pack($value);
-                $bytes = \strlen((string) json_encode($packed));
+                $json = json_encode($packed);
+                if ($json === false) {
+                    throw new ScriptError(\sprintf('The field "%s" cannot be kept: %s.', $field, json_last_error_msg()));
+                }
+                $bytes = \strlen($json);
                 if ($bytes > self::MOST_BYTES) {
                     throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, self::MOST_BYTES, $bytes));
                 }
@@ -379,7 +398,7 @@ final class ObjectDefinitions
             case 'customer':
             case 'object':
                 $id = \is_array($value) ? ($value['id'] ?? ($value['number'] ?? null)) : $value;
-                $id = (int) Ops::text($id);
+                $id = Ops::integer($id);
 
                 return $id > 0 ? ['$ref' => $kind, 'id' => $id] : throw $wrong('an id');
         }

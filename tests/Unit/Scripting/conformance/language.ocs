@@ -6,7 +6,7 @@ extension "conformance" {
 }
 
 fn arithmetic() {
-  return [1 + 2 * 3, 7 / 2, 7 // 2, 7 % 3, -(2 + 3), 2.5 * 2, 10 / 2, "3" + 4]
+  return [1 + 2 * 3, 7 / 2, 7 // 2, 7 % 3, -(2 + 3), 2.5 * 2, 10 / 2, num("3") + 4]
 }
 
 fn money_math(price, qty) {

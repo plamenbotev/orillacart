@@ -34,7 +34,7 @@ final readonly class Scripts
     public function compile(string $source, string $scope, bool $debug = false): Compiled
     {
         $scope = self::scoped($scope, $debug);
-        $suffix = preg_replace('/[^A-Za-z0-9]+/', '_', $scope) . '_' . self::checksum($source);
+        $suffix = self::named($scope) . '_' . self::checksum($source);
         try {
             $program = Parser::parse($source);
         } catch (SyntaxError $e) {
@@ -62,7 +62,7 @@ final readonly class Scripts
     {
         $debug = $recorder !== null;
         $key = self::key($this->store->site(), self::scoped($scope, $debug), $source);
-        $className = $this->namespace() . '\\Script_' . preg_replace('/[^A-Za-z0-9]+/', '_', self::scoped($scope, $debug)) . '_' . self::checksum($source);
+        $className = $this->className($scope, $source, $debug);
         if (!class_exists($className, false) && !$this->store->load($key, $className)) {
             $compiled = $this->compile($source, $scope, $debug);
             if (!$compiled->ok() || $compiled->source === null) {
@@ -81,6 +81,21 @@ final readonly class Scripts
         \assert($script instanceof CompiledScript);
 
         return $script;
+    }
+
+    /** The class a source of a scope compiles to. */
+    public function className(string $scope, string $source, bool $debug = false): string
+    {
+        return $this->namespace() . '\\Script_' . self::named(self::scoped($scope, $debug)) . '_' . self::checksum($source);
+    }
+
+    /**
+     * A scope as a part of a class's name and a store's key: its letters and digits, and a mark of the scope as it
+     * was given, so "shop-debug" and the debug build of "shop" (or "a/b" and "a-b") are never one class.
+     */
+    private static function named(string $scope): string
+    {
+        return preg_replace('/[^A-Za-z0-9]+/', '_', $scope) . '_' . substr(hash('sha256', $scope), 0, 10);
     }
 
     /** A debug build's scope: its class and its store key are its own. */
@@ -103,7 +118,7 @@ final readonly class Scripts
     /** The store's key of one site's class for one source: `s<site>-<scope>-<checksum>`. */
     public static function key(string $site, string $scope, string $source): string
     {
-        return 's' . preg_replace('/[^0-9]/', '', $site) . '-' . preg_replace('/[^A-Za-z0-9]+/', '_', $scope) . '-' . self::checksum($source);
+        return 's' . preg_replace('/[^0-9]/', '', $site) . '-' . self::named($scope) . '-' . self::checksum($source);
     }
 
     /**

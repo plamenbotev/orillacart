@@ -24,6 +24,7 @@ final class ScriptedRoutesTest extends RestTestCase
           needs: { templates: override, assets: [serve, scripts] }
         }
         route GET "/hello/{name}" { who: public } fn(request) {
+          if request.query.maps ?? null { return { none: {}, by_row: { 0: "a", 1: "b" }, list: ["a"], empty: [] } }
           return { hello: request.params.name, q: request.query.x ?? null, path: request.path }
         }
         route POST "/echo" { who: manager } fn(request) {
@@ -104,6 +105,8 @@ final class ScriptedRoutesTest extends RestTestCase
         $hello = $this->request('GET', '/x/pages/hello/ada?x=1');
         self::assertSame(200, $hello->get_status(), (string) wp_json_encode($hello->get_data()));
         self::assertSame(['hello' => 'ada', 'q' => '1', 'path' => 'pages/hello/{name}'], $this->data($hello));
+        // A map in the answer is a map on the wire, whatever its keys; a list a list.
+        self::assertSame('{"none":{},"by_row":{"0":"a","1":"b"},"list":["a"],"empty":[]}', wp_json_encode($this->request('GET', '/x/pages/hello/ada?maps=1')->get_data()));
 
         self::assertSame(401, $this->request('GET', '/x/pages/mine')->get_status(), 'an account route asks a guest to log in');
         self::assertSame(401, $this->request('POST', '/x/pages/echo', ['a' => 1])->get_status(), 'a manager route refuses a guest');

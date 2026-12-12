@@ -914,7 +914,8 @@ The templates print what add-ons echo in these actions:
 | `orillacart_account_after` | the account page | the part shown: `orders`, `order`, `downloads` or `addresses` |
 | `orillacart_email_after_order` | each order email, after the addresses | order number, whether it is the shop's email |
 
-Escape what you print. A theme that overrides a template keeps the slots it copies.
+Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
+reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.
 
 ## Emails and templates
 

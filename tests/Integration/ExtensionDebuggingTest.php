@@ -22,7 +22,7 @@ final class ExtensionDebuggingTest extends RestTestCase
             }
 
             route GET "/price" { who: public } fn(request) {
-              return { total: total([{ unit: 2, qty: (request.query.qty ?? "1")|number }]) }
+              return { total: total([{ unit: 2, qty: num(request.query.qty ?? "1") }]) }
             }
 
             test "totals" fn() {

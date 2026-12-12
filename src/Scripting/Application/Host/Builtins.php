@@ -49,8 +49,8 @@ final readonly class Builtins implements HostNamespace
                     throw new ScriptError(\sprintf('"%s" is not a number', $text));
                 }
 
-                return str_contains($text, '.') ? (float) $text : (int) $text;
-            }, 1, 1, 'num(value): the value as a number'),
+                return Ops::numeric($text);
+            }, 1, 1, 'num(value): the number a text says ("3", "2.5", "1e3"), or the amount of money as a number; a text is no number in arithmetic until num() makes it one'),
             new HostFunction('json.parse', static fn(Context $c, mixed $text): mixed => Ops::fromJson(Ops::text($text)), 1, 1, 'json.parse(text): the value the JSON text holds; {} is an empty map, whole numbers too large for a number are strings'),
             new HostFunction('settings.get', static function (Context $c, mixed $key): string|bool|null {
                 return $c->setting(Ops::text($key));

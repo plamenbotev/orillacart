@@ -185,6 +185,7 @@ use OrillaCart\Packages\Application\AssetFiles;
 use OrillaCart\Packages\Application\Captures;
 use OrillaCart\Packages\Application\ExtensionFields;
 use OrillaCart\Packages\Application\ExtensionFrames;
+use OrillaCart\Packages\Application\Host\JobFunctions;
 use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
@@ -244,6 +245,7 @@ use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Sample\SampleProducts;
 use OrillaCart\Platform\Scripting\PluginScriptGuide;
+use OrillaCart\Platform\Scripting\ShopTimeClock;
 use OrillaCart\Platform\Security\SealedValues;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
@@ -282,8 +284,10 @@ use OrillaCart\Reviews\Domain\ReviewStore;
 use OrillaCart\Reviews\Infrastructure\WordPress\CommentReviewStore;
 use OrillaCart\Reviews\Infrastructure\WordPress\OptionReviewSettingsRepository;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
+use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\ScriptGuide;
+use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Search\Application\CatalogSearch;
 use OrillaCart\Search\Application\CategoryTranslations;
 use OrillaCart\Search\Application\DocumentBuilder;
@@ -677,6 +681,11 @@ return static function (ContainerConfigurator $container): void {
 
     // Time (PSR-20): use cases ask the clock, so tests can fix "now".
     $services->set(ClockInterface::class, NativeClock::class);
+    // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now".
+    $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);
+    foreach ([TimeFunctions::class, JobFunctions::class, ScriptTests::class] as $reader) {
+        $services->set($reader)->arg('$clock', service(ShopTimeClock::class));
+    }
 
     // Database
     $services->set(DatabaseConfig::class)

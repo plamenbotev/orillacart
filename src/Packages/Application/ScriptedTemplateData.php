@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\ScriptReference;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\View\TemplateContextSource;
 
@@ -23,6 +24,12 @@ final readonly class ScriptedTemplateData implements TemplateContextSource
         foreach ($this->packages->loaded() as $loaded) {
             foreach ($loaded->manifest->ofKind('template_data') as $declaration) {
                 if ($declaration['name'] !== $template || $declaration['handler'] === null) {
+                    continue;
+                }
+                // The storefront's templates and its own only, and a customer's or an order's with the permission to read them:
+                // an email's or an invoice's context (a gift card's code, a link to an account) is no extension's.
+                $need = ScriptReference::templateData($template, $loaded->package->slug());
+                if ($need === false || ($need !== null && !\in_array($need, $loaded->package->granted(), true))) {
                     continue;
                 }
                 try {
