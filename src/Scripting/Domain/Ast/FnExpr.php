@@ -10,8 +10,9 @@ final readonly class FnExpr extends Expr
     /**
      * @param list<string> $params
      * @param list<Stmt>   $body
+     * @param array<string, Expr> $defaults what a parameter is when the caller leaves it out, by its name
      */
-    public function __construct(public array $params, public array $body, int $line, int $column)
+    public function __construct(public array $params, public array $body, int $line, int $column, public array $defaults = [])
     {
         parent::__construct($line, $column);
     }

@@ -62,8 +62,10 @@ final class Compiler
     private int $tempCount = 0;
     /** @var array<string, string> top-level function name → method */
     private array $topFunctions = [];
-    /** @var array<string, int> top-level function name → how many parameters it takes */
+    /** @var array<string, array{int, int}> top-level function name → how many arguments it takes, at least and at most */
     private array $topParams = [];
+    /** @var array<string, string> a constant's name (`let NAME = …` at the top level) → the PHP of its value */
+    private array $constants = [];
     /** @var list<string> the permissions the package declares */
     private array $needs = [];
 
@@ -102,6 +104,7 @@ final class Compiler
         $this->tempCount = 0;
         $this->topFunctions = [];
         $this->topParams = [];
+        $this->constants = [];
         $this->needs = [];
         $this->inTest = false;
         $this->words = [];
@@ -114,7 +117,8 @@ final class Compiler
                     $this->finding($declaration, \sprintf('The function "%s" is declared twice', $declaration->name));
                 }
                 $this->topFunctions[$declaration->name] = 'fn_' . $declaration->name;
-                $this->topParams[$declaration->name] = \count($declaration->handler->params ?? []);
+                $params = $declaration->handler->params ?? [];
+                $this->topParams[$declaration->name] = [\count($params) - \count($declaration->handler->defaults ?? []), \count($params)];
             }
             if ($declaration->kind === 'extension') {
                 if ($extension !== null) {
@@ -127,8 +131,16 @@ final class Compiler
         foreach ($this->rules?->check($program) ?? [] as $finding) {
             $this->findings[] = $finding;
         }
+        foreach ($program->declarations as $declaration) {
+            if ($declaration->kind === 'let' && $declaration->name !== null && isset($declaration->props['value'])) {
+                $this->constant($declaration, $declaration->name, $declaration->props['value']);
+            }
+        }
         $manifest = [];
         foreach ($program->declarations as $declaration) {
+            if ($declaration->kind === 'let') {
+                continue;
+            }
             if ($declaration->kind === 'fn' && $declaration->name !== null && $declaration->handler !== null) {
                 $this->method($this->topFunctions[$declaration->name], $declaration->handler, $declaration->name);
                 continue;
@@ -180,6 +192,83 @@ final class Compiler
         }
 
         return $needs;
+    }
+
+    /**
+     * `let NAME = value` at the top level: a value written out, which every function reads by its name. It is
+     * written into the code where it is used, so it is the same in every run and nothing changes it.
+     */
+    private function constant(Declaration $declaration, string $name, Expr $value): void
+    {
+        if (isset($this->constants[$name])) {
+            $this->finding($declaration, \sprintf('The constant "%s" is declared twice', $name));
+        } elseif (isset($this->topFunctions[$name])) {
+            $this->finding($declaration, \sprintf('"%s" is a function of this file: name the constant differently', $name));
+        } elseif ($this->catalog->knows($name)) {
+            $this->finding($declaration, \sprintf('"%s" is a function or a namespace of the shop: name the constant differently', $name));
+        }
+        if (!$this->written($value)) {
+            $this->finding($value, 'A constant is a value written out: a number, a string, true, false, null, money("9.00"), a list or a map of those, or an earlier constant');
+            $this->constants[$name] = 'null';
+
+            return;
+        }
+        $this->constants[$name] = $this->expr($value, new Scope([]));
+    }
+
+    /** Whether an expression is a value written out, with nothing to work out or call but money() of an amount. */
+    private function written(Expr $expr): bool
+    {
+        return match (true) {
+            $expr instanceof Literal, $expr instanceof Str => true,
+            $expr instanceof Name => isset($this->constants[$expr->name]),
+            $expr instanceof Unary => $expr->op === '-' && $expr->operand instanceof Literal,
+            $expr instanceof ListLit => array_all($expr->items, $this->written(...)),
+            $expr instanceof MapLit => array_all($expr->pairs, fn(array $pair): bool => $pair[0] instanceof Str && $this->written($pair[1])),
+            $expr instanceof Call => $expr->callee instanceof Name && $expr->callee->name === 'money' && $expr->args !== [] && array_all($expr->args, static fn(Expr $arg): bool => $arg instanceof Literal || $arg instanceof Str),
+            default => false,
+        };
+    }
+
+    /**
+     * A function's parameters as PHP: one with a default takes it when the caller leaves it out.
+     */
+    private function params(FnExpr $fn): string
+    {
+        $params = [];
+        foreach ($fn->params as $param) {
+            $default = $fn->defaults[$param] ?? null;
+            if ($default === null) {
+                $params[] = '$v_' . $param;
+                continue;
+            }
+            if (!$default instanceof Str && !$default instanceof Literal) {
+                $this->finding($default, \sprintf('The default of "%s" is a value written out: a number (not below zero), a string, true, false or null; work anything else out in the function (%s = %s ?? …)', $param, $param, $param));
+                $params[] = '$v_' . $param . ' = null';
+                continue;
+            }
+            $params[] = '$v_' . $param . ' = ' . self::literal($default->value);
+        }
+
+        return implode(', ', $params);
+    }
+
+    /** Whether an expression does anything but work a value out: it calls, fails, or runs a function over items. */
+    private function acts(Expr $expr): bool
+    {
+        return match (true) {
+            $expr instanceof Call, $expr instanceof FailExpr => true,
+            $expr instanceof Filter => array_any($expr->args, static fn(Expr $arg): bool => $arg instanceof FnExpr) || $this->acts($expr->value) || array_any($expr->args, $this->acts(...)),
+            $expr instanceof Binary => $this->acts($expr->left) || $this->acts($expr->right),
+            $expr instanceof Unary => $this->acts($expr->operand),
+            $expr instanceof Ternary => $this->acts($expr->test) || $this->acts($expr->then) || $this->acts($expr->else),
+            $expr instanceof Member => $this->acts($expr->object),
+            $expr instanceof Index => $this->acts($expr->object) || $this->acts($expr->key),
+            $expr instanceof Test => $this->acts($expr->value) || array_any($expr->args, $this->acts(...)),
+            $expr instanceof ListLit => array_any($expr->items, $this->acts(...)),
+            $expr instanceof MapLit => array_any($expr->pairs, fn(array $pair): bool => $this->acts($pair[0]) || $this->acts($pair[1])),
+            default => false,
+        };
     }
 
     /**
@@ -303,7 +392,7 @@ final class Compiler
         $name ??= 'm_' . ++$this->methodCount;
         $scope = new Scope($fn->params);
         $body = $this->body($fn->body, $scope, 3);
-        $params = implode(', ', array_map(static fn(string $param): string => '$v_' . $param, $fn->params));
+        $params = $this->params($fn);
         $declared = array_diff($scope->all(), $fn->params);
         $init = $declared === [] ? '' : '            $v_' . implode(' = $v_', $declared) . " = null;\n";
         $this->methods[] = "    public function {$name}({$params})\n    {\n        \$this->c->step();\n        \$this->c->enter(" . self::literal($label) . ", {$fn->line});\n        try {\n{$init}{$body}            return \$this->c->result(null);\n        } finally {\n            \$this->c->leave();\n        }\n    }\n";
@@ -472,7 +561,16 @@ final class Compiler
             return $pad . self::OPS . '::assert(' . $this->expr($statement->test, $scope) . ", {$message}, {$statement->line});\n";
         }
         if ($statement instanceof ExprStmt) {
-            return $pad . $this->expr($statement->expr, $scope) . ";\n";
+            $expr = $statement->expr;
+            if (!$this->acts($expr)) {
+                $this->finding($statement, match (true) {
+                    $expr instanceof Binary && $expr->op === '==' => 'This compares two values and drops the answer: to change a variable write "=", one sign',
+                    $expr instanceof Unary && $expr->op !== 'not' => \sprintf('A line cannot start with "%s": to carry a sum on, end the line above with the operator', $expr->op),
+                    default => 'This line works a value out and does nothing with it: keep it (let name = …), return it, or take the line out',
+                });
+            }
+
+            return $pad . $this->expr($expr, $scope) . ";\n";
         }
 
         throw new \LogicException('Unknown statement ' . $statement::class);
@@ -484,7 +582,9 @@ final class Compiler
         $target = $statement->target;
         if ($target instanceof Name) {
             if (!$scope->has($target->name)) {
-                $this->finding($target, \sprintf('"%s" is not declared: use "let %s = …" first', $target->name, $target->name));
+                $this->finding($target, isset($this->constants[$target->name])
+                    ? \sprintf('"%s" is a constant of the file: it does not change. Keep what changes in a variable (let name = %s)', $target->name, $target->name)
+                    : \sprintf('"%s" is not declared: use "let %s = …" first', $target->name, $target->name));
             }
 
             return "\$v_{$target->name} = {$value};";
@@ -496,7 +596,9 @@ final class Compiler
             $target = $target->object;
         }
         if (!$target instanceof Name || !$scope->has($target->name)) {
-            $this->finding($statement->target, 'Only a variable, or a member or index of one, can be assigned to');
+            $this->finding($statement->target, $target instanceof Name && isset($this->constants[$target->name])
+                ? \sprintf('"%s" is a constant of the file: it does not change. Take a copy to change (let name = %s)', $target->name, $target->name)
+                : 'Only a variable, or a member or index of one, can be assigned to');
 
             return '';
         }
@@ -538,18 +640,21 @@ final class Compiler
             if ($scope->has($expr->name)) {
                 return '$v_' . $expr->name;
             }
+            if (isset($this->constants[$expr->name])) {
+                return $this->constants[$expr->name];
+            }
             $this->finding($expr, $this->catalog->knows($expr->name)
                 ? \sprintf('"%s" is a namespace: call one of its functions', $expr->name)
-                : \sprintf('Unknown name "%s"', $expr->name));
+                : self::unknown($expr->name));
 
             return 'null';
         }
         if ($expr instanceof Member) {
             $root = $this->root($expr);
-            if ($root !== null && !$scope->has($root->name)) {
+            if ($root !== null && !$scope->has($root->name) && !isset($this->constants[$root->name])) {
                 $this->finding($expr, $this->catalog->knows($root->name)
                     ? \sprintf('"%s" is a function or a namespace: call it', $this->dotted($expr))
-                    : \sprintf('Unknown name "%s"', $root->name));
+                    : self::unknown($root->name));
 
                 return 'null';
             }
@@ -659,9 +764,11 @@ final class Compiler
                 return self::OPS . "::invoke(\$v_{$callee->name}, {$args})";
             }
             if (isset($this->topFunctions[$callee->name])) {
-                $takes = $this->topParams[$callee->name];
-                if (\count($expr->args) !== $takes) {
-                    $this->finding($expr, \sprintf('"%s" takes %d argument%s, not %d', $callee->name, $takes, $takes === 1 ? '' : 's', \count($expr->args)));
+                [$least, $most] = $this->topParams[$callee->name];
+                if (\count($expr->args) < $least || \count($expr->args) > $most) {
+                    $this->finding($expr, $least === $most
+                        ? \sprintf('"%s" takes %d argument%s, not %d', $callee->name, $most, $most === 1 ? '' : 's', \count($expr->args))
+                        : \sprintf('"%s" takes %d to %d arguments, not %d', $callee->name, $least, $most, \count($expr->args)));
                 }
 
                 return '$this->' . $this->topFunctions[$callee->name] . '(...' . $args . ')';
@@ -676,7 +783,7 @@ final class Compiler
             }
             $this->finding($expr, $root !== null && $this->catalog->knows($root->name)
                 ? \sprintf('"%s" is a variable here, which hides the namespace of that name: rename the variable to call %s', $root->name, $this->dotted($callee))
-                : 'Values have no methods: use a filter, or a function of the host');
+                : 'Values have no methods: use a filter (value|upper) or a function of the host; a function kept in a map is called as map["name"](…)');
 
             return 'null';
         }
@@ -743,7 +850,7 @@ final class Compiler
     {
         $scope = new Scope([...$outer->declared(), ...$fn->params]);
         $body = $this->body($fn->body, $scope, 4);
-        $params = implode(', ', array_map(static fn(string $param): string => '$v_' . $param, $fn->params));
+        $params = $this->params($fn);
         $captured = array_values(array_diff($outer->declared(), $fn->params));
         $use = $captured === [] ? '' : ' use (&$v_' . implode(', &$v_', $captured) . ')';
         $declared = array_diff($scope->all(), $outer->declared(), $fn->params);
@@ -782,6 +889,14 @@ final class Compiler
         }
 
         return implode('.', $parts);
+    }
+
+    /** What to say of a name nothing declares: other languages' words for true, false and null are named. */
+    private static function unknown(string $name): string
+    {
+        $meant = ['True' => 'true', 'TRUE' => 'true', 'False' => 'false', 'FALSE' => 'false', 'None' => 'null', 'nil' => 'null', 'NULL' => 'null', 'Null' => 'null', 'undefined' => 'null'][$name] ?? null;
+
+        return $meant === null ? \sprintf('Unknown name "%s"', $name) : \sprintf('Unknown name "%s": write %s', $name, $meant);
     }
 
     private function finding(Node $node, string $message): void

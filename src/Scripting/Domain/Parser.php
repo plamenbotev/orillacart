@@ -62,6 +62,8 @@ final class Parser
     /** @var list<Token> */
     private array $tokens;
     private int $at = 0;
+    /** @var array<int, Expr> the expressions written in parentheses, by object id: (not a) == b is meant as written */
+    private array $wrapped = [];
     /** How deep the parse is in blocks and expressions; past MAX_DEPTH the source is refused rather than the stack. */
     private int $depth = 0;
     public const int MAX_DEPTH = 200;
@@ -99,6 +101,14 @@ final class Parser
             $name = $this->expect(TokenKind::Word)->value;
 
             return new Declaration('fn', [], $name, [], [], [], $this->fnRest($start), $start->line, $start->column);
+        }
+        if ($start->value === 'let') {
+            // A constant: a value written out once, which every function of the package reads.
+            $name = $this->variable();
+            $this->expect(TokenKind::Punctuation, '=');
+            $this->skipNewlines();
+
+            return new Declaration('let', [], $name, ['value' => $this->expression()], [], [], null, $start->line, $start->column);
         }
         if (\in_array($start->value, self::KEYWORDS, true)) {
             throw new SyntaxError(\sprintf('"%s" cannot start a declaration', $start->value), $start->line, $start->column);
@@ -167,6 +177,7 @@ final class Parser
     {
         $this->expect(TokenKind::Punctuation, '(');
         $params = [];
+        $defaults = [];
         $this->skipNewlines();
         while (!$this->peek()->is(TokenKind::Punctuation, ')')) {
             $param = $this->expect(TokenKind::Word);
@@ -174,6 +185,14 @@ final class Parser
                 throw new SyntaxError(\sprintf('"%s" cannot be a parameter name', $param->value), $param->line, $param->column);
             }
             $params[] = $param->value;
+            // `name = value`: what the parameter is when the caller leaves it out; those come last.
+            if ($this->peek()->is(TokenKind::Punctuation, '=')) {
+                $this->next();
+                $this->skipNewlines();
+                $defaults[$param->value] = $this->expression();
+            } elseif ($defaults !== []) {
+                throw new SyntaxError(\sprintf('"%s" has no default but follows a parameter that has one: those with a default come last', $param->value), $param->line, $param->column);
+            }
             $this->skipNewlines();
             if (!$this->peek()->is(TokenKind::Punctuation, ')')) {
                 $this->expect(TokenKind::Punctuation, ',');
@@ -182,7 +201,7 @@ final class Parser
         }
         $this->next();
 
-        return new FnExpr($params, $this->block(), $fn->line, $fn->column);
+        return new FnExpr($params, $this->block(), $fn->line, $fn->column, $defaults);
     }
 
     /**
@@ -280,10 +299,24 @@ final class Parser
 
                     return new AssertStmt($test, $message, $token->line, $token->column);
                 case 'fn':
+                    throw new SyntaxError($this->peekAt(1)->is(TokenKind::Word)
+                        ? 'A function with a name stands at the top level of the file: here, write let name = fn(…) { … }'
+                        : '"fn" cannot start a statement here', $token->line, $token->column);
                 case 'elif':
                 case 'else':
                 case 'catch':
                     throw new SyntaxError(\sprintf('"%s" cannot start a statement here', $token->value), $token->line, $token->column);
+            }
+            // Other languages' words, where they cannot be a variable of the script: followed by a name or a test.
+            $after = $this->peekAt(1);
+            if (\in_array($token->value, ['var', 'const'], true) && $after->is(TokenKind::Word)) {
+                throw new SyntaxError(\sprintf('A variable is declared with "let": let %s = …', $after->value), $token->line, $token->column);
+            }
+            if (\in_array($token->value, ['function', 'def', 'func'], true) && $after->is(TokenKind::Word)) {
+                throw new SyntaxError(\sprintf('A function is written fn %s(…) { … } at the top level of the file, or let %s = fn(…) { … } here', $after->value, $after->value), $token->line, $token->column);
+            }
+            if (\in_array($token->value, ['elseif', 'elsif'], true) && !$after->is(TokenKind::Punctuation, '=')) {
+                throw new SyntaxError(\sprintf('Write "elif", not "%s"', $token->value), $token->line, $token->column);
             }
         }
         $expr = $this->expression();
@@ -315,6 +348,9 @@ final class Parser
             }
             if ($this->peek()->is(TokenKind::Word, 'else')) {
                 $this->next();
+                if ($this->peek()->is(TokenKind::Word, 'if')) {
+                    throw new SyntaxError('Write "elif", not "else if"', $this->peek()->line, $this->peek()->column);
+                }
                 $else = $this->block();
             } else {
                 $this->at = $mark;
@@ -341,6 +377,15 @@ final class Parser
                 break;
             }
             $token = $this->peek();
+            if ($left instanceof Unary && $left->op === 'not' && self::BINARY[$op] === self::BINARY['=='] && !isset($this->wrapped[spl_object_id($left)])) {
+                // `not` binds tighter than a comparison, as in Twig: nobody means (not a) == b, so it is not guessed at.
+                throw new SyntaxError(\sprintf('"not" takes only what stands next to it, so this reads (not a) %s b: write %s, or not (a %s b)', $op, match ($op) {
+                    '==' => 'a != b',
+                    '!=' => 'a == b',
+                    'in' => 'a not in b',
+                    default => 'the test the other way round',
+                }, $op), $token->line, $token->column);
+            }
             $this->consumeOperator($op);
             $this->skipNewlines();
             $right = $this->expression($declarative, \in_array($op, self::RIGHT, true) ? self::BINARY[$op] - 1 : self::BINARY[$op]);
@@ -520,6 +565,7 @@ final class Parser
                     $expr = $this->expression($declarative);
                     $this->skipNewlines();
                     $this->expect(TokenKind::Punctuation, ')');
+                    $this->wrapped[spl_object_id($expr)] = $expr;
 
                     return $expr;
                 }
@@ -536,6 +582,9 @@ final class Parser
                 }
                 if ($token->value === '{') {
                     return $this->map($token, $declarative);
+                }
+                if ($token->value === '//') {
+                    throw new SyntaxError('A comment starts with "#": "//" divides to a whole number', $token->line, $token->column);
                 }
                 break;
             case TokenKind::Newline:

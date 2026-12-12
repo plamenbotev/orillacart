@@ -50,6 +50,16 @@ final class Lexer
                 ++$this->offset;
                 continue;
             }
+            // What an editor or a pasted page leaves behind: a non-breaking space is a space, a byte order mark nothing.
+            if ($char === "\xC2" && ($this->source[$this->offset + 1] ?? '') === "\xA0") {
+                $this->offset += 2;
+                continue;
+            }
+            if ($this->offset === 0 && str_starts_with($this->source, "\xEF\xBB\xBF")) {
+                $this->offset = 3;
+                $this->lineStart = 3;
+                continue;
+            }
             if ($char === '#') {
                 while ($this->offset < $length && $this->source[$this->offset] !== "\n") {
                     ++$this->offset;
@@ -332,8 +342,29 @@ final class Lexer
         return $placed;
     }
 
+    /** What other languages write and this one does not, with what to write instead. */
+    private const array FOREIGN = [
+        '===' => 'Write "==": there is no "==="',
+        '!==' => 'Write "!=": there is no "!=="',
+        '&&' => 'Write "and", not "&&"',
+        '||' => 'Write "or", not "||"',
+        '++' => 'There is no "++": write x = x + 1',
+        '--' => 'There is no "--": write x = x - 1',
+        '+=' => 'There is no "+=": write x = x + …',
+        '-=' => 'There is no "-=": write x = x - …',
+        '*=' => 'There is no "*=": write x = x * …',
+        '/=' => 'There is no "/=": write x = x / …',
+        '~=' => 'There is no "~=": write x = x ~ …',
+        '/*' => 'A comment starts with "#" and ends with its line: there is no "/* … */"',
+    ];
+
     private function punctuation(): Token
     {
+        foreach (self::FOREIGN as $written => $instead) {
+            if (substr_compare($this->source, $written, $this->offset, \strlen($written)) === 0) {
+                throw new SyntaxError($instead, $this->line, $this->column());
+            }
+        }
         foreach (self::PUNCTUATION as $punctuation) {
             if (substr_compare($this->source, $punctuation, $this->offset, \strlen($punctuation)) === 0) {
                 $token = $this->token(TokenKind::Punctuation, $punctuation);
@@ -343,7 +374,22 @@ final class Lexer
             }
         }
 
-        throw new SyntaxError(\sprintf('Unexpected character "%s"', $this->source[$this->offset]), $this->line, $this->column());
+        if ($this->source[$this->offset] === '!') {
+            throw new SyntaxError('Write "not x", not "!x"', $this->line, $this->column());
+        }
+        // The whole character, not its first byte: half of one is no text, and no message could carry it.
+        if (preg_match('/./Aus', $this->source, $match, 0, $this->offset) !== 1) {
+            throw new SyntaxError(\sprintf('The script is not UTF-8 here (the byte 0x%02X)', \ord($this->source[$this->offset])), $this->line, $this->column());
+        }
+        $character = $match[0];
+        if (\in_array($character, ['“', '”', '„', '‘', '’', '«', '»'], true)) {
+            throw new SyntaxError(\sprintf('A string is written in straight quotes, "…" or \'…\', not %s', $character), $this->line, $this->column());
+        }
+        if (preg_match('/^\pL$/u', $character) === 1) {
+            throw new SyntaxError(\sprintf('A name is written in the letters a to z, digits and "_", not "%s"', $character), $this->line, $this->column());
+        }
+
+        throw new SyntaxError(\sprintf('Unexpected character "%s"', $character), $this->line, $this->column());
     }
 
     private function token(TokenKind $kind, string $value): Token

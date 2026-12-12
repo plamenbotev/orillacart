@@ -52,6 +52,8 @@ final class Ops
     public const int DEPTH = 64;
     /** The decimals `number`, `amount` and `round` take, either way. */
     public const int DECIMALS = 20;
+    /** The filters that give a list for a list and a map for a map. */
+    private const array KEEP_THEIR_KIND = ['filter', 'intersect', 'map', 'reverse', 'slice', 'sort', 'sort_by', 'unique', 'without'];
     /** The tests a script may use. */
     public const array TESTS = ['defined', 'empty', 'even', 'has', 'iterable', 'list', 'map', 'money', 'null', 'number', 'odd', 'string'];
 
@@ -154,6 +156,11 @@ final class Ops
             return false;
         }
 
+        // A text is false only when it is empty: "0" is a code, a postcode, an answer, and counts as one.
+        if (\is_string($value)) {
+            return $value !== '';
+        }
+
         return \is_array($value) ? $value !== [] : (bool) $value;
     }
 
@@ -197,6 +204,7 @@ final class Ops
      */
     public static function assign(mixed $root, array $path, mixed $value): array
     {
+        $list = \is_array($root) && array_is_list($root);
         if ($root instanceof EmptyMap) {
             $root = [];
         }
@@ -207,12 +215,25 @@ final class Ops
         if (!\is_int($key) && !\is_string($key)) {
             throw new ScriptError('A key is a string or a number');
         }
+        if ($list && \is_string($key) && (string) (int) $key === $key) {
+            $key = (int) $key;
+        }
+        if ($list && \is_int($key)) {
+            // A list stays a list: its places are 0 to its last, counted from the end as reading counts them
+            // (list[-1] = x changes the last), and the one after the last, which adds an item.
+            $count = \count($root);
+            $place = $key < 0 ? $key + $count : $key;
+            if ($place < 0 || $place > $count) {
+                throw new ScriptError(\sprintf('A list of %d item%s has no place %d: it takes its next item at %d (list[len(list)] = item); for values under numbers of your own, start from a map, {}', $count, $count === 1 ? '' : 's', $key, $count));
+            }
+            $key = $place;
+        }
         if ($path === []) {
             $root[$key] = $value;
 
             return $root;
         }
-        $root[$key] = self::assign($root[$key] ?? [], $path, $value);
+        $root[$key] = self::assign($root[$key] ?? EmptyMap::value(), $path, $value);
 
         return $root;
     }
@@ -357,16 +378,34 @@ final class Ops
         return self::wholeOnly($base, $exponent >= 0 ? $exponent : 0.5, '**', self::finite($result));
     }
 
+    /** `a // b`: how many whole times b goes into a, rounded down (-7 // 2 is -4); whole numbers exactly, whatever their size. */
     public static function intdiv(mixed $a, mixed $b): int
     {
         $divisor = self::number($b, '//');
         if ((float) $divisor === 0.0) {
             throw new ScriptError('Division by zero');
         }
+        $dividend = self::number($a, '//');
+        if (\is_int($dividend) && \is_int($divisor)) {
+            if ($divisor === -1) {
+                $negated = self::neg($dividend);
+                \assert(\is_int($negated));
 
-        return (int) floor(self::number($a, '//') / $divisor);
+                return $negated;
+            }
+            $quotient = intdiv($dividend, $divisor);
+
+            return $dividend % $divisor !== 0 && ($dividend < 0) !== ($divisor < 0) ? $quotient - 1 : $quotient;
+        }
+        $quotient = floor($dividend / $divisor);
+        if (!is_finite($quotient) || abs($quotient) >= PHP_INT_MAX) {
+            throw new ScriptError('The number is too large');
+        }
+
+        return (int) $quotient;
     }
 
+    /** `a % b`: what `//` leaves over, so a == (a // b) * b + a % b: it has the sign of b (-7 % 2 is 1). */
     public static function mod(mixed $a, mixed $b): int|float
     {
         $divisor = self::number($b, '%');
@@ -375,8 +414,14 @@ final class Ops
         }
 
         $dividend = self::number($a, '%');
+        if (\is_int($dividend) && \is_int($divisor)) {
+            $rest = $divisor === -1 ? 0 : $dividend % $divisor;
 
-        return \is_int($dividend) && \is_int($divisor) ? $dividend % $divisor : fmod($dividend, $divisor);
+            return $rest !== 0 && ($rest < 0) !== ($divisor < 0) ? $rest + $divisor : $rest;
+        }
+        $rest = fmod($dividend, $divisor);
+
+        return $rest !== 0.0 && ($rest < 0) !== ($divisor < 0) ? $rest + $divisor : $rest;
     }
 
     public static function neg(mixed $a): int|float|Money
@@ -411,7 +456,8 @@ final class Ops
             return false;
         }
         if (\is_string($haystack)) {
-            return str_contains($haystack, self::text($needle));
+            // Nothing is in no text: null would otherwise be the empty text, which every text holds.
+            return $needle !== null && str_contains($haystack, self::text($needle));
         }
 
         throw new ScriptError(\sprintf('"in" looks in a list, a map or a string, not %s', self::kind($haystack)));
@@ -500,15 +546,19 @@ final class Ops
     /**
      * What `for` walks: a list or a map; null walks nothing.
      *
+     * @param string|null $taker the filter or function that takes it, named in the error instead of `for`
+     *
      * @return array<mixed>
      */
-    public static function iterable(mixed $value): array
+    public static function iterable(mixed $value, ?string $taker = null): array
     {
         if ($value === null || $value instanceof EmptyMap) {
             return [];
         }
         if (!\is_array($value)) {
-            throw new ScriptError(\sprintf('"for" walks a list or a map, not %s', self::kind($value)));
+            throw new ScriptError($taker === null
+                ? \sprintf('"for" walks a list or a map, not %s', self::kind($value))
+                : \sprintf('"%s" takes a list or a map, not %s', $taker, self::kind($value)));
         }
 
         return $value;
@@ -524,9 +574,13 @@ final class Ops
         if (!$callable instanceof \Closure) {
             throw new ScriptError(\sprintf('Cannot call %s', self::kind($callable)));
         }
-        $takes = new \ReflectionFunction($callable)->getNumberOfParameters();
-        if (\count($args) !== $takes) {
-            throw new ScriptError(\sprintf('The function takes %d argument%s, not %d', $takes, $takes === 1 ? '' : 's', \count($args)));
+        $function = new \ReflectionFunction($callable);
+        $takes = $function->getNumberOfParameters();
+        $needs = $function->getNumberOfRequiredParameters();
+        if (\count($args) < $needs || \count($args) > $takes) {
+            throw new ScriptError($needs === $takes
+                ? \sprintf('The function takes %d argument%s, not %d', $takes, $takes === 1 ? '' : 's', \count($args))
+                : \sprintf('The function takes %d to %d arguments, not %d', $needs, $takes, \count($args)));
         }
 
         return $callable(...$args);
@@ -540,12 +594,29 @@ final class Ops
      */
     private static function callback(\Closure $callback, array $args, string $filter): mixed
     {
-        $takes = new \ReflectionFunction($callback)->getNumberOfParameters();
-        if ($takes > \count($args)) {
-            throw new ScriptError(\sprintf('"%s" gives its function %d argument%s, not %d', $filter, \count($args), \count($args) === 1 ? '' : 's', $takes));
+        $function = new \ReflectionFunction($callback);
+        $needs = $function->getNumberOfRequiredParameters();
+        if ($needs > \count($args)) {
+            throw new ScriptError(\sprintf('"%s" gives its function %d argument%s, not %d', $filter, \count($args), \count($args) === 1 ? '' : 's', $needs));
         }
 
-        return $callback(...\array_slice($args, 0, $takes));
+        return $callback(...\array_slice($args, 0, $function->getNumberOfParameters()));
+    }
+
+    /**
+     * What a function `sort` was given answered, as an order: below zero, zero or above, however small the
+     * difference (0.2 - 0.5 is before, not equal). A boolean is no order: a < b says nothing of which is after.
+     */
+    private static function order(mixed $answer): int
+    {
+        if ($answer instanceof Money) {
+            return $answer->isNegative() ? -1 : ($answer->isZero() ? 0 : 1);
+        }
+        if (!\is_int($answer) && !\is_float($answer)) {
+            throw new ScriptError(\sprintf('"sort" takes a function that answers a number, negative when the first goes before, zero when they are equal, positive when it goes after (as a - b), not %s', self::kind($answer)));
+        }
+
+        return $answer <=> 0;
     }
 
     /** The function a filter was given, or the script's error. */
@@ -628,6 +699,20 @@ final class Ops
      */
     public static function filter(string $name, mixed $value, array $args, int $room = self::ROOM): mixed
     {
+        $result = self::filtered($name, $value, $args, $room);
+        // A map with nothing left of it is still a map: JSON writes it {}, not [].
+        if ($result === [] && \in_array($name, self::KEEP_THEIR_KIND, true) && ($value instanceof EmptyMap || \is_array($value) && !array_is_list($value))) {
+            return EmptyMap::value();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<mixed> $args
+     */
+    private static function filtered(string $name, mixed $value, array $args, int $room): mixed
+    {
         if ($value instanceof EmptyMap && $name !== 'json' && $name !== 'default') {
             $value = [];
         }
@@ -643,7 +728,7 @@ final class Ops
                 return \is_array($value) ? ($value === [] ? null : $value[array_key_first($value)]) : mb_substr(self::text($value), 0, 1);
             case 'join':
                 $separator = self::text($args[0] ?? '');
-                $items = self::iterable($value);
+                $items = self::iterable($value, $name);
                 self::fits(max(0, \count($items) - 1) * \strlen($separator), $room);
                 $size = 0;
                 $texts = [];
@@ -656,7 +741,7 @@ final class Ops
             case 'json':
                 return self::json($value, $room);
             case 'keys':
-                return array_keys(self::iterable($value));
+                return array_keys(self::iterable($value, $name));
             case 'last':
                 return \is_array($value) ? ($value === [] ? null : $value[array_key_last($value)]) : mb_substr(self::text($value), -1);
             case 'length':
@@ -670,7 +755,7 @@ final class Ops
                 }
 
                 $mapped = [];
-                foreach (self::iterable($value) as $key => $item) {
+                foreach (self::iterable($value, $name) as $key => $item) {
                     $mapped[$key] = self::callback($callback, [$item, $key], 'map');
                 }
 
@@ -678,7 +763,7 @@ final class Ops
             case 'merge':
                 // Lists are joined; a map takes the other's keys, its own replaced, numbers as keys kept (ids).
                 $with = $args[0] ?? [];
-                $first = self::iterable($value);
+                $first = self::iterable($value, $name);
                 $second = self::iterable($with);
                 if (array_is_list($first) && array_is_list($second) && !$value instanceof EmptyMap && !$with instanceof EmptyMap) {
                     return array_merge($first, $second);
@@ -707,7 +792,11 @@ final class Ops
                 return number_format(self::number($value, 'amount'), self::decimals($args[0] ?? 2, 'amount', 0), '.', '');
             case 'replace':
                 $text = self::text($value);
-                $pairs = self::iterable($args[0] ?? []);
+                $pairs = $args[0] ?? [];
+                if (!\is_array($pairs) && !$pairs instanceof EmptyMap) {
+                    throw new ScriptError(\sprintf('"replace" takes a map of what to replace with what, as {"a": "b"}, not %s', self::kind($pairs)));
+                }
+                $pairs = self::iterable($pairs);
                 $pairs = array_combine(array_map(strval(...), array_keys($pairs)), array_map(self::text(...), $pairs));
                 // Each match is replaced once, so the text plus every match's replacement bounds what it makes.
                 $size = \strlen($text);
@@ -750,10 +839,10 @@ final class Ops
 
                 return \is_array($value) ? \array_slice($value, $start, $length, !array_is_list($value)) : mb_substr(self::text($value), $start, $length);
             case 'sort':
-                $sorted = self::iterable($value);
+                $sorted = self::iterable($value, $name);
                 $callback = $args[0] ?? null;
                 if ($callback instanceof \Closure) {
-                    uasort($sorted, static fn(mixed $a, mixed $b): int => (int) self::number(self::callback($callback, [$a, $b], 'sort'), 'sort'));
+                    uasort($sorted, static fn(mixed $a, mixed $b): int => self::order(self::callback($callback, [$a, $b], 'sort')));
                 } else {
                     uasort($sorted, self::cmp(...));
                 }
@@ -773,11 +862,11 @@ final class Ops
             case 'upper':
                 return mb_strtoupper(self::text($value));
             case 'values':
-                return array_values(self::iterable($value));
+                return array_values(self::iterable($value, $name));
             case 'filter':
                 // The items the function says yes to: fn(value, key). A list stays a list.
                 $kept = [];
-                foreach (self::iterable($value) as $key => $item) {
+                foreach (self::iterable($value, $name) as $key => $item) {
                     if (self::truthy(self::callback(self::fn($args[0] ?? null, 'filter'), [$item, $key], 'filter'))) {
                         $kept[$key] = $item;
                     }
@@ -786,7 +875,7 @@ final class Ops
                 return \is_array($value) && array_is_list($value) ? array_values($kept) : $kept;
             case 'find':
                 // The first item the function says yes to, or null.
-                foreach (self::iterable($value) as $key => $item) {
+                foreach (self::iterable($value, $name) as $key => $item) {
                     if (self::truthy(self::callback(self::fn($args[0] ?? null, 'find'), [$item, $key], 'find'))) {
                         return $item;
                     }
@@ -794,9 +883,16 @@ final class Ops
 
                 return null;
             case 'reduce':
-                // fn(carry, value, key) over the items, from the initial value (null when not given).
+                // fn(carry, value, key) over the items, from the initial value, or from the first item when none is given.
+                $items = self::iterable($value, $name);
                 $carry = $args[1] ?? null;
-                foreach (self::iterable($value) as $key => $item) {
+                if (\count($args) < 2 && $items !== []) {
+                    // No start given: the first item is the start, and the function joins the rest to it.
+                    $first = array_key_first($items);
+                    $carry = $items[$first];
+                    unset($items[$first]);
+                }
+                foreach ($items as $key => $item) {
                     $carry = self::callback(self::fn($args[0] ?? null, 'reduce'), [$carry, $item, $key], 'reduce');
                 }
 
@@ -804,19 +900,19 @@ final class Ops
             case 'sum':
                 // Numbers, or money in one currency; of a key of each item when one is named.
                 $total = 0;
-                foreach (self::iterable($value) as $item) {
+                foreach (self::iterable($value, $name) as $item) {
                     $total = self::add($total, isset($args[0]) ? self::get($item, $args[0]) ?? 0 : $item ?? 0);
                 }
 
                 return $total;
             case 'column':
                 // Each item's value of the key (null where it has none), as a list.
-                return array_values(array_map(static fn(mixed $item): mixed => self::get($item, $args[0] ?? null), self::iterable($value)));
+                return array_values(array_map(static fn(mixed $item): mixed => self::get($item, $args[0] ?? null), self::iterable($value, $name)));
             case 'unique':
                 // The items once each, the first of equal ones kept: 1 and 1.0 are one, money by amount and currency.
                 $seen = [];
                 $unique = [];
-                foreach (self::iterable($value) as $key => $item) {
+                foreach (self::iterable($value, $name) as $key => $item) {
                     $identity = self::identity($item);
                     if (!isset($seen[$identity])) {
                         $seen[$identity] = true;
@@ -839,7 +935,7 @@ final class Ops
                     $among[self::identity($item)] = true;
                 }
                 $kept = [];
-                foreach (self::iterable($value) as $key => $item) {
+                foreach (self::iterable($value, $name) as $key => $item) {
                     if (isset($among[self::identity($item)]) === ($name === 'intersect')) {
                         $kept[$key] = $item;
                     }
@@ -850,7 +946,7 @@ final class Ops
                 // A map from each key (an item's value of it, or what fn(item) gives) to the list of its items.
                 $by = $args[0] ?? null;
                 $groups = [];
-                foreach (self::iterable($value) as $item) {
+                foreach (self::iterable($value, $name) as $item) {
                     $group = self::key(self::by($by, $item, 'group_by') ?? '');
                     $groups[$group][] = $item;
                 }
@@ -862,7 +958,7 @@ final class Ops
                 if ($direction !== 'asc' && $direction !== 'desc') {
                     throw new ScriptError(\sprintf('"sort_by" sorts "asc" or "desc", not "%s"', $direction));
                 }
-                $items = self::iterable($value);
+                $items = self::iterable($value, $name);
                 $keys = [];
                 foreach ($items as $key => $item) {
                     $keys[$key] = self::by($args[0] ?? null, $item, 'sort_by');

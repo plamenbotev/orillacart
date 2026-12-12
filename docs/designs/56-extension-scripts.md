@@ -271,7 +271,7 @@ and compiles the package. The compiled class's manifest holds the declarations a
 network each site has its own set, so design 54's sharding needs nothing more.
 
 Handlers run inside the request or job that needs them, through the interpreter, with these budgets a manager can
-tighten and not loosen beyond the shop's ceiling: 100 000 steps, 2 s of CPU, 16 MB of strings and lists, 5 HTTP
+tighten and not loosen beyond the shop's ceiling: 100 000 steps, 2 s of CPU, 16 MB of values held at once, 5 HTTP
 calls, 20 object queries. Event handlers (`on order_placed`) run in a job in the `extensions` lane, never in the
 request that placed the order; providers, routes, fees, rules and template data run inline because their answer is
 needed, with the same budgets. Ten failures in a row switch the extension to "stopped", keep its routes answering

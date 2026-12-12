@@ -51,6 +51,56 @@ final class Context
         public readonly Grant $grant = new Grant(),
     ) {
         $this->startedAt = hrtime(true) / 1e9;
+        $this->heldAtStart = memory_get_usage();
+    }
+
+    /** The memory PHP had in use when the run began: what the script holds is counted from here. */
+    private int $heldAtStart;
+    /** The memory host functions and a recording took while they worked: the shop's, not the script's. */
+    private int $outside = 0;
+    /** The most the run held at once. */
+    private int $most = 0;
+
+    /**
+     * The bytes of values the run holds now: what it built and still keeps (by PHP's own count of its memory, less
+     * what the host took for its own work), and all a host function gave it. A value it lets go of is no longer
+     * held, so a text or a list that grows item by item in a loop costs what it is at the end, not every copy on
+     * the way.
+     */
+    private function held(): int
+    {
+        $held = max(0, memory_get_usage() - $this->heldAtStart - $this->outside) + $this->bytes;
+        $this->most = max($this->most, $held);
+
+        return $held;
+    }
+
+    /** Stops the run when it holds more than its bytes. */
+    private function holds(): void
+    {
+        if ($this->held() > $this->budget->bytes) {
+            throw new BudgetExceeded(\sprintf('The script holds more than %d bytes of values', $this->budget->bytes));
+        }
+    }
+
+    /**
+     * Runs what is the host's own work (a host function, a line of a recording): the memory it takes is not the
+     * script's.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    private function outside(\Closure $work): mixed
+    {
+        $before = memory_get_usage();
+        try {
+            return $work();
+        } finally {
+            $this->outside += memory_get_usage() - $before;
+        }
     }
 
     /** @var array<string, string|bool|null> settings the run saved, read as saved */
@@ -129,8 +179,12 @@ final class Context
         if (++$this->steps > $this->budget->steps) {
             throw new BudgetExceeded(\sprintf('The script ran more than %d steps', $this->budget->steps));
         }
-        if (($this->steps & 63) === 0 && hrtime(true) / 1e9 - $this->startedAt > $this->budget->seconds) {
-            throw new BudgetExceeded(\sprintf('The script ran longer than %s seconds', $this->budget->seconds));
+        if (($this->steps & 63) === 0) {
+            if (hrtime(true) / 1e9 - $this->startedAt > $this->budget->seconds) {
+                throw new BudgetExceeded(\sprintf('The script ran longer than %s seconds', $this->budget->seconds));
+            }
+            // What grows without a filter or a join (a map filled key by key, a deep recursion) is seen here.
+            $this->holds();
         }
     }
 
@@ -149,7 +203,9 @@ final class Context
     public function enter(string $function, int $line): void
     {
         $this->frames[] = ['fn' => $function, 'line' => $line, 'returned' => false];
-        $this->recorder?->enter($function, $line, \count($this->frames));
+        if ($this->recorder !== null) {
+            $this->outside(fn() => $this->recorder->enter($function, $line, \count($this->frames)));
+        }
     }
 
     /**
@@ -166,7 +222,7 @@ final class Context
         // Past an error the script caught: it is no longer where the run failed.
         $this->failedAt = null;
         if ($vars !== null) {
-            $this->recorder?->line($line, $top + 1, $vars);
+            $this->outside(fn() => $this->recorder?->line($line, $top + 1, $vars));
         }
     }
 
@@ -177,7 +233,9 @@ final class Context
         if ($top >= 0) {
             $this->frames[$top]['returned'] = true;
         }
-        $this->recorder?->returned($value, $top + 1);
+        if ($this->recorder !== null) {
+            $this->outside(fn() => $this->recorder->returned($value, $top + 1));
+        }
 
         return $value;
     }
@@ -189,7 +247,7 @@ final class Context
         if ($frame !== null && !$frame['returned']) {
             // An error goes through: the stack is kept as it was where the error left the innermost function.
             $this->failedAt ??= array_map(static fn(array $f): array => ['fn' => $f['fn'], 'line' => $f['line']], [...$this->frames, $frame]);
-            $this->recorder?->unwound(\count($this->frames) + 1);
+            $this->outside(fn() => $this->recorder?->unwound(\count($this->frames) + 1));
         }
     }
 
@@ -214,13 +272,14 @@ final class Context
     /** What `debug(value)` marked: kept in a recording, nothing otherwise. */
     public function noted(mixed $value): mixed
     {
-        $this->recorder?->noted($value, $this->line(), \count($this->frames));
+        $this->outside(fn() => $this->recorder?->noted($value, $this->line(), \count($this->frames)));
 
         return $value;
     }
 
     /**
-     * Counts bytes a string or list took; the generated code calls it for what can grow (`~`, filters).
+     * Checks what the run holds once a string or a list was made; the generated code calls it for what can grow
+     * (`~`, filters, a range).
      *
      * @template T
      *
@@ -230,10 +289,7 @@ final class Context
      */
     public function bytes(mixed $value): mixed
     {
-        $size = \is_string($value) ? \strlen($value) : (\is_array($value) ? \count($value) * 16 : 0);
-        if (($this->bytes += $size) > $this->budget->bytes) {
-            throw new BudgetExceeded(\sprintf('The script made more than %d bytes of values', $this->budget->bytes));
-        }
+        $this->holds();
 
         return $value;
     }
@@ -259,9 +315,8 @@ final class Context
      */
     public function measured(mixed $value): mixed
     {
-        if (($this->bytes += Ops::size($value)) > $this->budget->bytes) {
-            throw new BudgetExceeded(\sprintf('The script made more than %d bytes of values', $this->budget->bytes));
-        }
+        $this->bytes += Ops::size($value);
+        $this->holds();
 
         return $value;
     }
@@ -277,10 +332,11 @@ final class Context
         return $left;
     }
 
-    /** Counts the bytes of text a host function made, as bytes() does. */
+    /** Counts the bytes of text a host function made, as measured() does a value. */
     public function text(string $text): string
     {
-        $this->bytes($text);
+        $this->bytes += \strlen($text);
+        $this->holds();
 
         return $text;
     }
@@ -288,7 +344,7 @@ final class Context
     /** The bytes the run may still make: what a filter checks before it makes them. */
     public function room(): int
     {
-        return max(0, $this->budget->bytes - $this->bytes);
+        return max(0, $this->budget->bytes - $this->held());
     }
 
     /**
@@ -323,11 +379,11 @@ final class Context
         try {
             $result = $this->invoke($function, $captured, $args);
         } catch (\Throwable $e) {
-            $this->recorder->call($name, $args, null, $e->getMessage(), $this->line(), \count($this->frames));
+            $this->outside(fn() => $this->recorder->call($name, $args, null, $e->getMessage(), $this->line(), \count($this->frames)));
 
             throw $e;
         }
-        $this->recorder->call($name, $args, $result, null, $this->line(), \count($this->frames));
+        $this->outside(fn() => $this->recorder->call($name, $args, $result, null, $this->line(), \count($this->frames)));
 
         return $result;
     }
@@ -344,7 +400,7 @@ final class Context
     {
         try {
             // An amount the host gives in a map with a currency is in that currency (Ops::withCurrencies).
-            return Ops::withCurrencies(($function->callable)($this, ...$captured, ...$args));
+            return Ops::withCurrencies($this->outside(fn(): mixed => ($function->callable)($this, ...$captured, ...$args)));
         } catch (RuleViolation|\JsonException|\ValueError $e) {
             throw new ScriptError($e->getMessage(), 0, $e);
         }
@@ -373,6 +429,10 @@ final class Context
 
     private function count(HostFunction $function): void
     {
+        if ($function->helper) {
+            // A helper works a value out of its arguments: the step call() counts is all it costs.
+            return;
+        }
         if (++$this->calls > $this->budget->calls) {
             throw new BudgetExceeded(\sprintf('The script made more than %d calls', $this->budget->calls));
         }
@@ -404,6 +464,6 @@ final class Context
     /** @return array{steps: int, calls: int, http_calls: int, queries: int, emails: int, bytes: int, seconds: float} */
     public function used(): array
     {
-        return ['steps' => $this->steps, 'calls' => $this->calls, 'http_calls' => $this->httpCalls, 'queries' => $this->queries, 'emails' => $this->emails, 'bytes' => $this->bytes, 'seconds' => round(hrtime(true) / 1e9 - $this->startedAt, 4)];
+        return ['steps' => $this->steps, 'calls' => $this->calls, 'http_calls' => $this->httpCalls, 'queries' => $this->queries, 'emails' => $this->emails, 'bytes' => max($this->most, $this->held()), 'seconds' => round(hrtime(true) / 1e9 - $this->startedAt, 4)];
     }
 }

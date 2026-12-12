@@ -39,11 +39,15 @@ final readonly class TimeFunctions implements HostNamespace
      */
     private function moment(mixed $value): \DateTimeImmutable
     {
-        return self::momentIn(Ops::text($value), $this->clock->now()->getTimezone());
+        return self::momentIn(Ops::text($value), $this->clock->now()->getTimezone(), $this->clock->now());
     }
 
-    /** The moment a text writes, in this timezone unless it names its own; a script error when it writes none. */
-    public static function momentIn(string $text, \DateTimeZone $zone): \DateTimeImmutable
+    /**
+     * The moment a text writes, in this timezone unless it names its own; a script error when it writes none. What
+     * the text leaves to the present ("tomorrow", "12:30", "+1 week", "now") is counted from $now when one is given:
+     * the shop's clock, so a test or a replay with a set clock reads the same day every time.
+     */
+    public static function momentIn(string $text, \DateTimeZone $zone, ?\DateTimeImmutable $now = null): \DateTimeImmutable
     {
         $refused = new ScriptError(\sprintf('"%s" is not a date or a moment', $text));
         if (trim($text) === '') {
@@ -58,8 +62,21 @@ final readonly class TimeFunctions implements HostNamespace
         if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
             throw $refused;
         }
-
-        return $moment;
+        $written = date_parse($text);
+        $dated = $written['year'] !== false && $written['month'] !== false && $written['day'] !== false;
+        if ($now === null || ($dated && !isset($written['relative']))) {
+            return $moment;
+        }
+        // From the clock's moment, in the zone the text was read in; a date written without a time starts its day.
+        $from = $now->setTimezone($moment->getTimezone());
+        if ($dated && $written['hour'] === false) {
+            $from = $from->setTime(0, 0);
+        }
+        try {
+            return $from->modify($text);
+        } catch (\Exception) {
+            throw $refused;
+        }
     }
 
     /** The moment later by an amount; by months or years the day is kept, or the month's last day when it has none. */

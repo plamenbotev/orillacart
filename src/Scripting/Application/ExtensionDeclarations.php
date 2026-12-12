@@ -97,7 +97,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             }
         }
         foreach ($program->declarations as $declaration) {
-            if ($declaration->kind === 'fn') {
+            if ($declaration->kind === 'fn' || $declaration->kind === 'let') {
                 continue;
             }
             $label = Compiler::label($declaration->kind, $declaration->words, $declaration->name);

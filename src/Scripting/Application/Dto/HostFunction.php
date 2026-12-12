@@ -36,6 +36,9 @@ final readonly class HostFunction
      * @param bool                              $takesValues whether it takes the script's values as they are, `{}`
      *                                                    included (json.text writes it {}); others get `{}` as an
      *                                                    empty array where it is an argument itself
+     * @param bool                              $helper   whether it only works a value out of its arguments (len,
+     *                                                    str, a hash, a date): a step of the run, not one of its
+     *                                                    calls, which are for what reaches the shop or past it
      */
     public function __construct(
         public string $name,
@@ -49,10 +52,12 @@ final readonly class HostFunction
         public ?bool $writes = null,
         public ?\Closure $madeInTests = null,
         public bool $takesValues = false,
+        public bool $helper = false,
     ) {}
 
     /**
-     * Functions that only work a value out (a namespace of builtins), declared as reading where they say nothing.
+     * Functions that only work a value out (a namespace of builtins), declared as reading where they say nothing,
+     * and as helpers: a loop may call one on every pass.
      *
      * @param list<self> $functions
      *
@@ -60,6 +65,6 @@ final readonly class HostFunction
      */
     public static function reading(array $functions): array
     {
-        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests, $f->takesValues), $functions);
+        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests, $f->takesValues, $f->needs === null && $f->counts === self::CALL), $functions);
     }
 }

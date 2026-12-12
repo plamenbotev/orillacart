@@ -39,7 +39,7 @@ fn greet(name) {
 }
 ```
 
-Three kinds of thing stand at the top level:
+Four kinds of thing stand at the top level:
 
 - **The `extension` block**, once per package: its id, name, version and `needs`.
 - **Declarations** such as `settings`, `payment_gateway "id" { … }`, `route GET "/x" { … } fn(request) { … }`,
@@ -47,6 +47,11 @@ Three kinds of thing stand at the top level:
   lists them all with their functions.
 - **Top-level functions** `fn name(args) { … }`: the extension's own helpers, callable from every handler and from
   the console on the Extensions screen.
+- **Constants** `let NAME = value`: a value written out once and read by its name in every function
+  (`let FREE_FROM = money("50")`, `let ZONES = { eu: ["BG", "DE"], rate: 0.2 }`). The value is a number, a string,
+  `true`, `false`, `null`, `money("…")`, a list or a map of those, or an earlier constant; nothing is worked out
+  and nothing changes it (assigning to one is a finding). What the owner should choose is a setting (§6), not a
+  constant.
 
 Inside a declaration's braces, values are **declarative**: a bare word is a kind or a choice, not a variable.
 `kind: text`, `needs: { orders: read }`, `state: choice { of: ["open", "closed"] }`, `who: public`. A
@@ -92,7 +97,17 @@ fn statements(items, limit) {
   sets it. Declaring a name that is already declared is a finding, and so is assigning an undeclared one. A loop
   variable is declared by its loop, a caught error by its `catch`.
 - `x.y = …`, `x["k"] = …` and `x[0] = …` assign into a map or list a variable holds. Values are copied on
-  assignment; a function that changes its parameter changes nothing outside.
+  assignment; a function that changes its parameter changes nothing outside. A list stays a list: `list[-1] = x`
+  changes its last item, as `list[-1]` reads it, and `list[len(list)] = x` adds one at the end; a place further
+  out is an error, since it would leave holes. For values under numbers of your own (ids), start from a map, `{}`.
+  Adding in a loop with `list = list|merge([x])` works as well; neither costs more than the list it ends with.
+- A line that only works a value out is a finding, since nothing keeps the value: `a == 2` where `a = 2` was meant,
+  a name on its own, or a sum carried on with `+ b` at the start of the next line (end the line above with the
+  operator instead). A call, a `fail` and a filter given a function (`items|map(fn(i) { … })`) do something and
+  may stand alone.
+- What other languages write and this one does not is refused by name, with what to write: `and`, `or`, `not`
+  for `&&`, `||`, `!`; `==` for `===`; `x = x + 1` for `x += 1` and `x++`; `elif` for `else if`; `#` for `//`
+  and `/* */`; `let` for `var` and `const`; `true`, `false`, `null` for `True`, `False`, `None`, `nil`.
 - `return` with no value returns null. A function that runs off its end returns null.
 - `break` and `continue` belong in a loop. `fail` is a statement and also a value: `x ?? fail refused("none")`
   (see §7).
@@ -107,6 +122,9 @@ fn statements(items, limit) {
 - A function is called with as many arguments as it takes: a top-level function's calls are checked as the
   package compiles, a closure's when it is called. The shop gives a handler what it has; one may take fewer
   (`fn quote(shipment)` without the settings).
+- A parameter may have a default, taken when the caller leaves it out: `fn label(order, short = false, sep = ", ")`.
+  Those with a default come last, and the default is a value written out (a number not below zero, a string,
+  `true`, `false` or `null`); for anything else take `null` and work it out (`rate = rate ?? money("5")`).
 
 ```
 fn closures(base) {
@@ -127,11 +145,11 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `a.b`, `a["b"]`, `a[0]`, `a[-1]`                            | a member of a map, an item of a list (`-1` the last), a character of a string; null when absent |
 | `a ~ b`                                                     | text concatenation; numbers and money become text first                         |
-| `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `-a` | arithmetic; `//` is whole division                                              |
+| `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `-a` | arithmetic; `//` is whole division, rounded down, and `%` what it leaves over, with the sign of `b` (`-7 // 2` is -4, `-7 % 2` is 1) |
 | `a ** b`                                                    | `a` to the power of `b`; `-2 ** 2` is -4                                        |
 | `a == b`, `a != b`, `a < b`, `<=`, `>`, `>=`                | comparison                                                                      |
 | `a and b`, `a or b`, `not a`                                | logic, short-circuit                                                            |
-| `a in b`, `a not in b`                                      | membership in a list or map (by value), or a substring of a string              |
+| `a in b`, `a not in b`                                      | membership in a list or map (by value; a map's keys are asked with `is has`), or a substring of a string; null is in no string |
 | `a starts with b`, `a ends with b`                          | text prefix and suffix                                                          |
 | `a matches "/pattern/flags"`                                | whether the text matches the regular expression (see Matching below)            |
 | `a ?? b`                                                    | `a` unless it is null                                                           |
@@ -143,7 +161,11 @@ The expression grammar is Twig's, so templates and scripts read the same way.
 
 Precedence, lowest first: `or`, `and`, comparisons and `in`/`starts with`/`ends with`/`matches`, `..`, `~`, `+ -`, `* / // %`,
 `**`, then `??` (which binds tighter than anything). So `"n=" ~ 1 + 2` is `"n=3"`, as in Twig 4. `not` binds
-tighter than a comparison, as in Twig: `not a == b` is `(not a) == b`; write `a != b` or `not (a == b)`.
+tighter than a comparison, as in Twig, so `not a == b` would be `(not a) == b`, which nobody means: it is refused
+as the file is read. Write `a != b`, `a not in b`, or `not (a == b)`.
+
+**What counts as true.** Everything but `null`, `false`, `0`, money of nothing, the empty text `""` and an empty
+list or map. A text with anything in it is true, `"0"` too: it is a code or an answer, not a number.
 
 ### Values
 
@@ -229,11 +251,11 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `merge(other)`                          | list, map       | the two together; a list appends, a map overrides by key (number keys kept) |
 | `number(decimals, point, thousands)`    | number, money   | formatted, `1234.5\|number(2, ",", ".")` → `1.234,50`; 0 to 20 decimals |
 | `replace({ from: to })`                 | text            | each `from` replaced by its `to`                                |
-| `reduce(fn, initial)`                   | list, map       | `fn(carry, value)` or `fn(carry, value, key)` over the items, from `initial` (null when left out) |
+| `reduce(fn, initial)`                   | list, map       | `fn(carry, value)` or `fn(carry, value, key)` over the items, from `initial`; without one, from the first item (`[1, 2, 3]\|reduce(fn(a, b) { return a + b })` is 6; null for an empty list) |
 | `reverse`                               | list, text      | backwards                                                       |
 | `round(decimals, method)`               | number, money   | rounded `"common"` (half away from zero), `"ceil"` or `"floor"`; -20 to 20 decimals, money 0 to 4 |
 | `slice(start, length)`                  | list, text      | a part; `length` may be left out                                |
-| `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning negative, zero or positive |
+| `sort`, `sort(fn)`                      | list, map       | ascending, or by a closure returning a number or money: negative, zero or positive, however small (`a.price - b.price`); a boolean (`a < b`) is an error |
 | `sort_by(key)`, `sort_by(fn, "desc")`   | list            | by the items' value under the key or what the closure gives, `"asc"` or `"desc"`; equal ones keep their order, nulls go last either way |
 | `split(sep)`                            | text            | a list; an empty separator splits into characters               |
 | `sum`, `sum(key)`                       | list            | the numbers or money added, or the items' values under the key; money stays money |
@@ -246,6 +268,10 @@ list once: money matches money of the same amount and currency, never a bare num
 `money("5") == 5` are true, but `[money("5")]|intersect([5])` is empty, and money whose currency nobody said does
 not match money in a named one. Numbers (`1` and `1.0`), text, lists and maps match as `==` has them. Bring both
 sides to one kind first where they differ: `prices|map(fn(p) { return p|amount })`.
+
+A filter that gives a list for a list gives a map for a map, an empty one too: `{ a: 1 }|filter(fn(v) { return v > 1 })`
+is `{}`, and `{}` as JSON. A filter given what it does not take says so by its own name: `"abc"|join(",")` is
+`"join" takes a list or a map, not a string`.
 
 Tests: `x is defined` (not null), `empty` (null, "", false, an empty list or map), `null`, `number`, `string`,
 `money`, `list`, `map` (`{}` too), `iterable` (list or map), `even`, `odd`, and `has("key")` (a map that has the
@@ -345,11 +371,15 @@ fn safely(number) {
 }
 ```
 
-**Budgets.** One run has 100 000 steps (every loop iteration and call is a step), 2 seconds, 16 MB of strings and
-lists, 5 000 calls, 5 HTTP calls, 5 emails and 50 queries (each `objects.*` query, find, count, create, update or
-delete, and each `shop.*.find` or `shop.orders.create`). A call is every builtin, filter and `shop.*` function
-(`money()`, `|format`, `str()`, `shop.orders.find()`); the extension's own functions are steps, not calls. A
-screen that formats fifty rows with a few filters each spends a few hundred. These are per handler call, not per
+**Budgets.** One run has 100 000 steps (every loop iteration and call is a step), 2 seconds, 16 MB of values held
+at once, 5 000 calls, 5 HTTP calls, 5 emails and 50 queries (each `objects.*` query, find, count, create, update or
+delete, and each `shop.*.find` or `shop.orders.create`). A call is a function that reaches the shop or past it
+(`shop.orders.find()`, `cache.get()`, `http.get()`); what only works a value out of its arguments is a step:
+the functions without a namespace (`len()`, `str()`, `money()`, `min()`), `json`, `time`, `regex`, `crypto`,
+`url`, `base64`, `html`, `webhook`, the filters and the extension's own functions, so a loop may use them on
+every pass. The 16 MB are what the run holds, not what it ever made: a text or a list built up piece by piece in
+a loop costs what it is at the end, and a value no variable keeps costs nothing; what a shop function gives is
+counted when it is given. These are per handler call, not per
 request, and they are ample for anything an extension should do inline. Work that needs more belongs in a job
 (§12). The time counts what host calls wait for: no call starts once it is spent, and an HTTP call waits at most
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
@@ -1128,7 +1158,8 @@ back as the answer; follow its `location` with another call, to a host also decl
 `json.parse(text)` and `json.text(value)` convert; `time.now()`, `time.today()`, `time.parse(text)`,
 `time.add(moment, "2 hours")`, `time.diff(from, to)` and `time.format(moment, "d.m.Y")` work in the shop's
 timezone and write moments as ISO 8601 text. `time.parse` refuses an empty text and a date that is not one
-(`"2026-02-30"`), and `time.add(moment, "1 month")` from the 31st of January is the 28th of February, never
+(`"2026-02-30"`); what a text leaves to the present (`"tomorrow"`, `"12:30"`, `"+1 week"`) is counted from the
+shop's clock, as `time.now()` reads it, and `time.add(moment, "1 month")` from the 31st of January is the 28th of February, never
 March.
 
 **Keeping things for a while.** `cache.set(key, value, seconds)` keeps a value for the extension (64 KB at most as

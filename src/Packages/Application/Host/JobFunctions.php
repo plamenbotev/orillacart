@@ -86,7 +86,7 @@ final readonly class JobFunctions implements HostNamespace
         if ($unknown !== []) {
             throw new ScriptError(\sprintf('jobs.push takes no option "%s": only at and key', reset($unknown)));
         }
-        $at = ($options['at'] ?? null) === null ? null : TimeFunctions::momentIn(Ops::text($options['at']), $this->clock->now()->getTimezone());
+        $at = ($options['at'] ?? null) === null ? null : TimeFunctions::momentIn(Ops::text($options['at']), $this->clock->now()->getTimezone(), $this->clock->now());
         $key = ($options['key'] ?? null) === null ? null : Ops::text($options['key']);
         if ($key !== null && ($key === '' || mb_strlen($key) > 100)) {
             throw new ScriptError('A job\'s key is 1 to 100 characters');
