@@ -1198,6 +1198,12 @@ the host namespaces (`shop.*`, `http`, `cart`), the declarations, the in-package
 | ✅ | 819 | P3 | `m.f(1)` on a function kept in a map stays refused as the package compiles (a method call on a value is far more often another language's habit than this); the finding names `m["f"](1)` | a6c5eafe |
 | ✅ | 820 | P1 | The run's 16 MB count what a host function gives it: a value `json.parse`, a search or a split returned and the run kept was written off as the host's memory, so a loop could keep any amount. The host and the script now take turns in the count (a function of the script the host calls, as a replacement's, is the script's again), and what a host function returns is the script's by its size; a host function's own work is not counted while it runs, so a search that loads much cannot stop the run that asked | 42519083 |
 | ✅ | 821 | P2 | A `map` field of a record takes `{}`: it was refused as "takes a map, not a map", which a filter that empties a map (804) now gives | 42519083 |
+| ✅ | 822 | P2 | A test's doubles refuse what the shop refuses: `http.*` a host not declared, an address not https and an unknown option; `jobs.push` a job not declared, an unknown option, a moment that is none, a payload over 64 KB; `cache.*` null, an empty key, seconds out of range, a value over 64 KB. The rules are written once (`HostRules`) and asked by the shop's functions and the doubles both | |
+| ✅ | 823 | P3 | `http.*` names an option it does not know (`header:` for `headers:` sent nothing), refuses options that are not a map, and sends one content type: a `content-type` the script gave in any case stands in for the default | |
+| ✅ | 824 | P3 | `shop.orders.search`'s `placed_from` and `placed_before` count "yesterday" from the shop's clock, and from a test's `now` in a test, as a job's `at` does: a run has its own now (`Context::now`) | |
+| ✅ | 825 | P3 | `shop.attributes.save_set({ active: 0 })` saved the set active: `active` is read as any condition is | |
+| ✅ | 826 | P2 | A `boolean` field of a record reads what a form sends: "0", "false", "no", "off" and an empty text are false ("0" had become true with 815, "false" always was), "1", "true", "yes", "on" true, any other text and a list or map an error | |
+| ✅ | 827 | P3 | A permission level there is not is named: `customers has no "write": it is asked for as read or create` | |
 
 ## Deliberately not carried over
 

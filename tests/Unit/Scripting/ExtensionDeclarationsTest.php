@@ -31,7 +31,7 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a path without its slash' => ['page "shop/x" fn(request) { }', 'The path starts with "/"'];
         yield 'fields on what has none' => ['fields on coupon { a: text }', 'Fields are written fields on product|order|customer'];
         yield 'a permission there is not' => ['extension "x" { needs: { order: read } }', 'An extension cannot ask for "order": did you mean "orders"?'];
-        yield 'a level there is not' => ['extension "x" { needs: { customers: write } }', 'customers is asked for as read, create'];
+        yield 'a level there is not' => ['extension "x" { needs: { customers: write } }', 'customers has no "write": it is asked for as read or create'];
         yield 'a host that is an address' => ['extension "x" { needs: { http: ["https://api.example"] } }', 'http lists hosts as strings'];
         yield 'a declaration twice' => ["job \"a\" fn(p) { }\njob \"a\" fn(p) { }", '"job a" is declared twice (the first at line 1)'];
         yield 'settings inside a cart rule' => ["cart_rule \"x\" {\n  settings { a: text }\n  fn check(c) { return [] }\n}", '"settings" cannot be declared inside cart_rule'];

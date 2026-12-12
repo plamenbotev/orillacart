@@ -9,6 +9,7 @@ use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
+use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
@@ -54,21 +55,12 @@ final readonly class HttpFunctions implements HostNamespace
     private function request(Context $c, string $method, mixed $url, mixed $options): array
     {
         $url = Ops::text($url);
-        $host = parse_url($url, PHP_URL_HOST);
         $scheme = parse_url($url, PHP_URL_SCHEME);
-        if (!\is_string($host) || $host === '') {
-            // Not the address itself: a key in its query would reach the run log.
-            throw new ScriptError('That is not an address with a host: write https://host/path.');
-        }
-        // Hosts are case-insensitive: API.Example.com is the api.example.com the extension declared.
-        $host = strtolower($host);
-        if (!\in_array($host, array_map(strtolower(...), $c->grant->hosts), true)) {
-            throw new ScriptError(\sprintf('The extension may not call %s: declare the host in needs.http and enable it again.', $host));
-        }
-        if ($scheme !== 'https' && !(OutboundRequests::local(strtolower($host)) && OutboundRequests::development())) {
+        $host = HostRules::calledHost($url, $c->grant->hosts);
+        if ($scheme !== 'https' && !(OutboundRequests::local($host) && OutboundRequests::development())) {
             throw new ScriptError('Calls out of the shop go over https.');
         }
-        $options = \is_array($options) ? $options : [];
+        $options = HostRules::httpOptions('http.' . strtolower($method), $options);
         $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
         $headers = [];
         foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
@@ -80,13 +72,19 @@ final readonly class HttpFunctions implements HostNamespace
             }
             $headers[$name] = $value;
         }
+        // A content type the script gave, in any case, is the one sent.
+        $typed = \in_array('content-type', array_map(strtolower(...), array_keys($headers)), true);
         $body = null;
         if (\array_key_exists('json', $options)) {
             $body = Ops::json($options['json']);
-            $headers['Content-Type'] ??= 'application/json';
+            if (!$typed) {
+                $headers['Content-Type'] = 'application/json';
+            }
         } elseif (\is_array($options['form'] ?? null)) {
             $body = EncodingFunctions::query($options['form']);
-            $headers['Content-Type'] ??= 'application/x-www-form-urlencoded';
+            if (!$typed) {
+                $headers['Content-Type'] = 'application/x-www-form-urlencoded';
+            }
         } elseif (isset($options['body'])) {
             $body = Ops::text($options['body']);
         }

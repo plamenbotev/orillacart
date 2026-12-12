@@ -138,6 +138,21 @@ final class Context
         return $result;
     }
 
+    /** The moment a test stands at (its `now`), when it gave one. */
+    private ?\DateTimeImmutable $standsAt = null;
+
+    /** A test's `now`: what counts from now in this run counts from here. */
+    public function standAt(\DateTimeImmutable $now): void
+    {
+        $this->standsAt = $now;
+    }
+
+    /** Now for this run: the moment its test stands at, or the clock's. */
+    public function now(\DateTimeImmutable $clock): \DateTimeImmutable
+    {
+        return $this->standsAt ?? $clock;
+    }
+
     /** @var array<string, string|bool|null> settings the run saved, read as saved */
     private array $changedSettings = [];
     /** @var list<array{level: string, message: string}> */

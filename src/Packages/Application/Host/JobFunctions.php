@@ -11,7 +11,7 @@ use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
+use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
@@ -22,14 +22,12 @@ use Psr\Clock\ClockInterface;
  *
  * Bounded three ways, as a job that pushes itself would otherwise grow the queue without end: JOBS_PER_RUN
  * pushes in a run (the run's budget), the extension's hourly allowance (`extension_jobs`, all its runs together),
- * and a payload of at most PAYLOAD_BYTES as JSON. A `key` makes the job one of a kind: pushed again while it
+ * and a payload of at most 64 KB as JSON (HostRules). A `key` makes the job one of a kind: pushed again while it
  * waits, it is the same job with the newer payload, due at the sooner of the two moments. Money in the payload
  * reaches the job as money, in its currency.
  */
 final readonly class JobFunctions implements HostNamespace
 {
-    public const int PAYLOAD_BYTES = 65536;
-
     public function __construct(private Jobs $jobs, private PackageService $packages, private HourlyQuota $quota, private ClockInterface $clock) {}
 
     public function functions(): array
@@ -38,12 +36,8 @@ final readonly class JobFunctions implements HostNamespace
             new HostFunction('jobs.push', function (Context $c, mixed $name, mixed $payload = null, mixed $options = null): string {
                 $name = Ops::text($name);
                 $method = $this->method($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
-                [$at, $key] = $this->options($options);
-                $packed = Ops::pack($payload);
-                $bytes = \strlen(Ops::json($payload));
-                if ($bytes > self::PAYLOAD_BYTES) {
-                    throw new ScriptError(\sprintf('A job\'s payload is at most %d bytes as JSON, not %d: keep ids in it and look the rest up in the job', self::PAYLOAD_BYTES, $bytes));
-                }
+                [$at, $key] = HostRules::jobOptions($options, $c->now($this->clock->now()));
+                $packed = HostRules::jobPayload($payload);
                 $this->quota->take($c, HourlyQuota::JOBS, 'jobs');
                 $id = $key ?? bin2hex(random_bytes(12));
                 $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, 'method' => $method, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
@@ -66,33 +60,6 @@ final readonly class JobFunctions implements HostNamespace
     private static function uniqueKey(string $extension, string $name, string $key): string
     {
         return 'ext:' . $extension . ':' . $name . ':' . $key;
-    }
-
-    /**
-     * @return array{?\DateTimeImmutable, ?string}
-     */
-    private function options(mixed $options): array
-    {
-        if ($options === null) {
-            return [null, null];
-        }
-        if (\is_string($options)) {
-            $options = ['at' => $options];
-        }
-        if (!\is_array($options)) {
-            throw new ScriptError('jobs.push takes its options as { at: moment, key: text }');
-        }
-        $unknown = array_diff(array_map(strval(...), array_keys($options)), ['at', 'key']);
-        if ($unknown !== []) {
-            throw new ScriptError(\sprintf('jobs.push takes no option "%s": only at and key', reset($unknown)));
-        }
-        $at = ($options['at'] ?? null) === null ? null : TimeFunctions::momentIn(Ops::text($options['at']), $this->clock->now()->getTimezone(), $this->clock->now());
-        $key = ($options['key'] ?? null) === null ? null : Ops::text($options['key']);
-        if ($key !== null && ($key === '' || mb_strlen($key) > 100)) {
-            throw new ScriptError('A job\'s key is 1 to 100 characters');
-        }
-
-        return [$at, $key];
     }
 
     private function method(string $extension, string $name): ?string

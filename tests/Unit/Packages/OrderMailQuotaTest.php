@@ -127,7 +127,7 @@ final class OrderMailQuotaTest extends TestCase
                 return null;
             }
         };
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Marks are not in this test.'));
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock());
 
         return new Context(HostCatalog::of($functions->functions()), $budget ?? new Budget(), new Grant('placer', $permissions));
     }

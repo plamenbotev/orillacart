@@ -16,6 +16,7 @@ use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
@@ -32,6 +33,7 @@ final readonly class ShopFunctions implements HostNamespace
         private HourlyQuota $quota,
         #[AutowireServiceClosure(PackageService::class)]
         private \Closure $packages,
+        private ClockInterface $clock,
     ) {}
 
     public function functions(): array
@@ -45,8 +47,8 @@ final readonly class ShopFunctions implements HostNamespace
                         statuses: array_map(Values::text(...), \is_array($query['status'] ?? null) ? array_values($query['status']) : (isset($query['status']) ? [$query['status']] : [])),
                         text: Values::optionalText($query['text'] ?? null),
                         customerId: isset($query['customer_id']) ? self::id($query['customer_id']) : null,
-                        placedFrom: isset($query['placed_from']) ? TimeFunctions::momentIn(Values::text($query['placed_from']), wp_timezone()) : null,
-                        placedBefore: isset($query['placed_before']) ? TimeFunctions::momentIn(Values::text($query['placed_before']), wp_timezone()) : null,
+                        placedFrom: isset($query['placed_from']) ? $this->moment($c, $query['placed_from']) : null,
+                        placedBefore: isset($query['placed_before']) ? $this->moment($c, $query['placed_before']) : null,
                         paid: Values::optionalText($query['paid'] ?? null),
                         test: \array_key_exists('test', $query) ? ($query['test'] === null ? null : Ops::truthy($query['test'])) : false,
                         limit: $limit,
@@ -143,7 +145,7 @@ final readonly class ShopFunctions implements HostNamespace
                 $set = self::map($set, 'shop.attributes.save_set');
                 $id = isset($set['id']) ? self::id($set['id']) : null;
 
-                return Values::attributeSet($this->registry()->attributeSets()->save($id, Values::text($set['name'] ?? ''), Values::attributeDrafts($set['attributes'] ?? []), ($set['active'] ?? true) !== false));
+                return Values::attributeSet($this->registry()->attributeSets()->save($id, Values::text($set['name'] ?? ''), Values::attributeDrafts($set['attributes'] ?? []), Ops::truthy($set['active'] ?? true)));
             }, 1, 1, 'shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one\'s attributes, keeping the ids of those named alike', 'products:write'],
             ['shop.categories.ensure', fn(Context $c, mixed $path): int => $this->registry()->categories()->ensure(Values::text($path)), 1, 1, 'shop.categories.ensure("Lighting > Desk lamps"): the category\'s id, made with its parents where missing', 'products:write'],
         ];
@@ -216,6 +218,12 @@ final readonly class ShopFunctions implements HostNamespace
                 )));
             }, 0, 1, 'shop.customers.search({ email, words, limit }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100)', 'customers:read', HostFunction::QUERY, writes: false),
         ];
+    }
+
+    /** A moment a query names, in the shop's timezone; "yesterday" and "-7 days" count from the run's now. */
+    private function moment(Context $c, mixed $text): \DateTimeImmutable
+    {
+        return TimeFunctions::momentIn(Values::text($text), wp_timezone(), $c->now($this->clock->now())->setTimezone(wp_timezone()));
     }
 
     /**

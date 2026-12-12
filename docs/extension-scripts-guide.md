@@ -1036,8 +1036,10 @@ records a query finds and answer how many; more is done a page at a time.
 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
 personal data request, whichever field it is, and a record goes with an order deleted for good. A `money` field
-keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A text indexed past 150 characters is found by its
-whole value but sorts by its first 150. The id must be the shop's:
+keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A `boolean`
+takes true or false, a number (0 is false) or what a form sends as text: `"1"`, `"true"`, `"yes"`, `"on"` are
+true, `"0"`, `"false"`, `"no"`, `"off"` and an empty text false, and any other text is an error. A text indexed
+past 150 characters is found by its whole value but sorts by its first 150. The id must be the shop's:
 a product or order it has, a customer who is one of its customers (not its staff, not another site's user);
 another is refused with which (`There is no customer 2 in this shop`).
 
@@ -1147,7 +1149,8 @@ fn fetch_rate(settings) {
 
 `http.get|post|put|patch|delete(url, options)` calls a host the extension declared under `needs.http` and the
 manager granted, over HTTPS only. Options: `json` (a value sent as JSON), `body` (text), `form` (a map sent as a
-form), `headers`, `timeout` (seconds, at most 5). The answer is `{ status, headers, body, json, truncated }`, with
+form), `headers`, `timeout` (seconds, at most 5), `query`; an option it does not know is an error that lists
+them. `json` and `form` say their content type unless `headers` gives one, in any case. The answer is `{ status, headers, body, json, truncated }`, with
 `json` the parsed body when it is JSON (`{}` an empty map), the body cut at 1 MB and `truncated` true when it was
 (then there is no `json`). What the answer holds counts against the run's bytes. A header name or value with a line
 break is an error. A host that does not answer is an `unavailable`
@@ -1205,7 +1208,8 @@ product's translation reads as its original.
 
 **Finding orders.** `shop.orders.search({ status: ["processing", "on_hold"], placed_from: "2026-12-01" })` gives
 the orders found, newest first, as `{ orders, next }`: `status` one or a list, `text` an order number or part of an
-email, a name, an address or a SKU, `customer_id`, `placed_from` and `placed_before` (in the shop's timezone),
+email, a name, an address or a SKU, `customer_id`, `placed_from` and `placed_before` (in the shop's timezone;
+`"yesterday"` and `"-7 days"` count from now, a test's `now` in a test),
 `paid` (`unpaid`, `paid`, `partly_refunded`, `refunded`), `test` (true for test orders only; when not said, none of
 them), `limit` (20, at most 100). `before: result.next` gives the page after. The orders and products a search
 reads count as queries, one for every five found, and what it gives against the run's bytes.
@@ -1395,10 +1399,15 @@ saved files are tested; files sent with the request are refused. Inside a test:
 
 - `http.*` answer from the test's `http` map and nothing leaves the shop. A key is `"METHOD url"`, `"url"` for any
   method, or a prefix ending in `*`. The answer is `{ status, json | body, headers }`, status 200 when absent. A
-  request the map does not answer fails the test and says what key to add.
-- `time.*` stand at `now` when given, so dates in the output are stable.
+  request the map does not answer fails the test and says what key to add. A call the shop would refuse fails
+  here too: a host the extension did not declare, an address that is not https, an option `http` has not.
+- `time.*` stand at `now` when given, so dates in the output are stable; a job's `at` and a search's
+  `placed_from` count from it too.
 - `settings.get` reads the test's `settings` only: the saved settings, secrets among them, are never read in a test.
-- `jobs.push` records the job instead of queuing it; the result lists what was pushed.
+- `jobs.push` records the job instead of queuing it; the result lists what was pushed. A job the extension does
+  not declare, an option it has not or a payload over 64 KB fails as in the shop.
+- `cache.*` keep their values for the test only, and refuse what the shop's cache does: null, a key of nothing,
+  seconds outside 1 to 30 days, a value over 64 KB.
 - `objects.*` and `fields.*` work on the shop's database inside a transaction rolled back after the test, so a test
   may create records and read them back and leaves none behind. Tests run on this shop's data: a record or field
   naming a product, order or customer the shop has not fails with which (`There is no customer 2 in this shop`),

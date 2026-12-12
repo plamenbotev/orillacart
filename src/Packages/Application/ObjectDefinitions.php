@@ -333,7 +333,16 @@ final class ObjectDefinitions
                 // Kept with its currency, and given back as money in it.
                 return Ops::pack($value instanceof Money ? $value : Money::of((string) Values::amount($value)));
             case 'boolean':
-                return Ops::truthy($value);
+                // What a form sends is text: "0" and "false" are said, not true as a text with something in it is.
+                if (\is_string($value)) {
+                    return match (strtolower(trim($value))) {
+                        '1', 'true', 'yes', 'on' => true,
+                        '', '0', 'false', 'no', 'off' => false,
+                        default => throw new ScriptError(\sprintf('The field "%s" takes true or false, not "%s".', $field, mb_strimwidth($value, 0, 40, '…'))),
+                    };
+                }
+
+                return \is_bool($value) || \is_int($value) || \is_float($value) ? Ops::truthy($value) : throw $wrong('true or false');
             case 'date':
             case 'datetime':
                 $text = Ops::text($value);

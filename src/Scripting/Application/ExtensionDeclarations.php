@@ -265,7 +265,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 }
                 $level = $item instanceof Spec ? $item->name : ($item instanceof Str ? $item->value : null);
                 if ($level === null || !\in_array($level, $levels, true)) {
-                    $findings[] = self::finding($item, \sprintf('%s is asked for as %s', $area, implode(', ', $levels)));
+                    $known = implode(', ', \array_slice($levels, 0, -1)) . ' or ' . $levels[\count($levels) - 1];
+                    $findings[] = self::finding($item, $level === null ? \sprintf('%s is asked for as %s', $area, $known) : \sprintf('%s has no "%s": it is asked for as %s', $area, $level, $known));
                 }
             }
         }

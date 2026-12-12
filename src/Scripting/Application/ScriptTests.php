@@ -9,6 +9,7 @@ use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Dto\TestResult;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
+use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Ops;
@@ -51,12 +52,18 @@ final readonly class ScriptTests
     {
         $script = $this->scripts->load($source, $scope, new Budget(), $grant);
         $results = [];
+        $jobs = [];
+        foreach ($script::manifest() as $declaration) {
+            if ($declaration['kind'] === 'job' && $declaration['handler'] !== null && \is_string($declaration['name'])) {
+                $jobs[] = $declaration['name'];
+            }
+        }
         foreach ($script::manifest() as $declaration) {
             if ($declaration['kind'] !== 'test' || $declaration['handler'] === null) {
                 continue;
             }
             $recorder = $debug !== null && ($declaration['name'] ?? 'test') === $debug ? new Recorder($secrets) : null;
-            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $declared, $recorder);
+            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $declared, $recorder, $jobs);
             $results[] = $isolate === null ? $one() : $isolate($one, $declaration['name'] ?? 'test');
         }
 
@@ -67,9 +74,11 @@ final readonly class ScriptTests
      * @param array{name: ?string, props: array<string, mixed>, handler: ?string} $declaration
      * @param (\Closure(HostCatalog): HostCatalog)|null                         $narrow
      * @param list<string>                                                     $declared
+     * @param list<string>                                                     $declaredJobs the jobs the extension declares
      */
-    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, array $declared, ?Recorder $recorder = null): TestResult
+    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, array $declared, ?Recorder $recorder = null, array $declaredJobs = []): TestResult
     {
+        $standsAt = null;
         $name = $declaration['name'] ?? 'test';
         $props = $declaration['props'];
         $http = [];
@@ -82,7 +91,13 @@ final readonly class ScriptTests
         }
         foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
             $fakes[] = new HostFunction('http.' . $method, static function (Context $c, mixed $url, mixed $options = []) use (&$http, $answers, $method): array {
-                $url = EncodingFunctions::withQuery(Ops::text($url), \is_array($options) ? ($options['query'] ?? null) : null);
+                // Refused as the shop would refuse it: a host not declared, an address not https, an option it has not.
+                $url = Ops::text($url);
+                HostRules::calledHost($url, $c->grant->hosts);
+                if (parse_url($url, PHP_URL_SCHEME) !== 'https') {
+                    throw new ScriptError('Calls out of the shop go over https.');
+                }
+                $url = EncodingFunctions::withQuery($url, HostRules::httpOptions('http.' . $method, $options)['query'] ?? null);
                 $answer = self::answer($answers, strtoupper($method), $url);
                 $http[] = ['method' => strtoupper($method), 'url' => $url, 'status' => $answer['status']];
 
@@ -95,9 +110,13 @@ final readonly class ScriptTests
         } catch (ScriptError $e) {
             return new TestResult($name, false, $e->getMessage(), null, [], [], []);
         }
-        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs): string {
+        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs, $declaredJobs): string {
+            // Refused as the shop would refuse it: a job not declared, an option it has not, a payload too large.
+            $name = HostRules::jobName($name, $declaredJobs);
+            HostRules::jobOptions($options, $c->now(new \DateTimeImmutable()));
+            HostRules::jobPayload($payload);
             $options = \is_string($options) ? ['at' => $options] : (\is_array($options) ? $options : []);
-            $job = ['name' => Ops::text($name), 'payload' => Ops::plain($payload), 'at' => ($options['at'] ?? null) === null ? null : Ops::text($options['at'])];
+            $job = ['name' => $name, 'payload' => Ops::plain($payload), 'at' => ($options['at'] ?? null) === null ? null : Ops::text($options['at'])];
             if (($options['key'] ?? null) !== null) {
                 $job['key'] = Ops::text($options['key']);
             }
@@ -109,20 +128,33 @@ final readonly class ScriptTests
         /** @var array<string, mixed> $kept */
         $kept = [];
         $fakes[] = new HostFunction('cache.get', static function (Context $c, mixed $key) use (&$kept): mixed {
-            return $kept[Ops::text($key)] ?? null;
+            return $kept[HostRules::cacheKey($key)] ?? null;
         }, 1, 1, '', writes: false);
         $fakes[] = new HostFunction('cache.set', static function (Context $c, mixed $key, mixed $value, mixed $seconds) use (&$kept): null {
-            $kept[Ops::text($key)] = $value;
+            HostRules::cacheValue($value);
+            HostRules::cacheSeconds($seconds);
+            $kept[HostRules::cacheKey($key)] = $value;
 
             return null;
         }, 3, 3, '', writes: true);
         $fakes[] = new HostFunction('cache.forget', static function (Context $c, mixed $key) use (&$kept): null {
-            unset($kept[Ops::text($key)]);
+            unset($kept[HostRules::cacheKey($key)]);
 
             return null;
         }, 1, 1, '', writes: true);
         $fakes[] = new HostFunction('cache.remember', static function (Context $c, mixed $key, mixed $seconds, mixed $make) use (&$kept): mixed {
-            return $kept[Ops::text($key)] ??= Ops::invoke($make, []);
+            $name = HostRules::cacheKey($key);
+            if (isset($kept[$name])) {
+                return $kept[$name];
+            }
+            $value = Ops::invoke($make, []);
+            if ($value !== null) {
+                HostRules::cacheValue($value);
+                HostRules::cacheSeconds($seconds);
+                $kept[$name] = $value;
+            }
+
+            return $value;
         }, 3, 3, '', writes: true);
         $fakes[] = new HostFunction('settings.set', static function (Context $c, mixed $key, mixed $value): null {
             $c->settingChanged(Ops::text($key), $value === null ? null : (\is_bool($value) ? $value : Ops::text($value)));
@@ -151,6 +183,7 @@ final readonly class ScriptTests
         if (isset($props['now'])) {
             try {
                 $now = new \DateTimeImmutable(Ops::text($props['now']));
+                $standsAt = $now;
             } catch (\Exception) {
                 return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($props['now'])), null, [], [], []);
             }
@@ -177,6 +210,11 @@ final readonly class ScriptTests
             : $f, $fakes);
         $host = $this->scripts->catalog()->with($fakes);
         $script = $this->scripts->load($source, $scope, new Budget(), $testGrant, $narrow === null ? $host : $narrow($host), $recorder);
+        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
+        if ($standsAt !== null && $context instanceof Context) {
+            // What counts from now outside time.* (a job's `at`, a search's "yesterday") counts from the test's now.
+            $context->standAt($standsAt);
+        }
         $handler = $declaration['handler'] ?? '';
         try {
             $script->run($handler);
@@ -191,7 +229,6 @@ final readonly class ScriptTests
         } catch (\Throwable $e) {
             $outcome = [false, 'The host broke: ' . $e->getMessage(), null];
         }
-        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
         $stack = $context instanceof Context && !$outcome[0] ? $context->stack() : [];
         // An error without a line of its own is where the run was when it failed.
         $line = $outcome[2] ?? ($stack[0]['line'] ?? null);
