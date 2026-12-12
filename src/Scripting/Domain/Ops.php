@@ -30,18 +30,19 @@ final class Ops
 
     /** The filters a script may use, Twig's names where Twig has them. */
     public const array FILTERS = [
-        'abs', 'amount', 'capitalize', 'column', 'default', 'filter', 'find', 'first', 'group_by', 'join', 'json', 'keys',
-        'last', 'length', 'lower', 'map', 'merge', 'number', 'reduce', 'replace', 'reverse', 'round', 'slice', 'sort',
-        'sort_by', 'split', 'sum', 'title', 'trim', 'unique', 'upper', 'values',
+        'abs', 'amount', 'capitalize', 'column', 'default', 'filter', 'find', 'first', 'group_by', 'intersect', 'join', 'json',
+        'keys', 'last', 'length', 'lower', 'map', 'merge', 'number', 'reduce', 'replace', 'reverse', 'round', 'slice', 'sort',
+        'sort_by', 'split', 'sum', 'title', 'trim', 'unique', 'upper', 'values', 'without',
     ];
     /** @var array<string, array{int, int}> the arguments each filter takes, at least and at most */
     public const array FILTER_ARGUMENTS = [
         'abs' => [0, 0], 'amount' => [0, 1], 'capitalize' => [0, 0], 'column' => [1, 1], 'default' => [0, 1],
-        'filter' => [1, 1], 'find' => [1, 1], 'first' => [0, 0], 'group_by' => [1, 1], 'join' => [0, 1], 'json' => [0, 0],
+        'filter' => [1, 1], 'find' => [1, 1], 'first' => [0, 0], 'group_by' => [1, 1], 'intersect' => [1, 1], 'join' => [0, 1], 'json' => [0, 0],
         'keys' => [0, 0], 'last' => [0, 0], 'length' => [0, 0], 'lower' => [0, 0], 'map' => [1, 1], 'merge' => [1, 1],
         'number' => [0, 3], 'reduce' => [1, 2], 'replace' => [1, 1], 'reverse' => [0, 0], 'round' => [0, 2],
         'slice' => [1, 2], 'sort' => [0, 1], 'sort_by' => [1, 2], 'split' => [0, 1], 'sum' => [0, 1], 'title' => [0, 0],
         'trim' => [0, 1], 'unique' => [0, 0], 'upper' => [0, 0], 'values' => [0, 0],
+        'without' => [1, 1],
     ];
     /** @var array<string, array{int, int}> the arguments each test takes */
     public const array TEST_ARGUMENTS = ['has' => [1, 1]];
@@ -824,6 +825,27 @@ final class Ops
                 }
 
                 return \is_array($value) && array_is_list($value) ? array_values($unique) : $unique;
+            case 'intersect':
+            case 'without':
+                // The items that are (intersect) or are not (without) among the other's, equal as `unique` tells
+                // them. The other's are looked up by their identity, so the work grows with the two lengths added,
+                // not multiplied.
+                $other = $args[0] ?? null;
+                if (!\is_array($other) && !$other instanceof EmptyMap) {
+                    throw new ScriptError(\sprintf('"%s" takes a list or a map, not %s', $name, self::kind($other)));
+                }
+                $among = [];
+                foreach (self::iterable($other) as $item) {
+                    $among[self::identity($item)] = true;
+                }
+                $kept = [];
+                foreach (self::iterable($value) as $key => $item) {
+                    if (isset($among[self::identity($item)]) === ($name === 'intersect')) {
+                        $kept[$key] = $item;
+                    }
+                }
+
+                return \is_array($value) && array_is_list($value) ? array_values($kept) : $kept;
             case 'group_by':
                 // A map from each key (an item's value of it, or what fn(item) gives) to the list of its items.
                 $by = $args[0] ?? null;

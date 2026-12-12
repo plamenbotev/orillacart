@@ -1162,6 +1162,15 @@ missing. Mutation testing (Infection) is left for later, by the user's word.
 | ✅ | 799 | P2 | `AGENTS.md` for whoever changes the repository, person or agent: what to run before a change is done, where things are, the rules the checks hold, what goes with every change. `CLAUDE.md` imports it | d48f54df |
 | ✅ | 800 | P2 | `bin/install-hooks` for any developer: a git pre-push hook and Claude Code's Stop hook, both running `bin/check changed` (only the groups whose files changed since they last passed; a group that passes in any `bin/check` is remembered). Adds, removes, leaves other settings and a pre-push of one's own alone | 44acd42b |
 
+## Lists as sets (2026-12-12)
+
+A set as a value of its own was weighed and left out: it has no form as JSON, and a map already answers "is it
+there" by key. What lists lacked were the two operations.
+
+| Status | # | Priority | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 801 | P3 | Filters `intersect(other)` and `without(other)`: the items that are, or are not, among another list's or map's, equal as `unique` tells them, each side walked once (the other's looked up by identity, not compared one by one) | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

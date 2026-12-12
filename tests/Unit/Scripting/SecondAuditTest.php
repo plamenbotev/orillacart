@@ -65,6 +65,11 @@ final class SecondAuditTest extends TestCase
         yield 'sum' => ['return [[1, 2.5]|sum, [{ p: money("1.10") }, { p: money("2") }]|sum("p")]', [3.5, '3.1000']];
         yield 'column, unique and group_by' => ['let rows = [{ c: "a", n: 1 }, { c: "b", n: 2 }, { c: "a", n: 3 }]
           return [rows|column("n"), rows|column("c")|unique, rows|group_by("c")|keys]', [[1, 2, 3], ['a', 'b'], ['a', 'b']]];
+        yield 'intersect and without' => ['let a = [3, 1, 2.0, 1, money("5"), [1, 2], { k: 1 }]
+          return [a|intersect([1.0, 2, [1, 2], 9]), a|without([1, money("5"), { k: 1 }]), { x: 1, y: 2 }|without([1]), []|intersect([1]), [1]|without({}), a|intersect({ p: 3 })]', [[1, 2.0, 1, [1, 2]], [3, 2.0, [1, 2]], ['y' => 2], [], [1], [3]]];
+        // Money is money to them, as to unique: a bare number is another kind, though == and in take it.
+        yield 'intersect and without tell money from a number' => ['let a = [money("5"), 5]
+          return [money("5") in [5], a|intersect([5])|length, a|without([money("5")]), a|unique|length]', [true, 1, [5], 2]];
         yield 'sort_by puts nulls last both ways' => ['let rows = [{ n: 2 }, { n: null }, { n: 1 }]
           return [rows|sort_by("n")|column("n"), rows|sort_by("n", "desc")|column("n")]', [[1, 2, null], [2, 1, null]]];
         yield 'has' => ['return [{ a: null } is has("a"), {} is has("a")]', [true, false]];
@@ -92,6 +97,8 @@ final class SecondAuditTest extends TestCase
         yield 'a date that is not' => ['return time.parse("2026-02-30")', '2026-02-30'];
         yield 'a whole number too large' => ['return 9223372036854775807 + 1', 'larger than 9223372036854775807'];
         yield 'a product too large' => ['return 3037000500 * 3037000500', 'larger than'];
+        yield 'intersect with what is no list' => ['return [1]|intersect(1)', '"intersect" takes a list or a map, not a number'];
+        yield 'without what is no list' => ['return [1]|without("a")', '"without" takes a list or a map'];
         yield 'not a pattern' => ['return "a" matches "abc"', 'pattern'];
         yield 'a pattern that runs away' => ['return "' . str_repeat('a', 30) . 'b" matches "/^(a+)+$/"', 'took too long'];
         yield 'a broken pattern' => ['return "a" matches "/(/"', 'is not a pattern'];

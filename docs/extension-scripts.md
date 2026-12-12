@@ -343,7 +343,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ## Filters
 
-`abs`, `amount`, `capitalize`, `column`, `default`, `filter`, `find`, `first`, `group_by`, `join`, `json`, `keys`, `last`, `length`, `lower`, `map`, `merge`, `number`, `reduce`, `replace`, `reverse`, `round`, `slice`, `sort`, `sort_by`, `split`, `sum`, `title`, `trim`, `unique`, `upper`, `values`
+`abs`, `amount`, `capitalize`, `column`, `default`, `filter`, `find`, `first`, `group_by`, `intersect`, `join`, `json`, `keys`, `last`, `length`, `lower`, `map`, `merge`, `number`, `reduce`, `replace`, `reverse`, `round`, `slice`, `sort`, `sort_by`, `split`, `sum`, `title`, `trim`, `unique`, `upper`, `values`, `without`
 
 ## Tests
 

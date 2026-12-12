@@ -220,6 +220,7 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `find(fn)`                              | list, map       | the first item for which the closure is truthy, or null         |
 | `first`, `last`                         | list, text      | the first or last item or character; null for an empty list     |
 | `group_by(key)`, `group_by(fn)`         | list            | a map of lists, by the items' value under the key or what the closure gives |
+| `intersect(other)`                      | list, map       | the items that are also among `other`'s, in their order; equal as `unique` tells them, in one pass over each |
 | `join(sep)`                             | list            | the items as text with the separator                            |
 | `json`                                  | anything        | as JSON text                                                    |
 | `keys`, `values`                        | map             | its keys or values as a list                                    |
@@ -238,6 +239,13 @@ Filters take a value with `|` and sometimes arguments. The catalogue lists their
 | `sum`, `sum(key)`                       | list            | the numbers or money added, or the items' values under the key; money stays money |
 | `trim`, `trim(chars)`                   | text            | without surrounding whitespace or the given characters          |
 | `unique`                                | list            | each value once, the first kept (`1` and `1.0` are one; money by amount and currency) |
+| `without(other)`                        | list, map       | the items that are not among `other`'s; `a\|merge(b)\|unique` is the two together |
+
+`unique`, `intersect` and `without` tell items apart by kind as well as value, which is what lets them walk each
+list once: money matches money of the same amount and currency, never a bare number. `money("5") in [5]` and
+`money("5") == 5` are true, but `[money("5")]|intersect([5])` is empty, and money whose currency nobody said does
+not match money in a named one. Numbers (`1` and `1.0`), text, lists and maps match as `==` has them. Bring both
+sides to one kind first where they differ: `prices|map(fn(p) { return p|amount })`.
 
 Tests: `x is defined` (not null), `empty` (null, "", false, an empty list or map), `null`, `number`, `string`,
 `money`, `list`, `map` (`{}` too), `iterable` (list or map), `even`, `odd`, and `has("key")` (a map that has the
