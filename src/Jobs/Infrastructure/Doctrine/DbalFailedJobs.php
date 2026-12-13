@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\FailedJobs;
+use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * Failed jobs in the failed_jobs table. A retry moves them back in one transaction; a unique job whose key is
@@ -93,9 +94,24 @@ final readonly class DbalFailedJobs implements FailedJobs
         if (trim($text) === '') {
             return 0;
         }
-        $like = '%' . addcslashes($text, '%_\\') . '%';
+        $connection = $this->tables->connection();
+        $likes = HeldEmail::likes($text);
+        $ids = [];
+        $rows = $connection->iterateAssociative(
+            "SELECT id, payload, error FROM {$this->tables->failed()}" . ($likes === [] ? '' : ' WHERE ' . implode(' AND ', array_fill(0, \count($likes), "LOWER(CONCAT(payload, ' ', error)) LIKE ?"))),
+            $likes,
+        );
+        foreach ($rows as $row) {
+            // The address whole: `ann@x.com` is inside `joann@x.com`, whose failed job is not this person's.
+            if (HeldEmail::in((\is_string($row['payload']) ? $row['payload'] : '') . "\n" . (\is_string($row['error']) ? $row['error'] : ''), $text)) {
+                $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
+            }
+        }
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $connection->executeStatement("DELETE FROM {$this->tables->failed()} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
+        }
 
-        return (int) $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE payload LIKE ? OR error LIKE ?", [$like, $like]);
+        return \count($ids);
     }
 
     public function prune(\DateTimeImmutable $before, array $keep = []): void

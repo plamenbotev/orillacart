@@ -200,7 +200,7 @@ final readonly class PackageService implements StoppedExtensions
         $this->assets?->forget($slug);
         $this->cache?->forgetExtension($slug);
         // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
-        $this->jobs?->forgetMentioning(ExtensionJobHandler::TYPE, '"extension":"' . $slug . '"');
+        $this->jobs?->forgetWith(ExtensionJobHandler::TYPE, 'extension', $slug);
         $this->packages->remove($package);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
     }

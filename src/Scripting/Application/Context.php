@@ -178,6 +178,8 @@ final class Context
     /** @var list<array{level: string, message: string}> */
     private array $log = [];
     public const int MOST_LOG_LINES = 20;
+    /** @var array{lines: int, problems: int} */
+    private array $logDropped = ['lines' => 0, 'problems' => 0];
 
     /** One of the extension's settings as the run sees it: as it saved it, or as the manager did. */
     public function setting(string $key): string|bool|null
@@ -190,10 +192,17 @@ final class Context
         $this->changedSettings[$key] = $value;
     }
 
-    /** A line the script logged, for the run's record: the first MOST_LOG_LINES of them. Whether it was kept. */
+    /**
+     * A line the script logged, for the run's record: the first MOST_LOG_LINES of log.info, and as many of
+     * log.warn and log.error beside them, so what a run told about does not push out what went wrong. Whether it
+     * was kept.
+     */
     public function logged(string $level, string $message): bool
     {
-        if (\count($this->log) >= self::MOST_LOG_LINES) {
+        $problem = $level !== 'info';
+        if (\count(array_filter($this->log, static fn(array $line): bool => ($line['level'] !== 'info') === $problem)) >= self::MOST_LOG_LINES) {
+            ++$this->logDropped[$problem ? 'problems' : 'lines'];
+
             return false;
         }
         $this->log[] = ['level' => $level, 'message' => $message];
@@ -201,10 +210,22 @@ final class Context
         return true;
     }
 
-    /** @return list<array{level: string, message: string}> */
+    /** How many warnings and errors the run logged past the ones kept. */
+    public function problemsNotKept(): int
+    {
+        return $this->logDropped['problems'];
+    }
+
+    /**
+     * The lines kept, and after them how many were not.
+     *
+     * @return list<array{level: string, message: string}>
+     */
     public function log(): array
     {
-        return $this->log;
+        $dropped = $this->logDropped['lines'] + $this->logDropped['problems'];
+
+        return $dropped === 0 ? $this->log : [...$this->log, ['level' => 'warn', 'message' => \sprintf('%d more lines were logged and not kept: a run keeps %d of log.info and %2$d of log.warn and log.error.', $dropped, self::MOST_LOG_LINES)]];
     }
 
     /** The currency of what the run was handed, where it says one: the currency its answers' amounts are in. */

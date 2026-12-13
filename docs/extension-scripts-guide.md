@@ -931,12 +931,17 @@ costs the shop once per choice.
 An extension's templates are files under `templates/` in the package, addressed as
 `x/<extension>/<file>`. They are Twig, sandboxed: the tags `if for set include extends block macro import from
 with apply autoescape`, the storefront's filters and functions (`__`, `_x`, `_n`, `_nx`, `slot`, `date`, `range`, the price
-helpers), no raw PHP objects. `slot('<name>', …)` is written only in an override of the shop's template that
-slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string: an extension's own
-templates add to a slot, they do not fill one. A template that compiles against the sandbox passes the static check. One render
+helpers), no raw PHP objects. `slot('<name>')` is written only in an override of the shop's template that
+slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string and nothing after it:
+the shop gives the slot what it gave the page (the receipt's order, the account's customer), whatever the
+template has set since. The same holds for a shop's template an extension's template includes: its slots are
+given what the shop gave the page, and in a render the extension began (a route's, a block's) they stay empty.
+An extension's own templates add to a slot, they do not fill one. A template that compiles against the sandbox passes the static check. One render
 has 100 000 loop turns (each `for` turn, macro call and arrow function call), 2 seconds inside the extensions'
-templates and 32 MB of memory, checked after every `set` and before every `~` and `replace` makes its text, which
-is at most 1 MB; templates (included, embedded, extended) and blocks
+templates (a slot they reach is not on their clock) and 32 MB of memory, checked at every turn, filter, print and
+`set`. A text is at most 1 MB: one a template holds or captures, joins with `~`, hands to a filter or makes with
+`replace`, `join` and `format`; a list made one text (`join`, `json_encode`, `url_encode`, `json_data`) comes to at
+most 1 MB with all it holds; templates (included, embedded, extended) and blocks
 nest at most 32 deep; `range` and `..` make at most 10 000 numbers, `number_format` takes 0 to 20 decimals and
 `format` fields of at most 1 000 characters. Past any of them the render fails.
 
@@ -1088,10 +1093,14 @@ A reference field holds the id. A record whose reference field names a customer 
 personal data request, whichever field it is, and a record goes with an order deleted for good.
 
 **What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to
-the customer or to their orders, its fields on them, and what its runs left with the person's email in it: the
-lines of the run log, the debugger's recordings and the jobs still waiting. It cannot find the rest, so keep a
-person's data where it can: in a record with a `customer` or `order` reference, not as an email in a text field
-of a record that refers to nobody, and not in a setting. Elsewhere pass the id, not the email: a job's payload
+the customer or to their orders, its fields on them, and whatever else of the extension's holds the person's
+email: a record or a field with it in a text, a value kept by a key (`cache.set`), the lines of the run log, the
+debugger's recordings and the jobs waiting or failed. The email is looked for whole (erasing `ann@x.com` leaves
+what holds `joann@x.com`), in any case, as written, as JSON writes it and as a URL does; a record that holds it
+is in the person's data export too. What names a person by neither a reference nor their email (a phone number
+in a text, a name) it cannot find, so keep a person's data in a record with a `customer` or `order` reference,
+and not in a setting; what it cannot find, and what the extension sent to a service outside, is the extension's
+to forget (below). Elsewhere pass the id, not the email: a job's payload
 holds `{ customer: 12 }` and the job looks the customer up, and finds none once they are erased. What is kept
 by a key (`cache.set`) lives at most 30 days, a recording a day, a failed job 30 days. A `money` field
 keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A `boolean`
@@ -1132,6 +1141,35 @@ The shop shows and uses the fields without a line of script for it:
 
 The records and field values are the extension's: uninstalling asks for an export first and then deletes them.
 `GET /extensions/<id>/data` exports them at any time.
+
+**What only the extension knows of a person.** Two declarations, both with `customers: read`, cover what the
+shop cannot find and what left the shop:
+
+```
+# Who called, under a key made of their email: no reference, and no email the shop could look for.
+object "caller" { fields: { key: text, phone: text }, index: [key] }
+fn key_of(email) { return email|lower|replace({ "@": " at " }) }
+
+# After the shop erased a person: forget what is kept of them here, and tell the service they were sent to.
+on person_erased fn(event) {
+  let gone = http.delete("https://crm.example.com/contacts", { query: { email: event.person } })
+  if gone.status >= 500 { fail unavailable("The CRM did not answer") }
+  for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
+}
+
+# For the export of a person's data: what is kept of them, a map a record.
+personal_data fn(person) {
+  return objects.caller.query({ where: { key: key_of(person.email) } })|map(fn(c) { return { phone: c.phone } })
+}
+```
+
+`on person_erased` runs in the background after the shop's own erasure, with `event.person` the email and
+`event.arguments` `[email, customer id or null]`. It may run more than once for one person (a person with many
+orders is erased in parts), so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
+it tried again, five times over about an hour and a half; after the last, or after any other failure, the job
+is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
+not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's
+name. An extension written for these says `language: 2`.
 
 ## 12. Background work
 
@@ -1232,8 +1270,9 @@ JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forge
 as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
 
 **Saying what happened.** `log.info(message, data?)`, `log.warn` and `log.error` add a line to the run's record
-on the Extensions screen (Recent runs), the data as JSON, 500 characters at most and 20 lines a run; a warning or
-an error goes to the shop's log as well, where the manager looks for problems.
+on the Extensions screen (Recent runs), the data as JSON, 500 characters at most. A run keeps 20 lines of `log.info` and 20 of `log.warn` and
+`log.error`, so what it told about never pushes out what went wrong, and says how many more there were; a
+warning or an error it keeps goes to the shop's log as well, where the manager looks for problems.
 
 ## 14. Reading the shop
 
@@ -1285,8 +1324,9 @@ reads count as queries, one for every five found, and what it gives against the 
 **The pages of a search.** Every search of the shop answers a map with what it found and `next`, which is null
 after the last page: orders `{ orders, next }` with `before: result.next`, products `{ products, next }` and
 customers `{ customers, next }` with `page: result.next` (pages count from 1). `limit` is 20 when not said and at
-most 100. The pages of products and customers reach the first 10 000 found; past them the search is narrowed
-(a category, more words), as every page reads the ones before it.
+most 100. Go by `next`, not by how many a page holds: a page can hold fewer than the limit and not be the
+last. The pages of products and customers reach the first 10 000 found, where `next` is null too; past them the
+search is narrowed (a category, more words), as every page reads the ones before it.
 
 ```
 fn every_product_of(category_id) {

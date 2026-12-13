@@ -31,10 +31,14 @@ interface JobQueue
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool;
 
     /**
-     * Removes the pending jobs of the type whose payload holds the text (an erased person's email), any case,
-     * unless they run now; how many.
+     * Removes the jobs of the type whose payload or last error holds the email of a person erased: the address
+     * whole, in any case and form (Shared\Privacy\HeldEmail); how many. One that runs now goes too: its run ends,
+     * and it is neither tried again nor kept as failed.
      */
-    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int;
+    public function forgetMentioning(string $type, string $email): int;
+
+    /** Removes the jobs of the type whose payload has that text under the key (an uninstalled extension's); how many. */
+    public function forgetWith(string $type, string $key, string $value): int;
 
     /**
      * Takes due jobs of the lanes (all lanes when none are named), oldest due first, for a while.

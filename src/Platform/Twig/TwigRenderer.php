@@ -37,14 +37,14 @@ final readonly class TwigRenderer implements TemplateRenderer
     {
         $context = $this->contributed($template, $this->normalized($context));
 
-        return $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->render($template, $context)));
+        return $this->begun($template, $context, fn(): string => $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->render($template, $context))));
     }
 
     public function renderBlock(string $template, string $block, array $context = []): string
     {
         $context = $this->contributed($template, $this->normalized($context));
 
-        return $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->load($template)->renderBlock($block, $context)));
+        return $this->begun($template, $context, fn(): string => $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->load($template)->renderBlock($block, $context))));
     }
 
     /**
@@ -84,6 +84,27 @@ final readonly class TwigRenderer implements TemplateRenderer
             return $render();
         } finally {
             $budget->leave();
+        }
+    }
+
+    /**
+     * The render the shop began, kept while it runs: an extension's override fills a slot with what the shop gave
+     * the page, not with what its template says it was given.
+     *
+     * @param array<string, mixed> $context
+     * @param \Closure(): string    $render
+     */
+    private function begun(string $template, array $context, \Closure $render): string
+    {
+        if (!$this->twig->hasExtension(ShopExtension::class)) {
+            return $render();
+        }
+        $shop = $this->twig->getExtension(ShopExtension::class);
+        $shop->enter($template, $context);
+        try {
+            return $render();
+        } finally {
+            $shop->leave();
         }
     }
 

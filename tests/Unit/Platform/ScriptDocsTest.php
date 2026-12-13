@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\Twig\TemplateBudgetExtension;
 use OrillaCart\Scripting\Application\ScriptDocumentation;
 use OrillaCart\Scripting\Application\ScriptReference;
 use OrillaCart\Scripting\Domain\Language;
@@ -38,6 +39,16 @@ final class ScriptDocsTest extends TestCase
         self::assertInstanceOf(ScriptReference::class, $reference);
         self::assertSame(LanguageSurface::text($reference->reference()), file_get_contents(LanguageSurface::FILE), 'Run bin/script-docs and commit tests/Fixtures/Scripting/language.txt.');
         self::assertSame(Language::VERSION, LanguageSurface::kept()[0]);
+        // Against version 1 as it was frozen, a file nothing rewrites: language.txt alone follows whatever the code does.
+        $first = LanguageSurface::kept(LanguageSurface::FIRST)[1];
+        self::assertNotSame([], $first, 'tests/Fixtures/Scripting/language-1.txt is the language as version 1 froze it.');
+        self::assertSame([], LanguageSurface::changes($first, LanguageSurface::lines($reference->reference()))['breaking'], 'A script written for version 1 would break.');
+        // The limits the reference gives out are the ones the templates' budget holds to.
+        $limits = $reference->reference()['limits'];
+        self::assertIsArray($limits);
+        foreach (['template_seconds' => (int) TemplateBudgetExtension::SECONDS, 'template_text_bytes' => TemplateBudgetExtension::TEXT, 'template_loop_turns' => TemplateBudgetExtension::TURNS] as $limit => $held) {
+            self::assertSame($held, $limits[$limit] ?? null, $limit);
+        }
     }
 
     public function testWhatBreaksAScriptIsToldFromWhatAdds(): void
@@ -51,6 +62,7 @@ final class ScriptDocsTest extends TestCase
             'declaration home_card requires fn render' => '',
             'limit steps' => '100000',
             'filter upper' => '',
+            'options shop.orders.search' => 'email, limit',
         ];
         $adds = LanguageSurface::changes($before, [
             'keyword while' => '',
@@ -64,9 +76,10 @@ final class ScriptDocsTest extends TestCase
             'limit steps' => '200000',
             'filter upper' => '',
             'filter shout' => '',
+            'options shop.orders.search' => 'email, words, limit',
         ]);
-        self::assertSame([], $adds['breaking'], 'an optional argument, a new function, more given, a higher limit, a function no longer needed');
-        self::assertCount(7, $adds['added']);
+        self::assertSame([], $adds['breaking'], 'an optional argument, a new function, more given, a higher limit, a function no longer needed, an option more');
+        self::assertCount(8, $adds['added']);
 
         $breaks = LanguageSurface::changes($before, [
             'keyword while' => '',
@@ -78,6 +91,7 @@ final class ScriptDocsTest extends TestCase
             'declaration home_card requires fn render' => '',
             'declaration home_card requires fn title' => '',
             'limit steps' => '50000',
+            'options shop.orders.search' => 'email, page',
         ]);
         self::assertSame([
             'function shop.orders.find was "1 to 1 arguments, needs orders:read" and is "2 to 2 arguments, needs orders:read"',
@@ -85,6 +99,7 @@ final class ScriptDocsTest extends TestCase
             'declaration route handler was "given 1" and is "given 0"',
             'limit steps was "100000" and is "50000"',
             'filter upper is gone',
+            'options shop.orders.search was "email, limit" and is "email, page"',
             'keyword until is new',
             'declaration home_card requires fn title is new',
         ], $breaks['breaking']);

@@ -23,6 +23,8 @@ final class HostRules
     public const int CACHE_TOTAL_BYTES = 8388608;
     public const int JOB_PAYLOAD_BYTES = 65536;
     public const int JOB_DAYS_AHEAD = 90;
+    /** How many of what a search found its pages reach: past them every page reads all before it. */
+    public const int SEARCH_REACH = 10000;
     public const array HTTP_OPTIONS = ['query', 'json', 'body', 'form', 'headers', 'timeout'];
 
     public static function cacheKey(mixed $key): string

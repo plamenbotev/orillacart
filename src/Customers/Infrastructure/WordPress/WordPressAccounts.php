@@ -232,8 +232,8 @@ final readonly class WordPressAccounts implements Accounts, LifecycleListener, R
             // Every role of a customer is a customers' role: whoever also has another is left out, as isShopCustomer() does.
             'role__in' => $roles,
             'role__not_in' => array_values(array_diff(array_map(strval(...), array_keys(wp_roles()->roles)), $roles)),
-            'orderby' => 'registered',
-            'order' => 'DESC',
+            // The id after the day: accounts made in the same second keep one order from page to page.
+            'orderby' => ['registered' => 'DESC', 'ID' => 'DESC'],
             'number' => $limit,
             'offset' => $offset,
             'count_total' => true,

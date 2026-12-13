@@ -18,6 +18,11 @@ use OrillaCart\Scripting\Domain\ScriptFailure;
 final class LanguageSurface
 {
     public const string FILE = __DIR__ . '/language.txt';
+    /**
+     * The language as version 1 froze it, never rewritten: `language.txt` follows the code, and is as easy to edit
+     * or delete as the code is, so what must not break is measured against this.
+     */
+    public const string FIRST = __DIR__ . '/language-1.txt';
 
     /**
      * @param array<string, mixed> $reference ScriptReference::reference()
@@ -49,6 +54,10 @@ final class LanguageSurface
             if (\is_array($function) && \is_string($function['name'] ?? null) && \is_array($function['arguments'] ?? null)) {
                 $needs = $function['needs'] ?? null;
                 $lines['function ' . $function['name']] = \sprintf('%d to %d arguments, needs %s', self::int($function['arguments'][0] ?? 0), self::int($function['arguments'][1] ?? 0), \is_string($needs) ? $needs : 'nothing');
+                $options = self::options($function['name'], \is_string($function['summary'] ?? null) ? $function['summary'] : '');
+                if ($options !== '') {
+                    $lines['options ' . $function['name']] = $options;
+                }
             }
         }
         foreach (ExtensionDeclarations::kinds() as $kind => $rules) {
@@ -142,9 +151,9 @@ final class LanguageSurface
      *
      * @return array{int, array<string, string>}
      */
-    public static function kept(): array
+    public static function kept(string $file = self::FILE): array
     {
-        $lines = is_file(self::FILE) ? explode("\n", trim((string) file_get_contents(self::FILE))) : [];
+        $lines = is_file($file) ? explode("\n", trim((string) file_get_contents($file))) : [];
         $version = (int) substr((string) array_shift($lines), \strlen('version '));
         $kept = [];
         foreach ($lines as $line) {
@@ -155,9 +164,28 @@ final class LanguageSurface
         return [$version, $kept];
     }
 
-    /** Whether the new value only gives more: more arguments taken or given, a higher limit, the same permission. */
+    /**
+     * The keys of the maps a function takes, as its summary writes its call (`shop.products.search({ sku, words })`):
+     * a script that gives one of them breaks when it is no longer taken.
+     */
+    private static function options(string $name, string $summary): string
+    {
+        $end = strpos($summary, '): ');
+        $call = $end === false ? '' : substr($summary, 0, $end);
+        if (!str_starts_with($call, $name . '(') || !str_contains($call, '{')) {
+            return '';
+        }
+        preg_match_all('/[{,]\s*([a-z_][a-z0-9_]*)\??\s*(?=[,}:])/', $call, $keys);
+
+        return implode(', ', array_values(array_unique($keys[1])));
+    }
+
+    /** Whether the new value only gives more: more arguments taken or given, more options, a higher limit, the same permission. */
     private static function widens(string $what, string $before, string $after): bool
     {
+        if (str_starts_with($what, 'options ')) {
+            return array_diff(explode(', ', $before), explode(', ', $after)) === [];
+        }
         preg_match_all('/-?\d+/', $before, $was);
         preg_match_all('/-?\d+/', $after, $is);
         if (preg_replace('/-?\d+/', 'n', $before) !== preg_replace('/-?\d+/', 'n', $after) || \count($was[0]) !== \count($is[0])) {

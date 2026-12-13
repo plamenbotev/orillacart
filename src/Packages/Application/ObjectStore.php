@@ -106,6 +106,20 @@ interface ObjectStore
     /** Everything of the extension: on uninstalling. */
     public function forgetExtension(string $extension): void;
 
+    /**
+     * The extension's records that hold the email in one of their fields, the address whole and in any form
+     * (Shared\Privacy\HeldEmail): a record that refers to nobody and still is about a person, for the export.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function holdingEmail(string $extension, string $email): array;
+
+    /**
+     * The records, of every extension, that hold the email of a person erased, and the extensions' fields on the
+     * shop's records that do.
+     */
+    public function forgetHoldingEmail(string $email): void;
+
     /** Everything about a customer, across extensions: on erasure. */
     public function forgetCustomer(int $customerId): void;
 

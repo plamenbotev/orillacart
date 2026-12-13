@@ -33,9 +33,18 @@ use OrillaCart\Tests\Fixtures\Scripting\LanguageSurface;
 
 [$keptVersion, $kept] = LanguageSurface::kept();
 $changes = LanguageSurface::changes($kept, LanguageSurface::lines($reference->reference()));
+// Version 1 as it was frozen is its own file, which this never writes: language.txt deleted or edited by hand
+// does not make a break look like a first writing.
+$first = LanguageSurface::kept(LanguageSurface::FIRST)[1];
+if ($first === []) {
+    fwrite(STDERR, "tests/Fixtures/Scripting/language-1.txt, the language as version 1 froze it, is missing: restore it from git.\n");
+    exit(1);
+}
+$changes['breaking'] = array_values(array_unique([...$changes['breaking'], ...LanguageSurface::changes($first, LanguageSurface::lines($reference->reference()))['breaking']]));
+[$keptVersion, $kept] = $kept === [] ? [1, $first] : [$keptVersion, $kept];
 if ($changes['breaking'] !== [] && !in_array('--breaking', $argv, true)) {
     fwrite(STDERR, "These would break scripts written for version $keptVersion of the language:\n  - " . implode("\n  - ", $changes['breaking'])
-        . "\nThe language is frozen: it changes only by adding. Keep the old beside the new, or run again with --breaking if scripts are meant to change.\n");
+        . "\nThe language is frozen: it changes only by adding. Keep the old beside the new, or run again with --breaking if scripts are meant to change (language-1.txt stays as it is: the test that reads it is then changed by hand, with the reason).\n");
     exit(1);
 }
 if (($changes['added'] !== [] || $changes['breaking'] !== []) && $kept !== [] && Language::VERSION <= $keptVersion) {

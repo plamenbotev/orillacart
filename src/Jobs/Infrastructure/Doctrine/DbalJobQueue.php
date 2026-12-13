@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
+use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * The queue in the jobs table (MySQL 8.0, MariaDB 10.6). Unique jobs upsert one row per type and key and count
@@ -161,22 +163,50 @@ final readonly class DbalJobQueue implements JobQueue
         ) > 0;
     }
 
-    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int
+    public function forgetMentioning(string $type, string $email): int
     {
-        if (trim($text) === '') {
+        if (trim($email) === '') {
             return 0;
         }
-        $where = [];
-        $values = [$type, $now->format(self::MOMENT)];
-        foreach (array_unique([$text, trim((string) json_encode($text), '"')]) as $form) {
-            $where[] = 'LOWER(payload) LIKE ?';
-            $values[] = '%' . addcslashes(mb_strtolower($form), '%_\\') . '%';
+
+        return $this->forgetWhich($type, HeldEmail::likes($email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email));
+    }
+
+    public function forgetWith(string $type, string $key, string $value): int
+    {
+        // The value as JSON writes it chooses the rows; the payload read decides, so a text that only quotes
+        // `"extension":"loyalty"` and another job's own `extension` further in are not taken for it.
+        $like = '%' . addcslashes(mb_strtolower(trim((string) json_encode($value), '"')), '%_\\') . '%';
+
+        return $this->forgetWhich($type, [$like], static function (string $payload) use ($key, $value): bool {
+            $read = json_decode($payload, true);
+
+            return \is_array($read) && ($read[$key] ?? null) === $value;
+        });
+    }
+
+    /**
+     * @param list<string>                   $likes every one of them is in the payload and last error, lower case
+     * @param \Closure(string, string): bool $which given the payload as stored and the last error
+     */
+    private function forgetWhich(string $type, array $likes, \Closure $which): int
+    {
+        $connection = $this->tables->connection();
+        $ids = [];
+        $rows = $connection->iterateAssociative(
+            "SELECT id, payload, last_error FROM {$this->tables->jobs()} WHERE type = ?" . str_repeat(" AND LOWER(CONCAT(payload, ' ', COALESCE(last_error, ''))) LIKE ?", \count($likes)),
+            [$type, ...$likes],
+        );
+        foreach ($rows as $row) {
+            if ($which(\is_string($row['payload']) ? $row['payload'] : '', \is_string($row['last_error']) ? $row['last_error'] : '')) {
+                $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
+            }
+        }
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $connection->executeStatement("DELETE FROM {$this->tables->jobs()} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
         }
 
-        return (int) $this->tables->connection()->executeStatement(
-            "DELETE FROM {$this->tables->jobs()} WHERE type = ? AND (locked_until IS NULL OR locked_until <= ?) AND (" . implode(' OR ', $where) . ')',
-            $values,
-        );
+        return \count($ids);
     }
 
     public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void

@@ -80,13 +80,17 @@ final readonly class ExtensionFunctions implements HostNamespace
             }, 2, 2, 'settings.set(key, value): saves one of the extension\'s declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once', null, HostFunction::QUERY, writes: true),
             ...array_map(fn(string $level): HostFunction => new HostFunction('log.' . $level, function (Context $c, mixed $message, mixed $data = null) use ($level): null {
                 $text = mb_strimwidth(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)), 0, 500, '…');
-                // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it.
-                if ($c->logged($level, $text) && $level !== 'info') {
+                // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it. The
+                // first one past them is said once, so the shop knows there was more.
+                $kept = $c->logged($level, $text);
+                if ($kept && $level !== 'info') {
                     $this->logger->log($level === 'warn' ? LogLevel::WARNING : LogLevel::ERROR, 'Extension {extension}: {message}', ['extension' => $c->grant->extension, 'message' => $text]);
+                } elseif (!$kept && $level !== 'info' && $c->problemsNotKept() === 1) {
+                    $this->logger->warning('Extension {extension} logged more warnings and errors in one run than the {kept} a run keeps: the rest are not written.', ['extension' => $c->grant->extension, 'kept' => Context::MOST_LOG_LINES]);
                 }
 
                 return null;
-            }, 1, 2, \sprintf('log.%s(message, data?): a line in the run\'s record, with the data as JSON (500 characters at most, 20 lines a run)%s', $level, $level === 'info' ? '' : '; also in the shop\'s log, where the shop manager sees problems'), null, writes: false, takesValues: true), ['info', 'warn', 'error']),
+            }, 1, 2, \sprintf('log.%s(message, data?): a line in the run\'s record, with the data as JSON (500 characters at most; a run keeps 20 lines of log.info and 20 of log.warn and log.error)%s', $level, $level === 'info' ? '' : '; also in the shop\'s log, where the shop manager sees problems'), null, writes: false, takesValues: true), ['info', 'warn', 'error']),
         ];
     }
 }

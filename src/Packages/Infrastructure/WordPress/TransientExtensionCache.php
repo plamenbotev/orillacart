@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * Extensions' kept values in WordPress transients: in the object cache where the site has one, in the options
@@ -43,6 +44,23 @@ final readonly class TransientExtensionCache implements ExtensionCache
         $ledger = CacheRoom::read(get_option($this->ledger($extension), []));
         if (isset($ledger[substr($name, -32)])) {
             unset($ledger[substr($name, -32)]);
+            update_option($this->ledger($extension), $ledger, false);
+        }
+    }
+
+    public function forgetMentioning(string $extension, string $email): void
+    {
+        $ledger = CacheRoom::read(get_option($this->ledger($extension), []));
+        $forgotten = false;
+        foreach (array_keys($ledger) as $hash) {
+            $kept = get_transient(self::PREFIX . $hash);
+            if (\is_array($kept) && HeldEmail::in((string) wp_json_encode($kept), $email)) {
+                delete_transient(self::PREFIX . $hash);
+                unset($ledger[$hash]);
+                $forgotten = true;
+            }
+        }
+        if ($forgotten) {
             update_option($this->ledger($extension), $ledger, false);
         }
     }

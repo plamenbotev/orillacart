@@ -64,6 +64,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'object' => ['name' => true, 'props' => ['fields', 'index']],
         'fields' => ['name' => false, 'props' => ['*']],
         'on' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
+        'personal_data' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'job' => ['name' => true, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'every' => ['name' => true, 'props' => [], 'handler' => 0, 'handler_required' => true],
         'test' => ['name' => true, 'props' => ['http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
@@ -144,7 +145,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         // A handler that is given an order or a customer reads them as shop.orders.find would: the manager who
         // enables the extension is told, by the permission it asks for.
         foreach ($program->declarations as $declaration) {
-            $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->name, array_keys($declaration->functions));
+            $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
             if ($need !== null && !\in_array($need[0], $needs, true)) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }

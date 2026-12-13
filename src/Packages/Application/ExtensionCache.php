@@ -22,6 +22,9 @@ interface ExtensionCache
 
     public function forget(string $extension, string $key): void;
 
+    /** What the extension kept that holds the email of a person erased, the address whole and in any form. */
+    public function forgetMentioning(string $extension, string $email): void;
+
     /** Everything the extension kept: on uninstalling. */
     public function forgetExtension(string $extension): void;
 }

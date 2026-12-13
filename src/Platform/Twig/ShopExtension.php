@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\Twig;
 
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Geography\Domain\AddressFormat;
+use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\CurrencyPosition;
@@ -34,6 +35,23 @@ final class ShopExtension extends AbstractExtension
 {
     /** A global the storefront's environment sets: its slots are open to every template, an email's only to email_. */
     public const string STOREFRONT = '_orillacart_storefront';
+    /**
+     * What the shop gives each slot that is given something, as where it is in what the page was rendered with.
+     * The shop's templates write the same (`slot('receipt_after', order.number)`); an extension's override writes
+     * the name alone and the shop gives these, so the other extensions' slots are never handed an order or a
+     * customer a template made up.
+     */
+    public const array GIVEN = [
+        'account_after' => [['section'], ['me']],
+        'email_after_order' => [['order', 'number'], ['for_shop']],
+        'product_after_details' => [['offer', 'id']],
+        'product_after_form' => [['offer', 'id']],
+        'product_before_form' => [['offer', 'id']],
+        'receipt_after' => [['order', 'number']],
+    ];
+
+    /** @var list<array{string, array<string, mixed>}> The renders under way, the innermost last: the template asked for and what it was given. */
+    private array $renders = [];
 
     public function __construct(
         private readonly SettingsService $settings,
@@ -63,6 +81,8 @@ final class ShopExtension extends AbstractExtension
             // {{ tax_number_label(order.billing.country) }}: "ABN", "VAT number"
             new TwigFunction('tax_number_label', static fn(?string $country): string => \function_exists('__') ? __(TaxNumber::label($country ?? ''), 'orillacart') : TaxNumber::label($country ?? '')),
             new TwigFunction('slot', $this->slot(...), ['is_safe' => ['html'], 'is_variadic' => true, 'needs_environment' => true]),
+            // What `slot('name')` in an extension's override becomes (ExtensionWordsVisitor).
+            new TwigFunction(ExtensionWordsVisitor::PREFIX . 'slot', $this->slotOfThePage(...), ['is_safe' => ['html'], 'needs_environment' => true]),
             // The currency switcher: {% for code in shop_currencies() %}, and the one the shopper is in.
             new TwigFunction('shop_currencies', fn(): array => $this->currencies?->codes() ?? [$this->settings->current()->currency]),
             new TwigFunction('shopper_currency', fn(): string => $this->currencies?->current() ?? $this->settings->current()->currency),
@@ -215,17 +235,100 @@ final class ShopExtension extends AbstractExtension
         if (!\in_array($name, SlotContent::SLOTS, true)) {
             throw new SecurityNotAllowedFunctionError(\sprintf('There is no slot "%s": the slots are %s.', $name, implode(', ', SlotContent::SLOTS)), 'slot');
         }
+        // Reached from inside an extension's template (the shop's own template it included, with an order or a
+        // customer it made up): the slot is given what the shop gave the page, and in a render the extension began
+        // it is given nothing and prints nothing.
+        $budget = $twig->hasExtension(TemplateBudgetExtension::class) ? $twig->getExtension(TemplateBudgetExtension::class) : null;
+        if ($budget?->inside() === true) {
+            $render = $this->render();
+            if ($render === null) {
+                return '';
+            }
+            $arguments = self::given($name, $render);
+        }
         if (!\function_exists('do_action')) {
             return '';
         }
-        ob_start();
-        try {
-            do_action('orillacart_' . $name, ...array_values($arguments));
-        } finally {
-            $printed = (string) ob_get_clean();
+        $fill = static function () use ($name, $arguments): string {
+            ob_start();
+            try {
+                do_action('orillacart_' . $name, ...array_values($arguments));
+            } finally {
+                $printed = (string) ob_get_clean();
+            }
+
+            return $printed;
+        };
+
+        return $budget === null ? $fill() : $budget->aside($fill);
+    }
+
+    /**
+     * What the shop gave the page it is rendering, or null in a render an extension began.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function render(): ?array
+    {
+        $render = $this->renders === [] ? null : $this->renders[\count($this->renders) - 1];
+
+        return $render === null || str_starts_with($render[0], PackageTemplates::PREFIX) ? null : $render[1];
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     *
+     * @return list<mixed>
+     */
+    private static function given(string $slot, array $context): array
+    {
+        return array_map(static fn(array $path): mixed => self::at($context, $path), self::GIVEN[$slot] ?? []);
+    }
+
+    /**
+     * A render begins: the template the shop asked for, and what it gave it.
+     *
+     * @param array<string, mixed> $context
+     */
+    public function enter(string $template, array $context): void
+    {
+        $this->renders[] = [$template, $context];
+    }
+
+    public function leave(): void
+    {
+        array_pop($this->renders);
+    }
+
+    /**
+     * The slot as an extension's override fills it: with what the shop gave the page, read from the render the
+     * shop began and not from the template, which could have set `order` or `me` to anything. A render an
+     * extension began (its route's, its block's, its own slot's template) is no page of the shop's: no slot there.
+     */
+    public function slotOfThePage(Environment $twig, string $name): string
+    {
+        $render = $this->render();
+        if ($render === null) {
+            throw new SecurityNotAllowedFunctionError(\sprintf('The slot "%s" is filled on the shop\'s own page, not in a template an extension renders.', $name), 'slot');
         }
 
-        return $printed;
+        return $this->slot($twig, $name, self::given($name, $render));
+    }
+
+    /**
+     * @param list<string> $path
+     */
+    private static function at(mixed $value, array $path): mixed
+    {
+        foreach ($path as $key) {
+            $value = match (true) {
+                \is_array($value) => $value[$key] ?? null,
+                \is_object($value) => get_object_vars($value)[$key] ?? null,
+                default => null,
+            };
+        }
+
+        return $value;
     }
 
     /**

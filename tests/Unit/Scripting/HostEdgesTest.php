@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Scripting;
 
 use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Customer\CustomersFound;
 use OrillaCart\Extension\Customer\CustomerSummary;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
@@ -146,7 +147,14 @@ final class HostEdgesTest extends TestCase
             }
         };
         $customers = self::createStub(Customers::class);
-        $customers->method('search')->willReturn(array_map(static fn(int $id): CustomerSummary => new CustomerSummary($id, "c{$id}@shop.example", 'Ada', 'L', new \DateTimeImmutable('2026-01-01'), null, null, [], 0), range(1, 20)));
+        $twenty = array_map(static fn(int $id): CustomerSummary => new CustomerSummary($id, "c{$id}@shop.example", 'Ada', 'L', new \DateTimeImmutable('2026-01-01'), null, null, [], 0), range(1, 20));
+        // Page 1 has more after it; a page of 19 with more after it; the 100th page of 100, where the reach ends; the last.
+        $customers->method('found')->willReturnCallback(static fn(?string $email, ?string $words, int $limit, int $page): CustomersFound => match (true) {
+            $page === 1 => new CustomersFound($twenty, true),
+            $page === 2 => new CustomersFound(\array_slice($twenty, 1), true),
+            $page === 100 => new CustomersFound($twenty, true),
+            default => new CustomersFound(\array_slice($twenty, 0, 3), false),
+        });
         $registry = self::createStub(Registry::class);
         $registry->method('customers')->willReturn($customers);
         $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
@@ -156,7 +164,9 @@ final class HostEdgesTest extends TestCase
         self::assertCount(20, (array) $found['customers']);
         self::assertSame(2, $found['next'], 'a full page says where the next is (PLAN 880)');
         self::assertSame(5, $context->used()['queries'], 'the search, and one for every five it read');
-        self::assertNull(((array) $context->call('shop.customers.search', [['words' => 'ada', 'limit' => 50, 'page' => 3]]))['next'], 'fewer than asked for: the last page');
+        self::assertSame(3, ((array) $context->call('shop.customers.search', [['words' => 'ada', 'page' => 2]]))['next'], 'a page one short (an account that is no customer) is not the last');
+        self::assertNull(((array) $context->call('shop.customers.search', [['words' => 'ada', 'limit' => 50, 'page' => 3]]))['next'], 'no more: the last page');
+        self::assertNull(((array) $context->call('shop.customers.search', [['words' => 'ada', 'limit' => 100, 'page' => 100]]))['next'], 'where the first 10 000 end there is no next, which the search would refuse');
 
         foreach ([[['page' => 0], 'page is 1 or more'], [['page' => 101, 'limit' => 100], 'reaches the first 10000 found'], [['page' => 'soon'], 'whole number']] as [$query, $says]) {
             try {
@@ -176,6 +186,8 @@ final class HostEdgesTest extends TestCase
         yield 'an adjuster' => ['order_adjuster "club" { fn adjust(query) { return [] } }', 'needs: { customers: read }'];
         yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
         yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
+        yield 'a person erased' => ['on person_erased fn(event) { return null }', 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
+        yield 'a person\'s data' => ['personal_data fn(person) { return [] }', 'personal_data is given the email and id of the person who asks for their data: ask for it with needs: { customers: read }'];
     }
 
     #[DataProvider('handlersGivenPeople')]
@@ -236,8 +248,32 @@ final class HostEdgesTest extends TestCase
             $context->call('log.error', ['line ' . $line]);
         }
 
-        self::assertCount(20, $context->log());
-        self::assertSame(20, $logger->lines, 'a loop that logs does not fill the shop\'s log');
+        self::assertCount(21, $context->log());
+        self::assertSame('40 more lines were logged and not kept: a run keeps 20 of log.info and 20 of log.warn and log.error.', $context->log()[20]['message']);
+        self::assertSame(21, $logger->lines, 'a loop that logs does not fill the shop\'s log: the 20 kept, and once that there were more');
+    }
+
+    public function testWhatARunToldAboutDoesNotPushOutWhatWentWrong(): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            /** @var list<string> */
+            public array $lines = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->lines[] = \is_string($context['message'] ?? null) ? $context['message'] : (string) $message;
+            }
+        };
+        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
+        for ($line = 0; $line < 25; ++$line) {
+            $context->call('log.info', ['synced item ' . $line]);
+        }
+        $context->call('log.error', ['The payment provider refused the capture of order 12']);
+
+        self::assertSame(['The payment provider refused the capture of order 12'], $logger->lines);
+        self::assertContains('error', array_column($context->log(), 'level'), 'twenty lines of log.info before it, and the error is still in the run\'s record');
+        self::assertSame('5 more lines were logged and not kept: a run keeps 20 of log.info and 20 of log.warn and log.error.', $context->log()[21]['message']);
     }
 
     public function testAMapInARoutesAnswerStaysAMap(): void

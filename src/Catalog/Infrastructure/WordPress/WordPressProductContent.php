@@ -42,8 +42,8 @@ final readonly class WordPressProductContent implements ProductContent
             's' => $words,
             'search_columns' => ['post_title'],
             'posts_per_page' => $limit,
-            'orderby' => 'date',
-            'order' => 'DESC',
+            // The id after the date: posts made in the same second keep one order from page to page.
+            'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
             'fields' => 'ids',
             // Every language: Polylang's posts of all of them, WPML's filters off.
             'lang' => '',

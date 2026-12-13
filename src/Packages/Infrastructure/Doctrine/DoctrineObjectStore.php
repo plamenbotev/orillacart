@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\Doctrine;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
@@ -13,6 +14,7 @@ use OrillaCart\Packages\Domain\ExtensionObject;
 use OrillaCart\Packages\Domain\ExtensionValue;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -356,10 +358,74 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
     }
 
+    public function holdingEmail(string $extension, string $email): array
+    {
+        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->holding($extension, $email));
+    }
+
+    public function forgetHoldingEmail(string $email): void
+    {
+        $this->forgetObjects($this->holding(null, $email));
+        // The extensions' fields on the shop's records: a text or a list that holds the address.
+        $values = $this->entityManager->getClassMetadata(ExtensionValue::class);
+        $ids = $this->idsHolding($values->getTableName(), [$values->getColumnName('valueText'), $values->getColumnName('value')], $email, $values->getColumnName('kind') . ' <> ?', [ExtensionValue::OBJECT]);
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $values->getTableName() . ' WHERE id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
+        }
+    }
+
+    /**
+     * The records whose fields hold the email: the database chooses the rows worth reading, the text read decides.
+     *
+     * @return list<ExtensionObject>
+     */
+    private function holding(?string $extension, string $email): array
+    {
+        $objects = $this->entityManager->getClassMetadata(ExtensionObject::class);
+        $ids = $this->idsHolding($objects->getTableName(), [$objects->getColumnName('data')], $email, $extension === null ? null : $objects->getColumnName('extension') . ' = ?', $extension === null ? [] : [$extension]);
+        /** @var list<ExtensionObject> $found */
+        $found = $ids === [] ? [] : $this->entityManager->getRepository(ExtensionObject::class)->findBy(['id' => $ids], ['id' => 'ASC']);
+
+        return $found;
+    }
+
+    /**
+     * @param list<string> $columns
+     * @param list<string> $values  what the condition's `?` stand for
+     *
+     * @return list<int>
+     */
+    private function idsHolding(string $table, array $columns, string $email, ?string $condition, array $values): array
+    {
+        if (trim($email) === '') {
+            return [];
+        }
+        $all = "LOWER(CONCAT_WS(' ', " . implode(', ', array_map(static fn(string $column): string => 'CAST(' . $column . ' AS CHAR)', $columns)) . '))';
+        $likes = HeldEmail::likes($email);
+        $where = [...($condition === null ? [] : [$condition]), ...array_fill(0, \count($likes), $all . ' LIKE ?')];
+        $ids = [];
+        $rows = $this->entityManager->getConnection()->iterateAssociative('SELECT id, ' . implode(', ', $columns) . ' FROM ' . $table . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where)), [...$values, ...$likes]);
+        foreach ($rows as $row) {
+            $id = $row['id'];
+            unset($row['id']);
+            if (is_numeric($id) && HeldEmail::in(implode("\n", array_filter($row, \is_string(...))), $email)) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return $ids;
+    }
+
     /** The records, of every extension, that name the customer or order in any of their fields, with their values. */
     private function forgetReferring(string $kind, int $id): void
     {
-        foreach ($this->referring(null, $kind, [$id]) as $object) {
+        $this->forgetObjects($this->referring(null, $kind, [$id]));
+    }
+
+    /** @param list<ExtensionObject> $objects */
+    private function forgetObjects(array $objects): void
+    {
+        foreach ($objects as $object) {
             $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
                 ->setParameter('e', $object->extension())->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $object->id())->execute();
             $this->entityManager->remove($object);

@@ -19,6 +19,7 @@ use Twig\Node\MacroNode;
 use Twig\Node\ModuleNode;
 use Twig\Node\Node;
 use Twig\Node\Nodes;
+use Twig\Node\PrintNode;
 use Twig\Node\SetNode;
 use Twig\NodeVisitor\NodeVisitorInterface;
 
@@ -31,7 +32,9 @@ use Twig\NodeVisitor\NodeVisitorInterface;
  */
 final class TemplateBudgetVisitor implements NodeVisitorInterface
 {
-    private const array FILTERS = ['number_format', 'format', 'replace'];
+    private const array FILTERS = ['number_format', 'format', 'replace', 'join', 'split'];
+    /** Functions that make one text of what they are handed: every argument is weighed. */
+    private const array WEIGHED_FUNCTIONS = ['json_data'];
 
     private bool $extension = false;
 
@@ -56,6 +59,26 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
         if ($node instanceof FunctionExpression && $node->getAttribute('name') === 'range') {
             return new FunctionExpression(self::function($env, 'range', $node), $node->getNode('arguments'), $line);
         }
+        if ($node instanceof FunctionExpression && \in_array($node->getAttribute('name'), self::WEIGHED_FUNCTIONS, true)) {
+            $arguments = [];
+            foreach ($node->getNode('arguments') as $key => $argument) {
+                $arguments[$key] = $argument instanceof AbstractExpression ? self::taken($node->getAttribute('name'), $argument, $line) : $argument;
+            }
+            $node->setNode('arguments', new Nodes($arguments));
+
+            return $node;
+        }
+        // What every filter is handed is within the budget, and the clock is read: a text turned over by a row of
+        // filters, with no loop around them, is stopped as a loop is.
+        if ($node instanceof FilterExpression && ($value = $node->getNode('node')) instanceof AbstractExpression) {
+            $filter = $node->getAttribute('name');
+            $node->setNode('node', self::taken(\is_string($filter) ? $filter : '', $value, $line));
+        }
+        if ($node instanceof PrintNode && ($value = $node->getNode('expr')) instanceof AbstractExpression) {
+            $node->setNode('expr', self::taken('', $value, $line));
+
+            return $node;
+        }
         if ($node instanceof FilterExpression && \in_array($node->getAttribute('name'), self::FILTERS, true) && ($value = $node->getNode('node')) instanceof AbstractExpression) {
             $name = TemplateBudgetExtension::PREFIX . $node->getAttribute('name');
             $filter = $env->getFilter($name) ?? throw new SyntaxError('The extensions\' template budget is not available here.', $line, $node->getSourceContext());
@@ -66,7 +89,14 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
             return self::concat($node->getNode('left'), $node->getNode('right'), $line);
         }
         if ($node instanceof SetNode) {
-            return new Nodes([$node, self::statement('memory()', $line)]);
+            $after = [$node];
+            foreach ($node->getNode('names') as $name) {
+                if ($name->hasAttribute('name') && \is_string($name->getAttribute('name'))) {
+                    $after[] = self::statement('holds($context[' . var_export($name->getAttribute('name'), true) . '] ?? null)', $line);
+                }
+            }
+
+            return new Nodes($after);
         }
         if ($node instanceof BlockNode || $node instanceof ModuleNode) {
             $node->setNode('body', new Nodes([self::statement('nest();' . "\n" . 'try {', $line), $node->getNode('body'), self::raw('} finally { $this->env->getExtension(' . var_export(TemplateBudgetExtension::class, true) . ')->unnest(); }', $line)]));
@@ -132,6 +162,22 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
             public function compile(Compiler $compiler): void
             {
                 $compiler->raw('$this->env->getExtension(')->repr(TemplateBudgetExtension::class)->raw(')->concat(')->subcompile($this->getNode('left'))->raw(', ')->subcompile($this->getNode('right'))->raw(')');
+            }
+        };
+    }
+
+    /** The value, as the budget lets a filter or function of that name take it, or a print (the name empty). */
+    private static function taken(string $by, AbstractExpression $value, int $line): AbstractExpression
+    {
+        return new class ($by, $value, $line) extends AbstractExpression {
+            public function __construct(private readonly string $by, AbstractExpression $value, int $line)
+            {
+                parent::__construct(['value' => $value], [], $line);
+            }
+
+            public function compile(Compiler $compiler): void
+            {
+                $compiler->raw('$this->env->getExtension(')->repr(TemplateBudgetExtension::class)->raw(')->taken(')->repr($this->by)->raw(', ')->subcompile($this->getNode('value'))->raw(')');
             }
         };
     }

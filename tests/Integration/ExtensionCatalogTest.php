@@ -38,7 +38,7 @@ final class ExtensionCatalogTest extends RestTestCase
           assert len(found.products) == 1 and found.products[0].id == p.id and found.next == null, json.text(found)
           assert len(shop.products.search({ category_id: category }).products) == 1
           let first = shop.products.search({ category_id: category, limit: 1 })
-          assert first.next == 2 and len(shop.products.search({ category_id: category, limit: 1, page: first.next }).products) == 0, json.text(first)
+          assert len(first.products) == 1 and first.next == null, "a full page with none after it is the last: " ~ json.text(first)
           let changed = shop.products.change(p.id, { price: "15.00", attributes: [{ name: "Colour", options: ["Red", "Blue", "Green"] }] })
           assert len(changed.attributes[0].options) == 3 and changed.attributes[0].id == p.attributes[0].id, json.text(changed.attributes)
           assert changed.price == money("13.00"), "with variations, the lowest of theirs: " ~ changed.price

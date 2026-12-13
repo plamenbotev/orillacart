@@ -30,7 +30,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     public const int TURNS = 100000;
     /** How much more memory one render may hold than it started with. */
     public const int MEMORY = 32 * 1024 * 1024;
-    /** The longest text `~` and `replace` make. */
+    /** The longest text a template holds, joins, replaces in or hands to a filter, and the most a filter is handed to make a text of. */
     public const int TEXT = 1024 * 1024;
     /** The seconds one render may spend inside the extensions' templates and blocks. */
     public const float SECONDS = 2.0;
@@ -48,6 +48,10 @@ final class TemplateBudgetExtension extends AbstractExtension
     /** The seconds spent in the extensions' templates so far, and when the one rendering now began. */
     private float $spent = 0.0;
     private ?float $since = null;
+    /** @var list<int> How deep the extensions' templates nested each time a slot began: what it runs is not theirs. */
+    private array $slots = [];
+    /** Filters that make one text of all they are handed: handed at most TEXT, counted through every list in it. */
+    private const array MAKE_ONE_TEXT = ['json_encode', 'url_encode', 'json_data'];
 
     public function __construct()
     {
@@ -65,6 +69,8 @@ final class TemplateBudgetExtension extends AbstractExtension
             new TwigFilter(self::PREFIX . 'number_format', $this->numberFormat(...), ['needs_environment' => true]),
             new TwigFilter(self::PREFIX . 'format', self::format(...)),
             new TwigFilter(self::PREFIX . 'replace', $this->replace(...)),
+            new TwigFilter(self::PREFIX . 'join', $this->join(...)),
+            new TwigFilter(self::PREFIX . 'split', $this->split(...), ['needs_charset' => true]),
         ];
     }
 
@@ -76,6 +82,7 @@ final class TemplateBudgetExtension extends AbstractExtension
             $this->nesting = 0;
             $this->spent = 0.0;
             $this->since = null;
+            $this->slots = [];
             $this->memory = memory_get_usage();
         }
     }
@@ -91,12 +98,90 @@ final class TemplateBudgetExtension extends AbstractExtension
         if (++$this->turns > self::TURNS) {
             throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran more than %d loop turns', self::TURNS));
         }
-        // Read at every turn: one turn alone can take long, when a filter in it turns over a long text.
-        if ($this->since !== null && $this->spent + microtime(true) - $this->since > self::SECONDS) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
-        }
+        $this->clock();
 
         return $this->memory();
+    }
+
+    /** The time, read at every turn, filter, print and `set`: a template with no loop in it is still on the clock. */
+    private function clock(): void
+    {
+        if ($this->spent + ($this->since === null ? 0.0 : microtime(true) - $this->since) > self::SECONDS) {
+            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
+        }
+    }
+
+    /**
+     * What a filter or a function of that name is handed, or what is printed (the name empty): within the time and
+     * the memory, a text of at most TEXT, and for the filters that make one text of a whole list, the list at most
+     * TEXT through and through. Gives the value back, so the generated code hands it on.
+     */
+    public function taken(string $by, mixed $value): mixed
+    {
+        $this->clock();
+        $this->memory();
+        if (\in_array($by, self::MAKE_ONE_TEXT, true)) {
+            $this->fits(self::weight($value, 0));
+        } elseif (\is_string($value) || $value instanceof \Stringable) {
+            $this->fits(\strlen((string) $value));
+        }
+
+        return $value;
+    }
+
+    /** After a `set`: what the name holds now is a text of at most TEXT, a captured one too. */
+    public function holds(mixed $value): void
+    {
+        $this->taken('', $value);
+    }
+
+    /**
+     * The bytes a value comes to as one text, at least: its texts, and 8 for whatever else it holds, through every
+     * list in it. It stops counting past TEXT, so a list of lists of lists costs no more to refuse than to read.
+     */
+    private static function weight(mixed $value, int $before): int
+    {
+        if (\is_string($value) || $value instanceof \Stringable) {
+            return $before + \strlen((string) $value);
+        }
+        if (!is_iterable($value)) {
+            return $before + 8;
+        }
+        foreach ($value as $key => $item) {
+            $before = self::weight($item, $before + (\is_string($key) ? \strlen($key) : 8));
+            if ($before > self::TEXT) {
+                break;
+            }
+        }
+
+        return $before;
+    }
+
+    /** Whether one of the extensions' templates is rendering now, a slot it reached aside. */
+    public function inside(): bool
+    {
+        return $this->nesting > ($this->slots === [] ? 0 : $this->slots[\count($this->slots) - 1]);
+    }
+
+    /**
+     * What a slot runs is the other extensions' and the shop's, each on a budget of its own: the clock of the
+     * template that reached the slot stands still meanwhile.
+     *
+     * @param \Closure(): string $slot
+     */
+    public function aside(\Closure $slot): string
+    {
+        if ($this->since !== null) {
+            $this->spent += microtime(true) - $this->since;
+            $this->since = null;
+        }
+        $this->slots[] = $this->nesting;
+        try {
+            return $slot();
+        } finally {
+            array_pop($this->slots);
+            $this->since = $this->inside() ? microtime(true) : null;
+        }
     }
 
     /** The memory check alone, after a `set`; null, as tick(). */
@@ -115,19 +200,16 @@ final class TemplateBudgetExtension extends AbstractExtension
         if ($this->nesting >= self::NESTING) {
             throw new TemplateBudgetExceeded(\sprintf('The extension\'s templates and blocks nest more than %d deep', self::NESTING));
         }
-        if ($this->spent + ($this->since === null ? 0.0 : microtime(true) - $this->since) > self::SECONDS) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
-        }
-        if ($this->nesting++ === 0) {
-            $this->since = microtime(true);
-        }
+        $this->clock();
+        ++$this->nesting;
+        $this->since ??= microtime(true);
         $this->memory();
     }
 
     public function unnest(): void
     {
         $this->nesting = max(0, $this->nesting - 1);
-        if ($this->nesting === 0 && $this->since !== null) {
+        if (!$this->inside() && $this->since !== null) {
             $this->spent += microtime(true) - $this->since;
             $this->since = null;
         }
@@ -137,7 +219,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     private function fits(int $bytes): void
     {
         if ($bytes > self::TEXT) {
-            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template joins or replaces in is at most %d MB', self::TEXT / 1024 / 1024));
+            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
         }
         $this->memory($bytes);
     }
@@ -172,6 +254,39 @@ final class TemplateBudgetExtension extends AbstractExtension
         $this->fits(\strlen($text) + $grows);
 
         return CoreExtension::replace($text, $from);
+    }
+
+    /** Twig's join, refused before it is made: the parts and the glue between them come to at most TEXT. */
+    public function join(mixed $value, mixed $glue = '', mixed $and = null): string
+    {
+        $glue = self::text($glue);
+        $and = $and === null ? null : self::text($and);
+        // A text is itself, and anything else that is no list is nothing, as Twig's join has it.
+        if (!is_iterable($value)) {
+            return \is_scalar($value) ? (string) $value : '';
+        }
+        $this->fits(self::weight($value, 0) + (is_countable($value) ? \count($value) : iterator_count((static fn() => yield from $value)())) * max(\strlen($glue), \strlen($and ?? '')));
+
+        return CoreExtension::join($value, $glue, $and);
+    }
+
+    /**
+     * Twig's split, refused before it is made when its pieces would not fit in the memory left: a text of a
+     * megabyte split at every character is a million pieces.
+     *
+     * @return array<mixed>
+     */
+    public function split(string $charset, mixed $value, mixed $delimiter, mixed $limit = null): array
+    {
+        $value = self::text($value);
+        $delimiter = self::text($delimiter);
+        $limit = is_numeric($limit) ? (int) $limit : null;
+        $this->fits(\strlen($value));
+        $pieces = $delimiter === '' ? intdiv(\strlen($value), max(1, $limit ?? 1)) + 1 : substr_count($value, $delimiter) + 1;
+        // What PHP keeps for a piece beside its text.
+        $this->memory($pieces * 64);
+
+        return CoreExtension::split($charset, $value, $delimiter, $limit);
     }
 
     /** As PHP's `.` makes a text of a value. */
@@ -220,6 +335,14 @@ final class TemplateBudgetExtension extends AbstractExtension
     {
         $format = \is_scalar($format) ? (string) $format : '';
         preg_match_all('/%[^a-zA-Z%]*/', $format, $specs);
+        // Every place in the format can be filled with the longest value given, or padded to WIDTH.
+        $longest = self::WIDTH;
+        foreach ($values as $value) {
+            $longest = max($longest, \is_string($value) || $value instanceof \Stringable ? \strlen((string) $value) : 0);
+        }
+        if (\strlen($format) + \count($specs[0]) * $longest > self::TEXT) {
+            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
+        }
         foreach ($specs[0] as $spec) {
             preg_match_all('/\d+/', $spec, $numbers);
             foreach ($numbers[0] as $number) {

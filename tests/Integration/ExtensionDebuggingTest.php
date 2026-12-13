@@ -146,11 +146,29 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         $jobs = self::kernel()->container()->get(\OrillaCart\Jobs\Application\Jobs::class);
         self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
-        foreach (['Erased.Person@example.com', 'stays@example.com'] as $email) {
+        // The third address holds the erased one inside it, and is another person's.
+        foreach (['Erased.Person@example.com', 'stays@example.com', 'xerased.person@example.com'] as $email) {
             self::assertSame(200, $this->request('POST', '/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
             $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'dbg', 'job' => 'remind', 'payload' => ['email' => $email]], 'remind-' . $email, new \DateTimeImmutable('+1 day'));
         }
-        self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        self::assertSame(3, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        // A record that refers to nobody and holds the email as a text, and a value kept by a key with it.
+        $store = self::kernel()->container()->get(\OrillaCart\Packages\Application\ObjectStore::class);
+        self::assertInstanceOf(\OrillaCart\Packages\Application\ObjectStore::class, $store);
+        // The cache keeps nothing of its own: this one reads what the shop's wrote.
+        $cache = new \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache();
+        $theirs = $store->create('dbg', 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []);
+        $others = $store->create('dbg', 'lead', ['email' => 'xerased.person@example.com'], []);
+        $cache->put('dbg', 'last-lead', ['to' => 'ERASED.PERSON@example.com'], 600);
+        $cache->put('dbg', 'other-lead', ['to' => 'xerased.person@example.com'], 600);
+        $exporters = apply_filters('wp_privacy_personal_data_exporters', []);
+        self::assertIsArray($exporters);
+        $exporter = $exporters['orillacart'] ?? null;
+        self::assertIsArray($exporter);
+        self::assertIsCallable($exporter['callback']);
+        $exported = (string) wp_json_encode($exporter['callback']('erased.person@example.com', 1));
+        self::assertStringContainsString('asked for a quote', $exported, 'the export holds the record that holds their email');
+        self::assertStringNotContainsString('xerased.person', $exported);
 
         self::assertStringContainsString('no mailbox for Erased.Person@example.com', (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data()));
 
@@ -164,11 +182,24 @@ final class ExtensionDebuggingTest extends RestTestCase
 
         $runs = (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data());
         $recordings = self::rows($this->request('GET', '/extensions/dbg/recordings')->get_data(), 'recordings');
-        self::assertStringNotContainsStringIgnoringCase('erased.person@example.com', $runs);
+        self::assertStringNotContainsString('for Erased.Person@example.com', $runs);
         self::assertStringContainsString('stays@example.com', $runs, 'another person\'s stay');
-        self::assertCount(1, $recordings);
+        self::assertStringContainsString('xerased.person@example.com', $runs, 'and so does what was kept of an address the erased one is only part of');
+        self::assertCount(2, $recordings);
+        self::assertIsInt($theirs['id']);
+        self::assertIsInt($others['id']);
+        self::assertNull($store->find('dbg', 'lead', $theirs['id']), 'the record that held their email is gone');
+        self::assertNotNull($store->find('dbg', 'lead', $others['id']));
+        self::assertNull($cache->get('dbg', 'last-lead'));
+        self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
+        $store->delete('dbg', 'lead', $others['id']);
+        $cache->forget('dbg', 'other-lead');
+        self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        // An uninstall takes the extension's own jobs, not one of another's that names it in what it carries.
+        $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'other', 'job' => 'sync', 'payload' => ['extension' => 'dbg', 'note' => '"extension":"dbg"']], 'other-sync', new \DateTimeImmutable('+1 day'));
+        self::assertSame(2, $jobs->forgetWith(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'extension', 'dbg'));
         self::assertSame(1, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
-        $jobs->cancel(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'remind-stays@example.com');
+        $jobs->cancel(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'other-sync');
     }
 
     public function testALiveCaptureRecordsTheNextRunsAndEnds(): void

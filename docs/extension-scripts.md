@@ -134,6 +134,7 @@ sending the input it breaks on ten times; a failure real traffic meets still sto
 - `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null
 - `fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }`: fields the extension adds to the shop's records: fields.get/set/of; edited in the "Extensions" section of the record's screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label
 - `on order_placed fn(event)`: a handler run in the background after one of the shop's events
+- `personal_data fn(person)`: what the extension keeps of a person that the shop cannot find by a reference or their email, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing
 - `job "name" fn(payload)`: a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back
 - `every "hourly|twicedaily|daily|weekly" fn()`: a handler run on a schedule
 - `fn name(args) { … }`: a function of the extension's own, callable from its other functions and the console
@@ -228,9 +229,9 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### log
 
-- log.error(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run); also in the shop's log, where the shop manager sees problems
-- log.info(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run)
-- log.warn(message, data?): a line in the run's record, with the data as JSON (500 characters at most, 20 lines a run); also in the shop's log, where the shop manager sees problems
+- log.error(message, data?): a line in the run's record, with the data as JSON (500 characters at most; a run keeps 20 lines of log.info and 20 of log.warn and log.error); also in the shop's log, where the shop manager sees problems
+- log.info(message, data?): a line in the run's record, with the data as JSON (500 characters at most; a run keeps 20 lines of log.info and 20 of log.warn and log.error)
+- log.warn(message, data?): a line in the run's record, with the data as JSON (500 characters at most; a run keeps 20 lines of log.info and 20 of log.warn and log.error); also in the shop's log, where the shop manager sees problems
 
 ### objects
 
@@ -300,7 +301,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.categories.list(): every product category { id, name, parent_id, path, products }, by path [needs products:read]
 - shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer's account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test's body [needs customers:create; in tests: none]
 - shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order's and addresses_from_order its number (else null) [needs customers:read]
-- shop.customers.search({ email, words, limit, page }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found [needs customers:read]
+- shop.customers.search({ email, words, limit, page }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found [needs customers:read]
 - shop.email.send(to, subject, html, reply_to?): an email in the shop's layout, from its address; true when the mail system took it [needs email:send]
 - shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields, email_customer, test }): places the order as the shop does by hand, and answers the order map; email_customer true sends the customer the shop's order email (needs email: send, counts as one of the run's emails), test true makes it a test order, never emailed, invoiced or counted; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test's body [needs orders:create; in tests: none]
 - shop.orders.find(number): the order, or null [needs orders:read]
@@ -317,7 +318,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.products.is_marked(product_id, filter_id): whether the product is under the filter [needs products:read]
 - shop.products.mark(product_id, filter_id): puts the product under the extension's product filter [needs products:write]
 - shop.products.publish(product_id): puts the product on sale; shoppers see it. In a test's body it needs no permission for a product the test made [needs products:publish; in tests: none]
-- shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found [needs products:read]
+- shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found [needs products:read]
 - shop.products.trash(product_id): moves it to the trash; placed orders keep it [needs products:publish]
 - shop.products.unmark(product_id, filter_id): takes the product out of the filter [needs products:write]
 - shop.products.unpublish(product_id): takes it back to a draft [needs products:publish]

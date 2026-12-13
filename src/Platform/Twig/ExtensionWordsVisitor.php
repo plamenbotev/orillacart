@@ -32,8 +32,9 @@ final class ExtensionWordsVisitor implements NodeVisitorInterface
 
     /**
      * The shop's template each slot is in. An extension's override of that template is the one place its templates
-     * fill the slot from: anywhere else it would hand the other extensions' slots a customer or an order it made
-     * up, and print what they answer.
+     * fill the slot from, and with the name alone: the shop gives the slot what it gave the page
+     * (ShopExtension::GIVEN). A template that chose the arguments would hand the other extensions' slots a
+     * customer or an order it made up, and print what they answer.
      */
     public const array SLOT_TEMPLATES = [
         'account_after' => 'storefront/account.html.twig',
@@ -72,9 +73,7 @@ final class ExtensionWordsVisitor implements NodeVisitorInterface
         }
         $name = $node->getAttribute('name');
         if ($name === 'slot') {
-            $this->slotOfThisTemplate($node);
-
-            return $node;
+            return $this->slotOfThisTemplate($node, $env);
         }
         $bound = Compiler::WORDS + self::BOUND;
         if (!\is_string($name) || !isset($bound[$name])) {
@@ -103,12 +102,14 @@ final class ExtensionWordsVisitor implements NodeVisitorInterface
         return new FunctionExpression($env->getFunction(self::PREFIX . $name) ?? throw new SyntaxError($name === self::ASSET ? 'The extensions\' assets are not available here.' : 'The extensions\' words are not available here.', $line, $node->getSourceContext()), new Nodes([new ConstantExpression($this->extension, $line), ...$args]), $line);
     }
 
-    /** `slot("name", …)` in an extension's template: only in its override of the shop's template the slot is in. */
-    private function slotOfThisTemplate(FunctionExpression $node): void
+    /** `slot("name")` in an extension's template: only in its override of the shop's template the slot is in, and the name alone. */
+    private function slotOfThisTemplate(FunctionExpression $node, Environment $env): FunctionExpression
     {
         $first = null;
+        $count = 0;
         foreach ($node->getNode('arguments') as $key => $argument) {
             $first = $key === 0 ? $argument : $first;
+            ++$count;
         }
         $slot = $first instanceof ConstantExpression ? $first->getAttribute('value') : null;
         if (!\is_string($slot) || !isset(self::SLOT_TEMPLATES[$slot])) {
@@ -117,6 +118,11 @@ final class ExtensionWordsVisitor implements NodeVisitorInterface
         if (self::SLOT_TEMPLATES[$slot] !== $this->template) {
             throw new SyntaxError(\sprintf('slot("%s") is filled from %s, the shop\'s or an override of it: an extension adds to the slot with `slot "%s" { template: … }`, its other templates do not fill it.', $slot, self::SLOT_TEMPLATES[$slot], $slot), $node->getTemplateLine(), $node->getSourceContext());
         }
+        if ($count !== 1) {
+            throw new SyntaxError(\sprintf('slot("%s") is written with the name alone in an extension\'s template: the shop gives the slot what it gave the page.', $slot), $node->getTemplateLine(), $node->getSourceContext());
+        }
+
+        return new FunctionExpression($env->getFunction(self::PREFIX . 'slot') ?? throw new SyntaxError('The shop\'s slots are not available here.', $node->getTemplateLine(), $node->getSourceContext()), new Nodes([new ConstantExpression($slot, $node->getTemplateLine())]), $node->getTemplateLine());
     }
 
     public function getPriority(): int

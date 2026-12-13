@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Scripting\Application;
 
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\Parser;
 
@@ -42,6 +43,7 @@ final readonly class ScriptReference
         'object "type" { fields: { name: kind { options } }, index: [field, …] }' => 'a kind of record of the extension\'s: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null',
         'fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }' => 'fields the extension adds to the shop\'s records: fields.get/set/of; edited in the "Extensions" section of the record\'s screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label',
         'on order_placed fn(event)' => 'a handler run in the background after one of the shop\'s events',
+        'personal_data fn(person)' => 'what the extension keeps of a person that the shop cannot find by a reference or their email, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing',
         'job "name" fn(payload)' => 'a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back',
         'every "hourly|twicedaily|daily|weekly" fn()' => 'a handler run on a schedule',
         'fn name(args) { … }' => 'a function of the extension\'s own, callable from its other functions and the console',
@@ -70,6 +72,7 @@ final readonly class ScriptReference
         'price_rules_changed' => 'arguments: [the scopes before and after the change: list of {groups, products, categories, brands}, each a list of ids, empty for all].',
         'tax_rates_changed' => 'arguments: [tax group id].',
         'settings_changed' => 'arguments: [the settings now, the settings before] (maps of the shop\'s settings).',
+        'person_erased' => 'arguments: [email, customer id or null]; event.person is the email. A privacy request erased the person, and the shop has forgotten what it could find of them (see the guide): the handler forgets what only the extension knows of, here and at a service it sent them to. Needs customers: read. Runs once or more for one person: forgetting twice is forgetting.',
     ];
 
     /**
@@ -92,6 +95,7 @@ final readonly class ScriptReference
      * a payment gateway and a mailing list are given an address or an email as what they are for, and say so by
      * their kind.
      *
+     * @param string|null  $name      the declaration's name, an `on`'s event
      * @param list<string> $functions the functions the declaration has
      *
      * @return array{string, string}|null
@@ -103,6 +107,8 @@ final readonly class ScriptReference
             $kind === 'order_adjuster' => ['customers:read', 'the customer\'s id and email'],
             $kind === 'checkout_field' && \in_array('check', $functions, true) => ['customers:read', 'the customer\'s id and email (in check\'s context)'],
             $kind === 'slot' && $name === 'account_after' => ['customers:read', 'the customer viewing their account'],
+            $kind === 'on' && $name === 'person_erased' => ['customers:read', 'the email of the person erased'],
+            $kind === 'personal_data' => ['customers:read', 'the email and id of the person who asks for their data'],
             default => null,
         };
     }
@@ -161,7 +167,8 @@ final readonly class ScriptReference
         'admin_page … fn(request)' => 'request: as a route\'s, with the screen\'s query string, as the manager. Answers the template\'s data; fail refused(message) shows the message instead of the screen.',
         'slot … fn(context)' => 'context: { slot, arguments }; see slots for what each passes. Answers a map added to the template\'s context.',
         'template_data … fn(context)' => 'context: the shop template\'s own context. Answers a map, under ext.<extension> in the template. Storefront templates only; the account, the checkout and the withdrawal form need customers: read, the receipt orders: read.',
-        'on <event> fn(event)' => 'event: { event, arguments, order | product | cart }; see events for the arguments.',
+        'on <event> fn(event)' => 'event: { event, arguments, order | product | cart | person }; see events for the arguments.',
+        'personal_data fn(person)' => 'needs customers: read. person: { email, customer_id (null for a guest) }. Answers a list of maps, each a record of theirs as the export shows it (name: value), or [] for none; at most 200.',
         'job … fn(payload)' => 'payload: what jobs.push gave (money as money).',
         'assistant_tool.run(arguments, call)' => 'arguments: as the tool\'s input schema; call: { user_id, key_name }. Answers the tool\'s result (a map or text).',
         'payment_gateway.start(session) / handle(notification) / …' => 'session: { payment_id, order_number, amount, currency, return_url, cancel_url, notification_url, items[{name, sku, quantity, unit_amount}], breakdown, email, … }; notification: { headers, body, json, query }; see the guide\'s §8 for each gateway and courier handler.',
@@ -217,9 +224,9 @@ final readonly class ScriptReference
         'cache_longest_seconds' => 2592000,
         'cache_values' => 1000,
         'cache_total_bytes' => 8388608,
-        'log_lines_per_run' => 20,
-        'job_due_within_days' => 90,
-        'search_reach' => 10000,
+        'log_lines_per_run' => Context::MOST_LOG_LINES,
+        'job_due_within_days' => HostRules::JOB_DAYS_AHEAD,
+        'search_reach' => HostRules::SEARCH_REACH,
         'regex_pattern_length' => 1000,
         'regex_matches' => 1000,
         'webhook_tolerance_seconds' => 300,

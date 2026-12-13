@@ -1,4 +1,4 @@
-version 31
+version 32
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -210,10 +210,15 @@ OrillaCart\Extension\Catalog\ProductVariationSummary::$sku: ?string readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::__construct(int $id, string $label, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available): mixed
 OrillaCart\Extension\Catalog\Products is interface
 OrillaCart\Extension\Catalog\Products::find(int $productId): ?OrillaCart\Extension\Catalog\ProductSummary
+OrillaCart\Extension\Catalog\Products::found(?string $sku = optional, ?string $words = optional, ?int $categoryId = optional, int $limit = optional, int $page = optional): OrillaCart\Extension\Catalog\ProductsFound
 OrillaCart\Extension\Catalog\Products::isMarked(int $productId, string $filterId): bool
 OrillaCart\Extension\Catalog\Products::mark(int $productId, string $filterId): bool
 OrillaCart\Extension\Catalog\Products::search(?string $sku = optional, ?string $words = optional, ?int $categoryId = optional, int $limit = optional, int $page = optional): array
 OrillaCart\Extension\Catalog\Products::unmark(int $productId, string $filterId): void
+OrillaCart\Extension\Catalog\ProductsFound is final readonly class
+OrillaCart\Extension\Catalog\ProductsFound::$more: bool readonly
+OrillaCart\Extension\Catalog\ProductsFound::$products: array readonly
+OrillaCart\Extension\Catalog\ProductsFound::__construct(array $products, bool $more): mixed
 OrillaCart\Extension\Catalog\VariationDraft is final readonly class
 OrillaCart\Extension\Catalog\VariationDraft::$options: array readonly
 OrillaCart\Extension\Catalog\VariationDraft::$price: ?string readonly
@@ -319,7 +324,12 @@ OrillaCart\Extension\Customer\CustomerSummary::__construct(int $id, string $emai
 OrillaCart\Extension\Customer\Customers is interface
 OrillaCart\Extension\Customer\Customers::create(OrillaCart\Extension\Customer\NewCustomer $customer): OrillaCart\Extension\Customer\CustomerSummary
 OrillaCart\Extension\Customer\Customers::find(int $customerId): ?OrillaCart\Extension\Customer\CustomerSummary
+OrillaCart\Extension\Customer\Customers::found(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): OrillaCart\Extension\Customer\CustomersFound
 OrillaCart\Extension\Customer\Customers::search(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): array
+OrillaCart\Extension\Customer\CustomersFound is final readonly class
+OrillaCart\Extension\Customer\CustomersFound::$customers: array readonly
+OrillaCart\Extension\Customer\CustomersFound::$more: bool readonly
+OrillaCart\Extension\Customer\CustomersFound::__construct(array $customers, bool $more): mixed
 OrillaCart\Extension\Customer\NewCustomer is final readonly class
 OrillaCart\Extension\Customer\NewCustomer::$billing: ?OrillaCart\Extension\Order\OrderAddress readonly
 OrillaCart\Extension\Customer\NewCustomer::$email: string readonly

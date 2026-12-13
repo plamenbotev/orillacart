@@ -13,6 +13,7 @@ use OrillaCart\Packages\Application\Values;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
+use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
@@ -33,8 +34,6 @@ final readonly class ShopFunctions implements HostNamespace
     /** The most a search gives at once. */
     private const int MOST_FOUND = 100;
 
-    /** How far the pages of a search of products or customers reach. */
-    private const int DEEPEST_FOUND = 10000;
 
     public function __construct(
         #[AutowireServiceClosure(Registry::class)]
@@ -214,7 +213,7 @@ final readonly class ShopFunctions implements HostNamespace
             Values::only($query, ['sku', 'words', 'category_id', 'limit', 'page'], 'shop.products.search');
             [$limit, $page] = self::paged($query, 'shop.products.search');
 
-            $found = $this->registry()->products()->search(
+            $found = $this->registry()->products()->found(
                 Values::optionalText($query['sku'] ?? null),
                 Values::optionalText($query['words'] ?? null),
                 isset($query['category_id']) ? self::id($query['category_id']) : null,
@@ -222,10 +221,10 @@ final readonly class ShopFunctions implements HostNamespace
                 $page,
             );
             // Each product is read in queries of its own: a query counted for every five.
-            $c->queried(intdiv(\count($found), 5));
+            $c->queried(intdiv(\count($found->products), 5));
 
-            return $c->measured(['products' => array_map(Values::product(...), $found), 'next' => \count($found) >= $limit ? $page + 1 : null]);
-        }, 0, 1, 'shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
+            return $c->measured(['products' => array_map(Values::product(...), $found->products), 'next' => self::next($found->more, $limit, $page)]);
+        }, 0, 1, 'shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
         $made[] = new HostFunction('shop.attributes.sets', function (Context $c): array {
             $sets = $this->registry()->attributeSets()->all();
             // Each set is read with its attributes and their options: a query counted for every five.
@@ -268,17 +267,17 @@ final readonly class ShopFunctions implements HostNamespace
                 Values::only($query, ['email', 'words', 'limit', 'page'], 'shop.customers.search');
                 [$limit, $page] = self::paged($query, 'shop.customers.search');
 
-                $found = $this->registry()->customers()->search(
+                $found = $this->registry()->customers()->found(
                     Values::optionalText($query['email'] ?? null),
                     Values::optionalText($query['words'] ?? null),
                     $limit,
                     $page,
                 );
                 // Each customer is read with their addresses and orders: a query counted for every five.
-                $c->queried(intdiv(\count($found), 5));
+                $c->queried(intdiv(\count($found->customers), 5));
 
-                return $c->measured(['customers' => array_map(Values::customer(...), $found), 'next' => \count($found) >= $limit ? $page + 1 : null]);
-            }, 0, 1, 'shop.customers.search({ email, words, limit, page }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
+                return $c->measured(['customers' => array_map(Values::customer(...), $found->customers), 'next' => self::next($found->more, $limit, $page)]);
+            }, 0, 1, 'shop.customers.search({ email, words, limit, page }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
         ];
     }
 
@@ -321,11 +320,17 @@ final readonly class ShopFunctions implements HostNamespace
         if ($page < 1) {
             throw new ScriptError(\sprintf('%s: page is 1 or more, not %d', $function, $page));
         }
-        if ($page * $limit > self::DEEPEST_FOUND) {
-            throw new ScriptError(\sprintf('%s reaches the first %d found: narrow the search instead of asking for page %d', $function, self::DEEPEST_FOUND, $page));
+        if ($page * $limit > HostRules::SEARCH_REACH) {
+            throw new ScriptError(\sprintf('%s reaches the first %d found: narrow the search instead of asking for page %d', $function, HostRules::SEARCH_REACH, $page));
         }
 
         return [$limit, $page];
+    }
+
+    /** The page to ask for next: none after the last, and none past what a search reaches, which it would refuse. */
+    private static function next(bool $more, int $limit, int $page): ?int
+    {
+        return $more && ($page + 1) * $limit <= HostRules::SEARCH_REACH ? $page + 1 : null;
     }
 
     private static function id(mixed $value): int

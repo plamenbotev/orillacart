@@ -9,6 +9,7 @@ use OrillaCart\Customers\Application\Dto\CustomerQuery;
 use OrillaCart\Customers\Application\Dto\SaveAddress;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Customer\CustomersFound;
 use OrillaCart\Extension\Customer\CustomerSummary;
 use OrillaCart\Extension\Customer\NewCustomer;
 use OrillaCart\Extension\Order\OrderAddress;
@@ -54,20 +55,27 @@ final readonly class CustomerSummaries implements Customers
 
     public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array
     {
+        return $this->found($email, $words, $limit, $page)->customers;
+    }
+
+    public function found(?string $email, ?string $words = null, int $limit = 20, int $page = 1): CustomersFound
+    {
         $limit = max(1, min(100, $limit));
         $page = max(1, $page);
         if ($email !== null && trim($email) !== '') {
             if ($page > 1) {
-                return [];
+                return new CustomersFound([], false);
             }
             $id = $this->accounts->idOf(mb_strtolower(trim($email)));
             $found = $id === null ? null : $this->find($id);
 
-            return $found === null ? [] : [$found];
+            return new CustomersFound($found === null ? [] : [$found], false);
         }
-        $page = $this->customers->customers(new CustomerQuery(search: $words, page: $page, perPage: $limit));
+        $listed = $this->customers->customers(new CustomerQuery(search: $words, page: $page, perPage: $limit));
 
-        return array_values(array_filter(array_map(fn($view): ?CustomerSummary => $this->find($view->id), $page->customers)));
+        // Whether a page follows is counted in what the list holds: an account on it the shop does not take for a
+        // customer makes its page shorter, not the last.
+        return new CustomersFound(array_values(array_filter(array_map(fn($view): ?CustomerSummary => $this->find($view->id), $listed->customers))), $listed->total > $page * $limit);
     }
 
     public function find(int $customerId): ?CustomerSummary

@@ -10,6 +10,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
+use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * The queue in memory, as DbalJobQueue keeps it; failed jobs move to $failed.
@@ -54,12 +55,22 @@ final class MemoryJobQueue implements JobQueue
         return true;
     }
 
-    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int
+    public function forgetMentioning(string $type, string $email): int
+    {
+        return $this->forgetWhich($type, static fn(array $payload): bool => HeldEmail::in((string) json_encode($payload), $email));
+    }
+
+    public function forgetWith(string $type, string $key, string $value): int
+    {
+        return $this->forgetWhich($type, static fn(array $payload): bool => ($payload[$key] ?? null) === $value);
+    }
+
+    /** @param \Closure(array<string, mixed>): bool $which */
+    private function forgetWhich(string $type, \Closure $which): int
     {
         $forgotten = 0;
         foreach ($this->jobs as $id => $job) {
-            $running = $job['lockedUntil'] !== null && $job['lockedUntil'] > $now;
-            if ($job['type'] === $type && !$running && trim($text) !== '' && mb_stripos((string) json_encode($job['payload']), trim((string) json_encode($text), '"')) !== false) {
+            if ($job['type'] === $type && $which($job['payload'])) {
                 unset($this->jobs[$id]);
                 ++$forgotten;
             }

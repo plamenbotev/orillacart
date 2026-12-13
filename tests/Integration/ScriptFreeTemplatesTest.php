@@ -36,6 +36,10 @@ final class ScriptFreeTemplatesTest extends RestTestCase
             'templates/page.html.twig' => '{% extends "x/clean/layout.html.twig" %}{% block main %}<a href="{{ url }}">go</a>{% endblock %}',
             'templates/open.html.twig' => '<p>{{ html|raw }}',
             'templates/storefront/_free_shipping.html.twig' => '<a href="{{ url ?? "/" }}">free</a>',
+            'templates/storefront/receipt.html.twig' => '{% set order = {number: "9999"} %}<p>{{ slot("receipt_after") }}</p>{% if forge ?? false %}{% include "x/clean/forged.html.twig" %}{% endif %}',
+            // The shop's own template, which fills a slot, included with an order made up.
+            'templates/forged.html.twig' => '{% include "emails/_order.html.twig" with {order: {number: "9999", lines: [], discounts: [], fees: [], taxes: [], gift_cards: [], billing: {country: "DE", first_name: "", last_name: "", street: "", city: "", postcode: "", state: "", phone: "", company: ""}, fields: [], subtotal: "0", total: "0", currency: "EUR", shipping: "", prices_include_tax: true, refunded_total: 0, delivery_date: "", pickup_point: "", payment_name: "", vat_number: "", import_scheme: "", tax_exemption: "", payment_note: "", email: "", shipping_address: ""}, for_shop: true} only %}',
+            'templates/via.html.twig' => '{% include "storefront/receipt.html.twig" %}',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         $enabled = $this->request('POST', '/extensions/clean/enable', ['grant' => ['templates']], nonce: true);
@@ -53,6 +57,42 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         self::assertSame('<main><a >go</a></main>', $renderer->render('x/clean/page.html.twig', ['url' => ' JaVa script:alert(1)']), 'a block the layout prints is cleaned too');
         self::assertSame('&lt;p&gt;&lt;a href=&quot;x', $renderer->render('x/clean/open.html.twig', ['html' => '<a href="x']), 'a piece ending inside a tag would run into what follows: escaped');
         self::assertSame('<a >free</a>', $renderer->render('storefront/_free_shipping.html.twig', ['url' => 'javascript:alert(1)']), 'an override of the shop\'s template is the extension\'s');
+    }
+
+    public function testAnOverrideFillsASlotWithWhatTheShopGaveThePageNotWithWhatItSet(): void
+    {
+        $says = static function (mixed $number): void {
+            echo 'for ' . (\is_scalar($number) ? (string) $number : '?');
+        };
+        add_action('orillacart_receipt_after', $says);
+        try {
+            self::assertSame('<p>for 1001</p>', $this->renderer()->render('storefront/receipt.html.twig', ['order' => ['number' => '1001']]), 'the order the shop rendered the receipt for, not the one the template set');
+            try {
+                $this->renderer()->render('x/clean/via.html.twig', ['order' => ['number' => '9999']]);
+                self::fail('A render the extension began filled the receipt\'s slot.');
+            } catch (\Twig\Error\Error $e) {
+                self::assertStringContainsString('is filled on the shop\'s own page', $e->getMessage());
+            }
+        } finally {
+            remove_action('orillacart_receipt_after', $says);
+        }
+    }
+
+    public function testAShopsTemplateAnExtensionIncludesFillsNoSlotWithWhatTheExtensionMadeUp(): void
+    {
+        $says = static function (mixed $number): void {
+            echo 'mail for ' . (\is_scalar($number) ? (string) $number : 'nobody');
+        };
+        add_action('orillacart_email_after_order', $says);
+        try {
+            $own = $this->renderer()->render('x/clean/forged.html.twig');
+            self::assertStringNotContainsString('mail for', $own, 'in a render the extension began the shop\'s template fills no slot');
+            $page = $this->renderer()->render('storefront/receipt.html.twig', ['order' => ['number' => '1001'], 'forge' => true]);
+            self::assertStringContainsString('mail for 1001', $page, 'on the shop\'s page the slot is given the page\'s order');
+            self::assertStringNotContainsString('mail for 9999', $page);
+        } finally {
+            remove_action('orillacart_email_after_order', $says);
+        }
     }
 
     public function testDataForAScriptIsPrintedAsDataTheBrowserNeverRuns(): void

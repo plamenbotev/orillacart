@@ -37,6 +37,14 @@ final class TemplateBudgetTest extends TestCase
         yield 'replace growing a string' => ['{% set x = "' . str_repeat('a', 1000) . '" %}{% set x = x|replace({a: "' . str_repeat('b', 1000) . '"}) %}{% set x = x|replace({b: "' . str_repeat('c', 100) . '"}) %}{{ x|length }}', 'is at most 1 MB'];
         yield 'a list doubled with no loop' => ['{% set x = [1] %}' . str_repeat('{% set x = x|merge(x) %}', 26) . '{{ x|length }}', 'took more than 32 MB'];
         yield 'filters turning a long text over, turn after turn' => ['{% set s %}{% for i in 1..2000 %}' . str_repeat('x', 500) . '{% endfor %}{% endset %}{% for a in 1..9 %}{% for i in 1..10000 %}{% if s|upper|lower|reverse|split("", 64)|length %}{% endif %}{% endfor %}{% endfor %}', 'ran longer than 2 seconds'];
+        $megabyte = '{% set s %}{% for i in 1..2000 %}' . str_repeat('x', 500) . '{% endfor %}{% endset %}';
+        yield 'a captured text of 20 MB' => ['{% set s %}{% for i in 1..10000 %}' . str_repeat('x', 2000) . '{% endfor %}{% endset %}{{ s|length }}', 'is at most 1 MB'];
+        yield 'filters turning a long text over, with no loop' => [$megabyte . str_repeat('{% if s|upper|lower|reverse|split("", 64)|length %}{% endif %}', 400), 'ran longer than 2 seconds'];
+        yield 'a long text joined to itself' => [$megabyte . '{{ [s, s]|join|length }}', 'is at most 1 MB'];
+        yield 'a list joined with a long glue' => [$megabyte . '{{ [1, 2, 3]|join(s)|length }}', 'is at most 1 MB'];
+        yield 'a long text formatted twice over' => [$megabyte . '{{ "%1$s%1$s"|format(s)|length }}', 'is at most 1 MB'];
+        yield 'lists of lists made one text' => ['{% set a = 1..10000 %}{% set b = [a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a] %}{{ b|json_encode|length }}', 'is at most 1 MB'];
+        yield 'a long text split at every character' => [$megabyte . '{{ s|split("")|length }}', 'took more than 32 MB'];
         yield 'a template including itself' => ['{{ include("x/greeter/t.html.twig") }}', 'nest more than 32 deep'];
         yield 'a template including itself by tag' => ['{% include "x/greeter/t.html.twig" %}', 'nest more than 32 deep'];
         yield 'a block inside itself' => ['{% block a %}{{ block("a") }}{% endblock %}', 'nest more than 32 deep'];

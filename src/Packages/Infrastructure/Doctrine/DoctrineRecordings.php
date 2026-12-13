@@ -51,31 +51,7 @@ final readonly class DoctrineRecordings implements Recordings
 
     public function forgetMentioning(string $text): void
     {
-        $this->forgetHolding(ExtensionRecording::class, ['message', 'data'], $text);
-    }
-
-    /**
-     * Rows of the table that hold the text in one of the columns, any case: as written, and as JSON writes it.
-     *
-     * @param class-string $entity
-     * @param list<string> $columns
-     */
-    private function forgetHolding(string $entity, array $columns, string $text): void
-    {
-        if (trim($text) === '') {
-            return;
-        }
-        $forms = array_unique([$text, trim((string) json_encode($text), '"')]);
-        $where = [];
-        $values = [];
-        foreach ($columns as $column) {
-            foreach ($forms as $form) {
-                $where[] = 'LOWER(CAST(' . $column . ' AS CHAR)) LIKE ?';
-                $values[] = '%' . addcslashes(mb_strtolower($form), '%_\\') . '%';
-            }
-        }
-        $table = $this->entityManager->getClassMetadata($entity)->getTableName();
-        $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $table . ' WHERE ' . implode(' OR ', $where), $values);
+        RowsHoldingEmail::forget($this->entityManager, ExtensionRecording::class, ['what', 'message', 'data'], $text);
     }
 
     public function forgetExtension(string $extension): void

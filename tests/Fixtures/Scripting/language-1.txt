@@ -1,0 +1,454 @@
+version 1
+declaration admin_page = named
+declaration admin_page handler = given 1
+declaration admin_page option template
+declaration admin_page option title
+declaration admin_page requires handler
+declaration assistant_tool = named
+declaration assistant_tool fn run = given 2
+declaration assistant_tool option description
+declaration assistant_tool option input
+declaration assistant_tool option read_only
+declaration assistant_tool option risk
+declaration assistant_tool option title
+declaration assistant_tool requires fn run
+declaration cart_rule = named
+declaration cart_rule fn check = given 1
+declaration cart_rule requires fn check
+declaration checkout_field = named
+declaration checkout_field fn check = given 2
+declaration checkout_field option choices
+declaration checkout_field option help
+declaration checkout_field option kind
+declaration checkout_field option label
+declaration checkout_field option longest
+declaration checkout_field option required
+declaration checkout_field option section
+declaration every = named
+declaration every handler = given 0
+declaration every requires handler
+declaration extension = named
+declaration extension option description
+declaration extension option language
+declaration extension option name
+declaration extension option needs
+declaration extension option version
+declaration fields = unnamed
+declaration fields option *
+declaration home = named
+declaration home fn needs_you = given 0
+declaration home fn tiles = given 0
+declaration job = named
+declaration job handler = given 1
+declaration job requires handler
+declaration mailing_list = named
+declaration mailing_list fn forget = given 1
+declaration mailing_list fn subscribe = given 1
+declaration mailing_list fn unsubscribe = given 1
+declaration mailing_list option name
+declaration mailing_list requires fn subscribe
+declaration mailing_list requires fn unsubscribe
+declaration object = named
+declaration object option fields
+declaration object option index
+declaration on = unnamed
+declaration on handler = given 1
+declaration on requires handler
+declaration order_action = named
+declaration order_action fn available = given 1
+declaration order_action fn run = given 1
+declaration order_action option label
+declaration order_action requires fn run
+declaration order_adjuster = named
+declaration order_adjuster fn adjust = given 1
+declaration order_adjuster requires fn adjust
+declaration order_column = named
+declaration order_column fn value = given 1
+declaration order_column option label
+declaration order_column requires fn value
+declaration order_fee = named
+declaration order_fee fn fee = given 1
+declaration order_fee requires fn fee
+declaration order_filter = named
+declaration order_filter fn find = given 1
+declaration order_filter option label
+declaration page = named
+declaration page handler = given 1
+declaration page option template
+declaration page option title
+declaration page requires handler
+declaration pattern = named
+declaration pattern option categories
+declaration pattern option description
+declaration pattern option file
+declaration pattern option title
+declaration payment_gateway = named
+declaration payment_gateway fn check = given 3
+declaration payment_gateway fn not_ready = given 3
+declaration payment_gateway fn notified = given 2
+declaration payment_gateway fn reference = given 1
+declaration payment_gateway fn refund = given 2
+declaration payment_gateway fn returned = given 3
+declaration payment_gateway fn start = given 2
+declaration payment_gateway holds settings
+declaration payment_gateway option description
+declaration payment_gateway option name
+declaration payment_gateway requires fn start
+declaration price_adjuster = named
+declaration price_adjuster fn adjust = given 1
+declaration price_adjuster requires fn adjust
+declaration product_block = named
+declaration product_block fn render = given 2
+declaration product_block option assets
+declaration product_block option description
+declaration product_block option title
+declaration product_block requires fn render
+declaration product_column = named
+declaration product_column fn value = given 1
+declaration product_column option label
+declaration product_column requires fn value
+declaration product_filter = named
+declaration product_filter fn find = given 1
+declaration product_filter option label
+declaration route = named
+declaration route handler = given 1
+declaration route option cache
+declaration route option description
+declaration route option input
+declaration route option limit
+declaration route option risk
+declaration route option title
+declaration route option tool
+declaration route option who
+declaration route requires handler
+declaration settings = unnamed
+declaration settings option *
+declaration shipping_method = named
+declaration shipping_method fn cancel_shipment = given 2
+declaration shipping_method fn create_shipment = given 2
+declaration shipping_method fn is_ready = given 1
+declaration shipping_method fn label = given 2
+declaration shipping_method fn pickup_points = given 2
+declaration shipping_method fn quote = given 2
+declaration shipping_method fn track = given 2
+declaration shipping_method holds settings
+declaration shipping_method option description
+declaration shipping_method option name
+declaration shipping_method requires fn quote
+declaration site_block = named
+declaration site_block fn render = given 2
+declaration site_block option assets
+declaration site_block option description
+declaration site_block option editor
+declaration site_block option inner
+declaration site_block option settings
+declaration site_block option title
+declaration site_block requires fn render
+declaration slot = named
+declaration slot handler = given 1
+declaration slot option template
+declaration template_data = named
+declaration template_data handler = given 1
+declaration template_data requires handler
+declaration test = named
+declaration test handler = given 0
+declaration test option http
+declaration test option now
+declaration test option settings
+declaration test option shop
+declaration test requires handler
+event cart_item_added
+event cart_item_changed
+event cart_item_removed
+event catalog_items_removed
+event order_changed
+event order_deleted
+event order_needs_attention
+event order_note_added
+event order_paid
+event order_placed
+event order_refunded
+event order_status_changed
+event price_rules_changed
+event product_changed
+event settings_changed
+event stock_changed
+event tax_rates_changed
+failure assertion
+failure error
+failure refused
+failure unavailable
+filter abs
+filter amount
+filter capitalize
+filter column
+filter default
+filter filter
+filter find
+filter first
+filter group_by
+filter intersect
+filter join
+filter json
+filter keys
+filter last
+filter length
+filter lower
+filter map
+filter merge
+filter number
+filter reduce
+filter replace
+filter reverse
+filter round
+filter slice
+filter sort
+filter sort_by
+filter split
+filter sum
+filter title
+filter trim
+filter unique
+filter upper
+filter values
+filter without
+function __ = 1 to 1 arguments, needs nothing
+function _n = 3 to 3 arguments, needs nothing
+function _nx = 4 to 4 arguments, needs nothing
+function _x = 2 to 2 arguments, needs nothing
+function base64.decode = 1 to 1 arguments, needs nothing
+function base64.encode = 1 to 2 arguments, needs nothing
+function cache.forget = 1 to 1 arguments, needs nothing
+function cache.get = 1 to 1 arguments, needs nothing
+function cache.remember = 3 to 3 arguments, needs nothing
+function cache.set = 3 to 3 arguments, needs nothing
+function cart.refuse = 1 to 1 arguments, needs nothing
+function cart.refuse_line = 2 to 2 arguments, needs nothing
+function crypto.equals = 2 to 2 arguments, needs nothing
+function crypto.hash = 2 to 3 arguments, needs nothing
+function crypto.hmac = 3 to 4 arguments, needs nothing
+function crypto.random = 0 to 2 arguments, needs nothing
+function crypto.uuid = 0 to 0 arguments, needs nothing
+function debug = 1 to 1 arguments, needs nothing
+function error = 1 to 2 arguments, needs nothing
+function fee.of = 2 to 5 arguments, needs nothing
+function fields.get = 3 to 3 arguments, needs nothing
+function fields.of = 2 to 2 arguments, needs nothing
+function fields.set = 4 to 4 arguments, needs nothing
+function home.line = 1 to 3 arguments, needs nothing
+function home.tile = 2 to 4 arguments, needs nothing
+function html.escape = 1 to 1 arguments, needs nothing
+function http.delete = 1 to 2 arguments, needs http
+function http.get = 1 to 2 arguments, needs http
+function http.patch = 1 to 2 arguments, needs http
+function http.post = 1 to 2 arguments, needs http
+function http.put = 1 to 2 arguments, needs http
+function jobs.cancel = 1 to 1 arguments, needs nothing
+function jobs.push = 1 to 3 arguments, needs nothing
+function json.parse = 1 to 1 arguments, needs nothing
+function json.text = 1 to 1 arguments, needs nothing
+function keys = 1 to 1 arguments, needs nothing
+function language = 0 to 0 arguments, needs nothing
+function len = 1 to 1 arguments, needs nothing
+function log.error = 1 to 2 arguments, needs nothing
+function log.info = 1 to 2 arguments, needs nothing
+function log.warn = 1 to 2 arguments, needs nothing
+function max = 1 to 0 arguments, needs nothing
+function min = 1 to 0 arguments, needs nothing
+function money = 1 to 2 arguments, needs nothing
+function num = 1 to 1 arguments, needs nothing
+function objects.*.count = 0 to 1 arguments, needs nothing
+function objects.*.create = 1 to 1 arguments, needs nothing
+function objects.*.delete = 1 to 1 arguments, needs nothing
+function objects.*.delete_where = 1 to 1 arguments, needs nothing
+function objects.*.find = 1 to 1 arguments, needs nothing
+function objects.*.increment = 2 to 3 arguments, needs nothing
+function objects.*.page = 0 to 1 arguments, needs nothing
+function objects.*.query = 0 to 1 arguments, needs nothing
+function objects.*.update = 2 to 2 arguments, needs nothing
+function objects.*.update_where = 2 to 2 arguments, needs nothing
+function objects.*.upsert = 2 to 2 arguments, needs nothing
+function payment.cancelled = 1 to 1 arguments, needs nothing
+function payment.completed = 2 to 4 arguments, needs nothing
+function payment.disputed = 2 to 3 arguments, needs nothing
+function payment.failed = 1 to 2 arguments, needs nothing
+function payment.held = 1 to 2 arguments, needs nothing
+function payment.offline = 0 to 0 arguments, needs nothing
+function payment.pending = 1 to 1 arguments, needs nothing
+function payment.redirect = 2 to 2 arguments, needs nothing
+function payment.refund_done = 1 to 1 arguments, needs nothing
+function payment.refund_pending = 1 to 1 arguments, needs nothing
+function payment.refunded = 3 to 6 arguments, needs nothing
+function price.adjustment = 2 to 4 arguments, needs nothing
+function refused = 1 to 2 arguments, needs nothing
+function regex.find = 2 to 2 arguments, needs nothing
+function regex.find_all = 2 to 2 arguments, needs nothing
+function regex.replace = 3 to 3 arguments, needs nothing
+function regex.split = 2 to 2 arguments, needs nothing
+function respond.error = 2 to 2 arguments, needs nothing
+function respond.html = 1 to 3 arguments, needs nothing
+function respond.json = 1 to 2 arguments, needs nothing
+function respond.redirect = 1 to 2 arguments, needs nothing
+function settings.get = 1 to 1 arguments, needs nothing
+function settings.set = 2 to 2 arguments, needs nothing
+function shipping.booked = 1 to 3 arguments, needs nothing
+function shipping.label = 1 to 2 arguments, needs nothing
+function shipping.pickup_point = 3 to 4 arguments, needs nothing
+function shipping.rate = 3 to 5 arguments, needs nothing
+function shipping.tracking = 1 to 2 arguments, needs nothing
+function shop.attributes.save_set = 1 to 1 arguments, needs products:write
+function shop.attributes.sets = 0 to 0 arguments, needs products:read
+function shop.catalog.list = 0 to 1 arguments, needs nothing
+function shop.categories.ensure = 1 to 1 arguments, needs products:write
+function shop.categories.list = 0 to 0 arguments, needs products:read
+function shop.customers.create = 1 to 1 arguments, needs customers:create
+function shop.customers.find = 1 to 1 arguments, needs customers:read
+function shop.customers.search = 0 to 1 arguments, needs customers:read
+function shop.email.send = 3 to 4 arguments, needs email:send
+function shop.orders.create = 1 to 1 arguments, needs orders:create
+function shop.orders.find = 1 to 1 arguments, needs orders:read
+function shop.orders.is_marked = 2 to 2 arguments, needs orders:read
+function shop.orders.mark = 2 to 2 arguments, needs orders:write
+function shop.orders.quote = 1 to 1 arguments, needs orders:read
+function shop.orders.search = 0 to 1 arguments, needs orders:read
+function shop.orders.unmark = 2 to 2 arguments, needs orders:write
+function shop.products.add_variation = 2 to 2 arguments, needs products:write
+function shop.products.change = 2 to 2 arguments, needs products:write
+function shop.products.change_variation = 3 to 3 arguments, needs products:write
+function shop.products.create = 1 to 1 arguments, needs products:write
+function shop.products.find = 1 to 1 arguments, needs products:read
+function shop.products.is_marked = 2 to 2 arguments, needs products:read
+function shop.products.mark = 2 to 2 arguments, needs products:write
+function shop.products.publish = 1 to 1 arguments, needs products:publish
+function shop.products.search = 0 to 1 arguments, needs products:read
+function shop.products.trash = 1 to 1 arguments, needs products:publish
+function shop.products.unmark = 2 to 2 arguments, needs products:write
+function shop.products.unpublish = 1 to 1 arguments, needs products:publish
+function str = 1 to 1 arguments, needs nothing
+function time.add = 2 to 2 arguments, needs nothing
+function time.diff = 2 to 2 arguments, needs nothing
+function time.format = 2 to 2 arguments, needs nothing
+function time.now = 0 to 0 arguments, needs nothing
+function time.parse = 1 to 1 arguments, needs nothing
+function time.today = 0 to 0 arguments, needs nothing
+function unavailable = 1 to 2 arguments, needs nothing
+function url.decode = 1 to 1 arguments, needs nothing
+function url.encode = 1 to 1 arguments, needs nothing
+function url.query = 1 to 1 arguments, needs nothing
+function values = 1 to 1 arguments, needs nothing
+function webhook.verify = 3 to 3 arguments, needs nothing
+keyword and
+keyword assert
+keyword break
+keyword catch
+keyword continue
+keyword elif
+keyword else
+keyword fail
+keyword false
+keyword fn
+keyword for
+keyword if
+keyword in
+keyword is
+keyword let
+keyword not
+keyword null
+keyword or
+keyword return
+keyword true
+keyword try
+keyword while
+limit cache_longest_seconds = 2592000
+limit cache_total_bytes = 8388608
+limit cache_value_bytes = 65536
+limit cache_values = 1000
+limit calls = 5000
+limit emails = 5
+limit emails_per_hour = 50
+limit errors_in_a_row_before_stopped = 10
+limit http_calls = 5
+limit http_calls_per_hour = 500
+limit job_due_within_days = 90
+limit job_payload_bytes = 65536
+limit jobs = 100
+limit jobs_per_hour = 10000
+limit log_lines_per_run = 20
+limit memory_bytes = 16777216
+limit nesting_depth = 200
+limit object_list_or_map_bytes = 65536
+limit public_route_writes_per_10_minutes = 1200
+limit queries = 50
+limit query_in_values = 100
+limit query_records = 200
+limit regex_matches = 1000
+limit regex_pattern_length = 1000
+limit route_cache_longest_seconds = 3600
+limit search_reach = 10000
+limit seconds = 2
+limit steps = 100000
+limit template_loop_turns = 100000
+limit template_range = 10000
+limit template_seconds = 2
+limit template_text_bytes = 1048576
+limit webhook_tolerance_seconds = 300
+options cache.remember = seconds
+options http.delete = query, json, body, form, headers, timeout
+options http.get = query, json, body, form, headers, timeout
+options http.patch = query, json, body, form, headers, timeout
+options http.post = query, json, body, form, headers, timeout
+options http.put = query, json, body, form, headers, timeout
+options jobs.push = payload, at, key
+options shop.attributes.save_set = id, name, attributes, options, required, active
+options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
+options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
+options shop.customers.search = email, words, limit, page
+options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
+options shop.orders.search = status, text, customer_id, placed_from, placed_before, paid, test, limit, before
+options shop.products.add_variation = options, price, sku, sale_price, stock
+options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids
+options shop.products.search = sku, words, category_id, limit, page
+options url.query = key
+permission assets: scripts
+permission assets: serve
+permission customers: create
+permission customers: read
+permission email: send
+permission http: hosts
+permission orders: create
+permission orders: read
+permission orders: write
+permission products: publish
+permission products: read
+permission products: write
+permission templates: override
+schedule daily
+schedule hourly
+schedule twicedaily
+schedule weekly
+slot account_after
+slot cart_after
+slot cart_after_totals
+slot cart_before
+slot checkout_after_billing
+slot checkout_after_details
+slot checkout_after_shipping
+slot checkout_before_details
+slot checkout_before_place_order
+slot email_after_order
+slot product_after_details
+slot product_after_form
+slot product_before_form
+slot receipt_after
+test defined
+test empty
+test even
+test has
+test iterable
+test list
+test map
+test money
+test null
+test number
+test odd
+test string

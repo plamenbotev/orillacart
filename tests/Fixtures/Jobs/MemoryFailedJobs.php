@@ -60,7 +60,7 @@ final class MemoryFailedJobs implements FailedJobs
 
     public function forgetMentioning(string $text): int
     {
-        $kept = array_filter($this->jobs, static fn(FailedJobView $job): bool => !str_contains((string) json_encode($job->payload) . $job->error, $text));
+        $kept = array_filter($this->jobs, static fn(FailedJobView $job): bool => !\OrillaCart\Shared\Privacy\HeldEmail::in((string) json_encode($job->payload) . "\n" . $job->error, $text));
         $forgotten = \count($this->jobs) - \count($kept);
         $this->jobs = $kept;
 

@@ -135,6 +135,8 @@ final class HostStrictnessTest extends TestCase
 
             public function forget(string $extension, string $key): void {}
 
+            public function forgetMentioning(string $extension, string $email): void {}
+
             public function forgetExtension(string $extension): void {}
         };
         $real = static fn(): never => throw new \LogicException('the real host');

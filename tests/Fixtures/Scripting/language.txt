@@ -1,4 +1,4 @@
-version 1
+version 2
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option template
@@ -94,6 +94,9 @@ declaration payment_gateway holds settings
 declaration payment_gateway option description
 declaration payment_gateway option name
 declaration payment_gateway requires fn start
+declaration personal_data = unnamed
+declaration personal_data handler = given 1
+declaration personal_data requires handler
 declaration price_adjuster = named
 declaration price_adjuster fn adjust = given 1
 declaration price_adjuster requires fn adjust
@@ -169,6 +172,7 @@ event order_paid
 event order_placed
 event order_refunded
 event order_status_changed
+event person_erased
 event price_rules_changed
 event product_changed
 event settings_changed
@@ -392,6 +396,23 @@ limit template_range = 10000
 limit template_seconds = 2
 limit template_text_bytes = 1048576
 limit webhook_tolerance_seconds = 300
+options cache.remember = seconds
+options http.delete = query, json, body, form, headers, timeout
+options http.get = query, json, body, form, headers, timeout
+options http.patch = query, json, body, form, headers, timeout
+options http.post = query, json, body, form, headers, timeout
+options http.put = query, json, body, form, headers, timeout
+options jobs.push = payload, at, key
+options shop.attributes.save_set = id, name, attributes, options, required, active
+options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
+options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
+options shop.customers.search = email, words, limit, page
+options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
+options shop.orders.search = status, text, customer_id, placed_from, placed_before, paid, test, limit, before
+options shop.products.add_variation = options, price, sku, sale_price, stock
+options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids
+options shop.products.search = sku, words, category_id, limit, page
+options url.query = key
 permission assets: scripts
 permission assets: serve
 permission customers: create

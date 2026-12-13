@@ -50,6 +50,8 @@ final class Version
      * 30: finding the shop's orders (Orders::search, Order\OrderQuery).
      * 31: the pages after the first of the products and customers found (the $page of Products::search and
      * Customers::search).
+     * 32: whether a page of products or customers found has one after it (Products::found, Customers::found,
+     * Catalog\ProductsFound, Customer\CustomersFound).
      */
-    public const int CURRENT = 31;
+    public const int CURRENT = 32;
 }
