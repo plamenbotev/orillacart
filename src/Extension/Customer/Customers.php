@@ -21,9 +21,10 @@ interface Customers
 
     /**
      * The shop's customers by email (the whole address, any case) or by words in their email or name, newest first;
-     * at most $limit (1 to 100).
+     * at most $limit (1 to 100). $page is which page of them, from 1 (API 31): fewer than $limit found says there
+     * is no page after it.
      *
      * @return list<CustomerSummary>
      */
-    public function search(?string $email, ?string $words = null, int $limit = 20): array;
+    public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array;
 }

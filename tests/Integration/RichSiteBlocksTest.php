@@ -40,6 +40,10 @@ final class RichSiteBlocksTest extends RestTestCase
             return "<div class='tabs' data-post='" ~ str(context.post_id ?? 0) ~ "'>" ~ context.content ~ "</div>"
           }
         }
+        site_block "titled" {
+          title: "Titled", inner: true
+          fn render(settings, context) { return "<div title=\"" ~ context.content ~ "\">Titled</div>" }
+        }
         pattern "hero" { title: "Hero", description: "A big start", categories: ["banner"], file: "patterns/hero.html" }
         pattern "bad" { title: "Bad", file: "patterns/bad.html" }
         OCS;
@@ -155,6 +159,22 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertSame('blocks', $editor->extension, 'the frame may call this extension\'s routes');
         self::assertStringContainsString("connect-src 'none'", html_entity_decode($editor->document, \ENT_QUOTES | \ENT_HTML5));
         self::assertMatchesRegularExpression('#<div id="editor"></div><script src="[^"]+/orillacart/extensions/blocks/tabs-editor-[0-9a-f]{12}\.js" defer></script>#', $editor->document);
+    }
+
+    public function testTheInnerBlocksGoWhereAnElementsContentIsNeverInsideATag(): void
+    {
+        $titled = $this->provider('titled');
+        self::assertInstanceOf(ScriptedSiteBlock::class, $titled);
+
+        // An inner block's class, as a pattern or the owner may write it: its quote would close the title and
+        // the rest be attributes of the extension's element (PLAN 885).
+        $html = $titled->renderIn([], new BlockPlace(5, false, '<p class="x onfocus=alert(document.domain) autofocus tabindex=0 y=">hi</p>'));
+        $tags = new \WP_HTML_Tag_Processor($html);
+        $seen = [];
+        while ($tags->next_tag()) {
+            $seen[] = [$tags->get_tag(), $tags->get_attribute_names_with_prefix('')];
+        }
+        self::assertSame([['P', ['class']]], $seen, $html);
     }
 
     public function testAPatternHoldsNothingThatRuns(): void

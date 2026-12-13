@@ -161,6 +161,24 @@ final readonly class DbalJobQueue implements JobQueue
         ) > 0;
     }
 
+    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int
+    {
+        if (trim($text) === '') {
+            return 0;
+        }
+        $where = [];
+        $values = [$type, $now->format(self::MOMENT)];
+        foreach (array_unique([$text, trim((string) json_encode($text), '"')]) as $form) {
+            $where[] = 'LOWER(payload) LIKE ?';
+            $values[] = '%' . addcslashes(mb_strtolower($form), '%_\\') . '%';
+        }
+
+        return (int) $this->tables->connection()->executeStatement(
+            "DELETE FROM {$this->tables->jobs()} WHERE type = ? AND (locked_until IS NULL OR locked_until <= ?) AND (" . implode(' OR ', $where) . ')',
+            $values,
+        );
+    }
+
     public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void
     {
         $this->tables->connection()->transactional(function (Connection $connection) use ($job, $error, $at): void {

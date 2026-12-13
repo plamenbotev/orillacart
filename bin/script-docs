@@ -3,7 +3,10 @@
 
 declare(strict_types=1);
 
-// Writes docs/extension-scripts.md from the script language's reference. Run after adding or changing a host function.
+// Writes docs/extension-scripts.md from the script language's reference, and tests/Fixtures/Scripting/language.txt,
+// what a script can use. Run after adding or changing a host function, a declaration, an event, a slot or a limit.
+// The language is frozen (Scripting\Domain\Language): a line that goes or changes is refused unless --breaking says
+// it is meant, and a new line needs a higher Language::VERSION.
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 // The container holds services built on the database's settings; nothing here connects.
@@ -17,10 +20,32 @@ $GLOBALS['wpdb'] = new wpdb();
 
 $builder = OrillaCart\Platform\Kernel::buildContainer(dirname(__DIR__));
 $builder->getDefinition(OrillaCart\Scripting\Application\ScriptDocumentation::class)->setPublic(true);
+$builder->getDefinition(OrillaCart\Scripting\Application\ScriptReference::class)->setPublic(true);
 $builder->compile();
 $builder->set(OrillaCart\Platform\PluginContext::class, new OrillaCart\Platform\PluginContext(dirname(__DIR__) . '/orillacart.php', 'docs'));
 $docs = $builder->get(OrillaCart\Scripting\Application\ScriptDocumentation::class);
 assert($docs instanceof OrillaCart\Scripting\Application\ScriptDocumentation);
+$reference = $builder->get(OrillaCart\Scripting\Application\ScriptReference::class);
+assert($reference instanceof OrillaCart\Scripting\Application\ScriptReference);
+
+use OrillaCart\Scripting\Domain\Language;
+use OrillaCart\Tests\Fixtures\Scripting\LanguageSurface;
+
+[$keptVersion, $kept] = LanguageSurface::kept();
+$changes = LanguageSurface::changes($kept, LanguageSurface::lines($reference->reference()));
+if ($changes['breaking'] !== [] && !in_array('--breaking', $argv, true)) {
+    fwrite(STDERR, "These would break scripts written for version $keptVersion of the language:\n  - " . implode("\n  - ", $changes['breaking'])
+        . "\nThe language is frozen: it changes only by adding. Keep the old beside the new, or run again with --breaking if scripts are meant to change.\n");
+    exit(1);
+}
+if (($changes['added'] !== [] || $changes['breaking'] !== []) && $kept !== [] && Language::VERSION <= $keptVersion) {
+    fwrite(STDERR, "The language changed but Language::VERSION is still $keptVersion. Raise it in src/Scripting/Domain/Language.php and say there what version " . ($keptVersion + 1) . " adds:\n  + "
+        . implode("\n  + ", $changes['added']) . "\n");
+    exit(1);
+}
+file_put_contents(LanguageSurface::FILE, LanguageSurface::text($reference->reference()));
+echo 'Wrote tests/Fixtures/Scripting/language.txt: version ', Language::VERSION, ', ', count(LanguageSurface::lines($reference->reference())), ' lines, ', count($changes['added']), " new.\n";
+
 $markdown = $docs->markdown();
 file_put_contents(dirname(__DIR__) . '/docs/extension-scripts.md', $markdown);
 echo 'Wrote docs/extension-scripts.md: ', substr_count($markdown, "\n- "), " entries.\n";

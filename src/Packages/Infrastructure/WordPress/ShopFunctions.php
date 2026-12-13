@@ -30,6 +30,12 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
  */
 final readonly class ShopFunctions implements HostNamespace
 {
+    /** The most a search gives at once. */
+    private const int MOST_FOUND = 100;
+
+    /** How far the pages of a search of products or customers reach. */
+    private const int DEEPEST_FOUND = 10000;
+
     public function __construct(
         #[AutowireServiceClosure(Registry::class)]
         private \Closure $registry,
@@ -128,7 +134,7 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.customers.find', fn(Context $c, mixed $customerId): ?array => ($customer = $this->registry()->customers()->find(Ops::integer($customerId))) === null ? null : Values::customer($customer), 1, 1, 'shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order\'s and addresses_from_order its number (else null)', 'customers:read', HostFunction::QUERY, writes: false),
             ...$this->customers(),
             new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo))), 3, 4, 'shop.email.send(to, subject, html, reply_to?): an email in the shop\'s layout, from its address; true when the mail system took it', 'email:send', HostFunction::EMAIL, static fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => self::wouldSend(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo)), writes: true),
-            new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields }): places the order as the shop does by hand, and answers the order map; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
+            new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields, email_customer, test }): places the order as the shop does by hand, and answers the order map; email_customer true sends the customer the shop\'s order email (needs email: send, counts as one of the run\'s emails), test true makes it a test order, never emailed, invoiced or counted; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
             new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote($this->orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
             ...$this->catalog(),
             new HostFunction('shop.products.is_marked', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->isMarked(Ops::integer($productId), Values::text($mark))), 2, 2, 'shop.products.is_marked(product_id, filter_id): whether the product is under the filter', 'products:read', HostFunction::QUERY, writes: false),
@@ -205,19 +211,21 @@ final readonly class ShopFunctions implements HostNamespace
         }
         $made[] = new HostFunction('shop.products.search', function (Context $c, mixed $query = null): array {
             $query = $query === null ? [] : self::map($query, 'shop.products.search');
-            Values::only($query, ['sku', 'words', 'category_id', 'limit'], 'shop.products.search');
+            Values::only($query, ['sku', 'words', 'category_id', 'limit', 'page'], 'shop.products.search');
+            [$limit, $page] = self::paged($query, 'shop.products.search');
 
             $found = $this->registry()->products()->search(
                 Values::optionalText($query['sku'] ?? null),
                 Values::optionalText($query['words'] ?? null),
                 isset($query['category_id']) ? self::id($query['category_id']) : null,
-                isset($query['limit']) ? Ops::integer($query['limit']) : 20,
+                $limit,
+                $page,
             );
             // Each product is read in queries of its own: a query counted for every five.
             $c->queried(intdiv(\count($found), 5));
 
-            return $c->measured(array_map(Values::product(...), $found));
-        }, 0, 1, 'shop.products.search({ sku, words, category_id, limit }): products by SKU, name or category, drafts too, newest first; up to limit (20, at most 100); a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
+            return $c->measured(['products' => array_map(Values::product(...), $found), 'next' => \count($found) >= $limit ? $page + 1 : null]);
+        }, 0, 1, 'shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
         $made[] = new HostFunction('shop.attributes.sets', function (Context $c): array {
             $sets = $this->registry()->attributeSets()->all();
             // Each set is read with its attributes and their options: a query counted for every five.
@@ -257,18 +265,20 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.customers.create', $create, 1, 1, 'shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer\'s account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test\'s body', 'customers:create', HostFunction::QUERY, $testCreate, writes: true, madeInTests: $testCreate),
             new HostFunction('shop.customers.search', function (Context $c, mixed $query = null): array {
                 $query = $query === null ? [] : self::map($query, 'shop.customers.search');
-                Values::only($query, ['email', 'words', 'limit'], 'shop.customers.search');
+                Values::only($query, ['email', 'words', 'limit', 'page'], 'shop.customers.search');
+                [$limit, $page] = self::paged($query, 'shop.customers.search');
 
                 $found = $this->registry()->customers()->search(
                     Values::optionalText($query['email'] ?? null),
                     Values::optionalText($query['words'] ?? null),
-                    isset($query['limit']) ? Ops::integer($query['limit']) : 20,
+                    $limit,
+                    $page,
                 );
                 // Each customer is read with their addresses and orders: a query counted for every five.
                 $c->queried(intdiv(\count($found), 5));
 
-                return $c->measured(array_map(Values::customer(...), $found));
-            }, 0, 1, 'shop.customers.search({ email, words, limit }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100); a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
+                return $c->measured(['customers' => array_map(Values::customer(...), $found), 'next' => \count($found) >= $limit ? $page + 1 : null]);
+            }, 0, 1, 'shop.customers.search({ email, words, limit, page }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
         ];
     }
 
@@ -294,6 +304,28 @@ final readonly class ShopFunctions implements HostNamespace
     private static function map(mixed $value, string $function): array
     {
         return \is_array($value) ? $value : throw new ScriptError(\sprintf('%s takes a map.', $function));
+    }
+
+    /**
+     * How many a search gives and which page of them: limit 20 (1 to 100), page 1 on. Pages reach the first
+     * 10 000 found: past them every page reads all before it, so the search is narrowed instead.
+     *
+     * @param array<array-key, mixed> $query
+     *
+     * @return array{int, int}
+     */
+    private static function paged(array $query, string $function): array
+    {
+        $limit = max(1, min(self::MOST_FOUND, isset($query['limit']) ? Ops::integer($query['limit']) : 20));
+        $page = isset($query['page']) ? Ops::integer($query['page']) : 1;
+        if ($page < 1) {
+            throw new ScriptError(\sprintf('%s: page is 1 or more, not %d', $function, $page));
+        }
+        if ($page * $limit > self::DEEPEST_FOUND) {
+            throw new ScriptError(\sprintf('%s reaches the first %d found: narrow the search instead of asking for page %d', $function, self::DEEPEST_FOUND, $page));
+        }
+
+        return [$limit, $page];
     }
 
     private static function id(mixed $value): int

@@ -63,6 +63,14 @@ final class HostRulesTest extends TestCase
         self::assertSame($stood, $context->now($clock));
         // A job due "tomorrow" is due the day after the run's now.
         self::assertSame('2026-11-08', HostRules::jobOptions('tomorrow', $context->now($clock))[0]?->format('Y-m-d'));
+        // What waits holds what it was given: within 90 days, not years (PLAN 881).
+        self::assertSame('2027-02-05', HostRules::jobOptions('+90 days', $context->now($clock))[0]?->format('Y-m-d'));
+        try {
+            HostRules::jobOptions(['at' => '+2 years'], $context->now($clock));
+            self::fail('Refused.');
+        } catch (ScriptError $e) {
+            self::assertStringContainsString('within 90 days', $e->getMessage());
+        }
     }
 
     public function testAnHttpCallTakesItsOptionsAsAMap(): void

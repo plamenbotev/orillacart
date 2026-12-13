@@ -24,5 +24,8 @@ interface RunLog
 
     public function forgetBefore(\DateTimeImmutable $before): void;
 
+    /** Forgets the runs whose message or logged lines hold the text (an erased person's email), any case. */
+    public function forgetMentioning(string $text): void;
+
     public function forgetExtension(string $extension): void;
 }

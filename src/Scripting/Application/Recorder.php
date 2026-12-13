@@ -78,7 +78,8 @@ final class Recorder
     }
 
     /** A message with the secrets it quotes taken out. */
-    private function clean(string $message): string
+    /** The text without the extension's secrets: an error's message may quote one. */
+    public function clean(string $message): string
     {
         foreach ($this->secrets as $secret) {
             if ($secret !== '') {

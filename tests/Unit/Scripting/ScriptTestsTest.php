@@ -296,21 +296,21 @@ final class ScriptTestsTest extends TestCase
               shop: {
                 'shop.customers.find(2)': { id: 2, email: "buyer@example.com", group_ids: [7], orders: 40 },
                 "shop.customers.find": null,
-                'shop.products.search({"sku": "MUG-1"})': [{ id: 81, price: money("12.50") }],
+                'shop.products.search({"sku": "MUG-1"})': { products: [{ id: 81, price: money("12.50") }], next: null },
                 'objects.ticket.find(9)': { id: 9, subject: "Late" },
               }
             } fn() {
               assert shop.customers.find(2).orders == 40
               assert shop.customers.find(3) == null, "any other call"
               let found = shop.products.search({ sku: "MUG-1" })
-              assert found[0].price == money("12.50"), "an amount is money"
+              assert found.products[0].price == money("12.50"), "an amount is money"
               assert shop.orders.find(5).real, "what the map does not name is the shop's"
               assert objects.ticket.find(9).subject == "Late", "the extension's own records too"
               assert objects.note.find(9) == null, "another kind is the real store's"
             }
 
             test "a call the map does not answer" {
-              shop: { 'shop.products.search({"sku": "MUG-1"})': [] }
+              shop: { 'shop.products.search({"sku": "MUG-1"})': { products: [], next: null } }
             } fn() {
               shop.products.search({ sku: "LAMP" })
             }

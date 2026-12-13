@@ -49,7 +49,7 @@ final class ScriptFreeHtml
         }
         if (!class_exists(\WP_HTML_Tag_Processor::class)) {
             // Outside WordPress (a build, a unit test) nothing reaches a browser; inside it, the API is there (6.7).
-            return \defined('ABSPATH') ? self::escaped($html) : $html;
+            return \defined('ABSPATH') ? self::escaped($html) : self::closed($html);
         }
         $html = (string) preg_replace('/\x00/', "\u{FFFD}", $html);
         $processor = new \WP_HTML_Tag_Processor($html);
@@ -81,7 +81,20 @@ final class ScriptFreeHtml
             return self::escaped($html);
         }
 
-        return $processor->get_updated_html();
+        return self::closed($processor->get_updated_html());
+    }
+
+    /**
+     * The piece with no `<` left open at its end. Each template, block and slot is cleaned by itself and printed
+     * next to the others: a piece ending in "see <" is text here, and the start of a tag once the next piece
+     * (`img src=x onerror=…>`) follows it. What comes after the last `>` is text, so a `<` there is written as one.
+     */
+    private static function closed(string $html): string
+    {
+        $end = strrpos($html, '>');
+        $tail = $end === false ? $html : substr($html, $end + 1);
+
+        return str_contains($tail, '<') ? substr($html, 0, \strlen($html) - \strlen($tail)) . str_replace('<', '&lt;', $tail) : $html;
     }
 
     /** Whether the script is one asset() printed: the address it served, `defer`, nothing else, nothing inside. */

@@ -190,12 +190,15 @@ final class Context
         $this->changedSettings[$key] = $value;
     }
 
-    /** A line the script logged, for the run's record: the first MOST_LOG_LINES of them. */
-    public function logged(string $level, string $message): void
+    /** A line the script logged, for the run's record: the first MOST_LOG_LINES of them. Whether it was kept. */
+    public function logged(string $level, string $message): bool
     {
-        if (\count($this->log) < self::MOST_LOG_LINES) {
-            $this->log[] = ['level' => $level, 'message' => $message];
+        if (\count($this->log) >= self::MOST_LOG_LINES) {
+            return false;
         }
+        $this->log[] = ['level' => $level, 'message' => $message];
+
+        return true;
     }
 
     /** @return list<array{level: string, message: string}> */

@@ -129,7 +129,7 @@ final class Debugging
         return [
             'what' => $what,
             'outcome' => $outcome,
-            'message' => $message,
+            'message' => $message === null ? null : $recorder->clean($message),
             'cut' => $recorder->cut(),
             'sources' => $scripts,
             'steps' => $steps,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Setting;
+use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Packages\Application\Dto\ArchiveFile;
 use OrillaCart\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCart\Packages\Application\Dto\EnablePackage;
@@ -69,6 +70,7 @@ final readonly class PackageService implements StoppedExtensions
         private ?AnonymousCaller $callers = null,
         private ?RateLimiter $limits = null,
         private ?ExtensionCache $cache = null,
+        private ?Jobs $jobs = null,
     ) {}
 
     /** The guard that lets one anonymous caller's failures count once an hour (TransientRateLimiter). */
@@ -197,6 +199,8 @@ final readonly class PackageService implements StoppedExtensions
         $this->translations?->forget($package);
         $this->assets?->forget($slug);
         $this->cache?->forgetExtension($slug);
+        // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
+        $this->jobs?->forgetMentioning(ExtensionJobHandler::TYPE, '"extension":"' . $slug . '"');
         $this->packages->remove($package);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
     }
@@ -285,7 +289,7 @@ final readonly class PackageService implements StoppedExtensions
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
             $recording = Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack);
-            $saved = new ExtensionRecording($slug, ExtensionRecording::CONSOLE, $what, $outcome, $message, $recording, $this->clock->now());
+            $saved = new ExtensionRecording($slug, ExtensionRecording::CONSOLE, $what, $outcome, $message === null ? null : $recorder->clean($message), $recording, $this->clock->now());
             $this->recordings?->save($saved);
             $recording = ['id' => $saved->id() === 0 ? null : $saved->id()] + $recording;
         }

@@ -32,9 +32,10 @@ interface Products
 
     /**
      * Products by SKU (a variation's finds its product), words in the name, or category, whichever are given and
-     * all of them, published or not; at most $limit, newest first (API 26).
+     * all of them, published or not; at most $limit (1 to 100), newest first (API 26). $page is which page of them,
+     * from 1 (API 31): fewer than $limit found says there is no page after it.
      *
      * @return list<ProductSummary>
      */
-    public function search(?string $sku = null, ?string $words = null, ?int $categoryId = null, int $limit = 20): array;
+    public function search(?string $sku = null, ?string $words = null, ?int $categoryId = null, int $limit = 20, int $page = 1): array;
 }

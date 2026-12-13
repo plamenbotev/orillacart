@@ -80,8 +80,8 @@ final readonly class ExtensionFunctions implements HostNamespace
             }, 2, 2, 'settings.set(key, value): saves one of the extension\'s declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once', null, HostFunction::QUERY, writes: true),
             ...array_map(fn(string $level): HostFunction => new HostFunction('log.' . $level, function (Context $c, mixed $message, mixed $data = null) use ($level): null {
                 $text = mb_strimwidth(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)), 0, 500, '…');
-                $c->logged($level, $text);
-                if ($level !== 'info') {
+                // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it.
+                if ($c->logged($level, $text) && $level !== 'info') {
                     $this->logger->log($level === 'warn' ? LogLevel::WARNING : LogLevel::ERROR, 'Extension {extension}: {message}', ['extension' => $c->grant->extension, 'message' => $text]);
                 }
 

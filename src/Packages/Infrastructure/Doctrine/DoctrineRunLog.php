@@ -34,6 +34,35 @@ final readonly class DoctrineRunLog implements RunLog
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRun::class . ' r WHERE r.ranAt < :before')->setParameter('before', $before)->execute();
     }
 
+    public function forgetMentioning(string $text): void
+    {
+        $this->forgetHolding(ExtensionRun::class, ['message', 'used'], $text);
+    }
+
+    /**
+     * Rows of the table that hold the text in one of the columns, any case: as written, and as JSON writes it.
+     *
+     * @param class-string $entity
+     * @param list<string> $columns
+     */
+    private function forgetHolding(string $entity, array $columns, string $text): void
+    {
+        if (trim($text) === '') {
+            return;
+        }
+        $forms = array_unique([$text, trim((string) json_encode($text), '"')]);
+        $where = [];
+        $values = [];
+        foreach ($columns as $column) {
+            foreach ($forms as $form) {
+                $where[] = 'LOWER(CAST(' . $column . ' AS CHAR)) LIKE ?';
+                $values[] = '%' . addcslashes(mb_strtolower($form), '%_\\') . '%';
+            }
+        }
+        $table = $this->entityManager->getClassMetadata($entity)->getTableName();
+        $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $table . ' WHERE ' . implode(' OR ', $where), $values);
+    }
+
     public function forgetExtension(string $extension): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRun::class . ' r WHERE r.extension = :e')->setParameter('e', $extension)->execute();

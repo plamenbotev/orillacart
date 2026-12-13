@@ -43,7 +43,7 @@ final readonly class JobFunctions implements HostNamespace
                 $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, 'method' => $method, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
 
                 return $name . ':' . $id;
-            }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB, takesValues: true),
+            }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB, takesValues: true),
             new HostFunction('jobs.cancel', function (Context $c, mixed $id): bool {
                 $id = Ops::text($id);
                 $at = strpos($id, ':');

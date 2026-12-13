@@ -52,16 +52,20 @@ final readonly class CustomerSummaries implements Customers
         return $this->find($id) ?? throw new \LogicException(\sprintf('The customer %d just made is not one of the shop\'s.', $id));
     }
 
-    public function search(?string $email, ?string $words = null, int $limit = 20): array
+    public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array
     {
         $limit = max(1, min(100, $limit));
+        $page = max(1, $page);
         if ($email !== null && trim($email) !== '') {
+            if ($page > 1) {
+                return [];
+            }
             $id = $this->accounts->idOf(mb_strtolower(trim($email)));
             $found = $id === null ? null : $this->find($id);
 
             return $found === null ? [] : [$found];
         }
-        $page = $this->customers->customers(new CustomerQuery(search: $words, perPage: $limit));
+        $page = $this->customers->customers(new CustomerQuery(search: $words, page: $page, perPage: $limit));
 
         return array_values(array_filter(array_map(fn($view): ?CustomerSummary => $this->find($view->id), $page->customers)));
     }

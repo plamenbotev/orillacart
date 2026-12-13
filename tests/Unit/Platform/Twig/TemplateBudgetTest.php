@@ -31,11 +31,12 @@ final class TemplateBudgetTest extends TestCase
         yield 'a macro calling itself' => ['{% macro m(n) %}{{ _self.m(n) }}{% endmacro %}{{ _self.m(1) }}', 'The extension\'s template'];
         yield 'huge decimals' => ['{{ 1|number_format(2000000000) }}', 'number_format takes 0 to 20 decimals'];
         yield 'a huge field' => ['{{ "%01000000000d"|format(1) }}', 'format takes fields of at most 1000 characters'];
-        yield 'a doubling string' => ['{% set s = "x" %}{% for i in 1..40 %}{% set s = s ~ s %}{% endfor %}{{ s|length }}', 'took more than 32 MB'];
-        yield 'a string doubled with no loop' => ['{% set x = "xx" %}' . str_repeat('{% set x = x ~ x %}', 26) . '{{ x|length }}', 'took more than 32 MB'];
-        yield 'a string doubled in one print' => ['{% set x = "' . str_repeat('x', 1024) . '" %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{{ (x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x)|length }}', 'took more than 32 MB'];
-        yield 'replace growing a string' => ['{% set x = "' . str_repeat('a', 1000) . '" %}{% set x = x|replace({a: "' . str_repeat('b', 1000) . '"}) %}{% set x = x|replace({b: "' . str_repeat('c', 100) . '"}) %}{{ x|length }}', 'took more than 32 MB'];
+        yield 'a doubling string' => ['{% set s = "x" %}{% for i in 1..40 %}{% set s = s ~ s %}{% endfor %}{{ s|length }}', 'is at most 1 MB'];
+        yield 'a string doubled with no loop' => ['{% set x = "xx" %}' . str_repeat('{% set x = x ~ x %}', 26) . '{{ x|length }}', 'is at most 1 MB'];
+        yield 'a string doubled in one print' => ['{% set x = "' . str_repeat('x', 1024) . '" %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{% set x = x ~ x ~ x ~ x %}{{ (x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ x)|length }}', 'is at most 1 MB'];
+        yield 'replace growing a string' => ['{% set x = "' . str_repeat('a', 1000) . '" %}{% set x = x|replace({a: "' . str_repeat('b', 1000) . '"}) %}{% set x = x|replace({b: "' . str_repeat('c', 100) . '"}) %}{{ x|length }}', 'is at most 1 MB'];
         yield 'a list doubled with no loop' => ['{% set x = [1] %}' . str_repeat('{% set x = x|merge(x) %}', 26) . '{{ x|length }}', 'took more than 32 MB'];
+        yield 'filters turning a long text over, turn after turn' => ['{% set s %}{% for i in 1..2000 %}' . str_repeat('x', 500) . '{% endfor %}{% endset %}{% for a in 1..9 %}{% for i in 1..10000 %}{% if s|upper|lower|reverse|split("", 64)|length %}{% endif %}{% endfor %}{% endfor %}', 'ran longer than 2 seconds'];
         yield 'a template including itself' => ['{{ include("x/greeter/t.html.twig") }}', 'nest more than 32 deep'];
         yield 'a template including itself by tag' => ['{% include "x/greeter/t.html.twig" %}', 'nest more than 32 deep'];
         yield 'a block inside itself' => ['{% block a %}{{ block("a") }}{% endblock %}', 'nest more than 32 deep'];

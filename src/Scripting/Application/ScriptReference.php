@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Scripting\Application;
 
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\Parser;
 
 /**
@@ -15,7 +16,7 @@ use OrillaCart\Scripting\Domain\Parser;
 final readonly class ScriptReference
 {
     public const array DECLARATIONS = [
-        'extension "id" { name, version, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }' => 'what the extension is and what it asks for',
+        'extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }' => 'what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it',
         'settings { key: text|secret|boolean|number|choice { label, required, help, of } }' => 'the settings a manager fills in; read with settings.get(key)',
         'payment_gateway "id" { name; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }' => 'a payment provider',
         'shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }' => 'a shipping provider',
@@ -171,13 +172,13 @@ final readonly class ScriptReference
 
     /** What an extension may ask for under `needs`, and what each grants. */
     public const array PERMISSIONS = [
-        'orders: read' => 'shop.orders.find, is_marked, quote; the order map in handlers',
+        'orders: read' => 'shop.orders.find, search, is_marked, quote; the order map in handlers (order_action, order_column)',
         'orders: write' => 'shop.orders.mark and unmark',
-        'orders: create' => 'shop.orders.create: places real orders, takes stock, emails the customer; its own permission, granted on purpose',
+        'orders: create' => 'shop.orders.create: places real orders and takes stock; with email_customer it emails the customer, which needs email: send too; its own permission, granted on purpose',
         'products: read' => 'shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list',
         'products: write' => 'shop.products.mark and unmark; create, change, add_variation and change_variation (drafts until published); shop.attributes.save_set, shop.categories.ensure',
         'products: publish' => 'shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose',
-        'customers: read' => 'shop.customers.find, search',
+        'customers: read' => 'shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
         'email: send' => 'shop.email.send: email in the shop\'s layout, from its address, five a run',
         'http: ["host.example", …]' => 'http.* calls to those hosts over HTTPS; the manager grants each host',
@@ -214,7 +215,11 @@ final readonly class ScriptReference
         'object_list_or_map_bytes' => 65536,
         'cache_value_bytes' => 65536,
         'cache_longest_seconds' => 2592000,
+        'cache_values' => 1000,
+        'cache_total_bytes' => 8388608,
         'log_lines_per_run' => 20,
+        'job_due_within_days' => 90,
+        'search_reach' => 10000,
         'regex_pattern_length' => 1000,
         'regex_matches' => 1000,
         'webhook_tolerance_seconds' => 300,
@@ -225,6 +230,8 @@ final readonly class ScriptReference
         'route_cache_longest_seconds' => 3600,
         'template_loop_turns' => 100000,
         'template_range' => 10000,
+        'template_seconds' => 2,
+        'template_text_bytes' => 1048576,
     ];
 
     public function __construct(private HostCatalog $catalog, private ?ScriptGuide $guide = null) {}
@@ -235,6 +242,8 @@ final readonly class ScriptReference
     public function reference(): array
     {
         return [
+            // The language is frozen (Domain\Language): it changes only by adding, and this counts what was added.
+            'version' => Language::VERSION,
             'language' => 'At the top level, beside the declarations: fn name(args) { } and constants, let NAME = a value written out (a number, a string, true, false, null, money("9.00"), a list or a map of those). Statements: let x = …, x = …, if … { } elif … { } else { }, for item in list { }, for key, value in map { }, while … { }, return, break, continue, try { } catch e { }, fail unavailable("…") | refused("…") | error("…") (also as a value: x ?? fail refused("…")), assert test, "message". Expressions as in Twig: a.b, a["b"], list[-1] (the last), a|filter(args), a is test, a ~ b, a ?? b, a ? b : c, a..b, a ** b, in, not in, starts with, ends with, text matches "/pattern/flags" (i, m, s, x), and, or, not (not a == b is refused: write a != b or not (a == b)); // divides to a whole number, rounded down, and % is what it leaves, with the sign of the divisor; ~ joins after + and - add ("Total: " ~ a + b), as in Twig 4. Values: null, booleans, numbers (1_000, 1e3; whole-number arithmetic past 9223372036854775807 is an error), money(amount), strings ("…" with escapes and #{expression}, \'raw\', """lines""" dedented to the closing quotes), [lists], { maps } ({} is an empty map, written {} as JSON), fn(args) { }. A variable lives in the block that declares it (a branch, a loop, try, catch) and is declared once; each pass of a loop has its own, so a closure made in a loop keeps its pass. Code nests at most 200 deep. A filter or test takes as many arguments as it is written to. A fn(…) { } value sees and changes the variables around it; it may call itself by the name let gives it. Money with a number is money (price + 1, price * 1.2, price / 3, exact to four decimals, rounded half away from zero); price == 0 compares the amount; money / money is a number. A function is called with as many arguments as it takes; a parameter may have a default, written out (fn label(order, short = false)), and those come last. True is everything but null, false, 0, money of nothing, "" and an empty list or map ("0" is true). list[-1] = x changes the last item and list[len(list)] = x adds one; a place further out is an error. A line that only works a value out (a == 2, a sum carried on with + at the start of a line) is a finding. There is no &&, ||, !, ===, +=, ++, else if or // comment: and, or, not, ==, x = x + 1, elif, #. A statement ends at the end of its line; in a list or map written over several lines, the end of a line separates entries as a comma does.',
             'declarations' => self::DECLARATIONS,
             'functions' => array_values(array_map(static fn(HostFunction $function): array => [

@@ -49,13 +49,13 @@ payment_gateway "payfast" {
 An extension declares in `needs` what it must reach, and a manager grants it when enabling it. Each is
 listed with what it opens:
 
-- `orders: read`: shop.orders.find, is_marked, quote; the order map in handlers
+- `orders: read`: shop.orders.find, search, is_marked, quote; the order map in handlers (order_action, order_column)
 - `orders: write`: shop.orders.mark and unmark
-- `orders: create`: shop.orders.create: places real orders, takes stock, emails the customer; its own permission, granted on purpose
+- `orders: create`: shop.orders.create: places real orders and takes stock; with email_customer it emails the customer, which needs email: send too; its own permission, granted on purpose
 - `products: read`: shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list
 - `products: write`: shop.products.mark and unmark; create, change, add_variation and change_variation (drafts until published); shop.attributes.save_set, shop.categories.ensure
 - `products: publish`: shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose
-- `customers: read`: shop.customers.find, search
+- `customers: read`: shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field's check, the account_after slot)
 - `customers: create`: shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose
 - `email: send`: shop.email.send: email in the shop's layout, from its address, five a run
 - `http: ["host.example", …]`: http.* calls to those hosts over HTTPS; the manager grants each host
@@ -108,7 +108,7 @@ failures count towards stopping the extension once an hour each, so nobody switc
 sending the input it breaks on ten times; a failure real traffic meets still stops it.
 
 ## Declarations
-- `extension "id" { name, version, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }`: what the extension is and what it asks for
+- `extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }`: what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it
 - `settings { key: text|secret|boolean|number|choice { label, required, help, of } }`: the settings a manager fills in; read with settings.get(key)
 - `payment_gateway "id" { name; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }`: a payment provider
 - `shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }`: a shipping provider
@@ -219,7 +219,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### jobs
 
 - jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting
-- jobs.push(name, payload?, { at?, key? }): runs the extension's job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment, in the shop's timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job's id, for jobs.cancel
+- jobs.push(name, payload?, { at?, key? }): runs the extension's job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop's timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job's id, for jobs.cancel
 
 ### json
 
@@ -300,9 +300,9 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.categories.list(): every product category { id, name, parent_id, path, products }, by path [needs products:read]
 - shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer's account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test's body [needs customers:create; in tests: none]
 - shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order's and addresses_from_order its number (else null) [needs customers:read]
-- shop.customers.search({ email, words, limit }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first; up to limit (20, at most 100); a query more for every five found [needs customers:read]
+- shop.customers.search({ email, words, limit, page }): the shop's customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found [needs customers:read]
 - shop.email.send(to, subject, html, reply_to?): an email in the shop's layout, from its address; true when the mail system took it [needs email:send]
-- shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields }): places the order as the shop does by hand, and answers the order map; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test's body [needs orders:create; in tests: none]
+- shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields, email_customer, test }): places the order as the shop does by hand, and answers the order map; email_customer true sends the customer the shop's order email (needs email: send, counts as one of the run's emails), test true makes it a test order, never emailed, invoiced or counted; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test's body [needs orders:create; in tests: none]
 - shop.orders.find(number): the order, or null [needs orders:read]
 - shop.orders.is_marked(number, filter_id): whether the order is under the filter [needs orders:read]
 - shop.orders.mark(number, filter_id): puts the order under the extension's order filter; false when there is no such order [needs orders:write]
@@ -317,7 +317,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.products.is_marked(product_id, filter_id): whether the product is under the filter [needs products:read]
 - shop.products.mark(product_id, filter_id): puts the product under the extension's product filter [needs products:write]
 - shop.products.publish(product_id): puts the product on sale; shoppers see it. In a test's body it needs no permission for a product the test made [needs products:publish; in tests: none]
-- shop.products.search({ sku, words, category_id, limit }): products by SKU, name or category, drafts too, newest first; up to limit (20, at most 100); a query more for every five found [needs products:read]
+- shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last), up to the first 10 000 found; a query more for every five found [needs products:read]
 - shop.products.trash(product_id): moves it to the trash; placed orders keep it [needs products:publish]
 - shop.products.unmark(product_id, filter_id): takes the product out of the filter [needs products:write]
 - shop.products.unpublish(product_id): takes it back to a draft [needs products:publish]

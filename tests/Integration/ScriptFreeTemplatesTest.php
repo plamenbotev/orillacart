@@ -94,7 +94,10 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         yield 'noscript' => ['<noscript><p title="</noscript><img src=x onerror=x()>"></p></noscript>', '&lt;noscript&gt;&lt;p title=&quot;&lt;/noscript&gt;&lt;img src=x onerror=x()&gt;&quot;&gt;&lt;/p&gt;&lt;/noscript&gt;'];
         yield 'an open comment' => ['<p>a</p><!-- ', '&lt;p&gt;a&lt;/p&gt;&lt;!-- '];
         yield 'plain HTML' => ['<form action="/cart" method="post"><input name="q" value="a &amp; b"><a href="https://example.com/?a=1&amp;b=2" target="_blank">x</a></form>', '<form action="/cart" method="post"><input name="q" value="a &amp; b"><a href="https://example.com/?a=1&amp;b=2" target="_blank">x</a></form>'];
-        yield 'text' => ['Just 5 < 6', 'Just 5 < 6'];
+        yield 'text' => ['Just 5 < 6', 'Just 5 &lt; 6'];
+        // The next piece printed (`img src=x onerror=…>`) would make a tag of it (PLAN 886).
+        yield 'a piece ending where a tag would begin' => ['<p>Downloads</p>see <', '<p>Downloads</p>see &lt;'];
+        yield 'text ending where a tag would begin' => ['Thanks <', 'Thanks &lt;'];
     }
 
     #[DataProvider('pieces')]

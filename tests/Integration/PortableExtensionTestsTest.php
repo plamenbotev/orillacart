@@ -53,11 +53,15 @@ final class PortableExtensionTestsTest extends RestTestCase
           assert again.addresses_from_order == second.number and again.billing.street == "1 Navy Way", json.text(again)
           assert shop.customers.find(with.id).addresses_from_order == null, "the account keeps its own"
 
-          let found = shop.customers.search({ email: "PROBE-WITH@example.com" })
+          let found = shop.customers.search({ email: "PROBE-WITH@example.com" }).customers
           assert len(found) == 1 and found[0].id == with.id, json.text(found)
           let worded = shop.customers.search({ words: "Lovelace" })
-          assert len(worded) == 1 and worded[0].id == with.id, json.text(worded)
-          assert len(shop.customers.search({ email: "nobody-here@example.com" })) == 0
+          assert len(worded.customers) == 1 and worded.customers[0].id == with.id and worded.next == null, json.text(worded)
+          let one = shop.customers.search({ words: "probe", limit: 1 })
+          assert one.next == 2 and len(one.customers) == 1, json.text(one)
+          let two = shop.customers.search({ words: "probe", limit: 1, page: one.next })
+          assert len(two.customers) == 1 and two.customers[0].id != one.customers[0].id, json.text(two)
+          assert len(shop.customers.search({ email: "nobody-here@example.com" }).customers) == 0
 
           objects.note.create({ customer: with.id, text: "made in the test" })
           fields.set("customer", without.id, "tier", "gold")
@@ -200,7 +204,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $this->install(['main.ocs' => $this->probe(), 'more.ocs' => "test \"saved too\" fn() { assert true }\n"]);
 
         // One file more: the manifest and its needs are still the saved main.ocs's.
-        $tests = $this->tests(['extra.ocs' => "test \"sent\" fn() { assert len(shop.customers.search({ limit: 1 })) <= 1 }\n"]);
+        $tests = $this->tests(['extra.ocs' => "test \"sent\" fn() { assert len(shop.customers.search({ limit: 1 }).customers) <= 1 }\n"]);
         self::assertSame(['makes what it needs on any shop', 'what is not the shop\'s is refused', 'a trade customer with forty orders', 'the stock modes it lists', 'saved too', 'sent'], array_column($tests, 'name'));
         self::assertSame([true, true, true, true, true, true], array_column($tests, 'ok'), (string) wp_json_encode($tests));
 

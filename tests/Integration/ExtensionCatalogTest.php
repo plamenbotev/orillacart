@@ -35,8 +35,10 @@ final class ExtensionCatalogTest extends RestTestCase
           assert v.price == money("13.00") and v.available == 3, json.text(v)
           objects.price.create({ product: p.id, unit: money("10.00") })
           let found = shop.products.search({ sku: "TEST-MUG-1" })
-          assert len(found) == 1 and found[0].id == p.id, json.text(found)
-          assert len(shop.products.search({ category_id: category })) == 1
+          assert len(found.products) == 1 and found.products[0].id == p.id and found.next == null, json.text(found)
+          assert len(shop.products.search({ category_id: category }).products) == 1
+          let first = shop.products.search({ category_id: category, limit: 1 })
+          assert first.next == 2 and len(shop.products.search({ category_id: category, limit: 1, page: first.next }).products) == 0, json.text(first)
           let changed = shop.products.change(p.id, { price: "15.00", attributes: [{ name: "Colour", options: ["Red", "Blue", "Green"] }] })
           assert len(changed.attributes[0].options) == 3 and changed.attributes[0].id == p.attributes[0].id, json.text(changed.attributes)
           assert changed.price == money("13.00"), "with variations, the lowest of theirs: " ~ changed.price

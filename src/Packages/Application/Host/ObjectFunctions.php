@@ -166,7 +166,8 @@ final readonly class ObjectFunctions implements HostNamespace
 
     /**
      * The customers and objects the values name are there: a customer one of the shop's (not its staff, not another
-     * site's user); an object one of the extension's own. Products and orders the store checks.
+     * site's user). Products and orders the store checks; a reference to an object is the id as given, and reading it
+     * (objects.<type>.find) finds only the extension's own.
      *
      * @param array<string, mixed> $data checked by ObjectDefinitions::check
      *

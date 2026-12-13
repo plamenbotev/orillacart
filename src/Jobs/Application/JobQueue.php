@@ -31,6 +31,12 @@ interface JobQueue
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool;
 
     /**
+     * Removes the pending jobs of the type whose payload holds the text (an erased person's email), any case,
+     * unless they run now; how many.
+     */
+    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int;
+
+    /**
      * Takes due jobs of the lanes (all lanes when none are named), oldest due first, for a while.
      *
      * @param list<string> $queues

@@ -48,6 +48,8 @@ final class Version
      * 29: the shop's products as shoppers find them, with its filters and their counts (Registry::catalog,
      * Catalog\CatalogQuery, CatalogPage, CatalogProduct, CatalogFacet).
      * 30: finding the shop's orders (Orders::search, Order\OrderQuery).
+     * 31: the pages after the first of the products and customers found (the $page of Products::search and
+     * Customers::search).
      */
-    public const int CURRENT = 30;
+    public const int CURRENT = 31;
 }

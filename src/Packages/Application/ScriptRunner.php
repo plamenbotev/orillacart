@@ -120,7 +120,7 @@ final readonly class ScriptRunner
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
             try {
-                $this->recordings->save(new ExtensionRecording($loaded->package->slug(), ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now));
+                $this->recordings->save(new ExtensionRecording($loaded->package->slug(), ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now));
             } catch (\Throwable $e) {
                 // A recording is the developer's; the shop's run goes on without it.
                 $this->logger->warning('The capture of "{extension}" could not be saved: {message}', ['extension' => $loaded->package->slug(), 'message' => $e->getMessage()]);

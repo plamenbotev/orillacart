@@ -54,6 +54,20 @@ final class MemoryJobQueue implements JobQueue
         return true;
     }
 
+    public function forgetMentioning(string $type, string $text, \DateTimeImmutable $now): int
+    {
+        $forgotten = 0;
+        foreach ($this->jobs as $id => $job) {
+            $running = $job['lockedUntil'] !== null && $job['lockedUntil'] > $now;
+            if ($job['type'] === $type && !$running && trim($text) !== '' && mb_stripos((string) json_encode($job['payload']), trim((string) json_encode($text), '"')) !== false) {
+                unset($this->jobs[$id]);
+                ++$forgotten;
+            }
+        }
+
+        return $forgotten;
+    }
+
     public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array
     {
         $due = array_filter($this->jobs, static fn(array $job): bool => ($queues === [] || \in_array($job['queue'], $queues, true)) && $job['at'] <= $now && ($job['lockedUntil'] === null || $job['lockedUntil'] <= $now));

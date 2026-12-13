@@ -51,7 +51,8 @@ final class ScriptedAdminPages
         $position = self::beforeSystem();
         foreach ($this->pages() as [$loaded, $declaration, $path, $title]) {
             $slug = self::slug($loaded->package->slug(), $path);
-            $hook = add_submenu_page(self::MENU, $title, $title, Capability::MANAGE_SHOP, $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
+            // WordPress prints a menu's title as HTML: the extension's is text.
+            $hook = add_submenu_page(self::MENU, $title, esc_html($title), Capability::MANAGE_SHOP, $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
             if (\is_string($hook)) {
                 $this->screens[$hook] = true;
             }

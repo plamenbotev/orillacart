@@ -120,7 +120,7 @@ final readonly class PackageTests
             if ($result->recorder !== null) {
                 $outcome = $result->ok ? ExtensionRun::OK : ExtensionRun::ERROR;
                 $recording = Debugging::recording($result->recorder, $scripts, 'test "' . $result->name . '"', $outcome, $result->message, $result->stack);
-                $recording = ['id' => $this->keep($slug, 'test "' . $result->name . '"', $outcome, $result->message, $recording)] + $recording;
+                $recording = ['id' => $this->keep($slug, 'test "' . $result->name . '"', $outcome, $result->message === null ? null : $result->recorder->clean($result->message), $recording)] + $recording;
             }
 
             return [

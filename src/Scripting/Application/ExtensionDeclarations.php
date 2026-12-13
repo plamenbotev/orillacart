@@ -9,6 +9,7 @@ use OrillaCart\Scripting\Domain\Ast\Call;
 use OrillaCart\Scripting\Domain\Ast\Declaration;
 use OrillaCart\Scripting\Domain\Ast\Expr;
 use OrillaCart\Scripting\Domain\Ast\ListLit;
+use OrillaCart\Scripting\Domain\Ast\Literal;
 use OrillaCart\Scripting\Domain\Ast\MapLit;
 use OrillaCart\Scripting\Domain\Ast\Member;
 use OrillaCart\Scripting\Domain\Ast\Name;
@@ -16,6 +17,7 @@ use OrillaCart\Scripting\Domain\Ast\Node;
 use OrillaCart\Scripting\Domain\Ast\Program;
 use OrillaCart\Scripting\Domain\Ast\Spec;
 use OrillaCart\Scripting\Domain\Ast\Str;
+use OrillaCart\Scripting\Domain\Language;
 
 /**
  * What an extension's declarations may say, checked as the package compiles (the rules ScriptReference describes):
@@ -34,7 +36,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
      * @var array<string, array{name: bool, props: list<string>, functions?: array<string, int>, required?: list<string>, handler?: int, handler_required?: bool, nested?: list<string>}>
      */
     private const array KINDS = [
-        'extension' => ['name' => true, 'props' => ['name', 'version', 'needs', 'description']],
+        'extension' => ['name' => true, 'props' => ['name', 'version', 'language', 'needs', 'description']],
         'settings' => ['name' => false, 'props' => ['*']],
         'payment_gateway' => ['name' => true, 'props' => ['name', 'description'], 'functions' => ['start' => 2, 'not_ready' => 3, 'reference' => 1, 'returned' => 3, 'notified' => 2, 'check' => 3, 'refund' => 2], 'required' => ['start'], 'nested' => ['settings']],
         'shipping_method' => ['name' => true, 'props' => ['name', 'description'], 'functions' => ['quote' => 2, 'is_ready' => 1, 'pickup_points' => 2, 'create_shipment' => 2, 'label' => 2, 'cancel_shipment' => 2, 'track' => 2], 'required' => ['quote'], 'nested' => ['settings']],
@@ -79,6 +81,26 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     ];
 
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
+
+    /**
+     * The declarations as the check reads them, for the record of the frozen language (Domain\Language).
+     *
+     * @return array<string, array{name: bool, props: list<string>, functions?: array<string, int>, required?: list<string>, handler?: int, handler_required?: bool, nested?: list<string>}>
+     */
+    public static function kinds(): array
+    {
+        return self::KINDS;
+    }
+
+    /**
+     * What an extension may ask for: each area with its levels, null where it names hosts.
+     *
+     * @return array<string, list<string>|null>
+     */
+    public static function permissions(): array
+    {
+        return self::NEEDS;
+    }
     private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
     private const array OWNERS = ['product', 'order', 'customer'];
 
@@ -223,6 +245,15 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             }
         } elseif ($rules['handler_required'] ?? false) {
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
+        }
+        if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {
+            $written = $declaration->props['language'];
+            $version = $written instanceof Literal && \is_int($written->value) ? $written->value : null;
+            if ($version === null || $version < 1) {
+                $findings[] = self::finding($written, \sprintf('language is the version of the script language the extension was written for, a whole number: language: %d', Language::VERSION));
+            } elseif ($version > Language::VERSION) {
+                $findings[] = self::finding($written, \sprintf('The extension was written for version %d of the script language and this shop reads version %d: update OrillaCart to run it', $version, Language::VERSION));
+            }
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['needs'])) {
             array_push($findings, ...self::needs($declaration->props['needs']));

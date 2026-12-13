@@ -54,9 +54,10 @@ final readonly class AddOnProducts implements Products
         );
     }
 
-    public function search(?string $sku = null, ?string $words = null, ?int $categoryId = null, int $limit = 20): array
+    public function search(?string $sku = null, ?string $words = null, ?int $categoryId = null, int $limit = 20, int $page = 1): array
     {
         $limit = max(1, min(self::MOST_FOUND, $limit));
+        $skipped = (max(1, $page) - 1) * $limit;
         // Each criterion given narrows the others; words keep the newest first, ids otherwise.
         $narrowed = [];
         if ($sku !== null && $sku !== '') {
@@ -67,7 +68,7 @@ final readonly class AddOnProducts implements Products
             $narrowed[] = $this->translations->originals($this->content->productIdsInTerms([$categoryId], []));
         }
         if (($words ?? '') !== '' || $narrowed === []) {
-            $ids = $this->translations->originals($this->content->idsNamed($words ?? '', $narrowed === [] ? $limit * 2 : 1000));
+            $ids = $this->translations->originals($this->content->idsNamed($words ?? '', $narrowed === [] ? ($skipped + $limit) * 2 : max(1000, ($skipped + $limit) * 2)));
         } else {
             $ids = array_shift($narrowed);
             rsort($ids);
@@ -76,13 +77,11 @@ final readonly class AddOnProducts implements Products
             $ids = array_intersect($ids, $other);
         }
         $found = [];
-        foreach (array_unique($ids) as $id) {
+        // A page is counted in what was found, read or not: a product gone meanwhile makes its page shorter.
+        foreach (\array_slice(array_values(array_unique($ids)), $skipped, $limit) as $id) {
             $product = $this->find($id);
             if ($product !== null) {
                 $found[] = $product;
-            }
-            if (\count($found) === $limit) {
-                break;
             }
         }
 

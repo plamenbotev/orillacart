@@ -15,8 +15,10 @@ use Twig\TwigFunction;
  * `range` and `..`, `number_format`, `format`, `replace` and `~` these capped ones, counts every loop turn, macro
  * call and arrow function call here, checks the memory after every `set`, and nests every template and block it
  * renders. One render (TwigRenderer's, with whatever it includes and the slots it reaches) has 100 000 turns,
- * 32 MB more memory and templates and blocks nested 32 deep; past any it stops with TemplateBudgetExceeded. What
- * `~` and `replace` would make is predicted, so a string doubled without a loop stops before the memory is spent.
+ * 32 MB more memory, 2 seconds inside the extensions' templates and templates and blocks nested 32 deep; past any
+ * it stops with TemplateBudgetExceeded. What `~` and `replace` would make is predicted and is a text of at most
+ * 1 MB, so a string doubled without a loop stops before the memory is spent, and no filter is handed a text it
+ * would take seconds and many times the memory to turn over.
  * The shop's and the theme's templates are left alone.
  */
 final class TemplateBudgetExtension extends AbstractExtension
@@ -28,6 +30,10 @@ final class TemplateBudgetExtension extends AbstractExtension
     public const int TURNS = 100000;
     /** How much more memory one render may hold than it started with. */
     public const int MEMORY = 32 * 1024 * 1024;
+    /** The longest text `~` and `replace` make. */
+    public const int TEXT = 1024 * 1024;
+    /** The seconds one render may spend inside the extensions' templates and blocks. */
+    public const float SECONDS = 2.0;
     /** The decimals `number_format` takes. */
     public const int DECIMALS = 20;
     /** The widest field or precision `format` takes. */
@@ -39,6 +45,9 @@ final class TemplateBudgetExtension extends AbstractExtension
     private int $turns = 0;
     private int $nesting = 0;
     private int $memory;
+    /** The seconds spent in the extensions' templates so far, and when the one rendering now began. */
+    private float $spent = 0.0;
+    private ?float $since = null;
 
     public function __construct()
     {
@@ -65,6 +74,8 @@ final class TemplateBudgetExtension extends AbstractExtension
         if ($this->depth++ === 0) {
             $this->turns = 0;
             $this->nesting = 0;
+            $this->spent = 0.0;
+            $this->since = null;
             $this->memory = memory_get_usage();
         }
     }
@@ -80,6 +91,11 @@ final class TemplateBudgetExtension extends AbstractExtension
         if (++$this->turns > self::TURNS) {
             throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran more than %d loop turns', self::TURNS));
         }
+        // Read at every turn: one turn alone can take long, when a filter in it turns over a long text.
+        if ($this->since !== null && $this->spent + microtime(true) - $this->since > self::SECONDS) {
+            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
+        }
+
         return $this->memory();
     }
 
@@ -99,13 +115,31 @@ final class TemplateBudgetExtension extends AbstractExtension
         if ($this->nesting >= self::NESTING) {
             throw new TemplateBudgetExceeded(\sprintf('The extension\'s templates and blocks nest more than %d deep', self::NESTING));
         }
-        ++$this->nesting;
+        if ($this->spent + ($this->since === null ? 0.0 : microtime(true) - $this->since) > self::SECONDS) {
+            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
+        }
+        if ($this->nesting++ === 0) {
+            $this->since = microtime(true);
+        }
         $this->memory();
     }
 
     public function unnest(): void
     {
         $this->nesting = max(0, $this->nesting - 1);
+        if ($this->nesting === 0 && $this->since !== null) {
+            $this->spent += microtime(true) - $this->since;
+            $this->since = null;
+        }
+    }
+
+    /** A text `~` or `replace` is about to make: of at most TEXT bytes, and within the memory left. */
+    private function fits(int $bytes): void
+    {
+        if ($bytes > self::TEXT) {
+            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template joins or replaces in is at most %d MB', self::TEXT / 1024 / 1024));
+        }
+        $this->memory($bytes);
     }
 
     /** Twig's `~`, refused before it is made when the text would not fit in the memory left. */
@@ -113,7 +147,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     {
         $left = self::text($left);
         $right = self::text($right);
-        $this->memory(\strlen($left) + \strlen($right));
+        $this->fits(\strlen($left) + \strlen($right));
 
         return $left . $right;
     }
@@ -135,7 +169,7 @@ final class TemplateBudgetExtension extends AbstractExtension
                 $grows += substr_count($text, $key) * max(0, \strlen(self::text($to)) - \strlen($key));
             }
         }
-        $this->memory(\strlen($text) + $grows);
+        $this->fits(\strlen($text) + $grows);
 
         return CoreExtension::replace($text, $from);
     }

@@ -31,6 +31,13 @@ final class ExtensionDebuggingTest extends RestTestCase
             test "refuses big ones" fn() {
               assert total([{ unit: 9, qty: 1 }]) == 9, "nine"
             }
+
+            fn greet(email) {
+              log.info("mailed " ~ email)
+              return email
+            }
+
+            fn bounce(email) { fail error("no mailbox for " ~ email) }
             OCS,
         'price.ocs' => <<<'OCS'
             fn price(item) {
@@ -119,6 +126,49 @@ final class ExtensionDebuggingTest extends RestTestCase
 
         $runs = $this->request('GET', '/extensions/dbg/runs')->get_data();
         self::assertSame('too much: 10 (at price.ocs:4 in price, from main.ocs:6 in total)', self::rows($runs, 'runs')[0]['message'], 'every failure in the log says where it happened');
+    }
+
+    public function testARecordingIsGoneAfterItsDayWheneverItIsAskedFor(): void
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $run = self::map($this->request('POST', '/extensions/dbg/run', ['function' => 'greet', 'arguments' => ['a@example.com'], 'debug' => true], nonce: true)->get_data());
+        $id = self::text(self::map($run['recording'])['id']);
+        self::assertSame(200, $this->request('GET', '/extensions/dbg/recordings/' . $id)->get_status());
+
+        // No other recording was saved since and the day's task has not run: it is gone all the same (PLAN 881).
+        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET recorded_at = %s WHERE id = %d', $wpdb->prefix . 'orillacart_extension_recordings', gmdate('Y-m-d H:i:s', time() - 25 * 3600), (int) $id));
+        self::assertSame(404, $this->request('GET', '/extensions/dbg/recordings/' . $id)->get_status());
+        self::assertSame([], self::rows($this->request('GET', '/extensions/dbg/recordings')->get_data(), 'recordings'));
+    }
+
+    public function testWhatARunLeftOfAnErasedPersonIsForgotten(): void
+    {
+        $jobs = self::kernel()->container()->get(\OrillaCart\Jobs\Application\Jobs::class);
+        self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
+        foreach (['Erased.Person@example.com', 'stays@example.com'] as $email) {
+            self::assertSame(200, $this->request('POST', '/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
+            $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'dbg', 'job' => 'remind', 'payload' => ['email' => $email]], 'remind-' . $email, new \DateTimeImmutable('+1 day'));
+        }
+        self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+
+        self::assertStringContainsString('no mailbox for Erased.Person@example.com', (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data()));
+
+        // The email as the request for erasure gives it, in another case than the run wrote it.
+        $tools = apply_filters('wp_privacy_personal_data_erasers', []);
+        self::assertIsArray($tools);
+        $tool = $tools['orillacart'] ?? null;
+        self::assertIsArray($tool);
+        self::assertIsCallable($tool['callback']);
+        $tool['callback']('erased.person@example.com', 1);
+
+        $runs = (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data());
+        $recordings = self::rows($this->request('GET', '/extensions/dbg/recordings')->get_data(), 'recordings');
+        self::assertStringNotContainsStringIgnoringCase('erased.person@example.com', $runs);
+        self::assertStringContainsString('stays@example.com', $runs, 'another person\'s stay');
+        self::assertCount(1, $recordings);
+        self::assertSame(1, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        $jobs->cancel(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'remind-stays@example.com');
     }
 
     public function testALiveCaptureRecordsTheNextRunsAndEnds(): void

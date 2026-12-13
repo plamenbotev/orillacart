@@ -19,6 +19,15 @@ An extension cannot reach PHP, files, the database or WordPress. Everything it d
 each of which names the permission it needs and counts against a budget. A manager grants the permissions when
 enabling; the static check refuses a script that calls what its `needs` does not declare.
 
+**The language is frozen.** This guide describes version 1 of it. A script written for a version reads the
+same, means the same and is given the same by every later OrillaCart: the language changes only by adding (a
+function of the shop, an optional argument or a key of a map it takes, a filter, a declaration or an option of
+one, an event, a slot, a permission, a higher limit), and each addition raises the version. Nothing a script can
+use goes or changes its meaning. An extension may say the version it was written for, `language: 1` in its
+`extension` block: a shop that reads an older one refuses it and says to update, instead of failing on the first
+function it does not know. The version a shop reads is `version` in the reference (`GET /script-guide`, the
+`extensions_guide` resource).
+
 ## 2. The shape of a file
 
 ```
@@ -27,6 +36,7 @@ enabling; the static check refuses a script that calls what its `needs` does not
 extension "greeter" {
   name: "Greeter"
   version: "1.0.0"
+  language: 1
   needs: { orders: read }
 }
 
@@ -921,9 +931,12 @@ costs the shop once per choice.
 An extension's templates are files under `templates/` in the package, addressed as
 `x/<extension>/<file>`. They are Twig, sandboxed: the tags `if for set include extends block macro import from
 with apply autoescape`, the storefront's filters and functions (`__`, `_x`, `_n`, `_nx`, `slot`, `date`, `range`, the price
-helpers), no raw PHP objects. A template that compiles against the sandbox passes the static check. One render
-has 100 000 loop turns (each `for` turn, macro call and arrow function call) and 32 MB of memory, checked after
-every `set` and before every `~` and `replace` makes its text; templates (included, embedded, extended) and blocks
+helpers), no raw PHP objects. `slot('<name>', …)` is written only in an override of the shop's template that
+slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string: an extension's own
+templates add to a slot, they do not fill one. A template that compiles against the sandbox passes the static check. One render
+has 100 000 loop turns (each `for` turn, macro call and arrow function call), 2 seconds inside the extensions'
+templates and 32 MB of memory, checked after every `set` and before every `~` and `replace` makes its text, which
+is at most 1 MB; templates (included, embedded, extended) and blocks
 nest at most 32 deep; `range` and `..` make at most 10 000 numbers, `number_format` takes 0 to 20 decimals and
 `format` fields of at most 1 000 characters. Past any of them the render fails.
 
@@ -1072,7 +1085,15 @@ records a query finds and answer how many; more is done a page at a time. The `w
 every record, `{ "id >": 0 }`), and each 25 records changed count as a query of the run's 50.
 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
-personal data request, whichever field it is, and a record goes with an order deleted for good. A `money` field
+personal data request, whichever field it is, and a record goes with an order deleted for good.
+
+**What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to
+the customer or to their orders, its fields on them, and what its runs left with the person's email in it: the
+lines of the run log, the debugger's recordings and the jobs still waiting. It cannot find the rest, so keep a
+person's data where it can: in a record with a `customer` or `order` reference, not as an email in a text field
+of a record that refers to nobody, and not in a setting. Elsewhere pass the id, not the email: a job's payload
+holds `{ customer: 12 }` and the job looks the customer up, and finds none once they are erased. What is kept
+by a key (`cache.set`) lives at most 30 days, a recording a day, a failed job 30 days. A `money` field
 keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A `boolean`
 takes true or false, a number (0 is false) or what a form sends as text: `"1"`, `"true"`, `"yes"`, `"on"` are
 true, `"0"`, `"false"`, `"no"`, `"off"` and an empty text false, and any other text is an error. A text indexed
@@ -1161,7 +1182,7 @@ every "daily" fn() {
   and the `extensions_guide` resource, and the shop's REST API the `rest_api` resource.
 - `job "<name>" fn(payload)` runs when the extension calls `jobs.push("<name>", payload, options?)`. `options` is
   `{ at, key }`, or the `at` alone: a moment in the shop's timezone (`"2026-12-24 09:00"`) or `"30 minutes"` from
-  now. A `key` makes it one of a kind: a second push of the same name and key while the first waits is the first
+  now, within 90 days (for later, a job that pushes the next). A `key` makes it one of a kind: a second push of the same name and key while the first waits is the first
   (`jobs.push("sync", { id: 7 }, { key: "product-7" })`). `jobs.push` answers the job's id, and
   `jobs.cancel(id)` takes back one that has not started (true when it did). The payload is kept as JSON, at most
   64 KB, money as money in its currency. A run pushes at most 100 jobs, and an extension 10 000 an hour; past
@@ -1225,7 +1246,7 @@ an error goes to the shop's log as well, where the manager looks for problems.
 | `shop.orders.quote(order)`                                | `orders: read`             | what it would cost, how it ships |
 | `shop.products.find(id)`                                  | `products: read`           | the product map, or null        |
 | `shop.products.mark(id, filter)`, `unmark`, `is_marked`   | `products: write` / `read` | the extension's product filters |
-| `shop.products.search({ sku, words, category_id, limit })` | `products: read`          | product maps, drafts too        |
+| `shop.products.search({ sku, words, category_id, limit, page })` | `products: read`    | `{ products, next }`, drafts too |
 | `shop.catalog.list(query)`                                | none                       | a page of what shoppers find (§9) |
 | `shop.products.create(product)`, `change(id, product)`    | `products: write`          | the product map                 |
 | `shop.products.add_variation(id, v)`, `change_variation(id, variation_id, v)` | `products: write` | the variation map |
@@ -1233,7 +1254,7 @@ an error goes to the shop's log as well, where the manager looks for problems.
 | `shop.attributes.sets()`, `save_set(set)`                 | `products: read` / `write` | attribute set maps              |
 | `shop.categories.list()`, `ensure(path)`                  | `products: read` / `write` | category maps / the id          |
 | `shop.customers.find(id)`                                 | `customers: read`          | the customer map, or null       |
-| `shop.customers.search({ email, words, limit })`          | `customers: read`          | customer maps                   |
+| `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
 | `shop.email.send(to, subject, html, reply_to?)`           | `email: send`              | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
@@ -1261,14 +1282,34 @@ them), `limit` (20, at most 100). `before: result.next` gives the page after. A 
 not have (`statuses`, `qty`) is an error that names the ones it takes, never a search of everything. The orders and products a search
 reads count as queries, one for every five found, and what it gives against the run's bytes.
 
+**The pages of a search.** Every search of the shop answers a map with what it found and `next`, which is null
+after the last page: orders `{ orders, next }` with `before: result.next`, products `{ products, next }` and
+customers `{ customers, next }` with `page: result.next` (pages count from 1). `limit` is 20 when not said and at
+most 100. The pages of products and customers reach the first 10 000 found; past them the search is narrowed
+(a category, more words), as every page reads the ones before it.
+
+```
+fn every_product_of(category_id) {
+  let all = []
+  let page = 1
+  while page != null {
+    let found = shop.products.search({ category_id: category_id, limit: 100, page: page })
+    for product in found.products { all = all ~ [product.id] }
+    page = found.next
+  }
+  return all
+}
+```
+
 **The customer map**: id, email, first_name, last_name, registered_at, billing and shipping_address (as the
 order map's, or null), group_ids, orders (how many they placed), addresses_from_order. Where the account keeps no
 address but they ordered, billing and shipping_address are their latest order's and `addresses_from_order` is
 that order's number; it is null when the addresses are the account's. Nothing of their login.
 
 **Finding and making customers.** `shop.customers.search({ email: "ada@example.com" })` answers the shop's
-customer with that whole address, any case, as a list of one or none; `{ words: "Lovelace" }` matches words in
-their email or name, newest first, up to `limit` (20, at most 100). Staff and another site's users are never
+customer with that whole address, any case, as `{ customers, next }` with one customer or none; `{ words:
+"Lovelace" }` matches words in their email or name, newest first, up to `limit` (20, at most 100), and `page:
+result.next` gives the ones after. Staff and another site's users are never
 customers. `shop.customers.create({ email, first_name, last_name, billing, shipping_address, test })` makes the
 account as the shop does by hand: no sign-up email, nobody told, a password nobody knows until the customer sets
 theirs with the lost-password link. `billing` and `shipping_address` are optional addresses as the order map has
@@ -1536,12 +1577,12 @@ test "a customer of forty orders is gold" {
   shop: {
     'shop.customers.find(2)': { id: 2, email: "big@example.com", orders: 40, group_ids: [] },
     "shop.customers.find": null,
-    'shop.products.search({"sku": "MUG-1"})': [{ id: 81, name: "Mug", price: money("12.50") }],
+    'shop.products.search({"sku": "MUG-1"})': { products: [{ id: 81, name: "Mug", price: money("12.50") }], next: null },
   }
 } fn() {
   assert tier(2) == "gold"
   assert shop.customers.find(3) == null
-  assert shop.products.search({ sku: "MUG-1" })[0].price == money("12.50")
+  assert shop.products.search({ sku: "MUG-1" }).products[0].price == money("12.50")
 }
 ```
 

@@ -48,7 +48,7 @@ final class ScriptedRoutesTest extends RestTestCase
         admin_page "/tickets" { title: "Tickets", template: "admin.html.twig" } fn(request) {
           return { open: 3, manager: request.user.manager, state: request.query.state ?? "all" }
         }
-        admin_page "/broken" { title: "Broken", template: "admin.html.twig" } fn(request) { fail refused("Not for you.") }
+        admin_page "/broken" { title: "Broken<img src=x onerror=go()>", template: "admin.html.twig" } fn(request) { fail refused("Not for you.") }
         template_data "x/pages/hello.html.twig" fn(context) { return { extra: "added" } }
         OCS;
 
@@ -258,7 +258,8 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertIsArray($shop);
         $items = array_values(array_filter($shop, static fn(mixed $item): bool => \is_array($item) && ($item[4] ?? '') !== 'orillacart-menu-hidden'));
         $titles = array_column($items, 0);
-        self::assertSame(['Tickets', 'Broken', 'System'], \array_slice($titles, -3), 'after the shop\'s groups, before System');
+        // WordPress prints a menu's title as HTML: an extension's is text there (PLAN 884).
+        self::assertSame(['Tickets', 'Broken&lt;img src=x onerror=go()&gt;', 'System'], \array_slice($titles, -3), 'after the shop\'s groups, before System');
         $slugs = array_column($items, 2);
         self::assertContains('orillacart-x-pages-tickets', $slugs);
 

@@ -83,9 +83,15 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         } catch (HandlerFailed) {
             return '';
         }
-        $html = $this->cleaner->clean(Values::text($html));
-        if ($mark !== '') {
-            $html = str_contains($html, $mark) ? str_replace($mark, $place->content, $html) : $html . $place->content;
+        $html = Values::text($html);
+        if ($mark === '') {
+            $html = $this->cleaner->clean($html);
+        } else {
+            // Each part around the mark is cleaned by itself, so the mark is where an element's content is: inside
+            // a tag (`<div title="mark">`) the part before it is no tag at all and prints as text, and the inner
+            // blocks' own quotes and brackets never close an attribute of the extension's.
+            $parts = array_map($this->cleaner->clean(...), explode($mark, $html));
+            $html = \count($parts) === 1 ? $parts[0] . $place->content : implode($place->content, $parts);
         }
 
         return $html === '' ? '' : $html . Assets::tags($this->assets, $this->loaded, $this->declaration);

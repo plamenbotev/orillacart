@@ -10,6 +10,8 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
+use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
@@ -26,6 +28,7 @@ use OrillaCart\Scripting\Application\Host\RegexFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\EmptyMap;
+use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -149,8 +152,20 @@ final class HostEdgesTest extends TestCase
         $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
 
-        self::assertCount(20, (array) $context->call('shop.customers.search', [['words' => 'ada']]));
+        $found = (array) $context->call('shop.customers.search', [['words' => 'ada']]);
+        self::assertCount(20, (array) $found['customers']);
+        self::assertSame(2, $found['next'], 'a full page says where the next is (PLAN 880)');
         self::assertSame(5, $context->used()['queries'], 'the search, and one for every five it read');
+        self::assertNull(((array) $context->call('shop.customers.search', [['words' => 'ada', 'limit' => 50, 'page' => 3]]))['next'], 'fewer than asked for: the last page');
+
+        foreach ([[['page' => 0], 'page is 1 or more'], [['page' => 101, 'limit' => 100], 'reaches the first 10000 found'], [['page' => 'soon'], 'whole number']] as [$query, $says]) {
+            try {
+                $context->call('shop.customers.search', [$query]);
+                self::fail('Refused: ' . json_encode($query));
+            } catch (ScriptError $e) {
+                self::assertStringContainsString($says, $e->getMessage());
+            }
+        }
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -182,6 +197,18 @@ final class HostEdgesTest extends TestCase
         self::assertSame([], new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile($source, 'given_none')->findings);
     }
 
+    public function testAnExtensionSaysTheVersionOfTheLanguageItWasWrittenFor(): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $findings = static fn(string $language): array => array_map(strval(...), new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\", language: {$language} }\n", 'versioned')->findings);
+
+        self::assertSame([], $findings((string) Language::VERSION));
+        self::assertStringContainsString('this shop reads version ' . Language::VERSION . ': update OrillaCart', implode(' ', $findings((string) (Language::VERSION + 1))));
+        foreach (['"1"', '1.5', '0', 'true'] as $odd) {
+            self::assertStringContainsString('a whole number: language: ' . Language::VERSION, implode(' ', $findings($odd)), $odd);
+        }
+    }
+
     public function testTwoFieldsNeverShareAnExportColumn(): void
     {
         self::assertSame('x_loyalty_points', ScriptedFieldColumn::idOf('loyalty', 'points'));
@@ -191,6 +218,26 @@ final class HostEdgesTest extends TestCase
         self::assertNotSame($first, ScriptedFieldColumn::idOf($long, 'delivery_window_to'), 'cut at forty they were one');
         self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]{0,39}$/', $first);
         self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]{0,39}$/', ScriptedFieldColumn::idOf('a_b', 'c'));
+    }
+
+    public function testOnlyTheLinesARunKeepsReachTheShopsLog(): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            public int $lines = 0;
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                ++$this->lines;
+            }
+        };
+        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
+        for ($line = 0; $line < 60; ++$line) {
+            $context->call('log.error', ['line ' . $line]);
+        }
+
+        self::assertCount(20, $context->log());
+        self::assertSame(20, $logger->lines, 'a loop that logs does not fill the shop\'s log');
     }
 
     public function testAMapInARoutesAnswerStaysAMap(): void

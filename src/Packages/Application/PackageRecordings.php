@@ -32,6 +32,7 @@ final readonly class PackageRecordings
     public function list(string $slug): array
     {
         $this->package($slug);
+        $this->forgetTheOld();
 
         return [
             'recordings' => array_map(self::summary(...), $this->recordings->recent($slug)),
@@ -157,9 +158,16 @@ final readonly class PackageRecordings
         ];
     }
 
+    /** A recording is kept a day, whenever it is asked for: not until the next one is saved or the day's task runs. */
+    private function forgetTheOld(): void
+    {
+        $this->recordings->forgetBefore($this->clock->now()->sub(new \DateInterval('PT' . Recordings::KEPT_HOURS . 'H')));
+    }
+
     private function recording(string $slug, int $id): ExtensionRecording
     {
         $this->package($slug);
+        $this->forgetTheOld();
 
         return $this->recordings->find($slug, $id) ?? throw new HttpException(404, 'orillacart_unknown_recording', \sprintf('The extension has no recording %d: recordings are kept a day.', $id));
     }

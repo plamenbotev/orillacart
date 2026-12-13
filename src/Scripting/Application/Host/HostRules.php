@@ -22,6 +22,7 @@ final class HostRules
     public const int CACHE_KEYS = 1000;
     public const int CACHE_TOTAL_BYTES = 8388608;
     public const int JOB_PAYLOAD_BYTES = 65536;
+    public const int JOB_DAYS_AHEAD = 90;
     public const array HTTP_OPTIONS = ['query', 'json', 'body', 'form', 'headers', 'timeout'];
 
     public static function cacheKey(mixed $key): string
@@ -84,6 +85,10 @@ final class HostRules
             throw new ScriptError(\sprintf('jobs.push takes no option "%s": only at and key', reset($unknown)));
         }
         $at = ($options['at'] ?? null) === null ? null : TimeFunctions::momentIn(Ops::text($options['at']), $now->getTimezone(), $now);
+        if ($at !== null && $at > $now->modify('+' . self::JOB_DAYS_AHEAD . ' days')) {
+            // What waits holds what it was given, a person's data too: it does not wait for years.
+            throw new ScriptError(\sprintf('A job is due within %d days: for later, a job that pushes the next', self::JOB_DAYS_AHEAD));
+        }
         $key = ($options['key'] ?? null) === null ? null : Ops::text($options['key']);
         if ($key !== null && ($key === '' || mb_strlen($key) > 100)) {
             throw new ScriptError('A job\'s key is 1 to 100 characters');

@@ -85,6 +85,12 @@ final readonly class Jobs
         return $this->queue->cancel($type, $uniqueKey, $this->clock->now());
     }
 
+    /** Takes back the pending jobs of the type that hold the text, an erased person's email; how many. */
+    public function forgetMentioning(string $type, string $text): int
+    {
+        return $this->queue->forgetMentioning($type, $text, $this->clock->now());
+    }
+
     /** How many jobs of the type wait, due now or later. */
     public function pending(string $type): int
     {
