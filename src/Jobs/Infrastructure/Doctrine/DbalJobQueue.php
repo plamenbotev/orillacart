@@ -169,7 +169,7 @@ final readonly class DbalJobQueue implements JobQueue
             return 0;
         }
 
-        return $this->forgetWhich($type, HeldEmail::likes($email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email));
+        return $this->forgetWhich($type, HeldEmail::where("LOWER(CONCAT(payload, ' ', COALESCE(last_error, '')))", $email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email));
     }
 
     public function forgetWith(string $type, string $key, string $value): int
@@ -178,7 +178,7 @@ final readonly class DbalJobQueue implements JobQueue
         // `"extension":"loyalty"` and another job's own `extension` further in are not taken for it.
         $like = '%' . addcslashes(mb_strtolower(trim((string) json_encode($value), '"')), '%_\\') . '%';
 
-        return $this->forgetWhich($type, [$like], static function (string $payload) use ($key, $value): bool {
+        return $this->forgetWhich($type, ["LOWER(CONCAT(payload, ' ', COALESCE(last_error, ''))) LIKE ?", [$like]], static function (string $payload) use ($key, $value): bool {
             $read = json_decode($payload, true);
 
             return \is_array($read) && ($read[$key] ?? null) === $value;
@@ -186,16 +186,16 @@ final readonly class DbalJobQueue implements JobQueue
     }
 
     /**
-     * @param list<string>                   $likes every one of them is in the payload and last error, lower case
+     * @param array{string, list<string>}    $where a condition on the payload and last error, and its values
      * @param \Closure(string, string): bool $which given the payload as stored and the last error
      */
-    private function forgetWhich(string $type, array $likes, \Closure $which): int
+    private function forgetWhich(string $type, array $where, \Closure $which): int
     {
         $connection = $this->tables->connection();
         $ids = [];
         $rows = $connection->iterateAssociative(
-            "SELECT id, payload, last_error FROM {$this->tables->jobs()} WHERE type = ?" . str_repeat(" AND LOWER(CONCAT(payload, ' ', COALESCE(last_error, ''))) LIKE ?", \count($likes)),
-            [$type, ...$likes],
+            "SELECT id, payload, last_error FROM {$this->tables->jobs()} WHERE type = ?" . ($where[0] === '' ? '' : ' AND ' . $where[0]),
+            [$type, ...$where[1]],
         );
         foreach ($rows as $row) {
             if ($which(\is_string($row['payload']) ? $row['payload'] : '', \is_string($row['last_error']) ? $row['last_error'] : '')) {

@@ -523,6 +523,7 @@ final class CheckoutServiceTest extends TestCase
         $note = array_pop($notes);
         self::assertNotNull($note);
         self::assertStringContainsString('given back in full', $note->text);
+        self::assertStringContainsString('could not be opened again: its items were no longer in stock.', $note->text, 'the reason it had, not every reason there is');
         self::assertTrue($note->forCustomer);
     }
 

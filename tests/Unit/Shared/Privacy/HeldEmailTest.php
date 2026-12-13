@@ -52,6 +52,11 @@ final class HeldEmailTest extends TestCase
         yield 'quoted right after a letter' => ["IS'ann@x.com'", 'ann@x.com', true];
         yield 'an email that is no text' => ["a \xffann@x.com b", "\xffann@x.com", true];
         yield 'bytes that are no text' => ["\xff ann@x.com \xfe", 'ann@x.com', true];
+        yield 'JSON in a form field in JSON' => ['{"request": "body=%7B%22note%22%3A%20%22Contact%3A%5Cnann%40x.com%22%7D"}', 'ann@x.com', true];
+        yield 'before a sentence with no space' => ['Write to ann@x.com.Thanks', 'ann@x.com', true];
+        yield 'before a domain in capitals' => ['ann@x.com.AU', 'ann@x.com', false];
+        yield 'in base64' => ['{"blob":"eyJ0byI6ICJhbm5AeC5jb20ifQ=="}', 'ann@x.com', true];
+        yield 'another\'s in base64' => ['{"blob":"eyJ0byI6ICJqb2FubkB4LmNvbSJ9"}', 'ann@x.com', false];
     }
 
     #[DataProvider('texts')]
@@ -62,9 +67,21 @@ final class HeldEmailTest extends TestCase
 
     public function testTheRowsWorthReadingAreChosenByWhatNoFormWritesDifferently(): void
     {
-        self::assertSame(['%shop%', '%example%'], HeldEmail::likes('Ann+Shop@Example.com'));
-        self::assertSame(['%jos%', '%com%'], HeldEmail::likes('josé@x.com'));
-        self::assertSame(['%fr%'], HeldEmail::likes('é@x.fr'), 'a name with no plain letter chooses by the domain alone');
-        self::assertSame([], HeldEmail::likes(' '));
+        [$where, $values] = HeldEmail::where('t', 'Ann+Shop@Example.com');
+        self::assertStringStartsWith('((t LIKE ? AND t LIKE ?) OR (t LIKE ?)', $where);
+        self::assertSame(['%shop%', '%example%'], \array_slice($values, 0, 2));
+        self::assertSame(['%jos%', '%com%'], \array_slice(HeldEmail::where('t', 'josé@x.com')[1], 0, 2));
+        self::assertSame(['%fr%'], \array_slice(HeldEmail::where('t', 'é@x.fr')[1], 0, 1), 'a name with no plain letter chooses by the domain alone');
+        self::assertSame(['', []], HeldEmail::where('t', ' '));
+    }
+
+    public function testARowInBase64IsChosenWhereverTheAddressBegins(): void
+    {
+        [, $values] = HeldEmail::where('t', 'ann@x.com');
+        foreach (['', 'a', 'ab'] as $before) {
+            $row = strtolower(base64_encode("{\"to\":\"{$before}" . ' ann@x.com"}'));
+            $chosen = array_filter(\array_slice($values, 2), static fn(string $like): bool => str_contains($row, trim($like, '%')));
+            self::assertNotSame([], $chosen, "after {$before}");
+        }
     }
 }

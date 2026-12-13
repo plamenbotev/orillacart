@@ -27,11 +27,11 @@ final class RowsHoldingEmail
         $connection = $entityManager->getConnection();
         $table = $entityManager->getClassMetadata($entity)->getTableName();
         $all = 'LOWER(CONCAT_WS(\' \', ' . implode(', ', array_map(static fn(string $column): string => 'CAST(' . $column . ' AS CHAR)', $columns)) . '))';
-        $likes = HeldEmail::likes($email);
+        [$where, $values] = HeldEmail::where($all, $email);
         $ids = [];
         $rows = $connection->iterateAssociative(
-            'SELECT id, ' . implode(', ', $columns) . ' FROM ' . $table . ($likes === [] ? '' : ' WHERE ' . implode(' AND ', array_fill(0, \count($likes), $all . ' LIKE ?'))),
-            $likes,
+            'SELECT id, ' . implode(', ', $columns) . ' FROM ' . $table . ($where === '' ? '' : ' WHERE ' . $where),
+            $values,
         );
         foreach ($rows as $row) {
             $id = $row['id'];

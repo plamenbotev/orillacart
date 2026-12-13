@@ -25,24 +25,24 @@ final readonly class CouponsOfClosedOrders implements GivenBackOnClosing
         private OrderService $orders,
     ) {}
 
-    public function canTakeAgain(int $orderId): bool
+    public function refusal(int $orderId): ?string
     {
         if ($this->redemptions->ofOrder($orderId) !== []) {
-            return true;
+            return null;
         }
         try {
             $order = $this->orders->order($orderId);
         } catch (OrderNotFound) {
-            return true;
+            return null;
         }
         $coupons = $this->coupons->findByCodes(array_map(static fn(OrderDiscountView $discount): string => $discount->code, $order->discounts));
         foreach ($coupons as $coupon) {
             $each = $coupon->terms()->perCustomerLimit;
             if ($each !== null && $this->redemptions->countByCustomer($coupon->id(), $order->customerId, $order->email, true) >= $each) {
-                return false;
+                return \sprintf('the customer used the code %s, once a customer, on another order since', $coupon->code());
             }
         }
 
-        return true;
+        return null;
     }
 }

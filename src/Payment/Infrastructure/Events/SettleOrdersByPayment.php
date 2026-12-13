@@ -45,7 +45,8 @@ final readonly class SettleOrdersByPayment
             return;
         }
         try {
-            if ($this->payments->paidAfterClosing($event->orderId, $event->transactionId, self::note('Paid', $event), $event->amount)) {
+            $refusal = $this->payments->paidAfterClosing($event->orderId, $event->transactionId, self::note('Paid', $event), $event->amount);
+            if ($refusal === null) {
                 return;
             }
         } catch (OrderRuleViolation $e) {
@@ -57,7 +58,7 @@ final readonly class SettleOrdersByPayment
             return;
         }
         // Given back by a job, once this transaction committed: the provider is not asked while rows are locked.
-        $this->jobs->push(GiveBackLatePayments::TYPE, ['payment' => $event->paymentId], (string) $event->paymentId);
+        $this->jobs->push(GiveBackLatePayments::TYPE, ['payment' => $event->paymentId, 'reason' => $refusal], (string) $event->paymentId);
     }
 
     #[AsEventListener]

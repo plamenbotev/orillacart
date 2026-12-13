@@ -80,7 +80,8 @@ final readonly class PaymentOutcome
 
     /**
      * Part or all of a completed payment went back. The shop records a refund it did not make itself, once per
-     * $refundId; one it made is recognised by that id.
+     * $refundId; one it made is recognised by that id. One in a currency other than the payment's is not recorded:
+     * the shop is asked to look.
      *
      * @param string      $reference     the payment's reference; empty when the provider names only the transaction
      * @param string|null $transactionId the payment's transaction, to find it by when the reference is empty

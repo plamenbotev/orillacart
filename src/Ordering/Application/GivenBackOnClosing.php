@@ -14,8 +14,9 @@ interface GivenBackOnClosing
     public const string TAG = 'orillacart.given_back_on_closing';
 
     /**
-     * Whether the order can take again what it gave back: false keeps it closed, and the late money goes back.
-     * Asked inside the transaction that opens the order, the order locked: what is read is locked for it.
+     * Why the order cannot take again what it gave back, in words for its history: one keeps it closed, and the
+     * late money goes back; null when it can. Asked inside the transaction that opens the order, the order locked:
+     * what is read is locked for it.
      */
-    public function canTakeAgain(int $orderId): bool;
+    public function refusal(int $orderId): ?string;
 }

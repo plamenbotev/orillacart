@@ -258,6 +258,18 @@ final class RefundsTest extends TestCase
         self::assertStringContainsString('PayPal refunded 16 EUR of the order from its own dashboard: if items came back, put them back in stock', (string) $this->shop->orders->order($order)->attention, 'the shop is asked about the items');
     }
 
+    public function testARefundInAnotherCurrencyIsNotRecordedAsTheOrdersMoney(): void
+    {
+        $order = $this->paidWithPayPal(2);
+        $this->shop->payPalApi->refundedCurrency = 'USD';
+
+        $this->shop->outcomes->notified('paypal', $this->refunded('DASH-1', '16.00'));
+
+        self::assertSame([], $this->shop->refunds->forOrder($order)->refunds, '16 USD is not 16 EUR');
+        self::assertNotSame('refunded', $this->shop->orders->order($order)->status);
+        self::assertStringContainsString('PayPal refunded 16.00 USD from its own dashboard, but the order was paid in EUR', (string) $this->shop->orders->order($order)->attention);
+    }
+
     public function testEveryPathLocksTheOrderBeforeTheRefund(): void
     {
         $locks = $this->shop->transactions;

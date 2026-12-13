@@ -156,7 +156,7 @@ final class CouponsAtCheckoutTest extends TestCase
     {
         $placed = $this->failedWithACodeUsedUpSince();
 
-        self::assertTrue($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'));
+        self::assertNull($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'));
 
         self::assertSame(['processing', 2], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses], 'the money came: its use counts');
     }
@@ -173,7 +173,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->checkoutCodes->applyCoupon($again, new CouponCode('ONCE'));
         $this->shop->checkout->placeOrder($again, $this->order());
 
-        self::assertFalse($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'the order stays closed and the money goes back');
+        self::assertSame('the customer used the code ONCE, once a customer, on another order since', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'the order stays closed and the money goes back, saying why');
         self::assertSame(['failed', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
     }
 

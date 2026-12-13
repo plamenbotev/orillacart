@@ -29,5 +29,10 @@ final readonly class DiscountItem
         public ?string $givenBy = null,
         /** As the shop sells it with nothing chosen that costs more (an option at a price, a paid personalisation): what a coupon gives free is the product so. */
         public bool $plain = true,
+        /**
+         * One of the shopper's own items its coupon made free, written as given by it: to the coupons before that
+         * one, as it was when they were applied, an item bought.
+         */
+        public bool $own = false,
     ) {}
 }

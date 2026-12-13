@@ -776,8 +776,9 @@ class Coupon
     }
 
     /**
-     * The lines of a free gift's product, by their index; the gift is given off the last first. The product as the
-     * shop gives it: one the shopper made dearer (an option at a price, a paid personalisation) is theirs to pay.
+     * The lines of a free gift's product, by their index; the gift is given off those written as given by it first,
+     * then off the last. The product as the shop gives it: one the shopper made dearer (an option at a price, a paid
+     * personalisation) is theirs to pay.
      *
      * @return array<int, BasketLine>
      */
@@ -785,7 +786,9 @@ class Coupon
     {
         $lines = array_filter($basket->lines, fn(BasketLine $line): bool => $this->giftProductId !== null && $line->productId === $this->giftProductId && $line->plain && !$this->givenByAnother($line) && !$line->total->isZero());
 
-        return array_reverse($lines, true);
+        $lines = array_reverse($lines, true);
+
+        return array_filter($lines, fn(BasketLine $line): bool => $line->givenBy === $this->code) + $lines;
     }
 
     /** An order uses it. */

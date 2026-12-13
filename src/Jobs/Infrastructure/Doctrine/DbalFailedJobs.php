@@ -95,11 +95,11 @@ final readonly class DbalFailedJobs implements FailedJobs
             return 0;
         }
         $connection = $this->tables->connection();
-        $likes = HeldEmail::likes($text);
+        [$where, $values] = HeldEmail::where("LOWER(CONCAT(payload, ' ', error))", $text);
         $ids = [];
         $rows = $connection->iterateAssociative(
-            "SELECT id, payload, error FROM {$this->tables->failed()}" . ($likes === [] ? '' : ' WHERE ' . implode(' AND ', array_fill(0, \count($likes), "LOWER(CONCAT(payload, ' ', error)) LIKE ?"))),
-            $likes,
+            "SELECT id, payload, error FROM {$this->tables->failed()}" . ($where === '' ? '' : ' WHERE ' . $where),
+            $values,
         );
         foreach ($rows as $row) {
             // The address whole: `ann@x.com` is inside `joann@x.com`, whose failed job is not this person's.

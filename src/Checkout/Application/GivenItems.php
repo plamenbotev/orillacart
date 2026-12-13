@@ -60,9 +60,11 @@ final readonly class GivenItems
      * The cart's lines with what a coupon made free written as given: the shopper put the gift in the cart
      * themselves, or three lamps where the third is free, and the coupon took the whole price of those items off.
      * They are items it gave as much as those the shop adds, and the order says so, for what becomes of them when
-     * the items they came with go back. A line is split where only some of it is free.
+     * the items they came with go back. A line is split where only some of it is free, and among the coupons that
+     * made some of it free. Written so, they are still the shopper's own (`own`): they count towards the order's
+     * size and towards prices by quantity, as they did when the order was priced.
      *
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines as priced
+     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, own?: bool, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines as priced
      * @param Priced $priced
      *
      * @return ?WrittenLines null when nothing of the shopper's own was made free
@@ -73,10 +75,13 @@ final readonly class GivenItems
         foreach ($priced['discounts']->coupons as $coupon) {
             foreach ($coupon->freeUnits as $index => $units) {
                 $line = $priced['lines'][$index] ?? null;
-                if ($line === null || $line['given'] !== null || isset($given[$index]) || $line['total']->isZero() || !isset($lines[$index]) || ($lines[$index]['add_on'] ?? null) !== null) {
+                if ($line === null || $line['given'] !== null || $line['total']->isZero() || !isset($lines[$index]) || ($lines[$index]['add_on'] ?? null) !== null) {
                     continue;
                 }
-                $given[$index] = [$coupon->code, min($units, $line['quantity'])];
+                $taken = array_sum($given[$index] ?? []);
+                if ($taken < $line['quantity']) {
+                    $given[$index][$coupon->code] = min($units, $line['quantity'] - $taken);
+                }
             }
         }
         if ($given === []) {
@@ -88,14 +93,16 @@ final readonly class GivenItems
                 $written[] = $line;
                 continue;
             }
-            [$code, $units] = $given[$index];
             // At the price each item has in the order as priced: a price by quantity counts the free ones too,
             // as the shopper bought them together.
             $line = ['unit_price' => $priced['lines'][$index]['unit_price']] + $line;
-            if ($units < $line['quantity']) {
-                $written[] = ['quantity' => $line['quantity'] - $units] + $line;
+            $paid = $line['quantity'] - array_sum($given[$index]);
+            if ($paid > 0) {
+                $written[] = ['quantity' => $paid] + $line;
             }
-            $written[] = ['quantity' => $units, 'given' => $code] + $line;
+            foreach ($given[$index] as $code => $units) {
+                $written[] = ['quantity' => $units, 'given' => (string) $code, 'own' => true] + $line;
+            }
         }
 
         return new WrittenLines($written);
@@ -156,7 +163,7 @@ final readonly class GivenItems
     }
 
     /**
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, given?: ?string, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines
+     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, given?: ?string, own?: bool, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines
      *
      * @return Priced
      *

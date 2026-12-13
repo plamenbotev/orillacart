@@ -23,7 +23,7 @@ final readonly class AppliedCoupon
         public bool $automatic = false,
         /** Its free shipping covers every way to ship; otherwise the cheapest. */
         public bool $freeShippingEveryRate = false,
-        /** @var array<int, int> how many whole items of each line it made free, by the line's index: a free gift, buy-get at no price */
+        /** @var array<int, int> how many whole items of each line it made free, by the line's index: a free gift, buy-get at no price; not of a line a buy-get took part of a price off, as its items were paid in part */
         public array $freeUnits = [],
     ) {}
 }

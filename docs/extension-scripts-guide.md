@@ -1110,7 +1110,8 @@ the customer or to their orders, its fields on them, and whatever else of the ex
 email: a record or a field with it in a text, a value kept by a key (`cache.set`) or under a key that holds it, the lines of the run log, the
 debugger's recordings and the jobs waiting or failed. The email is looked for whole (erasing `ann@x.com` leaves
 what holds `joann@x.com` or `o'ann@x.com`), in any case, as written, as JSON writes it (after a line break too),
-as a URL or a form's body does and as HTML does; a record that holds it
+as a URL or a form's body does, as HTML and base64 do, and any of these inside another (JSON in a form's field
+in JSON); base64 of the address in another case than the person gave it is not found. A record that holds it
 is in the person's data export too. What names a person by neither a reference nor their email (a phone number
 in a text, a name) it cannot find, so keep a person's data in a record with a `customer` or `order` reference,
 and not in a setting; what it cannot find, and what the extension sent to a service outside, is the extension's

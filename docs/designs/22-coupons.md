@@ -5,7 +5,14 @@ Status: built (2026-10-18). Changes from the draft below:
 - Targets are JSON lists on the coupon (products, categories, brands, excluded products and categories) rather
   than a `coupon_targets` table; a product covers its variations, and a category its subcategories.
 - Each coupon takes off what the ones before it left, so an item never goes below nothing. Codes combine only
-  when every one of them is marked "combines with others".
+  when every one of them is marked "combines with others". Items a coupon made free (a free gift, buy-get at no
+  price) are its own: the coupons after it neither count them, take money off them nor give them again, as with
+  a line a coupon gave (PLAN 948).
+- The order writes the shopper's own items a coupon made free as given by it, a line split by coupon where only
+  some is free; they still count towards the order's size and prices by quantity, and the buy-get and gift
+  coupons before it see them as bought. Items a buy-get took part of the price off first were paid in part and
+  stay as added; a share off before (10 %) comes to the same either way. An order that would cost otherwise
+  written so keeps the lines as added, logged (PLAN 949).
 - The order's subtotal stays the items before the discount; `discount_total` is taken off before tax, and each
   line keeps its own `discount`, so refunds suggest what the customer paid.
 - Rules about the address or the customer (countries, first order, uses per customer) wait for checkout; the

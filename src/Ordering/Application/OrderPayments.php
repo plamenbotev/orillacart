@@ -152,22 +152,23 @@ final readonly class OrderPayments
      * used by the customer on another order since. Otherwise it would be paid in part, or discounted twice, and
      * treated as paid (its downloads given, its confirmation sent).
      *
-     * @return bool false when an item is no longer in stock, or what it gave back was spent elsewhere: the order
-     *              stays closed and the money must go back
+     * @return string|null why the order stays closed, and the money must go back (an item no longer in stock, what
+     *                     it gave back spent elsewhere); null when it opened again
      *
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that did not close unpaid
      */
-    public function paidAfterClosing(int $id, ?string $transactionId, string $note = '', ?string $amount = null): bool
+    public function paidAfterClosing(int $id, ?string $transactionId, string $note = '', ?string $amount = null): ?string
     {
         try {
-            return $this->changes->changing($id, function (Order $order) use ($id, $transactionId, $note, $amount): bool {
+            return $this->changes->changing($id, function (Order $order) use ($id, $transactionId, $note, $amount): ?string {
                 // Asked with the order locked, and what is asked about locked in turn: a card spent between the
                 // question and the opening would leave the order paid in part.
                 // Only of an order that closed unpaid: any other is refused below, as it was, not answered with "no".
                 foreach (\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true) && $order->paidAt() === null ? $this->givenBack : [] as $given) {
-                    if (!$given->canTakeAgain($id)) {
-                        return false;
+                    $refusal = $given->refusal($id);
+                    if ($refusal !== null) {
+                        return $refusal;
                     }
                 }
                 $previous = $order->status();
@@ -178,10 +179,10 @@ final readonly class OrderPayments
                 $this->paidOtherThanTotal($order);
                 $this->changes->changed($order, $previous, [], trim(\sprintf('The money came after the order was %s, so it was opened again and its items taken again. %s', strtolower($previous->label()), $note)));
 
-                return true;
+                return null;
             });
         } catch (InsufficientStock) {
-            return false;
+            return 'its items were no longer in stock';
         }
     }
 

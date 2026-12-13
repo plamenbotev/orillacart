@@ -132,7 +132,8 @@ A gateway whose provider can give money back implements `RefundsPayments`; the o
   `$request->id`. Pass that id to the provider as its idempotency key, so a retry never refunds twice.
 - A refund made at the provider's own site reaches the shop as a notification: return
   `PaymentOutcome::refunded($reference, $refundId, $amount, $currency, $transactionId)`. The shop records it once
-  per `$refundId`, and recognises its own refunds by that id. A refund the provider accepted with `pending()` is
+  per `$refundId`, and recognises its own refunds by that id. Say the currency: one other than the payment's is
+  not recorded, and the shop is asked to look, as with a refund larger than what is left. A refund the provider accepted with `pending()` is
   recorded on the order (stock back, the customer's email) only once it is done: return the same `refunded()`
   outcome when the provider tells of it.
 - When the money of a paid order is in question (reversed, disputed, a chargeback), return

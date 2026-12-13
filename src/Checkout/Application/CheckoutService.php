@@ -425,6 +425,10 @@ final readonly class CheckoutService
             $written = $price($goods, $forAnyone, $asGiven);
             if ($written['bill']->total()->equals($priced['bill']->total()) && $written['discounts']->refused === [] && !OrderPricing::unearnedGiven($written, $this->currencies->decimals($currency))) {
                 $priced = $written;
+            } else {
+                // The shopper pays what they were shown; the order then says less of which items were free, and a
+                // return is judged as for items bought. Logged, as no basket is known to come here.
+                $this->logger->warning('An order kept the items its coupons made free as the shopper added them: written as given they would cost {written}, not {priced}. Coupons: {coupons}.', ['written' => $written['bill']->total()->toFixed(), 'priced' => $priced['bill']->total()->toFixed(), 'coupons' => implode(', ', array_map(static fn(AppliedCoupon $coupon): string => $coupon->code, $priced['discounts']->coupons))]);
             }
         }
         foreach ($priced['discounts']->refused as $code => $reason) {

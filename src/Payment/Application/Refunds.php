@@ -202,9 +202,11 @@ final readonly class Refunds
 
     /**
      * Money that came for an order which closed unpaid and could not open again, its items sold since: all of it
-     * goes back through the provider. The order stays closed; its history, and the customer, are told.
+     * goes back through the provider. The order stays closed; its history, and the customer, are told why.
+     *
+     * @param string|null $why why the order could not open again (OrderPayments::paidAfterClosing())
      */
-    public function giveBackUnclaimed(int $paymentId): void
+    public function giveBackUnclaimed(int $paymentId, ?string $why = null): void
     {
         $payment = $this->payments->find($paymentId);
         if ($payment === null) {
@@ -226,7 +228,7 @@ final readonly class Refunds
             [],
             false,
             false,
-            'The order was closed when the money came, and could not be opened again: its items were no longer in stock, or the gift cards that paid part of it had been spent.',
+            \sprintf('The order was closed when the money came, and could not be opened again: %s.', $why ?? 'its items were no longer in stock, or what it gave back on closing was used since'),
             null,
             $this->clock->now(),
         );
@@ -287,6 +289,14 @@ final readonly class Refunds
 
                 return;
             }
+        }
+        if ($outcome->currency !== null && $outcome->currency !== '' && strtoupper($outcome->currency) !== strtoupper($payment->currency())) {
+            // An amount in another currency is not the order's money: recorded as it, 16 USD would be 16 EUR.
+            $currency = mb_substr(preg_replace('/[^A-Za-z]/', '', $outcome->currency) ?? '', 0, 3);
+            $this->logger->warning('{gateway} refunded {amount} {currency} of order {order}, paid in {paid}; record it by hand.', ['gateway' => $payment->gateway(), 'amount' => $outcome->amount ?? '', 'currency' => $currency, 'order' => $payment->orderId(), 'paid' => $payment->currency()]);
+            $this->attention($payment->orderId(), \sprintf('%s refunded %s %s from its own dashboard, but the order was paid in %s: check it at the provider, and record what went back as refunded outside the shop.', $this->name($payment->gateway()), mb_substr(preg_replace('/[^0-9.]/', '', $outcome->amount ?? '') ?? '', 0, 20), $currency, $payment->currency()));
+
+            return;
         }
         $amount = preg_match('/^\d{1,11}(\.\d{1,4})?$/', $outcome->amount ?? '') === 1 ? Money::of($outcome->amount ?? '0') : Money::zero();
 
@@ -448,7 +458,7 @@ final readonly class Refunds
             try {
                 if ($this->orders->order($refund->orderId())->paidAt === null) {
                     // Money that came after the order closed: it stays closed, and says so.
-                    $this->orders->note($refund->orderId(), \sprintf('The payment came after the order closed, and the order could not be opened again (its items were no longer in stock, or the gift cards that paid part of it had been spent): the %s %s were given back in full through %s.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
+                    $this->orders->note($refund->orderId(), \sprintf('%s The %s %s were given back in full through %s.', $refund->reason(), $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
 
                     return;
                 }

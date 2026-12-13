@@ -55,7 +55,8 @@ final readonly class GiveBackLatePayments implements JobHandler
                 $progress->done($job, JobOutcome::fail('The job does not name a payment.'));
                 continue;
             }
-            $this->refunds->giveBackUnclaimed($payment);
+            $reason = $job->payload['reason'] ?? null;
+            $this->refunds->giveBackUnclaimed($payment, \is_string($reason) && $reason !== '' ? mb_substr($reason, 0, 200) : null);
             $progress->done($job);
         }
 

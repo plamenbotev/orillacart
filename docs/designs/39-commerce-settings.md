@@ -57,8 +57,9 @@ Two kinds on the coupon engine, as codes or automatic discounts:
   (`amountDue`); the payment provider is asked only for that, without the item lines. The cards are taken in the
   order's transaction under a lock on each; a card spent elsewhere in the meantime stops the order. An order paid
   by a provider counts as paid what the provider took plus the cards.
-- An order that is cancelled or fails gives each card back what it paid, once; one opened again, paid after
-  all, takes it again as far as the cards have it, and notes any shortfall for the shop.
+- An order that is cancelled or fails gives each card back what it paid, once. Paid late at the provider, it opens
+  again only when each card still has its share and still pays (not switched off or expired since); otherwise it
+  stays closed, the money goes back, and its history says which of these stopped it (PLAN 910, 954).
 - Refunds: "As store credit, to spend in the shop", or for a guest "As a gift card, sent to …" (`MakeRefund`
   `storeCredit`, `RefundMethod::StoreCredit`).
 - An order gift cards paid part of keeps its items: it is not edited, but cancelled and placed again.

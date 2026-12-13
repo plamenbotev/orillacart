@@ -15,6 +15,7 @@ use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\GiftCards\Application\Dto\AdjustBalance;
+use OrillaCart\GiftCards\Application\Dto\ChangeGiftCard;
 use OrillaCart\GiftCards\Application\Dto\GiftCardCodeInput;
 use OrillaCart\GiftCards\Application\Dto\GiftCardSettingsView;
 use OrillaCart\GiftCards\Application\Dto\GiftCardView;
@@ -113,18 +114,30 @@ final class GiftCardsAtCheckoutTest extends TestCase
 
         // The card paid 30 of the 54, got it back when the order failed, and spent it elsewhere: opened again, the
         // order would be paid 24 of 54 and treated as paid. It stays closed, and the 24 go back.
-        self::assertFalse($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
+        self::assertSame('the gift cards or the store credit that paid part of it were spent since', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['failed', null], [$order->status, $order->paidAt]);
         self::assertSame('0', $this->shop->giftCards->card(self::id($issued->card))->card->balance, 'nothing more was taken of the card');
     }
 
+    public function testALatePaymentOfAnOrderWhoseCardWasSwitchedOffSinceDoesNotOpenIt(): void
+    {
+        [$placed, $issued] = $this->failedWithACard();
+        $card = $this->shop->giftCards->card(self::id($issued->card))->card;
+        $this->shop->giftCards->change(self::id($issued->card), new ChangeGiftCard(false));
+
+        // Its 30 are back on the card, but the card no longer pays: taken again, the shop would charge a card it
+        // switched off.
+        self::assertSame('a gift card or the store credit that paid part of it was switched off or expired since', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
+        self::assertSame($card->balance, $this->shop->giftCards->card(self::id($issued->card))->card->balance);
+    }
+
     public function testALatePaymentWithTheCardStillThereCountsTheCard(): void
     {
         [$placed, $issued] = $this->failedWithACard();
 
-        self::assertTrue($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
+        self::assertNull($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['30', '54', null], [$order->giftCardTotal, $order->refundable, $order->attention]);

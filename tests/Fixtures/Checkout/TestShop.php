@@ -566,7 +566,7 @@ final class TestShop
         $changes = new OrderChanges($this->orderRecords, $this->stock, $this->events, $this->clock, $links, $this->transactions);
         $this->orders = new OrderService($this->orderRecords, $this->stock, $this->events, $this->clock, $changes, $this->transactions, $this->receipts, $this->orderLookups, $this->erasers = new PersonalDataErasers([new ForgetErasedUploads($this->uploads)]));
         $this->giftCardRecords = new InMemoryGiftCards($this->transactions);
-        $closedCards = new CardsOfClosedOrders($this->giftCardRecords);
+        $closedCards = new CardsOfClosedOrders($this->giftCardRecords, $this->clock);
         /** @var \ArrayObject<int, GivenBackOnClosing> $givenBack */
         $givenBack = new \ArrayObject([$closedCards]);
         $this->orderPayments = new OrderPayments($changes, $this->orderRecords, $this->stock, $this->events, $this->clock, $givenBack);

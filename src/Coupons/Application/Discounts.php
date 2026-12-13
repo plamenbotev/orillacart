@@ -11,6 +11,7 @@ use OrillaCart\Coupons\Application\Dto\DiscountRequest;
 use OrillaCart\Coupons\Domain\Basket;
 use OrillaCart\Coupons\Domain\BasketLine;
 use OrillaCart\Coupons\Domain\Coupon;
+use OrillaCart\Coupons\Domain\CouponKind;
 use OrillaCart\Coupons\Domain\CouponRedemption;
 use OrillaCart\Coupons\Domain\CouponRepository;
 use OrillaCart\Coupons\Domain\CouponRuleViolation;
@@ -62,8 +63,21 @@ final readonly class Discounts
         $email = $request->email ?? '';
         $firstOrder = null;
         $left = array_map(static fn(DiscountItem $item): Money => Money::of($item->total), $request->items);
+        // Items a coupon made free are its own: the next neither counts them, takes money off them nor gives them
+        // again, as with a line a coupon gave. Seen as a share of what is left, a gift after buy-get on the same
+        // line was half an item.
+        $freed = array_map(static fn(): int => 0, $request->items);
+        // The shopper's own items written as given by a coupon were its from its turn on: a coupon before it that
+        // picks items (buy-get, a free gift) saw them bought, and prices the order as it was priced. One that takes
+        // a share off leaves them out: a share of the rest of an item made free comes to the same as a share of
+        // the items paid with it wholly free.
+        $seen = [];
+        // A line buy-get took part of a price off: what a later coupon makes free of it was paid for in part, and is
+        // not written as given.
+        $partly = [];
         // Order size rules look at the items as they cost, before any discount: not those coupons give, which
         // would lift another coupon's minimum at no cost, nor gift cards, which are money (BasketLine::$sized).
+        // The shopper's own items a coupon made free count, as they did before the order wrote them as given.
         $subtotal = Money::zero();
         foreach ($request->items as $index => $item) {
             if ($item->sized) {
@@ -112,8 +126,13 @@ final readonly class Discounts
                 continue;
             }
             $firstOrder ??= !$known || !$this->orders->hasOrdered($request->customerId, $email, $request->orderId);
+            $own = $coupon->code();
+            $picks = \in_array($coupon->kind(), [CouponKind::BuyGet, CouponKind::FreeGift], true);
+            $givenBy = static fn(DiscountItem $item): ?string => $picks && $item->own && $item->givenBy !== null && $item->givenBy !== $own && !isset($seen[$item->givenBy]) ? null : $item->givenBy;
             $basket = new Basket(
-                array_map(static fn(DiscountItem $item, Money $total): BasketLine => new BasketLine($item->productId, $item->quantity, $total, $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $item->givenBy, $item->plain), $request->items, $left),
+                array_map(static fn(DiscountItem $item, Money $total, int $free): BasketLine => $free >= $item->quantity
+                    ? new BasketLine($item->productId, 0, Money::zero(), $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $givenBy($item), $item->plain)
+                    : new BasketLine($item->productId, $item->quantity - $free, $total, $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $givenBy($item), $item->plain), $request->items, $left, $freed),
                 $request->currency,
                 $request->rate,
                 $request->country,
@@ -132,7 +151,14 @@ final readonly class Discounts
             $lines = [];
             $sum = Money::zero();
             $freeUnits = $coupon->freeUnits($basket);
+            foreach ($freeUnits as $index => $units) {
+                $freed[$index] += $units;
+            }
+            $wholly = array_diff_key($freeUnits, $partly);
             foreach ($coupon->discounts($basket) as $index => $discount) {
+                if ($coupon->kind() === CouponKind::BuyGet && !isset($freeUnits[$index]) && !$discount->isZero()) {
+                    $partly[$index] = true;
+                }
                 $left[$index] = $left[$index]->subtract($discount);
                 $lines[$index] = $discount->toFixed();
                 $sum = $sum->add($discount);
@@ -145,7 +171,8 @@ final readonly class Discounts
             if ($missing !== null) {
                 $gifts[] = $missing + ['code' => $coupon->code(), 'description' => $description];
             }
-            $applied[] = new AppliedCoupon($coupon->code(), $description, $sum->toFixed(), $coupon->freeShipping(), $lines, $silent, $coupon->freeShippingEveryRate(), $freeUnits);
+            $applied[] = new AppliedCoupon($coupon->code(), $description, $sum->toFixed(), $coupon->freeShipping(), $lines, $silent, $coupon->freeShippingEveryRate(), $wholly);
+            $seen[$own] = true;
             if ($silent) {
                 $automaticApplied[] = $description === '' ? $coupon->code() : $description;
                 $automaticCombine = $automaticCombine && $coupon->combines();

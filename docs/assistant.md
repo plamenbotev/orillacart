@@ -130,7 +130,9 @@ prices), asks as money does; pointing the shop at another search server asks as 
 shop charges or where it sends: a tax rate, group, setting or exemption, a carrier and its rates, a product's or a
 variation's price, a customer's address, the settings of customers, gift cards, reviews and the newsletter, a
 checkout form, a product's download file, an extension's settings, and starting a product import (its rows set
-prices and publish).
+prices and publish). Stock counts ask too (a wrong count sells what is not there, a nought stops a product
+selling), and so does adding the sample products and orders to the shop. Uploading an import's file does not:
+nothing changes until the import starts, which asks.
 Add-ons can add theirs (docs/extensions.md, "Tools for the AI assistant"). A tool runs the same request the admin's screen sends, with
 the same checks, so it can do nothing the manager could not. Some parts are left out on purpose: API keys and
 webhooks are managed by a manager logged in, never with a key. A key reaches what its assistant may: a route

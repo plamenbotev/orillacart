@@ -106,9 +106,7 @@ final class RouteToolsTest extends TestCase
      */
     private const array UNASKED = [
         'add_customer_note',
-        'add_sample_data',
         'cancel_shipment',
-        'change_stock_levels',
         'choose_order_columns',
         'choose_product_columns',
         'clear_problems',
@@ -142,7 +140,6 @@ final class RouteToolsTest extends TestCase
         'stop_package_capture',
         'update_attribute_set',
         'update_search_filter',
-        'update_stock',
         'update_stockroom',
         'upload_package_archive',
         'upload_product_import',

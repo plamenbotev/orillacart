@@ -401,8 +401,8 @@ final readonly class DoctrineObjectStore implements ObjectStore
             return [];
         }
         $all = "LOWER(CONCAT_WS(' ', " . implode(', ', array_map(static fn(string $column): string => 'CAST(' . $column . ' AS CHAR)', $columns)) . '))';
-        $likes = HeldEmail::likes($email);
-        $where = [...($condition === null ? [] : [$condition]), ...array_fill(0, \count($likes), $all . ' LIKE ?')];
+        [$holding, $likes] = HeldEmail::where($all, $email);
+        $where = [...($condition === null ? [] : [$condition]), ...($holding === '' ? [] : [$holding])];
         $ids = [];
         $rows = $this->entityManager->getConnection()->iterateAssociative('SELECT id, ' . implode(', ', $columns) . ' FROM ' . $table . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where)), [...$values, ...$likes]);
         foreach ($rows as $row) {

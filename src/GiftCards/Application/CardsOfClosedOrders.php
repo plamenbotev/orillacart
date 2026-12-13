@@ -7,6 +7,7 @@ namespace OrillaCart\GiftCards\Application;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
 use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Shared\Domain\Money;
+use Psr\Clock\ClockInterface;
 
 /**
  * What an order's gift cards and store credit paid, gave back when it closed, and would pay again. Ordering asks
@@ -15,22 +16,28 @@ use OrillaCart\Shared\Domain\Money;
  */
 final readonly class CardsOfClosedOrders implements GivenBackOnClosing
 {
-    public function __construct(private GiftCardRepository $cards) {}
+    public function __construct(private GiftCardRepository $cards, private ClockInterface $clock) {}
 
-    /** Whether each card that paid the closed order, and got it back, still has what it gave back: the cards locked, for the opening that follows. */
-    public function canTakeAgain(int $orderId): bool
+    /**
+     * Whether each card that paid the closed order, and got it back, still has what it gave back and can still pay:
+     * not switched off or expired since. The cards locked, for the opening that follows.
+     */
+    public function refusal(int $orderId): ?string
     {
         foreach ($this->net($orderId) as $cardId => ['net' => $net, 'spent' => $spent]) {
             if (!$net->isZero() || $spent->isZero()) {
                 continue;
             }
             $card = $this->cards->find($cardId, true);
-            if ($card === null || $card->balance()->compare($spent) < 0) {
-                return false;
+            if ($card === null || !$card->isActive() || ($card->expiresAt() !== null && $this->clock->now() >= $card->expiresAt())) {
+                return 'a gift card or the store credit that paid part of it was switched off or expired since';
+            }
+            if ($card->balance()->compare($spent) < 0) {
+                return 'the gift cards or the store credit that paid part of it were spent since';
             }
         }
 
-        return true;
+        return null;
     }
 
     /**

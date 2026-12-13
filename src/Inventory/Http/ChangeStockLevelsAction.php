@@ -24,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * since it was loaded, as a sale moves it, refuses the whole save with 409 orillacart_stock_changed, naming each such
  * level as it is now.
  */
-#[Tool(unasked: 'stock counts')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/stock-levels', methods: ['PATCH'], capability: Capability::MANAGE_SHOP)]
 final readonly class ChangeStockLevelsAction implements RequestHandlerInterface
 {
