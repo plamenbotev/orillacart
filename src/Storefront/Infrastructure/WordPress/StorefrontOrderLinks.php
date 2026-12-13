@@ -45,6 +45,11 @@ final readonly class StorefrontOrderLinks implements OrderLinks
         return add_query_arg(self::LOOKUP_QUERY, 'expired', $this->links->pageUrl($this->pages->pages()->account) ?? home_url('/'));
     }
 
+    public function ordersUrl(): string
+    {
+        return $this->links->pageUrl($this->pages->pages()->account) ?? home_url('/');
+    }
+
     public function downloadUrl(#[\SensitiveParameter] string $token): string
     {
         return add_query_arg(ServeDownload::QUERY, rawurlencode($token), home_url('/'));

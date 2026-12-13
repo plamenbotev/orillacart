@@ -39,6 +39,9 @@ const frames = new Set< Frame >();
 // (_method, _envelope, _jsonp); and nothing PHP would rename to one of them (a dot or a space becomes _).
 const QUERY_NAME = /^[A-Za-z][A-Za-z0-9_-]*(\[[A-Za-z0-9_-]*\])*$/;
 
+/** A part of a route's path as written: letters, digits, the four marks a URL leaves as they are, and escapes. */
+const SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*$/;
+
 /**
  * Whether a path is one of the extension's routes: /x/<extension>, or under it, with a query of plain names.
  * What is not known to be the extension's is refused: the call is made as the manager who has the screen open.
@@ -56,17 +59,20 @@ export function isOwnRoute( extension: string, path: string ): boolean {
 	if ( route !== own && ! route.startsWith( `${ own }/` ) ) {
 		return false;
 	}
-	for ( const segment of route.slice( own.length ).split( '/' ) ) {
+	for ( const segment of route.slice( own.length ).split( '/' ).slice( 1 ) ) {
 		let decoded: string;
 		try {
 			decoded = decodeURIComponent( segment );
 		} catch {
 			return false;
 		}
+		// What a part of a path may be, and nothing else: "&" and "=" would be read as the request's own
+		// parameters where the site's REST address is one (index.php?rest_route=…), and name another route.
 		if (
 			decoded === '.' ||
 			decoded.includes( '..' ) ||
-			/[\/\\?#%]/.test( decoded ) ||
+			! SEGMENT.test( segment ) ||
+			/[\/\\?#%&=;]/.test( decoded ) ||
 			[ ...decoded ].some( ( letter ) => letter < ' ' )
 		) {
 			return false;
@@ -122,8 +128,15 @@ async function call(
 			retryAfter: null,
 		};
 	}
+	// Sent as the shop writes it, not as the frame did: the path as checked, the query made anew.
+	const at = path.indexOf( '?' );
+	const query =
+		at === -1 ? '' : new URLSearchParams( path.slice( at + 1 ) ).toString();
+	const sent =
+		( at === -1 ? path : path.slice( 0, at ) ) +
+		( query === '' ? '' : `?${ query }` );
 	const response = ( await apiFetch( {
-		path: `/orillacart/v1${ path }`,
+		path: `/orillacart/v1${ sent }`,
 		method,
 		data: method === 'GET' ? undefined : payload.body,
 		parse: false,

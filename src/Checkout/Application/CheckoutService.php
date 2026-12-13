@@ -20,6 +20,7 @@ use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
+use OrillaCart\Checkout\Application\Dto\WrittenLines;
 use OrillaCart\Checkout\Domain\Bill;
 use OrillaCart\Checkout\Domain\BilledCharge;
 use OrillaCart\Checkout\Domain\BilledTax;
@@ -389,7 +390,9 @@ final readonly class CheckoutService
         $reverse = $this->vatNumbers->reverseCharge($billingAddress->country, $command->vatNumber);
         $currency = $this->currencies->current();
         // Every automatic discount, or only those that hold whoever orders.
-        $price = fn(ReverseCharge $goods, bool $forAnyone = false): array => $this->pricing->price($contents->lines, $shippingTax, $billingTax, $command->shippingOption, $shippingAddress->postcode, $contents->coupons, $owner->customerId, $command->email, reverseCharge: $reverse->applies, payment: $command->payment, currency: $currency, automatic: $forAnyone ? $this->discounts->automaticForAnyone() : null, reverseChargeGoods: $goods->applies, charges: $contents->charges, fields: self::fieldsAsText($command->fields));
+        // The lines are the cart's, or those as written when a coupon made some of them free.
+        $price = fn(ReverseCharge $goods, bool $forAnyone = false, ?WrittenLines $written = null): array => $this->pricing->price($written->lines ?? $contents->lines, $shippingTax, $billingTax, $command->shippingOption, $shippingAddress->postcode, $contents->coupons, $owner->customerId, $command->email, reverseCharge: $reverse->applies, payment: $command->payment, currency: $currency, automatic: $forAnyone ? $this->discounts->automaticForAnyone() : null, reverseChargeGoods: $goods->applies, charges: $contents->charges, fields: self::fieldsAsText($command->fields));
+        $forAnyone = false;
         $priced = $price($reverse);
         // Goods delivered at home, or out of the EU, are not sold under the reverse charge; services still are.
         $goods = $this->vatNumbers->forGoodsTo($reverse, $this->pricing->goodsTo($priced, $shippingTax));
@@ -404,6 +407,7 @@ final readonly class CheckoutService
             $seen = $price($goods, true);
             if ($this->fits($seen, $command, $currency)) {
                 $priced = $seen;
+                $forAnyone = true;
             }
         }
         $reverse = OrderPricing::underReverseCharge($reverse, $goods, $priced);
@@ -412,6 +416,16 @@ final readonly class CheckoutService
             // is given what its coupons give now, for the shopper to see.
             $this->given->keep($contents->cartId, $shippingTax, $command->email);
             throw new CheckoutRuleViolation('The free items with your order changed. Review it and place the order again.', 'orillacart_cart_changed');
+        }
+        // What the shopper put in the cart themselves and a coupon made free is an item it gave, as one the shop
+        // adds is: the order says so, so that returning what it came with is judged by the shop's policy for free
+        // items either way. Only where the order costs the same written so.
+        $asGiven = $this->given->ownAsGiven($contents->lines, $priced);
+        if ($asGiven !== null) {
+            $written = $price($goods, $forAnyone, $asGiven);
+            if ($written['bill']->total()->equals($priced['bill']->total()) && $written['discounts']->refused === [] && !OrderPricing::unearnedGiven($written, $this->currencies->decimals($currency))) {
+                $priced = $written;
+            }
         }
         foreach ($priced['discounts']->refused as $code => $reason) {
             throw new CheckoutRuleViolation('The code %1$s does not apply: %2$s Remove it to order.', 'orillacart_coupon_refused', values: [$code, $reason]);

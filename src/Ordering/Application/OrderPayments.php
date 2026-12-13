@@ -30,12 +30,14 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final readonly class OrderPayments
 {
+    /** @param iterable<GivenBackOnClosing> $givenBack */
     public function __construct(
         private OrderChanges $changes,
         private OrderRepository $orders,
         private StockService $stock,
         private EventDispatcherInterface $events,
         private ClockInterface $clock,
+        private iterable $givenBack = [],
     ) {}
 
     /**
@@ -145,9 +147,13 @@ final readonly class OrderPayments
     /**
      * The money came for an order that was cancelled or failed unpaid, as when the customer approved at the
      * provider after the payment window closed. It opens again as paid when every item it gave back is still in
-     * stock, and takes them again.
+     * stock, and takes them again, and when what it gave back on closing can be taken again (GivenBackOnClosing): the gift
+     * cards and store credit that paid part of it still have their share, and its once-a-customer code was not
+     * used by the customer on another order since. Otherwise it would be paid in part, or discounted twice, and
+     * treated as paid (its downloads given, its confirmation sent).
      *
-     * @return bool false when an item is no longer in stock: the order stays closed and the money must go back
+     * @return bool false when an item is no longer in stock, or what it gave back was spent elsewhere: the order
+     *              stays closed and the money must go back
      *
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that did not close unpaid
@@ -155,7 +161,15 @@ final readonly class OrderPayments
     public function paidAfterClosing(int $id, ?string $transactionId, string $note = '', ?string $amount = null): bool
     {
         try {
-            $this->changes->changing($id, function (Order $order) use ($transactionId, $note, $amount): void {
+            return $this->changes->changing($id, function (Order $order) use ($id, $transactionId, $note, $amount): bool {
+                // Asked with the order locked, and what is asked about locked in turn: a card spent between the
+                // question and the opening would leave the order paid in part.
+                // Only of an order that closed unpaid: any other is refused below, as it was, not answered with "no".
+                foreach (\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true) && $order->paidAt() === null ? $this->givenBack : [] as $given) {
+                    if (!$given->canTakeAgain($id)) {
+                        return false;
+                    }
+                }
                 $previous = $order->status();
                 $order->reopenPaid($transactionId, $this->clock->now(), fn(array $wanted): array => array_map(
                     static fn(array $taken): array => array_map(static fn(TakenStock $part): TakenItem => new TakenItem($part->item, $part->stockroomId, $part->quantity), $taken),
@@ -163,12 +177,12 @@ final readonly class OrderPayments
                 ), $amount === null ? null : Money::of($amount));
                 $this->paidOtherThanTotal($order);
                 $this->changes->changed($order, $previous, [], trim(\sprintf('The money came after the order was %s, so it was opened again and its items taken again. %s', strtolower($previous->label()), $note)));
+
+                return true;
             });
         } catch (InsufficientStock) {
             return false;
         }
-
-        return true;
     }
 
     /**
@@ -180,16 +194,21 @@ final readonly class OrderPayments
      * @throws InsufficientStock  when a failed order's items sold out since
      */
     /**
-     * @param string|null $shopName the way to pay in the shop's own language, where the customer's differs
+     * @param string|null $shopName  the way to pay in the shop's own language, where the customer's differs
+     * @param string|null $callerKey for a guest's order that now waits for a transfer: a key of where they are, as
+     *                               an order placed that way keeps (NewOrder::$callerKey)
      */
-    public function awaitPayment(int $id, string $gateway, string $name, string $note, ?string $shopName = null): OrderView
+    public function awaitPayment(int $id, string $gateway, string $name, string $note, ?string $shopName = null, ?string $callerKey = null): OrderView
     {
-        return $this->changes->changing($id, function (Order $order) use ($gateway, $name, $note, $shopName): OrderView {
+        return $this->changes->changing($id, function (Order $order) use ($gateway, $name, $note, $shopName, $callerKey): OrderView {
             $previous = $order->status();
             $order->awaitPayment($gateway, $name, $note, $this->clock->now(), fn(array $wanted): array => array_map(
                 static fn(array $taken): array => array_map(static fn(TakenStock $part): TakenItem => new TakenItem($part->item, $part->stockroomId, $part->quantity), $taken),
                 $this->stock->takeAgain($wanted, new StockNote(StockReason::Sale, $order->id())),
             ), $shopName);
+            if ($callerKey !== null) {
+                $order->placedByCaller($callerKey);
+            }
             $text = \sprintf('The customer chose to pay by %s.', $order->shopPaymentName());
             if ($order->status() !== $previous) {
                 $this->changes->changed($order, $previous, [], $text);

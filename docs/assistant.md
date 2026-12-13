@@ -123,6 +123,14 @@ assistant's. Publishing one of the shop's pages, changing one that is published,
 you first, under its own tick: "a page customers read goes live, changes or comes down". Products are the same:
 `create_product` makes a draft and `change_product_content` changes only one customers do not see, while
 `publish_product` puts one on sale, changes one on sale, or takes it off, and asks.
+What a key saves as a page's or a product's text is cleaned of scripts as a shop manager's is, an
+administrator's key too: the words are the assistant's, which read the shop's orders and reviews. Changing who
+issues the invoices and the bank details printed on them, or which customers are in a group (and so pay its
+prices), asks as money does; pointing the shop at another search server asks as a change. So do the tools that change what the
+shop charges or where it sends: a tax rate, group, setting or exemption, a carrier and its rates, a product's or a
+variation's price, a customer's address, the settings of customers, gift cards, reviews and the newsletter, a
+checkout form, a product's download file, an extension's settings, and starting a product import (its rows set
+prices and publish).
 Add-ons can add theirs (docs/extensions.md, "Tools for the AI assistant"). A tool runs the same request the admin's screen sends, with
 the same checks, so it can do nothing the manager could not. Some parts are left out on purpose: API keys and
 webhooks are managed by a manager logged in, never with a key. A key reaches what its assistant may: a route

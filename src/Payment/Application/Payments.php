@@ -75,7 +75,7 @@ final readonly class Payments
 
         if ($start->redirectUrl !== null && !self::isHttps($start->redirectUrl)) {
             // The customer's browser goes where it says: never a script, never in the clear.
-            $this->logger->error('Payment method {gateway} sent the payment of order {order} to an address that is not https: {url}', ['gateway' => $gateway->id(), 'order' => $command->orderId, 'url' => $start->redirectUrl]);
+            $this->logger->error('Payment method {gateway} sent the payment of order {order} to an address that is not https: {url}', ['gateway' => $gateway->id(), 'order' => $command->orderId, 'url' => (string) (parse_url($start->redirectUrl, \PHP_URL_SCHEME) ?? '') . '://' . (string) (parse_url($start->redirectUrl, \PHP_URL_HOST) ?? '')]);
             $payment->fail(null, $this->clock->now());
             $this->payments->save($payment);
 

@@ -29,6 +29,8 @@
         "symfony/dependency-injection": "^8.0",
         "symfony/event-dispatcher": "^8.0",
         "symfony/filesystem": "^8.0",
+        "symfony/polyfill-intl-idn": "^1.43",
+        "symfony/polyfill-intl-normalizer": "^1.43",
         "symfony/property-access": "^8.0",
         "symfony/property-info": "^8.0",
         "symfony/serializer": "^8.0",

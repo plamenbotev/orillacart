@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Replaces the import schemes the shop sells under: those as they are then. */
-#[Tool(unasked: 'tax setup')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/tax/import-schemes', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class UpdateImportSchemesAction implements RequestHandlerInterface
 {

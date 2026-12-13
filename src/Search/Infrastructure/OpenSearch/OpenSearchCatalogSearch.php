@@ -66,7 +66,7 @@ final readonly class OpenSearchCatalogSearch implements CatalogSearch
         if ($query->facets) {
             $body['aggs'] = ['all' => ['global' => (object) [], 'aggs' => $this->aggregations($query, $text)]];
         }
-        $answer = $this->client->request($settings, 'POST', "/{$settings->index}/_search", $body);
+        $answer = $this->client->request($settings, 'POST', '/' . rawurlencode($settings->index) . '/_search', $body);
 
         $hits = self::at($answer, 'hits', 'hits');
         $ids = [];

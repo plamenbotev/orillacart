@@ -30,7 +30,7 @@ final readonly class ScriptedRouteHandler
      *
      * @throws HttpException 429 for a caller over the route's limit
      */
-    public function handle(string $method, string $path, array $request, ?string $caller = null): ScriptResponse
+    public function handle(string $method, string $path, array $request, ?string $caller = null, bool $onlyReads = false): ScriptResponse
     {
         $found = $this->routes->handler($method, $path);
         if ($found === null) {
@@ -58,7 +58,7 @@ final readonly class ScriptedRouteHandler
             }
         }
         try {
-            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], $spending);
+            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], $spending, $onlyReads);
         } catch (HandlerFailed $e) {
             if (\is_array($e->data) && ($e->data['too_many'] ?? false) === true) {
                 throw new HttpException(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $e->data['retry_after'] ?? 60]);

@@ -106,16 +106,18 @@ final class GiftCardsAtCheckoutTest extends TestCase
         self::assertSame('0', $this->shop->giftCards->card(self::id($issued->card))->card->balance);
     }
 
-    public function testALatePaymentCountsAsPaidOnlyWhatCame(): void
+    public function testALatePaymentOfAnOrderWhoseCardWasSpentSinceDoesNotOpenIt(): void
     {
         [$placed, $issued] = $this->failedWithACard();
-        $this->shop->giftCards->adjust(self::id($issued->card), new AdjustBalance('-30', 'Spent in the shop downstairs'), 1);
+        $this->shop->giftCards->adjust(self::id($issued->card), new AdjustBalance('-30', 'Spent on another order'), 1);
 
-        self::assertTrue($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
+        // The card paid 30 of the 54, got it back when the order failed, and spent it elsewhere: opened again, the
+        // order would be paid 24 of 54 and treated as paid. It stays closed, and the 24 go back.
+        self::assertFalse($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE', '', '24'));
 
         $order = $this->shop->orders->order($placed->number);
-        self::assertSame(['processing', '0', '24', '54'], [$order->status, $order->giftCardTotal, $order->refundable, $order->total]);
-        self::assertStringContainsString('had spent 30 EUR of it', (string) $order->attention);
+        self::assertSame(['failed', null], [$order->status, $order->paidAt]);
+        self::assertSame('0', $this->shop->giftCards->card(self::id($issued->card))->card->balance, 'nothing more was taken of the card');
     }
 
     public function testALatePaymentWithTheCardStillThereCountsTheCard(): void

@@ -40,10 +40,14 @@ final class TemplateBudgetExtension extends AbstractExtension
     public const int WIDTH = 1000;
     /** How deep templates (included, embedded, extended) and blocks nest in one render. */
     public const int NESTING = 32;
+    /** The loop turns a slot costs the extension's template that fills it: a hundred slots a render. */
+    private const int SLOT_TURNS = 1000;
 
     private int $depth = 0;
     private int $turns = 0;
     private int $nesting = 0;
+    /** How many of the extensions' templates and blocks began rendering, ever: ShopExtension reads whether one took part in a render. */
+    private int $nests = 0;
     private int $memory;
     /** The seconds spent in the extensions' templates so far, and when the one rendering now began. */
     private float $spent = 0.0;
@@ -70,6 +74,8 @@ final class TemplateBudgetExtension extends AbstractExtension
             new TwigFilter(self::PREFIX . 'format', self::format(...)),
             new TwigFilter(self::PREFIX . 'replace', $this->replace(...)),
             new TwigFilter(self::PREFIX . 'join', $this->join(...)),
+            new TwigFilter(self::PREFIX . 'batch', self::batch(...)),
+            new TwigFilter(self::PREFIX . 'json_encode', $this->jsonEncode(...)),
             new TwigFilter(self::PREFIX . 'split', $this->split(...), ['needs_charset' => true]),
         ];
     }
@@ -109,6 +115,26 @@ final class TemplateBudgetExtension extends AbstractExtension
         if ($this->spent + ($this->since === null ? 0.0 : microtime(true) - $this->since) > self::SECONDS) {
             throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
         }
+    }
+
+    /**
+     * What `in` is about to look through: a turn for every thousand items or bytes of it, so a row of searches
+     * through one long list is counted as the loop it is, and the clock read. Gives the value back.
+     */
+    public function searched(mixed $value): mixed
+    {
+        $size = is_countable($value) ? \count($value) : (\is_string($value) ? \strlen($value) : 0);
+        $this->turns += intdiv($size, 1000);
+
+        $this->tick();
+
+        return $value;
+    }
+
+    /** The time, read before an `if` is tested: a row of slow tests with no loop around them is on the clock. */
+    public function watch(): void
+    {
+        $this->clock();
     }
 
     /**
@@ -157,6 +183,11 @@ final class TemplateBudgetExtension extends AbstractExtension
         return $before;
     }
 
+    public function nests(): int
+    {
+        return $this->nests;
+    }
+
     /** Whether one of the extensions' templates is rendering now, a slot it reached aside. */
     public function inside(): bool
     {
@@ -171,6 +202,12 @@ final class TemplateBudgetExtension extends AbstractExtension
      */
     public function aside(\Closure $slot): string
     {
+        // A slot an extension's template fills costs it turns: filled in a loop, the others' handlers would run for
+        // as long as the loop goes, off its clock.
+        if ($this->inside()) {
+            $this->turns += self::SLOT_TURNS - 1;
+            $this->tick();
+        }
         if ($this->since !== null) {
             $this->spent += microtime(true) - $this->since;
             $this->since = null;
@@ -202,6 +239,7 @@ final class TemplateBudgetExtension extends AbstractExtension
         }
         $this->clock();
         ++$this->nesting;
+        ++$this->nests;
         $this->since ??= microtime(true);
         $this->memory();
     }
@@ -213,6 +251,8 @@ final class TemplateBudgetExtension extends AbstractExtension
             $this->spent += microtime(true) - $this->since;
             $this->since = null;
         }
+        // Read on the way out too: what ran last in a template (a slow test with nothing after it) is on the clock.
+        $this->clock();
     }
 
     /** A text `~` or `replace` is about to make: of at most TEXT bytes, and within the memory left. */
@@ -330,6 +370,60 @@ final class TemplateBudgetExtension extends AbstractExtension
         return $env->getExtension(CoreExtension::class)->formatNumber($number, $decimal, $decimalPoint, $thousandSep);
     }
 
+    /**
+     * Twig's batch with rows of at most RANGE: the last row is filled up to the size asked for, so a row of a
+     * thousand million is that many values of one item.
+     *
+     * @return array<mixed>
+     */
+    public static function batch(mixed $items, mixed $size, mixed $fill = null, mixed $preserveKeys = true): array
+    {
+        $size = is_numeric($size) ? (int) ceil((float) $size) : 0;
+        if ($size > self::RANGE) {
+            throw new TemplateBudgetExceeded(\sprintf('batch makes rows of at most %d', self::RANGE));
+        }
+
+        if ($items instanceof \Traversable) {
+            $items = iterator_to_array($items, (bool) $preserveKeys);
+        }
+        if (!\is_array($items)) {
+            throw new RuntimeError(\sprintf('The "batch" filter expects a sequence or a mapping, got "%s".', get_debug_type($items)));
+        }
+
+        return CoreExtension::batch($items, $size, $fill, (bool) $preserveKeys);
+    }
+
+    /**
+     * Twig's json_encode. Printed over lines (the option 128), each value is on a line of its own behind four
+     * spaces for every list it is in: what that adds is weighed before the text is made.
+     */
+    public function jsonEncode(mixed $value, mixed $options = 0): string|false
+    {
+        $options = is_numeric($options) ? (int) $options : 0;
+        if (($options & \JSON_PRETTY_PRINT) !== 0) {
+            $this->fits(self::spread($value, 0, 0));
+        }
+
+        return json_encode($value, $options);
+    }
+
+    /** The bytes a value comes to printed over lines, at least: as weight(), with each value's line and its indent. */
+    private static function spread(mixed $value, int $depth, int $before): int
+    {
+        $before += 4 * $depth + 2;
+        if (!is_iterable($value)) {
+            return $before + (\is_string($value) || $value instanceof \Stringable ? \strlen((string) $value) : 8);
+        }
+        foreach ($value as $key => $item) {
+            $before = self::spread($item, $depth + 1, $before + (\is_string($key) ? \strlen($key) : 0));
+            if ($before > self::TEXT) {
+                break;
+            }
+        }
+
+        return $before;
+    }
+
     /** Twig's format (sprintf) with no field or precision wider than WIDTH. */
     public static function format(mixed $format, mixed ...$values): string
     {
@@ -344,6 +438,10 @@ final class TemplateBudgetExtension extends AbstractExtension
             throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
         }
         foreach ($specs[0] as $spec) {
+            // PHP reads a `*` as "the width is the next value": a width no format shows and no check here sees.
+            if (str_contains($spec, '*')) {
+                throw new TemplateBudgetExceeded(\sprintf('format takes its widths written in the format, at most %d: not as *', self::WIDTH));
+            }
             preg_match_all('/\d+/', $spec, $numbers);
             foreach ($numbers[0] as $number) {
                 if (\strlen($number) > 4 || (int) $number > self::WIDTH) {

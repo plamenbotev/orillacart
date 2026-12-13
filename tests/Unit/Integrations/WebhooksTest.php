@@ -108,6 +108,8 @@ final class WebhooksTest extends TestCase
         $this->webhooks->announce('loyalty.points', ['customer' => 7, 'points' => 50]);
         $this->jobs->runAll();
         self::assertSame([[1, 503, false]], array_map(static fn($delivery): array => [$delivery->attempt, $delivery->status, $delivery->succeeded], $this->webhooks->deliveries($hook->id)));
+        // The job keeps why it waits: the server, without the path, where a receiver's key may be.
+        self::assertSame(['https://erp.example.com/… answered 503'], array_values(array_map(static fn(array $job): string => (string) $job['error'], $this->jobs->queue->jobs)));
 
         $this->shop->clock->sleep(61);
         $this->jobs->runAll();

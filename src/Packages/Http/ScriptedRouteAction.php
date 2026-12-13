@@ -67,6 +67,11 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
                 return $this->json->exact($known['body'], $known['status'])->withHeader(self::CACHE_HEADER, 'hit');
             }
         }
+        if ($cached !== null) {
+            // The answer is kept for every visitor who asks the same: it is made from what it is kept by (the
+            // parameters, the query, the language and the currency), not from what one visitor's browser sent.
+            $map = ['headers' => [], 'body' => null, 'raw' => ''] + $map;
+        }
         $answer = $this->handler->handle($method, $route->path, $map, $this->caller($request));
 
         $body = match ($answer->kind) {

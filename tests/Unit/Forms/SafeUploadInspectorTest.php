@@ -113,6 +113,19 @@ final class SafeUploadInspectorTest extends TestCase
         yield 'an encoding behind a reference' => ["%PDF-1.5\n1 0 obj << /Filter 2 0 R >>\nstream\n2F4A53>\nendstream\nendobj\n2 0 obj /ASCIIHexDecode endobj"];
         yield 'an encoding behind a far header' => ["%PDF-1.5\n1 0 obj << /Filter /ASCIIHexDecode /T (" . str_repeat('x', 9000) . ") >>\nstream\n2F4A53>\nendstream\nendobj"];
         yield 'data in another file' => ["%PDF-1.5\n1 0 obj << /F (data.bin) /FFilter /ASCIIHexDecode >>\nstream\n\nendstream\nendobj"];
+        yield 'a stream keyword a long way after its dictionary' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >>" . str_repeat(' ', 70) . "stream \n" . gzcompress('<< /S /JavaScript /JS (x) >>') . "\nendstream\nendobj"];
+        yield 'a stream keyword after a comment' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >>\n% a note\nstream \n" . gzcompress('<< /S /JavaScript /JS (x) >>') . "\nendstream\nendobj"];
+        yield 'a stream keyword after a comment, then a tab' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >> % a note\nstream\t\n" . gzcompress('<< /S /JavaScript /JS (x) >>') . "\nendstream\nendobj"];
+        yield 'a stream keyword with a space before the line ends' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >>\nstream \n" . gzcompress('<< /S /JavaScript /JS (x) >>') . "\nendstream\nendobj"];
+        yield 'objects kept in a stream that calls itself a picture' => ["%PDF-1.5\n1 0 obj << /Subtype /Image /N 1 /First 4 /Filter [/FlateDecode /DCTDecode] >>\nstream\n" . gzcompress('10 0 << /S /JavaScript /JS (x) >>') . "\nendstream\nendobj"];
+        $js = '7 0 << /S /JavaScript /JS (x) >>';
+        yield 'laid out by a predictor' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 1 >> >>\nstream\n" . gzcompress(self::up($js)) . "\nendstream\nendobj"];
+        yield 'laid out by a predictor, said the short way' => ["%PDF-1.5\n1 0 obj << /N 1 /First 4 /Filter /FlateDecode /DP << /Predictor 12 /Columns 1 >> >>\nstream\n" . gzcompress(self::up($js)) . "\nendstream\nendobj"];
+        yield 'a predictor behind a reference' => ["%PDF-1.5\n1 0 obj << /Filter /FlateDecode /DecodeParms 9 0 R >>\nstream\n" . gzcompress('BT ET') . "\nendstream\nendobj"];
+        yield 'packed twice' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter [/FlateDecode /FlateDecode] >>\nstream\n" . gzcompress((string) gzcompress($js)) . "\nendstream\nendobj"];
+        yield 'two encodings under one key' => ["%PDF-1.5\n1 0 obj << /Filter /ASCIIHexDecode /Filter /FlateDecode >>\nstream\n" . gzcompress('BT ET') . "\nendstream\nendobj"];
+        yield 'a percent sign in a string before the stream keyword' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /X (100%) >> stream \n" . gzcompress($js) . "\nendstream\nendobj"];
+        yield 'a percent sign in a string, then a comment' => ["%PDF-1.5\n1 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /X (a%b) >> % note\nstream \n" . gzcompress($js) . "\nendstream\nendobj"];
         yield 'a dictionary that does not end at its stream' => ["%PDF-1.5\n1 0 obj << /Filter /FlateDecode\nstream\n" . gzcompress('BT ET') . "\nendstream\nendobj"];
     }
 
@@ -181,6 +194,29 @@ final class SafeUploadInspectorTest extends TestCase
     }
 
     /** 65 MB of spaces after a script, packed a megabyte at a time: about 65 KB, never 65 MB in memory. */
+    public function testAnIndexLaidOutByAPredictorIsTaken(): void
+    {
+        // As most writers store a file's index: rows of offsets, each the difference from the row above.
+        $pdf = "%PDF-1.5\n1 0 obj << /Type /XRef /Size 2 /W [1 2 1] /Root 1 0 R /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >> >>\nstream\n" . gzcompress("\x02\x01\x00\x10\x00\x02\x00\x00\x20\x00") . "\nendstream\nendobj\n%%EOF\n";
+        $clean = new SafeUploadInspector()->clean($this->file($pdf), 'application/pdf');
+        $this->paths[] = $clean;
+
+        self::assertSame($pdf, file_get_contents($clean));
+    }
+
+    /** As PNG's "Up" predictor lays bytes out in rows of one: each the difference from the one before. */
+    private static function up(string $data): string
+    {
+        $out = '';
+        $before = 0;
+        foreach (str_split($data) as $byte) {
+            $out .= "\x02" . \chr((\ord($byte) - $before) & 0xFF);
+            $before = \ord($byte);
+        }
+
+        return $out;
+    }
+
     private static function bomb(): string
     {
         $deflater = deflate_init(\ZLIB_ENCODING_DEFLATE);

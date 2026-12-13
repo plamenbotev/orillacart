@@ -294,10 +294,10 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### shop
 
-- shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one's attributes, keeping the ids of those named alike [needs products:write]
+- shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one's attributes, keeping the ids of those named alike [needs products:write; in tests: none]
 - shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; a query more for every five sets [needs products:read]
 - shop.catalog.list({ words, category_id, tag_id, brand_ids, filters: { key: [values] }, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards }): a page of the products shoppers find, as the shop's own listing finds them, only what is on sale, in the shopper's language and currency, priced as shown to them: { products: [{ id, name, type, url, image { url, alt, width, height }, price, regular_price, highest_price, with_tax, for_sale, in_stock, on_backorder, featured }], total, page, pages, per_page, facets: [{ key, label, values: [{ value, label, count, chosen }] }] (with facets: true), price_range { low, high }, cards (the shop's cards as HTML, with cards: true), sorts }; per_page up to 24, sort relevance (with words), order, newest, name, price_asc or price_desc
-- shop.categories.ensure("Lighting > Desk lamps"): the category's id, made with its parents where missing [needs products:write]
+- shop.categories.ensure("Lighting > Desk lamps"): the category's id, made with its parents where missing [needs products:write; in tests: none]
 - shop.categories.list(): every product category { id, name, parent_id, path, products }, by path [needs products:read]
 - shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer's account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test's body [needs customers:create; in tests: none]
 - shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }), or null; where the account keeps no address, billing and shipping_address are their latest order's and addresses_from_order its number (else null) [needs customers:read]
@@ -311,17 +311,17 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - shop.orders.search({ status, text, customer_id, placed_from, placed_before, paid, test, limit, before }): the orders found, newest first: { orders, next }; status one or a list (processing, completed…), text a number or part of an email, name, address or SKU, paid unpaid|paid|partly_refunded|refunded, test true for test orders only (false, none of them, when not said); limit 20, at most 100; give `before: next` for the next page; a query more for every five found [needs orders:read]
 - shop.orders.unmark(number, filter_id): takes the order out of the filter [needs orders:write]
 - shop.products.add_variation(product_id, { options: { Colour: "Red" }, price, sku, sale_price, stock }): a variation of the options the product offers; price is the product's when left out. In a test's body it needs no permission for a product the test made [needs products:write; in tests: none]
-- shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product's own, keeping the ids of those named alike [needs products:write]
-- shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock }) [needs products:write]
+- shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product's own, keeping the ids of those named alike [needs products:write; in tests: none]
+- shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock }) [needs products:write; in tests: none]
 - shop.products.create({ name, price, type, sku, sale_price, description, short_description, categories: ["A > B"], tags, stock, stockrooms: { id: level }, stock_mode: tracked|always_available|unavailable, weight, featured, attributes: [{ name, options, required }], attribute_set_ids }): makes a draft product, as an import row would, and answers the product map; shop.products.publish puts it on sale. In a test's body it needs no permission [needs products:write; in tests: none]
 - shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, options }] }), or null [needs products:read]
 - shop.products.is_marked(product_id, filter_id): whether the product is under the filter [needs products:read]
 - shop.products.mark(product_id, filter_id): puts the product under the extension's product filter [needs products:write]
 - shop.products.publish(product_id): puts the product on sale; shoppers see it. In a test's body it needs no permission for a product the test made [needs products:publish; in tests: none]
 - shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found [needs products:read]
-- shop.products.trash(product_id): moves it to the trash; placed orders keep it [needs products:publish]
+- shop.products.trash(product_id): moves it to the trash; placed orders keep it [needs products:publish; in tests: none]
 - shop.products.unmark(product_id, filter_id): takes the product out of the filter [needs products:write]
-- shop.products.unpublish(product_id): takes it back to a draft [needs products:publish]
+- shop.products.unpublish(product_id): takes it back to a draft [needs products:publish; in tests: none]
 
 ### time
 

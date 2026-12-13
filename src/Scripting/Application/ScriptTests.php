@@ -92,7 +92,7 @@ final readonly class ScriptTests
         $http = [];
         $jobs = [];
         $effects = [];
-        $fakes = self::doubles($this->scripts->catalog()->all(), $effects, $declared);
+        $fakes = self::doubles($this->scripts->catalog()->all(), $effects, array_values(array_intersect($declared, $grant->permissions)));
         $answers = [];
         foreach (\is_array($props['http'] ?? null) ? $props['http'] : [] as $key => $value) {
             $answers[(string) $key] = $value;
@@ -376,6 +376,8 @@ final readonly class ScriptTests
         foreach ($functions as $function) {
             $inTests = $function->inTests;
             $needs = $function->needs;
+            // Its real work on what the shop has takes the permission declared and granted: declared alone is the
+            // extension's word, and a test sent to run would change the shop's own products on it.
             if ($function->madeInTests !== null && $needs !== null && !\in_array($needs, $declared, true)) {
                 $inTests = $function->madeInTests;
                 $needs = null;

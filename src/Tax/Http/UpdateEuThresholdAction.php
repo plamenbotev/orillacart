@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes the EU's threshold of distance sales the shop measures against, alone: the tax settings then. */
-#[Tool(unasked: 'tax setup')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/tax/eu-threshold', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class UpdateEuThresholdAction implements RequestHandlerInterface
 {

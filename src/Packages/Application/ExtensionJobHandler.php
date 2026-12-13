@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\LeavesNoFailedJob;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Scripting\Domain\Ops;
@@ -19,7 +21,7 @@ use Psr\Log\NullLogger;
  * the arguments. A handler that says unavailable is tried again later; one that broke is a failure of the
  * extension and the job fails.
  */
-final readonly class ExtensionJobHandler implements JobHandler
+final readonly class ExtensionJobHandler implements JobHandler, LeavesNoFailedJob
 {
     public const string TYPE = 'extension.run';
     public const string QUEUE = 'extensions';
@@ -88,6 +90,12 @@ final readonly class ExtensionJobHandler implements JobHandler
         }
 
         return [];
+    }
+
+    /** A job that tells an extension a person was erased holds their email: however it fails, it is not kept. */
+    public function leavesNoFailedJob(QueuedJob $job): bool
+    {
+        return ($job->payload[self::ERASURE] ?? false) === true;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

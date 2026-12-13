@@ -45,6 +45,14 @@ final class FakePayPalApi implements PayPalApi
     public bool $answerLost = false;
     /** PayPal's status of the refunds it takes, and as it later tells of them: COMPLETED, PENDING, FAILED. */
     public string $refundStatus = 'COMPLETED';
+    /** What PayPal says a refund gave back, asked about it. */
+    public string $refundedAmount = '';
+    public string $refundedCurrency = 'EUR';
+
+    /** The capture PayPal says a refund asked about came from, and the id the shop sent with its request. */
+    public string $refundedCapture = 'CAPTURE-PAYPAL-1';
+
+    public string $refundedCustomId = '';
     /** @var array<string, string> what PayPal tells of an order when asked, by order id: CREATED, APPROVED... */
     public array $orderStatus = [];
     /** @var (\Closure(): void)|null what else happens while PayPal makes the order, such as a second submit */
@@ -129,7 +137,7 @@ final class FakePayPalApi implements PayPalApi
     {
         $this->reach();
 
-        return new PayPalRefund($refundId, $this->refundStatus);
+        return new PayPalRefund($refundId, $this->refundStatus, $this->refundedAmount, $this->refundedCurrency, $this->refundedCapture, $this->refundedCustomId);
     }
 
     public function verifyNotification(PayPalAccount $account, PayPalNotification $notification): bool

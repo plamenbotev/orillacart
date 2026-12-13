@@ -86,11 +86,48 @@ final class SettingsArchiveTest extends RestTestCase
 
         $this->actAs('administrator');
         $result = $this->data($this->request('PUT', '/settings-archive', self::body($file), nonce: true));
-        self::assertIsArray($result['imported']);
-        self::assertContains('search', $result['imported']);
+        self::assertIsArray($result['refused']);
+        self::assertSame('The file names another OpenSearch server, user or index than this shop uses. Set them on the Search screen, which tests the server.', $result['refused']['search'] ?? null);
         $search = get_option('orillacart_search_engine');
         self::assertIsArray($search);
-        self::assertSame(['https://elsewhere.example.net', ''], [$search['host'] ?? null, $search['password'] ?? ''], 'the password is not sent to the new address');
+        self::assertSame(['https://search.example.com', 'sealed-secret'], [$search['host'] ?? null, $search['password'] ?? ''], 'the server is the Search screen\'s to change');
+
+        // The index is part of where the shop writes: another shop's on the same server, or a path of the
+        // server's own, with the saved password.
+        foreach (['orillacart-site-2', 'shop/_delete_by_query?q=*&x='] as $index) {
+            $file['settings']['search'] = ['engine' => 'opensearch', 'host' => 'https://search.example.com', 'username' => 'shop', 'index' => $index, 'ready' => true];
+            foreach (['orillacart_shop_manager', 'administrator'] as $role) {
+                $this->actAs($role);
+                $result = $this->data($this->request('PUT', '/settings-archive', self::body($file), nonce: true));
+                self::assertIsArray($result['refused']);
+                self::assertArrayHasKey('search', $result['refused'], "{$role}: {$index}");
+            }
+        }
+        $search = get_option('orillacart_search_engine');
+        self::assertIsArray($search);
+        self::assertSame('shop', $search['index'] ?? null);
+
+        // Left out of the file, the index, the user and the server are still the saved ones, not the defaults; and
+        // whether the index is built is not the file's to say.
+        update_option('orillacart_search_engine', ['ready' => false] + $search);
+        $file['settings']['search'] = ['engine' => 'opensearch', 'ready' => true];
+        $this->actAs('orillacart_shop_manager');
+        $result = $this->data($this->request('PUT', '/settings-archive', self::body($file), nonce: true));
+        self::assertIsArray($result['imported']);
+        self::assertContains('search', $result['imported']);
+        $now = get_option('orillacart_search_engine');
+        self::assertIsArray($now);
+        self::assertSame(['shop', 'shop', 'https://search.example.com', true, false], [$now['index'] ?? null, $now['username'] ?? null, $now['host'] ?? null, ($now['password'] ?? '') !== '', $now['ready'] ?? null]);
+
+        // Back to the database is anyone's, as on the screen.
+        $file['settings']['search'] = ['engine' => 'database', 'host' => 'https://search.example.com', 'username' => 'shop', 'index' => 'shop', 'ready' => false];
+        $this->actAs('orillacart_shop_manager');
+        $result = $this->data($this->request('PUT', '/settings-archive', self::body($file), nonce: true));
+        self::assertIsArray($result['imported']);
+        self::assertContains('search', $result['imported']);
+        $now = get_option('orillacart_search_engine');
+        self::assertIsArray($now);
+        self::assertNotSame('', $now['password'] ?? '', 'the connection is kept for switching back');
     }
 
     public function testASectionTheShopCannotUseIsLeftAsItWas(): void

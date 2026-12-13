@@ -50,7 +50,7 @@ final class OrderMailQuotaTest extends TestCase
 
         self::assertCount(1, $this->placed);
         self::assertSame(1, $context->used()['emails']);
-        self::assertSame([HourlyQuota::EMAILS], $this->hits);
+        self::assertSame([HourlyQuota::EMAILS, HourlyQuota::ORDERS], $this->hits, 'the mail, and the order itself');
     }
 
     public function testOverTheRunsEmailsNoOrderIsPlaced(): void
@@ -74,7 +74,7 @@ final class OrderMailQuotaTest extends TestCase
 
         self::assertCount(2, $this->placed);
         self::assertSame(0, $context->used()['emails']);
-        self::assertSame([], $this->hits);
+        self::assertSame([HourlyQuota::ORDERS, HourlyQuota::ORDERS], $this->hits, 'each counts as an order of the hour, the test order too (it holds stock until removed), and no mail does');
     }
 
     /** @param array<string, mixed> $order */

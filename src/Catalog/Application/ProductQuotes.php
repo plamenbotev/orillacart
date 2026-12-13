@@ -200,6 +200,32 @@ final readonly class ProductQuotes
     }
 
     /**
+     * What the product costs at the least, with nothing chosen that adds to it: its own price, or its cheapest
+     * variation's where it is sold by variation. Null when it is not sold at all.
+     */
+    public function leastPrice(int $productId, int $quantity, ?int $customerId): ?string
+    {
+        try {
+            return $this->quote(new QuoteRequest($productId, [], $quantity, $customerId))->unitPrice;
+        } catch (ProductNotFound) {
+            return null;
+        } catch (InvalidSelection) {
+            // Sold by variation: the cheapest of them.
+        }
+        $least = null;
+        foreach ($this->products->find($this->translations->original($productId))?->variations() ?? [] as $variation) {
+            try {
+                $price = Money::of($this->quote(new QuoteRequest($productId, $variation->signature(), $quantity, $customerId))->unitPrice);
+            } catch (ProductNotFound|InvalidSelection) {
+                continue;
+            }
+            $least = $least === null || $price->compare($least) < 0 ? $price : $least;
+        }
+
+        return $least === null ? null : (string) $least;
+    }
+
+    /**
      * The quantities above this many where the price rules that hold for a quoted item, for this shopper, may
      * change what each costs, lowest first: for telling them how many more to buy for a lower price.
      *

@@ -226,7 +226,7 @@ final readonly class Refunds
             [],
             false,
             false,
-            'The order was closed when the money came, and its items were no longer in stock.',
+            'The order was closed when the money came, and could not be opened again: its items were no longer in stock, or the gift cards that paid part of it had been spent.',
             null,
             $this->clock->now(),
         );
@@ -448,7 +448,7 @@ final readonly class Refunds
             try {
                 if ($this->orders->order($refund->orderId())->paidAt === null) {
                     // Money that came after the order closed: it stays closed, and says so.
-                    $this->orders->note($refund->orderId(), \sprintf('The payment came after the order closed, and its items were no longer in stock: the %s %s were given back in full through %s.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
+                    $this->orders->note($refund->orderId(), \sprintf('The payment came after the order closed, and the order could not be opened again (its items were no longer in stock, or the gift cards that paid part of it had been spent): the %s %s were given back in full through %s.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
 
                     return;
                 }

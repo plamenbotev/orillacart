@@ -45,6 +45,12 @@ final class TemplateBudgetTest extends TestCase
         yield 'a long text formatted twice over' => [$megabyte . '{{ "%1$s%1$s"|format(s)|length }}', 'is at most 1 MB'];
         yield 'lists of lists made one text' => ['{% set a = 1..10000 %}{% set b = [a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a] %}{{ b|json_encode|length }}', 'is at most 1 MB'];
         yield 'a long text split at every character' => [$megabyte . '{{ s|split("")|length }}', 'took more than 32 MB'];
+        yield 'a width given as a value' => ['{{ "%*d"|format(2000000000, 1)|length }}', 'not as *'];
+        yield 'a row of a thousand million' => ['{{ [1]|batch(1000000000, "x")|length }}', 'rows of at most 10000'];
+        yield 'deep lists printed over lines' => ['{% set a = 1..8000 %}{% for i in 1..60 %}{% set a = [a] %}{% endfor %}{{ a|json_encode(128)|length }}', 'is at most 1 MB'];
+        yield 'slow tests with no loop' => ['{% set a = 1..10000 %}{% for i in 1..5 %}{% set a = a|merge(a) %}{% endfor %}' . str_repeat('{% if "q" in a %}{% endif %}', 3000), 'The extension\'s template ran'];
+        yield 'searches through a long list in one test' => ['{% set a = 1..10000 %}{% for i in 1..6 %}{% set a = a|merge(a) %}{% endfor %}{% if ' . implode(' or ', array_fill(0, 300, '("q" in a)')) . ' %}{% endif %}done', 'The extension\'s template ran'];
+        yield 'long lists compared with no loop' => ['{% set a = 1..10000 %}{% for i in 1..6 %}{% set a = a|merge(a) %}{% endfor %}{% set b = a %}{% set r = [' . implode(', ', array_fill(0, 300, 'a == b, a <=> b')) . '] %}done', 'The extension\'s template ran'];
         yield 'a template including itself' => ['{{ include("x/greeter/t.html.twig") }}', 'nest more than 32 deep'];
         yield 'a template including itself by tag' => ['{% include "x/greeter/t.html.twig" %}', 'nest more than 32 deep'];
         yield 'a block inside itself' => ['{% block a %}{{ block("a") }}{% endblock %}', 'nest more than 32 deep'];

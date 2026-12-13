@@ -29,6 +29,8 @@ use PHPUnit\Framework\TestCase;
  *   rounded parts.
  * - "units stack": the old parcel laid every unit end to end, as entered; now each lies on its largest face
  *   and they stack, so a parcel is as long as its longest unit, and rates for smaller parcels take more of them.
+ * - "what ships nothing is taxed where it is billed": an order of downloads was taxed at a shipping address
+ *   given with it, which the order does not keep; now where its buyer is billed.
  * - "line taxes add up to the bill": each line rounded its own tax, so the lines could differ by a cent from the
  *   tax billed; now each line has its share of the billed tax, a cent off its own percentage at most.
  *
@@ -40,7 +42,7 @@ use PHPUnit\Framework\TestCase;
 final class LegacyCheckoutRulesTest extends TestCase
 {
     private const array CORRECTIONS = [
-        'unchanged' => 81,
+        'unchanged' => 80,
         'shop address taxes' => 56,
         'estimated at the shop address' => 28,
         'per item counts only what ships' => 8,
@@ -48,6 +50,7 @@ final class LegacyCheckoutRulesTest extends TestCase
         'totals add up' => 5,
         'line taxes add up to the bill' => 5,
         'units stack' => 96,
+        'what ships nothing is taxed where it is billed' => 1,
     ];
 
     /** @var Recorded */
@@ -128,6 +131,15 @@ final class LegacyCheckoutRulesTest extends TestCase
             // The shop is in Bulgaria: its taxes are the ones a Bulgarian customer pays when taxing by address.
             $source = $this->case('shipping-address', $cart, 'bg');
             $reasons[] = 'shop address taxes';
+        }
+
+        if (!(bool) $case['needs_shipping'] && $customer === 'de-billing-bg' && $setting !== 'shop-address') {
+            // Billed in Bulgaria, with a German shipping address nothing is shipped to: taxed as a Bulgarian customer.
+            $billed = $this->case($setting, $cart, 'bg');
+            if (self::cents($billed['tax']) !== self::cents($source['tax'])) {
+                $source = $billed;
+                $reasons[] = 'what ships nothing is taxed where it is billed';
+            }
         }
 
         $lines = [];

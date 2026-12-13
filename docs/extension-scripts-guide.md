@@ -421,7 +421,7 @@ request, and they are ample for anything an extension should do inline. Work tha
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
 long text, `join` with a long separator) stops the run before it does; a value nests at most 64 levels for `json`,
 for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
-the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails and makes 500 HTTP calls an hour; past that the
+the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls and places 500 orders an hour; past that the
 call is an `unavailable` failure with `data.retry_after` in seconds.
 
 ## 8. Providers
@@ -812,7 +812,12 @@ assistant's tools, `x_<extension>_<method>_<path>` (`x_payfast_post_refunds`), u
 it, as the manager who holds the key. On a request with a read-only key, every function that changes the shop or
 reaches outside it refuses (`fail refused`), whatever the route's method or the tool's `read_only` say: writes to
 records, fields and marks, `jobs.push`, mail, and every `http.*` call, `http.get` included, since a URL can carry
-the shop's data to another host. Path
+the shop's data to another host. The same holds for a tool the shop lists as only reading, whichever key calls
+it: a `GET` route run as a tool, and an `assistant_tool` with `read_only: true`. Nobody is asked before such a
+tool runs, so it is held to reading (it may still keep its own notes with `cache.*`), and so is whatever of the
+extension the shop runs for it meanwhile (its shipping method, asked by a quote); a tool that changes
+something is a `POST` route, or says `read_only: false`. Called as a route, by the extension's own screen, a
+`GET` handler runs as written. Path
 parameters are `{name}`.
 
 The handler receives one map: `method`, `path`, `params` (from the path), `query`, `body` (the JSON body as a
@@ -906,9 +911,14 @@ Two ways to page and filter, and both hold traffic:
 
 - **A page**, rendered on the server: the choices are the address's query (`?page=2&colour=red`), the handler reads
   them from `request.query`, and the template prints the products and the filters as links. A page is no REST
-  request, is not counted, and the site's page cache keeps it like any other.
+  request and is not counted while its handler only reads; one that mails, calls out or writes is counted by
+  who opens it, as a public route is. The handler is given the query's plain names (letters, digits, `-`, `_`),
+  not WordPress's own. The site's page cache keeps it like any other.
 - **A route the page's script calls** as the shopper ticks filters. Declare `cache` on it: visitors who choose the
-  same filters are answered from what the first one got, without running the extension, until a product changes.
+  same filters are answered from what the first one got, without running the extension, until a product changes. Kept
+  are answers of up to 256 KB to queries of up to 1 KB, 500 different ones a route in the time one is kept;
+  past that the handler runs. The handler of such a route gets no headers and no body: its answer is every
+  visitor's, made from the parameters, the query, the language and the currency it is kept by.
 
 ```
 route GET "/products" { who: public, cache: 300 } fn(request) {
@@ -934,16 +944,19 @@ with apply autoescape`, the storefront's filters and functions (`__`, `_x`, `_n`
 helpers), no raw PHP objects. `slot('<name>')` is written only in an override of the shop's template that
 slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string and nothing after it:
 the shop gives the slot what it gave the page (the receipt's order, the account's customer), whatever the
-template has set since. The same holds for a shop's template an extension's template includes: its slots are
-given what the shop gave the page, and in a render the extension began (a route's, a block's) they stay empty.
+template has set since. The same holds for a shop's template an extension's template includes or extends: once a
+template of an extension's took part in a render, its slots are given what the shop gave the page (and stay
+empty where the page was given none of it), and in a render the extension began (a route's, a block's) they
+stay empty.
 An extension's own templates add to a slot, they do not fill one. A template that compiles against the sandbox passes the static check. One render
 has 100 000 loop turns (each `for` turn, macro call and arrow function call), 2 seconds inside the extensions'
-templates (a slot they reach is not on their clock) and 32 MB of memory, checked at every turn, filter, print and
-`set`. A text is at most 1 MB: one a template holds or captures, joins with `~`, hands to a filter or makes with
+templates (a slot they reach is not on their clock, and costs 1 000 turns) and 32 MB of memory, checked at every
+turn, filter, print, `set` and `if`. A text is at most 1 MB: one a template holds or captures, joins with `~`, hands to a filter or makes with
 `replace`, `join` and `format`; a list made one text (`join`, `json_encode`, `url_encode`, `json_data`) comes to at
-most 1 MB with all it holds; templates (included, embedded, extended) and blocks
+most 1 MB with all it holds, its indentation counted when `json_encode` prints it over lines; templates (included, embedded, extended) and blocks
 nest at most 32 deep; `range` and `..` make at most 10 000 numbers, `number_format` takes 0 to 20 decimals and
-`format` fields of at most 1 000 characters. Past any of them the render fails.
+`format` fields of at most 1 000 characters, written in the format (no `*`); `batch` makes rows of at most
+10 000. Past any of them the render fails.
 
 ```
 slot "product_after_details" { template: "note.html.twig" } fn(context) {
@@ -1094,9 +1107,10 @@ personal data request, whichever field it is, and a record goes with an order de
 
 **What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to
 the customer or to their orders, its fields on them, and whatever else of the extension's holds the person's
-email: a record or a field with it in a text, a value kept by a key (`cache.set`), the lines of the run log, the
+email: a record or a field with it in a text, a value kept by a key (`cache.set`) or under a key that holds it, the lines of the run log, the
 debugger's recordings and the jobs waiting or failed. The email is looked for whole (erasing `ann@x.com` leaves
-what holds `joann@x.com`), in any case, as written, as JSON writes it and as a URL does; a record that holds it
+what holds `joann@x.com` or `o'ann@x.com`), in any case, as written, as JSON writes it (after a line break too),
+as a URL or a form's body does and as HTML does; a record that holds it
 is in the person's data export too. What names a person by neither a reference nor their email (a phone number
 in a text, a name) it cannot find, so keep a person's data in a record with a `customer` or `order` reference,
 and not in a setting; what it cannot find, and what the extension sent to a service outside, is the extension's
@@ -1166,8 +1180,8 @@ personal_data fn(person) {
 `on person_erased` runs in the background after the shop's own erasure, with `event.person` the email and
 `event.arguments` `[email, customer id or null]`. It may run more than once for one person (a person with many
 orders is erased in parts), so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
-it tried again, five times over about an hour and a half; after the last, or after any other failure, the job
-is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
+it tried again, five times over about an hour and a half; after the last, or after any other failure (a worker
+that stopped too), the job is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
 not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's
 name. An extension written for these says `language: 2`.
 
@@ -1373,7 +1387,7 @@ that many of the shop's; else the catalogue's, with the extension's own adjuster
 says so. The customer is emailed only when `email_customer` is true, which is mail as `shop.email.send` is: it
 needs `email: send` as well and counts against the run's emails and the extension's emails an hour. `test: true` makes it a test order: never
 emailed, no invoice number, not counted, removed with the shop's test data; an order of a test customer is one
-anyway. The order map's `test` says which an order is, so an `on order_paid` handler can leave test orders out. It answers the order map; what the shop refuses (an item out of stock, a way to pay
+anyway. The order map's `test` says which an order is, so an `on order_paid` handler can leave test orders out. An order with a gift card in it is not placed as `paid`: its customer pays it, or the shop marks it paid, and the card is made then. An extension places at most 500 orders an hour, test orders among them (each holds its stock until it is removed). It answers the order map; what the shop refuses (an item out of stock, a way to pay
 it does not offer, a product that is not published) is a refusal the script may catch or pass on, and says which.
 
 An order whose items all ship nothing (a `virtual` product, a download) takes no `shipping_option` and, unpaid, no
@@ -1523,7 +1537,9 @@ test "a provider that is down is unavailable" {
 A `test "name" { … } fn() { … }` runs its body whether or not the extension is enabled, and reports the first
 failure with its message, file and line. The shop's own functions (`shop.*` reads and marks) have only what a manager
 granted when enabling the extension, so a draft's or a disabled extension's tests reach none of them; the stand-ins
-below answer for whatever the `needs` declare, granted or not, since they reach no one. With a read-only API key the
+below answer for whatever the `needs` declare, granted or not, since they reach no one. Without the grant, the
+functions that change the catalogue work on what the test itself made: a product it created, a new attribute set
+(no `id`). With a read-only API key the
 saved files are tested; files sent with the request are refused. Inside a test:
 
 - `http.*` answer from the test's `http` map and nothing leaves the shop. A key is `"METHOD url"`, `"url"` for any

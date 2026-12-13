@@ -22,11 +22,14 @@ use OrillaCart\Shared\WordPress\AsHook;
  * The key's user is given only once WordPress serves the REST request (rest_api_init): WordPress asks who the user
  * is early (at init), and until the route is the shop's, other plugins' init and plugins_loaded handlers see a
  * visitor. At rest_api_init WordPress is asked again, and from then on the key's user is the request's.
+ *
+ * What a key saves as a post's content is cleaned of scripts, whoever its user is (cleaned()).
  */
 #[AsHook('determine_current_user', method: 'user', filter: true, priority: 25, anySite: true)]
 #[AsHook('rest_authentication_errors', method: 'errors', filter: true, priority: 20)]
 #[AsHook('rest_pre_dispatch', method: 'dispatching', filter: true, priority: 1, arguments: 3)]
 #[AsHook('rest_api_init', method: 'serving', priority: 0)]
+#[AsHook('set_current_user', method: 'cleaned', priority: 20)]
 final readonly class ApiKeyAuthentication
 {
     public function __construct(
@@ -77,6 +80,19 @@ final readonly class ApiKeyAuthentication
         $this->request->deferred = false;
         $GLOBALS['current_user'] = null;
         wp_get_current_user();
+    }
+
+    /**
+     * What a key writes into a page or a product is cleaned as a shop manager's is, an administrator's key too
+     * (WordPress has just decided by the user, kses_init): the words come from an assistant that read the shop's
+     * orders and reviews, not from the administrator's own hands, and a script in a draft would run in the
+     * session of whoever previews it.
+     */
+    public function cleaned(): void
+    {
+        if ($this->request->key !== null) {
+            kses_init_filters();
+        }
     }
 
     public function errors(mixed $errors): mixed

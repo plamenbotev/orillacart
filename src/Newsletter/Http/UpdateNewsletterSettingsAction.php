@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Changes whether the shop offers its newsletter, the words people agree to, and the mailing lists sign-ups go to; a
  * list newly turned on gets everyone already signed up.
  */
-#[Tool(unasked: 'settings')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/newsletter-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class UpdateNewsletterSettingsAction implements RequestHandlerInterface
 {

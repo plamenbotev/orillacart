@@ -50,8 +50,9 @@ final class ShopExtension extends AbstractExtension
         'receipt_after' => [['order', 'number']],
     ];
 
-    /** @var list<array{string, array<string, mixed>}> The renders under way, the innermost last: the template asked for and what it was given. */
+    /** @var list<array{string, array<string, mixed>, int}> The renders under way, the innermost last: the template asked for and what it was given. */
     private array $renders = [];
+    private int $floor = 0;
 
     public function __construct(
         private readonly SettingsService $settings,
@@ -235,13 +236,19 @@ final class ShopExtension extends AbstractExtension
         if (!\in_array($name, SlotContent::SLOTS, true)) {
             throw new SecurityNotAllowedFunctionError(\sprintf('There is no slot "%s": the slots are %s.', $name, implode(', ', SlotContent::SLOTS)), 'slot');
         }
-        // Reached from inside an extension's template (the shop's own template it included, with an order or a
-        // customer it made up): the slot is given what the shop gave the page, and in a render the extension began
-        // it is given nothing and prints nothing.
+        // An extension's template took part in this render: it included the shop's own template, or extends it and
+        // set `order` or `me` before the shop's template ran, or overrides it. What the template says the slot is
+        // given could be made up, so the slot is given what the shop gave the page; where the page was given none
+        // of it (a receipt's slot on the account page), and in a render the extension began, it prints nothing.
         $budget = $twig->hasExtension(TemplateBudgetExtension::class) ? $twig->getExtension(TemplateBudgetExtension::class) : null;
-        if ($budget?->inside() === true) {
+        if ($budget !== null && ($budget->inside() || $budget->nests() > $this->mark())) {
             $render = $this->render();
             if ($render === null) {
+                return '';
+            }
+            // Given none of it: not one of the names the slot reads is in what the page was given. A name that
+            // is there and empty (the account page of a visitor not logged in) is the page's own to give.
+            if (array_filter(self::GIVEN[$name] ?? [], static fn(array $path): bool => \array_key_exists($path[0], $render)) === []) {
                 return '';
             }
             $arguments = self::given($name, $render);
@@ -290,14 +297,32 @@ final class ShopExtension extends AbstractExtension
      *
      * @param array<string, mixed> $context
      */
-    public function enter(string $template, array $context): void
+    public function enter(string $template, array $context, int $nests = 0): void
     {
-        $this->renders[] = [$template, $context];
+        $this->renders[] = [$template, $context, $nests];
     }
 
-    public function leave(): void
+    /**
+     * The render ends. The extensions' templates that rendered inside it (a slot's content, a block) were renders
+     * of their own and took no part in the one around it; with no render left, the count starts from here.
+     */
+    public function leave(int $nests = 0): void
     {
-        array_pop($this->renders);
+        $left = array_pop($this->renders);
+        $last = array_key_last($this->renders);
+        if ($last === null) {
+            $this->floor = $nests;
+        } elseif ($left !== null) {
+            $this->renders[$last][2] += $nests - $left[2];
+        }
+    }
+
+    /** How many of the extensions' templates had rendered when this render began, those of renders inside it counted in. */
+    private function mark(): int
+    {
+        $last = array_key_last($this->renders);
+
+        return $last === null ? $this->floor : $this->renders[$last][2];
     }
 
     /**

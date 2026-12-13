@@ -30,6 +30,23 @@ describe( 'a frame', () => {
 		expect( isOwnRoute( 'loyalty', '/x/loyalty/a%20b/' ) ).toBe( true );
 	} );
 
+	it( 'cannot name another route where the REST address is a parameter', () => {
+		// With plain permalinks the path is the value of rest_route, and "&" would begin another.
+		for ( const path of [
+			'/x/loyalty/a&rest_route=/wp/v2/users',
+			'/x/loyalty/a&rest_route=/wp/v2/users/1&_method=DELETE',
+			'/x/loyalty/a=b',
+			'/x/loyalty/a%26rest_route%3D%2Fwp',
+			'/x/loyalty/a;b',
+			'/x/loyalty/a b',
+		] ) {
+			expect( [ path, isOwnRoute( 'loyalty', path ) ] ).toEqual( [
+				path,
+				false,
+			] );
+		}
+	} );
+
 	it( 'cannot send its call to another route of the site', () => {
 		// WordPress reads rest_route from the query before the path: the call would go there as the manager.
 		for ( const path of [

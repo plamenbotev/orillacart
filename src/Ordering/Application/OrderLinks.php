@@ -20,4 +20,7 @@ interface OrderLinks
      * payment provider's return long after the payment started.
      */
     public function lookupUrl(): string;
+
+    /** Where a customer sees their orders, or finds one by its number and email: the account page, with no key in the link. */
+    public function ordersUrl(): string;
 }

@@ -103,6 +103,13 @@ final class McpServerTest extends TestCase
         $message = self::textAt($plain->body, 'result', 'inputRequests', 'confirm', 'params', 'message');
         self::assertStringContainsString('Gives the money back.', $message);
         self::assertStringContainsString('"amount": "5.00"', $message);
+
+        // The question is kept until it is answered, and shown on a page: a secret among the arguments is not in it.
+        $secret = $this->asking(['name' => 'refund_thing', 'arguments' => ['amount' => '5.00', 'settings' => ['secret_key' => 'sk_live_123'], 'api_key' => 'k-456']]);
+        $message = self::textAt($secret->body, 'result', 'inputRequests', 'confirm', 'params', 'message');
+        self::assertStringNotContainsString('sk_live_123', $message);
+        self::assertStringNotContainsString('k-456', $message);
+        self::assertStringContainsString('••••', $message);
     }
 
     public function testACustomersWordsCannotDrawTheFence(): void

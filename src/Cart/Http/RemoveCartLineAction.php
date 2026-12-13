@@ -12,7 +12,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-#[Route('/cart/items/{id}', methods: ['DELETE'], capability: Route::PUBLIC, requirements: ['id' => '\d+'])]
+#[Route('/cart/items/{id}', methods: ['DELETE'], capability: Route::PUBLIC, requirements: ['id' => '\d+'], guard: 'cart_changes')]
 final readonly class RemoveCartLineAction implements RequestHandlerInterface
 {
     public function __construct(

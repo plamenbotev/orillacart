@@ -55,8 +55,9 @@ final class ReviewsTest extends TestCase
         self::assertSame(ReviewInvitationView::REVIEWED, $this->reviews->invitation(20, $ada)->reason);
 
         $guest = $this->reviews->write(20, new WriteReview(2, 'Too short.', 'Bob', 'bob@example.com'), null);
-        self::assertFalse($guest->review?->verified, 'a guest\'s email is not proof of buying');
-        self::assertSame('Bob', $guest->review->author);
+        self::assertSame(['held', null], [$guest->status, $guest->review], 'a guest is told the same whatever became of the review');
+        $kept = array_values(array_filter($this->store->reviews, static fn(array $kept): bool => $kept[1]->authorEmail === 'bob@example.com'))[0][1] ?? null;
+        self::assertSame(['Bob', false], [$kept?->authorName, $kept?->verified], 'a guest\'s email is not proof of buying');
 
         $again = $this->reviews->write(20, new WriteReview(1, 'Again.', 'Bobby', 'BOB@example.com'), null);
         self::assertSame(['held', null], [$again->status, $again->review], 'answered as waiting, and not kept');
@@ -70,8 +71,11 @@ final class ReviewsTest extends TestCase
         $stranger = $this->reviews->write(20, new WriteReview(1, 'Awful.', 'Eve', 'eve@example.com'), null);
 
         self::assertSame('held', $answer->status, 'as any guest whose review waits');
-        self::assertNull($answer->review, 'not kept');
-        self::assertNotNull($stranger->review, 'a guest\'s own email is taken');
+        self::assertNull($answer->review);
+        // Taken as any guest's, so that nothing tells the two apart afterwards; without the email, which is the customer's.
+        self::assertSame([['Ada', ''], ['Eve', 'eve@example.com']], array_map(static fn(array $kept): array => [$kept[1]->authorName, $kept[1]->authorEmail], array_values($this->store->reviews)));
+        self::assertSame([$answer->status, $answer->review], [$stranger->status, $stranger->review], 'the two answers are the same');
+        self::assertTrue($this->store->hasReviewed(20, null, 'eve@example.com'), 'a guest\'s own email is taken');
         self::assertFalse($this->store->hasReviewed(20, null, 'ada@example.com'));
     }
 

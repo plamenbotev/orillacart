@@ -95,7 +95,7 @@ final readonly class JobRunner
         $counts = ['done' => 0, 'retried' => 0, 'failed' => 0];
         foreach ($jobs as $job) {
             if ($job->attempts > $handler->maxAttempts()) {
-                $this->queue->fail($job, \sprintf('Not finished in %d attempts: its worker stopped while running it.', $handler->maxAttempts()), $this->clock->now());
+                $this->fail($handler, $job, \sprintf('Not finished in %d attempts: its worker stopped while running it.', $handler->maxAttempts()));
                 ++$counts['failed'];
             } else {
                 $runnable[] = $job;
@@ -172,9 +172,21 @@ final readonly class JobRunner
 
             return 'retried';
         }
-        $this->queue->fail($job, self::kept($outcome->error), $now);
+        $this->fail($handler, $job, self::kept($outcome->error));
 
         return 'failed';
+    }
+
+    /** The job failed for good: kept as failed, unless its handler says it must not be (LeavesNoFailedJob). */
+    private function fail(JobHandler $handler, QueuedJob $job, string $error): void
+    {
+        if ($handler instanceof LeavesNoFailedJob && $handler->leavesNoFailedJob($job)) {
+            $this->logger->error('{job} failed and is not kept, as it holds what the shop was asked to forget: {error}', ['job' => $handler->describe($job->payload, $job->uniqueKey), 'error' => $error]);
+            $this->queue->complete([$job]);
+
+            return;
+        }
+        $this->queue->fail($job, $error, $this->clock->now());
     }
 
     /**

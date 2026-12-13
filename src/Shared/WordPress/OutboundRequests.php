@@ -49,7 +49,7 @@ final class OutboundRequests
         for ($hop = 0; ; ++$hop) {
             $written = self::normalise($url);
             if ($written === null) {
-                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s is not a web address.', $url));
+                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s is not a web address.', self::named($url)));
             }
             $url = $written;
             $host = strtolower((string) parse_url($url, \PHP_URL_HOST));
@@ -73,11 +73,22 @@ final class OutboundRequests
             }
             $next = \WP_Http::make_absolute_url($location, $url);
             if (!\in_array(strtolower((string) parse_url($next, \PHP_URL_SCHEME)), ['http', 'https'], true)) {
-                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s redirected to %s, which is not a web address.', $url, $next));
+                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s redirected to %s, which is not a web address.', self::named($url), self::named($next)));
             }
             if ($status !== 307 && $status !== 308) {
                 $args['method'] = 'GET';
                 unset($args['body']);
+            }
+            // Another host is given no header the first was sent but those that say what answer is wanted: a key
+            // or a cookie was for the address the caller named.
+            // Another server is one with another scheme, host or port: the same host in the clear is not the one
+            // the key was for. It is sent no body either, where the redirect would repeat the request (307, 308).
+            $origin = static fn(string $address): string => strtolower((string) parse_url($address, \PHP_URL_SCHEME) . '://' . (string) parse_url($address, \PHP_URL_HOST)) . ':' . (string) (parse_url($address, \PHP_URL_PORT) ?? '');
+            if ($origin($next) !== $origin($url)) {
+                $args['headers'] = \is_array($args['headers'] ?? null)
+                    ? array_filter($args['headers'], static fn(int|string $name): bool => \in_array(strtolower((string) $name), ['accept', 'accept-language', 'user-agent'], true), \ARRAY_FILTER_USE_KEY)
+                    : [];
+                unset($args['cookies'], $args['body']);
             }
             $url = $next;
         }
@@ -97,6 +108,19 @@ final class OutboundRequests
     public static function expected(string $url): ?bool
     {
         return isset(self::$sending[$url]) ? (self::$guarded[$url] ?? 0) > 0 : null;
+    }
+
+    /**
+     * An address as an error names it: its scheme and server. The path and query may hold a key (a webhook's, a
+     * signed link's), and errors are logged and kept with failed jobs.
+     */
+    private static function named(string $url): string
+    {
+        $parts = parse_url($url);
+        $scheme = \is_array($parts) && \is_string($parts['scheme'] ?? null) ? strtolower($parts['scheme']) : '';
+        $host = \is_array($parts) && \is_string($parts['host'] ?? null) ? $parts['host'] : '';
+
+        return $host === '' || preg_match('/^[a-z][a-z0-9+.-]{0,15}$/', $scheme) !== 1 ? 'The address' : mb_substr("{$scheme}://{$host}", 0, 200);
     }
 
     /**

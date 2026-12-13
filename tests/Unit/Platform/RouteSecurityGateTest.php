@@ -213,6 +213,38 @@ final class RouteSecurityGateTest extends TestCase
         self::assertSame(self::SIGNED, $signed);
     }
 
+    /**
+     * A public write is rate-limited: by the guard its route names, or, for these, by the action itself (the
+     * agents' and OAuth's own limits; a payment provider's notification is checked by its signature).
+     */
+    private const array LIMITED_BY_THE_ACTION = [
+        'POST /oauth/register',
+        'POST /oauth/token',
+        'POST /payments/{gateway}/webhook',
+        'POST /ucp/catalog/lookup',
+        'POST /ucp/catalog/search',
+        'POST /ucp/checkout-sessions',
+        'POST /ucp/checkout-sessions/{id}/cancel',
+        'POST /ucp/checkout-sessions/{id}/complete',
+        'POST /ucp/mcp',
+        'PUT /ucp/checkout-sessions/{id}',
+    ];
+
+    public function testEveryPublicWriteIsRateLimited(): void
+    {
+        $unguarded = [];
+        foreach ($this->routes() as $route) {
+            foreach ($route->methods as $method) {
+                if ($route->isPublic() && !$route->isSafe($method) && $route->guard === null) {
+                    $unguarded[] = "{$method} {$route->path}";
+                }
+            }
+        }
+        sort($unguarded);
+
+        self::assertSame(self::LIMITED_BY_THE_ACTION, $unguarded, 'A public write names a guard: #[Route(…, guard: …)].');
+    }
+
     public function testThePublicRoutesAreTheKnownOnes(): void
     {
         $public = [];

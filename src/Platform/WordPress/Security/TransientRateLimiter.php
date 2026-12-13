@@ -37,10 +37,14 @@ final readonly class TransientRateLimiter implements RateLimiter
         'account_emails_any' => [20, 86400],
         'account_links' => [10, 3600],
         'coupons' => [20, 600],
+        // Agents' profiles the shop had not read: each is a request out and a row kept an hour.
+        'ucp_profiles' => [30, 600],
         'gift_cards' => [10, 600],
         'checkout' => [30, 600],
         // A cart made or filled, and the email given at checkout (which may send a reminder).
         'cart' => [120, 600],
+        // A line's quantity changed, a line removed, free items taken back: each prices the cart again.
+        'cart_changes' => [240, 600],
         'checkout_contact' => [20, 600],
         'session' => [120, 600],
         // The checkout summary priced again as the form changes, a bundle priced as options are picked, store
@@ -90,6 +94,7 @@ final readonly class TransientRateLimiter implements RateLimiter
         // Jobs pushed: a job that pushes itself, or a public route that pushes, stops here; high enough for a job
         // per order in a shop's busiest hour (orillacart_rate_limits changes it).
         'extension_jobs' => [10000, 3600],
+        'extension_orders' => [500, 3600],
         // OAuth for AI assistants: anyone may register an app or ask for tokens.
         'oauth_register' => [20, 3600],
         // And from the network around the caller (an IPv6 /48, an IPv4 /24): the unconnected apps the shop keeps

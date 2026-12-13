@@ -34,7 +34,9 @@ final readonly class TransientExtensionCache implements ExtensionCache
         $seconds = max(1, $seconds);
         $ledger = CacheRoom::taken(CacheRoom::read(get_option($this->ledger($extension), [])), substr($name, -32), \strlen(serialize($value)), time() + $seconds, time());
         update_option($this->ledger($extension), $ledger, false);
-        set_transient($name, ['v' => $value], $seconds);
+        // The key beside the value: `cache.set("points:" ~ email, 420)` names the person in the key alone, and an
+        // erasure looks through both.
+        set_transient($name, ['v' => $value, 'k' => $key], $seconds);
     }
 
     public function forget(string $extension, string $key): void
@@ -54,7 +56,9 @@ final readonly class TransientExtensionCache implements ExtensionCache
         $forgotten = false;
         foreach (array_keys($ledger) as $hash) {
             $kept = get_transient(self::PREFIX . $hash);
-            if (\is_array($kept) && HeldEmail::in((string) wp_json_encode($kept), $email)) {
+            // What JSON cannot write (bytes that are no text) is read as PHP writes it.
+            $text = \is_array($kept) ? wp_json_encode($kept, \JSON_PARTIAL_OUTPUT_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) : false;
+            if (\is_array($kept) && HeldEmail::in(\is_string($text) ? $text : serialize($kept), $email)) {
                 delete_transient(self::PREFIX . $hash);
                 unset($ledger[$hash]);
                 $forgotten = true;

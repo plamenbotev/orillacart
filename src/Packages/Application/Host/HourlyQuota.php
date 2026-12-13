@@ -11,8 +11,8 @@ use OrillaCart\Shared\Http\Security\RateLimiter;
 /**
  * What an extension may do in an hour across all its runs, where a run's own budget is not enough: a public
  * route that sends mail would otherwise relay it for anyone. Counted per extension by the shop's rate limiter
- * (guards `extension_emails`, 50 an hour, `extension_http`, 500 an hour, and `extension_jobs`, 10 000 an hour,
- * changed with orillacart_rate_limits).
+ * (guards `extension_emails`, 50 an hour, `extension_http`, 500 an hour, `extension_jobs`, 10 000 an hour, and
+ * `extension_orders`, 500 orders placed an hour, each of which holds stock; changed with orillacart_rate_limits).
  * Over the cap the call is an `unavailable` failure the script sees, as a provider down for a while.
  */
 final readonly class HourlyQuota
@@ -20,6 +20,7 @@ final readonly class HourlyQuota
     public const string EMAILS = 'extension_emails';
     public const string HTTP = 'extension_http';
     public const string JOBS = 'extension_jobs';
+    public const string ORDERS = 'extension_orders';
 
     public function __construct(private RateLimiter $limiter) {}
 

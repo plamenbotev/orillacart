@@ -78,9 +78,11 @@ final class PayPalGatewayTest extends TestCase
         $this->shop->outcomes->notified('paypal', $this->notification('CHECKOUT.ORDER.APPROVED', ['id' => 'PAYPAL-1']));
         $number = $this->shop->orders->order($placed->number)->number;
 
-        $this->shop->outcomes->notified('paypal', $this->notification('CUSTOMER.DISPUTE.CREATED', ['reason' => 'MERCHANDISE_OR_SERVICE_NOT_RECEIVED', 'status' => 'OPEN', 'disputed_transactions' => [['seller_transaction_id' => 'CAPTURE-PAYPAL-1']]]));
+        $this->shop->outcomes->notified('paypal', $this->notification('CUSTOMER.DISPUTE.CREATED', ['reason' => 'MERCHANDISE_OR_SERVICE_NOT_RECEIVED', 'status' => 'OPEN', 'dispute_outcome' => 'Call this number', 'disputed_transactions' => [['seller_transaction_id' => 'CAPTURE-PAYPAL-1']]]));
+        $this->shop->payPalApi->captureStatus = 'REVERSED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.REVERSED', 'REVERSED', 'PAYPAL-1', '8.00'));
         // PayPal sends a notification again when it is not sure it arrived.
+        $this->shop->payPalApi->captureStatus = 'REVERSED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.REVERSED', 'REVERSED', 'PAYPAL-1', '8.00'));
 
         $order = $this->shop->orders->order($number);
@@ -132,24 +134,53 @@ final class PayPalGatewayTest extends TestCase
         self::assertNull($this->shop->paymentMethods->show('paypal')->notReady, 'test payments do without it');
     }
 
+    public function testANotificationOfMoneyIsCountedAsPayPalSaysWhenAsked(): void
+    {
+        $placed = $this->place();
+        // The notification says completed, 8.00; PayPal, asked about the capture, says it is still under review.
+        $this->shop->payPalApi->captureStatus = 'PENDING';
+        $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.COMPLETED', 'COMPLETED', 'PAYPAL-1', '8.00'));
+
+        self::assertSame('on_hold', $this->orderStatus($placed), 'not paid on the notification\'s word');
+    }
+
+    public function testANotificationOfACaptureThatIsAnotherOrdersIsIgnoredWhateverItSays(): void
+    {
+        $first = $this->place();
+        $second = $this->place();
+        // PayPal's capture CAPTURE-PAYPAL-1 is the first order's; the notification names it for the second.
+        foreach (['COMPLETED', 'DECLINED', 'PENDING'] as $status) {
+            $this->shop->payPalApi->captureStatus = $status;
+            $forged = (string) json_encode(['event_type' => 'PAYMENT.CAPTURE.' . $status, 'resource' => ['id' => 'CAPTURE-PAYPAL-1', 'status' => $status, 'amount' => ['value' => '8.00', 'currency_code' => 'EUR'], 'supplementary_data' => ['related_ids' => ['order_id' => 'PAYPAL-2']]]]);
+            $this->shop->outcomes->notified('paypal', PayPalNotifications::of($this->shop, $forged));
+        }
+
+        self::assertSame(['pending_payment', 'pending_payment'], [$this->orderStatus($first), $this->orderStatus($second)]);
+    }
+
     public function testCaptureEventsCompleteFailOrHoldThePayment(): void
     {
         $completed = $this->place();
+        $this->shop->payPalApi->captureStatus = 'COMPLETED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.COMPLETED', 'COMPLETED', 'PAYPAL-1', '8.00'));
         self::assertSame('processing', $this->orderStatus($completed));
 
         $held = $this->place();
+        $this->shop->payPalApi->captureStatus = 'PENDING';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.PENDING', 'PENDING', 'PAYPAL-2', '8.00'));
         self::assertSame('on_hold', $this->orderStatus($held));
         $this->shop->clock->modify('+2 hours');
         $this->shop->orderPayments->cancelAbandoned();
         self::assertSame('on_hold', $this->orderStatus($held), 'a payment under review is not abandoned');
+        $this->shop->payPalApi->captureStatus = 'COMPLETED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.COMPLETED', 'COMPLETED', 'PAYPAL-2', '8.00'));
         self::assertSame('processing', $this->orderStatus($held));
 
         $denied = $this->place();
+        $this->shop->payPalApi->captureStatus = 'DENIED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.DENIED', 'DENIED', 'PAYPAL-3', '8.00'));
         self::assertSame('pending_payment', $this->orderStatus($denied), 'DENIED is not a status the shop knows: nothing changes');
+        $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.DECLINED', 'DECLINED', 'PAYPAL-3', '8.00'));
         self::assertSame('failed', $this->orderStatus($denied));
     }
@@ -158,6 +189,7 @@ final class PayPalGatewayTest extends TestCase
     {
         $held = $this->place();
         self::assertNull($this->shop->payPalApi->created[0]->shipTo, 'an e-book ships nowhere');
+        $this->shop->payPalApi->captureStatus = 'PENDING';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.PENDING', 'PENDING', 'PAYPAL-1', '8.00'));
 
         // The shop saw the money arrive at PayPal before PayPal said so.
@@ -167,6 +199,7 @@ final class PayPalGatewayTest extends TestCase
         self::assertSame(['processing', 'CAPTURE-PAYPAL-1'], [$this->orderStatus($held), $this->shop->orderRecords->orders[$held->number]->transactionId()]);
         self::assertSame(PaymentStatus::Completed, $payment?->status());
         $notes = \count($this->shop->orders->order($held->number)->notes);
+        $this->shop->payPalApi->captureStatus = 'COMPLETED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.COMPLETED', 'COMPLETED', 'PAYPAL-1', '8.00'));
         self::assertCount($notes, $this->shop->orders->order($held->number)->notes, 'PayPal\'s word after it changes nothing');
     }

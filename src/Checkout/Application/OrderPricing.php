@@ -61,7 +61,7 @@ use Psr\Clock\ClockInterface;
  * (every way, when the coupon says so).
  * The items coupons give (GivenItems) are items like any other: the coupon that gives one takes its price off.
  *
- * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
+ * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
  * @phpstan-type FeeLine array{type: string, quantity: int, unit: Money, source: ?string, taxable: bool, tax_group_id: ?int, as_line: bool, for_product_ids?: list<int>}
  * @phpstan-type Charge array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}
  * @phpstan-type Priced array{exemption: array{reason: string, certificate: string}|null, import: ImportDecision, lines: list<PricedLine>, bill: Bill, needs_shipping: bool, options: list<ShippingChoiceView>, chosen: ?ShippingChoiceView, discounts: AppliedDiscounts, coupon_lines: list<list<Money>>, changes: array<int, list<AdjustmentView>>, free_from: ?string, ships_from: ?string, shop_shipping: array{carrier: string, rate: string, collect_at: ?PickupPointView}|null, shop_fees: list<string>, fee_lines: list<FeeLine>, sized: Money}
@@ -119,6 +119,14 @@ final readonly class OrderPricing
     {
         $currency ??= $this->settings->current()->currency;
         $priced = $this->priceItems($items, $shipping, $billing, $shippingOption, $postcode, $codes, $customerId, $email, $orderId, $reverseCharge, $payment, $currency, $changes, $automatic, $reverseChargeGoods, itemsOnly: $itemsOnly, charges: $charges, fields: $fields);
+        // Nothing ships: there is no address the order goes to, and it keeps none. It is taxed, and its coupons and
+        // exemptions judged, where its buyer is billed, whatever shipping address came with the request: a country
+        // with a lower rate named there would otherwise set the tax of an order that records only the billing one.
+        if (!$priced['needs_shipping'] && $billing !== null && $shipping !== null && [$shipping->country, $shipping->state, $shipping->postcode, $shipping->city, $shipping->street] !== [$billing->country, $billing->state, $billing->postcode, $billing->city, $billing->street]) {
+            $shipping = $billing;
+            $postcode = $billing->postcode;
+            $priced = $this->priceItems($items, $shipping, $billing, $shippingOption, $postcode, $codes, $customerId, $email, $orderId, $reverseCharge, $payment, $currency, $changes, $automatic, $reverseChargeGoods, itemsOnly: $itemsOnly, charges: $charges, fields: $fields);
+        }
         // Collected at one of the shop's places: the goods are handed over there, so they are taxed there, at
         // home (no reverse charge for goods, no import or export), whatever the shopper's address. A courier's
         // office or locker is still delivery to the customer: it changes nothing.
@@ -235,6 +243,35 @@ final readonly class OrderPricing
     }
 
     /**
+     * Whether the line is its product with nothing chosen that costs more: no option at a price, no dearer
+     * variation, no paid item of a bundle, no paid personalisation. What a coupon gives free is the product so
+     * (Coupon::giftLines()).
+     *
+     * @param PricedLine $line
+     */
+    public static function plain(array $line): bool
+    {
+        return $line['plain'];
+    }
+
+    /**
+     * Whether what was chosen for an item costs no more than the product with nothing chosen. Judged by the price:
+     * an option, a variation, a bundle's item and an answer all end there. A product sold by variation is so
+     * at its cheapest one.
+     *
+     * @param array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, extra?: string, ...} $line
+     */
+    private function costsNoMore(array $line, ItemQuote $quote, int $quantity, ?int $customerId): bool
+    {
+        if ($line['option_ids'] === [] && ($line['bundle_choices'] ?? []) === [] && Money::of($line['extra'] ?? '0')->isZero()) {
+            return true;
+        }
+        $least = $this->quotes->leastPrice($line['product_id'], $quantity, $customerId);
+
+        return $least === null || Money::of($quote->unitPrice)->compare(Money::of($least)) <= 0;
+    }
+
+    /**
      * The items as coupons see them. Items coupons give and gift cards do not count towards the order's size.
      *
      * @param list<PricedLine> $lines
@@ -245,7 +282,7 @@ final readonly class OrderPricing
     {
         $giftCards = $this->giftCards->ids();
 
-        return array_map(static fn(array $line): DiscountItem => new DiscountItem($line['quote']->productId, $line['quantity'], $line['total']->toFixed(), $line['quote']->onSale, $line['quote']->categoryIds, $line['quote']->brandIds, $line['quote']->coupons, $line['given'] === null && !\in_array($line['quote']->productId, $giftCards, true), $line['given']), $lines);
+        return array_map(static fn(array $line): DiscountItem => new DiscountItem($line['quote']->productId, $line['quantity'], $line['total']->toFixed(), $line['quote']->onSale, $line['quote']->categoryIds, $line['quote']->brandIds, $line['quote']->coupons, $line['given'] === null && !\in_array($line['quote']->productId, $giftCards, true), $line['given'], self::plain($line)), $lines);
     }
 
     /**
@@ -289,6 +326,7 @@ final readonly class OrderPricing
             $ofProduct[$line['product_id']] = ($ofProduct[$line['product_id']] ?? 0) + $bought;
         }
         $quoted = [];
+        $plain = [];
         foreach ($items as $index => $line) {
             try {
                 $quote = $this->quotes->quote(new QuoteRequest($line['product_id'], $line['option_ids'], max(1, $ofProduct[$line['product_id']]), $customerId, $line['bundle_choices'] ?? [], $line['extra'] ?? '0'));
@@ -310,6 +348,7 @@ final readonly class OrderPricing
                 throw new CheckoutRuleViolation('%s is not available in that quantity. Review the items and try again.', 'orillacart_cart_changed', values: [$quote->name]);
             }
             $quoted[$index] = $quote;
+            $plain[$index] = $this->costsNoMore($line, $quote, max(1, $ofProduct[$line['product_id']]), $customerId);
         }
         $import = $goodsReverse ? new ImportDecision() : $this->importDecision($items, $quoted, $taxAt, $currency, $inclusive);
         foreach ($items as $index => $line) {
@@ -338,7 +377,7 @@ final readonly class OrderPricing
             $unitPrice = (string) array_reduce($parts, static fn(Money $sum, array $part): Money => $sum->add($part['unit']), Money::zero());
             $total = Money::of($unitPrice)->times($line['quantity']);
             $taxesOf[] = array_map(static fn(array $part): array => ['total' => $part['unit']->times($line['quantity']), 'taxes' => $part['taxes'], 'group' => $part['group'], 'tax_code' => $part['tax_code'], 'taxed' => $part['taxed']], $parts);
-            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'given' => $line['given'] ?? null, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
+            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'plain' => $plain[\count($lines)] ?? true, 'given' => $line['given'] ?? null, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
             if ($quote->type === 'physical') {
                 $parcel[] = new ParcelItem($line['quantity'], $quote->weight, $quote->length, $quote->width, $quote->height, $quote->shippingClassId);
             }

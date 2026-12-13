@@ -113,7 +113,7 @@ final readonly class Discounts
             }
             $firstOrder ??= !$known || !$this->orders->hasOrdered($request->customerId, $email, $request->orderId);
             $basket = new Basket(
-                array_map(static fn(DiscountItem $item, Money $total): BasketLine => new BasketLine($item->productId, $item->quantity, $total, $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $item->givenBy), $request->items, $left),
+                array_map(static fn(DiscountItem $item, Money $total): BasketLine => new BasketLine($item->productId, $item->quantity, $total, $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $item->givenBy, $item->plain), $request->items, $left),
                 $request->currency,
                 $request->rate,
                 $request->country,
@@ -131,6 +131,7 @@ final readonly class Discounts
             }
             $lines = [];
             $sum = Money::zero();
+            $freeUnits = $coupon->freeUnits($basket);
             foreach ($coupon->discounts($basket) as $index => $discount) {
                 $left[$index] = $left[$index]->subtract($discount);
                 $lines[$index] = $discount->toFixed();
@@ -144,7 +145,7 @@ final readonly class Discounts
             if ($missing !== null) {
                 $gifts[] = $missing + ['code' => $coupon->code(), 'description' => $description];
             }
-            $applied[] = new AppliedCoupon($coupon->code(), $description, $sum->toFixed(), $coupon->freeShipping(), $lines, $silent, $coupon->freeShippingEveryRate());
+            $applied[] = new AppliedCoupon($coupon->code(), $description, $sum->toFixed(), $coupon->freeShipping(), $lines, $silent, $coupon->freeShippingEveryRate(), $freeUnits);
             if ($silent) {
                 $automaticApplied[] = $description === '' ? $coupon->code() : $description;
                 $automaticCombine = $automaticCombine && $coupon->combines();

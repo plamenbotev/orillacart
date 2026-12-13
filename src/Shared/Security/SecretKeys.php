@@ -61,4 +61,26 @@ final class SecretKeys
         self::$declared = [];
         self::$plain = [];
     }
+
+    /**
+     * The values with every secret among them blanked, however deep: for what is kept or shown to be read (the
+     * change log, a call an assistant asks the owner about), never for what is saved.
+     *
+     * @param array<array-key, mixed> $values
+     * @param bool                    $settings whether these are a provider's settings, named as SettingValues names them
+     *
+     * @return array<string, mixed>
+     */
+    public static function blanked(array $values, bool $settings = false): array
+    {
+        $kept = [];
+        foreach ($values as $key => $value) {
+            $secret = $settings ? self::isSecretSetting((string) $key) : self::isSecret((string) $key);
+            $kept[(string) $key] = $secret && $value !== '' && $value !== null && $value !== false
+                ? '••••'
+                : (\is_array($value) ? self::blanked($value, !$settings && $key === 'settings') : $value);
+        }
+
+        return $kept;
+    }
 }

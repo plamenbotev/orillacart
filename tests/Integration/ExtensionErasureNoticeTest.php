@@ -95,6 +95,21 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         self::assertSame('0', (string) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE payload LIKE %s', $wpdb->prefix . 'orillacart_failed_jobs', '%down@example.com%')), 'and not kept as failed, where its payload would hold the email');
     }
 
+    public function testANoticeWhoseWorkerStoppedIsNotKeptEither(): void
+    {
+        self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1);
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        // Claimed more often than its attempts allow: the runner itself gives the job up, the handler never asked.
+        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET attempts = 9 WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', ExtensionJobHandler::TYPE));
+        $this->work();
+
+        $jobs = self::kernel()->container()->get(Jobs::class);
+        self::assertInstanceOf(Jobs::class, $jobs);
+        self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE));
+        self::assertSame('0', (string) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE payload LIKE %s', $wpdb->prefix . 'orillacart_failed_jobs', '%ann@example.com%')));
+    }
+
     private function work(): void
     {
         $runner = self::kernel()->container()->get(JobRunner::class);

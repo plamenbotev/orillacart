@@ -80,7 +80,10 @@ final readonly class UcpService
             if ($key === '' || \strlen($key) > 255) {
                 throw new UcpError(400, 'idempotency_key_required', 'An idempotency key is 1 to 255 characters.');
             }
-            $known = $this->answers->get($operation . '|' . $key);
+            // A key is its caller's, for the session it named: another agent, or another session, that sends the same
+            // key is not answered with what this one was.
+            $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', $key]);
+            $known = $this->answers->get($key);
             if ($known !== null) {
                 if (!hash_equals($known['body'], hash('sha256', $body))) {
                     throw new UcpError(409, 'idempotency_conflict', 'This Idempotency-Key was used with another request.');
@@ -92,7 +95,7 @@ final readonly class UcpService
         $answer = $this->run($operation, $arguments, $agent);
         $answer['body'] = ['ucp' => ['version' => Ucp::VERSION, 'status' => ($answer['body']['error'] ?? false) === true ? 'error' : 'success', 'capabilities' => $capabilities]] + array_diff_key($answer['body'], ['error' => true]);
         if ($changes) {
-            $this->answers->keep($operation . '|' . $key, hash('sha256', $body), $answer);
+            $this->answers->keep((string) $key, hash('sha256', $body), $answer);
         }
 
         return $answer;

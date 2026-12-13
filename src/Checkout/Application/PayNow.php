@@ -26,8 +26,10 @@ use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Payment\Application\Payments;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
 
 /**
@@ -48,6 +50,8 @@ final readonly class PayNow
         private OrderFees $fees,
         private Currencies $currencies,
         private OrderPricing $pricing,
+        private SettingsService $settings,
+        private CallerKeys $callers,
     ) {}
 
     /**
@@ -89,7 +93,7 @@ final readonly class PayNow
      *                                    changed or whose coupon no longer holds since
      * @throws PaymentProviderUnavailable when the payment cannot start; the order stays as it was
      */
-    public function pay(string $receipt, PayOrder $command): PlacedOrderView
+    public function pay(string $receipt, PayOrder $command, string $caller = ''): PlacedOrderView
     {
         $order = $this->orders->byReceipt($receipt);
         // A payment held for the shop to check may have taken the money: paying again could take it twice.
@@ -103,8 +107,26 @@ final readonly class PayNow
         if ($failed) {
             $this->checkStillSo($order);
         }
+        // An order moved to a transfer waits for it as one placed that way does, keeping its stock for the shop's
+        // days: it counts against the few each shopper may have waiting (CheckoutService), or placing orders to pay
+        // online and changing each here would hold a limited run with orders never paid.
+        $offline = $this->paymentOptions->paidOffline();
+        $most = $this->settings->current()->unpaidOrdersEach;
+        $callerKey = null;
+        if (\in_array($command->payment, $offline, true) && !$order->test && !($order->status === 'on_hold' && \in_array($order->paymentGateway, $offline, true))) {
+            $callerKey = $order->customerId === null && $caller !== '' ? $this->callers->of($caller) : null;
+            $waiting = match (true) {
+                $most === null => 0,
+                $order->customerId !== null => $this->orders->countUnpaidOnHold($order->customerId, $offline),
+                $callerKey !== null => $this->orders->countUnpaidOnHoldOfCaller($callerKey, $offline),
+                default => 0,
+            };
+            if ($most !== null && $waiting >= $most) {
+                throw new CheckoutRuleViolation('Too many orders wait for a payment like this one. Choose another way to pay, or pay for the orders that wait first.', 'orillacart_too_many_unpaid_orders');
+            }
+        }
         try {
-            $this->orderPayments->awaitPayment($order->number, $command->payment, $this->paymentOptions->name($command->payment), $this->paymentOptions->receiptNote($command->payment), $this->paymentOptions->shopName($command->payment));
+            $this->orderPayments->awaitPayment($order->number, $command->payment, $this->paymentOptions->name($command->payment), $this->paymentOptions->receiptNote($command->payment), $this->paymentOptions->shopName($command->payment), $callerKey);
         } catch (InsufficientStock) {
             throw new CheckoutRuleViolation('Some of the items sold out since: this order cannot be paid any more. Order them again from the shop.', 'orillacart_out_of_stock');
         } catch (OrderRuleViolation $e) {

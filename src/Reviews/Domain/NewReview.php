@@ -25,6 +25,8 @@ final readonly class NewReview
         public string $authorEmail,
         public ?int $customerId,
         public bool $verified,
+        /** The email typed is not kept with it: it is the email of an account, which a guest's review is not put under. */
+        bool $emailWithheld = false,
     ) {
         if ($rating < 1 || $rating > 5) {
             throw new ReviewRuleViolation('A review gives 1 to 5 stars.', 'orillacart_invalid_rating');
@@ -33,7 +35,7 @@ final readonly class NewReview
             throw new ReviewRuleViolation('A review says something, in at most %d characters.', 'orillacart_invalid_review', values: [self::MAX_TEXT_LENGTH]);
         }
         // A customer whose account has no name is signed by the store ("Customer", in the site's language).
-        if ((trim($authorName) === '' && $customerId === null) || mb_strlen($authorName) > self::MAX_NAME_LENGTH || filter_var($authorEmail, \FILTER_VALIDATE_EMAIL) === false) {
+        if ((trim($authorName) === '' && $customerId === null) || mb_strlen($authorName) > self::MAX_NAME_LENGTH || ($emailWithheld ? $authorEmail !== '' : filter_var($authorEmail, \FILTER_VALIDATE_EMAIL) === false)) {
             throw new ReviewRuleViolation('A review needs the name and email of who wrote it.', 'orillacart_invalid_review_author');
         }
     }

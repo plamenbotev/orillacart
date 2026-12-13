@@ -9,10 +9,10 @@ use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Cart\Domain\GivenItem;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
 use OrillaCart\Catalog\Application\ProductQuotes;
+use OrillaCart\Checkout\Application\Dto\WrittenLines;
 use OrillaCart\Coupons\Application\Discounts;
-use OrillaCart\Coupons\Application\Dto\AppliedDiscounts;
+use OrillaCart\Coupons\Domain\Coupon;
 use OrillaCart\Settings\Application\Currencies;
-use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
@@ -21,6 +21,8 @@ use OrillaCart\Tax\Application\Dto\TaxAddress;
  * The items coupons give, kept in the cart as lines of their own (a free gift, the items buy-get gives free): what
  * the shopper's own items earn, priced as checkout prices them, for sale in that quantity besides those ordered,
  * and free once added. Kept in step whenever the cart changes, and at checkout with the address and email given.
+ *
+ * @phpstan-import-type Priced from OrderPricing
  */
 final readonly class GivenItems
 {
@@ -55,6 +57,51 @@ final readonly class GivenItems
     }
 
     /**
+     * The cart's lines with what a coupon made free written as given: the shopper put the gift in the cart
+     * themselves, or three lamps where the third is free, and the coupon took the whole price of those items off.
+     * They are items it gave as much as those the shop adds, and the order says so, for what becomes of them when
+     * the items they came with go back. A line is split where only some of it is free.
+     *
+     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines as priced
+     * @param Priced $priced
+     *
+     * @return ?WrittenLines null when nothing of the shopper's own was made free
+     */
+    public function ownAsGiven(array $lines, array $priced): ?WrittenLines
+    {
+        $given = [];
+        foreach ($priced['discounts']->coupons as $coupon) {
+            foreach ($coupon->freeUnits as $index => $units) {
+                $line = $priced['lines'][$index] ?? null;
+                if ($line === null || $line['given'] !== null || isset($given[$index]) || $line['total']->isZero() || !isset($lines[$index]) || ($lines[$index]['add_on'] ?? null) !== null) {
+                    continue;
+                }
+                $given[$index] = [$coupon->code, min($units, $line['quantity'])];
+            }
+        }
+        if ($given === []) {
+            return null;
+        }
+        $written = [];
+        foreach ($lines as $index => $line) {
+            if (!isset($given[$index])) {
+                $written[] = $line;
+                continue;
+            }
+            [$code, $units] = $given[$index];
+            // At the price each item has in the order as priced: a price by quantity counts the free ones too,
+            // as the shopper bought them together.
+            $line = ['unit_price' => $priced['lines'][$index]['unit_price']] + $line;
+            if ($units < $line['quantity']) {
+                $written[] = ['quantity' => $line['quantity'] - $units] + $line;
+            }
+            $written[] = ['quantity' => $units, 'given' => $code] + $line;
+        }
+
+        return new WrittenLines($written);
+    }
+
+    /**
      * @return list<GivenItem>
      *
      * @throws RuleViolation
@@ -72,9 +119,11 @@ final readonly class GivenItems
         $lines = [];
         foreach ($priced['discounts']->gifts as $gift) {
             $same = array_values(array_filter($own, static fn(array $line): bool => $line['product_id'] === $gift['productId']));
-            // One of a product ordered is as the shopper chose it there.
-            $options = $same[0]['option_ids'] ?? [];
-            $choices = $same[0]['bundle_choices'] ?? [];
+            // One of a product ordered is as the shopper chose it there, unless they chose what costs more: the
+            // gift is the product as the shop sells it, and what they made dearer is theirs to pay.
+            $chosen = array_values(array_filter($priced['lines'], static fn(array $line): bool => $line['given'] === null && $line['quote']->productId === $gift['productId'] && OrderPricing::plain($line)))[0] ?? null;
+            $options = $chosen['option_ids'] ?? [];
+            $choices = $chosen['bundle_choices'] ?? [];
             $quantity = $gift['quantity'] + array_sum(array_map(static fn(array $line): int => $line['quantity'], $same));
             try {
                 $quote = $this->quotes->quote(new QuoteRequest($gift['productId'], $options, $quantity, $contents->customerId, $choices));
@@ -109,7 +158,7 @@ final readonly class GivenItems
     /**
      * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, given?: ?string, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $lines
      *
-     * @return array{lines: list<array{given: ?string, total: Money, ...}>, discounts: AppliedDiscounts, ...}
+     * @return Priced
      *
      * @throws RuleViolation
      */

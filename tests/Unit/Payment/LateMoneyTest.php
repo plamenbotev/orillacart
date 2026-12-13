@@ -78,7 +78,8 @@ final class LateMoneyTest extends TestCase
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
 
-        // PayPal took the money after all, and says so.
+        // PayPal took the money after all, and says so: in its notification, and when asked.
+        $this->shop->payPalApi->captureStatus = 'COMPLETED';
         $this->shop->outcomes->notified('paypal', $this->payPalCapture('COMPLETED', 'PAYPAL-1', '8.00'));
 
         $order = $this->shop->orders->order($placed->number);
@@ -128,6 +129,8 @@ final class LateMoneyTest extends TestCase
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
 
+        $this->shop->payPalApi->captureStatus = 'COMPLETED';
+        $this->shop->payPalApi->capturedAmount = '5.00';
         $this->shop->outcomes->notified('paypal', $this->payPalCapture('COMPLETED', 'PAYPAL-1', '5.00'));
 
         $order = $this->shop->orders->order($placed->number);

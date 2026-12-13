@@ -75,10 +75,10 @@ abstract class ScriptedProvider
      * @throws ProviderUnavailable
      * @throws HandlerFailed for a `refused` failure, which each caller turns into its own answer
      */
-    protected function call(string $function, array $args): mixed
+    protected function call(string $function, array $args, bool $onlyReads = false): mixed
     {
         try {
-            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args);
+            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, onlyReads: $onlyReads);
         } catch (HandlerFailed $e) {
             if ($e->kind === HandlerFailed::REFUSED) {
                 throw $e;

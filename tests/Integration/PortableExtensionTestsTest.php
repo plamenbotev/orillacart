@@ -81,6 +81,14 @@ final class PortableExtensionTestsTest extends RestTestCase
           assert "a product the test made" in m, m
           m = fails(fn() { shop.products.add_variation(OTHER, { options: { Colour: "Red" } }) })
           assert "a product the test made" in m, m
+          m = fails(fn() { shop.products.trash(OTHER) })
+          assert "a product the test made" in m, m
+          m = fails(fn() { shop.products.unpublish(OTHER) })
+          assert "a product the test made" in m, m
+          m = fails(fn() { shop.products.change(OTHER, { price: "0" }) })
+          assert "a product the test made" in m, m
+          m = fails(fn() { shop.attributes.save_set({ id: 1, name: "Sizes", attributes: [] }) })
+          assert "leave the id out" in m, m
         }
 
         test "a trade customer with forty orders" {

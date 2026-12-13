@@ -119,7 +119,8 @@ final readonly class DeliverWebhook implements JobHandler
                 $this->failedForGood($webhook);
             }
 
-            return JobOutcome::retry(\sprintf('%s answered %s', $webhook->url(), $response->status ?? $response->error));
+            // The job keeps this: the server, not the address, whose path or query may hold the receiver's key.
+            return JobOutcome::retry(\sprintf('%s answered %s', self::server($webhook->url()), $response->status ?? $response->error));
         }
         if ($topic !== WebhookTopics::PING && $webhook->failedInARow() > 0) {
             $webhook->delivered();
@@ -129,13 +130,21 @@ final readonly class DeliverWebhook implements JobHandler
         return JobOutcome::done();
     }
 
+    /** The address as a log may hold it: its server. The rest may be the receiver's key (a "catch" address). */
+    private static function server(string $url): string
+    {
+        $host = parse_url($url, \PHP_URL_HOST);
+
+        return \is_string($host) && $host !== '' ? 'https://' . $host . '/…' : 'its address';
+    }
+
     /** The event's last try failed: one more in the webhook's row, which may switch it off. */
     private function failedForGood(Webhook $webhook): void
     {
         $off = $webhook->eventFailed($this->clock->now());
         $this->webhooks->save($webhook);
         if ($off) {
-            $this->logger->error('Webhook "{name}" (#{id}) was switched off: {url} took none of the last {count} events, each tried {tries} times. Switch it on again once the address takes them.', ['name' => $webhook->name(), 'id' => $webhook->id(), 'url' => $webhook->url(), 'count' => $webhook->failedInARow(), 'tries' => $this->maxAttempts()]);
+            $this->logger->error('Webhook "{name}" (#{id}) was switched off: {url} took none of the last {count} events, each tried {tries} times. Switch it on again once the address takes them.', ['name' => $webhook->name(), 'id' => $webhook->id(), 'url' => self::server($webhook->url()), 'count' => $webhook->failedInARow(), 'tries' => $this->maxAttempts()]);
         }
     }
 

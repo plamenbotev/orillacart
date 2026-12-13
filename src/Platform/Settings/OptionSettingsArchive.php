@@ -72,7 +72,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         'currencies' => [],
         'export_columns' => [],
         'downloads' => [],
-        'search' => ['password' => ['engine', 'host', 'username']],
+        'search' => ['password' => ['host', 'username', 'index']],
     ];
 
     public function __construct(
@@ -130,12 +130,18 @@ final readonly class OptionSettingsArchive implements SettingsArchive
                 $refused[$section] = 'The settings are not a list.';
                 continue;
             }
-            if ($section === 'search' && !$administrator && $this->pointsSearchElsewhere($value)) {
-                $refused[$section] = 'Only the site\'s administrator points the shop at an OpenSearch server.';
+            if ($section === 'search' && ($problem = $this->searchElsewhere($value, $administrator)) !== null) {
+                $refused[$section] = $problem;
                 continue;
             }
             [$option, $roundTrip] = $sections[$section];
             $before = get_option($option);
+            if ($section === 'search') {
+                // All a file changes of the search is which of the two the shop uses: its database, or the server it
+                // has. Where that server is, whose index it is and whether the index is built stay as saved, also
+                // where the file leaves them out (the defaults would then stand in for them).
+                $value = ['engine' => $value['engine'] ?? SearchEngine::Database->value] + (\is_array($before) ? $before : []);
+            }
             // What changing the shop's settings sets off (weights converted to a new unit, the catalog indexed
             // again) follows an import as it follows the settings screen.
             $previousShop = $section === 'shop' ? $this->shop->load() : null;
@@ -163,19 +169,30 @@ final readonly class OptionSettingsArchive implements SettingsArchive
     }
 
     /**
-     * Whether the file's search settings send the shop's searches to an OpenSearch server it does not use now:
-     * the server may be anywhere on the network, so that is the site administrator's (as on the settings screen).
+     * Why the file's search settings are not taken: they name another OpenSearch server, user or index than the
+     * shop uses now. The Search screen is where those are set: it asks the server, makes the index and checks that
+     * it is no other shop's, and the password is never in a file anyway. A file switches the shop between its
+     * database and the server it already has, which only the site's administrator switches on.
      *
      * @param array<array-key, mixed> $value
      */
-    private function pointsSearchElsewhere(array $value): bool
+    private function searchElsewhere(array $value, bool $administrator): ?string
     {
-        if (($value['engine'] ?? null) !== SearchEngine::OpenSearch->value) {
-            return false;
-        }
         $current = $this->search->load();
+        $engine = $value['engine'] ?? SearchEngine::Database->value;
+        if (!$administrator && $engine === SearchEngine::OpenSearch->value && $current->engine !== SearchEngine::OpenSearch) {
+            return 'Only the site\'s administrator points the shop at an OpenSearch server.';
+        }
+        $same = self::address($value['host'] ?? $current->host) === self::address($current->host)
+            && ($value['username'] ?? $current->username) === $current->username
+            && ($value['index'] ?? $current->index) === $current->index;
+        if ($same) {
+            return null;
+        }
 
-        return $current->engine !== SearchEngine::OpenSearch || self::address($value['host'] ?? '') !== self::address($current->host);
+        return $administrator
+            ? 'The file names another OpenSearch server, user or index than this shop uses. Set them on the Search screen, which tests the server.'
+            : 'Only the site\'s administrator points the shop at an OpenSearch server.';
     }
 
     /**

@@ -28,5 +28,7 @@ final readonly class BasketLine
         public bool $sized = true,
         /** The code of the coupon that gave it: no other coupon counts it, takes money off it or gives it. */
         public ?string $givenBy = null,
+        /** With nothing chosen that costs more: an item a coupon gives free is the product so, not one the shopper made dearer. */
+        public bool $plain = true,
     ) {}
 }

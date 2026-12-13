@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Customers\Application\PersonalDataSource;
 use OrillaCart\Jobs\Application\JobHandler;
+use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Platform\DependencyInjection\HookPass;
@@ -112,6 +113,7 @@ final class Kernel
         );
         $builder->registerForAutoconfiguration(EventSubscriberInterface::class)->addTag('kernel.event_subscriber');
         $builder->registerForAutoconfiguration(JobHandler::class)->addTag(JobHandler::TAG);
+        $builder->registerForAutoconfiguration(GivenBackOnClosing::class)->addTag(GivenBackOnClosing::TAG);
         $builder->registerForAutoconfiguration(HostNamespace::class)->addTag(HostNamespace::TAG);
         $builder->registerForAutoconfiguration(Registrant::class)->addTag(Registrant::TAG);
         $builder->registerForAutoconfiguration(DynamicRoutes::class)->addTag(DynamicRoutes::TAG);

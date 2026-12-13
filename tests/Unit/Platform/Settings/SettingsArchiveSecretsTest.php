@@ -35,13 +35,16 @@ final class SettingsArchiveSecretsTest extends TestCase
     public function testASecretStaysUnlessWhatSaysWhereItGoesChanged(): void
     {
         $secrets = OptionSettingsArchive::SECRETS['search'];
-        $file = ['password' => 'from-the-file', 'index' => 'catalog'] + self::SEARCH;
+        $file = ['password' => 'from-the-file', 'ready' => true] + self::SEARCH;
 
         $kept = OptionSettingsArchive::keepingSecrets($secrets, $file, self::SEARCH);
         self::assertSame('s3cret', $kept['password'], 'the same server and user: this site\'s password, never the file\'s');
-        self::assertSame('catalog', $kept['index'], 'a setting that says nothing of where it goes changes nothing');
+        self::assertTrue($kept['ready'], 'a setting that says nothing of where it goes changes nothing');
 
-        foreach (['engine' => 'database', 'host' => 'https://elsewhere.example', 'username' => 'other'] as $key => $value) {
+        // The index too: it is part of every address the password is sent to.
+        // Switching between the database and the server the shop has keeps the server's password.
+        self::assertSame('s3cret', OptionSettingsArchive::keepingSecrets($secrets, ['engine' => 'database'] + self::SEARCH, self::SEARCH)['password'] ?? null);
+        foreach (['host' => 'https://elsewhere.example', 'username' => 'other', 'index' => 'catalog'] as $key => $value) {
             self::assertArrayNotHasKey('password', OptionSettingsArchive::keepingSecrets($secrets, [$key => $value] + self::SEARCH, self::SEARCH), $key . ' changed: the password is forgotten');
         }
     }

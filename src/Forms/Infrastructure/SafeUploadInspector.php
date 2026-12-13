@@ -23,6 +23,9 @@ final readonly class SafeUploadInspector implements UploadInspector
     public const int MAX_TURNED = 12_000_000;
     /** The most the compressed streams of a PDF may unpack to, all together. */
     private const int MAX_PDF_UNPACKED = 64 * 1024 * 1024;
+
+    /** How much a stream laid out by a predictor may unpack to: such are a file's index and its packed objects, small ones. */
+    private const int MAX_PDF_PREDICTED = 8 * 1024 * 1024;
     /** The most streams a PDF may have: more is not a picture or a document to print. */
     private const int MAX_PDF_STREAMS = 10_000;
     /** PDF's white space: NUL, tab, line feed, form feed, carriage return and space. */
@@ -141,6 +144,47 @@ final readonly class SafeUploadInspector implements UploadInspector
     }
 
     /**
+     * Whether what stands before this place, any white space and comments between left out, is the end of a
+     * dictionary (">>"): however much of either a file puts there.
+     *
+     * @throws FormRuleViolation
+     */
+    private static function followsDictionary(string $bytes, int $at, int &$budget): bool
+    {
+        while (true) {
+            while ($at > 0 && str_contains(" \t\r\n\f\0", $bytes[$at - 1])) {
+                --$at;
+            }
+            // A comment runs from "%" to the end of its line: what is left of this line before one is looked at next.
+            $start = $at;
+            while ($start > 0 && $bytes[$start - 1] !== "\n" && $bytes[$start - 1] !== "\r") {
+                --$start;
+            }
+            // Looked back through no more than the file is read otherwise: one long line full of the word is no PDF.
+            $budget -= $at - $start + 1;
+            if ($budget < 0) {
+                throw self::complex();
+            }
+            // A "%" may also stand in a string of the dictionary, where it starts no comment: the dictionary ends
+            // here if it does read one way or another.
+            $line = substr($bytes, $start, $at - $start);
+            if (str_ends_with($line, '>>')) {
+                return true;
+            }
+            $comment = strpos($line, '%');
+            if ($comment === false) {
+                return false;
+            }
+            for ($from = strrpos($line, '%'); $from !== false && $from > $comment; $from = strrpos(substr($line, 0, $from), '%')) {
+                if (str_ends_with(rtrim(substr($line, 0, $from), " \t\f\0"), '>>')) {
+                    return true;
+                }
+            }
+            $at = $start + $comment;
+        }
+    }
+
+    /**
      * Fails closed: every stream is read, or the file is refused. A stream is unpacked when FlateDecode is all it
      * uses (and it has to unpack, within the limit); a picture's own encodings (DCT, JPX, CCITT, JBIG2) are taken
      * for pictures only; any other encoding, an object or cross-reference stream that does not unpack, or a stream
@@ -168,8 +212,17 @@ final readonly class SafeUploadInspector implements UploadInspector
         $budget = 4 * \strlen($bytes) + 1024 * 1024;
         while (($found = strpos($bytes, 'stream', $at)) !== false) {
             $at = $found + 6;
-            // "endstream" holds "stream" too; only a stream's opening keyword is followed by an end of line.
-            if (($found >= 3 && substr($bytes, $found - 3, 3) === 'end') || !\in_array($bytes[$at] ?? '', ["\r", "\n"], true)) {
+            // "endstream" holds "stream" too.
+            if ($found >= 3 && substr($bytes, $found - 3, 3) === 'end') {
+                continue;
+            }
+            // A stream's opening keyword is followed by an end of line. One that follows a dictionary and is not
+            // (a space first, say) is no stream as PDF has it, but a reader more lenient than this one may read it
+            // as one, with data nobody looked through: the file is refused. Elsewhere the word is only text.
+            if (!\in_array($bytes[$at] ?? '', ["\r", "\n"], true)) {
+                if (self::followsDictionary($bytes, $found, $budget)) {
+                    throw new FormRuleViolation('This PDF cannot be read.', 'orillacart_invalid_upload');
+                }
                 continue;
             }
             if (++$streams > self::MAX_PDF_STREAMS) {
@@ -183,7 +236,7 @@ final readonly class SafeUploadInspector implements UploadInspector
             $stream = self::streamDictionary($bytes, $since, $found, $budget);
             $at = $end + 9;
             $since = $at;
-            [$filters, $picture] = $stream;
+            [$filters, $picture, $predictor] = $stream;
             if ($filters === []) {
                 continue; // Read with the rest of the file above.
             }
@@ -193,7 +246,11 @@ final readonly class SafeUploadInspector implements UploadInspector
                 }
                 throw self::encoded();
             }
-            $unpacked += self::scanInflated(rtrim(substr($bytes, $begin, $end - $begin), "\r\n"), self::MAX_PDF_UNPACKED - $unpacked, $links);
+            if (\count($filters) !== 1) {
+                // Packed twice: unpacked once it would still hide what it holds.
+                throw self::encoded();
+            }
+            $unpacked += self::scanInflated(rtrim(substr($bytes, $begin, $end - $begin), "\r\n"), self::MAX_PDF_UNPACKED - $unpacked, $links, $predictor);
         }
         $clean = $this->temporary();
         if (file_put_contents($clean, $bytes) !== \strlen($bytes)) {
@@ -207,7 +264,7 @@ final readonly class SafeUploadInspector implements UploadInspector
      * The encodings of the stream whose keyword is at $keyword, and whether it is a picture: as every object
      * header between $since and the keyword reads it, when those that end at the keyword agree.
      *
-     * @return array{0: list<string>, 1: bool}
+     * @return array{0: list<string>, 1: bool, 2: list<int>|null}
      */
     private static function streamDictionary(string $bytes, int $since, int $keyword, int &$budget): array
     {
@@ -233,7 +290,7 @@ final readonly class SafeUploadInspector implements UploadInspector
             // No reading ends at the keyword, or two disagree: what a reader takes it for is not certain.
             throw self::encoded();
         }
-        /** @var array{0: list<string>, 1: bool} */
+        /** @var array{0: list<string>, 1: bool, 2: list<int>|null} */
         return unserialize($readings[0]);
     }
 
@@ -243,7 +300,8 @@ final readonly class SafeUploadInspector implements UploadInspector
      *
      * @param array{kind: string, entries?: array<string, mixed>, items?: list<mixed>} $dictionary
      *
-     * @return array{0: list<string>, 1: bool}
+     * @return array{0: list<string>, 1: bool, 2: list<int>|null} the encodings in their order, whether it is a picture, and a predictor's
+     *                                                        numbers (Predictor, Columns, Colors, BitsPerComponent)
      */
     private static function encodings(array $dictionary): array
     {
@@ -274,9 +332,35 @@ final readonly class SafeUploadInspector implements UploadInspector
         };
         $walk($dictionary);
         $name = static fn(string $key): ?string => \is_array($entries[$key] ?? null) && ($entries[$key]['kind'] ?? null) === 'name' && \is_string($entries[$key]['name'] ?? null) ? $entries[$key]['name'] : null;
-        $picture = $name('Subtype') === 'Image' && !\in_array($name('Type'), ['ObjStm', 'XRef'], true);
+        // A picture has no /N or /First: those are an object stream's, which a reader finds by the file's index and
+        // not by what the stream calls itself.
+        $picture = $name('Subtype') === 'Image' && !\in_array($name('Type'), ['ObjStm', 'XRef'], true) && !\array_key_exists('N', $entries) && !\array_key_exists('First', $entries);
 
-        return [array_values(array_unique($filters)), $picture];
+        // How the data was laid out before it was packed (a predictor): undone before the data is read, as a reader
+        // does. Said in a way this cannot read (a reference, one for each of several filters), it refuses the file.
+        $predictor = null;
+        foreach (['DecodeParms', 'DP'] as $key) {
+            if (!\array_key_exists($key, $entries) || $picture) {
+                continue;
+            }
+            $parms = $entries[$key];
+            if (\is_array($parms) && ($parms['kind'] ?? null) === 'array' && \is_array($parms['items'] ?? null) && \count($parms['items']) === 1) {
+                $parms = $parms['items'][0];
+            }
+            if ($predictor !== null || !\is_array($parms) || ($parms['kind'] ?? null) !== 'dictionary' || !\is_array($parms['entries'] ?? null)) {
+                throw self::encoded();
+            }
+            $predictor = [];
+            foreach (['Predictor' => 1, 'Columns' => 1, 'Colors' => 1, 'BitsPerComponent' => 8] as $name => $default) {
+                $number = $parms['entries'][$name] ?? null;
+                if ($number !== null && (!\is_array($number) || ($number['kind'] ?? null) !== 'number' || !\is_int($number['number'] ?? null))) {
+                    throw self::encoded();
+                }
+                $predictor[] = $number['number'] ?? $default;
+            }
+        }
+
+        return [$filters, $picture, $predictor];
     }
 
     /**
@@ -308,6 +392,10 @@ final readonly class SafeUploadInspector implements UploadInspector
                 $key = self::value($bytes, $position, $budget, $depth + 1);
                 if (($key['kind'] ?? null) !== 'name' || !\is_string($key['name'] ?? null)) {
                     throw new \UnexpectedValueException('A dictionary key is a name.');
+                }
+                if (\array_key_exists($key['name'], $entries)) {
+                    // Readers differ on which of two they take: what this dictionary says is not certain.
+                    throw self::encoded();
                 }
                 $entries[$key['name']] = self::value($bytes, $position, $budget, $depth + 1);
                 self::reference($bytes, $position);
@@ -363,6 +451,9 @@ final readonly class SafeUploadInspector implements UploadInspector
             if (preg_match('/^(?:[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)|true|false|null)$/', $token) !== 1) {
                 throw new \UnexpectedValueException('Not an object.');
             }
+            if (preg_match('/^\+?[0-9]{1,9}$/', $token) === 1) {
+                $value = ['kind' => 'number', 'number' => (int) $token];
+            }
             $position += $length;
         }
         $budget -= $position - $start;
@@ -399,10 +490,13 @@ final readonly class SafeUploadInspector implements UploadInspector
      * name split between them is read whole) and keeping none: memory stays small however much it unpacks to. One
      * that does not unpack, stops before its end, or passes the room left refuses the file.
      *
+     * @param list<int>|null $predictor the numbers of the predictor the data was laid out by, if any
+     *
      * @return int how many bytes it unpacked to
      */
-    private static function scanInflated(string $packed, int $room, bool $links): int
+    private static function scanInflated(string $packed, int $room, bool $links, ?array $predictor = null): int
     {
+        $whole = '';
         $inflater = inflate_init(\ZLIB_ENCODING_DEFLATE);
         if ($inflater === false) {
             throw new \RuntimeException('zlib cannot unpack.');
@@ -416,8 +510,11 @@ final readonly class SafeUploadInspector implements UploadInspector
                 throw new FormRuleViolation('This PDF cannot be read.', 'orillacart_invalid_upload');
             }
             $unpacked += \strlen($part);
-            if ($unpacked > $room) {
+            if ($unpacked > $room || ($predictor !== null && $unpacked > self::MAX_PDF_PREDICTED)) {
                 throw self::complex();
+            }
+            if ($predictor !== null) {
+                $whole .= $part;
             }
             if (self::acts($tail . $part, $links)) {
                 throw self::acting($links);
@@ -431,8 +528,70 @@ final readonly class SafeUploadInspector implements UploadInspector
         if (inflate_get_status($inflater) !== \ZLIB_STREAM_END) {
             throw new FormRuleViolation('This PDF cannot be read.', 'orillacart_invalid_upload');
         }
+        if ($predictor !== null && self::acts(self::unpredicted($whole, $predictor), $links)) {
+            throw self::acting($links);
+        }
 
         return $unpacked;
+    }
+
+    /**
+     * The data as it was before a predictor laid it out as differences (PDF 32000-1, 7.4.4.4): what a reader
+     * reads. The PNG predictors, and the TIFF one for whole bytes; any other refuses the file.
+     *
+     * @param list<int> $predictor Predictor, Columns, Colors, BitsPerComponent
+     */
+    private static function unpredicted(string $data, array $predictor): string
+    {
+        [$kind, $columns, $colors, $bits] = [$predictor[0] ?? 1, $predictor[1] ?? 1, $predictor[2] ?? 1, $predictor[3] ?? 8];
+        if ($kind === 1) {
+            return $data;
+        }
+        if ($columns < 1 || $colors < 1 || $colors > 32 || !\in_array($bits, [1, 2, 4, 8, 16], true) || !($kind === 2 || ($kind >= 10 && $kind <= 15)) || ($kind === 2 && $bits !== 8)) {
+            throw self::encoded();
+        }
+        $step = max(1, intdiv($colors * $bits + 7, 8));
+        $row = intdiv($colors * $bits * $columns + 7, 8);
+        if ($row > self::MAX_PDF_PREDICTED) {
+            throw self::encoded();
+        }
+        $out = '';
+        $above = array_fill(0, $row, 0);
+        $length = \strlen($data);
+        for ($at = 0; $at < $length; $at += $row) {
+            $tag = 1;
+            if ($kind !== 2) {
+                $tag = \ord($data[$at]);
+                ++$at;
+            }
+            $line = [];
+            for ($i = 0; $i < $row && $at + $i < $length; ++$i) {
+                $byte = \ord($data[$at + $i]);
+                $left = $i >= $step ? $line[$i - $step] : 0;
+                $up = $above[$i];
+                $corner = $i >= $step ? $above[$i - $step] : 0;
+                $line[$i] = match ($tag) {
+                    0 => $byte,
+                    1 => ($byte + $left) & 0xFF,
+                    2 => ($byte + $up) & 0xFF,
+                    3 => ($byte + intdiv($left + $up, 2)) & 0xFF,
+                    4 => ($byte + self::paeth($left, $up, $corner)) & 0xFF,
+                    default => throw self::encoded(),
+                };
+            }
+            $out .= pack('C*', ...$line);
+            $above = $line + $above;
+        }
+
+        return $out;
+    }
+
+    private static function paeth(int $left, int $up, int $corner): int
+    {
+        $guess = $left + $up - $corner;
+        [$a, $b, $c] = [abs($guess - $left), abs($guess - $up), abs($guess - $corner)];
+
+        return $a <= $b && $a <= $c ? $left : ($b <= $c ? $up : $corner);
     }
 
     private static function acting(bool $links): FormRuleViolation

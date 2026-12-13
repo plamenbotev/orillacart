@@ -6,9 +6,14 @@ namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTemplates;
+use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCart\Shared\Http\Security\CallerKeys;
+use OrillaCart\Shared\Http\Security\ClientAddress;
+use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
@@ -25,6 +30,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         private ScriptRunner $runner,
         private TemplateRenderer $templates,
         private LoggerInterface $logger,
+        private RateLimiter $limits,
     ) {}
 
     public static function name(): string
@@ -51,7 +57,17 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                 $data = [];
                 if ($declaration['handler'] !== null) {
                     try {
-                        $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)]);
+                        // A page is read; one whose handler spends (mail, a call out, a write) is counted by who
+                        // opens it, as a public route's GET is, so no one visitor spends the extension's hour.
+                        $spending = function () use ($slug): void {
+                            $userId = get_current_user_id();
+                            $caller = $userId > 0 ? 'user:' . $userId : CallerKeys::network('ip:' . ClientAddress::of($_SERVER));
+                            $wait = $this->limits->hit(ScriptedRoutes::GUARD_PUBLIC, 'ext:' . $slug . '|' . $caller);
+                            if ($wait !== null) {
+                                throw new ScriptFailure(ScriptFailure::UNAVAILABLE, 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
+                            }
+                        };
+                        $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], $spending);
                     } catch (HandlerFailed $e) {
                         return $e->kind === HandlerFailed::REFUSED ? '<p>' . esc_html($e->getMessage()) . '</p>' : '';
                     }
@@ -78,7 +94,8 @@ final readonly class ExtensionPageBlock implements BlockDefinition
     {
         $query = [];
         foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, a page's query string
-            if (\is_string($key) && (\is_string($value) || \is_array($value))) {
+            // The page's own parameters, by plain names: not WordPress's (a preview's nonce, `_wpnonce`).
+            if (\is_string($key) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $key) === 1 && !\in_array($key, ['preview', 'preview_id', 'preview_nonce'], true) && (\is_string($value) || \is_array($value))) {
                 $query[$key] = \is_array($value) ? array_map(static fn(mixed $v): string => \is_string($v) ? sanitize_text_field(wp_unslash($v)) : '', $value) : sanitize_text_field(wp_unslash($value));
             }
         }

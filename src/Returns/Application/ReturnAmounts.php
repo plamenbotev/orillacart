@@ -112,7 +112,17 @@ final readonly class ReturnAmounts
         $shares = $policy === FreeItemsOnReturn::Spread->value ? $this->shares($order) : [];
         if ($policy === FreeItemsOnReturn::Charged->value) {
             // A free item what is kept no longer earns is the customer's at its price: kept from what goes back.
-            foreach ($this->unearned($order, $items, $returnId) as $position => $units) {
+            // Charged once: what the returns before this one left unearned, they kept back already.
+            // And one charged that now comes back itself was the customer's at that price: it goes back to them.
+            // What no return made unearned (the deal changed since) was never charged.
+            $never = $this->unearned($order, [], null, true);
+            $before = $this->unearned($order, [], $returnId);
+            $now = $this->unearned($order, $items, $returnId);
+            foreach (array_keys($before + $now) as $position) {
+                $units = max(0, ($now[$position] ?? 0) - ($never[$position] ?? 0)) - max(0, ($before[$position] ?? 0) - ($never[$position] ?? 0));
+                if ($units === 0) {
+                    continue;
+                }
                 $line = $order->lines[$position];
                 $percent = array_reduce($line->taxes, static fn(Money $sum, LineTaxView $tax): Money => $sum->add(Money::of($tax->percent)), Money::zero());
                 $price = Money::of($line->unitPrice)->times($units);
@@ -353,16 +363,32 @@ final readonly class ReturnAmounts
      *
      * @param array<int, int> $items quantities by line position, going back now
      * @param int|null        $returnId the return they are, left out of the others
+     * @param bool            $beforeAnyReturn as the order stood before any return
      *
      * @return array<int, int>
      */
-    public function unearned(OrderView $order, array $items, ?int $returnId = null): array
+    public function unearned(OrderView $order, array $items, ?int $returnId = null, bool $beforeAnyReturn = false): array
     {
         $back = $items;
         foreach ($this->returns->forOrder($order->number) as $other) {
-            if ($other->id() !== $returnId && $other->status()->holdsItems()) {
+            if ($beforeAnyReturn) {
+                // As the order was before any return: the items that went back with them are put back.
+                if ($other->status() === ReturnStatus::Refunded) {
+                    foreach ($other->items() as $position => $quantity) {
+                        $back[$position] = ($back[$position] ?? 0) - $quantity;
+                    }
+                }
+                continue;
+            }
+            if ($other->id() === $returnId) {
+                continue;
+            }
+            // Returns are judged in the order they were asked for: one asked for later changes nothing for this
+            // one, even when its money went back first (its items are then among the refunded, and are put back).
+            $later = $returnId !== null && $other->id() > $returnId;
+            if ($later ? $other->status() === ReturnStatus::Refunded : $other->status()->holdsItems()) {
                 foreach ($other->items() as $position => $quantity) {
-                    $back[$position] = ($back[$position] ?? 0) + $quantity;
+                    $back[$position] = ($back[$position] ?? 0) + ($later ? -$quantity : $quantity);
                 }
             }
         }
@@ -370,7 +396,7 @@ final readonly class ReturnAmounts
         $given = [];
         foreach ($order->lines as $position => $line) {
             \assert($line instanceof OrderLineView);
-            $left = max(0, $line->quantity - $line->refundedQuantity - ($back[$position] ?? 0));
+            $left = max(0, min($line->quantity, $line->quantity - $line->refundedQuantity - ($back[$position] ?? 0)));
             if ($line->givenBy !== null) {
                 $given[$line->givenBy['code']][$position] = $left;
             } else {

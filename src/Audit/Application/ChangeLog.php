@@ -86,14 +86,6 @@ final readonly class ChangeLog
      */
     private static function blank(array $values, bool $settings = false): array
     {
-        $kept = [];
-        foreach ($values as $key => $value) {
-            $secret = $settings ? SecretKeys::isSecretSetting((string) $key) : SecretKeys::isSecret((string) $key);
-            $kept[(string) $key] = $secret && $value !== '' && $value !== null && $value !== false
-                ? '••••'
-                : (\is_array($value) ? self::blank($value, !$settings && $key === 'settings') : $value);
-        }
-
-        return $kept;
+        return SecretKeys::blanked($values, $settings);
     }
 }

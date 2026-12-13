@@ -167,9 +167,9 @@ final readonly class ShopFunctions implements HostNamespace
         };
         $functions = [
             ['shop.products.create', $create, 1, 1, 'shop.products.create({ name, price, type, sku, sale_price, description, short_description, categories: ["A > B"], tags, stock, stockrooms: { id: level }, stock_mode: tracked|always_available|unavailable, weight, featured, attributes: [{ name, options, required }], attribute_set_ids }): makes a draft product, as an import row would, and answers the product map; shop.products.publish puts it on sale. In a test\'s body it needs no permission', 'products:write', $testCreate, true],
-            ['shop.products.change', fn(Context $c, mixed $id, mixed $product): array => Values::product($writing()->change(self::id($id), Values::productDraft($this->priced(self::map($product, 'shop.products.change'), 'price', 'sale_price')))), 2, 2, 'shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product\'s own, keeping the ids of those named alike', 'products:write'],
+            ['shop.products.change', fn(Context $c, mixed $id, mixed $product): array => Values::product($writing()->change(self::id($id), Values::productDraft($this->priced(self::map($product, 'shop.products.change'), 'price', 'sale_price')))), 2, 2, 'shop.products.change(product_id, { …as create }): changes what the map gives; attributes replace the product\'s own, keeping the ids of those named alike', 'products:write', null, 'own'],
             ['shop.products.add_variation', fn(Context $c, mixed $id, mixed $variation): array => Values::variation($writing()->addVariation(self::id($id), Values::variationDraft($this->priced(self::map($variation, 'shop.products.add_variation'), 'price', 'sale_price')))), 2, 2, 'shop.products.add_variation(product_id, { options: { Colour: "Red" }, price, sku, sale_price, stock }): a variation of the options the product offers; price is the product\'s when left out. In a test\'s body it needs no permission for a product the test made', 'products:write', null, 'own'],
-            ['shop.products.change_variation', fn(Context $c, mixed $id, mixed $variationId, mixed $variation): array => Values::variation($writing()->changeVariation(self::id($id), self::id($variationId), Values::variationDraft($this->priced(self::map($variation, 'shop.products.change_variation'), 'price', 'sale_price')))), 3, 3, 'shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock })', 'products:write'],
+            ['shop.products.change_variation', fn(Context $c, mixed $id, mixed $variationId, mixed $variation): array => Values::variation($writing()->changeVariation(self::id($id), self::id($variationId), Values::variationDraft($this->priced(self::map($variation, 'shop.products.change_variation'), 'price', 'sale_price')))), 3, 3, 'shop.products.change_variation(product_id, variation_id, { price, sku, sale_price, stock })', 'products:write', null, 'own'],
             ['shop.products.publish', function (Context $c, mixed $id) use ($writing): null {
                 $writing()->publish(self::id($id));
 
@@ -179,32 +179,37 @@ final readonly class ShopFunctions implements HostNamespace
                 $writing()->unpublish(self::id($id));
 
                 return null;
-            }, 1, 1, 'shop.products.unpublish(product_id): takes it back to a draft', 'products:publish'],
+            }, 1, 1, 'shop.products.unpublish(product_id): takes it back to a draft', 'products:publish', null, 'own'],
             ['shop.products.trash', function (Context $c, mixed $id) use ($writing): null {
                 $writing()->trash(self::id($id));
 
                 return null;
-            }, 1, 1, 'shop.products.trash(product_id): moves it to the trash; placed orders keep it', 'products:publish'],
+            }, 1, 1, 'shop.products.trash(product_id): moves it to the trash; placed orders keep it', 'products:publish', null, 'own'],
             ['shop.attributes.save_set', function (Context $c, mixed $set): array {
                 $set = self::map($set, 'shop.attributes.save_set');
                 Values::only($set, ['id', 'name', 'attributes', 'active'], 'An attribute set');
                 $id = isset($set['id']) ? self::id($set['id']) : null;
 
                 return Values::attributeSet($this->registry()->attributeSets()->save($id, Values::text($set['name'] ?? ''), Values::attributeDrafts($set['attributes'] ?? []), Ops::flag($set['active'] ?? true, 'active')));
-            }, 1, 1, 'shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one\'s attributes, keeping the ids of those named alike', 'products:write'],
-            ['shop.categories.ensure', fn(Context $c, mixed $path): int => $this->registry()->categories()->ensure(Values::text($path)), 1, 1, 'shop.categories.ensure("Lighting > Desk lamps"): the category\'s id, made with its parents where missing', 'products:write'],
+            }, 1, 1, 'shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one\'s attributes, keeping the ids of those named alike', 'products:write', null, 'new'],
+            ['shop.categories.ensure', fn(Context $c, mixed $path): int => $this->registry()->categories()->ensure(Values::text($path)), 1, 1, 'shop.categories.ensure("Lighting > Desk lamps"): the category\'s id, made with its parents where missing', 'products:write', null, true],
         ];
         $made = [];
         foreach ($functions as $function) {
-            [$name, $callable, $least, $most, $summary, $needs] = $function;
-            $inTests = $function[6] ?? null;
-            $madeInTests = $function[7] ?? null;
+            [$name, $callable, $least, $most, $summary, $needs, $inTests, $madeInTests] = $function;
             $refusing = fn(Context $c, mixed ...$arguments): mixed => $this->refusing(static fn(): mixed => $callable($c, ...$arguments));
             $testing = $inTests === null ? $refusing : fn(Context $c, mixed ...$arguments): mixed => $this->refusing(static fn(): mixed => $inTests($c, ...$arguments));
             $withoutPermission = match ($madeInTests) {
                 true => $testing,
                 'own' => $own($testing, $name),
-                default => null,
+                // Makes one of its own; the shop's are not the test's to replace.
+                'new' => static function (Context $c, mixed $made, mixed ...$rest) use ($testing, $name): mixed {
+                    if (\is_array($made) && isset($made['id'])) {
+                        throw new ScriptError(\sprintf('In a test, %s without its permission granted makes a new one: leave the id out.', $name));
+                    }
+
+                    return $testing($c, $made, ...$rest);
+                },
             };
             $made[] = new HostFunction($name, $refusing, $least, $most, $summary, $needs, HostFunction::QUERY, $testing, writes: true, madeInTests: $withoutPermission);
         }
@@ -401,6 +406,9 @@ final readonly class ShopFunctions implements HostNamespace
             $c->mails('shop.orders.create');
             $this->quota->take($c, HourlyQuota::EMAILS, 'emails');
         }
+        // Every order holds its stock, a test order too until it is removed: jobs by the thousand would otherwise
+        // take all there is.
+        $this->quota->take($c, HourlyQuota::ORDERS, 'orders');
 
         return $request;
     }

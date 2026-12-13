@@ -172,9 +172,11 @@ use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailSettingsReposit
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressMailer;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressSite;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressUndeliverable;
+use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Ordering\Application\OrderCustomers;
 use OrillaCart\Ordering\Application\OrderLinks;
 use OrillaCart\Ordering\Application\OrderLookups;
+use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Domain\DownloadGrantRepository;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Infrastructure\Doctrine\DoctrineDownloadGrantRepository;
@@ -458,6 +460,7 @@ return static function (ContainerConfigurator $container): void {
     // The host functions scripts may call: every tagged namespace, gathered once.
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
+    $services->set(OrderPayments::class)->args(['$givenBack' => tagged_iterator(GivenBackOnClosing::TAG)])->public();
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
     $services->set(DocumentBuilder::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)])->public();
     $services->set(SearchFilters::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)]);

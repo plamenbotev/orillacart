@@ -20,7 +20,7 @@ final readonly class OpenSearchServer implements SearchServer
         if (preg_match('#^https?://#', $settings->host) !== 1) {
             return 'The address of OpenSearch starts with http:// or https://.';
         }
-        if (preg_match('/^[a-z0-9][a-z0-9_-]{0,99}$/', $settings->index) !== 1) {
+        if (!EngineSettings::isIndexName($settings->index)) {
             return 'An index name is lowercase letters, digits, dashes and underscores.';
         }
         $owner = self::owner();

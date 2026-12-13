@@ -100,11 +100,12 @@ final readonly class TwigRenderer implements TemplateRenderer
             return $render();
         }
         $shop = $this->twig->getExtension(ShopExtension::class);
-        $shop->enter($template, $context);
+        $budget = $this->twig->hasExtension(TemplateBudgetExtension::class) ? $this->twig->getExtension(TemplateBudgetExtension::class) : null;
+        $shop->enter($template, $context, $budget?->nests() ?? 0);
         try {
             return $render();
         } finally {
-            $shop->leave();
+            $shop->leave($budget?->nests() ?? 0);
         }
     }
 

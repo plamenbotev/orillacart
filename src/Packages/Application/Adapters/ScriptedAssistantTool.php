@@ -107,7 +107,7 @@ final class ScriptedAssistantTool extends ScriptedProvider implements AssistantT
     public function run(array $arguments, ToolCall $call): ?array
     {
         try {
-            $answer = $this->call('run', [$arguments, ['user_id' => $call->userId, 'key_name' => $call->keyName]]);
+            $answer = $this->call('run', [$arguments, ['user_id' => $call->userId, 'key_name' => $call->keyName]], $this->readOnly());
         } catch (HandlerFailed $e) {
             throw new ToolRefused($e->getMessage(), \is_array($e->data) ? $e->data : []);
         }

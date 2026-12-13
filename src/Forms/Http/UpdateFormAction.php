@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Changes a form's settings and replaces all its fields; a form stays where it was made, on product pages or at
  * checkout.
  */
-#[Tool(unasked: 'a checkout form')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/forms/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
 final readonly class UpdateFormAction implements RequestHandlerInterface
 {

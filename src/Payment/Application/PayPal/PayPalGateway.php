@@ -258,8 +258,13 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
             $supplementary = \is_array($resource['supplementary_data'] ?? null) ? $resource['supplementary_data'] : [];
             $related = \is_array($supplementary['related_ids'] ?? null) ? $supplementary['related_ids'] : [];
             $captureId = self::text($resource, 'id');
+            $orderId = self::text($related, 'order_id');
+            // A capture PayPal knows, of the order named: the notification's word alone puts no payment in question.
+            if ($captureId === '' || !$this->isCaptureOf($account, $captureId, $orderId)) {
+                return null;
+            }
 
-            return $captureId === '' ? null : PaymentOutcome::disputed(self::text($related, 'order_id'), 'PayPal reversed the payment, as for a chargeback the customer\'s bank made.', $captureId);
+            return PaymentOutcome::disputed($orderId, 'PayPal reversed the payment, as for a chargeback the customer\'s bank made.', $captureId);
         }
         if (str_starts_with($type, 'CUSTOMER.DISPUTE.')) {
             $disputed = \is_array($resource['disputed_transactions'] ?? null) && \is_array($resource['disputed_transactions'][0] ?? null) ? $resource['disputed_transactions'][0] : [];
@@ -269,52 +274,66 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
                 'CUSTOMER.DISPUTE.RESOLVED' => 'The dispute at PayPal was resolved',
                 default => 'The dispute at PayPal changed',
             };
-            $reason = trim(self::text($resource, 'reason') . ' ' . self::text($resource, 'status'));
+            // PayPal's own words for why and how it stands (MERCHANDISE_OR_SERVICE_NOT_RECEIVED, OPEN), and nothing
+            // else a notification may carry there; of a capture PayPal knows.
+            $word = static fn(string $text): string => preg_match('/^[A-Z][A-Z_]{0,63}$/', $text) === 1 ? $text : '';
+            $reason = trim($word(self::text($resource, 'reason')) . ' ' . $word(self::text($resource, 'status')));
+            if ($captureId === '' || !$this->isCaptureOf($account, $captureId, '')) {
+                return null;
+            }
 
-            return $captureId === '' ? null : PaymentOutcome::disputed('', $reason === '' ? "{$what}." : "{$what} ({$reason}).", $captureId);
+            return PaymentOutcome::disputed('', $reason === '' ? "{$what}." : "{$what} ({$reason}).", $captureId);
         }
         if ($type === 'PAYMENT.CAPTURE.REFUNDED') {
-            // The resource is the refund; it links up to the capture it gave money back from.
-            $captureId = '';
-            foreach (\is_array($resource['links'] ?? null) ? $resource['links'] : [] as $link) {
-                if (\is_array($link) && ($link['rel'] ?? null) === 'up' && \is_string($link['href'] ?? null) && preg_match('#/captures/([^/?]+)#', $link['href'], $match) === 1) {
-                    $captureId = $match[1];
-                }
-            }
-            $supplementary = \is_array($resource['supplementary_data'] ?? null) ? $resource['supplementary_data'] : [];
-            $related = \is_array($supplementary['related_ids'] ?? null) ? $supplementary['related_ids'] : [];
-            $amount = \is_array($resource['amount'] ?? null) ? $resource['amount'] : [];
+            // The resource is the refund. Only its id is taken from the notification: whether it is done, how much
+            // it gave back, from which capture and of which order are PayPal's to tell when asked, as for money
+            // taken. A real refund named with another order's capture would otherwise be counted there.
             $refundId = self::text($resource, 'id');
             if (!\in_array(self::text($resource, 'status'), ['', 'COMPLETED'], true)) {
                 // Not done yet: the shop asks again later, and records it once it is.
                 return null;
             }
+            if ($refundId === '') {
+                return null;
+            }
+            $refund = $this->call(fn(): PayPalRefund => $this->api->refund($account, $refundId));
+            if ($refund->id !== $refundId || $refund->status !== 'COMPLETED' || $refund->amount === '' || $refund->captureId === '') {
+                return null;
+            }
+            $capture = $this->call(fn(): PayPalCapture => $this->api->capture($account, $refund->captureId));
+            if ($capture->id !== $refund->captureId || $capture->orderId === '') {
+                return null;
+            }
 
-            return $refundId === '' || ($captureId === '' && self::text($related, 'order_id') === '') ? null : PaymentOutcome::refunded(
-                self::text($related, 'order_id'),
-                $refundId,
-                self::text($amount, 'value'),
-                self::text($amount, 'currency_code'),
-                $captureId === '' ? null : $captureId,
-                self::text($resource, 'custom_id') === '' ? null : self::text($resource, 'custom_id'),
-            );
+            return PaymentOutcome::refunded($capture->orderId, $refundId, $refund->amount, $refund->currency, $refund->captureId, $refund->customId === '' ? null : $refund->customId);
         }
         if (str_starts_with($type, 'PAYMENT.CAPTURE.')) {
             $supplementary = \is_array($resource['supplementary_data'] ?? null) ? $resource['supplementary_data'] : [];
             $related = \is_array($supplementary['related_ids'] ?? null) ? $supplementary['related_ids'] : [];
             $orderId = self::text($related, 'order_id');
             $amount = \is_array($resource['amount'] ?? null) ? $resource['amount'] : [];
+            // Money is counted as PayPal says when asked, not as the notification says: its signature covers a
+            // checksum of the body only, which another body can be made to share.
+            // Whatever it says became of the payment (taken, held, refused): the capture is PayPal's to tell, and one
+            // that names no order, or another, is none of this order's.
+            $captureId = self::text($resource, 'id');
+            if ($orderId === '' || $captureId === '') {
+                return null;
+            }
+            $capture = $this->call(fn(): PayPalCapture => $this->api->capture($account, $captureId));
 
-            return $orderId === '' ? null : self::outcome($orderId, new PayPalCapture(
-                self::text($resource, 'id'),
-                self::text($resource, 'status'),
-                self::text($amount, 'value'),
-                self::text($amount, 'currency_code'),
-                $orderId,
-            ));
+            return $capture->orderId !== $orderId ? null : self::outcome($orderId, $capture);
         }
 
         return null;
+    }
+
+    /** Whether PayPal knows the capture, as one of the order named (of any order, where the notification names none). */
+    private function isCaptureOf(PayPalAccount $account, string $captureId, string $orderId): bool
+    {
+        $capture = $this->call(fn(): PayPalCapture => $this->api->capture($account, $captureId));
+
+        return $capture->id === $captureId && $capture->orderId !== '' && ($orderId === '' || $capture->orderId === $orderId);
     }
 
     /** Sandbox or live, and whose app: a payment is asked about, and refunded, only there. */

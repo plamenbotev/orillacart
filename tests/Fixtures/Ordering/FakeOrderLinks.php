@@ -28,6 +28,11 @@ final readonly class FakeOrderLinks implements OrderLinks
         return "https://shop.test/?orillacart_download={$token}";
     }
 
+    public function ordersUrl(): string
+    {
+        return 'https://shop.test/account';
+    }
+
     public function lookupUrl(): string
     {
         return 'https://shop.test/account/?orillacart_find=expired';

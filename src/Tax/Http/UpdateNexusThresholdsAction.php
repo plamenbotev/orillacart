@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Saves the economic nexus thresholds: for every US state, and for those whose own differ. */
-#[Tool(unasked: 'tax setup')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/tax/nexus-thresholds', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class UpdateNexusThresholdsAction implements RequestHandlerInterface
 {

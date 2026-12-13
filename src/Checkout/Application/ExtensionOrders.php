@@ -16,6 +16,7 @@ use OrillaCart\Extension\Order\OrderQuote;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Order\ShippingChoice;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\GiftCards\Application\GiftCardProducts;
 use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Shared\Domain\Money;
@@ -28,12 +29,17 @@ use OrillaCart\Shared\Domain\RuleViolation;
  */
 final readonly class ExtensionOrders implements CreatesOrders
 {
-    public function __construct(private ManualOrders $orders) {}
+    public function __construct(private ManualOrders $orders, private GiftCardProducts $giftCards) {}
 
     public function create(NewOrderRequest $request): OrderSummary
     {
         if ($request->items === []) {
             throw new \InvalidArgumentException('An order has at least one item.');
+        }
+        // An order placed as paid is paid on the add-on's word, at the price it names: goods at most, never money.
+        // A gift card made for it would be money anyone could spend, mailed by the shop.
+        if ($request->paid && !$request->test && array_any($request->items, fn(NewOrderItem $item): bool => \in_array($item->productId, $this->giftCards->ids(), true))) {
+            throw new \InvalidArgumentException('An order with a gift card in it is not placed as paid: its customer pays it, or the shop marks it paid.');
         }
         $command = new CreateOrder(
             $request->email,

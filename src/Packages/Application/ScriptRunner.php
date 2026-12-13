@@ -38,6 +38,7 @@ final readonly class ScriptRunner
         private ?ReadOnlyRequest $readOnly = null,
         private ?Captures $captures = null,
         private ?Recordings $recordings = null,
+        private ReadingRuns $reading = new ReadingRuns(),
     ) {}
 
     /**
@@ -50,13 +51,21 @@ final readonly class ScriptRunner
         return $function->writes ?? true;
     }
 
+    /** What a tool listed as reading may still do: keep its own notes for a while, which changes nothing of the shop's. */
+    private const array OWN_NOTES = ['cache.set', 'cache.remember', 'cache.forget'];
+
     /**
      * @param list<mixed> $args
+     * @param bool        $onlyReads the run is one the shop was told only reads (a tool listed as reading, a GET
+     *                               route run as a tool): what changes the shop or reaches outside it refuses,
+     *                               as for a read-only key, so nothing runs unasked on the extension's word
      *
      * @throws HandlerFailed
      */
-    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null): mixed
+    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null, bool $onlyReads = false): mixed
     {
+        // A run a reading one set off only reads too.
+        $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
         $package = $loaded->package;
         $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings());
         $script = null;
@@ -64,7 +73,7 @@ final readonly class ScriptRunner
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder(Debugging::secrets($package, $loaded->manifest)) : null;
         try {
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $grant, $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog()) : null, $recorder, $spending);
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $grant, $onlyReads || $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->readOnly?->readOnly() === true ? [] : self::OWN_NOTES) : null, $recorder, $spending);
             $result = $script->run($method, ...$args);
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
@@ -86,6 +95,8 @@ final readonly class ScriptRunner
             $this->packages->failed($package->slug(), $e->getMessage());
             $this->record($loaded, $method, ExtensionRun::ERROR, $e->getMessage(), $script);
             throw new HandlerFailed(HandlerFailed::ERROR, $e->getMessage());
+        } finally {
+            $this->reading->leave($onlyReads);
         }
         $this->packages->succeeded($package->slug());
         $this->record($loaded, $method, ExtensionRun::OK, null, $script);
@@ -187,7 +198,7 @@ final readonly class ScriptRunner
         foreach ($catalog->all() as $function) {
             if (self::writes($function) && !\in_array($function->name, $keep, true)) {
                 $name = $function->name;
-                $refuse = static fn(): never => throw new ScriptFailure(ScriptFailure::REFUSED, \sprintf('%s changes the shop or reaches outside it, and this request may only read (a read-only key).', $name));
+                $refuse = static fn(): never => throw new ScriptFailure(ScriptFailure::REFUSED, \sprintf('%s changes the shop or reaches outside it, and this request may only read (a read-only key, or a tool the extension lists as only reading: declare it as changing).', $name));
                 $refusing[] = new HostFunction($name, $refuse, $function->leastArguments, $function->mostArguments, $function->summary, $function->needs, $function->counts, writes: true, madeInTests: $function->madeInTests === null ? null : $refuse);
             }
         }

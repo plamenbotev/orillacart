@@ -26,7 +26,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * data.product, and a save without it is refused the same way once the product was saved. The assistant may leave
  * updated_at out: its save then goes over whatever is there (the last save wins).
  */
-#[Tool(unasked: 'catalog')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/products/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
 final readonly class SaveProductAction implements RequestHandlerInterface
 {

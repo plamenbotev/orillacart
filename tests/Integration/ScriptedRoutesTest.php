@@ -372,4 +372,24 @@ final class ScriptedRoutesTest extends RestTestCase
         return \is_string($value) ? $value : '';
     }
 
+
+    public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
+    {
+        $currencies = self::kernel()->container()->get(\OrillaCart\Settings\Application\Currencies::class);
+        self::assertInstanceOf(\OrillaCart\Settings\Application\Currencies::class, $currencies);
+        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers($currencies, self::createStub(\OrillaCart\Shared\I18n\ContentLanguages::class));
+        $path = static fn(int $id): string => '/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
+        // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
+        for ($id = 1; $id <= 501; ++$id) {
+            $answers->set('capped', $path($id), [], ['status' => 200, 'body' => ['id' => $id]], 60);
+        }
+
+        self::assertSame(['status' => 200, 'body' => ['id' => 500]], $answers->get('capped', $path(500), []));
+        self::assertNull($answers->get('capped', $path(501), []));
+        // Nothing of it stays behind.
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_%orillacart\\_route\\_%'");
+        wp_cache_flush();
+    }
 }

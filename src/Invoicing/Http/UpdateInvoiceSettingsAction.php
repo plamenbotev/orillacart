@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Changes who issues the shop's invoices, how their numbers read, whether they also go as e-invoices, and whether
  * customers' emails carry them.
  */
-#[Tool(unasked: 'settings')]
+#[Tool(risk: Tool::MONEY)]
 #[Route('/invoice-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class UpdateInvoiceSettingsAction implements RequestHandlerInterface
 {

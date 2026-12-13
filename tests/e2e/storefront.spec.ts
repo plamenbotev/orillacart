@@ -893,9 +893,9 @@ test.describe( 'A visitor', () => {
 			.getByLabel( 'Email' )
 			.fill( `e2e-review-${ Date.now() }@example.com` );
 		await form.getByRole( 'button', { name: 'Send the review' } ).click();
-		// WordPress holds a first comment from someone until the shop approves one.
+		// A guest is told the same whether the review is out or waits for the shop.
 		await expect( form.getByRole( 'status' ) ).toHaveText(
-			/shows once the shop has approved it/
+			/your review is in/
 		);
 		await expect( form.getByLabel( 'Your review' ) ).toBeHidden();
 	} );

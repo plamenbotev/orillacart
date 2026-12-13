@@ -23,7 +23,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * server's network, and the shop sends it requests and reads the answers. A shop manager switches back to the
  * database search, which keeps the administrator's connection (address, user, password) as it was.
  */
-#[Tool(unasked: 'which search engine the shop uses')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/search-engine', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
 final readonly class ChangeSearchEngineAction implements RequestHandlerInterface
 {

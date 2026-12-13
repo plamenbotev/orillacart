@@ -32,6 +32,7 @@ final readonly class GiftCardPayments
         private OrderPayments $payments,
         private ClockInterface $clock,
         private Translations $translations,
+        private CardsOfClosedOrders $closed,
     ) {}
 
     /**
@@ -124,7 +125,7 @@ final readonly class GiftCardPayments
      */
     public function giveBack(int $orderId): void
     {
-        foreach ($this->net($orderId) as $cardId => ['net' => $net]) {
+        foreach ($this->closed->net($orderId) as $cardId => ['net' => $net]) {
             if (!$net->isNegative()) {
                 continue;
             }
@@ -148,7 +149,7 @@ final readonly class GiftCardPayments
     public function reclaim(int $orderId): Money
     {
         $short = Money::zero();
-        foreach ($this->net($orderId) as $cardId => ['net' => $net, 'spent' => $spent]) {
+        foreach ($this->closed->net($orderId) as $cardId => ['net' => $net, 'spent' => $spent]) {
             if (!$net->isZero() || $spent->isZero()) {
                 continue;
             }
@@ -166,26 +167,6 @@ final readonly class GiftCardPayments
         }
 
         return $short;
-    }
-
-    /**
-     * What the order's entries come to for each card, and what it spent of it at first.
-     *
-     * @return array<int, array{net: Money, spent: Money}>
-     */
-    private function net(int $orderId): array
-    {
-        $net = [];
-        foreach ($this->cards->entriesOfOrder($orderId) as $entry) {
-            $net[$entry->cardId()] ??= ['net' => Money::zero(), 'spent' => Money::zero(), 'first' => true];
-            $net[$entry->cardId()]['net'] = $net[$entry->cardId()]['net']->add($entry->amount());
-            if ($net[$entry->cardId()]['first'] && $entry->amount()->isNegative()) {
-                $net[$entry->cardId()]['spent'] = Money::zero()->subtract($entry->amount());
-                $net[$entry->cardId()]['first'] = false;
-            }
-        }
-
-        return array_map(static fn(array $card): array => ['net' => $card['net'], 'spent' => $card['spent']], $net);
     }
 
     private function withCode(string $typed): ?GiftCard

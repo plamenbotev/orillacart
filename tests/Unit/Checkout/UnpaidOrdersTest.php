@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Checkout;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Checkout\Application\Dto\PayOrder;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Application\EmailConfirmations;
@@ -144,6 +145,35 @@ final class UnpaidOrdersTest extends TestCase
         $refused('five wait');
         $this->shop->settingsService->update(new UpdateSettings('EUR', null, 'kg', 'cm', null, null, unpaidOrdersEach: null));
         self::assertSame('on_hold', $this->place('guest8@example.com', caller: 'ip:198.51.100.9')->status, 'or any number');
+    }
+
+    public function testAnOrderMovedToATransferFromItsReceiptCountsAsOnePlacedThatWay(): void
+    {
+        $this->stocked();
+        $this->shop->settingsService->update(new UpdateSettings('EUR', null, 'kg', 'cm', null, null, guestsAtUnpaidLimit: 'refuse'));
+        $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => 'whsec_shop']));
+        $pay = fn(int $number, string $caller): PlacedOrderView => $this->shop->payNow->pay($this->shop->receipts->issue($number), new PayOrder('bank_transfer'), $caller);
+        // Placed to pay online, which holds nothing unpaid and is never refused; then each moved to a transfer.
+        $moved = [];
+        for ($i = 0; $i < 3; ++$i) {
+            $moved[] = $placed = $this->place("guest{$i}@example.com", caller: 'ip:198.51.100.9', payment: 'stripe');
+            self::assertSame('on_hold', $pay($placed->number, 'ip:198.51.100.9')->status);
+        }
+        $fourth = $this->place('guest4@example.com', caller: 'ip:198.51.100.9', payment: 'stripe');
+        try {
+            $pay($fourth->number, 'ip:198.51.100.9');
+            self::fail('A fourth order waits for a transfer from one place.');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_too_many_unpaid_orders', $e->errorCode);
+        }
+        try {
+            $this->place('guest5@example.com', caller: 'ip:198.51.100.9');
+            self::fail('The orders moved to a transfer do not count for one placed that way.');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_too_many_unpaid_orders', $e->errorCode);
+        }
+        self::assertSame('on_hold', $pay($moved[0]->number, 'ip:198.51.100.9')->status, 'one that waits already may be asked for again');
+        self::assertSame('on_hold', $pay($fourth->number, 'ip:203.0.113.7')->status, 'from another place there is room');
     }
 
     public function testAGuestAtAFullPlaceConfirmsTheirEmailAndIsCountedByIt(): void

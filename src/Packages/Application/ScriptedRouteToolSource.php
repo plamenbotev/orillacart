@@ -94,7 +94,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
             'headers' => [],
             'user' => ['id' => $caller->userId, 'logged_in' => true, 'manager' => true],
         ];
-        $answer = $this->handler->handle($method, ScriptedRoutes::PREFIX . $slug . ($path === '/' ? '' : $path), $request);
+        $answer = $this->handler->handle($method, ScriptedRoutes::PREFIX . $slug . ($path === '/' ? '' : $path), $request, onlyReads: $method === 'GET');
 
         return match ($answer->kind) {
             ScriptResponse::ERROR => ToolOutcome::refused($answer->message, ['status' => $answer->status]),

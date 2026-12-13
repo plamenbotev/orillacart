@@ -433,7 +433,7 @@ final readonly class AgentCheckouts
         $session->show(array_intersect_key($answer, self::SHOWN));
         $this->sessions->save($session);
         if ($status === AgentCheckout::COMPLETED && $session->orderId() !== null) {
-            $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->receiptUrl($session->orderId())];
+            $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->ordersUrl()];
         } elseif ($status !== AgentCheckout::CANCELED) {
             $answer['continue_url'] = $this->endpoints->continueUrl($session->id());
         }
@@ -462,7 +462,7 @@ final readonly class AgentCheckouts
             $answer['buyer'] = $session->buyer();
         }
         if ($status === AgentCheckout::COMPLETED && $session->orderId() !== null) {
-            $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->receiptUrl($session->orderId())];
+            $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->ordersUrl()];
         } elseif ($status !== AgentCheckout::CANCELED) {
             $answer['continue_url'] = $this->endpoints->continueUrl($session->id());
         }

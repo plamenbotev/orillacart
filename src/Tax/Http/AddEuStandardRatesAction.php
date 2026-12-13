@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Fills a tax group with the standard VAT rate of every EU country it has none for: the group, as it is then.
  */
-#[Tool(unasked: 'tax rates added to a group')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/tax/groups/{id}/eu-standard-rates', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
 final readonly class AddEuStandardRatesAction implements RequestHandlerInterface
 {

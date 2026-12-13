@@ -257,7 +257,10 @@ final class ScriptTestsTest extends TestCase
               assert shop.things.create("mug") == "declared mug"
             }
             OCS;
-        $results = new ScriptTests($scripts)->run($declared . "\n", 'maker_declared', new Grant('maker'), declared: ['things:create']);
+        $results = new ScriptTests($scripts)->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), declared: ['things:create']);
+        self::assertTrue($results[0]->ok, (string) $results[0]->message);
+        // Declared and not granted, it is the extension's word alone: the stand-in answers, which touches only what the test made.
+        $results = new ScriptTests($scripts)->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), declared: ['things:create']);
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
 
         $outside = <<<'OCS'

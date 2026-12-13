@@ -11,10 +11,20 @@ use Twig\Node\BlockNode;
 use Twig\Node\Expression\AbstractExpression;
 use Twig\Node\Expression\ArrowFunctionExpression;
 use Twig\Node\Expression\Binary\ConcatBinary;
+use Twig\Node\Expression\Binary\EqualBinary;
+use Twig\Node\Expression\Binary\GreaterBinary;
+use Twig\Node\Expression\Binary\GreaterEqualBinary;
+use Twig\Node\Expression\Binary\InBinary;
+use Twig\Node\Expression\Binary\LessBinary;
+use Twig\Node\Expression\Binary\LessEqualBinary;
+use Twig\Node\Expression\Binary\NotEqualBinary;
+use Twig\Node\Expression\Binary\NotInBinary;
 use Twig\Node\Expression\Binary\RangeBinary;
+use Twig\Node\Expression\Binary\SpaceshipBinary;
 use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\FunctionExpression;
 use Twig\Node\ForNode;
+use Twig\Node\IfNode;
 use Twig\Node\MacroNode;
 use Twig\Node\ModuleNode;
 use Twig\Node\Node;
@@ -32,7 +42,7 @@ use Twig\NodeVisitor\NodeVisitorInterface;
  */
 final class TemplateBudgetVisitor implements NodeVisitorInterface
 {
-    private const array FILTERS = ['number_format', 'format', 'replace', 'join', 'split'];
+    private const array FILTERS = ['number_format', 'format', 'replace', 'join', 'split', 'batch', 'json_encode'];
     /** Functions that make one text of what they are handed: every argument is weighed. */
     private const array WEIGHED_FUNCTIONS = ['json_data'];
 
@@ -98,10 +108,32 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
 
             return new Nodes($after);
         }
+        // A macro is its template's too: a file of macros the shop's templates import runs without being shown,
+        // so its macros nest as its blocks would (on the clock, and counted as the extension's taking part).
+        if ($node instanceof MacroNode) {
+            $node->setNode('body', new Nodes([self::statement('nest();' . "\n" . 'try {', $line), self::tick($line), $node->getNode('body'), self::raw('} finally { $this->env->getExtension(' . var_export(TemplateBudgetExtension::class, true) . ')->unnest(); }', $line)]));
+
+            return $node;
+        }
+        // `in` reads a whole list each time it is asked: the clock is read, and turns are counted by its size.
+        if (($node instanceof InBinary || $node instanceof NotInBinary) && ($right = $node->getNode('right')) instanceof AbstractExpression) {
+            $node->setNode('right', self::searched($right, $line));
+
+            return $node;
+        }
+        // Comparing two lists reads them through as well (`a == b`, `a < b`, `a <=> b`).
+        if (($node instanceof EqualBinary || $node instanceof NotEqualBinary || $node instanceof LessBinary || $node instanceof LessEqualBinary || $node instanceof GreaterBinary || $node instanceof GreaterEqualBinary || $node instanceof SpaceshipBinary) && ($right = $node->getNode('right')) instanceof AbstractExpression) {
+            $node->setNode('right', self::searched($right, $line));
+
+            return $node;
+        }
         if ($node instanceof BlockNode || $node instanceof ModuleNode) {
             $node->setNode('body', new Nodes([self::statement('nest();' . "\n" . 'try {', $line), $node->getNode('body'), self::raw('} finally { $this->env->getExtension(' . var_export(TemplateBudgetExtension::class, true) . ')->unnest(); }', $line)]));
         }
-        if ($node instanceof ForNode || $node instanceof MacroNode) {
+        if ($node instanceof IfNode) {
+            return new Nodes([self::statement('watch();', $line), $node, self::statement('watch();', $line)]);
+        }
+        if ($node instanceof ForNode) {
             $node->setNode('body', new Nodes([self::tick($line), $node->getNode('body')]));
         }
         if ($node instanceof ArrowFunctionExpression && ($expr = $node->getNode('expr')) instanceof AbstractExpression) {
@@ -178,6 +210,22 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
             public function compile(Compiler $compiler): void
             {
                 $compiler->raw('$this->env->getExtension(')->repr(TemplateBudgetExtension::class)->raw(')->taken(')->repr($this->by)->raw(', ')->subcompile($this->getNode('value'))->raw(')');
+            }
+        };
+    }
+
+    /** What `in` looks through, handed to the budget first and given back. */
+    private static function searched(AbstractExpression $value, int $line): AbstractExpression
+    {
+        return new class ($value, $line) extends AbstractExpression {
+            public function __construct(AbstractExpression $value, int $line)
+            {
+                parent::__construct(['value' => $value], [], $line);
+            }
+
+            public function compile(Compiler $compiler): void
+            {
+                $compiler->raw('$this->env->getExtension(')->repr(TemplateBudgetExtension::class)->raw(')->searched(')->subcompile($this->getNode('value'))->raw(')');
             }
         };
     }

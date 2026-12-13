@@ -152,6 +152,17 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame('completed', $done['status'] ?? null);
         self::assertSame('4242', self::at($done, 'order', 'id'));
         self::assertArrayNotHasKey('continue_url', $done);
+        // Whoever holds the session's id made it, and need not be the buyer: the order is found at the shop by its
+        // number and email, and no link that opens the receipt is given.
+        $link = self::at($done, 'order', 'permalink_url');
+        self::assertIsString($link);
+        self::assertStringNotContainsString('?', $link, 'no token in it');
+
+        // A key is its caller's for its session: sent for another session, it is not answered with this one's.
+        $other = $this->ucpRequest('PUT', '/ucp/checkout-sessions/chk_' . str_repeat('0', 32), $buyer, $key);
+        self::assertNotSame($ready, $this->body($other), 'the answer kept for the first session, with its buyer');
+        $elsewhere = $this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, $buyer, $key, self::OLD_AGENT);
+        self::assertNotSame($ready, $this->body($elsewhere), 'nor is another agent');
     }
 
     public function testABuyerWhoLogsInWithTheCartTakesTheSessionAlong(): void

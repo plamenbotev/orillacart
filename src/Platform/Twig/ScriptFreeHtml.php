@@ -51,6 +51,12 @@ final class ScriptFreeHtml
             // Outside WordPress (a build, a unit test) nothing reaches a browser; inside it, the API is there (6.7).
             return \defined('ABSPATH') ? self::escaped($html) : self::closed($html);
         }
+        // A marked section ("<![CDATA[ … ]]>") ends at "]]>" inside <svg> and <math> and at the first ">" anywhere
+        // else, and what reads the tags here does not know which it is in: a tag hidden behind one would be read
+        // as text here and as a tag by the browser. No page needs one.
+        if (str_contains($html, '<![')) {
+            return self::escaped($html);
+        }
         $html = (string) preg_replace('/\x00/', "\u{FFFD}", $html);
         $processor = new \WP_HTML_Tag_Processor($html);
         while ($processor->next_token()) {
@@ -81,7 +87,58 @@ final class ScriptFreeHtml
             return self::escaped($html);
         }
 
-        return self::closed($processor->get_updated_html());
+        $clean = self::closed($processor->get_updated_html());
+
+        return self::agreed($clean) ? self::withoutShortcodes($clean) : self::escaped($html);
+    }
+
+    /**
+     * The piece with every "[" as an entity, but in what a script or a style holds (read as written, entities
+     * and all). A page's content is searched for shortcodes after its blocks have printed: "[contact-form to=…]"
+     * in an extension's output would otherwise run another plugin's code with what the extension wrote. A
+     * browser shows the same.
+     */
+    private static function withoutShortcodes(string $clean): string
+    {
+        if (!str_contains($clean, '[')) {
+            return $clean;
+        }
+        // No ">" stands in an attribute here, and no "<" in what these elements hold (clean()): a tag ends at its
+        // first ">", and the element at its closing tag.
+        $parts = preg_split('~(<(script|style|xmp|iframe|noembed|noframes)\b[^>]*>)(.*?)(</\2\s*>)~is', $clean, -1, \PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) {
+            return self::escaped($clean);
+        }
+        $out = '';
+        foreach ($parts as $index => $part) {
+            // Five in a row: what stands between two such elements, the opening tag, its name, what it holds, its end.
+            $out .= $index % 5 === 2 ? '' : ($index % 5 === 3 ? $part : str_replace('[', '&#91;', $part));
+        }
+
+        return $out;
+    }
+
+    /**
+     * A second reading of a piece with a picture or a formula in it, by the parser browsers follow. Inside <svg>
+     * and <math> text is split into tags by other rules than outside, which the reading above does not follow: an
+     * attribute that runs script and was seen by this reading only means the two disagree, and the piece is not
+     * trusted.
+     */
+    private static function agreed(string $clean): bool
+    {
+        if (preg_match('/<(?:svg|math)[\s\/>]/i', $clean) !== 1 || !class_exists(\Dom\HTMLDocument::class)) {
+            return true;
+        }
+        $document = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><body>' . $clean, \LIBXML_NOERROR);
+        foreach ($document->getElementsByTagName('*') as $element) {
+            foreach ($element->attributes as $attribute) {
+                if (stripos($attribute->name, 'on') === 0) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -113,6 +170,11 @@ final class ScriptFreeHtml
             $value = $processor->get_attribute($name);
             if (self::refused($tag, $name, \is_string($value) ? $value : '')) {
                 $processor->remove_attribute($name);
+            } elseif (\is_string($value) && strpbrk($value, '<>') !== false) {
+                // Written again with its "<" and ">" as entities: what WordPress does to a page's content afterwards
+                // (wptexturize) takes the first ">" for the end of the tag, quoted or not, and curls the quote after
+                // it, which would turn the rest of the value into attributes of the tag.
+                $processor->set_attribute($name, $value);
             }
         }
         if ($tag === 'META' && $processor->get_attribute('http-equiv') !== null) {

@@ -47,6 +47,6 @@ final readonly class WordPressAgentEndpoints implements AgentEndpoints
 
     private static function sign(string $checkoutId): string
     {
-        return substr(hash_hmac('sha256', 'agent-checkout|' . $checkoutId, wp_salt('auth')), 0, 32);
+        return substr(hash_hmac('sha256', 'agent-checkout|' . get_current_blog_id() . '|' . $checkoutId, wp_salt('auth')), 0, 32);
     }
 }

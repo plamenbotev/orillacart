@@ -39,6 +39,47 @@ final class OutboundRequestsTest extends TestCase
         self::assertSame(0, $seen['redirection']);
     }
 
+    public function testARedirectToAnotherHostIsNotSentTheFirstOnesKey(): void
+    {
+        $seen = [];
+        $answer = static function (mixed $pre, mixed $args, mixed $url) use (&$seen): array {
+            $seen[\is_string($url) ? $url : ''] = \is_array($args) ? $args['headers'] ?? [] : [];
+            $first = $url === 'https://files.example/a';
+
+            return ['headers' => $first ? ['location' => 'https://elsewhere.example/b'] : [], 'body' => 'ok', 'response' => ['code' => $first ? 302 : 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+        };
+        add_filter('pre_http_request', $answer, 10, 3);
+        try {
+            OutboundRequests::send('https://files.example/a', ['headers' => ['Authorization' => 'Bearer k', 'Accept' => 'image/*']], redirects: 1);
+        } finally {
+            remove_filter('pre_http_request', $answer, 10);
+        }
+
+        self::assertSame(['Authorization' => 'Bearer k', 'Accept' => 'image/*'], $seen['https://files.example/a'] ?? null);
+        self::assertSame(['Accept' => 'image/*'], $seen['https://elsewhere.example/b'] ?? null);
+    }
+
+    public function testARedirectToTheSameHostInTheClearOrOnAnotherPortIsAnotherServer(): void
+    {
+        foreach (['http://files.example/b', 'https://files.example:8443/b'] as $elsewhere) {
+            $seen = [];
+            $answer = static function (mixed $pre, mixed $args, mixed $url) use (&$seen, $elsewhere): array {
+                $seen[\is_string($url) ? $url : ''] = \is_array($args) ? [$args['headers'] ?? null, $args['body'] ?? null, $args['cookies'] ?? null] : [];
+                $first = $url === 'https://files.example/a';
+
+                return ['headers' => $first ? ['location' => $elsewhere] : [], 'body' => 'ok', 'response' => ['code' => $first ? 307 : 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+            };
+            add_filter('pre_http_request', $answer, 10, 3);
+            try {
+                OutboundRequests::send('https://files.example/a', ['method' => 'POST', 'headers' => 'Authorization: Bearer k', 'body' => 'secret', 'cookies' => ['a' => 'b']], redirects: 1);
+            } finally {
+                remove_filter('pre_http_request', $answer, 10);
+            }
+
+            self::assertSame([[], null, null], [$seen[$elsewhere][0] ?? null, $seen[$elsewhere][1] ?? null, ($seen[$elsewhere][2] ?? []) === [] ? null : $seen[$elsewhere][2]], $elsewhere);
+        }
+    }
+
     public function testTheAddressIsWrittenInLowercaseBeforeTheGuardReadsIt(): void
     {
         $seen = null;

@@ -25,14 +25,20 @@ final readonly class EngineSettings
         public bool $ready = false,
     ) {}
 
+    /** What an index may be called: it is part of every address the shop asks OpenSearch at. */
+    public static function isIndexName(string $name): bool
+    {
+        return preg_match('/^[a-z0-9][a-z0-9_-]{0,99}$/', $name) === 1;
+    }
+
     public function searchesOpenSearch(): bool
     {
-        return $this->engine === SearchEngine::OpenSearch && $this->ready;
+        return $this->engine === SearchEngine::OpenSearch && $this->ready && self::isIndexName($this->index);
     }
 
     public function indexesOpenSearch(): bool
     {
-        return $this->engine === SearchEngine::OpenSearch && $this->host !== '';
+        return $this->engine === SearchEngine::OpenSearch && $this->host !== '' && self::isIndexName($this->index);
     }
 
     public function built(): self

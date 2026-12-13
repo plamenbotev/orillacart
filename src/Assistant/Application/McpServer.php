@@ -12,6 +12,7 @@ use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Scripting\Application\ScriptGuide;
 use OrillaCart\Scripting\Application\ScriptReference;
+use OrillaCart\Shared\Security\SecretKeys;
 
 /**
  * The shop's MCP server: one JSON-RPC message in, one answer out, over Streamable HTTP with JSON answers.
@@ -679,14 +680,15 @@ final readonly class McpServer
     }
 
     /**
-     * What the call would do, where a description knows it; else what the tool does, with what it is given.
+     * What the call would do, where a description knows it; else what the tool does, with what it is given, its
+     * secrets blanked: the question is kept until it is answered and shown on a page.
      *
      * @param array<string, mixed> $arguments
      */
     private function what(ToolDefinition $tool, array $arguments, Caller $caller): string
     {
         return $this->tools->describe($tool, $arguments, $caller)
-            ?? $tool->description . ($arguments === [] ? '' : "\n\n" . json_encode($arguments, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            ?? $tool->description . ($arguments === [] ? '' : "\n\n" . json_encode(SecretKeys::blanked($arguments), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     }
 
     /**

@@ -111,8 +111,27 @@ test( "a shopper's agent prepares the order and the buyer pays at the shop's che
 	expect( ready.status ).toBe( 'requires_escalation' );
 	expect( ready.continue_url ).toBeTruthy();
 
-	// The buyer opens the link: the shop's checkout, with the cart and what the agent gave.
+	// Another site's page posting the button's field is not the buyer's yes: asked again, and no cart given.
+	for ( const headers of [
+		{ Origin: 'https://elsewhere.example' },
+		{ 'Sec-Fetch-Site': 'cross-site' },
+		{},
+	] ) {
+		const forged = await request.post( ready.continue_url ?? '/', {
+			form: { orillacart_take_cart: '1' },
+			headers,
+			maxRedirects: 0,
+		} );
+		expect( forged.status() ).toBe( 200 );
+		expect( await forged.text() ).toContain( 'Open the cart' );
+		expect( forged.headers()[ 'set-cookie' ] ?? '' ).not.toContain(
+			'orillacart_cart'
+		);
+	}
+
+	// The buyer opens the link and is asked first; then the shop's checkout, with the cart and what the agent gave.
 	await page.goto( ready.continue_url ?? '/' );
+	await page.getByRole( 'button', { name: 'Open the cart' } ).click();
 	await expect( page ).toHaveURL( shop.urls.checkout );
 	await expect( page.getByLabel( 'Email' ) ).toHaveValue(
 		'agent-buyer@example.com'
@@ -205,6 +224,7 @@ test( 'a customer who opens the link logged in keeps the session going and pays 
 
 		// Logged in, the agent's cart becomes their account's; the session follows it.
 		await page.goto( ready.continue_url ?? '/' );
+		await page.getByRole( 'button', { name: 'Open the cart' } ).click();
 		await expect( page ).toHaveURL( shop.urls.checkout );
 		await expect( page.locator( '.orillacart-checkout' ) ).toContainText(
 			'E2E Lamp'

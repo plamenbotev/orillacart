@@ -46,6 +46,27 @@ final class ApiKeyTest extends RestTestCase
         self::assertSame('orillacart_api_key_forbidden', $this->data($this->request('GET', '/api-keys'))['code'], 'keys are a logged-in manager\'s to manage');
     }
 
+    public function testWhatAnAdministratorsKeySavesAsAPageIsCleanedOfScripts(): void
+    {
+        $admin = $this->actAs('administrator');
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => 'read_write'], nonce: true));
+        self::assertIsString($made['key']);
+        wp_set_current_user(0);
+        self::assertSame($admin, $this->authenticate($made['key']));
+
+        try {
+            $id = wp_insert_post(wp_slash(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Drafted', 'post_content' => '<p>Have a look</p><script>alert(1)</script>']));
+            self::assertIsInt($id);
+            self::assertStringNotContainsString('<script', (string) get_post_field('post_content', $id, 'raw'), 'a script in a draft would run for whoever previews it');
+            wp_delete_post($id, true);
+        } finally {
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+            apply_filters('determine_current_user', 0);
+            wp_set_current_user(0);
+            kses_remove_filters();
+        }
+    }
+
     public function testAManagerManagesOnlyTheirOwnKeys(): void
     {
         $this->actAs('administrator');

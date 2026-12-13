@@ -112,15 +112,24 @@ final readonly class Reviews
             throw new ReviewRuleViolation('This product takes no reviews.', 'orillacart_reviews_closed');
         }
         $author = $this->author($productId, $customerId, $command->token);
+        // Whoever only typed a name and an email: no account, no order's link.
+        $typed = $author === null;
+        $withheld = false;
         if ($author === null) {
             if ($policy === ReviewPolicy::Buyers || $this->store->loginRequired()) {
                 throw new ReviewRuleViolation('Log in to review the product.', 'orillacart_review_log_in');
             }
             $author = ['name' => trim($command->name ?? ''), 'email' => trim($command->email ?? ''), 'customer' => null, 'verified' => false];
             // Under an account's email, a guest's review would pass as the customer's, and keep them from writing
-            // theirs; one email reviews a product once. Neither is taken, and the guest is answered as any guest
-            // whose review waits for the shop: the answer must not tell whose email has an account, or reviewed.
-            if ($this->store->isAccountEmail($author['email']) || $this->store->hasReviewed($productId, null, $author['email'])) {
+            // theirs: it is taken as any guest's, without the email, so that nothing the shop does with it (the
+            // answer, how long it takes, "too quickly", whether it shows) tells whose email has an account.
+            $withheld = filter_var($author['email'], \FILTER_VALIDATE_EMAIL) !== false && $this->store->isAccountEmail($author['email']);
+            if ($withheld) {
+                $author['email'] = '';
+            }
+            // One email reviews a product once: a second is not taken, and the guest is answered as any guest
+            // whose review waits for the shop.
+            if ($this->store->hasReviewed($productId, null, $author['email'])) {
                 return new WrittenReviewView(ReviewStatus::Held->value, null);
             }
         }
@@ -130,9 +139,15 @@ final readonly class Reviews
         if ($policy === ReviewPolicy::Buyers && !$author['verified']) {
             throw new ReviewRuleViolation('Only those who bought the product may review it.', 'orillacart_reviews_buyers_only');
         }
-        $review = $this->store->add(new NewReview($productId, $command->rating, trim($command->text), $author['name'], $author['email'], $author['customer'], $author['verified']));
+        $review = $this->store->add(new NewReview($productId, $command->rating, trim($command->text), $author['name'], $author['email'], $author['customer'], $author['verified'], $withheld));
 
-        // Spam is not the writer's to know: it waits, as far as they can tell.
+        // Spam is not the writer's to know: it waits, as far as they can tell. A guest is answered the same whatever
+        // became of the review (out at once, waiting, or not taken because the email is an account's): received,
+        // and no review, so the answer tells nothing of whose email has an account.
+        if ($typed) {
+            return new WrittenReviewView(ReviewStatus::Held->value, null);
+        }
+
         return new WrittenReviewView($review->status === ReviewStatus::Published ? ReviewStatus::Published->value : ReviewStatus::Held->value, ReviewView::of($review));
     }
 

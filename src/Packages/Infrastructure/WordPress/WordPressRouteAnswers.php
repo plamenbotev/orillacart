@@ -18,6 +18,10 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
 {
     private const string GROUP = 'orillacart_route_answers';
 
+    private const int MAX_QUERY = 1024;
+    private const int MAX_ANSWER = 262144;
+    private const int MAX_ANSWERS = 500;
+
     public function __construct(private Currencies $currencies, private ContentLanguages $languages) {}
 
     public function get(string $scope, string $path, array $query): ?array
@@ -37,12 +41,40 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
 
     public function set(string $scope, string $path, array $query, array $answer, int $seconds): void
     {
+        // Kept only what is small and of a route that has not been kept too often: every other query string a
+        // visitor writes (?z=1, ?z=2, …) would be one more answer in the options table, for as long as it is kept.
+        if (\strlen(serialize($query)) > self::MAX_QUERY || \strlen(serialize($answer)) > self::MAX_ANSWER || !$this->room($scope, $path, $seconds)) {
+            return;
+        }
         $key = $this->key($scope, $path, $query);
         if (wp_using_ext_object_cache()) {
             wp_cache_set($key, $answer, self::GROUP, $seconds);
         } else {
             set_transient($key, $answer, $seconds);
         }
+    }
+
+    /** Whether the route may keep one more answer: at most MAX_ANSWERS of them made in the time one is kept. */
+    private function room(string $scope, string $path, int $seconds): bool
+    {
+        // By the route as declared, whatever stands in its address: every other {id} a visitor writes would otherwise
+        // have a count of its own. (The path is the route, then "|" and its parameters as PHP writes an array.)
+        $route = strstr($path, '|a:', true);
+        $counter = 'orillacart_route_n_' . md5($scope . '|' . ($route === false ? $path : $route));
+        if (wp_using_ext_object_cache()) {
+            wp_cache_add($counter, 0, self::GROUP, $seconds);
+
+            return (int) wp_cache_incr($counter, 1, self::GROUP) <= self::MAX_ANSWERS;
+        }
+        // The count with when it began: saving it again would otherwise put its own end off for ever.
+        $kept = get_transient($counter);
+        [$made, $since] = \is_array($kept) && \is_int($kept[0] ?? null) && \is_int($kept[1] ?? null) && time() - $kept[1] < $seconds ? [$kept[0], $kept[1]] : [0, time()];
+        if ($made >= self::MAX_ANSWERS) {
+            return false;
+        }
+        set_transient($counter, [$made + 1, $since], $seconds);
+
+        return true;
     }
 
     /** @param array<array-key, mixed> $query */

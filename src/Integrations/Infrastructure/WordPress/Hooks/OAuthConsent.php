@@ -78,7 +78,15 @@ final class OAuthConsent
             return;
         }
         $user = wp_get_current_user();
-        $host = (string) (wp_parse_url($request->redirectUri, \PHP_URL_HOST) ?? wp_parse_url($request->redirectUri, \PHP_URL_SCHEME));
+        // Where the answer goes: a site by its host, written in plain letters (a look-alike in another script shows
+        // as xn--…); an app on this device by its scheme, whatever host the address then names, since the scheme is
+        // what decides which app opens.
+        $scheme = strtolower((string) wp_parse_url($request->redirectUri, \PHP_URL_SCHEME));
+        $named = (string) wp_parse_url($request->redirectUri, \PHP_URL_HOST);
+        $plain = \function_exists('idn_to_ascii') ? idn_to_ascii($named) : false;
+        $host = \in_array($scheme, ['https', 'http'], true) && $named !== ''
+            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/', $named) === 1 ? $named : rawurlencode($named)))
+            : $scheme . '://';
         printf('<h1>%s</h1>', esc_html(\sprintf(/* translators: %s: an app's name */ __('Connect %s to your shop', 'orillacart'), $request->client->name)));
         // An app names itself: the name is its own word. One that registered here is unverified; one identified
         // by its address is that address's, which is what to trust.

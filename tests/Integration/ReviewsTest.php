@@ -63,7 +63,7 @@ final class ReviewsTest extends RestTestCase
     {
         $written = $this->request('POST', "/products/{$this->lamp}/reviews", ['rating' => 4, 'text' => "Warm light.\nGood for reading.", 'name' => 'Bob', 'email' => 'bob@example.com'], nonce: true);
         self::assertSame(201, $written->get_status(), (string) wp_json_encode($written->get_data()));
-        self::assertSame('published', $this->data($written)['status']);
+        self::assertSame(['held', null], [$this->data($written)['status'], $this->data($written)['review']], 'a guest is told the same whatever became of the review; it is out, as the comment below shows');
 
         $comments = get_comments(['post_id' => $this->lamp, 'type' => CommentReviewStore::TYPE]);
         self::assertIsArray($comments);
@@ -124,6 +124,7 @@ final class ReviewsTest extends RestTestCase
         update_option('comment_moderation', '1');
         $held = $this->request('POST', "/products/{$this->lamp}/reviews", ['rating' => 5, 'text' => 'Lovely.', 'name' => 'Eve', 'email' => 'eve@example.com'], nonce: true);
         self::assertSame('held', $this->data($held)['status']);
+        self::assertNull($this->data($held)['review'], 'answered as a guest whose email is an account\'s is: the two cannot be told apart');
         self::assertNull($this->data($this->request('GET', "/products/{$this->lamp}/reviews"))['rating'], 'a review waiting for approval counts for nothing');
 
         update_option('comment_registration', '1');

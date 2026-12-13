@@ -33,19 +33,25 @@ The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
   (`out_of_stock`, `item_unavailable`), never as an order changed silently.
 - **The buyer pays at the shop.** Once the session has the items, the buyer's email, and where it ships with a way
   to ship chosen, it is `requires_escalation` with a `payment_required` message and a `continue_url`. That link
+  asks the buyer once ("An assistant prepared a cart for you…"), then
   gives the cart to the buyer's browser and opens the shop's checkout, filled with the buyer and address the agent
   gave. They review it, choose how to pay, and place the order as any customer does: the shop's terms, payment
-  methods, 3-D Secure, confirmation email. The session is then `completed`, with the order's id and receipt link.
+  methods, 3-D Secure, confirmation email. The session is then `completed`, with the order's id and, as its
+  `permalink_url`, the shop's account page: the buyer has the receipt's link in their confirmation email, and
+  whoever holds the session's id (who made it, and need not be the buyer) is given none.
   `complete_checkout` never pays: it answers where the buyer does.
 
 ## What an agent sends
 
 - `UCP-Agent: profile="https://…"` on every REST request (`meta["ucp-agent"].profile` in an MCP call). The shop
-  reads that profile (https only, never a private address, at most 128 KiB, kept an hour) and answers with the
+  reads that profile (https only, never a private address, no redirects, at most 128 KiB; its `ucp` member kept an hour,
+  a profile that could not be read not asked for again for a minute; 30 profiles a caller in ten minutes, then
+  429) and answers with the
   capabilities both name at version 2026-08-25. A profile that cannot be read is 424 `profile_unreachable`, one
   that is not a profile 422 `profile_malformed`; a profile at another version gets `capabilities_incompatible`.
 - `Idempotency-Key` on every REST change (in MCP, `meta["idempotency-key"]`, required to complete or cancel). The
-  same key and body is answered as before, for a day; the same key with another body is 409.
+  same key and body, from the same agent for the same session, is answered as before, for a day; the same key
+  with another body is 409.
 - `Request-Id` is echoed back.
 
 ## Limits and what is kept
@@ -56,7 +62,8 @@ The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
   day after it ends; the cart and any order are the shop's, as for every customer.
 - The endpoints act for no one: a session is its own cart, never the caller's cookies' or account's, so they take
   no nonce (agents call server to server) and need no account.
-- Opening the `continue_url` gives that cart to the browser, in place of the cart it held.
+- Opening the `continue_url` asks first, with a button; then it gives that cart to the browser, in place of the
+  cart it held. A browser that holds the cart already is not asked again.
 - A buyer logged in (or who logs in at checkout) makes it their account's cart, joined with what the account's cart
   held. The session follows it and completes with its order; the agent goes on reading the session as it last saw
   it, without what the account held, and can no longer change it (`checkout_closed`).

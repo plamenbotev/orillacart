@@ -564,6 +564,16 @@ class Coupon
     }
 
     /**
+     * Whether what it takes off is items made free: a free gift, or buy-get giving its items at no price and
+     * without a cap. Whoever put them in the cart, they are items it gave (Returns' policy for free items).
+     */
+    public function makesItemsFree(): bool
+    {
+        return $this->kind === CouponKind::FreeGift
+            || ($this->kind === CouponKind::BuyGet && $this->cap === null && Money::of($this->amount)->compare(Money::of('100')) >= 0);
+    }
+
+    /**
      * Whether it could give items for the cart to hold (missingGift()), whatever the cart: a free gift, or buy-get
      * giving its items free, uncapped, of a product the shop can tell.
      */
@@ -626,12 +636,61 @@ class Coupon
      */
     private function buyGet(Basket $basket): array
     {
+        $discounts = [];
+        foreach ($this->unitsGiven($basket) as $unit) {
+            $discounts[$unit['line']] = ($discounts[$unit['line']] ?? Money::zero())->add(Money::fromTenThousandths($unit['price'])->percent($this->amount));
+        }
+        foreach ($discounts as $index => $discount) {
+            $discounts[$index] = self::atMost($discount, $basket->lines[$index]->total);
+        }
+        ksort($discounts);
+
+        return $discounts;
+    }
+
+    /**
+     * How many whole items of each line it makes free, where that is what it does (makesItemsFree()): the order
+     * writes them as given by it.
+     *
+     * @return array<int, int> by the line's index
+     */
+    public function freeUnits(Basket $basket): array
+    {
+        if (!$this->makesItemsFree()) {
+            return [];
+        }
+        $units = [];
+        if ($this->kind === CouponKind::FreeGift) {
+            $left = $this->getQuantity;
+            foreach ($this->giftLines($basket) as $index => $line) {
+                $units[$index] = min($left, $line->quantity);
+                $left -= $units[$index];
+            }
+        } else {
+            foreach ($this->unitsGiven($basket) as $unit) {
+                $units[$unit['line']] = ($units[$unit['line']] ?? 0) + 1;
+            }
+        }
+
+        return array_filter($units, static fn(int $count): bool => $count > 0);
+    }
+
+    /**
+     * The items buy-get gives, each on its own.
+     *
+     * @return list<array{line: int, unit: int, price: int}>
+     */
+    private function unitsGiven(Basket $basket): array
+    {
         $buyable = self::units($this->matching($basket));
         $giftable = self::units($this->givesOthers() ? $this->giftable($basket) : $this->matching($basket));
-        usort($buyable, static fn(array $a, array $b): int => [$b['price'], $a['line'], $a['unit']] <=> [$a['price'], $b['line'], $b['unit']]);
-        usort($giftable, static fn(array $a, array $b): int => [$a['price'], $a['line'], $a['unit']] <=> [$b['price'], $b['line'], $b['unit']]);
+        // The items written as given by it are the ones it gives, before any other, and the last it counts as
+        // bought: an order's lines say which items were free, and a return is judged by them.
+        $own = array_map(fn(BasketLine $line): int => $line->givenBy === $this->code ? 1 : 0, $basket->lines);
+        usort($buyable, static fn(array $a, array $b): int => [$own[$a['line']] ?? 0, $b['price'], $a['line'], $a['unit']] <=> [$own[$b['line']] ?? 0, $a['price'], $b['line'], $b['unit']]);
+        usort($giftable, static fn(array $a, array $b): int => [$own[$b['line']] ?? 0, $a['price'], $a['line'], $a['unit']] <=> [$own[$a['line']] ?? 0, $b['price'], $b['line'], $b['unit']]);
         $used = [];
-        $discounts = [];
+        $all = [];
         while (true) {
             $bought = self::pick($buyable, $this->buyQuantity, $used);
             if ($bought === null) {
@@ -642,16 +701,10 @@ class Coupon
                 break;
             }
             $used += $bought + $given;
-            foreach ($given as $unit) {
-                $discounts[$unit['line']] = ($discounts[$unit['line']] ?? Money::zero())->add(Money::fromTenThousandths($unit['price'])->percent($this->amount));
-            }
+            $all = [...$all, ...array_values($given)];
         }
-        foreach ($discounts as $index => $discount) {
-            $discounts[$index] = self::atMost($discount, $basket->lines[$index]->total);
-        }
-        ksort($discounts);
 
-        return $discounts;
+        return $all;
     }
 
     /**
@@ -704,7 +757,8 @@ class Coupon
 
     /**
      * The lines buy-get gives off when it names its own: left out of no coupon (excluded products and categories,
-     * sale items when it leaves them, prices a price rule keeps coupons off), and not free already.
+     * sale items when it leaves them, prices a price rule keeps coupons off), not free already, and not made
+     * dearer by what the shopper chose for them.
      *
      * @return array<int, BasketLine>
      */
@@ -713,7 +767,7 @@ class Coupon
         $giftable = [];
         foreach ($basket->lines as $index => $line) {
             $named = \in_array($line->productId, $this->getProductIds, true) || array_intersect($line->categoryIds, $this->getCategoryIds) !== [];
-            if ($named && !$this->excludes($line) && !$this->givenByAnother($line) && !$line->total->isZero()) {
+            if ($named && $line->plain && !$this->excludes($line) && !$this->givenByAnother($line) && !$line->total->isZero()) {
                 $giftable[$index] = $line;
             }
         }
@@ -722,13 +776,14 @@ class Coupon
     }
 
     /**
-     * The lines of a free gift's product, by their index; the gift is given off the last first.
+     * The lines of a free gift's product, by their index; the gift is given off the last first. The product as the
+     * shop gives it: one the shopper made dearer (an option at a price, a paid personalisation) is theirs to pay.
      *
      * @return array<int, BasketLine>
      */
     private function giftLines(Basket $basket): array
     {
-        $lines = array_filter($basket->lines, fn(BasketLine $line): bool => $this->giftProductId !== null && $line->productId === $this->giftProductId && !$this->givenByAnother($line) && !$line->total->isZero());
+        $lines = array_filter($basket->lines, fn(BasketLine $line): bool => $this->giftProductId !== null && $line->productId === $this->giftProductId && $line->plain && !$this->givenByAnother($line) && !$line->total->isZero());
 
         return array_reverse($lines, true);
     }

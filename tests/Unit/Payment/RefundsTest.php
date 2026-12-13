@@ -206,6 +206,34 @@ final class RefundsTest extends TestCase
         self::assertSame([['provider', 'pending'], ['external', 'done']], array_map(static fn($refund): array => [$refund->method, $refund->status], $this->shop->refunds->forOrder($order)->refunds));
     }
 
+    public function testARefundIsCountedAsPayPalSaysWhenAskedNotAsTheNotificationSays(): void
+    {
+        $order = $this->paidWithPayPal(2);
+
+        // The notification says 9.00 went back; PayPal, asked about the refund, says 3.00, then that it is not done.
+        $notification = $this->refunded('DASH-7', '9.00');
+        $this->shop->payPalApi->refundedAmount = '3.00';
+        $this->shop->outcomes->notified('paypal', $notification);
+        self::assertSame(['3'], array_map(static fn($refund): string => (string) (float) $refund->amount, $this->shop->refunds->forOrder($order)->refunds));
+
+        $later = $this->refunded('DASH-8', '2.00');
+        $this->shop->payPalApi->refundStatus = 'PENDING';
+        $this->shop->outcomes->notified('paypal', $later);
+        self::assertCount(1, $this->shop->refunds->forOrder($order)->refunds, 'a refund PayPal does not call done is not recorded');
+    }
+
+    public function testARefundIsOfTheCaptureAndOrderPayPalNamesNotTheNotifications(): void
+    {
+        $order = $this->paidWithPayPal(2);
+
+        // The notification links this order's capture; PayPal, asked, says the refund came from none it has here.
+        $notification = $this->refunded('DASH-9', '3.00');
+        $this->shop->payPalApi->refundedCapture = '';
+        $this->shop->outcomes->notified('paypal', $notification);
+
+        self::assertSame([], $this->shop->refunds->forOrder($order)->refunds, 'not counted on the notification\'s word');
+    }
+
     public function testAnEventSentAgainChangesNothing(): void
     {
         $order = $this->paidWithPayPal(2);
@@ -393,6 +421,10 @@ final class RefundsTest extends TestCase
 
     private function refunded(string $refundId, string $amount, ?string $customId = null, ?string $eventId = null): Notification
     {
+        // PayPal, asked about the refund, says what the notification says.
+        $this->shop->payPalApi->refundedAmount = $amount;
+        $this->shop->payPalApi->refundedCustomId = $customId ?? '';
+
         return PayPalNotifications::of($this->shop, (string) json_encode(array_filter(['id' => $eventId, 'event_type' => 'PAYMENT.CAPTURE.REFUNDED', 'resource' => array_filter([
             'id' => $refundId,
             'status' => 'COMPLETED',

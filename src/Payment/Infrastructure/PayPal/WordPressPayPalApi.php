@@ -222,8 +222,17 @@ final readonly class WordPressPayPalApi implements PayPalApi
     public function refund(PayPalAccount $account, string $refundId): PayPalRefund
     {
         $refund = $this->call($account, 'GET', '/v2/payments/refunds/' . rawurlencode($refundId));
+        $amount = \is_array($refund['amount'] ?? null) ? $refund['amount'] : [];
 
-        return new PayPalRefund(self::text($refund, 'id'), self::text($refund, 'status'));
+        // It links up to the capture it gave money back from.
+        $captureId = '';
+        foreach (\is_array($refund['links'] ?? null) ? $refund['links'] : [] as $link) {
+            if (\is_array($link) && ($link['rel'] ?? null) === 'up' && \is_string($link['href'] ?? null) && preg_match('#/captures/([A-Za-z0-9_-]+)(?:[?\#]|$)#', $link['href'], $match) === 1) {
+                $captureId = $match[1];
+            }
+        }
+
+        return new PayPalRefund(self::text($refund, 'id'), self::text($refund, 'status'), self::text($amount, 'value'), self::text($amount, 'currency_code'), $captureId, self::text($refund, 'custom_id'));
     }
 
     public function verifyNotification(PayPalAccount $account, PayPalNotification $notification): bool

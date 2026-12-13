@@ -419,7 +419,7 @@ How far the shopper's cart is from free shipping, as the Free shipping progress 
 
 The shopper wants the free items a discount gives after all, having removed them: the cart is given them again, while the discount holds.
 
-- Who: anyone; needs a nonce (not with an API key)
+- Who: anyone; needs a nonce (not with an API key); at most 240 every ten minutes from each address
 
 ### `POST /cart/items`
 
@@ -433,13 +433,13 @@ The shopper wants the free items a discount gives after all, having removed them
 
 ### `PUT /cart/items/{id}`
 
-- Who: anyone; needs a nonce (not with an API key)
+- Who: anyone; needs a nonce (not with an API key); at most 240 every ten minutes from each address
 - Body (JSON):
   - `quantity` (int): required; 0 to 9999
 
 ### `DELETE /cart/items/{id}`
 
-- Who: anyone; needs a nonce (not with an API key)
+- Who: anyone; needs a nonce (not with an API key); at most 240 every ten minutes from each address
 
 ### `GET /cart/promotions`
 

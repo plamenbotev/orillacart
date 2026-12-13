@@ -27,5 +27,7 @@ final readonly class DiscountItem
         public bool $sized = true,
         /** The code of the coupon that gave it: no other coupon counts it, takes money off it or gives it. */
         public ?string $givenBy = null,
+        /** As the shop sells it with nothing chosen that costs more (an option at a price, a paid personalisation): what a coupon gives free is the product so. */
+        public bool $plain = true,
     ) {}
 }

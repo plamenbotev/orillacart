@@ -47,7 +47,7 @@ export function bindReviewForm( form: HTMLFormElement ): void {
 						'orillacart'
 					)
 				: __(
-						'Thank you: your review shows once the shop has approved it.',
+						'Thank you: your review is in. It shows here as soon as the shop lets it. Reload the page to see whether it is out already.',
 						'orillacart'
 					)
 		);

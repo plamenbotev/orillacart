@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Adds a carrier checkout offers: with its own rates, priced by an add-on's shipping method, or as pickup at the
  * shop's places.
  */
-#[Tool(unasked: 'shipping setup')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/carriers', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
 final readonly class CreateCarrierAction implements RequestHandlerInterface
 {

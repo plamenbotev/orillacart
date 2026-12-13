@@ -161,6 +161,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         $others = $store->create('dbg', 'lead', ['email' => 'xerased.person@example.com'], []);
         $cache->put('dbg', 'last-lead', ['to' => 'ERASED.PERSON@example.com'], 600);
         $cache->put('dbg', 'other-lead', ['to' => 'xerased.person@example.com'], 600);
+        $cache->put('dbg', 'points:erased.person@example.com', 420, 600);
         $exporters = apply_filters('wp_privacy_personal_data_exporters', []);
         self::assertIsArray($exporters);
         $exporter = $exporters['orillacart'] ?? null;
@@ -191,6 +192,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertNull($store->find('dbg', 'lead', $theirs['id']), 'the record that held their email is gone');
         self::assertNotNull($store->find('dbg', 'lead', $others['id']));
         self::assertNull($cache->get('dbg', 'last-lead'));
+        self::assertNull($cache->get('dbg', 'points:erased.person@example.com'), 'a value kept under the email as its key');
         self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
         $store->delete('dbg', 'lead', $others['id']);
         $cache->forget('dbg', 'other-lead');
