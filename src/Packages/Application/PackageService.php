@@ -170,6 +170,9 @@ final readonly class PackageService implements StoppedExtensions
         $package->enable($manifest->needs(), $command->grant, $this->clock->now());
         $this->describeFrom($package, $compiled);
         $this->packages->save($package);
+        // What is served follows what runs: a file the new files no longer have, a script no longer granted, is
+        // taken down; what the pages print is written again on demand (PLAN 967).
+        $this->assets?->forget($slug);
         // An index the version adds covers the records made before it.
         foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
             $this->objects?->reindex($slug, $type, $fields);
@@ -184,6 +187,7 @@ final readonly class PackageService implements StoppedExtensions
         $package = $this->get($slug);
         $package->disable($this->clock->now());
         $this->packages->save($package);
+        $this->assets?->forget($slug);
 
         return $this->view($package, $this->compile($package), []);
     }
@@ -505,6 +509,7 @@ final readonly class PackageService implements StoppedExtensions
         $stopped = $package->failed($problem, $this->clock->now());
         $this->packages->save($package);
         if ($stopped) {
+            $this->assets?->forget($slug);
             $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
         } else {
             $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);

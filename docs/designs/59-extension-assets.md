@@ -44,3 +44,9 @@ Apache with `AllowOverride None` serve everything there, PHP included. The shop 
 file it did not write must be refused; its own files must come with `nosniff`, and an SVG with the no-script
 policy), from a folder no extension id can name, once a day, and Site Health shows the equivalent nginx rule:
 an `^~` location, so PHP's location never sees the folder, allowing only the written names and denying the rest.
+
+**Published files follow what runs** (PLAN 967). They were written on first print and stayed: after a disable,
+a version that dropped the file, `assets: scripts` withdrawn, even with the plugin deleted, they were still
+served at their address. Now an extension's folder is emptied when it is enabled (the new files publish anew),
+disabled or stopped, and the whole folder goes when the plugin is switched off, updated or deleted. Everything
+in it can be written again from the running files, so nothing is lost.

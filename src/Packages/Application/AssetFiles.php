@@ -21,6 +21,6 @@ interface AssetFiles
     /** The URL the extension's files are served under, ending in a slash: what a frame's policy lets load (design 73). */
     public function folderUrl(string $extension): string;
 
-    /** Removes everything published for the extension. */
+    /** Removes everything published for the extension: what it prints is published again as it is printed. */
     public function forget(string $extension): void;
 }

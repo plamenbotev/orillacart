@@ -100,7 +100,7 @@ final class ExtensionAssets
         return $this->files->folderUrl($extension);
     }
 
-    /** Forgets the extension's published files: it was uninstalled. */
+    /** Takes down the extension's published files: it was uninstalled, switched off or stopped, or runs other files. */
     public function forget(string $extension): void
     {
         $this->files->forget($extension);

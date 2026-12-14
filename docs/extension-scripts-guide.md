@@ -1116,6 +1116,11 @@ template_data "storefront/product.html.twig" fn(context) {
 
   The paths follow the site's uploads folder; the one Site Health shows is the site's own.
 
+  What is in the folder follows what runs: an extension switched off or stopped has its files taken down, and an
+  enable takes down what the old files published, so a file the new version dropped, or a script no longer
+  granted, is not served from its old address; the pages publish what they print again. The folder goes when the
+  plugin is switched off, updated or deleted.
+
 ## 11. Objects and fields
 
 ```

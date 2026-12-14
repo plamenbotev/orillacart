@@ -325,6 +325,42 @@ final class PackagesRestTest extends RestTestCase
         unlink($path);
     }
 
+    /**
+     * PLAN 967: what the web server hands out follows what runs. A file published while the extension ran goes
+     * when it is switched off, when its new files no longer have it, and with the plugin.
+     */
+    public function testPublishedFilesFollowWhatRuns(): void
+    {
+        $script = "extension \"shelf\" { name: \"Shelf\", needs: { assets: serve } }\n";
+        $this->request('POST', '/extensions', ['id' => 'shelf', 'name' => 'Shelf', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/b.css' => '.b{}']], nonce: true);
+        self::assertSame(200, $this->request('POST', '/extensions/shelf/enable', ['grant' => ['assets']], nonce: true)->get_status());
+        // A fresh container each time, as each request has: one kept would remember the extension as it was.
+        $assets = static function (): \OrillaCart\Packages\Application\ExtensionAssets {
+            $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
+            self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+
+            return $assets;
+        };
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/shelf';
+        $published = static fn(): array => array_map('basename', \is_array($found = glob($folder . '/*.css')) ? $found : []);
+        self::assertNotNull($assets()->url('shelf', 'a.css'));
+        self::assertNotNull($assets()->url('shelf', 'b.css'));
+        self::assertCount(2, $published());
+
+        $this->request('POST', '/extensions/shelf/disable', nonce: true);
+        self::assertSame([], $published(), 'switched off, nothing of it is served');
+
+        // A version without b.css: only what it prints is published again.
+        self::assertSame(200, $this->request('DELETE', '/extensions/shelf/files/assets/b.css', nonce: true)->get_status());
+        $this->request('POST', '/extensions/shelf/enable', ['grant' => ['assets']], nonce: true);
+        self::assertNotNull($assets()->url('shelf', 'a.css'));
+        self::assertCount(1, $published(), 'the old b.css went with the files that had it');
+        self::assertStringStartsWith('a-', $published()[0]);
+
+        new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles()->deactivate();
+        self::assertDirectoryDoesNotExist(\dirname($folder), 'the plugin switched off serves no extension file');
+    }
+
     private function file(string $id): ?string
     {
         foreach ($this->rows($this->data($this->request('GET', '/extensions/' . $id))['files']) as $file) {

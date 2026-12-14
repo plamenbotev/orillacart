@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\AssetFiles;
+use OrillaCart\Shared\Lifecycle\LifecycleListener;
 
 /**
  * An extension's assets under the site's uploads folder (`uploads/orillacart/extensions/<extension>/`), which
  * the web server serves as any upload; on a network each site has its own uploads. A file is written as
  * `<name>-<hash>.<ext>`, so its URL changes with its content and may be cached for long; writing a new one
  * removes the older of the same name. The folder has an `.htaccess` that lets Apache serve only such files, as
- * files with no handler, and refuses every other.
+ * files with no handler, and refuses every other. What is there is only what the running extensions printed, so
+ * it can always be written again: the folder goes when the plugin is switched off, updated or deleted, as the
+ * files of an extension go when it stops running other files (PLAN 967).
  */
-final readonly class UploadedAssetFiles implements AssetFiles
+final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
 {
     private const string FOLDER = 'orillacart/extensions';
     /** The folder of the web server probe: an extension id begins with a letter, so none has it. */
@@ -188,14 +191,37 @@ final readonly class UploadedAssetFiles implements AssetFiles
 
     public function forget(string $extension): void
     {
-        $folder = wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER . '/' . $extension;
-        if (!is_dir($folder)) {
+        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER . '/' . $extension);
+    }
+
+    public function activate(): void {}
+
+    /** A new version may write the files otherwise (an SVG checked anew): the pages publish them again. */
+    public function upgrade(?string $fromVersion): void
+    {
+        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
+    }
+
+    /** Off, the plugin serves nothing: neither do the files it wrote. */
+    public function deactivate(): void
+    {
+        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
+    }
+
+    public function uninstall(): void
+    {
+        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
+    }
+
+    private static function remove(string $folder): void
+    {
+        if (!is_dir($folder) || is_link($folder)) {
             return;
         }
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($files as $file) {
             if ($file instanceof \SplFileInfo) {
-                $file->isDir() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+                $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
             }
         }
         @rmdir($folder);
