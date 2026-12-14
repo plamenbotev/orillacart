@@ -58,7 +58,12 @@ screen of the admin, `media({ type, multiple })` the media library's picker. Lin
 admin when they point into it, and nowhere otherwise. The frame takes WordPress's admin styles and grows to its
 content. A form cannot be sent from the frame (no `allow-forms`): a screen that changes things does so through
 its routes, as before. What the frame cannot be kept from is leaving with what it holds by moving itself to
-another address: it holds only what the extension's handler and routes gave it.
+another address: it holds only what the extension's handler and routes gave it. What it leaves behind is the
+bridge (PLAN 968): the admin loads the frame's page anew with a key of 128 random bits in its head, ahead of the
+bridge, which takes it out before the extension's code runs and sends it with every message; the admin answers
+only messages that carry it. A page the frame moves to, code from outside the package in the same window with no
+policy of the screen's, has no key and is not answered. Counting the frame's loads would not do: a page that
+moves on before it has loaded gives one load, the other page's.
 
 **Blocks get the rest.** A `product_block` or `site_block` may name `assets` (a block's own scripts and
 stylesheets, loaded on the pages it is placed on), and a `site_block` `inner: true` (blocks placed inside it,

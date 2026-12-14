@@ -10,6 +10,7 @@
 import {
 	FROM_FRAME,
 	FROM_HOST,
+	KEY_META,
 	type ApiResult,
 	type FrameMessage,
 	type HostMessage,
@@ -25,8 +26,16 @@ type Waiting = {
 const waiting = new Map< number, Waiting >();
 let next = 1;
 
+// The frame's key, taken out of the page before the extension's code runs: the admin answers only messages that
+// carry it, so a page the frame is moved to, with code from outside the package, is not answered (PLAN 968).
+// The parent as it is now: the extension's code could put another window in its place.
+const parent = window.parent;
+const keyHolder = document.querySelector( `meta[name="${ KEY_META }"]` );
+const key = keyHolder?.getAttribute( 'content' ) ?? '';
+keyHolder?.remove();
+
 function post( message: FrameMessage ): void {
-	window.parent.postMessage( message, '*' );
+	parent.postMessage( { ...message, key }, '*' );
 }
 
 // Calls wait until the admin answers: its side may start listening after the frame's script has run.
@@ -58,7 +67,7 @@ function ask< T >( request: Request ): Promise< T > {
 }
 
 window.addEventListener( 'message', ( event: MessageEvent ) => {
-	if ( event.source !== window.parent ) {
+	if ( event.source !== parent ) {
 		return;
 	}
 	const message = event.data as Partial< HostMessage > | null;

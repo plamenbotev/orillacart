@@ -893,6 +893,10 @@ A link in the screen opens in the admin when it points into it, and nowhere othe
 the frame: a screen that changes things does so through its routes, as above. Images, styles and fonts load from
 the site and its uploads.
 
+`window.orillacart` answers only the page the admin opened. A screen that moves its frame to another address
+(`location.href = …`) leaves it behind: the page it moves to is not answered, whatever it posts. Use
+`orillacart.navigate(url)` for another screen of the admin.
+
 ```js
 // assets/tickets.js
 // in the template: <button type="button" data-x-support-close="{{ ticket.id }}">Close</button>

@@ -44,7 +44,17 @@ export type Request =
 	| { kind: 'height'; payload: number }
 	| { kind: 'hello'; payload: null };
 
-export type FrameMessage = Request & { source: typeof FROM_FRAME; id: number };
+/**
+ * Where the admin puts the frame's key, in the screen's head before the bridge: the bridge takes it out before the
+ * extension's code runs, and every message carries it. A page the frame moves to has none (PLAN 968).
+ */
+export const KEY_META = 'orillacart-key';
+
+export type FrameMessage = Request & {
+	source: typeof FROM_FRAME;
+	id: number;
+	key?: string;
+};
 
 export type HostMessage = {
 	source: typeof FROM_HOST;

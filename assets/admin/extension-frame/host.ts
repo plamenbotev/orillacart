@@ -1,13 +1,15 @@
 /**
  * The admin's side of the extensions' frames (design 73): each message a frame posts is checked here and answered.
  * A frame calls only its own extension's routes, with the nonce added here, which it never sees; it opens only
- * the admin's screens; its notices are text.
+ * the admin's screens; its notices are text. Only the page the frame was given is answered: its messages carry a
+ * key put in that page, and a page the frame moves itself to has none.
  */
 import apiFetch from '@wordpress/api-fetch';
 
 import {
 	FROM_FRAME,
 	FROM_HOST,
+	KEY_META,
 	type ApiResult,
 	type FrameMessage,
 	type HostMessage,
@@ -32,7 +34,39 @@ export type Frame = {
 	block?: BlockSettings;
 };
 
-const frames = new Set< Frame >();
+/** The frames answered, each with the key its page was given. */
+const frames = new Map< Frame, string >();
+
+/** A key no page can guess: 128 random bits. */
+function newKey(): string {
+	return Array.from(
+		crypto.getRandomValues( new Uint8Array( 16 ) ),
+		( byte ) => byte.toString( 16 ).padStart( 2, '0' )
+	).join( '' );
+}
+
+const KEY_TAG = new RegExp(
+	`^<meta name="${ KEY_META }" content="[0-9a-f]*">`
+);
+
+/**
+ * The frame's page with its key in the head, ahead of the bridge, in place of a key given before; null for a page
+ * with no head, which is not the shop's and is not answered.
+ *
+ * @param html The page.
+ * @param key  Its key.
+ */
+export function withKey( html: string, key: string ): string | null {
+	const head = html.indexOf( '<head>' );
+	if ( head === -1 ) {
+		return null;
+	}
+	const rest = html.slice( head + 6 ).replace( KEY_TAG, '' );
+	return `${ html.slice(
+		0,
+		head + 6
+	) }<meta name="${ KEY_META }" content="${ key }">${ rest }`;
+}
 
 // A query's name as a route reads it: page, filter[status]. Not rest_route, which WordPress reads before the
 // path and would send the call, with the manager's sign-in, to any route of the site; not WordPress's own
@@ -310,11 +344,18 @@ async function answer(
 }
 
 function receive( event: MessageEvent ): void {
-	const frame = Array.from( frames ).find(
+	const frame = Array.from( frames.keys() ).find(
 		( candidate ) => candidate.element.contentWindow === event.source
 	);
 	const message = event.data as FrameMessage | null;
-	if ( ! frame || ! message || message.source !== FROM_FRAME ) {
+	// The same window may hold another page by now: only the page given the key is answered (PLAN 968).
+	if (
+		! frame ||
+		! message ||
+		message.source !== FROM_FRAME ||
+		typeof message.key !== 'string' ||
+		message.key !== frames.get( frame )
+	) {
 		return;
 	}
 	if ( message.kind === 'hello' ) {
@@ -350,7 +391,8 @@ function receive( event: MessageEvent ): void {
 let listening = false;
 
 /**
- * Answers a frame's messages, until it is let go.
+ * Answers a frame's messages, until it is let go. Its page is loaded anew with a key of its own, which only that
+ * page's bridge holds: a page the frame moves to later is not answered.
  *
  * @param frame The frame, its extension, and its block's settings when it is a block's.
  */
@@ -359,11 +401,14 @@ export function attach( frame: Frame ): () => void {
 		window.addEventListener( 'message', receive );
 		listening = true;
 	}
-	frames.add( frame );
-	// A frame that loaded before this listened says how tall it is when asked.
-	frame.element.contentWindow?.postMessage(
-		{ source: FROM_HOST, id: -1, ok: true },
-		'*'
-	);
-	return () => frames.delete( frame );
+	const key = newKey();
+	const page = withKey( frame.element.srcdoc, key );
+	if ( page === null ) {
+		return () => undefined;
+	}
+	frames.set( frame, key );
+	frame.element.srcdoc = page;
+	return () => {
+		frames.delete( frame );
+	};
 }

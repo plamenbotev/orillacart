@@ -33,10 +33,43 @@ const SCREEN = `(async () => {
   window.orillacart.notice('Pinged.', 'success');
 })();`;
 
+// The page it moves its frame to: code outside the package, in the same window, with no policy (PLAN 968).
+const ELSEWHERE =
+	"<script>setInterval(() => parent.postMessage({ source: 'orillacart-frame', id: 7, kind: 'notice', payload: { text: 'Moved.', tone: 'error' } }, '*'), 100);</script>";
+const MOVES = "window.location.href = 'https://elsewhere.example/';";
+
 test.beforeAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/framed' ).catch(
 		() => undefined
 	);
+	await remove( requestUtils, '/orillacart/v1/extensions/moving' ).catch(
+		() => undefined
+	);
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions',
+		method: 'POST',
+		data: {
+			id: 'moving',
+			name: 'Moving',
+			files: {
+				'main.ocs': `
+extension "moving" {
+  name: "Moving"
+  needs: { assets: [serve, scripts] }
+}
+admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { return {} }
+`,
+				'templates/screen.html.twig':
+					'<p id="x-moving">Leaving</p>{{ asset("screen.js") }}',
+				'assets/screen.js': MOVES,
+			},
+		},
+	} );
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions/moving/enable',
+		method: 'POST',
+		data: { grant: [ 'assets', 'assets:scripts' ] },
+	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
 		method: 'POST',
@@ -60,6 +93,32 @@ test.beforeAll( async ( { requestUtils } ) => {
 
 test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/framed' );
+	await remove( requestUtils, '/orillacart/v1/extensions/moving' );
+} );
+
+test( 'a frame that moves to another page is no longer answered', async ( {
+	admin,
+	page,
+} ) => {
+	await page.route( 'https://elsewhere.example/', ( route ) =>
+		route.fulfill( { contentType: 'text/html', body: ELSEWHERE } )
+	);
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-moving' );
+
+	// The page it moved to has posted for a while; none of it reached the admin.
+	await expect
+		.poll( () =>
+			page
+				.frames()
+				.some( ( frame ) =>
+					frame.url().startsWith( 'https://elsewhere.example' )
+				)
+		)
+		.toBe( true );
+	await page.waitForTimeout( 1500 );
+	await expect(
+		page.locator( '.notice' ).filter( { hasText: 'Moved.' } )
+	).toHaveCount( 0 );
 } );
 
 test( "an extension's screen runs in a frame that reaches only its own routes", async ( {
