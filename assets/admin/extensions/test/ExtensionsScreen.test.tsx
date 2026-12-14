@@ -791,4 +791,44 @@ describe( 'ExtensionsScreen', () => {
 			screen.getByRole( 'button', { name: 'Disable' } )
 		).toBeVisible();
 	} );
+
+	it( 'says when the files of an enabled extension could not all be put on the web', async () => {
+		serve( ( { path, method } ) => {
+			if (
+				method === 'POST' &&
+				path === '/orillacart/v1/extensions/greeter/enable'
+			) {
+				return Promise.resolve( {
+					...greeter,
+					state: 'enabled',
+					granted: [ 'orders:read' ],
+					files_not_right: [
+						'/uploads/orillacart/extensions/greeter',
+					],
+				} );
+			}
+			return undefined;
+		} );
+		const user = userEvent.setup();
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+		await user.click(
+			screen.getByLabelText( 'I grant these permissions' )
+		);
+		await user.click(
+			screen.getAllByRole( 'button', { name: 'Enable' } ).at( -1 )!
+		);
+
+		expect(
+			await screen.findByText(
+				/Its files on the web could not all be changed.*\/uploads\/orillacart\/extensions\/greeter/,
+				NOTICE
+			)
+		).toBeVisible();
+	} );
 } );

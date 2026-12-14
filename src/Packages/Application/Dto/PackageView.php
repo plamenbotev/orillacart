@@ -43,6 +43,13 @@ final readonly class PackageView
          * @var list<array{method: string, path: string, who: string}>|null
          */
         public ?array $routes = null,
+        /**
+         * After an enable, a disable or a stop: the extension's files on the web that could not be made what it
+         * serves (PHP may not write there), so the old ones may still be served or new ones missing (PLAN 996).
+         *
+         * @var list<string>|null
+         */
+        public ?array $filesNotRight = null,
     ) {}
 
     /**
@@ -53,8 +60,9 @@ final readonly class PackageView
      * @param list<string>|null               $findings
      * @param array<string, string>|null      $currentHashes by path, the hash of the shop's template an override replaces as it is now
      * @param list<array{method: string, path: string, who: string}>|null $routes
+     * @param list<string>|null               $filesNotRight
      */
-    public static function fromPackage(Package $package, array $needs, bool|array $withFiles = false, ?array $settings = null, ?array $findings = null, ?array $currentHashes = null, ?array $routes = null): self
+    public static function fromPackage(Package $package, array $needs, bool|array $withFiles = false, ?array $settings = null, ?array $findings = null, ?array $currentHashes = null, ?array $routes = null, ?array $filesNotRight = null): self
     {
         return new self(
             $package->slug(),
@@ -72,6 +80,7 @@ final readonly class PackageView
             $settings,
             $findings,
             $routes,
+            $filesNotRight,
         );
     }
 }

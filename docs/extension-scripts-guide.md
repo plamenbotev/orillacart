@@ -1087,8 +1087,9 @@ template_data "storefront/product.html.twig" fn(context) {
   `asset('portal.js')` prints a deferred `<script>` tag, `asset('portal.css')` a stylesheet link, and for an SVG
   the URL. A script or stylesheet is printed once per page, however many templates ask for it, and only on pages
   where a template of the extension rendered, so a portal's script does not load on the catalogue. The file is
-  written under the site's uploads with a name that carries a hash of its content: browsers cache it for long
-  and a change is a new URL. The name is written as a string, so the check can see the file is in the package;
+  written under the site's uploads when the extension is enabled, with a name that carries a hash of its content,
+  so a change is a new URL; it is sent with `Cache-Control: no-cache`, so a browser asks again on each use (a 304 while the file is there) and a
+  file taken down is not kept in use. The name is written as a string, so the check can see the file is in the package;
   `asset()` needs `assets: serve` under `needs` for stylesheets and SVG, and `assets: [serve, scripts]` for
   scripts too, and for an SVG that holds an element that does more than draw (a `<script>`, `<style>`, `<a>`,
   `<foreignObject>`, an animation). Without `assets: scripts` an SVG is served as it was checked: read as UTF-8
@@ -1107,13 +1108,15 @@ template_data "storefront/product.html.twig" fn(context) {
 
   ```nginx
   location ^~ /wp-content/uploads/orillacart/extensions/ {
-      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css)$" {
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css)\z" {
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
+          add_header Cache-Control "no-cache" always;
       }
-      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.svg$" {
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.svg\z" {
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
+          add_header Cache-Control "no-cache" always;
           add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
       }
       deny all;
@@ -1122,10 +1125,14 @@ template_data "storefront/product.html.twig" fn(context) {
 
   The paths follow the site's uploads folder; the one Site Health shows is the site's own.
 
-  What is in the folder follows what runs: an extension switched off or stopped has its files taken down, and an
-  enable takes down what the old files published, so a file the new version dropped, or a script no longer
-  granted, is not served from its old address; the pages publish what they print again. The folder goes when the
-  plugin is switched off, updated or deleted.
+  What is in the folder follows what runs: enabling an extension writes all the files it may serve and removes the
+  rest, so a file the new version dropped, or a script no longer granted, is not served from its old address;
+  switching it off, its being stopped or uninstalled takes its files down. Pages only read what is there. Switching
+  the plugin on or updating it writes every extension's files again; switching it off removes them. What the shop
+  could not change (PHP may not write to a file or folder there) is said when you enable or disable, and named in
+  Site Health, which makes the folder right again each time it looks. A CDN or caching proxy in front of the site keeps its own copies: purge
+  `uploads/orillacart/extensions/` there when you switch an extension off, or let it keep them only as
+  `Cache-Control` says.
 
 ## 11. Objects and fields
 

@@ -97,6 +97,11 @@ export interface Extension {
 	findings: string[] | null;
 	/** The routes the scripts declare, when they compile; the editor completes their paths. */
 	routes?: ExtensionRoute[] | null;
+	/**
+	 * After an enable or a disable: its files on the web that could not be made what it serves (PHP may not
+	 * write there), so old ones may still be served or new ones missing.
+	 */
+	files_not_right?: string[] | null;
 }
 
 export interface ExtensionRoute {

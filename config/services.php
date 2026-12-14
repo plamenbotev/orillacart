@@ -199,6 +199,7 @@ use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\RunLog;
 use OrillaCart\Packages\Application\TemplateWords;
 use OrillaCart\Packages\Domain\PackageRepository;
+use OrillaCart\Packages\Domain\PackageStates;
 use OrillaCart\Packages\Domain\PackageVersions;
 use OrillaCart\Packages\Http\ScriptedRouteAction;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineObjectStore;
@@ -521,6 +522,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AttributeSetRepository::class, DoctrineAttributeSetRepository::class);
     $services->alias(FormRepository::class, DoctrineFormRepository::class);
     $services->alias(PackageRepository::class, DoctrinePackageRepository::class);
+    $services->alias(PackageStates::class, DoctrinePackageRepository::class);
     $services->alias(PackageTemplates::class, DoctrinePackageTemplates::class);
     $services->alias(TemplateWords::class, TwigTemplateWords::class);
     $services->alias(AssetFiles::class, UploadedAssetFiles::class);

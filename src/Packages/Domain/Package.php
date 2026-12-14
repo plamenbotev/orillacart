@@ -304,6 +304,28 @@ class Package
     }
 
     /** One file as it runs: a template or an asset. */
+    /**
+     * What its published files stand for: its state, what it was granted and the files it was enabled with. Any of
+     * them changed, a file written for it before is no longer what it serves (PLAN 978).
+     */
+    public function servedStamp(): string
+    {
+        return self::stamp($this->state->value, $this->granted, $this->enabledChecksum, $this->enabledFiles);
+    }
+
+    /**
+     * @param list<string>                  $granted
+     * @param list<array{string, string}>|null $files the files it was enabled with: all of them, assets included (the
+     *                                               checksum covers only the scripts); null for one enabled before
+     *                                               the shop kept them
+     */
+    public static function stamp(string $state, array $granted, string $checksum, ?array $files): string
+    {
+        $files = $files === null ? $checksum : hash('xxh128', json_encode($files, \JSON_THROW_ON_ERROR));
+
+        return $state . "\n" . implode(',', $granted) . "\n" . $files;
+    }
+
     public function runningFile(string $path): ?string
     {
         return $this->running()[$path] ?? null;

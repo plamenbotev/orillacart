@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress\Admin;
 
+use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCart\Shared\WordPress\HealthCheck;
 use OrillaCart\Shared\WordPress\HealthStatus;
@@ -12,11 +13,12 @@ use OrillaCart\Shared\WordPress\HealthStatus;
  * Whether the web server serves the extensions' folder as the shop asks (PLAN 966): only the files it writes,
  * with headers that keep a browser from reading them as something else, and an SVG from running script. The
  * folder's `.htaccess` says so to Apache; nginx, and Apache without AllowOverride, read none of it, and then
- * serve whatever lies there, PHP included, so the check shows the rule to add.
+ * serve whatever lies there, PHP included, so the check shows the rule to add. And whether the folder holds what
+ * the extensions serve and nothing else: the check makes it so, and names what PHP could not change (PLAN 979).
  */
 final readonly class ExtensionFilesHealth implements HealthCheck
 {
-    public function __construct(private UploadedAssetFiles $files) {}
+    public function __construct(private UploadedAssetFiles $files, private ExtensionAssets $assets) {}
 
     public static function id(): string
     {
@@ -30,6 +32,18 @@ final readonly class ExtensionFilesHealth implements HealthCheck
 
     public function check(): HealthStatus
     {
+        // Made right first, as it should be: what stays wrong, whatever else holds (PLAN 979).
+        $left = $this->assets->publishAll();
+        if ($left !== []) {
+            return HealthStatus::critical(
+                __('The extensions’ files on the web are not as they should be', 'orillacart'),
+                \sprintf(
+                    /* translators: %s: files and folders on the server */
+                    __('The shop could not change these, so the web server may still serve files of extensions that are switched off, or miss files of ones that are on. Let PHP write to these files and folders, or remove the files of switched-off extensions by hand: %s', 'orillacart'),
+                    implode(', ', $left),
+                ),
+            );
+        }
         $serving = $this->files->serving();
         if ($serving['refuses'] === false) {
             return HealthStatus::critical(

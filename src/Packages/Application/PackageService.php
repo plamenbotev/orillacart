@@ -170,16 +170,16 @@ final readonly class PackageService implements StoppedExtensions
         $package->enable($manifest->needs(), $command->grant, $this->clock->now());
         $this->describeFrom($package, $compiled);
         $this->packages->save($package);
-        // What is served follows what runs: a file the new files no longer have, a script no longer granted, is
-        // taken down; what the pages print is written again on demand (PLAN 967).
-        $this->assets?->forget($slug);
+        // What is served follows what runs: its files are written now, and a file the new files no longer have, a
+        // script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the answer (PLAN 996).
+        $filesNotRight = $this->assets?->publish($slug);
         // An index the version adds covers the records made before it.
         foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
             $this->objects?->reindex($slug, $type, $fields);
         }
         $this->logger->info('The extension "{extension}" was enabled with the permissions {granted}.', ['extension' => $slug, 'granted' => $package->granted() === [] ? 'none' : implode(', ', $package->granted())]);
 
-        return $this->view($package, $compiled, []);
+        return $this->view($package, $compiled, [], $filesNotRight);
     }
 
     public function disable(string $slug): PackageView
@@ -187,9 +187,9 @@ final readonly class PackageService implements StoppedExtensions
         $package = $this->get($slug);
         $package->disable($this->clock->now());
         $this->packages->save($package);
-        $this->assets?->forget($slug);
+        $filesNotRight = $this->assets?->publish($slug);
 
-        return $this->view($package, $this->compile($package), []);
+        return $this->view($package, $this->compile($package), [], $filesNotRight);
     }
 
     /** Removes the extension, its files and its records; its compiled class is left to the cache's next clearing. */
@@ -201,11 +201,12 @@ final readonly class PackageService implements StoppedExtensions
         $this->recordings?->forgetExtension($slug);
         $this->versions?->forget($package);
         $this->translations?->forget($package);
-        $this->assets?->forget($slug);
         $this->cache?->forgetExtension($slug);
         // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
         $this->jobs?->forgetWith(ExtensionJobHandler::TYPE, 'extension', $slug);
         $this->packages->remove($package);
+        // Gone from the database first: its files then go, whatever request publishes after.
+        $this->assets?->publish($slug);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
     }
 
@@ -509,7 +510,7 @@ final readonly class PackageService implements StoppedExtensions
         $stopped = $package->failed($problem, $this->clock->now());
         $this->packages->save($package);
         if ($stopped) {
-            $this->assets?->forget($slug);
+            $this->assets?->publish($slug);
             $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
         } else {
             $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
@@ -653,8 +654,9 @@ final readonly class PackageService implements StoppedExtensions
     /**
      * @param bool|list<string> $contents the files' contents: all, those of these paths, or none (the screen keeps
      *                                    what it read; a save sends back the file saved, not the whole extension)
+     * @param list<string>|null $filesNotRight after an enable or a disable, its files on the web not made right
      */
-    private function view(Package $package, Compiled $compiled, bool|array $contents = true): PackageView
+    private function view(Package $package, Compiled $compiled, bool|array $contents = true, ?array $filesNotRight = null): PackageView
     {
         $settings = null;
         $needs = [];
@@ -683,7 +685,7 @@ final readonly class PackageService implements StoppedExtensions
             ], $shown);
         }
 
-        return PackageView::fromPackage($package, $needs, $contents, $settings, $this->findings($package, $compiled), $this->currentHashes($package), $routes);
+        return PackageView::fromPackage($package, $needs, $contents, $settings, $this->findings($package, $compiled), $this->currentHashes($package), $routes, $filesNotRight);
     }
 
     /**

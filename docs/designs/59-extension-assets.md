@@ -50,3 +50,43 @@ a version that dropped the file, `assets: scripts` withdrawn, even with the plug
 served at their address. Now an extension's folder is emptied when it is enabled (the new files publish anew),
 disabled or stopped, and the whole folder goes when the plugin is switched off, updated or deleted. Everything
 in it can be written again from the running files, so nothing is lost.
+
+**Only what changes what an extension serves writes its files; a page only reads them** (PLAN 978–993). At first
+a page wrote a file the first time it printed it, while other requests switched extensions off and removed their
+files. Four independent reviews of that found a race each time it was patched (a page writing after a switch-off,
+after the plugin's own cleanup, or removing a newer version's file; a cleanup that took itself for done, or
+deleted what was written since; a lock not held; a request that updates the plugin rendering without its files).
+Each patch added coordination (locks, marks, start times, records of what failed), and each became the next finding.
+So the design changed instead of growing:
+
+- Enabling, switching off, stopping by failures and uninstalling an extension each, after it is saved, make its
+  folder hold exactly what it serves: every file under `assets/` that may be served (scripts only with
+  `assets: scripts`, an SVG as it was checked), and nothing else. Switched off, stopped or gone, that is nothing,
+  and the folder goes. The folder's `.htaccess` is written and read back first: without it nothing is published
+  (PLAN 997). Every missing file is written aside, and only when all are, renamed into place, so a page sees the
+  old set or the new (PLAN 996); no link is followed on the way into the folder, a link put there by other means
+  is refused and reported (PLAN 1001). Taking down is never held back. What could not be made right
+  comes back in the answer to the enable or disable, and the admin shows it (PLAN 996).
+- Switching the plugin on or updating it does that for every extension, and removes the folders of extensions
+  the shop does not have, asked which under the lock (PLAN 998); the request that updates serves the files
+  already. Switching it off or deleting it writes "off" in the lock and removes the folder; nothing is written
+  unless the lock says exactly "on", so one left empty or half written by a full disk says off (PLAN 999), not by
+  a Site Health check, its probe included (PLAN 1000), or an enable that began before (PLAN 995). The lock file
+  therefore stays, even when the plugin is deleted: four bytes in the uploads.
+- A page reads: it computes the file's name from the content it would serve and prints its URL when the file is
+  there, or nothing, with a line in the log.
+- Changes of the folder run one at a time under a lock beside it. Without the lock nothing is changed, and what
+  was to be changed is reported. Under it, the extension is read anew from the database: changed since by another
+  request (another state, other grants or files), the folder is left to that request's own call.
+- What could not be made right (a file or folder PHP may not change, one it may list but not look into, the lock
+  not had) is logged, and the Site Health check, first, makes every folder right again and names what stays.
+  Nothing is kept between: the check compares the folder with what should be served, so a file the extension
+  serves again is kept, and one written by nobody goes.
+
+This costs an enable the writing of all its assets, which are few and small, and nothing else. One limit is kept
+on purpose (PLAN 1002): the enable is saved before its files are written, so for the milliseconds between, a page
+may print fewer of the extension's tags; what it prints is always what the extension may serve. Closing that would
+need a folder per publication and a pointer the pages read, the moving parts this design removed. The files are sent
+with `Cache-Control: no-cache` from the `.htaccess` and the nginx rule, so each use asks the server, which answers
+304 while the file is there and 404 once it is not; a CDN is to be purged, the guide says (PLAN 980). And the rules
+end their patterns with `\z`, not `$`, which in PCRE also matches before a last newline (PLAN 981).

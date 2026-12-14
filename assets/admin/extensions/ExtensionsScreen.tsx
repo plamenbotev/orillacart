@@ -626,6 +626,18 @@ function ExtensionEditor( {
 					</>
 				) }
 			</p>
+			{ ( extension.files_not_right ?? [] ).length > 0 && (
+				<Notice status="error" isDismissible={ false }>
+					{ sprintf(
+						/* translators: %s: files and folders on the server */
+						__(
+							'Its files on the web could not all be changed, so old ones may still be served or new ones missing. Let PHP write there; Tools → Site Health then puts them right. %s',
+							'orillacart'
+						),
+						( extension.files_not_right ?? [] ).join( ', ' )
+					) }
+				</Notice>
+			) }
 			{ extension.last_problem && (
 				<Notice
 					status={

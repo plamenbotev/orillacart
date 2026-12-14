@@ -9,8 +9,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Packages\Domain\PackageStates;
 
-final readonly class DoctrinePackageRepository implements PackageRepository
+final readonly class DoctrinePackageRepository implements PackageRepository, PackageStates
 {
     public function __construct(private EntityManagerInterface $entityManager) {}
 
@@ -35,6 +36,45 @@ final readonly class DoctrinePackageRepository implements PackageRepository
     public function find(string $slug): ?Package
     {
         return $this->entityManager->getRepository(Package::class)->findOneBy(['slug' => $slug]);
+    }
+
+    /** Read with a query of its own, not from the entity this request holds, which may be older (PLAN 978). */
+    public function servedStamp(string $slug): ?string
+    {
+        $metadata = $this->entityManager->getClassMetadata(Package::class);
+        $row = $this->entityManager->getConnection()->fetchAssociative(
+            \sprintf(
+                'SELECT %s AS state, %s AS granted, %s AS checksum, %s AS files FROM %s WHERE %s = ?',
+                $metadata->getColumnName('state'),
+                $metadata->getColumnName('granted'),
+                $metadata->getColumnName('enabledChecksum'),
+                $metadata->getColumnName('enabledFiles'),
+                $metadata->getTableName(),
+                $metadata->getColumnName('slug'),
+            ),
+            [$slug],
+        );
+        if ($row === false) {
+            return null;
+        }
+        $granted = json_decode(\is_string($row['granted']) ? $row['granted'] : '[]', true);
+        $files = \is_string($row['files']) ? json_decode($row['files'], true) : null;
+        $pairs = null;
+        if (\is_array($files)) {
+            $pairs = [];
+            foreach ($files as $file) {
+                if (\is_array($file) && \is_string($file[0] ?? null) && \is_string($file[1] ?? null)) {
+                    $pairs[] = [$file[0], $file[1]];
+                }
+            }
+        }
+
+        return Package::stamp(
+            \is_string($row['state']) ? $row['state'] : '',
+            \is_array($granted) ? array_values(array_filter($granted, \is_string(...))) : [],
+            \is_string($row['checksum']) ? $row['checksum'] : '',
+            $pairs,
+        );
     }
 
     public function save(Package $package): void

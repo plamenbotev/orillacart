@@ -5,24 +5,28 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\AssetFiles;
-use OrillaCart\Shared\Lifecycle\LifecycleListener;
+use Psr\Log\LoggerInterface;
 
 /**
  * An extension's assets under the site's uploads folder (`uploads/orillacart/extensions/<extension>/`), which
  * the web server serves as any upload; on a network each site has its own uploads. A file is written as
- * `<name>-<hash>.<ext>`, so its URL changes with its content and may be cached for long; writing a new one
- * removes the older of the same name. The folder has an `.htaccess` that lets Apache serve only such files, as
- * files with no handler, and refuses every other. What is there is only what the running extensions printed, so
- * it can always be written again: the folder goes when the plugin is switched off, updated or deleted, as the
- * files of an extension go when it stops running other files (PLAN 967).
+ * `<name>-<hash>.<ext>`, so its URL changes with its content, and is sent to be asked for again on each use, so
+ * one taken down is not kept in use from a cache (PLAN 980). The folder has an `.htaccess` that lets Apache serve
+ * only such files, as files with no handler, and refuses every other.
+ *
+ * Only what changes what an extension serves writes here, one at a time under a lock: enabling, switching off,
+ * stopping and uninstalling an extension, the plugin's own lifecycle, and Site Health making the folder right.
+ * Each makes an extension's folder hold exactly what it should serve. A page only reads (PLAN 978).
  */
-final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
+final readonly class UploadedAssetFiles implements AssetFiles
 {
     private const string FOLDER = 'orillacart/extensions';
     /** The folder of the web server probe: an extension id begins with a letter, so none has it. */
     private const string PROBE_FOLDER = '0probe';
     private const string PROBE = 'orillacart extension files probe';
     private const string CHECK_TRANSIENT = 'orillacart_extension_files_check';
+    /** Beside the folder, not in it: what makes changes of the folder one at a time. */
+    private const string LOCK_FILE = 'orillacart/.extension-files.lock';
     /**
      * Apache's rules for the folder, an allowlist: the files the shop writes (`<name>-<12 hex>.js|css|svg`, the
      * name as Package::ASSET allows it) are served as files, with no handler; every other file is refused, so
@@ -37,7 +41,7 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
             Order deny,allow
             Deny from all
         </IfModule>
-        <FilesMatch "^[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css|svg)$">
+        <FilesMatch "^[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css|svg)\z">
             <IfModule mod_authz_core.c>
                 Require all granted
             </IfModule>
@@ -48,9 +52,11 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
             SetHandler none
             <IfModule mod_headers.c>
                 Header set X-Content-Type-Options "nosniff"
+                # Asked again on each use: a file the shop took down (its extension switched off) is not kept in use.
+                Header set Cache-Control "no-cache"
             </IfModule>
         </FilesMatch>
-        <FilesMatch "\.svg$">
+        <FilesMatch "\.svg\z">
             <IfModule mod_headers.c>
                 # An SVG opened at its own address draws, and runs nothing.
                 Header set Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
@@ -65,31 +71,86 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
 
         APACHE;
 
-    public function publish(string $extension, string $name, string $content): string
-    {
-        $uploads = wp_upload_dir(null, false);
-        $hash = substr(hash('xxh128', $content), 0, 12);
-        $dot = strrpos($name, '.');
-        $base = $dot === false ? $name : substr($name, 0, $dot);
-        $suffix = $dot === false ? '' : substr($name, $dot);
-        $relative = self::FOLDER . '/' . $extension . '/' . $base . '-' . $hash . $suffix;
-        $path = $uploads['basedir'] . '/' . $relative;
-        if (!is_file($path)) {
-            $folder = \dirname($path);
-            if (!is_dir($folder)) {
-                wp_mkdir_p($folder);
-            }
-            self::guard($uploads['basedir'] . '/' . self::FOLDER);
-            $older = glob($folder . '/' . basename($base) . '-*' . $suffix);
-            foreach ($older === false ? [] : $older as $old) {
-                if (self::isVersionOf(basename($old), basename($base), $suffix)) {
-                    @unlink($old);
-                }
-            }
-            file_put_contents($path, $content, \LOCK_EX);
-        }
+    public function __construct(private ?LoggerInterface $logger = null) {}
 
-        return $uploads['baseurl'] . '/' . $relative;
+    public function sync(string $extension, \Closure $files): array
+    {
+        $folder = $this->folder() . '/' . $extension;
+        $done = $this->locked(function ($lock) use ($folder, $files): array {
+            // Switched off: whoever still runs writes nothing (PLAN 995).
+            if (self::isOff($lock)) {
+                return [];
+            }
+            $wanted = $files();
+            if ($wanted === null) {
+                return [];
+            }
+            $names = [];
+            foreach ($wanted as $name => $content) {
+                $names[self::fileName($name, $content)] = $content;
+            }
+
+            return $this->makeRight($folder, $names);
+        });
+
+        return $this->report($done ?? [$folder]);
+    }
+
+    public function prune(\Closure $extensions): array
+    {
+        $root = $this->folder();
+        $done = $this->locked(static function ($lock) use ($root, $extensions): array {
+            $names = is_dir($root) && !self::isOff($lock) ? @scandir($root) : [];
+            if ($names === false) {
+                return [$root];
+            }
+            $installed = $extensions();
+            $left = [];
+            foreach ($names as $name) {
+                if (\in_array($name, ['.', '..', '.htaccess', self::PROBE_FOLDER], true) || \in_array($name, $installed, true)) {
+                    continue;
+                }
+                array_push($left, ...self::remove($root . '/' . $name));
+            }
+
+            return $left;
+        });
+
+        return $this->report($done ?? [$root]);
+    }
+
+    /**
+     * The lock keeps saying "off" after this, and stays, even when the plugin is deleted: a request that began
+     * before, and runs on, reads it and writes nothing (PLAN 995).
+     */
+    public function clear(): array
+    {
+        $root = $this->folder();
+        $done = $this->locked(static function ($lock) use ($root): array {
+            $left = self::say($lock, 'off') ? [] : [self::lockFile()];
+
+            return [...$left, ...self::remove($root)];
+        });
+
+        return $this->report($done ?? [$root]);
+    }
+
+    /**
+     * The plugin is switched on or updated: files may be written again.
+     *
+     * @return list<string> what could not be made so
+     */
+    public function switchOn(): array
+    {
+        return $this->report($this->locked(static fn($lock): array => self::say($lock, 'on') ? [] : [self::lockFile()]) ?? [self::lockFile()]);
+    }
+
+    public function url(string $extension, string $name, string $content): ?string
+    {
+        $relative = self::FOLDER . '/' . $extension . '/' . self::fileName($name, $content);
+        $uploads = wp_upload_dir(null, false);
+
+        return is_file($uploads['basedir'] . '/' . $relative) ? $uploads['baseurl'] . '/' . $relative : null;
     }
 
     /**
@@ -110,35 +171,43 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
         if (!$fresh && \is_array($cached) && \array_key_exists('refuses', $cached) && \array_key_exists('headers', $cached)) {
             return ['refuses' => \is_bool($cached['refuses']) ? $cached['refuses'] : null, 'headers' => \is_bool($cached['headers']) ? $cached['headers'] : null, 'rule' => $rule];
         }
-        $probes = $folder . '/' . self::PROBE_FOLDER;
-        if (!is_dir($probes) && !wp_mkdir_p($probes)) {
-            return ['refuses' => null, 'headers' => null, 'rule' => $rule];
-        }
-        self::guard($folder);
-        $files = ['probe.txt' => self::PROBE, 'probe-000000000000.css' => '/* ' . self::PROBE . ' */', 'probe-000000000000.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><!-- ' . self::PROBE . ' --></svg>'];
-        foreach ($files as $name => $content) {
-            file_put_contents($probes . '/' . $name, $content);
-        }
-        $get = static fn(string $name): array|\WP_Error => wp_remote_get($url . '/' . self::PROBE_FOLDER . '/' . $name, ['timeout' => 5, 'sslverify' => false, 'redirection' => 0]);
-        $plain = $get('probe.txt');
-        $css = $get('probe-000000000000.css');
-        $svg = $get('probe-000000000000.svg');
-        foreach (array_keys($files) as $name) {
-            @unlink($probes . '/' . $name);
-        }
-        @rmdir($probes);
-        $served = static fn(array|\WP_Error $r): bool => !$r instanceof \WP_Error && wp_remote_retrieve_response_code($r) === 200 && str_contains(wp_remote_retrieve_body($r), self::PROBE);
-        $header = static function (array|\WP_Error $r, string $name): string {
-            $value = $r instanceof \WP_Error ? '' : wp_remote_retrieve_header($r, $name);
+        // The probe writes in the folder: under the lock, and only while the plugin's files are switched on (PLAN 1000).
+        $probed = $this->locked(static function ($lock) use ($folder, $url): ?array {
+            if (self::isOff($lock)) {
+                return null;
+            }
+            $probes = $folder . '/' . self::PROBE_FOLDER;
+            if (!is_dir($probes) && !wp_mkdir_p($probes)) {
+                return null;
+            }
+            self::guard($folder);
+            $files = ['probe.txt' => self::PROBE, 'probe-000000000000.css' => '/* ' . self::PROBE . ' */', 'probe-000000000000.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><!-- ' . self::PROBE . ' --></svg>'];
+            foreach ($files as $name => $content) {
+                file_put_contents($probes . '/' . $name, $content);
+            }
+            $get = static fn(string $name): array|\WP_Error => wp_remote_get($url . '/' . self::PROBE_FOLDER . '/' . $name, ['timeout' => 5, 'sslverify' => false, 'redirection' => 0]);
+            $plain = $get('probe.txt');
+            $css = $get('probe-000000000000.css');
+            $svg = $get('probe-000000000000.svg');
+            foreach (array_keys($files) as $name) {
+                @unlink($probes . '/' . $name);
+            }
+            @rmdir($probes);
+            $served = static fn(array|\WP_Error $r): bool => !$r instanceof \WP_Error && wp_remote_retrieve_response_code($r) === 200 && str_contains(wp_remote_retrieve_body($r), self::PROBE);
+            $header = static function (array|\WP_Error $r, string $name): string {
+                $value = $r instanceof \WP_Error ? '' : wp_remote_retrieve_header($r, $name);
 
-            // Sent twice, a header is a list: what a browser reads is all of them.
-            return strtolower(trim(\is_array($value) ? implode(', ', array_filter($value, '\is_string')) : $value));
-        };
-        $refuses = $plain instanceof \WP_Error ? null : !$served($plain);
-        $headers = !$served($css) || !$served($svg) ? null : $header($css, 'x-content-type-options') === 'nosniff' && $header($svg, 'x-content-type-options') === 'nosniff' && str_contains($header($svg, 'content-security-policy'), "script-src 'none'");
-        set_transient(self::CHECK_TRANSIENT, ['refuses' => $refuses, 'headers' => $headers], DAY_IN_SECONDS);
+                // Sent twice, a header is a list: what a browser reads is all of them.
+                return strtolower(trim(\is_array($value) ? implode(', ', array_filter($value, '\is_string')) : $value));
+            };
+            $refuses = $plain instanceof \WP_Error ? null : !$served($plain);
+            $headers = !$served($css) || !$served($svg) ? null : $header($css, 'x-content-type-options') === 'nosniff' && $header($svg, 'x-content-type-options') === 'nosniff' && str_contains($header($svg, 'content-security-policy'), "script-src 'none'");
+            set_transient(self::CHECK_TRANSIENT, ['refuses' => $refuses, 'headers' => $headers], DAY_IN_SECONDS);
 
-        return ['refuses' => $refuses, 'headers' => $headers, 'rule' => $rule];
+            return ['refuses' => $refuses, 'headers' => $headers];
+        });
+
+        return ['refuses' => $probed['refuses'] ?? null, 'headers' => $probed['headers'] ?? null, 'rule' => $rule];
     }
 
     /**
@@ -150,15 +219,18 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
         $quoted = preg_quote($path);
         $name = '[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\\.(min|[0-9]+))*-[0-9a-f]{12}';
 
+        // \z, not $: PCRE's $ also matches before a newline at the end (PLAN 981).
         return <<<NGINX
             location ^~ {$path}/ {
-                location ~ "^{$quoted}/{$name}\\.(js|css)$" {
+                location ~ "^{$quoted}/{$name}\\.(js|css)\\z" {
                     allow all;
                     add_header X-Content-Type-Options "nosniff" always;
+                    add_header Cache-Control "no-cache" always;
                 }
-                location ~ "^{$quoted}/{$name}\\.svg$" {
+                location ~ "^{$quoted}/{$name}\\.svg\\z" {
                     allow all;
                     add_header X-Content-Type-Options "nosniff" always;
+                    add_header Cache-Control "no-cache" always;
                     add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
                 }
                 deny all;
@@ -171,59 +243,242 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
         return wp_upload_dir(null, false)['baseurl'] . '/' . self::FOLDER . '/' . $extension . '/';
     }
 
-    /** Writes the folder's `.htaccess` when it is missing or not the shop's as it is now. */
-    public static function guard(string $folder): void
+    /**
+     * Writes the folder's `.htaccess` when it is missing or not the shop's as it is now; whether it is the shop's
+     * after, read back.
+     */
+    public static function guard(string $folder): bool
     {
         $file = $folder . '/.htaccess';
-        if (is_dir($folder) && (!is_file($file) || file_get_contents($file) !== self::HTACCESS)) {
-            file_put_contents($file, self::HTACCESS, \LOCK_EX);
+        if (!is_dir($folder)) {
+            return false;
         }
+        if (!is_file($file) || file_get_contents($file) !== self::HTACCESS) {
+            @file_put_contents($file, self::HTACCESS, \LOCK_EX);
+            clearstatcache(true, $file);
+        }
+
+        return is_file($file) && file_get_contents($file) === self::HTACCESS;
+    }
+
+    /** `icons/star.svg` → `icons/star-<12 hex of the content>.svg`. */
+    private static function fileName(string $name, string $content): string
+    {
+        $dot = strrpos($name, '.');
+        $base = $dot === false ? $name : substr($name, 0, $dot);
+        $suffix = $dot === false ? '' : substr($name, $dot);
+
+        return $base . '-' . substr(hash('xxh128', $content), 0, 12) . $suffix;
+    }
+
+    private function folder(): string
+    {
+        return wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER;
     }
 
     /**
-     * Whether a file is a written version of the named asset: `<base>-<12 hex>.<ext>` exactly, so `a-b-<hash>.js`
-     * is not a version of `a.js`.
+     * Makes the folder hold these files and nothing else; no file means no folder. The folder's rules go first,
+     * read back: without them nothing is published (PLAN 997). Every missing file is written aside, under a name
+     * the web server refuses, and only when all are, put in place, so a page sees the old set or the new (PLAN 996).
+     * What is not among them goes in any case: taking down is never held back.
+     *
+     * @param array<string, string> $files path in the folder → content
+     *
+     * @return list<string> what could not be made right
      */
-    public static function isVersionOf(string $file, string $base, string $suffix): bool
+    private function makeRight(string $folder, array $files): array
     {
-        return preg_match('/^' . preg_quote($base, '/') . '-[0-9a-f]{12}' . preg_quote($suffix, '/') . '$/D', $file) === 1;
-    }
-
-    public function forget(string $extension): void
-    {
-        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER . '/' . $extension);
-    }
-
-    public function activate(): void {}
-
-    /** A new version may write the files otherwise (an SVG checked anew): the pages publish them again. */
-    public function upgrade(?string $fromVersion): void
-    {
-        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
-    }
-
-    /** Off, the plugin serves nothing: neither do the files it wrote. */
-    public function deactivate(): void
-    {
-        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
-    }
-
-    public function uninstall(): void
-    {
-        self::remove(wp_upload_dir(null, false)['basedir'] . '/' . self::FOLDER);
-    }
-
-    private static function remove(string $folder): void
-    {
-        if (!is_dir($folder) || is_link($folder)) {
-            return;
+        if ($files === []) {
+            return self::remove($folder);
         }
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo) {
-                $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+        if (is_link($folder) && !@unlink($folder)) {
+            return [$folder];
+        }
+        if (!self::noLinkOnTheWay($folder)) {
+            return [$folder];
+        }
+        $root = $this->folder();
+        if ((!is_dir($root) && !wp_mkdir_p($root)) || !self::guard($root)) {
+            return [$root . '/.htaccess', ...(is_dir($folder) ? self::removeExcept($folder, '', []) : [])];
+        }
+        $staged = [];
+        $left = [];
+        foreach ($files as $path => $content) {
+            $target = $folder . '/' . $path;
+            // Only folders of its own on the way: a link put there by other means is not followed (PLAN 1001).
+            if (!self::noLinkOnTheWay(\dirname($target))) {
+                $left[] = $target;
+                continue;
+            }
+            if (is_file($target) && !is_link($target)) {
+                continue;
+            }
+            $aside = \dirname($target) . '/.' . basename($target) . '.' . bin2hex(random_bytes(6)) . '.tmp';
+            if ((!is_dir(\dirname($target)) && !wp_mkdir_p(\dirname($target))) || @file_put_contents($aside, $content) !== \strlen($content)) {
+                @unlink($aside);
+                $left[] = $target;
+                continue;
+            }
+            $staged[$aside] = $target;
+        }
+        if ($left !== []) {
+            foreach (array_keys($staged) as $aside) {
+                @unlink($aside);
+            }
+        } else {
+            foreach ($staged as $aside => $target) {
+                if (!@rename($aside, $target)) {
+                    @unlink($aside);
+                    $left[] = $target;
+                }
             }
         }
-        @rmdir($folder);
+
+        return [...$left, ...self::removeExcept($folder, '', $files)];
+    }
+
+    /**
+     * Removes what is in the folder but not among the files, folders left empty included.
+     *
+     * @param array<string, string> $files path in the folder → content
+     *
+     * @return list<string> what could not be removed, or could not be looked at: a folder PHP may not list, or may
+     *                      list but not look into (PLAN 979, 985, 989)
+     */
+    private static function removeExcept(string $folder, string $prefix, array $files): array
+    {
+        $names = @scandir($folder);
+        if ($names === false) {
+            return [$folder];
+        }
+        $names = array_values(array_diff($names, ['.', '..']));
+        foreach ($names as $name) {
+            if (@lstat($folder . '/' . $name) === false) {
+                return [$folder];
+            }
+        }
+        $left = [];
+        foreach ($names as $name) {
+            $path = $folder . '/' . $name;
+            if (is_dir($path) && !is_link($path)) {
+                array_push($left, ...self::removeExcept($path, $prefix . $name . '/', $files));
+                @rmdir($path); // only when nothing is left in it
+                continue;
+            }
+            if (!isset($files[$prefix . $name]) && !@unlink($path)) {
+                $left[] = $path;
+            }
+        }
+
+        return $left;
+    }
+
+    /**
+     * Removes the folder and everything in it.
+     *
+     * @return list<string> what could not be removed
+     */
+    private static function remove(string $folder): array
+    {
+        if (is_link($folder) || is_file($folder)) {
+            return @unlink($folder) ? [] : [$folder];
+        }
+        if (!is_dir($folder)) {
+            return [];
+        }
+        $left = self::removeExcept($folder, '', []);
+        clearstatcache();
+        if ($left === [] && !@rmdir($folder) && file_exists($folder)) {
+            $left[] = $folder;
+        }
+
+        return $left;
+    }
+
+    /**
+     * Runs the work holding the lock, and only holding it: without it nothing is changed and the answer is null
+     * (PLAN 987). Who changes the folder runs one at a time; the work is handed the lock, which says whether the
+     * plugin's files are switched off.
+     *
+     * @template T
+     *
+     * @param \Closure(resource): T $work
+     *
+     * @return T|null
+     */
+    private function locked(\Closure $work): mixed
+    {
+        $file = self::lockFile();
+        $handle = is_dir(\dirname($file)) || wp_mkdir_p(\dirname($file)) ? @fopen($file, 'c+') : false;
+        if ($handle === false || !flock($handle, \LOCK_EX)) {
+            if ($handle !== false) {
+                fclose($handle);
+            }
+
+            return null;
+        }
+        try {
+            return $work($handle);
+        } finally {
+            flock($handle, \LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /** Whether no part of the path under the uploads is a link: each is a real folder, or not there yet. */
+    private static function noLinkOnTheWay(string $path): bool
+    {
+        $base = wp_upload_dir(null, false)['basedir'];
+        $step = $base;
+        foreach (explode('/', trim(substr($path, \strlen($base)), '/')) as $part) {
+            $step .= '/' . $part;
+            if (is_link($step)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function lockFile(): string
+    {
+        return wp_upload_dir(null, false)['basedir'] . '/' . self::LOCK_FILE;
+    }
+
+    /**
+     * Whether writing is not allowed: only an "on" in the lock allows it, so a lock left empty or half written (a
+     * full disk) says off (PLAN 999).
+     *
+     * @param resource $lock
+     */
+    private static function isOff($lock): bool
+    {
+        rewind($lock);
+
+        return stream_get_contents($lock) !== 'on';
+    }
+
+    /**
+     * Writes "on" or "off" in the lock; whether it took.
+     *
+     * @param resource $lock
+     */
+    private static function say($lock, string $word): bool
+    {
+        return ftruncate($lock, 0) && rewind($lock) && fwrite($lock, $word) === \strlen($word) && fflush($lock);
+    }
+
+    /**
+     * @param list<string> $left
+     *
+     * @return list<string>
+     */
+    private function report(array $left): array
+    {
+        if ($left !== []) {
+            $this->logger?->error('The extension files {paths} could not be made right: the web server may serve what it should not, or miss what it should. Site Health names them; let PHP write there.', ['paths' => implode(', ', $left)]);
+        }
+
+        return $left;
     }
 }

@@ -357,8 +357,326 @@ final class PackagesRestTest extends RestTestCase
         self::assertCount(1, $published(), 'the old b.css went with the files that had it');
         self::assertStringStartsWith('a-', $published()[0]);
 
-        new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles()->deactivate();
+        $this->lifecycle()->deactivate();
         self::assertDirectoryDoesNotExist(\dirname($folder), 'the plugin switched off serves no extension file');
+        $this->takeDown();
+    }
+
+    public function testAPageOnlyReadsTheFiles(): void
+    {
+        $this->servingExtension('reader');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/reader';
+        $written = glob($folder . '/*.css');
+        self::assertIsArray($written);
+        self::assertCount(1, $written, 'written when it was enabled');
+
+        // Gone from the disk: a page prints nothing, and writes nothing (PLAN 978).
+        unlink($written[0]);
+        $this->expectOutputRegex('/The extension "reader" serves a\.css, but the file is not on the web/');
+        self::assertNull($this->assets()->url('reader', 'a.css'));
+        self::assertSame([], glob($folder . '/*.css'));
+        $this->takeDown();
+    }
+
+    public function testPublishingByARequestThatReadAnOlderStateChangesNothing(): void
+    {
+        // A request that read the extension enabled, before another switched it off.
+        $old = $this->servingExtension('stale');
+        $old->url('stale', 'a.css');
+        $this->request('POST', '/extensions/stale/disable', nonce: true);
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/stale';
+        self::assertDirectoryDoesNotExist($folder);
+
+        // It publishes what it read: the database says otherwise, so the folder stays as the other left it (PLAN 978).
+        self::assertSame([], $old->publish('stale'));
+        self::assertDirectoryDoesNotExist($folder);
+        $this->takeDown();
+    }
+
+    public function testTheRequestThatUpdatesThePluginServesTheFiles(): void
+    {
+        $this->servingExtension('updated');
+        $assets = $this->assets();
+        $this->lifecycle($assets)->deactivate();
+
+        // Updated: the files are made right in the same request, before it renders (PLAN 992).
+        $this->lifecycle($assets)->upgrade('0.9.0');
+        $url = $assets->url('updated', 'a.css');
+        self::assertIsString($url);
+        self::assertFileExists(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/updated/' . basename($url));
+
+        $this->lifecycle($assets)->deactivate();
+        $this->lifecycle($assets)->activate();
+        self::assertNotNull($assets->url('updated', 'a.css'), 'switched on again, written again');
+        $this->takeDown();
+    }
+
+    public function testFilesThatCouldNotBeRemovedAreShownAndMadeRightLater(): void
+    {
+        $this->servingExtension('stuck');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/stuck';
+        $health = $this->health();
+
+        $this->expectOutputRegex('#The extension files \S+/extensions/stuck/a-[0-9a-f]{12}\.css could not be made right#');
+        chmod($folder, 0o555);
+        try {
+            $this->request('POST', '/extensions/stuck/disable', nonce: true);
+            $left = glob($folder . '/*.css');
+            self::assertIsArray($left);
+            self::assertCount(1, $left, 'still on disk, still served');
+            // Site Health tries again, and names what stays (PLAN 979).
+            self::assertSame(\OrillaCart\Shared\WordPress\HealthStatus::CRITICAL, $health->check()->status);
+            self::assertStringContainsString($left[0], $health->check()->description);
+        } finally {
+            chmod($folder, 0o755);
+        }
+        self::assertNotSame(\OrillaCart\Shared\WordPress\HealthStatus::CRITICAL, $health->check()->status);
+        self::assertDirectoryDoesNotExist($folder);
+        $this->takeDown();
+    }
+
+    public function testMakingRightKeepsWhatTheExtensionServesNow(): void
+    {
+        $this->servingExtension('back');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/back';
+
+        $this->expectOutputRegex('#could not be made right#');
+        chmod($folder, 0o555);
+        try {
+            $this->request('POST', '/extensions/back/disable', nonce: true);
+        } finally {
+            chmod($folder, 0o755);
+        }
+        // Switched on again, with the same files: the file that stayed is the one it serves, and stays (PLAN 984, 993).
+        self::assertSame(200, $this->request('POST', '/extensions/back/enable', ['grant' => ['assets']], nonce: true)->get_status());
+        $url = $this->assets()->url('back', 'a.css');
+        self::assertIsString($url);
+        $this->health()->check();
+        self::assertFileExists($folder . '/' . basename($url));
+        self::assertSame([$folder . '/' . basename($url)], glob($folder . '/*'));
+        $this->takeDown();
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function foldersNotToBeLookedInto(): iterable
+    {
+        yield 'not to be read (PLAN 985)' => [0o000];
+        yield 'to be listed, not looked into (PLAN 989)' => [0o644];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('foldersNotToBeLookedInto')]
+    public function testAFolderNotToBeLookedIntoIsNotTakenForEmpty(int $mode): void
+    {
+        $this->servingExtension('dark', 'assets/css/a.css');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/dark';
+
+        $this->expectOutputRegex('#The extension files \S+/extensions/dark/css could not be made right#');
+        chmod($folder . '/css', $mode);
+        try {
+            $this->request('POST', '/extensions/dark/disable', nonce: true);
+            self::assertStringContainsString($folder . '/css', $this->health()->check()->description);
+        } finally {
+            chmod($folder . '/css', 0o755);
+        }
+        $this->health()->check();
+        self::assertDirectoryDoesNotExist($folder);
+        $this->takeDown();
+    }
+
+    public function testWithoutTheLockNothingChanges(): void
+    {
+        $this->servingExtension('nolock');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/nolock';
+        $lock = wp_upload_dir(null, false)['basedir'] . '/orillacart/.extension-files.lock';
+
+        $this->expectOutputRegex('#The extension files \S+/extensions/nolock could not be made right#');
+        chmod($lock, 0o000);
+        try {
+            $this->request('POST', '/extensions/nolock/disable', nonce: true);
+            $left = glob($folder . '/*.css');
+            self::assertIsArray($left);
+            self::assertCount(1, $left, 'nothing removed without the lock (PLAN 987, 991)');
+            self::assertStringContainsString($folder, $this->health()->check()->description);
+        } finally {
+            chmod($lock, 0o644);
+        }
+        $this->health()->check();
+        self::assertDirectoryDoesNotExist($folder, 'made right once the lock is had');
+        $this->takeDown();
+    }
+
+    public function testAFolderOfNoExtensionGoes(): void
+    {
+        $this->servingExtension('kept');
+        $root = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions';
+        mkdir($root . '/gone');
+        file_put_contents($root . '/gone/x-0123456789ab.css', '.x{}');
+
+        $this->health()->check();
+        self::assertDirectoryDoesNotExist($root . '/gone');
+        self::assertDirectoryExists($root . '/kept');
+        self::assertFileExists($root . '/.htaccess');
+        $this->takeDown();
+    }
+
+    public function testNothingWritesOnceThePluginIsSwitchedOff(): void
+    {
+        $this->servingExtension('late');
+        // A Site Health check that began before the plugin was switched off, and runs on after.
+        $health = $this->health();
+        $this->lifecycle()->deactivate();
+        $health->check();
+        self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions', 'nothing written back (PLAN 995)');
+
+        $this->lifecycle()->activate();
+        self::assertNotNull($this->assets()->url('late', 'a.css'), 'switched on again, written again');
+        $this->takeDown();
+    }
+
+    public function testAnEnableThatCannotWriteEveryFileShowsNoneAndSaysSo(): void
+    {
+        $script = "extension \"part\" { name: \"Part\", needs: { assets: serve } }\n";
+        $this->request('POST', '/extensions', ['id' => 'part', 'name' => 'Part', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/sub/b.css' => '.b{}']], nonce: true);
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/part';
+        wp_mkdir_p($folder . '/sub');
+
+        $this->expectOutputRegex('#The extension files \S+/extensions/part/sub/b-[0-9a-f]{12}\.css could not be made right#');
+        chmod($folder . '/sub', 0o555);
+        try {
+            $enabled = $this->request('POST', '/extensions/part/enable', ['grant' => ['assets']], nonce: true);
+            // The one that could be written is not shown alone; the answer says what is missing (PLAN 996).
+            self::assertSame([], glob($folder . '/a-*.css'));
+            $notRight = $this->data($enabled)['files_not_right'] ?? null;
+            self::assertIsArray($notRight);
+            self::assertCount(1, $notRight);
+            self::assertIsString($notRight[0]);
+            self::assertStringStartsWith($folder . '/sub/b-', $notRight[0]);
+        } finally {
+            // Left empty, it went: the folder it is in may be written.
+            if (is_dir($folder . '/sub')) {
+                chmod($folder . '/sub', 0o755);
+            }
+        }
+        $this->takeDown();
+    }
+
+    public function testADisableThatCannotRemoveTheFilesSaysSo(): void
+    {
+        $this->servingExtension('loud');
+        $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/loud';
+
+        $this->expectOutputRegex('#could not be made right#');
+        chmod($folder, 0o555);
+        try {
+            $notRight = $this->data($this->request('POST', '/extensions/loud/disable', nonce: true))['files_not_right'] ?? null;
+            self::assertIsArray($notRight);
+            self::assertCount(1, $notRight, 'the old file still served, and said (PLAN 996)');
+        } finally {
+            chmod($folder, 0o755);
+        }
+        $this->takeDown();
+    }
+
+    public function testWithoutTheFoldersRulesNothingIsPublished(): void
+    {
+        $root = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions';
+        wp_mkdir_p($root);
+        file_put_contents($root . '/.htaccess', "# not the shop's\n");
+        $this->expectOutputRegex('#The extension files \S+/extensions/\.htaccess could not be made right#');
+        chmod($root . '/.htaccess', 0o444);
+        try {
+            $this->servingExtension('bare');
+            // Apache would serve them without nosniff, the SVG policy, revalidation: none goes up (PLAN 997).
+            self::assertDirectoryDoesNotExist($root . '/bare');
+        } finally {
+            chmod($root . '/.htaccess', 0o644);
+        }
+        $this->assets()->publishAll();
+        self::assertNotNull($this->assets()->url('bare', 'a.css'), 'with its rules, published');
+        $this->takeDown();
+    }
+
+    public function testOnlyAnOnInTheLockAllowsWriting(): void
+    {
+        $this->servingExtension('word');
+        $this->takeDown();
+        // Emptied, and "off" not written after: a full disk (PLAN 999).
+        file_put_contents(wp_upload_dir(null, false)['basedir'] . '/orillacart/.extension-files.lock', '');
+        $this->assets()->publishAll();
+        self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/word');
+        $this->takeDown();
+    }
+
+    public function testTheProbeWritesNothingOnceThePluginIsSwitchedOff(): void
+    {
+        $this->lifecycle()->deactivate();
+        delete_transient('orillacart_extension_files_check');
+        $this->health()->check();
+        self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions', 'no probe, no folder (PLAN 1000)');
+        $this->takeDown();
+    }
+
+    public function testALinkOnTheWayIsNotFollowed(): void
+    {
+        $script = "extension \"linked\" { name: \"Linked\", needs: { assets: serve } }\n";
+        $this->request('POST', '/extensions', ['id' => 'linked', 'name' => 'Linked', 'files' => ['main.ocs' => $script, 'assets/css/a.css' => '.a{}']], nonce: true);
+        $uploads = wp_upload_dir(null, false)['basedir'];
+        $outside = $uploads . '/orillacart-outside';
+        wp_mkdir_p($outside);
+        wp_mkdir_p($uploads . '/orillacart/extensions/linked');
+        symlink($outside, $uploads . '/orillacart/extensions/linked/css');
+
+        $this->expectOutputRegex('#could not be made right#');
+        try {
+            $notRight = $this->data($this->request('POST', '/extensions/linked/enable', ['grant' => ['assets']], nonce: true))['files_not_right'] ?? null;
+            self::assertSame([], glob($outside . '/*'), 'nothing written through it (PLAN 1001)');
+            self::assertIsArray($notRight);
+            self::assertNotSame([], $notRight);
+        } finally {
+            @unlink($uploads . '/orillacart/extensions/linked/css');
+            $written = glob($outside . '/*');
+            array_map('unlink', \is_array($written) ? $written : []);
+            rmdir($outside);
+        }
+        $this->takeDown();
+    }
+
+    /** Takes every extension's files down and switches writing them on again, as the suite found it. */
+    private function takeDown(): void
+    {
+        $files = new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles();
+        $files->clear();
+        $files->switchOn();
+    }
+
+    private function lifecycle(?\OrillaCart\Packages\Application\ExtensionAssets $assets = null): \OrillaCart\Packages\Infrastructure\WordPress\ExtensionFilesLifecycle
+    {
+        return new \OrillaCart\Packages\Infrastructure\WordPress\ExtensionFilesLifecycle($assets ?? $this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles());
+    }
+
+    private function health(): \OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth
+    {
+        return new \OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth(new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $this->assets());
+    }
+
+    /** An extension with one asset, enabled with `assets` granted; the assets as a page reads them. */
+    /** @param array<string, string> $more other files */
+    private function servingExtension(string $id, string $asset = 'assets/a.css', array $more = []): \OrillaCart\Packages\Application\ExtensionAssets
+    {
+        $script = 'extension "' . $id . '" { name: "' . ucfirst($id) . "\", needs: { assets: serve } }\n";
+        $this->request('POST', '/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => $script, $asset => '.a{}', ...$more]], nonce: true);
+        self::assertSame(200, $this->request('POST', '/extensions/' . $id . '/enable', ['grant' => ['assets']], nonce: true)->get_status());
+
+        return $this->assets();
+    }
+
+    /** As a fresh request has them: a container kept would remember the extensions as they were. */
+    private function assets(): \OrillaCart\Packages\Application\ExtensionAssets
+    {
+        $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
+        self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+
+        return $assets;
     }
 
     private function file(string $id): ?string

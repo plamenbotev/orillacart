@@ -23,8 +23,12 @@ final class ExtensionAssetsTest extends TestCase
     private ExtensionAssets $assets;
     /** @var list<array{string, string, string}> */
     private array $published = [];
-    /** @var list<string> */
-    private array $forgotten = [];
+    /** @var list<array{string, array<array-key, mixed>|null}> */
+    private array $synced = [];
+    /** @var list<\Closure(): list<string>> */
+    private array $pruned = [];
+    /** @var list<Package> installed after it */
+    private array $installed = [];
     /** @var list<string> */
     private array $warnings = [];
 
@@ -36,12 +40,13 @@ final class ExtensionAssetsTest extends TestCase
         $this->package->write('assets/portal.js', 'console.log(1)', $at);
         $this->package->write('assets/portal.css', '.portal{}', $at);
         $this->package->write('assets/icons/star.svg', '<svg/>', $at);
-        $repository = new class ($this->package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
+        $repository = new class ($this->package, fn(): array => $this->installed) implements PackageRepository {
+            /** @param \Closure(): list<Package> $more */
+            public function __construct(private readonly Package $package, private readonly \Closure $more) {}
 
             public function all(): array
             {
-                return [$this->package];
+                return [$this->package, ...($this->more)()];
             }
 
             public function enabled(): array
@@ -60,26 +65,45 @@ final class ExtensionAssetsTest extends TestCase
         };
         $files = new class (function (string $extension, string $name, string $content): void {
             $this->published[] = [$extension, $name, $content];
-        }, function (string $extension): void {
-            $this->forgotten[] = $extension;
+        }, function (string $extension, ?array $files): void {
+            $this->synced[] = [$extension, $files];
+        }, function (\Closure $extensions): void {
+            $this->pruned[] = $extensions;
         }) implements AssetFiles {
-            public function __construct(private readonly \Closure $record, private readonly \Closure $drop) {}
+            public function __construct(private readonly \Closure $record, private readonly \Closure $sync, private readonly \Closure $prune) {}
 
-            public function publish(string $extension, string $name, string $content): string
+            public function url(string $extension, string $name, string $content): ?string
             {
                 ($this->record)($extension, $name, $content);
+                if (str_starts_with($name, 'gone')) {
+                    return null;
+                }
 
                 return "https://shop.example/uploads/orillacart/extensions/{$extension}/" . preg_replace('/(\.[a-z]+)$/', '-' . substr(md5($content), 0, 6) . '$1', $name);
+            }
+
+            public function sync(string $extension, \Closure $files): array
+            {
+                ($this->sync)($extension, $files());
+
+                return [];
+            }
+
+            public function prune(\Closure $extensions): array
+            {
+                ($this->prune)($extensions);
+
+                return [];
+            }
+
+            public function clear(): array
+            {
+                return [];
             }
 
             public function folderUrl(string $extension): string
             {
                 return "https://shop.example/uploads/orillacart/extensions/{$extension}/";
-            }
-
-            public function forget(string $extension): void
-            {
-                ($this->drop)($extension);
             }
         };
         $logger = new class (function (string $line): void {
@@ -167,7 +191,7 @@ final class ExtensionAssetsTest extends TestCase
         self::assertSame('', $this->assets->tag('loyalty', 'portal.js'), 'printed once per page');
         self::assertStringStartsWith('https://shop.example/uploads/orillacart/extensions/loyalty/icons/star-', $this->assets->tag('loyalty', 'icons/star.svg'), 'an SVG is its URL, as often as asked');
         self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/star.svg'));
-        self::assertSame([['loyalty', 'portal.js', 'console.log(1)'], ['loyalty', 'portal.css', '.portal{}'], ['loyalty', 'icons/star.svg', '<svg/>'], ['loyalty', 'icons/star.svg', '<svg/>']], $this->published, 'published as asked, which writes the file once');
+        self::assertSame([['loyalty', 'portal.js', 'console.log(1)'], ['loyalty', 'portal.css', '.portal{}'], ['loyalty', 'icons/star.svg', '<svg/>'], ['loyalty', 'icons/star.svg', '<svg/>']], $this->published, 'looked up as served');
 
         $this->assets->reset();
         self::assertStringStartsWith('<script', $this->assets->tag('loyalty', 'portal.js'), 'a new page prints it again');
@@ -175,9 +199,53 @@ final class ExtensionAssetsTest extends TestCase
         self::assertSame('', $this->assets->tag('loyalty', 'missing.js'));
         self::assertSame('', $this->assets->tag('nobody', 'portal.js'));
         self::assertSame(['The extension "loyalty" has no file assets/missing.js: nothing is served for it.', 'The extension "nobody" is not enabled: its asset portal.js is not served.'], $this->warnings);
+    }
 
-        $this->assets->forget('loyalty');
-        self::assertSame(['loyalty'], $this->forgotten);
+    /** PLAN 998: which extensions the shop has is asked when the folders are pruned, not before the others are published. */
+    public function testPruningAsksWhichExtensionsThereAreWhenItPrunes(): void
+    {
+        $this->assets->publishAll();
+        self::assertCount(1, $this->pruned);
+        // Installed meanwhile by another request: kept.
+        $this->installed[] = new Package('late', 'Late', new \DateTimeImmutable('2026-11-09'));
+        self::assertSame(['loyalty', 'late'], ($this->pruned[0])());
+    }
+
+    /** PLAN 978: a page only reads; a file that is not on the web is not printed, and the log says where to look. */
+    public function testAFileNotOnTheWebIsNotPrinted(): void
+    {
+        $this->package->write('assets/gone.css', '.gone{}', new \DateTimeImmutable('2026-11-09'));
+        $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
+
+        self::assertSame('', $this->assets->tag('loyalty', 'gone.css'));
+        self::assertSame(['The extension "loyalty" serves gone.css, but the file is not on the web: Tools → Site Health ("Extension files on the web") says why.'], $this->warnings);
+    }
+
+    /** PLAN 978: what an extension serves is written when it is published, as a page would look it up. */
+    public function testPublishingWritesWhatTheExtensionServesAndNothingElse(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-09');
+        $this->package->write('assets/icons/badge.svg', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><circle r="4"/></svg>', $at);
+        $this->package->write('assets/icons/run.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', $at);
+        $this->package->write('assets/notes.md', '<script>1</script>', $at);
+
+        $this->assets->publish('loyalty');
+        $this->package->enable(['assets'], ['assets'], $at);
+        $this->assets->publish('loyalty');
+        $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], $at);
+        $this->assets->publish('loyalty');
+        $this->package->disable($at);
+        $this->assets->publish('loyalty');
+        $this->assets->publish('nobody');
+
+        self::assertSame([
+            ['loyalty', []],
+            // No script without assets: scripts, an SVG as it was checked, one that does more than draw left out.
+            ['loyalty', ['icons/badge.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>', 'icons/star.svg' => '<svg/>', 'portal.css' => '.portal{}']],
+            ['loyalty', ['icons/badge.svg' => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><circle r="4"/></svg>', 'icons/run.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'icons/star.svg' => '<svg/>', 'portal.css' => '.portal{}', 'portal.js' => 'console.log(1)']],
+            ['loyalty', []],
+            ['nobody', []],
+        ], $this->synced);
     }
 
     /** Design 73: a script runs in the browser of whoever opens the page, so it is asked for by name. */

@@ -56,6 +56,8 @@ final class SiteHealthTest extends RestTestCase
         $route = static fn(mixed $pre, array $args, string $url): mixed => str_starts_with($url, $home . '/') ? self::fetch('http://tests-wordpress' . substr($url, \strlen($home))) : $pre;
         add_filter('pre_http_request', $route, 10, 3);
         $files = new UploadedAssetFiles();
+        $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
+        self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
         try {
             $serving = $files->serving(true);
         } finally {
@@ -64,12 +66,12 @@ final class SiteHealthTest extends RestTestCase
         self::assertTrue($serving['refuses'], 'Apache reads the .htaccess: only the shop\'s files');
         self::assertIsBool($serving['headers']);
         // wp-env's Apache has no mod_headers: the files go without nosniff and the SVG policy, which is said.
-        self::assertSame($serving['headers'] ? 'good' : 'recommended', new ExtensionFilesHealth($files)->check()->status);
+        self::assertSame($serving['headers'] ? 'good' : 'recommended', new ExtensionFilesHealth($files, $assets)->check()->status);
         self::assertStringContainsString('location ^~ /wp-content/uploads/orillacart/extensions/ {', $serving['rule']);
 
         set_transient('orillacart_extension_files_check', ['refuses' => false, 'headers' => null], 60);
         try {
-            $found = new ExtensionFilesHealth($files)->check();
+            $found = new ExtensionFilesHealth($files, $assets)->check();
             self::assertSame('critical', $found->status);
             self::assertStringContainsString('deny all;', $found->description);
         } finally {
