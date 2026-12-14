@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
 
+use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Application\ScriptedRoutes;
@@ -77,7 +78,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                     }
                 }
                 try {
-                    return $this->templates->render(PackageTemplates::PREFIX . $slug . '/' . ltrim($template, '/'), $data + ['page' => $path]);
+                    return ExtensionBox::around($this->templates->render(PackageTemplates::PREFIX . $slug . '/' . ltrim($template, '/'), $data + ['page' => $path]), $slug);
                 } catch (\Throwable $e) {
                     $this->logger->warning('The extension "{extension}" could not render its page {page}: {message}', ['extension' => $slug, 'page' => $path, 'message' => $e->getMessage()]);
 

@@ -1032,8 +1032,19 @@ template_data "storefront/product.html.twig" fn(context) {
     `name="x-loyalty-note"`). WordPress and the shop find things by id (the first `script#wp-emoji-settings` on
     the page names the emoji script to load), and a field inside the shop's checkout form is sent with it. A data
     script keeps only its `type` and the extension's data attributes: find it by those.
-  - **Data scripts and styles** are written anew: a data script's JSON re-encoded (what is not JSON goes), and in
-    a style every `[` followed by a space, so neither holds a shortcode the page's content would run.
+  - **Data scripts** are written anew: their JSON re-encoded (what is not JSON goes), so no shortcode the page's
+    content would run hides in them.
+  - **CSS**: no `<style>` element. A stylesheet is a file under `assets/` printed with `asset()` (`assets: serve`,
+    which the manager grants knowing a stylesheet styles the whole page). A `style` attribute keeps only the
+    declarations that set how its own element looks: colours, fonts, text, spacing (no negative margin), borders,
+    sizes, `display`, flex and grid, custom properties (`--accent`), with values of plain words, numbers and the
+    colour, size and gradient functions. Not `position`, offsets, `z-index`, `transform`, `url()` or anything
+    else that places a box over the page or loads from elsewhere: on the checkout, a selector on a field's value
+    with a `url()` reads what the shopper types, and a box over the page is a fake form.
+  - **Its own space**: a slot, an extension page and a block print inside a box of the shop's,
+    `<div class="orillacart-extension" data-orillacart-extension="<id>">`, which paints nothing outside itself
+    (`contain: paint`): what overflows it, a shadow, a dropdown or a tall child of a parent with no height, is
+    clipped at its edge. Size the content to the space it takes.
   - **Addresses** (`href`, `src`, `srcset`, `poster`, `cite`): a path, a query, a fragment, `http:`, `https:`,
     `mailto:` or `tel:`; a picture may be `data:image/png`, `gif`, `jpeg`, `webp` or `avif`. A `target` is
     `_blank` or `_self`.
@@ -1044,8 +1055,8 @@ template_data "storefront/product.html.twig" fn(context) {
     (loose text inside a table, misnested `<b><p></b>`), is escaped whole, as text.
 
   The static check says, before it is shown, what a template's own text holds that is taken out: an inline
-  script, an `on…` attribute, a `javascript:` link, an element or an attribute not allowed, a data attribute that
-  is not the extension's. `json_data(value)` prints `<script type="application/json">` with the value as JSON,
+  script or style sheet, an `on…` attribute, a `javascript:` link, an element or an attribute not allowed, a data
+  attribute, id or field name that is not the extension's, a style declaration not allowed. `json_data(value)` prints `<script type="application/json">` with the value as JSON,
   which cannot close the tag; the theme's templates are not touched. A product or site block's HTML, and an
   extension's email, is cleaned as a post's (WordPress's own list) and then as a template's.
 - `template_data "<template>" fn(context)`: adds to the context of one of the storefront's own templates, under

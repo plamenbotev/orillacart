@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
+use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Application\ScriptRunner;
@@ -60,7 +61,7 @@ final readonly class ScriptedSlots implements SlotContent
             $context = self::map($added) + $context;
         }
         try {
-            return $this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim($template, '/'), $context);
+            return ExtensionBox::around($this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim($template, '/'), $context), $loaded->package->slug());
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its slot {slot}: {message}', ['extension' => $loaded->package->slug(), 'slot' => $declaration['name'], 'message' => $e->getMessage()]);
 

@@ -12,8 +12,9 @@ namespace OrillaCart\Platform\Twig;
  *
  * Kept: the elements, attributes and addresses PlainHtml names; a `<script>` only as data (`application/json`,
  * `application/ld+json`) or as the extension's own file that `asset()` printed (an address it served this
- * request, `defer` and nothing else); a block's comment (`<!-- wp:… -->`) with its attributes written anew. Taken
- * out, with what they hold: scripts, styles and frames that are not kept, `<template>`, `<noscript>`, `<title>`,
+ * request, `defer` and nothing else); a block's comment (`<!-- wp:… -->`) with its attributes written anew; a
+ * `style` attribute's declarations that PlainHtml allows. Taken out, with what they hold: scripts that are not
+ * kept, styles (a stylesheet is a file of the package), frames, `<template>`, `<noscript>`, `<title>`,
  * MathML and `<foreignObject>`. Any other element not allowed goes and what it holds stays, cleaned.
  *
  * Where the processor cannot follow a piece as a browser would (some tables with loose text, misnested formatting),
@@ -86,8 +87,8 @@ final class ScriptFreeHtml
             return '<script src="' . self::text((string) $processor->get_attribute('src')) . '" defer></script>';
         }
         $kept = ($html || $picture) && PlainHtml::element($tag, $picture) && ($tag !== 'SCRIPT' || !$html || self::data($processor));
-        if ($kept && $html && ($tag === 'SCRIPT' || $tag === 'STYLE') && str_contains($processor->get_modifiable_text(), '<')) {
-            // CSS or data holding "<": inside a picture or a formula a browser reads tags there.
+        if ($kept && $html && $tag === 'SCRIPT' && str_contains($processor->get_modifiable_text(), '<')) {
+            // Data holding "<": inside a picture or a formula a browser reads tags there.
             $kept = false;
         }
         if (!$kept) {
@@ -106,6 +107,12 @@ final class ScriptFreeHtml
             if ($value === null || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension)) {
                 continue;
             }
+            if ($attribute === 'style' && \is_string($value)) {
+                $value = PlainHtml::style($value);
+                if ($value === '') {
+                    continue;
+                }
+            }
             // A picture's xlink:href is named "xlink href" by the processor, as the DOM keeps it.
             $out .= ' ' . ($html ? $attribute : str_replace(' ', ':', (string) $processor->get_qualified_attribute_name($attribute)));
             if (\is_string($value)) {
@@ -121,11 +128,6 @@ final class ScriptFreeHtml
             $data = self::dataText($processor->get_modifiable_text());
 
             return $data === null ? '' : $out . $data . '</script>';
-        }
-        if ($html && $tag === 'STYLE') {
-            // "[ " is still a selector's bracket, and no shortcode: a page's content is searched for shortcodes
-            // after its blocks print, and a style's text is not escaped.
-            return $out . preg_replace('/\[(?!\s)/', '[ ', $processor->get_modifiable_text()) . '</style>';
         }
         if ($html && $tag === 'TEXTAREA') {
             // A newline right after the tag is dropped by the browser: one is written, so the text's own stays.

@@ -8,6 +8,7 @@ use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\ShownProduct;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionAssets;
+use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\HtmlCleaner;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\Values;
@@ -50,6 +51,6 @@ final class ScriptedProductBlock extends ScriptedProvider implements ProductBloc
         $html = $this->cleaner->clean(Values::text($html), $this->loaded->package->slug());
 
         // Its `assets` (design 73), on the pages it is placed on.
-        return $html === '' ? '' : $html . Assets::tags($this->assets, $this->loaded, $this->declaration);
+        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->package->slug()) . Assets::tags($this->assets, $this->loaded, $this->declaration);
     }
 }

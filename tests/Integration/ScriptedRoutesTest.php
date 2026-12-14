@@ -304,7 +304,7 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertSame(['html' => '', 'data' => ['got' => ['a' => 1], 'manager' => true]], $json);
 
         $slot = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
-        self::assertSame(['html' => '<i>cart_after</i>', 'data' => null], $slot);
+        self::assertSame(['html' => '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><i>cart_after</i></div>', 'data' => null], $slot);
 
         $refused = $this->request('POST', '/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/broken'], nonce: true);
         self::assertSame([422, 'The handler refused: Not for you.'], [$refused->get_status(), $this->data($refused)['message']]);
@@ -321,7 +321,8 @@ final class ScriptedRoutesTest extends RestTestCase
         // Design 59: its stylesheet and script, served from the uploads folder under a name that carries the content's
         // hash, printed once in the process (one request is one page; another test of the run may have printed them).
         $uploads = wp_upload_dir(null, false);
-        self::assertStringStartsWith('<span class="note">Shelf A in product_after_details</span>', $printed);
+        // In a box of the shop's that paints nothing outside itself: what the extension's CSS draws stays in its space (PLAN 964).
+        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><span class="note">Shelf A in product_after_details</span>', $printed);
         $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
         self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
         self::assertSame($uploads['baseurl'] . '/orillacart/extensions/pages/', substr((string) $assets->url('pages', 'note.css'), 0, \strlen($uploads['baseurl'] . '/orillacart/extensions/pages/')));
@@ -336,7 +337,7 @@ final class ScriptedRoutesTest extends RestTestCase
 
         ob_start();
         do_action('orillacart_product_after_details', ['id' => 2]);
-        self::assertSame('<span class="note">Shelf A in product_after_details</span>', (string) ob_get_clean(), 'printed once per page');
+        self::assertSame('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><span class="note">Shelf A in product_after_details</span></div>', (string) ob_get_clean(), 'printed once per page');
 
         $checked = $this->data($this->request('POST', '/script/check', ['files' => ['templates/x.html.twig' => '{{ asset("nope.js") }}', 'assets/here.js' => '1'], 'id' => 'draft'], nonce: true));
         self::assertSame([['file' => 'templates/x.html.twig', 'line' => 1, 'column' => 1, 'message' => 'asset("nope.js") names a file the extension does not have: add assets/nope.js.']], $checked['findings']);

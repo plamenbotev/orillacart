@@ -11,6 +11,7 @@ use OrillaCart\Extension\Storefront\PlacedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Application\ExtensionAssets;
+use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Packages\Application\HtmlCleaner;
 use OrillaCart\Packages\Application\ScriptRunner;
@@ -101,7 +102,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
             }
         }
 
-        return $html === '' ? '' : $html . Assets::tags($this->assets, $this->loaded, $this->declaration);
+        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->package->slug()) . Assets::tags($this->assets, $this->loaded, $this->declaration);
     }
 
     /**

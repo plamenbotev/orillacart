@@ -190,7 +190,7 @@ final readonly class ScriptReference
         'email: send' => 'shop.email.send: email in the shop\'s layout, from its address, five a run',
         'http: ["host.example", …]' => 'http.* calls to those hosts over HTTPS; the manager grants each host',
         'templates: override' => 'a file under templates/storefront/ or templates/emails/ in the package replaces the shop\'s template of that name',
-        'assets: serve' => 'the package\'s stylesheets and SVG under assets/ served to browsers, printed by asset() in its templates',
+        'assets: serve' => 'the package\'s stylesheets and SVG under assets/ served to browsers, printed by asset() in its templates; a stylesheet styles the whole page it is on, the checkout included',
         'assets: scripts' => 'the package\'s .js under assets/ served too (with serve: assets: [serve, scripts]): code that runs in the browser of whoever opens a page it is on, the manager included; in the admin, in a frame of its own',
     ];
 

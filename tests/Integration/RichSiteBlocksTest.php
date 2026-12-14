@@ -156,7 +156,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertTrue($tabs->inner());
 
         $html = $tabs->renderIn([], new BlockPlace(5, false, '<p>inner</p><script src="/shop-block.js"></script>'));
-        self::assertStringStartsWith('<div class="tabs" data-x-blocks-post="5"><p>inner</p><script src="/shop-block.js"></script></div>', $html, 'the inner blocks are the owner\'s, printed as they are; of data attributes only the extension\'s own stay (PLAN 959)');
+        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><div class="tabs" data-x-blocks-post="5"><p>inner</p><script src="/shop-block.js"></script></div></div>', $html, 'the inner blocks are the owner\'s, printed as they are; of data attributes only the extension\'s own stay (PLAN 959)');
         self::assertMatchesRegularExpression('#<script src="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.js" defer></script>#', $html);
         self::assertMatchesRegularExpression('#<link rel="stylesheet" href="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.css">#', $html);
 
@@ -180,7 +180,7 @@ final class RichSiteBlocksTest extends RestTestCase
         while ($tags->next_tag()) {
             $seen[] = [$tags->get_tag(), $tags->get_attribute_names_with_prefix('')];
         }
-        self::assertSame([['P', ['class']]], $seen, $html);
+        self::assertSame([['DIV', ['class', 'data-orillacart-extension', 'style']], ['P', ['class']]], $seen, $html);
     }
 
     public function testAPatternHoldsNothingThatRuns(): void

@@ -22,7 +22,14 @@ missed: WordPress's own Interactivity directives (`data-wp-bind--srcdoc`), an ad
 again keeping its `>` for `wptexturize`, a slot's `</form>` ending the checkout's form. Data attributes are the
 extension's own (`data-x-<id>…`): which names other scripts read cannot be listed. A piece is balanced: it closes
 what it opens and nothing it did not open. A piece the processor cannot follow, or one ending inside a tag or a
-comment, is escaped, so it cannot run into what the shop prints after it. A template the shop includes from one of
+comment, is escaped, so it cannot run into what the shop prints after it. CSS is not free either (PLAN 964): no
+`<style>` element (a stylesheet is a file, behind `assets: serve`), and a `style` attribute keeps only declarations
+of how its own element looks, from a list, with no url(), positioning, `z-index`, `transform` or negative margin.
+Unchecked, a selector on a field's value with a url() read the checkout's email a letter at a time, and a fixed
+box covered the checkout with a fake form. A list of properties is not enough on its own: a review placed a fake form over the
+checkout's fields with allowed ones only (a parent of no height, an inline element's padding, a box wider than
+its column, lifted by opacity). So the shop prints each slot, page and block of an extension inside its own box
+with `contain: paint` and `isolation: isolate`: whatever the extension draws stays inside the space it was given. A template the shop includes from one of
 the extension's is cleaned with it: the shop's own templates hold no script but data. The theme's templates and
 the untrusted folders' (design 65) are not touched: an add-on that offers those decides who writes them.
 

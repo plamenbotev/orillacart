@@ -88,6 +88,10 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
   command, and a unit test fails when they are stale: `bin/script-docs`, `bin/rest-docs`, `bin/extension-api`.
 - **PLAN.md.** A piece of work is a numbered row there, marked done with its commit; the commit's subject ends
   with the numbers, as in `… (PLAN 790–798)`.
+- **Say what is left, plainly.** An agent's report on finished work ends with the PLAN rows still open in that
+  area: a table of number, priority and one plain sentence each on what is wrong and what the fix would do, with
+  no class names or jargon, then the suggested order and what waits for the user. Whoever reads it may not
+  remember what each number was.
 - **A choice of shop policy is a setting** the owner makes in the admin, not a constant in the code. What a shop
   lists (columns, filters, fields) is open to add-ons through the extension API.
 - **Text a person reads is translatable** (`__()` with the `orillacart` domain) and plain: say what happened and

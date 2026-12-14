@@ -119,6 +119,10 @@ final readonly class TwigTemplateWords implements TemplateWords
             if ($closing !== '' || $picture > 0 || $name === 'script') {
                 continue;
             }
+            if ($name === 'style') {
+                $found[] = [$offset, 'A <style> is taken out of an extension\'s HTML: put the CSS in a file under assets/ and print it with asset() (assets: serve).'];
+                continue;
+            }
             if (!PlainHtml::element($name, false)) {
                 $found[] = [$offset, \sprintf('A <%s> is taken out of an extension\'s HTML, with %s: it holds only elements known to show something (docs/extension-scripts-guide.md, "What a template may print").', $name, \in_array($name, ['template', 'noscript', 'iframe', 'object', 'embed', 'math', 'title'], true) ? 'what it holds' : 'its tags (what it holds stays)')];
                 continue;
@@ -127,6 +131,14 @@ final readonly class TwigTemplateWords implements TemplateWords
             foreach ($pairs as $pair) {
                 $attribute = strtolower($pair[1]);
                 $value = ($pair[2] ?? '') . ($pair[3] ?? '') . ($pair[4] ?? '');
+                if ($attribute === 'style' && $value !== '') {
+                    foreach (array_filter(array_map('trim', explode(';', $value)), static fn(string $d): bool => $d !== '') as $declaration) {
+                        if (PlainHtml::style($declaration) === '') {
+                            $found[] = [$offset, \sprintf('The style "%s" is taken out of an extension\'s HTML: a style attribute sets how its element looks, not where it stands on the page or what it loads (docs/extension-scripts-guide.md, "What a template may print").', $declaration)];
+                        }
+                    }
+                    continue;
+                }
                 if (($attribute === 'id' || $attribute === 'name') && $value !== '' && !PlainHtml::attribute($name, $attribute, $value, false, $extension)) {
                     $found[] = [$offset, \sprintf('The %s "%s" is taken out of an extension\'s HTML: name it x-%s-…, which no other script or form reads.', $attribute, $value, $extension ?? '<id>')];
                     continue;

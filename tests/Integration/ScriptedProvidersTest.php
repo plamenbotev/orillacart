@@ -333,7 +333,7 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame([['heading', 'text', 'Heading'], ['size', 'choice', 'Size'], ['loud', 'boolean', 'Loud']], array_map(static fn($s): array => [$s->key, $s->type, $s->label], $banner->settings()));
         self::assertSame(['small' => 'Small', 'big' => 'Big'], $banner->settings()[1]->choices);
         // WordPress 7.2 drops a script's text with its tag; before it the text stayed.
-        self::assertMatchesRegularExpression('~^<p class="banner big">Hi &amp; welcome(alert\(1\))?</p>$~', $banner->render(['heading' => 'Hi & welcome', 'size' => 'big']), 'cleaned as a post: the script tag goes');
+        self::assertMatchesRegularExpression('~^<div class="orillacart-extension" data-orillacart-extension="scripted" style="contain: paint; isolation: isolate"><p class="banner big">Hi &amp; welcome(alert\(1\))?</p></div>$~', $banner->render(['heading' => 'Hi & welcome', 'size' => 'big']), 'cleaned as a post: the script tag goes');
 
         $tool = $this->provider('warehouse_lookup');
         self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedAssistantTool::class, $tool);
