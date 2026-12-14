@@ -681,6 +681,74 @@ describe( 'ExtensionsScreen', () => {
 		expect( sent ).toBe( zip );
 	} );
 
+	it( 'asks before a zip replaces the installed extension with its id, and forgets its secrets unless told', async () => {
+		const sent: string[] = [];
+		serve( ( { path, method } ) => {
+			if ( method !== 'POST' || ! path?.includes( 'upload' ) ) {
+				return undefined;
+			}
+			sent.push( path );
+			if ( path === '/orillacart/v1/extensions/upload' ) {
+				return Promise.reject( {
+					code: 'orillacart_extension_installed',
+					message: 'An extension with the id "greeter" is installed.',
+					data: {
+						status: 409,
+						extension: { id: 'greeter', name: 'Greeter' },
+					},
+				} );
+			}
+			return Promise.resolve( { extension: greeter, skipped: [] } );
+		} );
+		const user = userEvent.setup();
+		const { unmount } = render( <ExtensionsScreen /> );
+		await screen.findByRole( 'button', { name: 'Greeter' } );
+
+		const zip = new File( [ 'PK' ], 'other.zip', {
+			type: 'application/zip',
+		} );
+		await user.upload(
+			screen.getByLabelText( 'Import an extension file' ),
+			zip
+		);
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Replace an installed extension?',
+		} );
+		expect( dialog ).toHaveTextContent(
+			'Greeter (greeter) is installed, and this file has its id.'
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Replace it' } )
+		);
+		expect(
+			( await screen.findAllByText( 'Imported Greeter.' ) ).length
+		).toBeGreaterThan( 0 );
+
+		unmount();
+		render( <ExtensionsScreen /> );
+		await screen.findByRole( 'button', { name: 'Greeter' } );
+		await user.upload(
+			screen.getByLabelText( 'Import an extension file' ),
+			zip
+		);
+		await screen.findByRole( 'dialog', {
+			name: 'Replace an installed extension?',
+		} );
+		await user.click(
+			screen.getByRole( 'checkbox', { name: /keep its secret settings/ } )
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Replace it' } )
+		);
+		await waitFor( () => expect( sent ).toHaveLength( 4 ) );
+		expect( sent ).toEqual( [
+			'/orillacart/v1/extensions/upload',
+			'/orillacart/v1/extensions/greeter/upload',
+			'/orillacart/v1/extensions/upload',
+			'/orillacart/v1/extensions/greeter/upload?keep_secrets=1',
+		] );
+	} );
+
 	it( 'asks the manager to grant what the extension needs before enabling it', async () => {
 		let granted: unknown = null;
 		serve( ( { path, method, data } ) => {

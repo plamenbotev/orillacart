@@ -176,7 +176,13 @@ abstract class RestTestCase extends TestCase
         if ($genuine) {
             $this->treatAsUploaded($path);
         }
+        $query = [];
+        if (str_contains($route, '?')) {
+            [$route, $string] = explode('?', $route, 2);
+            parse_str($string, $query);
+        }
         $request = new \WP_REST_Request('POST', self::NAMESPACE . $route);
+        $request->set_query_params($query);
         $request->set_header('X-WP-Nonce', wp_create_nonce(WordPressCsrfProtection::action('wp_rest')));
         $request->set_body_params($fields);
         $request->set_file_params(['file' => ['name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => max(0, (int) filesize($path))]]);

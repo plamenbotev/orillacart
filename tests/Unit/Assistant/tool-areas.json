@@ -144,6 +144,8 @@
     "rename_customer_group": "Customers",
     "rename_download": "Catalog",
     "rename_shipping_class": "Shipping",
+    "replace_extension": "Packages",
+    "replace_extension_from_zip": "Packages",
     "resend_customer_invitation": "Customers",
     "reset_email_template": "Notifications",
     "restart_workers": "Jobs",

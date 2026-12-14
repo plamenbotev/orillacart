@@ -308,10 +308,22 @@ final readonly class PackageService implements StoppedExtensions
         return new PackageExport($package->slug(), $package->name(), $package->version(), $files, translations: $this->translations?->export($package) ?? []);
     }
 
-    /** An exported extension put in place: a new one, or the files of one with the same id replaced. */
-    public function import(PackageExport $export): PackageView
+    /**
+     * An exported extension put in place: a new one, or, when $replace says so, the files of the installed one with
+     * the same id. Nothing replaces an installed extension unasked: an id is only a name the files give
+     * themselves, so a zip from someone else that names the same id would otherwise take over its settings,
+     * records and jobs (PLAN 965). Replaced, it keeps running its old files, under its old name, until enabled
+     * again, and its secrets are forgotten unless $keepSecrets says these are its own new files: the new code reads
+     * them the moment it is enabled.
+     *
+     * @throws PackageAlreadyInstalled for an installed id that $replace does not name
+     */
+    public function import(PackageExport $export, bool $replace = false, bool $keepSecrets = false): PackageView
     {
         $package = $this->packages->find($export->id);
+        if ($package !== null && !$replace) {
+            throw new PackageAlreadyInstalled($export->id, $package->name());
+        }
         if ($package === null) {
             $installed = $this->install(new InstallPackage($export->id, $export->name, $export->files));
             $package = $this->packages->find($export->id);
@@ -322,6 +334,7 @@ final readonly class PackageService implements StoppedExtensions
             return $installed;
         }
         $now = $this->clock->now();
+        $before = $this->settingFields($package) ?? [[], []];
         foreach ($package->files() as $file) {
             if (!isset($export->files[$file->path()])) {
                 $package->removeFile($file->path(), $now);
@@ -331,7 +344,13 @@ final readonly class PackageService implements StoppedExtensions
             $package->write($path, $content, $now, $this->originalHash($path));
         }
         $compiled = $this->compile($package);
-        $this->describeFrom($package, $compiled);
+        if (!$keepSecrets) {
+            $this->forgetSecrets($package, [...$before[0], ...$before[1], ...($this->settingFields($package, $compiled) ?? [[], []])[0]], $now);
+        }
+        // What runs is still the old files: the list shows the name they give until the new ones are enabled.
+        if ($package->state() !== PackageState::Enabled) {
+            $this->describeFrom($package, $compiled);
+        }
         $this->packages->save($package);
         $this->versions?->keep($package, 'Imported', $now);
         $this->translations?->import($package, $export->translations);
@@ -342,11 +361,13 @@ final readonly class PackageService implements StoppedExtensions
 
     /**
      * Installs an extension from a zip of its files (design 58), as import() does: a new one as a draft, the files
-     * of one with the same id replaced. Its id and name are extension.json's, else the `extension` block's.
+     * of one with the same id replaced only when $replace says so. Its id and name are extension.json's, else the
+     * `extension` block's.
      *
-     * @throws PackageRuleViolation for a zip that is refused, or names no extension
+     * @throws PackageRuleViolation    for a zip that is refused, or names no extension
+     * @throws PackageAlreadyInstalled for an installed extension's id that $replace does not name
      */
-    public function installArchive(string $path): ArchiveInstalled
+    public function installArchive(string $path, bool $replace = false, bool $keepSecrets = false, ?string $expected = null): ArchiveInstalled
     {
         $archive = $this->archives()->read($path);
         $manifest = $archive->manifest ?? [];
@@ -358,9 +379,12 @@ final readonly class PackageService implements StoppedExtensions
         if ($id === '') {
             throw new PackageRuleViolation('The zip names no extension: its scripts need an `extension "id" { name: "…" }` block, or the zip an extension.json with the id.', 'orillacart_extension_zip_unnamed');
         }
+        if ($expected !== null && $id !== $expected) {
+            throw new PackageRuleViolation('The zip is the extension "%1$s", not "%2$s": it replaces only the extension it names.', 'orillacart_extension_zip_other', values: [$id, $expected]);
+        }
         $export = new PackageExport($id, $name !== '' ? $name : $id, $version, $archive->files, translations: self::translations($manifest['translations'] ?? []));
 
-        return new ArchiveInstalled($this->import($export), $archive->skipped);
+        return new ArchiveInstalled($this->import($export, $replace, $keepSecrets), $archive->skipped);
     }
 
     /** The extension as a zip: its files and an extension.json with its id, name, version and translations. */
@@ -561,6 +585,29 @@ final readonly class PackageService implements StoppedExtensions
         }
         $manifest = $this->manifest($package);
         $package->describe($manifest->name(), $manifest->version(), $this->clock->now());
+    }
+
+    /**
+     * Keeps of the saved settings only those that every declaration names as plain, not secret: a value no file
+     * declares, or one declared a secret by the old files or the new, goes.
+     *
+     * @param list<Setting> $fields what the old files and the new declare
+     */
+    private function forgetSecrets(Package $package, array $fields, \DateTimeImmutable $now): void
+    {
+        $plain = [];
+        $secret = [];
+        foreach ($fields as $field) {
+            if ($field->type === Setting::SECRET) {
+                $secret[$field->key] = true;
+            } else {
+                $plain[$field->key] = true;
+            }
+        }
+        $kept = array_filter($package->settings(), static fn(string $key): bool => isset($plain[$key]) && !isset($secret[$key]), \ARRAY_FILTER_USE_KEY);
+        if ($kept !== $package->settings()) {
+            $package->changeSettings($kept, $now);
+        }
     }
 
     /** @return list<string> */

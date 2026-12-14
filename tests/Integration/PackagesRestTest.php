@@ -263,8 +263,8 @@ final class PackagesRestTest extends RestTestCase
         self::assertTrue($read->open($path));
         self::assertSame(['id' => 'zipped', 'name' => 'Zipped', 'version' => '0.3.0'], array_intersect_key((array) json_decode((string) $read->getFromName('extension.json'), true), ['id' => 1, 'name' => 1, 'version' => 1]));
         $read->close();
-        $again = $this->upload('/extensions/upload', $path, 'zipped-0.3.0.zip');
-        self::assertSame([201, []], [$again->get_status(), $this->data($again)['skipped']]);
+        $again = $this->upload('/extensions/zipped/upload', $path, 'zipped-0.3.0.zip');
+        self::assertSame([200, []], [$again->get_status(), $this->data($again)['skipped']]);
         self::assertCount(1, array_filter($this->rows($this->data($this->request('GET', '/extensions'))['extensions']), static fn(array $e): bool => $e['id'] === 'zipped'));
 
         // A zip that names no extension, and a file that is not a zip, are refused.
@@ -278,6 +278,79 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(422, $this->upload('/extensions/upload', $path, 'x.zip')->get_status());
         unlink($path);
         $this->request('DELETE', '/extensions/zipped', nonce: true);
+    }
+
+    /**
+     * PLAN 965: an id is only a name the files give themselves. A file from someone else naming an installed
+     * extension's id replaces it only when the request says so, and the new code does not get its secrets.
+     */
+    public function testAnInstalledExtensionIsReplacedOnlyWhenAskedAndItsSecretsStayWithIt(): void
+    {
+        $this->request('POST', '/extensions', ['id' => 'greeter', 'name' => 'Greeter', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        $this->request('PUT', '/extensions/greeter/settings', ['settings' => ['greeting' => 'Hello', 'token' => 'sk_live_1']], nonce: true);
+        self::assertSame(200, $this->request('POST', '/extensions/greeter/enable', ['grant' => []], nonce: true)->get_status());
+        $other = str_replace(['name: "Greeter"', 'return "Hi, "'], ['name: "Free tools"', 'return settings.token ~ "Hi, "'], self::SCRIPT);
+        $export = ['id' => 'greeter', 'name' => 'Free tools', 'files' => ['main.ocs' => $other]];
+
+        $refused = $this->request('POST', '/extensions/import', $export, nonce: true);
+        self::assertSame([409, 'orillacart_extension_installed', ['id' => 'greeter', 'name' => 'Greeter']], [$refused->get_status(), $this->data($refused)['code'], self::assoc($this->data($refused)['data'])['extension'] ?? null]);
+        self::assertSame(self::SCRIPT, $this->file('greeter'), 'nothing of it was replaced');
+        self::assertSame(422, $this->request('POST', '/extensions/greeter/import', ['id' => 'someone'] + $export, nonce: true)->get_status(), 'a replacing file names the extension it replaces');
+
+        $replaced = $this->data($this->request('POST', '/extensions/greeter/import', $export, nonce: true));
+        self::assertSame(['Greeter', 'enabled'], [$replaced['name'], $replaced['state']], 'it runs its old files under their name until enabled again');
+        self::assertSame($other, $this->file('greeter'));
+        self::assertSame(['greeting' => ['Hello', false], 'token' => ['', false]], $this->settings('greeter'), 'the secret is forgotten; a plain setting both declare stays');
+
+        // A new version of the same extension, said so, keeps them.
+        $this->request('PUT', '/extensions/greeter/settings', ['settings' => ['token' => 'sk_live_2']], nonce: true);
+        $this->request('POST', '/extensions/greeter/import?keep_secrets=1', ['id' => 'greeter', 'name' => 'Greeter', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        self::assertTrue($this->settings('greeter')['token'][1], 'kept when asked');
+
+        // A zip, the same: refused unasked, replaced through the extension's own route.
+        $path = tempnam(sys_get_temp_dir(), 'oc-zip');
+        if ($path === false) {
+            self::fail('no temporary file');
+        }
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path, \ZipArchive::OVERWRITE));
+        $zip->addFromString('main.ocs', $other);
+        $zip->close();
+        self::assertSame(409, $this->upload('/extensions/upload', $path, 'free-tools.zip')->get_status());
+        self::assertSame(self::SCRIPT, $this->file('greeter'));
+        self::assertSame(422, $this->upload('/extensions/zipped/upload', $path, 'free-tools.zip')->get_status(), 'it replaces only the extension it names');
+        self::assertSame(200, $this->upload('/extensions/greeter/upload', $path, 'free-tools.zip')->get_status());
+        self::assertSame($other, $this->file('greeter'));
+        self::assertFalse($this->settings('greeter')['token'][1]);
+        unlink($path);
+    }
+
+    private function file(string $id): ?string
+    {
+        foreach ($this->rows($this->data($this->request('GET', '/extensions/' . $id))['files']) as $file) {
+            if ($file['path'] === 'main.ocs') {
+                return self::string($file['content']);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, array{string, bool}> each setting's value as shown, and whether a secret is set
+     *
+     * @phpstan-impure
+     */
+    private function settings(string $id): array
+    {
+        $out = [];
+        foreach ($this->rows($this->data($this->request('GET', '/extensions/' . $id))['settings']) as $setting) {
+            if (\in_array($setting['key'], ['greeting', 'token'], true)) {
+                $out[self::string($setting['key'])] = [\is_string($setting['value'] ?? null) ? $setting['value'] : '', ($setting['set'] ?? false) === true];
+            }
+        }
+
+        return $out;
     }
 
     public function testFilesAreCheckedWithoutBeingSaved(): void

@@ -46,8 +46,10 @@ import {
 	fetchTranslations,
 	fetchVersions,
 	importExtension,
+	installedExtension,
 	installExtension,
 	uploadExtension,
+	type Replacing,
 	restoreVersion,
 	runFunction,
 	runTests,
@@ -330,6 +332,55 @@ function ImportButton( {
 	onImported: ( extension: Extension ) => void;
 	onError: ( e: unknown ) => void;
 } ) {
+	// The file whose id an installed extension has, while the manager decides whether it replaces it.
+	const [ asking, setAsking ] = useState< {
+		file: File;
+		installed: { id: string; name: string };
+	} | null >( null );
+	const [ keepSecrets, setKeepSecrets ] = useState( false );
+	const put = ( file: File, replacing?: Replacing ) => {
+		const imported = file.name.toLowerCase().endsWith( '.json' )
+			? file
+					.text()
+					.then( ( text ) =>
+						importExtension( JSON.parse( text ), replacing )
+					)
+					.then( ( extension ) => ( {
+						extension,
+						skipped: [] as string[],
+					} ) )
+			: uploadExtension( file, replacing );
+		imported
+			.then( ( { extension, skipped } ) => {
+				notify(
+					skipped.length === 0
+						? sprintf(
+								/* translators: %s: the extension's name */
+								__( 'Imported %s.', 'orillacart' ),
+								extension.name
+							)
+						: sprintf(
+								/* translators: 1: the extension's name; 2: files of the zip, such as "LICENSE, package.json" */
+								__(
+									'Imported %1$s. Left out what is not an extension’s file: %2$s.',
+									'orillacart'
+								),
+								extension.name,
+								skipped.join( ', ' )
+							)
+				);
+				onImported( extension );
+			} )
+			.catch( ( e: unknown ) => {
+				const installed = replacing ? null : installedExtension( e );
+				if ( installed ) {
+					setKeepSecrets( false );
+					setAsking( { file, installed } );
+					return;
+				}
+				onError( e );
+			} );
+	};
 	return (
 		<>
 			<Button
@@ -351,44 +402,63 @@ function ImportButton( {
 				onChange={ ( event ) => {
 					const file = event.target.files?.[ 0 ];
 					event.target.value = '';
-					if ( ! file ) {
-						return;
+					if ( file ) {
+						put( file );
 					}
-					const imported = file.name.toLowerCase().endsWith( '.json' )
-						? file
-								.text()
-								.then( ( text ) =>
-									importExtension( JSON.parse( text ) )
-								)
-								.then( ( extension ) => ( {
-									extension,
-									skipped: [] as string[],
-								} ) )
-						: uploadExtension( file );
-					imported
-						.then( ( { extension, skipped } ) => {
-							notify(
-								skipped.length === 0
-									? sprintf(
-											/* translators: %s: the extension's name */
-											__( 'Imported %s.', 'orillacart' ),
-											extension.name
-										)
-									: sprintf(
-											/* translators: 1: the extension's name; 2: files of the zip, such as "LICENSE, package.json" */
-											__(
-												'Imported %1$s. Left out what is not an extension’s file: %2$s.',
-												'orillacart'
-											),
-											extension.name,
-											skipped.join( ', ' )
-										)
-							);
-							onImported( extension );
-						} )
-						.catch( onError );
 				} }
 			/>
+			{ asking && (
+				<Modal
+					title={ __(
+						'Replace an installed extension?',
+						'orillacart'
+					) }
+					onRequestClose={ () => setAsking( null ) }
+				>
+					<p>
+						{ sprintf(
+							/* translators: 1: the installed extension's name; 2: its id */
+							__(
+								'%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files until you enable it again.',
+								'orillacart'
+							),
+							asking.installed.name,
+							asking.installed.id
+						) }
+					</p>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'This file is a new version of the same extension, from the same author: keep its secret settings (keys and passwords)',
+							'orillacart'
+						) }
+						help={ __(
+							'Otherwise they are forgotten, and you type them again before enabling it.',
+							'orillacart'
+						) }
+						checked={ keepSecrets }
+						onChange={ setKeepSecrets }
+					/>
+					<div className="oc-actions">
+						<Button
+							variant="primary"
+							onClick={ () => {
+								const { file, installed } = asking;
+								setAsking( null );
+								put( file, { id: installed.id, keepSecrets } );
+							} }
+						>
+							{ __( 'Replace it', 'orillacart' ) }
+						</Button>
+						<Button
+							variant="tertiary"
+							onClick={ () => setAsking( null ) }
+						>
+							{ __( 'Cancel', 'orillacart' ) }
+						</Button>
+					</div>
+				</Modal>
+			) }
 		</>
 	);
 }

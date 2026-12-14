@@ -1045,7 +1045,7 @@ Installs a new extension as a draft: its id, name and files, or no files to writ
 
 ### `POST /extensions/import`
 
-Puts an exported extension in place: a new one as a draft, or the files of the one with the same id replaced (it keeps running its old files until enabled again).
+Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
 
 - Who: shop managers; needs a nonce (not with an API key)
 - Body (JSON):
@@ -1058,7 +1058,7 @@ Puts an exported extension in place: a new one as a draft, or the files of the o
 
 ### `POST /extensions/upload`
 
-Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft; the files of one with the same id are replaced, and it keeps running its old files until enabled again. Answers the extension and the zip's files that are not an extension's, which were left out.
+Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
 
 - Who: shop managers; needs a nonce (not with an API key)
 
@@ -1158,6 +1158,19 @@ The shop's own source of the template an extension's file overrides, for the dif
 
 - Who: shop managers
 
+### `POST /extensions/{id}/import`
+
+Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
+
+- Who: shop managers; needs a nonce (not with an API key)
+- Body (JSON):
+  - `id` (string): required; not empty
+  - `name` (string): required; not empty
+  - `version` (string)
+  - `files` (array)
+  - `format` (string): default 'orillacart-extension/1'
+  - `translations` (array)
+
 ### `POST /extensions/{id}/preview`
 
 Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a route answering HTML) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would.
@@ -1234,6 +1247,12 @@ Saves translations of an extension's words, by the word's key (from its translat
 - Who: shop managers; needs a nonce (not with an API key)
 - Body (JSON):
   - `translations` (array)
+
+### `POST /extensions/{id}/upload`
+
+Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
+
+- Who: shop managers; needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}/versions`
 

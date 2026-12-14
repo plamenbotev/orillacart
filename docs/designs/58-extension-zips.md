@@ -28,9 +28,14 @@ the same rule as a file written in the editor.
 each entry is read up to its limit and no further, whatever its header claims, so a zip bomb stops at the first
 file too big. An encrypted entry, a file that is not UTF-8 text and a zip that does not open are refused.
 
-**Installing a zip is importing it**: a new extension is a draft; one with the same id gets its files replaced,
-keeps running the old ones until enabled again, and keeps a version (design 56) of the change. Settings and
-permissions stay with the shop, as with the JSON file.
+**Installing a zip is importing it**: a new extension is a draft. One with the same id gets its files replaced
+only when the request says so (PLAN 965): the id is a name the files give themselves, and a zip from anyone
+naming an installed extension's id took over its settings, records and jobs, and read its secrets once enabled.
+`POST /extensions/upload` and `/extensions/import` answer an installed id with 409 and the extension's name;
+`POST /extensions/{id}/upload` and `/extensions/{id}/import` replace it, as tools that ask the owner. Replaced, it
+keeps running the old files under their name until enabled again, keeps a version (design 56) of the change, and
+forgets its secrets unless `keep_secrets=1` says the files are its own new version. Settings and permissions stay
+with the shop, as with the JSON file.
 
 ## How it fits
 
@@ -39,7 +44,7 @@ permissions stay with the shop, as with the JSON file.
 - `GET /extensions/{id}/archive` gives the zip as base64 with its file name (`payfast-1.2.0.zip`), since the REST
   API speaks JSON; the Extensions screen downloads it from Export. The JSON export stays for tools.
 - The Extensions screen's Import takes a `.zip` or the `.json` of before.
-- `wp orillacart extension install <file.zip>` and `wp orillacart extension export <id> [<file.zip>]`.
+- `wp orillacart extension install <file.zip> [--replace] [--keep-secrets]` and `wp orillacart extension export <id> [<file.zip>]`.
 - `Packages\Application\PackageArchives` reads and writes; `ZipPackageArchives` does it with PHP's `zip`
   extension. The plugin does not require it: on a server without it, a zip is refused with that reason and the
   JSON file still works.

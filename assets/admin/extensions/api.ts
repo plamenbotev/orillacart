@@ -437,26 +437,69 @@ export const fetchOriginal = ( id: string, path: string ) =>
 		path: `${ BASE }/extensions/${ id }/files/${ encodeURIComponent( path ) }/original`,
 	} );
 
-export const importExtension = ( payload: unknown ) =>
+/** The installed extension an import replaces, when the manager chose to, and whether its secrets stay. */
+export interface Replacing {
+	id: string;
+	keepSecrets: boolean;
+}
+
+const importPath = ( kind: 'import' | 'upload', replacing?: Replacing ) =>
+	replacing
+		? `${ BASE }/extensions/${ replacing.id }/${ kind }${
+				replacing.keepSecrets ? '?keep_secrets=1' : ''
+			}`
+		: `${ BASE }/extensions/${ kind }`;
+
+/**
+ * Puts an exported extension in place: a new one, or the installed one the manager chose to replace.
+ *
+ * @param payload   The exported extension.
+ * @param replacing The installed extension it replaces.
+ */
+export const importExtension = ( payload: unknown, replacing?: Replacing ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/extensions/import`,
+		path: importPath( 'import', replacing ),
 		method: 'POST',
 		data: payload as object,
 	} );
 
 /**
- * Installs an extension from a zip of its files.
+ * Installs an extension from a zip of its files: a new one, or the installed one the manager chose to replace.
  *
- * @param file The zip.
+ * @param file      The zip.
+ * @param replacing The installed extension it replaces.
  */
-export const uploadExtension = ( file: File ) => {
+export const uploadExtension = ( file: File, replacing?: Replacing ) => {
 	const body = new FormData();
 	body.append( 'file', file );
 	return apiFetch< { extension: Extension; skipped: string[] } >( {
-		path: `${ BASE }/extensions/upload`,
+		path: importPath( 'upload', replacing ),
 		method: 'POST',
 		body,
 	} );
+};
+
+/**
+ * The installed extension an import named without asking to replace it, from the answer that refused it.
+ *
+ * @param error Whatever the import rejected with.
+ */
+export const installedExtension = (
+	error: unknown
+): { id: string; name: string } | null => {
+	if ( typeof error !== 'object' || error === null ) {
+		return null;
+	}
+	const { code, data } = error as {
+		code?: unknown;
+		data?: { extension?: { id?: unknown; name?: unknown } };
+	};
+	const extension = data?.extension;
+	return code === 'orillacart_extension_installed' &&
+		typeof extension?.id === 'string' &&
+		typeof extension.name === 'string'
+		? { id: extension.id, name: extension.name }
+		: null;
 };
 
 /**
