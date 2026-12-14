@@ -1,8 +1,9 @@
 /**
  * The admin's side of the extensions' frames (design 73): each message a frame posts is checked here and answered.
  * A frame calls only its own extension's routes, with the nonce added here, which it never sees; it opens only
- * the admin's screens; its notices are text. Only the page the frame was given is answered: its messages carry a
- * key put in that page, and a page the frame moves itself to has none.
+ * the admin's screens; its notices are text. Only the page the frame was given is answered: it says hello with a
+ * key put in that page and a channel of its own, through which alone it is answered. A page the frame moves itself
+ * to has no key, and the channel closes with the page that opened it.
  */
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
@@ -50,27 +51,32 @@ function newKey(): string {
 	).join( '' );
 }
 
-const KEY_TAG = new RegExp(
-	`^<meta name="${ KEY_META }" content="[0-9a-f]*">`
+/** White space and comments, which may stand between the tags a page opens with. */
+const GAP = String.raw`(?:\s|<!--[\s\S]*?-->)*`;
+/** A tag's attributes as HTML reads them: a value in quotes may hold ">". */
+const ATTRIBUTES = String.raw`(?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*/?`;
+/**
+ * What a page opens with before its first content: a doctype, its <html> and its <head>, each when written, with
+ * their attributes. The key goes after all of it: after the doctype, or the page is read in quirks mode; after the
+ * page's own <head>, or the parser opens one of its own and drops the page's, attributes and all.
+ */
+const OPENING = new RegExp(
+	String.raw`^\uFEFF?${ GAP }(?:<!doctype[^>]*>${ GAP })?(?:<html${ ATTRIBUTES }>${ GAP })?(?:<head${ ATTRIBUTES }>)?`,
+	'i'
 );
 
 /**
- * The frame's page with its key in the head, ahead of the bridge, in place of a key given before; null for a page
- * with no head, which is not the shop's and is not answered.
+ * The frame's page with its key first in its head, before anything of the page's, whatever the page writes of its
+ * own <html> and <head>, or leaves out (PLAN 976).
  *
  * @param html The page.
  * @param key  Its key.
  */
-export function withKey( html: string, key: string ): string | null {
-	const head = html.indexOf( '<head>' );
-	if ( head === -1 ) {
-		return null;
-	}
-	const rest = html.slice( head + 6 ).replace( KEY_TAG, '' );
-	return `${ html.slice(
-		0,
-		head + 6
-	) }<meta name="${ KEY_META }" content="${ key }">${ rest }`;
+export function withKey( html: string, key: string ): string {
+	const opening = OPENING.exec( html )?.[ 0 ] ?? '';
+	return `${ opening }<meta name="${ KEY_META }" content="${ key }">${ html.slice(
+		opening.length
+	) }`;
 }
 
 // A query's name as a route reads it: page, filter[status]. Not rest_route, which WordPress reads before the
@@ -217,11 +223,13 @@ function notice( frame: Frame, text: string, tone: string ): void {
 		TONES.includes( tone ) ? tone : 'info'
 	} is-dismissible`;
 	const line = document.createElement( 'p' );
-	// The extension's name first: a notice of its own would read as the shop's otherwise (PLAN 969).
+	// Whose it is first, in the shop's words: a notice of its own would read as the shop's otherwise, and the name
+	// is one the extension chose (PLAN 969, 975).
 	line.textContent = sprintf(
-		/* translators: 1: an extension's name, 2: what its screen says */
-		__( '%1$s: %2$s', 'orillacart' ),
+		/* translators: 1: an extension's name, 2: its id, 3: what its screen says */
+		__( 'Extension “%1$s” (%2$s): %3$s', 'orillacart' ),
 		frame.name || frame.extension,
+		frame.extension,
 		text.slice( 0, 500 )
 	);
 	box.appendChild( line );
@@ -354,26 +362,55 @@ async function answer(
 	}
 }
 
+/** The channel each frame's page opened with its key: its calls come and its answers go only through it. */
+const channels = new Map< Frame, MessagePort >();
+
+/**
+ * A page's hello: the key it was given and the channel it opened. The window's messages are only that; a page the
+ * frame moves to has no key, and the channel of the page that had it closes with that page, answers still on their
+ * way included (PLAN 968, 974).
+ *
+ * @param event The message.
+ */
 function receive( event: MessageEvent ): void {
 	const frame = Array.from( frames.keys() ).find(
 		( candidate ) => candidate.element.contentWindow === event.source
 	);
 	const message = event.data as FrameMessage | null;
-	// The same window may hold another page by now: only the page given the key is answered (PLAN 968).
+	const port = event.ports?.[ 0 ];
 	if (
 		! frame ||
 		! message ||
 		message.source !== FROM_FRAME ||
+		message.kind !== 'hello' ||
 		typeof message.key !== 'string' ||
-		message.key !== frames.get( frame )
+		message.key !== frames.get( frame ) ||
+		! port
+	) {
+		return;
+	}
+	// The same page loaded again (it may reload itself) opens a channel anew; the old one is let go.
+	channels.get( frame )?.close();
+	channels.set( frame, port );
+	port.onmessage = ( request: MessageEvent ) =>
+		handle( frame, port, request.data as FrameMessage | null );
+	port.postMessage( { source: FROM_HOST, id: -1, ok: true } );
+}
+
+function handle(
+	frame: Frame,
+	port: MessagePort,
+	message: FrameMessage | null
+): void {
+	if (
+		! message ||
+		message.source !== FROM_FRAME ||
+		typeof message.id !== 'number' ||
+		channels.get( frame ) !== port
 	) {
 		return;
 	}
 	if ( message.kind === 'hello' ) {
-		frame.element.contentWindow?.postMessage(
-			{ source: FROM_HOST, id: -1, ok: true },
-			'*'
-		);
 		return;
 	}
 	if ( message.kind === 'height' ) {
@@ -384,10 +421,7 @@ function receive( event: MessageEvent ): void {
 		return;
 	}
 	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
-		frame.element.contentWindow?.postMessage(
-			{ ...body, source: FROM_HOST, id: message.id },
-			'*'
-		);
+		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
 	};
 	answer( frame, message ).then(
 		( value ) => reply( { ok: true, value } ),
@@ -415,12 +449,13 @@ export function attach( frame: Frame ): () => void {
 	}
 	const key = newKey();
 	const page = withKey( frame.page, key );
-	if ( page === null ) {
-		return () => undefined;
-	}
 	frames.set( frame, key );
+	channels.get( frame )?.close();
+	channels.delete( frame );
 	frame.element.srcdoc = page;
 	return () => {
 		frames.delete( frame );
+		channels.get( frame )?.close();
+		channels.delete( frame );
 	};
 }

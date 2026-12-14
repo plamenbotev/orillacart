@@ -45,8 +45,9 @@ export type Request =
 	| { kind: 'hello'; payload: null };
 
 /**
- * Where the admin puts the frame's key, in the screen's head before the bridge: the bridge takes it out before the
- * extension's code runs, and every message carries it. A page the frame moves to has none (PLAN 968).
+ * Where the admin puts the frame's key, first in the page: the bridge takes it out before the extension's code runs
+ * and says hello with it, giving the admin a channel of the page's own. A page the frame moves to has none (PLAN
+ * 968, 974).
  */
 export const KEY_META = 'orillacart-key';
 

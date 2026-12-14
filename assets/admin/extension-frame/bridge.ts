@@ -26,34 +26,28 @@ type Waiting = {
 const waiting = new Map< number, Waiting >();
 let next = 1;
 
-// The frame's key, taken out of the page before the extension's code runs: the admin answers only messages that
-// carry it, so a page the frame is moved to, with code from outside the package, is not answered (PLAN 968).
-// The parent as it is now: the extension's code could put another window in its place.
-const parent = window.parent;
+// The frame's key, taken out of the page before the extension's code runs, and a channel of this page's own: the
+// admin takes the channel only with the key, and answers only through it. A page the frame is moved to has no key,
+// and the channel closes with this page, answers still on their way included (PLAN 968, 974). Held here, where
+// the extension's code, which runs after, cannot reach them.
 const keyHolder = document.querySelector( `meta[name="${ KEY_META }"]` );
 const key = keyHolder?.getAttribute( 'content' ) ?? '';
 keyHolder?.remove();
+const channel = new MessageChannel();
+const port = channel.port1;
+const send = port.postMessage.bind( port );
 
-function post( message: FrameMessage ): void {
-	parent.postMessage( { ...message, key }, '*' );
-}
-
-// Calls wait until the admin answers: its side may start listening after the frame's script has run.
+// Calls wait until the admin answers the hello.
 let ready = false;
 const queued: FrameMessage[] = [];
 
-function send( message: FrameMessage ): void {
+function post( message: FrameMessage ): void {
 	if ( ready ) {
-		post( message );
+		send( message );
 	} else {
 		queued.push( message );
 	}
 }
-
-const hello = window.setInterval( () => {
-	post( { source: FROM_FRAME, id: 0, kind: 'hello', payload: null } );
-}, 100 );
-post( { source: FROM_FRAME, id: 0, kind: 'hello', payload: null } );
 
 function ask< T >( request: Request ): Promise< T > {
 	const id = next++;
@@ -62,14 +56,11 @@ function ask< T >( request: Request ): Promise< T > {
 			resolve: resolve as ( value: unknown ) => void,
 			reject,
 		} );
-		send( { ...request, source: FROM_FRAME, id } );
+		post( { ...request, source: FROM_FRAME, id } );
 	} );
 }
 
-window.addEventListener( 'message', ( event: MessageEvent ) => {
-	if ( event.source !== parent ) {
-		return;
-	}
+port.onmessage = ( event: MessageEvent ) => {
 	const message = event.data as Partial< HostMessage > | null;
 	if (
 		! message ||
@@ -81,8 +72,9 @@ window.addEventListener( 'message', ( event: MessageEvent ) => {
 	if ( message.id === -1 ) {
 		if ( ! ready ) {
 			ready = true;
-			window.clearInterval( hello );
-			queued.splice( 0 ).forEach( post );
+			for ( const waitingMessage of queued.splice( 0 ) ) {
+				send( waitingMessage );
+			}
 		}
 		height();
 		return;
@@ -97,7 +89,14 @@ window.addEventListener( 'message', ( event: MessageEvent ) => {
 	} else {
 		call.reject( new Error( message.error ?? 'Refused.' ) );
 	}
-} );
+};
+
+// The admin listens before the frame has its page (PLAN 972): one hello, with the channel, is enough.
+window.parent.postMessage(
+	{ source: FROM_FRAME, id: 0, kind: 'hello', payload: null, key },
+	'*',
+	[ channel.port2 ]
+);
 
 const bridge = {
 	// One of the extension's own routes: '/x/<extension>/…'. Answers as the storefront's client does.
@@ -134,7 +133,10 @@ const bridge = {
 
 // The frame is as tall as what it shows.
 function height(): void {
-	post( {
+	if ( ! ready ) {
+		return;
+	}
+	send( {
 		source: FROM_FRAME,
 		id: 0,
 		kind: 'height',

@@ -30,11 +30,13 @@ final class ZipPackageArchivesTest extends TestCase
 
     public function testAnExportIsReadBackWithItsManifest(): void
     {
-        $bytes = new ZipPackageArchives()->write(new PackageExport('greeter', 'Greeter', '1.2.0', ['main.ocs' => "fn a() { return 1 }\n", 'templates/note.html.twig' => '<p>hi</p>'], translations: ['abc' => ['de_DE' => ['Hallo']]]));
+        // Every kind of file a package holds comes back: a block pattern too (PLAN 977).
+        $files = ['assets/app.js' => 'x()', 'main.ocs' => "fn a() { return 1 }\n", 'patterns/hero.html' => '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', 'readme.md' => '# Greeter', 'templates/note.html.twig' => '<p>hi</p>'];
+        $bytes = new ZipPackageArchives()->write(new PackageExport('greeter', 'Greeter', '1.2.0', $files, translations: ['abc' => ['de_DE' => ['Hallo']]]));
         $path = $this->file($bytes);
 
         $archive = new ZipPackageArchives()->read($path);
-        self::assertSame(['main.ocs' => "fn a() { return 1 }\n", 'templates/note.html.twig' => '<p>hi</p>'], $archive->files);
+        self::assertSame($files, $archive->files);
         self::assertSame(['format' => 'orillacart-extension/1', 'id' => 'greeter', 'name' => 'Greeter', 'version' => '1.2.0', 'translations' => ['abc' => ['de_DE' => ['Hallo']]]], $archive->manifest);
         self::assertSame([], $archive->skipped);
     }

@@ -812,8 +812,10 @@ if ($registry->version() >= 28) {
 - **`editor()`**: a `BlockEditor` whose `document` is the HTML of an editing screen of its own, shown in a sandboxed
   frame of the block's sidebar (no cookies, no nonce, no network): its script reads the block's settings with
   `window.orillacart.block.get()` and sets them with `block.set({ … })` (only the declared ones are kept), and calls
-  the routes of the scripted extension `extension` names. Its notices begin with `name` (API 33), else with
-  `extension`. `null` keeps the sidebar's controls alone.
+  the routes of the scripted extension `extension` names. Its notices begin with "Extension", `name` (API 33, else
+  `extension`) and `extension`. The document is any HTML: the shop puts the frame's key first in its head, after
+  the doctype, `<html>` and `<head>` it opens with (its own head keeps its attributes), and the bridge (`build/admin/extension-bridge.js`, loaded before the screen's own scripts) takes it from
+  there. `null` keeps the sidebar's controls alone.
 
 `$registry->blockPattern()` gives the editor a layout to insert, a `BlockPattern`: `id`, `title`, `description`,
 `categories` (WordPress's, or `shop`, the default) and `content`, block markup. It is registered as

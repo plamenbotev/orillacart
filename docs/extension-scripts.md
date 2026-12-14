@@ -202,8 +202,8 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### home
 
-- home.line(text, url?, tone?): something that waits, on the Home screen, after the extension's name; tone attention, warning or info
-- home.tile(label, value, detail?, url?): a figure on the Home screen, its label after the extension's name; url a Shop page ("orders?status=processing"), an admin page, a path or an http(s) URL of the site
+- home.line(text, url?, tone?): something that waits, on the Home screen, after "Extension", the extension's name and id; tone attention, warning or info
+- home.tile(label, value, detail?, url?): a figure on the Home screen, its label after "Extension", the extension's name and id; url a Shop page ("orders?status=processing"), an admin page, a path or an http(s) URL of the site
 
 ### html
 

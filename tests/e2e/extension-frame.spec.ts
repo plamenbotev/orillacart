@@ -48,6 +48,37 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/once' ).catch(
 		() => undefined
 	);
+	await remove( requestUtils, '/orillacart/v1/extensions/late' ).catch(
+		() => undefined
+	);
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions',
+		method: 'POST',
+		data: {
+			id: 'late',
+			name: 'Late',
+			files: {
+				'main.ocs': `
+extension "late" {
+  name: "Late"
+  needs: { assets: [serve, scripts] }
+}
+route GET "/slow" { who: manager } fn(request) { return { held: "for the screen only" } }
+admin_page "/" { title: "Late", template: "screen.html.twig" } fn(request) { return {} }
+`,
+				'templates/screen.html.twig':
+					'<p id="x-late">Asking</p>{{ asset("screen.js") }}',
+				// Asks, and moves on before the answer comes.
+				'assets/screen.js':
+					"window.orillacart.api('GET', '/x/late/slow'); setTimeout(() => { window.location.href = 'https://elsewhere.example/late'; }, 300);",
+			},
+		},
+	} );
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions/late/enable',
+		method: 'POST',
+		data: { grant: [ 'assets', 'assets:scripts' ] },
+	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
 		method: 'POST',
@@ -123,6 +154,53 @@ test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/framed' );
 	await remove( requestUtils, '/orillacart/v1/extensions/moving' );
 	await remove( requestUtils, '/orillacart/v1/extensions/once' );
+	await remove( requestUtils, '/orillacart/v1/extensions/late' );
+} );
+
+test( 'an answer that comes after the frame moved does not reach the page it moved to', async ( {
+	admin,
+	page,
+} ) => {
+	// The page it moves to tells when it listens, and what reached it (PLAN 974).
+	await page.route( 'https://elsewhere.example/late', ( route ) =>
+		route.fulfill( {
+			contentType: 'text/html',
+			body: "<script>addEventListener('message', (e) => console.log('elsewhere got ' + JSON.stringify(e.data))); console.log('elsewhere listens');</script>",
+		} )
+	);
+	const reached: string[] = [];
+	let listening: () => void = () => undefined;
+	const listens = new Promise< void >( ( resolve ) => {
+		listening = resolve;
+	} );
+	page.on( 'console', ( message ) => {
+		if ( message.text() === 'elsewhere listens' ) {
+			listening();
+		}
+		if ( message.text().startsWith( 'elsewhere got' ) ) {
+			reached.push( message.text() );
+		}
+	} );
+	// The answer is held until the page the frame moved to listens: it comes after the move, every time.
+	const slow = ( url: URL ) =>
+		decodeURIComponent( url.toString() ).includes( '/x/late/slow' );
+	await page.route( slow, async ( route ) => {
+		await listens;
+		await route.continue();
+	} );
+	const answered = page.waitForResponse( ( response ) =>
+		slow( new URL( response.url() ) )
+	);
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-late' );
+
+	// The call was made and answered, after the page it moved to listened.
+	const response = await answered;
+	expect( response.status() ).toBe( 200 );
+	expect( await response.json() ).toEqual( {
+		held: 'for the screen only',
+	} );
+	await page.waitForTimeout( 1000 );
+	expect( reached ).toEqual( [] );
 } );
 
 test( "a screen's code runs once, however late the admin's side loads", async ( {
@@ -194,7 +272,7 @@ test( "an extension's screen runs in a frame that reaches only its own routes", 
 	);
 	await expect(
 		page.locator( '.notice-success' ).filter( { hasText: 'Pinged.' } )
-	).toHaveText( 'Framed: Pinged.' );
+	).toHaveText( 'Extension “Framed” (framed): Pinged.' );
 	await expect(
 		page.locator( 'iframe[data-orillacart-frame]' )
 	).toHaveAttribute( 'sandbox', 'allow-scripts' );

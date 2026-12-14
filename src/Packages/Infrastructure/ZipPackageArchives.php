@@ -65,8 +65,9 @@ final readonly class ZipPackageArchives implements PackageArchives
                 $inner = $folder === null ? $name : substr($name, \strlen($folder));
                 $isManifest = $inner === self::MANIFEST;
                 // What a package holds: scripts, templates, notes; a script, a stylesheet or an SVG for the browser
-                // under assets/ (one elsewhere is a tool's, not the extension's). A kept name is checked as the editor checks it.
-                if (!$isManifest && preg_match('/\\.(ocs|html\\.twig|md)$/i', $inner) !== 1 && preg_match('#^(?:[^/]+/)?assets/.*\\.(js|css|svg)$#i', $inner) !== 1) {
+                // under assets/ (one elsewhere is a tool's, not the extension's); a block pattern under patterns/,
+                // as the export writes it (PLAN 977). A kept name is checked as the editor checks it.
+                if (!$isManifest && preg_match('/\\.(ocs|html\\.twig|md)$/i', $inner) !== 1 && preg_match('#^(?:[^/]+/)?assets/.*\\.(js|css|svg)$#i', $inner) !== 1 && preg_match('#^patterns/[^/]+\\.html$#i', $inner) !== 1) {
                     $skipped[] = $name;
                     continue;
                 }

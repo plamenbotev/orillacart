@@ -53,19 +53,24 @@ the admin's page within reach; its Content-Security-Policy runs only the shop's 
 files, and connects nowhere (`connect-src 'none'`). Inside, any JavaScript the package ships: a framework, a
 bundle, a library. The bridge (`window.orillacart`, the shop's file) is the screen's way out, by `postMessage`
 to the admin, which checks every message: `api(method, path, body)` calls the extension's own routes only (the
-nonce added outside the frame, the route's permission checked as ever), `notice(text, tone)` after the
-extension's name, so it does not read as the shop's own (PLAN 969), `navigate(url)` to a
+nonce added outside the frame, the route's permission checked as ever), `notice(text, tone)` after
+"Extension", the extension's name and its id, in the shop's words, so it does not read as the shop's own whatever
+the extension calls itself (PLAN 969, 975), `navigate(url)` to a
 screen of the admin, `media({ type, multiple })` the media library's picker. Links in the frame open in the
 admin when they point into it, and nowhere otherwise. The frame takes WordPress's admin styles and grows to its
 content. A form cannot be sent from the frame (no `allow-forms`): a screen that changes things does so through
 its routes, as before. What the frame cannot be kept from is leaving with what it holds by moving itself to
 another address: it holds only what the extension's handler and routes gave it. What it leaves behind is the
 bridge (PLAN 968): the frame is printed empty, its page beside it, and the admin gives it the page with a key of
-128 random bits in its head, ahead of the bridge (so the screen's code runs once, never before the admin listens:
-PLAN 972), which takes it out before the extension's code runs and sends it with every message; the admin answers
-only messages that carry it. A page the frame moves to, code from outside the package in the same window with no
-policy of the screen's, has no key and is not answered. Counting the frame's loads would not do: a page that
-moves on before it has loaded gives one load, the other page's.
+128 random bits first in its head: after the doctype, the `<html>` and the `<head>` it opens with, each when
+written, so a page with no head keeps its standards mode and a page's own head keeps its attributes (PLAN 976), so the screen's
+code runs once, never before the admin listens (PLAN 972). The bridge takes the key out before the extension's
+code runs and says hello with it and a channel of its page's own (a `MessageChannel`); the admin takes the
+channel only with the key, and calls come and answers go only through it (PLAN 974). A page the frame moves to,
+code from outside the package in the same window with no policy of the screen's, has no key, and the channel
+closed with the page that opened it, answers still on their way included: posted to the frame's window, an
+answer would reach whichever page holds it by then. Counting the frame's loads would not do: a page that moves on
+before it has loaded gives one load, the other page's.
 
 **Blocks get the rest.** A `product_block` or `site_block` may name `assets` (a block's own scripts and
 stylesheets, loaded on the pages it is placed on), and a `site_block` `inner: true` (blocks placed inside it,

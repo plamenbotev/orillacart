@@ -713,7 +713,8 @@ mailing_list "newsletter" {
   `home.line(text, url?, tone?)` items with tone `attention`, `warning` or `info`. A url is a Shop page
   (`orders?status=processing`), an admin page (`admin.php?page=…`), a path or an http(s) URL of the site;
   another scheme is an error, and an http(s) URL on another site shows without its link. Each line and each tile's
-  label begins with the extension's name (`Tickets: 3 tickets are overdue`), so none reads as the shop's own.
+  label begins with whose it is, in the shop's words (`Extension “Tickets” (tickets): 3 tickets are overdue`), so
+  none reads as the shop's own, whatever the extension calls itself.
 - An `assistant_tool` becomes a tool of the shop's assistant and MCP server. `input` is a JSON schema of the
   arguments (`{ type: "object", properties: { … }, required: [ … ] }`), or the short form the object fields use
   (`{ company_id: number, items: text { required: true, help: "…" } }`), which becomes one; a client refuses a
@@ -886,7 +887,7 @@ an origin of their own, so no cookies, no nonce and nothing of the admin's page 
 | Call                                        | Answers                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
 | `orillacart.api(method, path, body)`        | one of the extension's own routes, `/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
-| `orillacart.notice(text, tone)`             | a notice above the screen, after the extension's name (`Tickets: Closed.`); tone `success`, `error`, `warning` or `info` |
+| `orillacart.notice(text, tone)`             | a notice above the screen, after whose it is (`Extension “Tickets” (tickets): Closed.`); tone `success`, `error`, `warning` or `info` |
 | `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
 
@@ -1578,7 +1579,7 @@ fn posted() {
   `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
   are not an extension's (a LICENSE, `package.json`) are left out and named. A package's paths are lowercase, so a
-  zip's `README.md` comes in as `readme.md`; a zip with two names that would be the same file (`README.md` and
+  zip's `README.md` comes in as `readme.md`. Block patterns (`patterns/*.html`) come in as the export writes them; a zip with two names that would be the same file (`README.md` and
   `readme.md`) is refused, so neither is kept in the other's place. A new extension comes in as a draft. A file with the id of an
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line
   takes `--replace`; the REST API replaces through `POST /extensions/<id>/upload` or `/extensions/<id>/import`

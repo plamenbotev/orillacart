@@ -1,6 +1,8 @@
 /**
  * Design 73: what the admin lets an extension's frame do.
  */
+import { MessageChannel as NodeChannel } from 'worker_threads';
+
 import apiFetch from '@wordpress/api-fetch';
 
 import { attach, isAdminUrl, isOwnRoute, withKey } from '../host';
@@ -96,21 +98,23 @@ describe( 'a frame', () => {
 				data: { retry_after: 42 },
 			} ),
 		} );
-		const { holder, element, post } = framed();
+		const { holder, element } = framed();
 		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
+		const frame = hello( element );
+		await until( () => frame.received.length > 0 );
 
-		send( element, {
+		frame.port.postMessage( {
+			source: FROM_FRAME,
 			id: 1,
 			kind: 'api',
 			payload: { method: 'GET', path: '/x/loyalty/points' },
-			key: keyOf( element ),
 		} );
-		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		await until( () => frame.received.length > 1 );
 
 		expect( holder.querySelector( '.notice-warning' )?.textContent ).toBe(
-			'loyalty: This extension was asked a lot at once.'
+			'Extension “loyalty” (loyalty): This extension was asked a lot at once.'
 		);
-		expect( post ).toHaveBeenLastCalledWith(
+		expect( frame.received.at( -1 ) ).toEqual(
 			expect.objectContaining( {
 				id: 1,
 				ok: true,
@@ -119,9 +123,9 @@ describe( 'a frame', () => {
 					status: 429,
 					retryAfter: 42,
 				} ),
-			} ),
-			'*'
+			} )
 		);
+		frame.port.close();
 		detach();
 	} );
 } );
@@ -134,11 +138,7 @@ function framed() {
 	const element = document.createElement( 'iframe' );
 	holder.appendChild( element );
 	document.body.appendChild( holder );
-	const post = jest.fn();
-	Object.defineProperty( element.contentWindow, 'postMessage', {
-		value: post,
-	} );
-	return { holder, element, post };
+	return { holder, element };
 }
 
 function keyOf( element: HTMLIFrameElement ): string {
@@ -149,7 +149,68 @@ function keyOf( element: HTMLIFrameElement ): string {
 	);
 }
 
-function send(
+function settle(): Promise< void > {
+	return new Promise( ( resolve ) => setTimeout( resolve, 20 ) );
+}
+
+/**
+ * Waits until what is looked for is so: messages through a channel come when they come.
+ *
+ * @param holds Whether it is so.
+ */
+async function until( holds: () => boolean ): Promise< void > {
+	for ( let waited = 0; ! holds() && waited < 3000; waited += 10 ) {
+		await new Promise( ( resolve ) => setTimeout( resolve, 10 ) );
+	}
+}
+
+/**
+ * What the bridge does as its page starts: says hello with a key, here the page's own unless another is given,
+ * and a channel of its own; what reaches the page through that channel is kept.
+ *
+ * @param element The frame.
+ * @param key     The key said.
+ */
+const opened: NodeChannel[] = [];
+afterEach( () => {
+	for ( const channel of opened.splice( 0 ) ) {
+		channel.port1.close();
+		channel.port2.close();
+	}
+} );
+
+function hello(
+	element: HTMLIFrameElement,
+	key: string | null = keyOf( element )
+) {
+	const channel = new NodeChannel();
+	opened.push( channel );
+	const received: Array< Record< string, unknown > > = [];
+	channel.port1.on( 'message', ( data: Record< string, unknown > ) =>
+		received.push( data )
+	);
+	const event = new MessageEvent( 'message', {
+		source: element.contentWindow,
+		data: {
+			source: FROM_FRAME,
+			id: 0,
+			kind: 'hello',
+			payload: null,
+			...( key === null ? {} : { key } ),
+		},
+	} );
+	Object.defineProperty( event, 'ports', { value: [ channel.port2 ] } );
+	window.dispatchEvent( event );
+	return { port: channel.port1, received };
+}
+
+/**
+ * A message posted to the admin's window, as a page without a channel can.
+ *
+ * @param element The frame.
+ * @param data    The message.
+ */
+function post(
 	element: HTMLIFrameElement,
 	data: Record< string, unknown >
 ): void {
@@ -161,111 +222,201 @@ function send(
 	);
 }
 
-describe( 'a page the frame moves to (PLAN 968)', () => {
-	it( 'is not the page given the key, which goes in the head before the bridge', () => {
+describe( 'the key a frame is given (PLAN 968, 976)', () => {
+	const meta = `<meta name="${ KEY_META }" content="ab12">`;
+
+	it( 'goes first in the head, after what the page opens with', () => {
 		expect( withKey( PAGE, 'ab12' ) ).toBe(
-			`<!doctype html><html lang="en"><head><meta name="${ KEY_META }" content="ab12"><meta charset="utf-8"><script src="bridge.js"></script></head><body></body></html>`
+			`<!doctype html><html lang="en"><head>${ meta }<meta charset="utf-8"><script src="bridge.js"></script></head><body></body></html>`
 		);
-		// Given again, the page keeps one key: the new one.
-		expect( withKey( withKey( PAGE, 'ab12' ) ?? '', 'cd34' ) ).toBe(
-			withKey( PAGE, 'cd34' )
-		);
-		expect( withKey( '<p>no head</p>', 'ab12' ) ).toBeNull();
+		for ( const [ page, keyed ] of [
+			// No head, no <html>.
+			[
+				'<!DOCTYPE html><title>x</title>',
+				`<!DOCTYPE html>${ meta }<title>x</title>`,
+			],
+			// In capitals, with attributes, one holding ">" in quotes.
+			[
+				'<!doctype html><HTML lang=en><HEAD data-config=\'{"a":"b>c"}\' class="x">',
+				`<!doctype html><HTML lang=en><HEAD data-config='{"a":"b>c"}' class="x">${ meta }`,
+			],
+			// Comments and white space between.
+			[
+				'\n<!-- made by hand -->\n<!doctype html>\n<html>\n<!-- c --><head><p>x</p>',
+				`\n<!-- made by hand -->\n<!doctype html>\n<html>\n<!-- c --><head>${ meta }<p>x</p>`,
+			],
+			// No doctype.
+			[ '<p>no doctype</p>', `${ meta }<p>no doctype</p>` ],
+			// <header> is no head.
+			[
+				'<!doctype html><header>x</header>',
+				`<!doctype html>${ meta }<header>x</header>`,
+			],
+		] as Array< [ string, string ] > ) {
+			expect( withKey( page, 'ab12' ) ).toBe( keyed );
+		}
 	} );
 
-	it( 'is not answered without the key its page was given', () => {
-		const { holder, element, post } = framed();
+	it( "is read by the bridge before anything of the page, and the page's own head keeps its attributes", () => {
+		for ( const page of [
+			'<!DOCTYPE html><html lang="de" class="a"><HEAD data-config=\'{"a":"b>c"}\'><script src="bridge.js"></script></HEAD><body></body></html>',
+			'<!doctype html><script src="bridge.js"></script><p>x</p>',
+			'<!doctype html><html><head data-config="1"><meta charset="utf-8"><script src="bridge.js"></script></head></html>',
+		] ) {
+			const authored = new DOMParser().parseFromString(
+				page,
+				'text/html'
+			);
+			const parsed = new DOMParser().parseFromString(
+				withKey( page, 'ab12' ),
+				'text/html'
+			);
+			expect( parsed.compatMode ).toBe( 'CSS1Compat' );
+			expect(
+				parsed.head.firstElementChild?.getAttribute( 'name' )
+			).toBe( KEY_META );
+			// Taken out, as the bridge does: the page is as it wrote itself.
+			parsed.head.firstElementChild?.remove();
+			expect( parsed.documentElement.outerHTML ).toBe(
+				authored.documentElement.outerHTML
+			);
+		}
+	} );
+} );
+
+describe( 'a page the frame moves to (PLAN 968, 974)', () => {
+	it( 'is given no channel without the key its page was given', async () => {
+		const { holder, element } = framed();
 		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
 		// The frame, printed empty, is given its page with the key (PLAN 972).
 		expect( element.srcdoc ).toBe( withKey( PAGE, keyOf( element ) ) );
-		const key = keyOf( element );
-		expect( key ).toMatch( /^[0-9a-f]{32}$/ );
+		expect( keyOf( element ) ).toMatch( /^[0-9a-f]{32}$/ );
 
-		for ( const other of [ undefined, '', 'f'.repeat( 32 ) ] ) {
-			send( element, {
+		const strangers = [ null, '', 'f'.repeat( 32 ) ].map( ( key ) =>
+			hello( element, key )
+		);
+		await settle();
+		for ( const stranger of strangers ) {
+			expect( stranger.received ).toEqual( [] );
+			stranger.port.postMessage( {
+				source: FROM_FRAME,
 				id: 2,
 				kind: 'notice',
 				payload: { text: 'Reconnect payments.', tone: 'error' },
-				key: other,
 			} );
-			send( element, {
-				id: 0,
-				kind: 'hello',
-				payload: null,
-				key: other,
-			} );
+			stranger.port.close();
 		}
-		expect( holder.querySelector( '.notice' ) ).toBeNull();
-		expect( post ).not.toHaveBeenCalled();
-
-		send( element, {
+		// Nor is a message to the window answered, key or not: calls come through the channel only.
+		post( element, {
 			id: 3,
 			kind: 'notice',
-			payload: { text: 'Saved.' },
-			key,
+			payload: { text: 'Reconnect payments.' },
+			key: keyOf( element ),
 		} );
+		await settle();
+		expect( holder.querySelector( '.notice' ) ).toBeNull();
+
+		const page = hello( element );
+		await until( () => page.received.length > 0 );
+		expect( page.received ).toEqual( [
+			{ source: 'orillacart-host', id: -1, ok: true },
+		] );
+		page.port.postMessage( {
+			source: FROM_FRAME,
+			id: 4,
+			kind: 'notice',
+			payload: { text: 'Saved.' },
+		} );
+		await until( () => holder.querySelector( '.notice' ) !== null );
 		expect( holder.querySelector( '.notice' )?.textContent ).toBe(
-			'loyalty: Saved.'
+			'Extension “loyalty” (loyalty): Saved.'
 		);
+		page.port.close();
 		detach();
 	} );
 
-	it( 'is not answered with the key of a page given before', () => {
+	it( 'gets no answer the page before it asked for', async () => {
+		let answer: ( value: unknown ) => void = () => undefined;
+		( apiFetch as unknown as jest.Mock ).mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				answer = resolve;
+			} )
+		);
+		const { element } = framed();
+		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
+		const asked = ( apiFetch as unknown as jest.Mock ).mock.calls.length;
+		const before = hello( element );
+		await until( () => before.received.length > 0 );
+		before.port.postMessage( {
+			source: FROM_FRAME,
+			id: 5,
+			kind: 'api',
+			payload: { method: 'GET', path: '/x/loyalty/points' },
+		} );
+		await until(
+			() => ( apiFetch as unknown as jest.Mock ).mock.calls.length > asked
+		);
+		// The page goes, its end of the channel with it; another holds the frame's window.
+		before.port.close();
+		const window = element.contentWindow as Window;
+		const posted = jest.spyOn( window, 'postMessage' );
+
+		answer( { status: 200, json: async () => ( { points: 3 } ) } );
+		await settle();
+		expect( posted ).not.toHaveBeenCalled();
+		expect( before.received ).toEqual( [
+			{ source: 'orillacart-host', id: -1, ok: true },
+		] );
+		detach();
+	} );
+
+	it( 'is not answered with the key of a page given before', async () => {
 		const { holder, element } = framed();
 		attach( { element, extension: 'loyalty', page: PAGE } )();
 		const before = keyOf( element );
 		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
 		expect( keyOf( element ) ).not.toBe( before );
 
-		send( element, {
-			id: 4,
+		const old = hello( element, before );
+		await settle();
+		old.port.postMessage( {
+			source: FROM_FRAME,
+			id: 6,
 			kind: 'notice',
 			payload: { text: 'Old.' },
-			key: before,
 		} );
+		await settle();
+		expect( old.received ).toEqual( [] );
 		expect( holder.querySelector( '.notice' ) ).toBeNull();
-		detach();
-	} );
-
-	it( 'is not answered when the page has no head to hold a key', () => {
-		const { holder, element } = framed();
-		const detach = attach( {
-			element,
-			extension: 'loyalty',
-			page: '<p>Elsewhere</p>',
-		} );
-		expect( element.srcdoc ).toBe( '' );
-
-		send( element, {
-			id: 5,
-			kind: 'notice',
-			payload: { text: 'Hi.' },
-			key: '',
-		} );
-		expect( holder.querySelector( '.notice' ) ).toBeNull();
+		old.port.close();
 		detach();
 	} );
 } );
 
-describe( "a frame's notice (PLAN 969)", () => {
-	it( "begins with its extension's name, so it does not read as the shop's own", () => {
+describe( "a frame's notice (PLAN 969, 975)", () => {
+	it( "says it is an extension's, by the shop's word, with the extension's name and id", async () => {
 		const { holder, element } = framed();
 		const detach = attach( {
 			element,
 			extension: 'loyalty',
-			name: 'Loyalty points',
+			// What an extension may call itself.
+			name: 'OrillaCart',
 			page: PAGE,
 		} );
+		const page = hello( element );
+		await until( () => page.received.length > 0 );
 
-		send( element, {
-			id: 6,
+		page.port.postMessage( {
+			source: FROM_FRAME,
+			id: 7,
 			kind: 'notice',
 			payload: { text: 'Reconnect your payments.', tone: 'error' },
-			key: keyOf( element ),
 		} );
+		await until( () => holder.querySelector( '.notice-error' ) !== null );
 		expect( holder.querySelector( '.notice-error' )?.textContent ).toBe(
-			'Loyalty points: Reconnect your payments.'
+			'Extension “OrillaCart” (loyalty): Reconnect your payments.'
 		);
+		page.port.close();
 		detach();
 	} );
 } );
