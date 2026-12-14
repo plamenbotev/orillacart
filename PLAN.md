@@ -1401,6 +1401,7 @@ refunds.
 | ✅ | 969 | P3 | Extension notices in frames and Home's "Needs you" lines and tiles look like the shop's own: prefix them with the extension's name. "Name: text" in the shop's own words (`%1$s: %2$s`, so the extension's translations cannot drop the name): a frame's notices (`data-extension-name`, a block editor's `BlockEditor::$name`, API 33), Home's lines and tiles' labels | d1cab510 |
 | ⬜ | 970 | P3 | Small: a zip with two names equal but for case keeps the last silently (refuse it, `ZipPackageArchives`). Done with 962 and 961: block comments in patterns are written anew (an array attribute is no longer broken by `&#91;`), and `PlainSvg` reads CSS escapes | |
 | ✅ | 971 | P3 | The nginx rule of 966 allowed one folder level under an extension's folder, while an asset's name may have folders (`assets/js/app.js` is published as `<id>/js/app-<hash>.js`): nginx would refuse such files. The rule allows the folders; a unit test checks it against nested, PHP, text and unhashed paths, and nginx served and refused them as tested | 42f16646 |
+| ✅ | 972 | P3 | 968's key reloads a frame the page printed with its document: when the frame's scripts ran before the admin's side attached (a first visit, measured 1 load in 10), the screen's code ran twice, the first time unanswered. The frame is printed empty with its document beside it, and the admin's side gives it the document with the key: it loads once. An e2e test with the admin's side held back 1.5 s ran the code twice before | |
 
 ### Handover: what is left of the security work (957–970)
 

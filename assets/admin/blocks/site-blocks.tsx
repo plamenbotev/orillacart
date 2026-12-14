@@ -513,6 +513,8 @@ function EditorFrame( {
 			element,
 			extension: definition.extension ?? '',
 			name: definition.extension_name ?? '',
+			// Given to the frame with its key, so its code runs once (PLAN 972).
+			page: definition.editor ?? '',
 			block: {
 				get: () => current.current.attributes,
 				set: ( next ) =>
@@ -532,7 +534,6 @@ function EditorFrame( {
 			title={ __( 'The block’s editing screen', 'orillacart' ) }
 			sandbox="allow-scripts"
 			referrerPolicy="no-referrer"
-			srcDoc={ definition.editor ?? '' }
 			style={ {
 				display: 'block',
 				width: '100%',

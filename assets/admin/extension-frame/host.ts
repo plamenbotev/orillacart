@@ -34,6 +34,8 @@ export type Frame = {
 	extension: string;
 	/** The extension's name, put before the screen's notices; its id when it has none. */
 	name?: string;
+	/** The frame's page, which it is given here with its key: the frame is printed empty (PLAN 972). */
+	page: string;
 	block?: BlockSettings;
 };
 
@@ -400,8 +402,9 @@ function receive( event: MessageEvent ): void {
 let listening = false;
 
 /**
- * Answers a frame's messages, until it is let go. Its page is loaded anew with a key of its own, which only that
- * page's bridge holds: a page the frame moves to later is not answered.
+ * Answers a frame's messages, until it is let go. It is given its page here, with a key of its own which only that
+ * page's bridge holds: a page the frame moves to later is not answered. The frame is empty until then, so the
+ * page's code runs once (PLAN 972).
  *
  * @param frame The frame, its extension, and its block's settings when it is a block's.
  */
@@ -411,7 +414,7 @@ export function attach( frame: Frame ): () => void {
 		listening = true;
 	}
 	const key = newKey();
-	const page = withKey( frame.element.srcdoc, key );
+	const page = withKey( frame.page, key );
 	if ( page === null ) {
 		return () => undefined;
 	}

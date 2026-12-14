@@ -38,8 +38,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         $document = $this->document($extension, $html);
 
+        // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
+        // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;min-height:120px" srcdoc="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;min-height:120px" data-document="%s"></iframe>',
             esc_attr($extension),
             esc_attr($name),
             esc_attr($title),

@@ -45,6 +45,34 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/moving' ).catch(
 		() => undefined
 	);
+	await remove( requestUtils, '/orillacart/v1/extensions/once' ).catch(
+		() => undefined
+	);
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions',
+		method: 'POST',
+		data: {
+			id: 'once',
+			name: 'Once',
+			files: {
+				'main.ocs': `
+extension "once" {
+  name: "Once"
+  needs: { assets: [serve, scripts] }
+}
+admin_page "/" { title: "Once", template: "screen.html.twig" } fn(request) { return {} }
+`,
+				'templates/screen.html.twig':
+					'<p id="x-once">Once</p>{{ asset("screen.js") }}',
+				'assets/screen.js': "console.log('x-once ran');",
+			},
+		},
+	} );
+	await requestUtils.rest( {
+		path: '/orillacart/v1/extensions/once/enable',
+		method: 'POST',
+		data: { grant: [ 'assets', 'assets:scripts' ] },
+	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
 		method: 'POST',
@@ -94,6 +122,33 @@ admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { r
 test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/framed' );
 	await remove( requestUtils, '/orillacart/v1/extensions/moving' );
+	await remove( requestUtils, '/orillacart/v1/extensions/once' );
+} );
+
+test( "a screen's code runs once, however late the admin's side loads", async ( {
+	admin,
+	page,
+} ) => {
+	// The admin's side of the frames comes late, as on a first visit over a slow line (PLAN 972).
+	await page.route( /build\/admin\/extension-frame\.js/, async ( route ) => {
+		await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
+		await route.continue();
+	} );
+	let runs = 0;
+	page.on( 'console', ( message ) => {
+		if ( message.text() === 'x-once ran' ) {
+			runs++;
+		}
+	} );
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-once' );
+
+	await expect(
+		page
+			.frameLocator( 'iframe[data-orillacart-frame]' )
+			.locator( '#x-once' )
+	).toHaveText( 'Once' );
+	await page.waitForTimeout( 1000 );
+	expect( runs ).toBe( 1 );
 } );
 
 test( 'a frame that moves to another page is no longer answered', async ( {

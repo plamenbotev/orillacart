@@ -97,7 +97,7 @@ describe( 'a frame', () => {
 			} ),
 		} );
 		const { holder, element, post } = framed();
-		const detach = attach( { element, extension: 'loyalty' } );
+		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
 
 		send( element, {
 			id: 1,
@@ -132,7 +132,6 @@ const PAGE =
 function framed() {
 	const holder = document.createElement( 'div' );
 	const element = document.createElement( 'iframe' );
-	element.srcdoc = PAGE;
 	holder.appendChild( element );
 	document.body.appendChild( holder );
 	const post = jest.fn();
@@ -176,7 +175,9 @@ describe( 'a page the frame moves to (PLAN 968)', () => {
 
 	it( 'is not answered without the key its page was given', () => {
 		const { holder, element, post } = framed();
-		const detach = attach( { element, extension: 'loyalty' } );
+		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
+		// The frame, printed empty, is given its page with the key (PLAN 972).
+		expect( element.srcdoc ).toBe( withKey( PAGE, keyOf( element ) ) );
 		const key = keyOf( element );
 		expect( key ).toMatch( /^[0-9a-f]{32}$/ );
 
@@ -211,9 +212,9 @@ describe( 'a page the frame moves to (PLAN 968)', () => {
 
 	it( 'is not answered with the key of a page given before', () => {
 		const { holder, element } = framed();
-		attach( { element, extension: 'loyalty' } )();
+		attach( { element, extension: 'loyalty', page: PAGE } )();
 		const before = keyOf( element );
-		const detach = attach( { element, extension: 'loyalty' } );
+		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
 		expect( keyOf( element ) ).not.toBe( before );
 
 		send( element, {
@@ -228,8 +229,12 @@ describe( 'a page the frame moves to (PLAN 968)', () => {
 
 	it( 'is not answered when the page has no head to hold a key', () => {
 		const { holder, element } = framed();
-		element.srcdoc = '<p>Elsewhere</p>';
-		const detach = attach( { element, extension: 'loyalty' } );
+		const detach = attach( {
+			element,
+			extension: 'loyalty',
+			page: '<p>Elsewhere</p>',
+		} );
+		expect( element.srcdoc ).toBe( '' );
 
 		send( element, {
 			id: 5,
@@ -249,6 +254,7 @@ describe( "a frame's notice (PLAN 969)", () => {
 			element,
 			extension: 'loyalty',
 			name: 'Loyalty points',
+			page: PAGE,
 		} );
 
 		send( element, {

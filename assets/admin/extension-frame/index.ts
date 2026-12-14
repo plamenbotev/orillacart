@@ -10,5 +10,6 @@ document
 			element,
 			extension: element.dataset.extension ?? '',
 			name: element.dataset.extensionName ?? '',
+			page: element.dataset.document ?? '',
 		} );
 	} );
