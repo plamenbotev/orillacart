@@ -60,13 +60,17 @@ final readonly class AddOnBlockPatterns
         if ($content === '') {
             return null;
         }
+        // What is checked is what is inserted: the pattern as cleaned, its block comments written anew, read as the
+        // editor will read them. A comment parse_blocks would skip in the file (`<!--wp:…`, `<!wp:…>`) is a
+        // block once written anew.
+        $content = ScriptFreeHtml::clean($content);
         foreach (parse_blocks($content) as $block) {
             if (self::holdsHtml($block)) {
                 return null;
             }
         }
 
-        return ScriptFreeHtml::clean($content);
+        return $content;
     }
 
     /**
@@ -77,7 +81,9 @@ final readonly class AddOnBlockPatterns
         $html = false;
         $attributes = \is_array($block['attrs'] ?? null) ? $block['attrs'] : [];
         array_walk_recursive($attributes, static function (mixed $value) use (&$html): void {
-            if (\is_string($value) && str_contains($value, '<')) {
+            // A block prints its attributes as it likes, after the cleaning: HTML there, or a shortcode the page's
+            // content runs after its blocks print, is refused.
+            if (\is_string($value) && (str_contains($value, '<') || str_contains($value, '['))) {
                 $html = true;
             }
         });

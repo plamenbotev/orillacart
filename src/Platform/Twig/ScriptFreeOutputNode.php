@@ -16,7 +16,8 @@ use Twig\Node\Node;
 #[YieldReady]
 final class ScriptFreeOutputNode extends Node
 {
-    public function __construct(Node $body)
+    /** @param string $extension whose template it is: its own data attributes and scripts stay */
+    public function __construct(Node $body, private readonly string $extension)
     {
         parent::__construct(['body' => $body], [], $body->getTemplateLine());
     }
@@ -36,6 +37,8 @@ final class ScriptFreeOutputNode extends Node
             ->outdent()
             ->write('})()')
             ->raw($useYield ? ', false))' : ')')
+            ->raw(', ')
+            ->string($this->extension)
             ->raw(");\n");
     }
 }

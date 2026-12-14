@@ -786,7 +786,7 @@ final readonly class PackageService implements StoppedExtensions
                 continue;
             }
             // What the template's text would run in the browser (design 73): taken out as printed, so said here.
-            foreach ($this->templateWords?->code($path, $content) ?? [] as $code) {
+            foreach ($this->templateWords?->code($path, $content, $extension) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
             // asset("portal.js") names a file of the package (design 59): one it does not have prints nothing.

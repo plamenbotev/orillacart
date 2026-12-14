@@ -140,6 +140,9 @@ async function call(
 		method,
 		data: method === 'GET' ? undefined : payload.body,
 		parse: false,
+		// The answer is the route's own: a redirect would be followed with the nonce, to any route of the
+		// site's REST API, answered as the person viewing the page (PLAN 958).
+		redirect: 'error',
 	} ).catch( ( error: unknown ) => error ) ) as Response;
 	const status = typeof response?.status === 'number' ? response.status : 0;
 	const data: unknown =

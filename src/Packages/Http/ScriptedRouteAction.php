@@ -80,6 +80,12 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
             ScriptResponse::HTML => ['html' => $this->templates->render((string) $answer->template, $answer->data ?? [])],
             default => null,
         };
+        if ($body === null && $answer->kind === ScriptResponse::REDIRECT && $this->authorization->userId() !== null) {
+            // A signed-in caller is a script with the caller's sign-in (WordPress takes a followed link as a
+            // visitor's): it follows a redirect with the nonce, and a route of the site's REST API sent to would
+            // answer as that user (PLAN 958). A redirect is for a visitor's browser.
+            return $this->json->error(409, 'orillacart_extension_refused', 'A route sends a visitor on, not a signed-in caller: answer this caller with JSON (respond.json).');
+        }
         if ($body === null) {
             return $answer->kind === ScriptResponse::REDIRECT
                 ? $this->redirect->to((string) $answer->url, $answer->status)

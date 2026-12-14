@@ -33,7 +33,7 @@ final class ExtensionAssetsExtension extends AbstractExtension
         if ($tag !== '' && str_ends_with($name, '.js')) {
             $url = $this->assets->url($extension, $name);
             if ($url !== null) {
-                ScriptFreeHtml::allow($url);
+                ScriptFreeHtml::allow($url, $extension);
             }
         }
 

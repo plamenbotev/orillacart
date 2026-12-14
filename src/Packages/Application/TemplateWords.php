@@ -34,9 +34,10 @@ interface TemplateWords
 
     /**
      * What the template's own text would run in the browser (design 73): an inline script, an `on…` attribute, a
-     * `javascript:` address, with the line of each. What it prints is cleaned of these anyway; this says so first.
+     * `javascript:` address, and any element or attribute an extension's HTML may not hold, with the line of each.
+     * What it prints is cleaned of these anyway; this says so first. `$extension` is whose template it is.
      *
      * @return list<array{line: int, message: string}>
      */
-    public function code(string $path, string $source): array;
+    public function code(string $path, string $source, ?string $extension = null): array;
 }

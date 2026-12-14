@@ -37,7 +37,7 @@ final class RichSiteBlocksTest extends RestTestCase
             tabs: list { label: "Tabs", fields: { title: text { label: "Title" }, icon: image { label: "Icon" } } }
           }
           fn render(settings, context) {
-            return "<div class='tabs' data-post='" ~ str(context.post_id ?? 0) ~ "'>" ~ context.content ~ "</div>"
+            return "<div class='tabs' data-x-blocks-post='" ~ str(context.post_id ?? 0) ~ "' data-wp-bind--srcdoc='context.h' data-post='1'>" ~ context.content ~ "</div>"
           }
         }
         site_block "titled" {
@@ -46,6 +46,8 @@ final class RichSiteBlocksTest extends RestTestCase
         }
         pattern "hero" { title: "Hero", description: "A big start", categories: ["banner"], file: "patterns/hero.html" }
         pattern "bad" { title: "Bad", file: "patterns/bad.html" }
+        pattern "hidden" { title: "Hidden", file: "patterns/hidden.html" }
+        pattern "called" { title: "Called", file: "patterns/called.html" }
         OCS;
 
     private PackageService $packages;
@@ -74,6 +76,10 @@ final class RichSiteBlocksTest extends RestTestCase
             'assets/tabs-editor.js' => 'window.orillacart.block.get()',
             'patterns/hero.html' => '<!-- wp:paragraph --><p onclick="go()">Hello</p><!-- /wp:paragraph -->',
             'patterns/bad.html' => '<!-- wp:paragraph {"content":"<img src=x onerror=go()>"} --><p>Hi</p><!-- /wp:paragraph -->',
+            // A comment parse_blocks skips in the file, which the cleaning writes anew as a block (PLAN 962 review).
+            'patterns/hidden.html' => '<!--wp:search {"label":"<a data-wp-bind--href=\\"context.u\\">Search</a>","buttonPosition":"button-only"} /-->',
+            // The search block prints its label as it is, after the cleaning: the page's content then runs it.
+            'patterns/called.html' => '<!-- wp:search {"label":"[audio src=https://e.example/a.mp3]"} /-->',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         $enabled = $this->request('POST', '/extensions/blocks/enable', ['grant' => ['assets', 'assets:scripts']], nonce: true);
@@ -150,7 +156,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertTrue($tabs->inner());
 
         $html = $tabs->renderIn([], new BlockPlace(5, false, '<p>inner</p><script src="/shop-block.js"></script>'));
-        self::assertStringStartsWith('<div class="tabs" data-post="5"><p>inner</p><script src="/shop-block.js"></script></div>', $html, 'the inner blocks are the owner\'s, printed as they are');
+        self::assertStringStartsWith('<div class="tabs" data-x-blocks-post="5"><p>inner</p><script src="/shop-block.js"></script></div>', $html, 'the inner blocks are the owner\'s, printed as they are; of data attributes only the extension\'s own stay (PLAN 959)');
         self::assertMatchesRegularExpression('#<script src="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.js" defer></script>#', $html);
         self::assertMatchesRegularExpression('#<link rel="stylesheet" href="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.css">#', $html);
 
@@ -182,11 +188,16 @@ final class RichSiteBlocksTest extends RestTestCase
         $hero = $this->provider('blocks_hero');
         self::assertInstanceOf(ScriptedBlockPattern::class, $hero);
         self::assertSame(['Hero', 'A big start', ['banner']], [$hero->title(), $hero->description(), $hero->categories()]);
-        self::assertSame('<!-- wp:paragraph --><p >Hello</p><!-- /wp:paragraph -->', AddOnBlockPatterns::content($hero));
+        self::assertSame('<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->', AddOnBlockPatterns::content($hero));
 
         $bad = $this->provider('blocks_bad');
         self::assertInstanceOf(ScriptedBlockPattern::class, $bad);
         self::assertNull(AddOnBlockPatterns::content($bad), 'a block may print an attribute as it is: HTML there is refused');
+        foreach (['blocks_hidden' => 'a block comment written anew is checked as written', 'blocks_called' => 'a shortcode in an attribute is refused'] as $id => $why) {
+            $pattern = $this->provider($id);
+            self::assertInstanceOf(ScriptedBlockPattern::class, $pattern);
+            self::assertNull(AddOnBlockPatterns::content($pattern), $why);
+        }
     }
 
     public function testTheGuidesLayoutBlockPassesTheCheck(): void

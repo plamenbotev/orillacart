@@ -721,7 +721,8 @@ mailing_list "newsletter" {
   `read_only` and names none of these waits for the owner's yes as `changes`. `run(arguments, call)` gets the arguments and `call: { user_id, key_name }`; a `fail refused`
   is shown to the assistant as the tool's refusal.
 - A `product_block` is a block the editor can place on product pages. `render(product, settings)` answers HTML,
-  which the shop cleans (tags and attributes a post may hold) before printing. Escape text with `html.escape`.
+  which the shop cleans (tags and attributes a post may hold, and of those only what a template may print, §10)
+  before printing. Escape text with `html.escape`.
 - A `site_block` is a block the editor and the Site Editor can place anywhere. `settings` declares what the owner
   fills in the block's sidebar, as the extension's own settings are declared (text, number, boolean, choice);
   `render(settings)` gets what was set (a setting never set is missing) and answers HTML, cleaned as a product
@@ -771,7 +772,8 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
 - **A `pattern`** is a layout the editor offers to insert: the file under `patterns/` (block markup, as the code
   editor shows it) with a `title`, `description` and `categories` (WordPress's: `banner`, `buttons`, `columns`,
   `featured`, `footer`, `gallery`, `header`, `text`; `shop` when none). Inserting it writes it into the post, so it
-  is cleaned as a template prints (no script, no handlers), and one whose blocks' attributes hold HTML is left out.
+  is cleaned as a template prints (no script, no handlers), and one whose blocks' attributes hold HTML or a `[`
+  (a block prints its attributes as it likes, and the page then runs shortcodes) is left out, as cleaned.
 - A `product_block` takes `assets` too.
 - A `mailing_list` is a list the newsletter sign-up can subscribe to. `subscriber` has `email` and `name`.
 
@@ -837,7 +839,9 @@ and headers. It answers with a map or
 list, sent as JSON (a map inside the answer stays a map, `{}` and `{ 0: … }` too; at the top of the answer WordPress writes such a map as a list, so give it a key), or with one of `respond.json(data, status?)`, `respond.error(status, message)`,
 `respond.redirect(url, status?)` and `respond.html(template, data?, status?)`. A redirect goes to a path or
 address of the site, or over https to a host declared in `needs.http`; anywhere else is an error. Its status is
-301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). Because WordPress's REST server
+301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). A redirect is
+for a visitor's browser: a signed-in caller (a script calling with the user's nonce, such as an admin screen's
+`orillacart.api()`) gets 409 instead, since what it is sent to would answer as that user. Because WordPress's REST server
 answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. A stopped extension's routes
 answer 503 with a plain message. The same routes become the assistant's tools when declared as such (PLAN 331).
 
@@ -891,8 +895,9 @@ the site and its uploads.
 
 ```js
 // assets/tickets.js
-document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', async () => {
-  const result = await window.orillacart.api('POST', `/x/support/tickets/${button.dataset.close}/close`);
+// in the template: <button type="button" data-x-support-close="{{ ticket.id }}">Close</button>
+document.querySelectorAll('[data-x-support-close]').forEach((button) => button.addEventListener('click', async () => {
+  const result = await window.orillacart.api('POST', `/x/support/tickets/${button.dataset.xSupportClose}/close`);
   window.orillacart.notice(result.ok ? 'Closed.' : result.message, result.ok ? 'success' : 'error');
 }));
 ```
@@ -991,7 +996,7 @@ template_data "storefront/product.html.twig" fn(context) {
   `account_after` slot) is not cached, so a `who: account` route works from it:
 
   ```twig
-  <button type="button" data-use-points>{{ __('Use my points') }}</button>
+  <button type="button" data-x-loyalty-use-points>{{ __('Use my points') }}</button>
   {{ json_data({ points: 100 }) }}
   {{ asset('points.js') }}
   ```
@@ -999,21 +1004,50 @@ template_data "storefront/product.html.twig" fn(context) {
   ```js
   // assets/points.js
   const { points } = JSON.parse(document.querySelector('script[type="application/json"]').textContent);
-  document.querySelector('[data-use-points]').addEventListener('click', async () => {
+  document.querySelector('[data-x-loyalty-use-points]').addEventListener('click', async () => {
     const result = await window.orillacart.api('POST', '/x/loyalty/points/use', { points });
     alert(result.ok ? result.data.message : result.message);
   });
   ```
 
-- **No code in a template.** What an extension's template prints is cleaned as it prints it, whatever put it
-  together (its text, `raw`, a handler's HTML, a tag built of pieces): a `<script>` stays only as data
-  (`application/json`, `application/ld+json`) or as one `asset()` printed; `on…` attributes, `javascript:`,
-  `vbscript:` and `data:` addresses (an image's `data:image/…` aside), `srcdoc`, `<base>`'s address,
-  `<meta http-equiv>` and `<object>`/`<embed>` sources are taken out. A piece that ends inside a tag or a
-  comment, a `<` inside a script, a style, a textarea or a title, and `<noscript>` escape the whole piece, as text.
-  The static check refuses an inline script, an `on…` attribute and a `javascript:` link in the template's text,
-  so this is said before it is shown. `json_data(value)` prints `<script type="application/json">` with the
-  value as JSON, which cannot close the tag; the theme's templates are not touched.
+- **What a template may print.** What an extension's template prints is cleaned as it prints it, whatever put
+  it together (its text, `raw`, a handler's HTML, a tag built of pieces). The cleaning keeps what is known to show
+  something and takes out everything else, however harmless it looks: a list of what is dangerous always misses
+  something a browser or another script on the page reads as an instruction.
+  - **Elements**: text, headings, lists, tables, links, images, pictures, audio and video, details, and fields
+    (`input`, `select`, `textarea`, `button`, `label`); `<svg>` with the elements of a picture that only draws.
+    A `<script>` stays only as data (`application/json`, `application/ld+json`, as `json_data()` prints) or as
+    one `asset()` printed for this extension. Taken out with what they hold: other scripts, frames, objects and
+    embeds, `<template>`, `<noscript>`, `<title>`, MathML and `<foreignObject>`. Any other element goes and
+    what it holds stays: a `<form>` (the page's own forms are the shop's; a screen or a page sends through its
+    routes), `<base>`, `<meta>`, `<link>`, `<dialog>`.
+  - **Attributes**: `id`, `class`, `title`, `lang`, `dir`, `hidden`, `role`, `tabindex`, `style`, `aria-…`,
+    microdata (`itemprop`, `itemscope`, `itemtype`), and each element's own (`href`, `src`, `alt`, a field's
+    `name` and `value`…). Not `on…`, `form`, `formaction`, `ping`, `srcdoc`, `popover` or anything else unknown.
+  - **Data attributes**: only the extension's own, `data-x-<id>` and `data-x-<id>-…` (`data-x-loyalty-portal`,
+    read in a script as `dataset.xLoyaltyPortal`). Others are not data to every script: `data-wp-…` are
+    WordPress's Interactivity directives, which can set a frame's contents, and another library on the theme may
+    read its own.
+  - **Ids and field names** are the extension's own too: `x-<id>` or `x-<id>-…` (`id="x-loyalty-total"`,
+    `name="x-loyalty-note"`). WordPress and the shop find things by id (the first `script#wp-emoji-settings` on
+    the page names the emoji script to load), and a field inside the shop's checkout form is sent with it. A data
+    script keeps only its `type` and the extension's data attributes: find it by those.
+  - **Data scripts and styles** are written anew: a data script's JSON re-encoded (what is not JSON goes), and in
+    a style every `[` followed by a space, so neither holds a shortcode the page's content would run.
+  - **Addresses** (`href`, `src`, `srcset`, `poster`, `cite`): a path, a query, a fragment, `http:`, `https:`,
+    `mailto:` or `tel:`; a picture may be `data:image/png`, `gif`, `jpeg`, `webp` or `avif`. A `target` is
+    `_blank` or `_self`.
+  - **Comments**: only a block's (`<!-- wp:… -->`, in a pattern), written anew.
+  - **Structure**: the piece is read as a browser builds it and written anew, every value escaped again; it
+    closes what it opens and closes nothing it did not open, so a slot's `</form>` cannot end the checkout's
+    form. A piece that ends inside a tag or a comment, or that a browser builds in ways the reading cannot follow
+    (loose text inside a table, misnested `<b><p></b>`), is escaped whole, as text.
+
+  The static check says, before it is shown, what a template's own text holds that is taken out: an inline
+  script, an `on…` attribute, a `javascript:` link, an element or an attribute not allowed, a data attribute that
+  is not the extension's. `json_data(value)` prints `<script type="application/json">` with the value as JSON,
+  which cannot close the tag; the theme's templates are not touched. A product or site block's HTML, and an
+  extension's email, is cleaned as a post's (WordPress's own list) and then as a template's.
 - `template_data "<template>" fn(context)`: adds to the context of one of the storefront's own templates, under
   `ext.<extension>`; in the template, `{{ ext.greeter.badge }}`. The handler is given the template's context, so
   only `storefront/…` templates and the extension's own (`x/<id>/…`) can be named (never an email, an invoice or an admin
@@ -1028,7 +1062,7 @@ template_data "storefront/product.html.twig" fn(context) {
 
   ```twig
   {{ asset('portal.css') }}
-  <div data-portal></div>
+  <div data-x-loyalty-portal></div>
   <img src="{{ asset('icons/star.svg') }}" alt="">
   {{ asset('portal.js') }}
   ```
@@ -1039,8 +1073,11 @@ template_data "storefront/product.html.twig" fn(context) {
   written under the site's uploads with a name that carries a hash of its content: browsers cache it for long
   and a change is a new URL. The name is written as a string, so the check can see the file is in the package;
   `asset()` needs `assets: serve` under `needs` for stylesheets and SVG, and `assets: [serve, scripts]` for
-  scripts too, and for an SVG that does more than draw (a `<script>`, `<style>`, `<a>`, `<foreignObject>`, an
-  `on…` attribute, a reference that is not to a part of the picture itself): a script runs in the browser of whoever opens a page it is on, the manager included, so it is a
+  scripts too, and for an SVG that holds an element that does more than draw (a `<script>`, `<style>`, `<a>`,
+  `<foreignObject>`, an animation). Without `assets: scripts` an SVG is served as it was checked: read as UTF-8
+  (a file in another encoding is not served, since a browser and the check could read it differently), written
+  anew, with any attribute not known to draw (`on…`, a reference that is not to a part of the picture itself, a
+  drawing program's own) left out. A script runs in the browser of whoever opens a page it is on, the manager included, so it is a
   permission of its own, and the manager reads that, granting it. The script may use `window.orillacart.api()` to
   call the extension's routes. Plain JavaScript and CSS, as the package has them: a bundle built elsewhere is a
   file like any other.

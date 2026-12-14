@@ -107,31 +107,54 @@ final class ExtensionAssetsTest extends TestCase
         self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/run.svg'));
     }
 
-    /** @return iterable<string, array{string, bool}> */
+    public function testWhatIsServedIsThePictureAsItWasChecked(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-09');
+        $this->package->write('assets/icons/badge.svg', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><circle r="4"/></svg>', $at);
+        // A parser reads this as a comment around the script; a browser, which knows no UTF-7, reads the script (PLAN 961).
+        $this->package->write('assets/icons/seven.svg', '<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg">+ADwAIQAtAC0-<script>alert(1)</script>+AC0ALQA+-</svg>', $at);
+        $this->package->enable(['assets'], ['assets'], $at);
+
+        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/badge.svg'));
+        self::assertSame(['loyalty', 'icons/badge.svg', '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'], end($this->published), 'the handler left out of the file served');
+        self::assertSame('', $this->assets->tag('loyalty', 'icons/seven.svg'), 'not UTF-8: not served');
+    }
+
+    /** @return iterable<string, array{string, ?string}> */
     public static function svgs(): iterable
     {
-        $svg = static fn(string $inside, string $attributes = ''): string => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"' . $attributes . '>' . $inside . '</svg>';
-        yield 'a picture' => [$svg('<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><g fill="url(#g)"><path d="M0 0h10v10z"/><use href="#a"/><text x="1" y="2">Hi</text></g>'), true];
-        yield 'with a declaration' => ['<?xml version="1.0" encoding="UTF-8"?>' . $svg('<circle r="4"/>'), true];
-        yield 'a script' => [$svg('<script>alert(1)</script>'), false];
-        yield 'a script in capitals' => [$svg('<SCRIPT>alert(1)</SCRIPT>'), false];
-        yield 'an event' => [$svg('<circle r="4"/>', ' onload="alert(1)"'), false];
-        yield 'a page inside' => [$svg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" src="javascript:alert(1)"/></foreignObject>'), false];
-        yield 'a link' => [$svg('<a xlink:href="javascript:alert(1)"><circle r="4"/></a>'), false];
-        yield 'a picture from elsewhere' => [$svg('<use href="https://evil.example/x.svg#a"/>'), false];
-        yield 'an animation' => [$svg('<set attributeName="href" to="javascript:alert(1)"/>'), false];
-        yield 'a style sheet' => [$svg('<style>@import url(https://evil.example/x.css);</style>'), false];
-        yield 'a paint from elsewhere' => [$svg('<rect fill="url(https://evil.example/x)"/>'), false];
-        yield 'an entity' => ['<!DOCTYPE svg [<!ENTITY x "<script>alert(1)</script>">]>' . $svg('&x;'), false];
-        yield 'not XML' => ['<svg><path></svg>', false];
-        yield 'not an SVG' => ['<html><body/></html>', false];
-        yield 'nothing' => ['', false];
+        $open = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"';
+        $svg = static fn(string $inside, string $attributes = ''): string => $open . $attributes . '>' . $inside . '</svg>';
+        $picture = '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><g fill="url(#g)"><path d="M0 0h10v10z"/><use href="#a"/><text x="1" y="2">Hi &amp; bye</text></g>';
+        yield 'a picture' => [$svg($picture), $svg($picture)];
+        yield 'with a declaration' => ['<?xml version="1.0" encoding="UTF-8"?>' . $svg('<circle r="4"/>'), $svg('<circle r="4"/>')];
+        yield 'a script' => [$svg('<script>alert(1)</script>'), null];
+        yield 'a script in capitals' => [$svg('<SCRIPT>alert(1)</SCRIPT>'), null];
+        yield 'a page inside' => [$svg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" src="javascript:alert(1)"/></foreignObject>'), null];
+        yield 'a link' => [$svg('<a xlink:href="javascript:alert(1)"><circle r="4"/></a>'), null];
+        yield 'an animation' => [$svg('<set attributeName="href" to="javascript:alert(1)"/>'), null];
+        yield 'a style sheet' => [$svg('<style>@import url(https://evil.example/x.css);</style>'), null];
+        // What is not known to draw is left out of what is served: the attribute, not the picture.
+        yield 'an event' => [$svg('<circle r="4"/>', ' onload="alert(1)" version="1.1"'), $svg('<circle r="4"/>', ' version="1.1"')];
+        yield 'a picture from elsewhere' => [$svg('<use href="https://evil.example/x.svg#a"/>'), $svg('<use/>')];
+        yield 'a paint from elsewhere' => [$svg('<rect fill="url(https://evil.example/x)"/>'), $svg('<rect/>')];
+        yield 'a paint behind a CSS escape' => [$svg('<rect style="fill:\\75rl(https://evil.example/x)"/>'), $svg('<rect/>')];
+        // libxml decodes UTF-7 and a browser does not: "+ADw-!--" is a comment to one and text to the other, and
+        // the <script> between is one to the browser only (PLAN 961).
+        yield 'UTF-7' => ['<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg">+ADwAIQAtAC0-<script>alert(1)</script>+AC0ALQA+-</svg>', null];
+        yield 'another encoding' => ['<?xml version="1.0" encoding="ISO-8859-1"?>' . $svg('<circle r="4"/>'), null];
+        yield 'not UTF-8' => [$svg('<text>caf' . "\xE9" . '</text>'), null];
+        yield 'an entity' => ['<!DOCTYPE svg [<!ENTITY x "<script>alert(1)</script>">]>' . $svg('&x;'), null];
+        yield 'not XML' => ['<svg><path></svg>', null];
+        yield 'not an SVG' => ['<html><body/></html>', null];
+        yield 'nothing' => ['', null];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('svgs')]
-    public function testAPlainSvgOnlyDraws(string $svg, bool $plain): void
+    public function testAPlainSvgOnlyDrawsAndIsServedAsChecked(string $svg, ?string $served): void
     {
-        self::assertSame($plain, \OrillaCart\Packages\Application\PlainSvg::is($svg));
+        self::assertSame($served, \OrillaCart\Packages\Application\PlainSvg::clean($svg));
+        self::assertSame($served !== null, \OrillaCart\Packages\Application\PlainSvg::is($svg));
     }
 
     public function testAnEnabledExtensionsFilesArePrintedAsTagsOnceAndServed(): void

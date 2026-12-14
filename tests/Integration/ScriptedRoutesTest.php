@@ -130,6 +130,10 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertSame(['got' => ['a' => 1], 'manager' => true], $this->data($echo));
         $mine = $this->request('GET', '/x/pages/mine');
         self::assertSame(get_current_user_id(), $this->data($mine)['id']);
+        // A script with the manager's nonce would follow it to /wp-json/wp/v2/users as the manager (PLAN 958).
+        $sent = $this->request('GET', '/x/pages/away', nonce: true);
+        self::assertSame(409, $sent->get_status(), 'a signed-in caller is not sent on');
+        self::assertArrayNotHasKey('Location', $sent->get_headers());
     }
 
     public function testOnlyAVisitorsFormsAreCountedEachExtensionsApartAndARoutesOwnAlone(): void

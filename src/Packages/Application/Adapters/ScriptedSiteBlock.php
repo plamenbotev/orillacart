@@ -85,16 +85,43 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         }
         $html = Values::text($html);
         if ($mark === '') {
-            $html = $this->cleaner->clean($html);
+            $html = $this->cleaner->clean($html, $this->loaded->package->slug());
         } else {
-            // Each part around the mark is cleaned by itself, so the mark is where an element's content is: inside
-            // a tag (`<div title="mark">`) the part before it is no tag at all and prints as text, and the inner
-            // blocks' own quotes and brackets never close an attribute of the extension's.
-            $parts = array_map($this->cleaner->clean(...), explode($mark, $html));
-            $html = \count($parts) === 1 ? $parts[0] . $place->content : implode($place->content, $parts);
+            // Cleaned whole, so the block's elements around the mark stay open around it; the mark is replaced only
+            // where it stands as an element's content, never inside a tag (`<div title="mark">`), where the inner
+            // blocks' own quotes and brackets would close an attribute of the extension's.
+            $clean = $this->cleaner->clean($html, $this->loaded->package->slug());
+            if (self::onlyAsContent($clean, $mark)) {
+                $html = str_contains($clean, $mark) ? str_replace($mark, $place->content, $clean) : $clean . $place->content;
+            } else {
+                // Each part around the mark is cleaned by itself: the part before a mark inside a tag is no tag at
+                // all, and prints as text.
+                $parts = array_map(fn(string $part): string => $this->cleaner->clean($part, $this->loaded->package->slug()), explode($mark, $html));
+                $html = \count($parts) === 1 ? $parts[0] . $place->content : implode($place->content, $parts);
+            }
         }
 
         return $html === '' ? '' : $html . Assets::tags($this->assets, $this->loaded, $this->declaration);
+    }
+
+    /**
+     * Whether each mark in the cleaned HTML stands between tags, not inside one: there every "<" begins a tag and
+     * every ">" in a value is an entity, so the last "<" before it is closed by a ">" after it.
+     */
+    private static function onlyAsContent(string $clean, string $mark): bool
+    {
+        $offset = 0;
+        while (($at = strpos($clean, $mark, $offset)) !== false) {
+            $before = substr($clean, 0, $at);
+            $open = strrpos($before, '<');
+            $close = strrpos($before, '>');
+            if ($open !== false && ($close === false || $close < $open)) {
+                return false;
+            }
+            $offset = $at + \strlen($mark);
+        }
+
+        return true;
     }
 
     public function editor(): ?BlockEditor

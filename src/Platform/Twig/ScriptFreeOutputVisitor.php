@@ -29,12 +29,13 @@ final class ScriptFreeOutputVisitor implements NodeVisitorInterface
         if (!$node instanceof ModuleNode && !$node instanceof BlockNode && !$node instanceof MacroNode) {
             return $node;
         }
-        if (PackageTemplateLoader::extensionOf($node->getSourceContext()?->getPath() ?? '') === null) {
+        $extension = PackageTemplateLoader::extensionOf($node->getSourceContext()?->getPath() ?? '');
+        if ($extension === null) {
             return $node;
         }
         $body = $node->getNode('body');
         if (!$body instanceof ScriptFreeOutputNode) {
-            $node->setNode('body', new ScriptFreeOutputNode($body));
+            $node->setNode('body', new ScriptFreeOutputNode($body, $extension));
         }
 
         return $node;

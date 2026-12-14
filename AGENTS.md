@@ -98,7 +98,11 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 
 Money, personal data and other people's code pass through this plugin.
 
-- Allow what is known, refuse the rest: an allow-list, not a list of the forbidden.
+- Allow what is known, refuse the rest: an allow-list, not a list of the forbidden. A deny-list always leaves an
+  escape, something a browser, a parser or another script reads in a way the list did not foresee (PLAN 956
+  found three in one deny-list of HTML). This holds for HTML and CSS, file types and names, URL schemes,
+  attributes, redirect targets, fields a request may set, and whatever is read from outside. Where the thing
+  checked is passed on, pass on what was checked, written anew, not the bytes it was checked from.
 - Every route declares who may call it (`#[Route(…, capability: …)]`); a public write is rate-limited.
 - Extension scripts and others' templates run sandboxed. New compiler output must be allowed by
   `GeneratedCodeGate`, and new template functions by the sandbox policy.

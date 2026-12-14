@@ -13,17 +13,22 @@ admin screen or block needs real JavaScript: forbidding it is no answer either.
 **What an extension's template prints is cleaned, as it prints it.** Escaping is not enough: `href="{{ url }}"`
 escapes a `javascript:` URL into a working one, and `<scr{{ "ipt" }}>` is a tag only once printed. So the body,
 every block and every macro of a template from an extension's package (its own, `x/<extension>/…`, and its
-overrides of the shop's) is captured and cleaned with WordPress's HTML API before it is printed
-(`ExtensionOutputVisitor`, `ScriptFreeHtml`). Taken out: `<script>` of any type but `application/json` and
-`application/ld+json` (it stays as data, its `src` gone), every `on…` attribute, a URL of the `javascript:`,
-`vbscript:` or `data:` kind in any attribute (`data:image/…` in an image's `src` stays), `srcdoc`, `<base>`'s
-href, `<meta http-equiv>`, `<object>`, `<embed>` and `<applet>`'s source. A tag left open at the end of a piece
-is escaped, so a piece cannot run into what the shop prints after it. A template the shop includes from one of
+overrides of the shop's) is captured and cleaned before it is printed (`ScriptFreeOutputVisitor`,
+`ScriptFreeHtml`). The cleaning is an allow-list (`PlainHtml`, PLAN 959–963): WordPress's HTML processor reads the
+piece as a browser builds it, and the piece is written anew from what was read, keeping only the elements,
+attributes and addresses known to show something, every value escaped again. A first version took out a list of
+the dangerous (`on…`, `javascript:`, `srcdoc`, `<base>`…) and passed the rest; a review found what the list
+missed: WordPress's own Interactivity directives (`data-wp-bind--srcdoc`), an address `esc_url` would not write
+again keeping its `>` for `wptexturize`, a slot's `</form>` ending the checkout's form. Data attributes are the
+extension's own (`data-x-<id>…`): which names other scripts read cannot be listed. A piece is balanced: it closes
+what it opens and nothing it did not open. A piece the processor cannot follow, or one ending inside a tag or a
+comment, is escaped, so it cannot run into what the shop prints after it. A template the shop includes from one of
 the extension's is cleaned with it: the shop's own templates hold no script but data. The theme's templates and
 the untrusted folders' (design 65) are not touched: an add-on that offers those decides who writes them.
 
 **And the check says so first.** The static check reads each template's text and refuses an inline `<script>`
-(not data) and an `on…` attribute, saying to move the code to a file under `assets/`. Data a script needs goes in
+(not data) and an `on…` attribute, saying to move the code to a file under `assets/`, and names each element and
+attribute the cleaning would take out. Data a script needs goes in
 with `json_data(value)`, a `<script type="application/json">` the browser never runs, its text safe inside the
 tag. `api_nonce()` is gone: a script calls the extension's routes through `window.orillacart.api()`.
 
@@ -31,7 +36,9 @@ tag. `api_nonce()` is gone: a script calls the extension's routes through `windo
 the package's `.js` too, and the manager reads, granting it, what it means: code that runs in the browser of
 whoever opens a page it is on, the manager included. In the storefront's own page nothing stronger is possible: a
 script there is on the site's origin, with whatever the page holds. That is why it is asked for by name. A
-script `asset()` printed is the one kind the cleaning lets run: its address, served this request, and `defer`.
+script `asset()` printed for the extension is the one kind the cleaning lets run: its address, served this request
+for the same extension, and `defer`. An SVG served without `assets: scripts` is the picture as the check read it,
+written anew in UTF-8 (PLAN 961): bytes read one way by the check and another by a browser (UTF-7) hid a script.
 
 **An extension's admin screen runs in a frame of its own.** The screen is a sandboxed iframe
 (`sandbox="allow-scripts"`, no `allow-same-origin`): an origin of its own, so no cookies, no nonce, nothing of
