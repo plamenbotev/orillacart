@@ -18,8 +18,9 @@ interface ExtensionFrames
      *
      * @param string $html  the screen, as the extension's template printed it (cleaned of inline code already)
      * @param string $title what the frame is called for a screen reader
+     * @param string $name  the extension's name, which the admin puts before the screen's notices
      */
-    public function render(string $extension, string $html, string $title): string;
+    public function render(string $extension, string $html, string $title, string $name): string;
 
     /** The document a frame holds: the HTML with the admin's styles, the bridge, and the policy that holds it. */
     public function document(string $extension, string $html): string;

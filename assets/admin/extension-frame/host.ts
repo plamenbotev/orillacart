@@ -5,6 +5,7 @@
  * key put in that page, and a page the frame moves itself to has none.
  */
 import apiFetch from '@wordpress/api-fetch';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	FROM_FRAME,
@@ -31,6 +32,8 @@ export type BlockSettings = {
 export type Frame = {
 	element: HTMLIFrameElement;
 	extension: string;
+	/** The extension's name, put before the screen's notices; its id when it has none. */
+	name?: string;
 	block?: BlockSettings;
 };
 
@@ -212,7 +215,13 @@ function notice( frame: Frame, text: string, tone: string ): void {
 		TONES.includes( tone ) ? tone : 'info'
 	} is-dismissible`;
 	const line = document.createElement( 'p' );
-	line.textContent = text.slice( 0, 500 );
+	// The extension's name first: a notice of its own would read as the shop's otherwise (PLAN 969).
+	line.textContent = sprintf(
+		/* translators: 1: an extension's name, 2: what its screen says */
+		__( '%1$s: %2$s', 'orillacart' ),
+		frame.name || frame.extension,
+		text.slice( 0, 500 )
+	);
 	box.appendChild( line );
 	const close = document.createElement( 'button' );
 	close.type = 'button';

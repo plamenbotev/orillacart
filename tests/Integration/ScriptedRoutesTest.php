@@ -274,7 +274,7 @@ final class ScriptedRoutesTest extends RestTestCase
         unset($_GET['state']);
         // The screen, from the template with the handler's data, in a frame of its own (design 73). Its script is
         // printed once in the process, which another test of the run may have rendered first.
-        self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" sandbox="allow-scripts" ', $printed);
+        self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" data-extension-name="Pages" sandbox="allow-scripts" ', $printed);
         self::assertSame(1, preg_match('#srcdoc="([^"]*)"#', $printed, $match));
         $document = html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5);
         self::assertStringContainsString('<body class="wp-core-ui"><p class="tickets">3 open, open, manager yes</p>', $document);

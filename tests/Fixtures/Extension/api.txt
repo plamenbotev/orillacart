@@ -1,4 +1,4 @@
-version 32
+version 33
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -854,7 +854,8 @@ OrillaCart\Extension\Shipping\Units::weightFactor(string $from, string $to): flo
 OrillaCart\Extension\Storefront\BlockEditor is final readonly class
 OrillaCart\Extension\Storefront\BlockEditor::$document: string readonly
 OrillaCart\Extension\Storefront\BlockEditor::$extension: string readonly
-OrillaCart\Extension\Storefront\BlockEditor::__construct(string $document, string $extension = optional): mixed
+OrillaCart\Extension\Storefront\BlockEditor::$name: string readonly
+OrillaCart\Extension\Storefront\BlockEditor::__construct(string $document, string $extension = optional, string $name = optional): mixed
 OrillaCart\Extension\Storefront\BlockPattern is interface
 OrillaCart\Extension\Storefront\BlockPattern::categories(): array
 OrillaCart\Extension\Storefront\BlockPattern::content(): string

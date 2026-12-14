@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Translations;
 
 /**
  * An extension's screen in the admin, in a frame of its own (design 73): a sandboxed iframe whose document is the
@@ -28,17 +29,19 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         $meta = $this->meta('build/admin/extension-frame');
         wp_enqueue_script(self::HOST, plugins_url('build/admin/extension-frame.js', $this->context->pluginFile), $meta['dependencies'], $meta['version'], ['in_footer' => true]);
+        wp_set_script_translations(self::HOST, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
         wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . wp_json_encode(['admin' => admin_url()]) . ';', 'before');
         wp_enqueue_media();
     }
 
-    public function render(string $extension, string $html, string $title): string
+    public function render(string $extension, string $html, string $title, string $name): string
     {
         $document = $this->document($extension, $html);
 
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;min-height:120px" srcdoc="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;min-height:120px" srcdoc="%s"></iframe>',
             esc_attr($extension),
+            esc_attr($name),
             esc_attr($title),
             htmlspecialchars($document, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'),
         );

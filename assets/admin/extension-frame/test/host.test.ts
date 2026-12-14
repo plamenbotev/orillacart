@@ -108,7 +108,7 @@ describe( 'a frame', () => {
 		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 
 		expect( holder.querySelector( '.notice-warning' )?.textContent ).toBe(
-			'This extension was asked a lot at once.'
+			'loyalty: This extension was asked a lot at once.'
 		);
 		expect( post ).toHaveBeenLastCalledWith(
 			expect.objectContaining( {
@@ -204,7 +204,7 @@ describe( 'a page the frame moves to (PLAN 968)', () => {
 			key,
 		} );
 		expect( holder.querySelector( '.notice' )?.textContent ).toBe(
-			'Saved.'
+			'loyalty: Saved.'
 		);
 		detach();
 	} );
@@ -238,6 +238,28 @@ describe( 'a page the frame moves to (PLAN 968)', () => {
 			key: '',
 		} );
 		expect( holder.querySelector( '.notice' ) ).toBeNull();
+		detach();
+	} );
+} );
+
+describe( "a frame's notice (PLAN 969)", () => {
+	it( "begins with its extension's name, so it does not read as the shop's own", () => {
+		const { holder, element } = framed();
+		const detach = attach( {
+			element,
+			extension: 'loyalty',
+			name: 'Loyalty points',
+		} );
+
+		send( element, {
+			id: 6,
+			kind: 'notice',
+			payload: { text: 'Reconnect your payments.', tone: 'error' },
+			key: keyOf( element ),
+		} );
+		expect( holder.querySelector( '.notice-error' )?.textContent ).toBe(
+			'Loyalty points: Reconnect your payments.'
+		);
 		detach();
 	} );
 } );

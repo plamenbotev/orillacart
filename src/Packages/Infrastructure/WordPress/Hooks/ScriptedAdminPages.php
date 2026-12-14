@@ -121,7 +121,7 @@ final class ScriptedAdminPages
             // The template is sandboxed and cleaned as printed; the frame keeps its scripts from the admin's page.
             $template = $declaration['props']['template'];
             $html = $this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim(\is_string($template) ? $template : '', '/'), $data + ['page' => $path]);
-            echo $this->frame->render($loaded->package->slug(), $html, $title); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
+            echo $this->frame->render($loaded->package->slug(), $html, $title, $loaded->package->name()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->package->slug(), 'page' => $path, 'message' => $e->getMessage()]);
             printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart'));

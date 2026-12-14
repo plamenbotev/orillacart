@@ -324,8 +324,9 @@ final class ScriptedProvidersTest extends RestTestCase
 
         $home = $this->provider('warehouse_home');
         self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedHomeContributor::class, $home);
-        self::assertSame(['Pallets', '12'], [$home->tiles()[0]->label ?? null, $home->tiles()[0]->value ?? null]);
-        self::assertSame('info', $home->needsYou()[0]->tone ?? null);
+        // Each begins with the extension's name, so none reads as the shop's own (PLAN 969).
+        self::assertSame(['Scripted providers: Pallets', '12'], [$home->tiles()[0]->label ?? null, $home->tiles()[0]->value ?? null]);
+        self::assertSame(['Scripted providers: A pallet waits', 'info'], [$home->needsYou()[0]->text ?? null, $home->needsYou()[0]->tone ?? null]);
 
         $banner = $this->provider('store_banner');
         self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock::class, $banner);

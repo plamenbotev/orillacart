@@ -52,6 +52,7 @@ final class Version
      * Customers::search).
      * 32: whether a page of products or customers found has one after it (Products::found, Customers::found,
      * Catalog\ProductsFound, Customer\CustomersFound).
+     * 33: the name of the extension whose block editing screen it is (Storefront\BlockEditor::$name).
      */
-    public const int CURRENT = 32;
+    public const int CURRENT = 33;
 }

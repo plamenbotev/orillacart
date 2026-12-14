@@ -80,6 +80,8 @@ final readonly class AddOnSiteBlocks
                 // Its own editing screen, which runs in a sandboxed frame (design 73), and whose routes it may call.
                 'editor' => $editor?->document,
                 'extension' => $editor === null ? '' : $editor->extension,
+                // Put before the screen's notices, which would otherwise read as the shop's own (PLAN 969).
+                'extension_name' => $editor === null ? '' : $editor->name,
             ];
         }
         if ($blocks !== []) {

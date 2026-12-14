@@ -59,6 +59,8 @@ export interface SiteBlockDefinition {
 	inner?: boolean;
 	editor?: string | null;
 	extension?: string;
+	/** The extension's name, put before its editing screen's notices. */
+	extension_name?: string;
 }
 
 type Value = unknown;
@@ -510,6 +512,7 @@ function EditorFrame( {
 		return attach( {
 			element,
 			extension: definition.extension ?? '',
+			name: definition.extension_name ?? '',
 			block: {
 				get: () => current.current.attributes,
 				set: ( next ) =>

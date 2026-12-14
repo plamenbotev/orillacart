@@ -53,7 +53,8 @@ the admin's page within reach; its Content-Security-Policy runs only the shop's 
 files, and connects nowhere (`connect-src 'none'`). Inside, any JavaScript the package ships: a framework, a
 bundle, a library. The bridge (`window.orillacart`, the shop's file) is the screen's way out, by `postMessage`
 to the admin, which checks every message: `api(method, path, body)` calls the extension's own routes only (the
-nonce added outside the frame, the route's permission checked as ever), `notice(text, tone)`, `navigate(url)` to a
+nonce added outside the frame, the route's permission checked as ever), `notice(text, tone)` after the
+extension's name, so it does not read as the shop's own (PLAN 969), `navigate(url)` to a
 screen of the admin, `media({ type, multiple })` the media library's picker. Links in the frame open in the
 admin when they point into it, and nowhere otherwise. The frame takes WordPress's admin styles and grows to its
 content. A form cannot be sent from the frame (no `allow-forms`): a screen that changes things does so through

@@ -6,5 +6,9 @@ import { attach } from './host';
 document
 	.querySelectorAll< HTMLIFrameElement >( 'iframe[data-orillacart-frame]' )
 	.forEach( ( element ) => {
-		attach( { element, extension: element.dataset.extension ?? '' } );
+		attach( {
+			element,
+			extension: element.dataset.extension ?? '',
+			name: element.dataset.extensionName ?? '',
+		} );
 	} );

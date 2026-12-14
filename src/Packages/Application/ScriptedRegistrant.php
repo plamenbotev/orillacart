@@ -27,6 +27,7 @@ use OrillaCart\Packages\Application\Adapters\ScriptedShippingMethod;
 use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Shared\Extension\Registrant;
+use OrillaCart\Shared\I18n\Translations;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -47,6 +48,7 @@ final readonly class ScriptedRegistrant implements Registrant
         private ?ObjectStore $store = null,
         private ?ExtensionAssets $assets = null,
         private ?ExtensionFrames $frames = null,
+        private ?Translations $translations = null,
     ) {}
 
     public function register(Registry $registry): void
@@ -87,7 +89,7 @@ final readonly class ScriptedRegistrant implements Registrant
                 'order_action' => new ScriptedOrderAction($loaded, $declaration, $this->runner),
                 'order_column', 'product_column' => new ScriptedColumn($loaded, $declaration, $this->runner),
                 'order_filter', 'product_filter' => new ScriptedFilter($loaded, $declaration, $this->runner),
-                'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner),
+                'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner, $this->translations),
                 'assistant_tool' => new ScriptedAssistantTool($loaded, $declaration, $this->runner),
                 'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->assets),
                 'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->assets, $this->frames),

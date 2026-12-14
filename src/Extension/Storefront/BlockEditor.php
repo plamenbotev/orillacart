@@ -14,5 +14,7 @@ final readonly class BlockEditor
     public function __construct(
         public string $document,
         public string $extension = '',
+        /** The extension's name, which the editor puts before the screen's notices (API 33); '' for the extension's id. */
+        public string $name = '',
     ) {}
 }

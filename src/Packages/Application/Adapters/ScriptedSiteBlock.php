@@ -138,7 +138,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
 
         $slug = $this->loaded->package->slug();
 
-        return new BlockEditor($this->frames->document($slug, \sprintf('<div id="editor"></div><script src="%s" defer></script>', htmlspecialchars($url, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'))), $slug);
+        return new BlockEditor($this->frames->document($slug, \sprintf('<div id="editor"></div><script src="%s" defer></script>', htmlspecialchars($url, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'))), $slug, $this->loaded->package->name());
     }
 
     private function translated(Setting $setting): Setting

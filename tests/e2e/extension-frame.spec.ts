@@ -139,7 +139,7 @@ test( "an extension's screen runs in a frame that reaches only its own routes", 
 	);
 	await expect(
 		page.locator( '.notice-success' ).filter( { hasText: 'Pinged.' } )
-	).toBeVisible();
+	).toHaveText( 'Framed: Pinged.' );
 	await expect(
 		page.locator( 'iframe[data-orillacart-frame]' )
 	).toHaveAttribute( 'sandbox', 'allow-scripts' );
