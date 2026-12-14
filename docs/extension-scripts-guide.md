@@ -1101,11 +1101,11 @@ template_data "storefront/product.html.twig" fn(context) {
 
   ```nginx
   location ^~ /wp-content/uploads/orillacart/extensions/ {
-      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css)$" {
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css)$" {
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
       }
-      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.svg$" {
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.svg$" {
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
           add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;

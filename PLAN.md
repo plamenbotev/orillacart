@@ -1400,6 +1400,7 @@ refunds.
 | ⬜ | 968 | P3 | A frame that moves itself to another address keeps the bridge (same window, no CSP there): code outside the package calls the extension's routes with the manager's nonce. The host stops answering after the frame's first `load` | |
 | ⬜ | 969 | P3 | Extension notices in frames and Home's "Needs you" lines and tiles look like the shop's own: prefix them with the extension's name | |
 | ⬜ | 970 | P3 | Small: a zip with two names equal but for case keeps the last silently (refuse it, `ZipPackageArchives`). Done with 962 and 961: block comments in patterns are written anew (an array attribute is no longer broken by `&#91;`), and `PlainSvg` reads CSS escapes | |
+| ✅ | 971 | P3 | The nginx rule of 966 allowed one folder level under an extension's folder, while an asset's name may have folders (`assets/js/app.js` is published as `<id>/js/app-<hash>.js`): nginx would refuse such files. The rule allows the folders; a unit test checks it against nested, PHP, text and unhashed paths, and nginx served and refused them as tested | |
 
 ### Handover: what is left of the security work (957–970)
 

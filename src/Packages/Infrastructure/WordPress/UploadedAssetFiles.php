@@ -148,7 +148,7 @@ final readonly class UploadedAssetFiles implements AssetFiles, LifecycleListener
     public static function nginxRule(string $path): string
     {
         $quoted = preg_quote($path);
-        $name = '[a-z0-9_]+/[a-z0-9_-]+(\\.(min|[0-9]+))*-[0-9a-f]{12}';
+        $name = '[a-z0-9_]+/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(\\.(min|[0-9]+))*-[0-9a-f]{12}';
 
         return <<<NGINX
             location ^~ {$path}/ {
