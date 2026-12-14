@@ -38,3 +38,9 @@ what inline scripts in templates did quietly.
 **What is left out.** A script on pages where the extension has no template (a tracking pixel everywhere): an
 extension that wants to be on every page would need a slot every page has, which none does, by design. No
 bundling, no TypeScript, no npm: the file is what runs.
+
+**Web servers that read no `.htaccess`** (PLAN 966). The folder's rules are an allow-list for Apache; nginx and
+Apache with `AllowOverride None` serve everything there, PHP included. The shop probes the folder over HTTP (a
+file it did not write must be refused; its own files must come with `nosniff`, and an SVG with the no-script
+policy), from a folder no extension id can name, once a day, and Site Health shows the equivalent nginx rule:
+an `^~` location, so PHP's location never sees the folder, allowing only the written names and denying the rest.

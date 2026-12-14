@@ -1093,6 +1093,29 @@ template_data "storefront/product.html.twig" fn(context) {
   call the extension's routes. Plain JavaScript and CSS, as the package has them: a bundle built elsewhere is a
   file like any other.
 
+  The folder (`uploads/orillacart/extensions/`) carries an `.htaccess` that lets Apache serve only the files the
+  shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script, and runs no
+  PHP there. nginx reads no `.htaccess`, nor does Apache with `AllowOverride None`: Tools → Site Health
+  ("Extension files on the web") probes the folder over HTTP and, when the server serves any file there or sends
+  the files without their headers (Apache without `mod_headers`), shows the nginx rule that does the same:
+
+  ```nginx
+  location ^~ /wp-content/uploads/orillacart/extensions/ {
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.(js|css)$" {
+          allow all;
+          add_header X-Content-Type-Options "nosniff" always;
+      }
+      location ~ "^/wp\-content/uploads/orillacart/extensions/[a-z0-9_]+/[a-z0-9_-]+(\.(min|[0-9]+))*-[0-9a-f]{12}\.svg$" {
+          allow all;
+          add_header X-Content-Type-Options "nosniff" always;
+          add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
+      }
+      deny all;
+  }
+  ```
+
+  The paths follow the site's uploads folder; the one Site Health shows is the site's own.
+
 ## 11. Objects and fields
 
 ```

@@ -16,6 +16,10 @@ use OrillaCart\Packages\Application\AssetFiles;
 final readonly class UploadedAssetFiles implements AssetFiles
 {
     private const string FOLDER = 'orillacart/extensions';
+    /** The folder of the web server probe: an extension id begins with a letter, so none has it. */
+    private const string PROBE_FOLDER = '0probe';
+    private const string PROBE = 'orillacart extension files probe';
+    private const string CHECK_TRANSIENT = 'orillacart_extension_files_check';
     /**
      * Apache's rules for the folder, an allowlist: the files the shop writes (`<name>-<12 hex>.js|css|svg`, the
      * name as Package::ASSET allows it) are served as files, with no handler; every other file is refused, so
@@ -83,6 +87,80 @@ final readonly class UploadedAssetFiles implements AssetFiles
         }
 
         return $uploads['baseurl'] . '/' . $relative;
+    }
+
+    /**
+     * What the web server does with the folder, as a browser would see it: whether it refuses a file the shop did
+     * not write (`.htaccess` read: Apache with AllowOverride), and whether it sends the shop's files with
+     * `nosniff`, and an SVG with the policy that keeps it from running script. Probed over HTTP with files in a
+     * folder no extension can have (ids begin with a letter), remembered for a day.
+     *
+     * @return array{refuses: bool|null, headers: bool|null, rule: string} null where the probe could not run
+     */
+    public function serving(bool $fresh = false): array
+    {
+        $uploads = wp_upload_dir(null, false);
+        $folder = $uploads['basedir'] . '/' . self::FOLDER;
+        $url = $uploads['baseurl'] . '/' . self::FOLDER;
+        $rule = self::nginxRule('/' . trim((string) wp_make_link_relative($url), '/'));
+        $cached = get_transient(self::CHECK_TRANSIENT);
+        if (!$fresh && \is_array($cached) && \array_key_exists('refuses', $cached) && \array_key_exists('headers', $cached)) {
+            return ['refuses' => \is_bool($cached['refuses']) ? $cached['refuses'] : null, 'headers' => \is_bool($cached['headers']) ? $cached['headers'] : null, 'rule' => $rule];
+        }
+        $probes = $folder . '/' . self::PROBE_FOLDER;
+        if (!is_dir($probes) && !wp_mkdir_p($probes)) {
+            return ['refuses' => null, 'headers' => null, 'rule' => $rule];
+        }
+        self::guard($folder);
+        $files = ['probe.txt' => self::PROBE, 'probe-000000000000.css' => '/* ' . self::PROBE . ' */', 'probe-000000000000.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><!-- ' . self::PROBE . ' --></svg>'];
+        foreach ($files as $name => $content) {
+            file_put_contents($probes . '/' . $name, $content);
+        }
+        $get = static fn(string $name): array|\WP_Error => wp_remote_get($url . '/' . self::PROBE_FOLDER . '/' . $name, ['timeout' => 5, 'sslverify' => false, 'redirection' => 0]);
+        $plain = $get('probe.txt');
+        $css = $get('probe-000000000000.css');
+        $svg = $get('probe-000000000000.svg');
+        foreach (array_keys($files) as $name) {
+            @unlink($probes . '/' . $name);
+        }
+        @rmdir($probes);
+        $served = static fn(array|\WP_Error $r): bool => !$r instanceof \WP_Error && wp_remote_retrieve_response_code($r) === 200 && str_contains(wp_remote_retrieve_body($r), self::PROBE);
+        $header = static function (array|\WP_Error $r, string $name): string {
+            $value = $r instanceof \WP_Error ? '' : wp_remote_retrieve_header($r, $name);
+
+            // Sent twice, a header is a list: what a browser reads is all of them.
+            return strtolower(trim(\is_array($value) ? implode(', ', array_filter($value, '\is_string')) : $value));
+        };
+        $refuses = $plain instanceof \WP_Error ? null : !$served($plain);
+        $headers = !$served($css) || !$served($svg) ? null : $header($css, 'x-content-type-options') === 'nosniff' && $header($svg, 'x-content-type-options') === 'nosniff' && str_contains($header($svg, 'content-security-policy'), "script-src 'none'");
+        set_transient(self::CHECK_TRANSIENT, ['refuses' => $refuses, 'headers' => $headers], DAY_IN_SECONDS);
+
+        return ['refuses' => $refuses, 'headers' => $headers, 'rule' => $rule];
+    }
+
+    /**
+     * The same rules for nginx, which reads no `.htaccess`: in the folder, only the files the shop writes, with
+     * their headers; nothing else, and no PHP (a `^~` location is not handed to the PHP location).
+     */
+    public static function nginxRule(string $path): string
+    {
+        $quoted = preg_quote($path);
+        $name = '[a-z0-9_]+/[a-z0-9_-]+(\\.(min|[0-9]+))*-[0-9a-f]{12}';
+
+        return <<<NGINX
+            location ^~ {$path}/ {
+                location ~ "^{$quoted}/{$name}\\.(js|css)$" {
+                    allow all;
+                    add_header X-Content-Type-Options "nosniff" always;
+                }
+                location ~ "^{$quoted}/{$name}\\.svg$" {
+                    allow all;
+                    add_header X-Content-Type-Options "nosniff" always;
+                    add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
+                }
+                deny all;
+            }
+            NGINX;
     }
 
     public function folderUrl(string $extension): string

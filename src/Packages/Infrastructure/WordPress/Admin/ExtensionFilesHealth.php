@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Packages\Infrastructure\WordPress\Admin;
+
+use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCart\Shared\WordPress\HealthCheck;
+use OrillaCart\Shared\WordPress\HealthStatus;
+
+/**
+ * Whether the web server serves the extensions' folder as the shop asks (PLAN 966): only the files it writes,
+ * with headers that keep a browser from reading them as something else, and an SVG from running script. The
+ * folder's `.htaccess` says so to Apache; nginx, and Apache without AllowOverride, read none of it, and then
+ * serve whatever lies there, PHP included, so the check shows the rule to add.
+ */
+final readonly class ExtensionFilesHealth implements HealthCheck
+{
+    public function __construct(private UploadedAssetFiles $files) {}
+
+    public static function id(): string
+    {
+        return 'extension_files';
+    }
+
+    public static function label(): string
+    {
+        return __('Extension files on the web', 'orillacart');
+    }
+
+    public function check(): HealthStatus
+    {
+        $serving = $this->files->serving();
+        if ($serving['refuses'] === false) {
+            return HealthStatus::critical(
+                __('The web server serves any file in the extensions’ folder', 'orillacart'),
+                \sprintf(
+                    /* translators: %s: the web server's rule */
+                    __('It should serve only the scripts, stylesheets and pictures the shop writes there, and refuse everything else, PHP included. Your server does not read the folder’s .htaccess (nginx, or Apache with AllowOverride None). Add this to the site’s nginx configuration, or allow the .htaccess on Apache: %s', 'orillacart'),
+                    $serving['rule'],
+                ),
+            );
+        }
+        if ($serving['headers'] === false) {
+            return HealthStatus::recommended(
+                __('The web server sends extension files without their protections', 'orillacart'),
+                \sprintf(
+                    /* translators: %s: the web server's rule */
+                    __('It should send them with the headers that keep a browser from reading a file as something else and a picture from running script. On Apache, turn on mod_headers. On nginx, use this rule: %s', 'orillacart'),
+                    $serving['rule'],
+                ),
+            );
+        }
+        if ($serving['refuses'] === null || $serving['headers'] === null) {
+            return HealthStatus::recommended(
+                __('The shop could not test how extension files are served', 'orillacart'),
+                \sprintf(
+                    /* translators: %s: the web server's rule */
+                    __('The site did not answer the shop’s request for a test file. If the site runs on nginx, make sure its configuration has this rule: %s', 'orillacart'),
+                    $serving['rule'],
+                ),
+            );
+        }
+
+        return HealthStatus::good(
+            __('Extension files are served safely', 'orillacart'),
+            __('The web server serves only the files the shop writes, with their protections.', 'orillacart'),
+        );
+    }
+
+    public function info(): array
+    {
+        $serving = $this->files->serving();
+        $said = static fn(?bool $value): string => match ($value) {
+            true => __('yes', 'orillacart'),
+            false => __('no', 'orillacart'),
+            null => __('not tested', 'orillacart'),
+        };
+
+        return [
+            'refuses' => ['label' => __('Refuses other files', 'orillacart'), 'value' => $said($serving['refuses'])],
+            'headers' => ['label' => __('Sends the protections', 'orillacart'), 'value' => $said($serving['headers'])],
+        ];
+    }
+}
