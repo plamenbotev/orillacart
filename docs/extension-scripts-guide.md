@@ -1578,7 +1578,8 @@ fn posted() {
   `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
   are not an extension's (a LICENSE, `package.json`) are left out and named. A package's paths are lowercase, so a
-  zip's `README.md` comes in as `readme.md`. A new extension comes in as a draft. A file with the id of an
+  zip's `README.md` comes in as `readme.md`; a zip with two names that would be the same file (`README.md` and
+  `readme.md`) is refused, so neither is kept in the other's place. A new extension comes in as a draft. A file with the id of an
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line
   takes `--replace`; the REST API replaces through `POST /extensions/<id>/upload` or `/extensions/<id>/import`
   (an assistant's tool for these asks the owner). The id is only a name the files give themselves, and the files

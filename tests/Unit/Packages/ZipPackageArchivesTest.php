@@ -72,6 +72,8 @@ final class ZipPackageArchivesTest extends TestCase
         yield 'extension.json that is not JSON' => [['extension.json' => '{', 'main.ocs' => 'x'], 'orillacart_extension_zip_manifest', []];
         yield 'extension.json with an id that is not text' => [['extension.json' => '{"id": 5}'], 'orillacart_extension_zip_manifest', []];
         yield 'more files than a package holds' => [array_combine(array_map(static fn(int $i): string => "f{$i}.ocs", range(1, 51)), array_fill(0, 51, 'x')), 'orillacart_extension_too_many_files', []];
+        yield 'two names that differ only in case (PLAN 970)' => [['README.md' => 'one', 'readme.md' => 'two', 'main.ocs' => 'x'], 'orillacart_extension_zip_same_name', []];
+        yield 'two scripts that differ only in case (PLAN 970)' => [['main.ocs' => 'x', 'Main.ocs' => 'y'], 'orillacart_extension_zip_same_name', []];
         yield 'more entries than a zip may have' => [array_combine(array_map(static fn(int $i): string => "f{$i}.txt", range(1, 501)), array_fill(0, 501, 'x')), 'orillacart_extension_zip_too_many', []];
     }
 

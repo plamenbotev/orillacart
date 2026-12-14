@@ -56,6 +56,8 @@ final readonly class ZipPackageArchives implements PackageArchives
             $folder = self::folder($entries);
 
             $files = [];
+            /** @var array<string, string> $taken what each file of the extension was called in the zip */
+            $taken = [];
             $skipped = [];
             $manifest = null;
             $total = 0;
@@ -73,6 +75,12 @@ final readonly class ZipPackageArchives implements PackageArchives
                     $inner = strtolower($inner);
                     Package::checkPath($inner);
                 }
+                // Two entries that become one file: which the extension meant is not known, so neither is kept
+                // over the other (PLAN 970). `README.md` and `readme.md`, or a name the zip holds twice.
+                if (isset($taken[$inner])) {
+                    throw new PackageRuleViolation('"%1$s" and "%2$s" would be the same file of the extension: rename one of them.', 'orillacart_extension_zip_same_name', values: [$taken[$inner], $name]);
+                }
+                $taken[$inner] = $name;
                 $stat = $zip->statIndex($index, \ZipArchive::FL_UNCHANGED);
                 if ($stat !== false && ($stat['encryption_method'] ?? 0) !== 0) {
                     throw new PackageRuleViolation('"%s" is encrypted; a zip of an extension is not.', 'orillacart_extension_zip_encrypted', values: [$name]);
