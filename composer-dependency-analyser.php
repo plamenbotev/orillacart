@@ -11,7 +11,7 @@ declare(strict_types=1);
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
-return (new Configuration())
+$configuration = new Configuration()
     // What ships besides src/ and migrations/.
     ->addPathToScan(__DIR__ . '/config', isDev: false)
     ->addPathToScan(__DIR__ . '/orillacart.php', isDev: false)
@@ -31,3 +31,15 @@ return (new Configuration())
         ['symfony/property-access', 'phpstan/phpdoc-parser', 'phpdocumentor/type-resolver'],
         [ErrorType::UNUSED_DEPENDENCY],
     );
+
+// Stand-ins for PHP's intl, which a shop's PHP may lack: HeldEmail calls \Normalizer and idn_to_ascii(). Where intl
+// is loaded those calls are intl's, and the analyser takes the stand-ins for unused (CI); where it is not, they are
+// used. So only where intl is loaded, or the analyser would report an ignore that never applied.
+if (extension_loaded('intl')) {
+    $configuration->ignoreErrorsOnPackages(
+        ['symfony/polyfill-intl-idn', 'symfony/polyfill-intl-normalizer'],
+        [ErrorType::UNUSED_DEPENDENCY],
+    );
+}
+
+return $configuration;
