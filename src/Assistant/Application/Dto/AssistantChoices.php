@@ -97,8 +97,13 @@ final readonly class AssistantChoices
         return !\in_array($tool->area, $this->offAreas, true) && !\in_array($tool->name, $this->off, true);
     }
 
+    /** A tool that runs code (Tool::CODE) asks when any risk does: its effects may be any of them. */
     public function asksBefore(?string $risk): bool
     {
+        if ($risk === Tool::CODE) {
+            return $this->ask !== [];
+        }
+
         return $risk !== null && \in_array($risk, $this->ask, true);
     }
 

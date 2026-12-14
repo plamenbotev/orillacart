@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Assistant;
 
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
+use OrillaCart\Assistant\Application\RouteTools;
+use OrillaCart\Ordering\Http\RunOrderActionAction;
+use OrillaCart\Packages\Http\RunPackageFunctionAction;
 use OrillaCart\Shared\Http\Routing\Tool;
 use PHPUnit\Framework\TestCase;
 
@@ -13,6 +16,21 @@ final class AssistantChoicesTest extends TestCase
     public function testEveryRiskIsAskedAboutUntilTheOwnerChooses(): void
     {
         self::assertSame(Tool::RISKS, AssistantChoices::fromArray(null)->ask);
+    }
+
+    /**
+     * PLAN 1005: a tool that runs an extension's or an add-on's code may move money or tell customers: an owner who
+     * wants to be asked about any one risk is asked before it, and one who wants to be asked about none is not.
+     */
+    public function testAToolThatRunsCodeAsksWheneverAnyRiskDoes(): void
+    {
+        foreach ([[RunPackageFunctionAction::class, '/extensions/{id}/run'], [RunOrderActionAction::class, '/orders/{id}/actions/{action}']] as [$action, $path]) {
+            $risk = RouteTools::risk(RouteTools::attribute($action, $path, 'POST'), 'POST');
+            foreach (Tool::RISKS as $only) {
+                self::assertTrue(new AssistantChoices(ask: [$only])->asksBefore($risk), "{$action} asks an owner who asks only about {$only}");
+            }
+            self::assertFalse(new AssistantChoices(ask: [])->asksBefore($risk), "{$action} runs for an owner who asks about nothing");
+        }
     }
 
     public function testWhatTheOwnerUntickedStaysUnticked(): void

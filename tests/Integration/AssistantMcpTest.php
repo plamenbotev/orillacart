@@ -497,6 +497,67 @@ final class AssistantMcpTest extends RestTestCase
         update_option(OptionLegalSettingsRepository::OPTION, $legal);
     }
 
+    /** PLAN 1003: the owner's yes to an enable is for the extension's files as they were when asked. */
+    public function testAnEnableTheOwnerSaidYesToDoesNotRunOnceItsFilesChanged(): void
+    {
+        $this->actAs('administrator');
+        $this->request('POST', '/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
+        $this->connect('read_write', null, 'page');
+        $owner = get_current_user_id();
+        $call = ['name' => 'enable_package', 'arguments' => ['id' => 'approved', 'grant' => []]];
+
+        $asked = $this->mcp('tools/call', $call);
+        $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
+        $approval = new TransientCallApprovals(new OnceClaims())->byToken($token);
+        self::assertNotNull($approval);
+        self::assertStringContainsString('main.ocs (', $approval->what, 'the owner reads each file with its fingerprint');
+
+        // The owner says yes on the shop's page.
+        $key = $_SERVER['HTTP_AUTHORIZATION'];
+        unset($_SERVER['HTTP_AUTHORIZATION']);
+        apply_filters('determine_current_user', 0);
+        wp_set_current_user($owner);
+        $container = self::kernel()->container();
+        $keys = $container->get(AssistantKeys::class);
+        $log = $container->get(ChangeLog::class);
+        self::assertInstanceOf(AssistantKeys::class, $keys);
+        self::assertInstanceOf(ChangeLog::class, $log);
+        $_POST = ['request' => $token, 'decision' => 'approve', '_wpnonce' => wp_create_nonce(CallApprovalPage::ACTION)];
+        $_REQUEST = $_POST;
+        $redirected = static function (string $location): string {
+            if ($location !== '') {
+                throw new \RuntimeException('redirected');
+            }
+
+            return $location;
+        };
+        add_filter('wp_redirect', $redirected);
+        try {
+            do_action('admin_post_' . CallApprovalPage::ACTION);
+            self::fail('The answer goes back to the page.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('redirected', $e->getMessage());
+        } finally {
+            remove_filter('wp_redirect', $redirected);
+            $_POST = $_REQUEST = [];
+        }
+
+        // Then the script changes, and the assistant calls again with the yes it was given.
+        self::assertSame(200, $this->request('PUT', '/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
+        $_SERVER['HTTP_AUTHORIZATION'] = $key;
+        $user = apply_filters('determine_current_user', 0);
+        wp_set_current_user(\is_int($user) ? $user : 0);
+        $again = $this->mcp('tools/call', $call);
+        self::assertTrue(self::at($again, 'result', 'isError'), (string) wp_json_encode($again));
+        self::assertStringContainsString('changed since the owner was asked', self::textAt($again, 'result', 'content', 0, 'text'));
+
+        unset($_SERVER['HTTP_AUTHORIZATION']);
+        apply_filters('determine_current_user', 0);
+        wp_set_current_user($owner);
+        self::assertSame('draft', $this->data($this->request('GET', '/extensions/approved'))['state'] ?? null, 'not switched on');
+        $this->request('DELETE', '/extensions/approved', nonce: true);
+    }
+
     public function testAReadOnlyKeyIsOfferedOnlyWhatReads(): void
     {
         $this->connect('read');

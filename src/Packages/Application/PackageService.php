@@ -268,7 +268,8 @@ final readonly class PackageService implements StoppedExtensions
         }
         $scripts = self::approved($package) ? $package->runningScripts() : $package->savedScripts();
         $recorder = $command->debug ? new Recorder(Debugging::secrets($package, $this->manifest($package))) : null;
-        $script = $this->scripts->load($source, $package->slug(), new Budget(), $this->grantOf($package), recorder: $recorder);
+        $grant = $this->grantOf($package);
+        $script = $this->scripts->load($source, $package->slug(), new Budget(), $grant, recorder: $recorder);
         $method = 'fn_' . $command->function;
         if (!method_exists($script, $method)) {
             throw new PackageRuleViolation('The extension has no top-level function "%s".', 'orillacart_extension_no_function', values: [$command->function]);
@@ -280,10 +281,12 @@ final readonly class PackageService implements StoppedExtensions
             [$outcome, $message, $answer] = [ExtensionRun::OK, null, new RunResult(true, Ops::plain($result), null, null, [])];
         } catch (Catchable $e) {
             $value = $e->value();
+            // What the console shows of the failure hides the extension's secrets as its log does (PLAN 1006).
+            $value = ['message' => $grant->hidden($value['message']), 'data' => $grant->hiddenIn($value['data'])] + $value;
             $outcome = \is_string($value['kind'] ?? null) && \in_array($value['kind'], [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $value['kind'] : ExtensionRun::ERROR;
-            [$message, $answer] = [$e->getMessage(), new RunResult(false, null, $value, null, [])];
+            [$message, $answer] = [$grant->hidden($e->getMessage()), new RunResult(false, null, $value, null, [])];
         } catch (BudgetExceeded $e) {
-            [$outcome, $message, $answer] = [ExtensionRun::STOPPED, $e->getMessage(), new RunResult(false, null, null, $e->getMessage(), [])];
+            [$outcome, $message, $answer] = [ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), new RunResult(false, null, null, $grant->hidden($e->getMessage()), [])];
         }
         $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
         $stack = $outcome !== ExtensionRun::OK && $context instanceof \OrillaCart\Scripting\Application\Context ? $context->stack() : [];
@@ -538,6 +541,33 @@ final readonly class PackageService implements StoppedExtensions
         return true;
     }
 
+    /**
+     * What enabling would switch on, in words, for the owner asked to say yes to an assistant's enable: the
+     * permissions, the sites it may call, and each file with a fingerprint of its content. The yes is for this text:
+     * a file changed, added or removed before the call runs, and the shop refuses it as changed since (PLAN 1003).
+     * Null for an extension the shop does not have.
+     *
+     * @param list<string> $grant
+     */
+    public function enableSummary(string $slug, array $grant): ?string
+    {
+        $package = $this->packages->find($slug);
+        if ($package === null) {
+            return null;
+        }
+        $hosts = $this->compile($package)->ok() ? $this->manifest($package)->hosts() : [];
+        $lines = [
+            \sprintf('Switches on the extension "%s" (%s) with these permissions: %s.', $package->name(), $slug, $grant === [] ? 'none' : implode(', ', $grant)),
+            $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
+            'It runs these files as they are now; if any of them changes before the call runs, the call does not run:',
+        ];
+        foreach ($package->files() as $file) {
+            $lines[] = '- ' . $file->path() . ' (' . substr(hash('sha256', $file->content()), 0, 16) . ')';
+        }
+
+        return implode("\n", $lines);
+    }
+
     /** How many extensions the shop stopped: for the Home screen. */
     public function stopped(): int
     {
@@ -555,9 +585,9 @@ final readonly class PackageService implements StoppedExtensions
             return new Grant($package->slug());
         }
         $running = $package->runningSource();
-        $hosts = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::ofClass($this->scripts->load($running, $package->slug())::class)->hosts() : [];
+        $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::ofClass($this->scripts->load($running, $package->slug())::class) : null;
 
-        return new Grant($package->slug(), $package->granted(), $hosts, $package->settings());
+        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest));
     }
 
     private function get(string $slug): Package

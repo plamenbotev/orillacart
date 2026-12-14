@@ -1203,7 +1203,7 @@ Removes one recording of an extension's run before its day is out.
 
 ### `POST /extensions/{id}/run`
 
-The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted. Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks.
+The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted. Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks whenever the owner wants to be asked about any risk.
 
 - Who: shop managers; needs a nonce (not with an API key)
 - Body (JSON):
@@ -1711,7 +1711,7 @@ Lists the actions add-ons offer for an order; nothing changes.
 
 ### `POST /orders/{id}/actions/{action}`
 
-Runs an action an add-on offers for an order, and notes its answer in the order's history. What it does is up to the add-on.
+Runs an action an add-on offers for an order, and notes its answer in the order's history. What it does is up to the add-on, so the assistant asks whenever the owner wants to be asked about any risk.
 
 - Who: shop managers; needs a nonce (not with an API key)
 

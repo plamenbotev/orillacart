@@ -213,6 +213,26 @@ final class ScriptedObjectsTest extends RestTestCase
     }
 
     /**
+     * PLAN 1004: a job queued before an update that adds a handler ahead of it runs the handler it was queued for,
+     * and one whose handler the update took away fails instead of running another.
+     */
+    public function testAQueuedJobRunsItsOwnHandlerAfterAnUpdate(): void
+    {
+        $this->call('later', ['Ada']);
+        do_action('orillacart_order_placed', 4242);
+        $updated = str_replace(['job "follow_up"', 'on order_placed fn(event) { objects.ticket.create({ subject: "Order " ~ event.order, state: "open" }) }'], ['on order_paid fn(event) { objects.ticket.create({ subject: "Paid", state: "open" }) }' . "\n" . 'job "follow_up"', ''], self::SCRIPT);
+        self::assertSame(200, $this->request('PUT', '/extensions/tickets/files/main.ocs', ['content' => $updated], nonce: true)->get_status());
+        $enabled = $this->request('POST', '/extensions/tickets/enable', ['grant' => []], nonce: true);
+        self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
+
+        $runner = self::kernel()->container()->get(JobRunner::class);
+        \assert($runner instanceof JobRunner);
+        while ($runner->work([ExtensionJobHandler::QUEUE], 100, 'test')->count() > 0);
+
+        self::assertSame(['Follow up Ada'], array_map(static fn(array $t): string => self::text($t['subject']), $this->rows($this->call('urgent_all'))), 'the job ran its own handler, and the event whose handler went ran none');
+    }
+
+    /**
      * PLAN 332: the fields an extension declares on the shop's records are declared for the screens, shown in the
      * record's view, saved from the admin as the declaration takes them, exported and imported as columns, indexed
      * as facets when they say so, and in the templates' context.

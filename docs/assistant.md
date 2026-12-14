@@ -85,13 +85,18 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
 - **Ask me first when**: money moves, something is deleted, customers hear of it, the shop opens or closes, or
   a page customers read (the terms, shipping and payment) goes live, changes or comes down, or something else in
   the shop changes (any other change that is not plainly harmless: a currency rate, a gift card's dates, an
-  add-on's tool or route that names no risk). All six are ticked to start. A client that can ask you (MCP elicitation, revision 2026-07-28) shows the
+  add-on's tool or route that names no risk). All six are ticked to start. A tool that runs code whose effects
+  no one can name before it runs (running one of an extension's functions, an add-on's order action) asks
+  whenever any of them is ticked: it may move money or tell customers, so no choice is got around through it. A client that can ask you (MCP elicitation, revision 2026-07-28) shows the
   question in its own window, and the tool runs only on your yes: accepting the question is the yes, and
   declining it, or unticking its box before accepting, stops the call. The question says what the call would do,
   with the shop's own names: a refund with its amount, the order and customer, how the money goes back and
   whether the items go back in stock; an email or note with whom it goes to; a gift card's or store credit's
   balance before and after; what a deletion deletes; each setting from what it is to what it becomes; the whole
-  plan when applying the setup; the page and its text when publishing. Most apps today speak an earlier
+  plan when applying the setup; the page and its text when publishing; for enabling an extension, its
+  permissions, the sites it may call, and each of its files with a fingerprint. A yes covers what you read: if
+  that changed before the call runs (an extension's file edited, an order's items changed), the call does not run
+  and the assistant has to ask again. Most apps today speak an earlier
   revision and cannot ask: the assistant then gives you a link to the shop's approval page, where you, logged in,
   read the same and answer. Once you say yes there, the assistant makes the same call again and it runs, once;
   the link lasts 15 minutes.

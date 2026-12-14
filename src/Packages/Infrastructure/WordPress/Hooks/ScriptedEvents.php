@@ -50,7 +50,7 @@ final readonly class ScriptedEvents
                 if (($declaration['words'][0] ?? null) !== $event || $declaration['handler'] === null) {
                     continue;
                 }
-                $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $loaded->package->slug(), 'method' => $declaration['handler'], 'arguments' => [['event' => $event, 'arguments' => $plain] + self::named($event, $plain)], 'what' => 'on ' . $event]);
+                $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $loaded->package->slug(), ExtensionJobHandler::DECLARED => ExtensionJobHandler::declared($loaded->manifest, $declaration), 'arguments' => [['event' => $event, 'arguments' => $plain] + self::named($event, $plain)], 'what' => 'on ' . $event]);
             }
         }
     }

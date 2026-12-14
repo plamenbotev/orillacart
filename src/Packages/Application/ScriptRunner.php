@@ -67,7 +67,7 @@ final readonly class ScriptRunner
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
         $package = $loaded->package;
-        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings());
+        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest));
         $script = null;
         $now = $this->clock?->now() ?? new \DateTimeImmutable();
         // A live capture armed for the extension records this run from its debug build (design 71).
@@ -78,23 +78,23 @@ final readonly class ScriptRunner
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
             if ($e->kind === ScriptFailure::ERROR) {
-                $this->packages->failed($package->slug(), $e->getMessage());
+                $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
             }
-            $this->record($loaded, $method, \in_array($e->kind, [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $e->kind : ExtensionRun::ERROR, $e->getMessage(), $script);
-            throw new HandlerFailed($e->kind, $e->getMessage(), $e->data);
+            $this->record($loaded, $method, \in_array($e->kind, [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $e->kind : ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
+            throw new HandlerFailed($e->kind, $grant->hidden($e->getMessage()), $grant->hiddenIn($e->data));
         } catch (BudgetExceeded $e) {
-            $this->packages->failed($package->slug(), $e->getMessage());
-            $this->record($loaded, $method, ExtensionRun::STOPPED, $e->getMessage(), $script);
-            throw new HandlerFailed(HandlerFailed::ERROR, $e->getMessage());
+            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->record($loaded, $method, ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), $script);
+            throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } catch (ScriptError $e) {
-            $this->packages->failed($package->slug(), $e->getMessage());
-            $this->record($loaded, $method, ExtensionRun::ERROR, $e->getMessage(), $script);
-            throw new HandlerFailed(HandlerFailed::ERROR, $e->getMessage());
+            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->record($loaded, $method, ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
+            throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } catch (\Throwable $e) {
-            $this->logger->error('The extension "{extension}" broke the host in {method}: {message}', ['extension' => $package->slug(), 'method' => $method, 'message' => $e->getMessage(), 'exception' => $e]);
-            $this->packages->failed($package->slug(), $e->getMessage());
-            $this->record($loaded, $method, ExtensionRun::ERROR, $e->getMessage(), $script);
-            throw new HandlerFailed(HandlerFailed::ERROR, $e->getMessage());
+            $this->logger->error('The extension "{extension}" broke the host in {method}: {message} ({at})', ['extension' => $package->slug(), 'method' => $method, 'message' => $grant->hidden($e->getMessage()), 'at' => $e::class . ' at ' . $e->getFile() . ':' . $e->getLine()]);
+            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->record($loaded, $method, ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
+            throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } finally {
             $this->reading->leave($onlyReads);
         }

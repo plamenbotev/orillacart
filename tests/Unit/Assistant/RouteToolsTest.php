@@ -208,7 +208,7 @@ final class RouteToolsTest extends TestCase
             'new_gift_card_code' => Tool::CUSTOMERS, 'approve_tax_exemption' => Tool::CUSTOMERS, 'refuse_tax_exemption' => Tool::CUSTOMERS,
             'anonymise_order' => Tool::DELETING, 'update_legal_settings' => Tool::PUBLISHING, 'update_storefront_settings' => Tool::PUBLISHING,
             'edit_order_items' => Tool::MONEY, 'change_gift_card' => Tool::MONEY, 'update_currencies' => Tool::MONEY, 'add_tax_exemption' => Tool::MONEY,
-            'update_shop_pages' => Tool::PUBLISHING, 'run_order_action' => Tool::CHANGES, 'change_download_allowance' => Tool::CHANGES,
+            'update_shop_pages' => Tool::PUBLISHING, 'run_order_action' => Tool::CODE, 'change_download_allowance' => Tool::CHANGES,
             'change_download_delivery' => Tool::CHANGES, 'mark_order_handled' => null, 'clear_problems' => null,
         ];
         foreach ($risks as $name => $risk) {
@@ -233,7 +233,7 @@ final class RouteToolsTest extends TestCase
             self::assertTrue($tool->risk !== null || $said?->unasked !== null, "{$tool->name} changes something, so it asks, or says why not.");
         }
         self::assertFalse($tool->readOnly && $tool->destructive, "{$tool->name} only reads, so it destroys nothing.");
-        self::assertTrue($tool->risk === null || \in_array($tool->risk, Tool::RISKS, true));
+        self::assertTrue($tool->risk === null || $tool->risk === Tool::CODE || \in_array($tool->risk, Tool::RISKS, true));
     }
 
     #[DataProvider('tools')]

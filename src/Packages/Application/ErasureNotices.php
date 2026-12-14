@@ -32,7 +32,7 @@ final readonly class ErasureNotices
                 }
                 $this->jobs->push(ExtensionJobHandler::TYPE, [
                     'extension' => $loaded->package->slug(),
-                    'method' => $declaration['handler'],
+                    ExtensionJobHandler::DECLARED => ExtensionJobHandler::declared($loaded->manifest, $declaration),
                     'arguments' => [['event' => self::EVENT, 'arguments' => [$email, $customerId], 'person' => $email]],
                     'what' => 'on ' . self::EVENT,
                     ExtensionJobHandler::ERASURE => true,

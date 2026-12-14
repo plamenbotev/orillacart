@@ -153,6 +153,7 @@ final readonly class McpServer
         'opening' => 'The shop opens or closes, or many settings change at once.',
         'publishing' => 'What customers read or agree to changes.',
         'changes' => 'Something else in the shop changes.',
+        'code' => 'It runs code whose effects depend on it: money may move, customers may hear of it, the shop may change.',
     ];
 
     public function __construct(

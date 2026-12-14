@@ -79,7 +79,8 @@ final readonly class ExtensionFunctions implements HostNamespace
                 return null;
             }, 2, 2, 'settings.set(key, value): saves one of the extension\'s declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once', null, HostFunction::QUERY, writes: true),
             ...array_map(fn(string $level): HostFunction => new HostFunction('log.' . $level, function (Context $c, mixed $message, mixed $data = null) use ($level): null {
-                $text = mb_strimwidth(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)), 0, 500, '…');
+                // The extension's secrets never reach the run's record or the shop's log, whole or cut (PLAN 1006).
+                $text = mb_strimwidth($c->grant->hidden(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data))), 0, 500, '…');
                 // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it. The
                 // first one past them is said once, so the shop knows there was more.
                 $kept = $c->logged($level, $text);

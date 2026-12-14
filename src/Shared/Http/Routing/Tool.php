@@ -50,6 +50,13 @@ final readonly class Tool
     public const array RISKS = [self::MONEY, self::DELETING, self::CUSTOMERS, self::OPENING, self::PUBLISHING, self::CHANGES];
 
     /**
+     * It runs code whose effects no one can name before it runs (an extension's function, an add-on's order action):
+     * it may move money, tell customers, change or delete. Not a choice of its own: it waits for the owner's yes
+     * whenever they want to be asked about any risk, so no choice is got around through it (PLAN 1005).
+     */
+    public const string CODE = 'code';
+
+    /**
      * @param string|null $name        the tool's name, when the action's would read badly or collide
      * @param string|null $description what the tool does, for a model, when the docblock is written for developers
      * @param string|null $risk        one of RISKS
@@ -76,7 +83,7 @@ final readonly class Tool
         if ($area !== null && preg_match('/^[A-Z][A-Za-z]{0,99}$/', $area) !== 1) {
             throw new \InvalidArgumentException(\sprintf('Tool area "%s" must be one word, as a module is named.', $area));
         }
-        if ($risk !== null && !\in_array($risk, self::RISKS, true)) {
+        if ($risk !== null && $risk !== self::CODE && !\in_array($risk, self::RISKS, true)) {
             throw new \InvalidArgumentException(\sprintf('Unknown risk "%s"; use one of %s.', $risk, implode(', ', self::RISKS)));
         }
         if ($unasked !== null && trim($unasked) === '') {

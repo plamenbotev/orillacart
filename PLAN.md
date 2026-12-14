@@ -1432,6 +1432,10 @@ refunds.
 | ✅ | 1000 | P3 | Independent review of 995: Site Health's daily probe wrote its test files into the folder without the lock, also after the plugin was switched off. It runs under the lock and only while switched on | be2a1c37 |
 | ✅ | 1001 | P3 | Independent review of 994: a link planted inside the folder (by someone with file access) would have been followed when writing. Every part of the way into the folder must be a real folder; otherwise nothing is written there and it is reported | be2a1c37 |
 | ✅ | 1002 | — | Independent review of 996: an enable is saved before its files are written, so for milliseconds a page may print fewer of its tags. Accepted and written down in design 59: what is printed is always allowed, and closing it would bring back the moving parts 994 removed | be2a1c37 |
+| ✅ | 1003 | P1 | Independent review: an agent's yes to enable an extension covered its id and permissions, not its files, so an edit after the yes would go live. The question now lists the permissions, the sites it may call and every file with a fingerprint, and a file changed since the yes makes the call refuse | |
+| ✅ | 1004 | P2 | Independent review: a queued job remembered a numbered function, so after an update that added or moved functions it could run a different one with the old data. Jobs, events and schedules now name their handler by what it declares, found in the files that run; one taken away fails with a plain message | |
+| ✅ | 1005 | P2 | Independent review: running an extension's function (and an add-on's order action) through an agent asked only when "customers hear of it" (or "something else changes") was ticked, though it may place orders and move money. Such tools now ask whenever any risk is ticked | |
+| ✅ | 1006 | P2 | Independent review: an extension's secret settings were hidden in debugger recordings but not in its log lines, its errors, the shop's log or the console's answer. All of them now show a secret as dots | |
 
 ### Handover: what is left of the security work (957–970)
 

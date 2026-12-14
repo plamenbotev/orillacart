@@ -38,6 +38,12 @@ final class ExtensionDebuggingTest extends RestTestCase
             }
 
             fn bounce(email) { fail error("no mailbox for " ~ email) }
+
+            fn leak() {
+              log.warn("using " ~ settings.get("token"), { token: settings.get("token") })
+              fail error("refused with " ~ settings.get("token"))
+            }
+            route GET "/leak" { who: public } fn(request) { return leak() }
             OCS,
         'price.ocs' => <<<'OCS'
             fn price(item) {
@@ -126,6 +132,27 @@ final class ExtensionDebuggingTest extends RestTestCase
 
         $runs = $this->request('GET', '/extensions/dbg/runs')->get_data();
         self::assertSame('too much: 10 (at price.ocs:4 in price, from main.ocs:6 in total)', self::rows($runs, 'runs')[0]['message'], 'every failure in the log says where it happened');
+    }
+
+    /** PLAN 1006: a secret setting a run logs or puts in its error shows as dots in the run's log and the shop's. */
+    public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
+    {
+        $this->expectOutputRegex('/^(?![\s\S]*tok-secret-1)[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
+        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+
+        $console = (string) wp_json_encode($this->request('POST', '/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)->get_data(), JSON_UNESCAPED_UNICODE);
+        self::assertStringContainsString('refused with •••', $console, 'the console says what failed');
+        $GLOBALS['wp_rest_server'] = null;
+        $manager = get_current_user_id();
+        wp_set_current_user(0);
+        $this->request('GET', '/x/dbg/leak');
+        wp_set_current_user($manager);
+
+        $runs = self::rows($this->request('GET', '/extensions/dbg/runs')->get_data(), 'runs');
+        self::assertSame(['route GET /leak', 'console: leak'], \array_slice(array_column($runs, 'what'), 0, 2));
+        $written = (string) wp_json_encode($runs, JSON_UNESCAPED_UNICODE) . $console;
+        self::assertStringNotContainsString('tok-secret-1', $written);
+        self::assertStringContainsString('using •••', $written, 'the line is kept, the secret hidden');
     }
 
     public function testARecordingIsGoneAfterItsDayWheneverItIsAskedFor(): void

@@ -15,7 +15,7 @@ use OrillaCart\Shared\Http\Routing\Tool;
  */
 final readonly class ToolDefinition
 {
-    /** one of Tool::RISKS, or null when the tool only reads or says why it need not ask */
+    /** one of Tool::RISKS or Tool::CODE, or null when the tool only reads or says why it need not ask */
     public ?string $risk;
 
     /** whether the tool changes what it cannot take back; every tool that asks is */

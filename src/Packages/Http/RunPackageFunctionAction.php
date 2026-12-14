@@ -19,10 +19,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files
  * it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted.
  * Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's
- * choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks.
+ * choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks
+ * whenever the owner wants to be asked about any risk.
  */
 #[Route('/extensions/{id}/run', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
-#[Tool(risk: Tool::CUSTOMERS)]
+#[Tool(risk: Tool::CODE)]
 final readonly class RunPackageFunctionAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private RequestMapper $input, private JsonResponder $responder) {}

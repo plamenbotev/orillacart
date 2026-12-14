@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application\Host;
 
 use OrillaCart\Jobs\Application\Jobs;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionJobHandler;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Scripting\Application\Context;
@@ -35,12 +34,12 @@ final readonly class JobFunctions implements HostNamespace
         return [
             new HostFunction('jobs.push', function (Context $c, mixed $name, mixed $payload = null, mixed $options = null): string {
                 $name = Ops::text($name);
-                $method = $this->method($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
+                $declared = $this->declared($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
                 [$at, $key] = HostRules::jobOptions(Ops::argument($options), $c->now($this->clock->now()));
                 $packed = HostRules::jobPayload($payload);
                 $this->quota->take($c, HourlyQuota::JOBS, 'jobs');
                 $id = $key ?? bin2hex(random_bytes(12));
-                $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, 'method' => $method, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
+                $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, ExtensionJobHandler::DECLARED => $declared, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
 
                 return $name . ':' . $id;
             }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB, takesValues: true),
@@ -62,24 +61,21 @@ final readonly class JobFunctions implements HostNamespace
         return 'ext:' . $extension . ':' . $name . ':' . $key;
     }
 
-    private function method(string $extension, string $name): ?string
+    /**
+     * The job's handler as the payload keeps it; null when the extension declares no such job.
+     *
+     * @return array{string, string, int}|null
+     */
+    private function declared(string $extension, string $name): ?array
     {
         foreach ($this->packages->loaded() as $loaded) {
             if ($loaded->package->slug() !== $extension) {
                 continue;
             }
-
-            return self::jobMethod($loaded, $name);
-        }
-
-        return null;
-    }
-
-    public static function jobMethod(LoadedPackage $loaded, string $name): ?string
-    {
-        foreach ($loaded->manifest->ofKind('job') as $declaration) {
-            if ($declaration['name'] === $name && $declaration['handler'] !== null) {
-                return $declaration['handler'];
+            foreach ($loaded->manifest->ofKind('job') as $declaration) {
+                if ($declaration['name'] === $name && $declaration['handler'] !== null) {
+                    return ExtensionJobHandler::declared($loaded->manifest, $declaration);
+                }
             }
         }
 

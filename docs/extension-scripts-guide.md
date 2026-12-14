@@ -1328,7 +1328,9 @@ every "daily" fn() {
   (`jobs.push("sync", { id: 7 }, { key: "product-7" })`). `jobs.push` answers the job's id, and
   `jobs.cancel(id)` takes back one that has not started (true when it did). The payload is kept as JSON, at most
   64 KB, money as money in its currency. A run pushes at most 100 jobs, and an extension 10 000 an hour; past
-  that the push is an error. A job that fails `unavailable` is retried; an error counts.
+  that the push is an error. A job that fails `unavailable` is retried; an error counts. A queued job, an event's
+  handler or a schedule's turn names its handler by what it declares, so after an update it runs the handler of
+  the same declaration in the new files; one the update took away fails, and says so, rather than run another.
 - `every "hourly|twicedaily|daily|weekly" fn()` runs on the shop's schedule, once per period, by whichever
   worker comes first.
 
@@ -1376,7 +1378,8 @@ as it is kept, so the first run reads what every later one will): a provider's a
 **Saying what happened.** `log.info(message, data?)`, `log.warn` and `log.error` add a line to the run's record
 on the Extensions screen (Recent runs), the data as JSON, 500 characters at most. A run keeps 20 lines of `log.info` and 20 of `log.warn` and
 `log.error`, so what it told about never pushes out what went wrong, and says how many more there were; a
-warning or an error it keeps goes to the shop's log as well, where the manager looks for problems.
+warning or an error it keeps goes to the shop's log as well, where the manager looks for problems. The value of
+a secret setting never shows in a line, an error's message or what the console answers: it is written as `•••`.
 
 ## 14. Reading the shop
 

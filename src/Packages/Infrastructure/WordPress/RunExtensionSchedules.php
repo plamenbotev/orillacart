@@ -42,7 +42,7 @@ final readonly class RunExtensionSchedules implements ScheduledTask
                 }
                 $key = $recurrence . '#' . $index;
                 if ($this->packages->scheduleDue($loaded->package->slug(), $key, $seconds, $now)) {
-                    $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $loaded->package->slug(), 'method' => $declaration['handler'], 'arguments' => [], 'what' => 'every ' . $recurrence], $loaded->package->slug() . ':' . $key);
+                    $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $loaded->package->slug(), ExtensionJobHandler::DECLARED => ExtensionJobHandler::declared($loaded->manifest, $declaration), 'arguments' => [], 'what' => 'every ' . $recurrence], $loaded->package->slug() . ':' . $key);
                 }
             }
         }
