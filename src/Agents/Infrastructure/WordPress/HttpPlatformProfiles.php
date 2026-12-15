@@ -14,7 +14,7 @@ use OrillaCart\Shared\WordPress\OutboundRequests;
 /**
  * An agent's profile, fetched as UCP asks a business to: over https only, as every request to an address a
  * stranger names (OutboundRequests: no private, loopback or special-use address, the address checked is the one
- * called, no redirects), at most 128 KiB. Its `ucp` member is kept an hour, at most 16 KiB of it; a profile that
+ * called, no redirects), at most 128 KiB. Its `ucp` member and its public keys are kept an hour, at most 16 KiB of them; a profile that
  * could not be read is not asked for again for a minute. A caller has 30 profiles read in ten minutes: any call
  * names one, a search too, and each is a request the shop makes and a row it keeps.
  */
@@ -25,15 +25,38 @@ final readonly class HttpPlatformProfiles implements PlatformProfiles
     private const int MOST_KEPT = 16384;
     private const int KEPT = 3600;
     private const int REFUSED = 60;
+    private const int MOST_KEYS = 20;
 
     public function __construct(private RateLimiter $limits) {}
 
     public function fetch(string $url): array
     {
+        return $this->read($url, false)['ucp'];
+    }
+
+    public function keys(string $url, bool $anew = false): array
+    {
+        // A key the kept profile does not have may be a new one: read again, but once a minute for a profile, so
+        // signatures with made-up key ids do not make the shop call it for each.
+        $asked = 'orillacart_ucp_agent_asked_' . md5($url);
+        if ($anew && get_transient($asked) === false) {
+            set_transient($asked, '1', self::REFUSED);
+
+            return $this->read($url, true)['keys'];
+        }
+
+        return $this->read($url, false)['keys'];
+    }
+
+    /**
+     * @return array{ucp: array<string, mixed>, keys: list<array<string, mixed>>}
+     */
+    private function read(string $url, bool $anew): array
+    {
         $key = 'orillacart_ucp_agent_' . md5($url);
-        $known = get_transient($key);
+        $known = $anew ? false : get_transient($key);
         if (\is_array($known) && \is_array($known['ucp'] ?? null)) {
-            return self::member($known);
+            return ['ucp' => self::member($known), 'keys' => self::publicKeys($known)];
         }
         if ($known === 'unreachable') {
             throw new UcpError(424, 'profile_unreachable', 'Your profile could not be read at ' . $url . '.');
@@ -50,13 +73,43 @@ final readonly class HttpPlatformProfiles implements PlatformProfiles
         if (!\is_array($profile)) {
             throw new UcpError(422, 'profile_malformed', 'Your profile is not JSON.');
         }
-        $member = self::member($profile);
-        // The member alone, which is all that is read of it; one too large to keep is read again next time.
-        if (\strlen((string) wp_json_encode($member)) <= self::MOST_KEPT) {
-            set_transient($key, ['ucp' => $member], self::KEPT);
+        $kept = ['ucp' => self::member($profile), 'keys' => self::publicKeys($profile)];
+        // The member and the keys alone, which is all that is read of it; one too large to keep is read again next time.
+        if (\strlen((string) wp_json_encode($kept)) <= self::MOST_KEPT) {
+            set_transient($key, $kept, self::KEPT);
         }
 
-        return $member;
+        return $kept;
+    }
+
+    /**
+     * The profile's `keys`, each with the members a public signing key has and no other, written anew: what is not
+     * a key of that shape is left out.
+     *
+     * @param array<mixed> $profile
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function publicKeys(array $profile): array
+    {
+        $keys = [];
+        foreach (\is_array($profile['keys'] ?? null) ? $profile['keys'] : [] as $jwk) {
+            if (!\is_array($jwk) || !\is_string($jwk['kid'] ?? null) || $jwk['kid'] === '' || !\is_string($jwk['kty'] ?? null) || \count($keys) >= self::MOST_KEYS) {
+                continue;
+            }
+            $key = [];
+            foreach (['kid', 'kty', 'crv', 'x', 'y', 'use', 'alg'] as $member) {
+                if (\is_string($jwk[$member] ?? null) && \strlen($jwk[$member]) <= 200) {
+                    $key[$member] = $jwk[$member];
+                }
+            }
+            if (\is_array($jwk['key_ops'] ?? null)) {
+                $key['key_ops'] = array_values(array_filter($jwk['key_ops'], \is_string(...)));
+            }
+            $keys[] = $key;
+        }
+
+        return $keys;
     }
 
     /**

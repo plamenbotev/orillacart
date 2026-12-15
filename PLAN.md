@@ -978,7 +978,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ⬜ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | |
@@ -1444,6 +1444,7 @@ refunds.
 | ✅ | 1012 | P2 | Side review of 1006: secrets were hidden in logs only as written, not encoded (a base64 sign-in header, hex). Logs, errors and recordings now share one check that also reads encoded text back | f845b297 |
 | ✅ | 1013 | P1 | Found by 737: on MariaDB 11.6.2 and later, shoppers who bought the same item at the same moment were shown "Something went wrong" instead of an order. The database refused the second shopper's read of the stock and gave up the whole order; undoing it then failed, and that failure hid the reason, so the order was not tried again (the same hid a deadlock on MySQL). The shop's connection now waits in line as it was written to, an order the database gave up is tried again, and nothing runs on in a transaction that is gone | e8552b47 |
 | ✅ | 1014 | P1 | Found by 737: "Pay now" pressed twice at the same moment could still leave two open PayPal or card payments (1007). The second press waited for the first, then judged the order's payments from what it had read before waiting, where the first's payment had no reference yet, and left it open. An order's payments are now always read from the database | e8552b47 |
+| ⬜ | 1015 | P3 | Left by 673: agents that sign in the "Web Bot Auth" way (a signature tagged `web-bot-auth`, its key named by a thumbprint, covering a member of the `Signature-Agent` header) are not recognised: their signature is passed over, so they are served only while unsigned requests are, and turned away when the owner asks for signatures. Reading that shape would let such agents be told apart too | |
 
 ### Handover: what is left of the security work (957–970)
 

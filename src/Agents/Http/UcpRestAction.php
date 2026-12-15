@@ -12,6 +12,7 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -80,7 +81,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (\is_string($id)) {
                 $arguments = ['id' => $id, 'checkout' => $arguments];
             }
-            $answer = $this->ucp->call($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw);
+            $answer = $this->ucp->call($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request));
         } catch (UcpError $e) {
             return $this->failed($e, $requestId);
         }

@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\AgentCommerceSwitch;
 final readonly class OptionAgentCommerceSwitch implements AgentCommerceSwitch
 {
     public const string OPTION = 'orillacart_agent_commerce';
+    public const string SIGNATURES = 'orillacart_agent_signatures';
 
     public function on(): bool
     {
@@ -18,5 +19,15 @@ final readonly class OptionAgentCommerceSwitch implements AgentCommerceSwitch
     public function set(bool $on): void
     {
         update_option(self::OPTION, $on ? '1' : '0', true);
+    }
+
+    public function signaturesRequired(): bool
+    {
+        return get_option(self::SIGNATURES) === 'required';
+    }
+
+    public function requireSignatures(bool $required): void
+    {
+        update_option(self::SIGNATURES, $required ? 'required' : 'present', true);
     }
 }

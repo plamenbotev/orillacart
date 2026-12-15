@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
+
 /**
  * The shop as a UCP business (design 75): its profile, and each operation an agent asks for over REST or MCP. An
  * agent names its profile on every request; the shop reads it and answers with the capabilities both have. A
@@ -19,6 +21,7 @@ final readonly class UcpService
         private AgentCatalog $catalog,
         private AgentCheckouts $checkouts,
         private AgentEndpoints $endpoints,
+        private AgentSignatures $signatures,
     ) {}
 
     public function on(): bool
@@ -54,12 +57,13 @@ final readonly class UcpService
      * @param string       $agent     the agent's profile URL
      * @param string|null  $key       the idempotency key, for a change
      * @param string       $body      what the request carried, as sent: a key reused with another is a conflict
+     * @param SignedMessage $message  the request as it came, for the signatures it may carry
      *
      * @return array{status: int, body: array<string, mixed>}
      *
      * @throws UcpError
      */
-    public function call(string $operation, array $arguments, string $agent, ?string $key, string $body): array
+    public function call(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message): array
     {
         if (!$this->switch->on() || !isset(Ucp::OPERATIONS[$operation])) {
             throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
@@ -67,6 +71,8 @@ final readonly class UcpService
         if (preg_match('#^https://[^\s]+$#', $agent) !== 1) {
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
+        // Before anything is read or changed for it: a request that says it is signed is the agent's own, whole.
+        $this->signatures->check($message, $agent);
         $capabilities = $this->negotiate($this->profiles->fetch($agent), $operation);
         if ($capabilities === []) {
             return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()], 'messages' => [['type' => 'error', 'code' => 'capabilities_incompatible', 'content' => 'Your profile names none of the capabilities this operation needs, at version ' . Ucp::VERSION . '.', 'severity' => 'unrecoverable']]]];

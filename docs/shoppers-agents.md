@@ -9,7 +9,8 @@ reasons.
 ## Switching it on
 
 Shop › Integrations › Shoppers' AI agents. Off by default; while off, the profile and every endpoint answer 404.
-The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
+The card shows where agents find the shop: `https://your-site/.well-known/ucp`. It also holds the choice to serve
+only agents that sign their requests (see Signed requests).
 
 ## What an agent can do
 
@@ -59,6 +60,35 @@ The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
 - Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
   comes at that very moment.
 - `Request-Id` is echoed back.
+
+## Signed requests
+
+An agent may sign its requests (HTTP Message Signatures, RFC 9421, as UCP writes them), with a key its profile
+publishes in the top-level `keys` (a JWK set). A signature proves which platform sent the request and that nobody
+changed it on the way.
+
+- A request that carries `Signature-Input` and `Signature` is taken only when one of its signatures holds. The
+  owner chooses in Shop › Integrations whether an unsigned request is taken too (the default, as many agents do
+  not sign yet) or only signed ones are ("Only agents that sign their requests").
+- A signature counts when it covers the whole request: `@method`, `@authority` and `@path`; `@query` when the
+  address has one; `content-digest` and `content-type` when there is a body; and `ucp-agent`, `signature-agent`
+  and `idempotency-key` when the request has them. It names its key by `keyid`, the `kid` of a key in the
+  profile. One that covers less, or carries a `tag` or an `alg`, is passed over.
+- Keys: ECDSA P-256 (ES256), P-384 (ES384), with the signature as `r` and `s` side by side, and Ed25519. The
+  key's curve decides the algorithm. A key marked for encryption, or without `verify` among its `key_ops`, signs
+  nothing.
+- The body is checked against `Content-Digest`, which gives it in `sha-256`.
+- A key id the kept profile does not have makes the shop read the profile again, at most once a minute, so a
+  key the platform added is found without waiting for the hour the profile is kept.
+- Refusals, in UCP's codes: `signature_missing` (401, only when the owner asks for signatures),
+  `signature_invalid` (401: the request is not the one signed, the signature expired, or none covers enough),
+  `key_not_found` (401), `digest_mismatch` (400), `algorithm_unsupported` (400). Over MCP they are JSON-RPC
+  errors with the same HTTP status, and a signed MCP request acts as the profile its `UCP-Agent` header names:
+  one whose message names another is refused (`invalid_agent`).
+- The host and the address are read as the web server received them (`Host`, `REQUEST_URI`). A proxy in front
+  of the site that rewrites either makes every signature fail: have it pass both on as sent.
+- Not checked yet: signatures in the Web Bot Auth shape (`tag="web-bot-auth"`, PLAN 1015); they are passed
+  over, so a request with only such a signature is refused as covering too little.
 
 ## Limits and what is kept
 

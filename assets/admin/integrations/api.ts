@@ -224,6 +224,8 @@ export function endAssistantAllowance(
 /** Whether shoppers' AI agents buy here (UCP, design 75), and where they find the shop. */
 export interface AgentCommerce {
 	on: boolean;
+	/** Whether only agents that sign their requests are served. */
+	signatures_required: boolean;
 	version: string;
 	profile: string;
 	rest: string;
@@ -237,14 +239,17 @@ export function fetchAgentCommerce(): Promise< AgentCommerce > {
 }
 
 /**
- * Switches selling through shoppers' agents on or off.
+ * Saves how the shop sells through shoppers' agents: whether at all, and whether only to agents that sign
+ * their requests. What is left out stays as it is.
  *
- * @param on Whether agents may buy.
+ * @param changes What to change.
  */
-export function saveAgentCommerce( on: boolean ): Promise< AgentCommerce > {
+export function saveAgentCommerce(
+	changes: Partial< Pick< AgentCommerce, 'on' | 'signatures_required' > >
+): Promise< AgentCommerce > {
 	return apiFetch< AgentCommerce >( {
 		path: '/orillacart/v1/agent-commerce',
 		method: 'PUT',
-		data: { on },
+		data: changes,
 	} );
 }

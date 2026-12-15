@@ -11,6 +11,7 @@ use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -27,6 +28,8 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
 {
     /** MCP revisions with the initialize handshake, newest first, and the stateless one. */
     public const array REVISIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
+    /** The refusals of AgentSignatures. */
+    private const array SIGNATURE_CODES = ['signature_missing', 'signature_invalid', 'key_not_found', 'digest_mismatch', 'algorithm_unsupported'];
 
     public function __construct(
         private UcpService $ucp,
@@ -56,7 +59,7 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
         }
         $params = \is_array($message['params'] ?? null) ? $message['params'] : [];
 
-        return $this->responder->exact(match ($message['method']) {
+        $answer = match ($message['method']) {
             'initialize' => ['jsonrpc' => '2.0', 'id' => $id, 'result' => [
                 'protocolVersion' => \is_string($params['protocolVersion'] ?? null) && \in_array($params['protocolVersion'], self::REVISIONS, true) ? $params['protocolVersion'] : self::REVISIONS[1],
                 'capabilities' => ['tools' => ['listChanged' => false]],
@@ -66,7 +69,12 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             'tools/list' => ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['tools' => self::tools()]],
             'tools/call' => $this->call($id, $params, $request),
             default => ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32601, 'message' => 'No such method.']],
-        });
+        };
+        // A signature that does not hold is said in the HTTP status too, which UCP reads first over MCP.
+        $status = \is_int($answer['status'] ?? null) ? $answer['status'] : 200;
+        unset($answer['status']);
+
+        return $this->responder->exact($answer, $status);
     }
 
     /**
@@ -90,9 +98,19 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
                 && $this->limits->hit(UcpRestAction::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()))) !== null) {
                 throw new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.');
             }
-            $answer = $this->ucp->call($name, $arguments, $agent, $key, (string) json_encode($arguments));
+            // A signed request names its agent in the UCP-Agent header, which the signature covers, and that is
+            // the one it acts as: naming another in the message would borrow the other's name with one's own key.
+            $named = UcpRestAction::agent($request->getHeaderLine('UCP-Agent'));
+            if ($named !== '' && $named !== $agent && $request->getHeaderLine('Signature-Input') !== '') {
+                throw new UcpError(400, 'invalid_agent', 'The UCP-Agent header and the message name different profiles.');
+            }
+            $answer = $this->ucp->call($name, $arguments, $agent, $key, (string) json_encode($arguments), SignedMessage::fromRequest($request));
         } catch (UcpError $e) {
-            return self::error($id, \in_array($e->ucpCode, ['profile_unreachable', 'profile_malformed', 'version_unsupported', 'invalid_agent'], true) ? -32001 : -32000, $e->ucpCode, $e->getMessage());
+            return self::error($id, match (true) {
+                \in_array($e->ucpCode, ['profile_unreachable', 'profile_malformed', 'version_unsupported', 'invalid_agent'], true) => -32001,
+                \in_array($e->ucpCode, ['digest_mismatch', 'algorithm_unsupported'], true) => -32600,
+                default => -32000,
+            }, $e->ucpCode, $e->getMessage()) + (\in_array($e->ucpCode, self::SIGNATURE_CODES, true) ? ['status' => $e->status] : []);
         }
 
         return ['jsonrpc' => '2.0', 'id' => $id, 'result' => [

@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Agents;
+
+use OrillaCart\Agents\Application\AgentCommerceSwitch;
+use OrillaCart\Agents\Application\AgentSignatures;
+use OrillaCart\Agents\Application\PlatformProfiles;
+use OrillaCart\Agents\Application\UcpError;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
+use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
+
+/** PLAN 673: a request an agent signed is taken only when a signature of the whole of it holds. */
+final class AgentSignaturesTest extends TestCase
+{
+    private const string PROFILE = 'https://agent.example/profile.json';
+    private const array HEADERS = ['Content-Type' => 'application/json', 'UCP-Agent' => 'profile="' . self::PROFILE . '"', 'Idempotency-Key' => 'key-1'];
+    private const string TARGET = '/wp-json/orillacart/v1/ucp/checkout-sessions';
+    private const string BODY = '{"line_items":[]}';
+
+    /** @var list<array<string, mixed>> the keys the profile has kept */
+    private array $kept = [];
+    /** @var list<array<string, mixed>> the keys the profile publishes now */
+    private array $published = [];
+    private int $readAnew = 0;
+    private bool $required = false;
+    private SigningAgent $agent;
+
+    protected function setUp(): void
+    {
+        $this->agent = new SigningAgent();
+        $this->kept = $this->published = [$this->agent->jwk()];
+    }
+
+    public function testASignedRequestIsTaken(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
+    }
+
+    public function testAnUnsignedRequestIsTakenUnlessTheOwnerAsksForSignatures(): void
+    {
+        $this->signatures()->check($this->request([]), self::PROFILE);
+
+        $this->required = true;
+
+        self::assertSame([401, 'signature_missing'], $this->refusal($this->request([])));
+    }
+
+    public function testABodyChangedOnTheWayIsRefused(): void
+    {
+        $signed = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+
+        self::assertSame([400, 'digest_mismatch'], $this->refusal(new SignedMessage('POST', 'shop.example', self::TARGET, '', self::HEADERS + $signed, '{"line_items":[{"quantity":99}]}')));
+        self::assertSame([400, 'digest_mismatch'], $this->refusal($this->request(['Content-Digest' => 'sha-512=:' . base64_encode(hash('sha512', self::BODY, true)) . ':'] + $signed)), 'the digest is SHA-256');
+    }
+
+    public function testARequestChangedOnTheWayIsRefused(): void
+    {
+        $signed = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+
+        self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('POST', 'other-shop.example', self::TARGET, '', self::HEADERS + $signed, self::BODY)), 'sent to another shop');
+        self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('POST', 'shop.example', self::TARGET . '/chk_1/cancel', '', self::HEADERS + $signed, self::BODY)), 'to another address');
+        self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('POST', 'shop.example', self::TARGET, '', ['Idempotency-Key' => 'key-2'] + self::HEADERS + $signed, self::BODY)), 'with another key');
+    }
+
+    public function testASignatureThatCoversTooLittleDoesNotCount(): void
+    {
+        // All but the idempotency key, which another request could then be sent with.
+        $signed = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, ['@method', '@authority', '@path', 'content-digest', 'content-type', 'ucp-agent']);
+
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($signed)));
+
+        // A query, when there is one.
+        $query = $this->agent->sign('GET', 'shop.example', '/?rest_route=/orillacart/v1/ucp/checkout-sessions/chk_1', [], '', ['@method', '@authority', '@path']);
+        self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('GET', 'shop.example', '/', 'rest_route=/orillacart/v1/ucp/checkout-sessions/chk_1', $query, '')));
+        $whole = $this->agent->sign('GET', 'shop.example', '/?rest_route=/orillacart/v1/ucp/checkout-sessions/chk_1', [], '');
+        $this->signatures()->check(new SignedMessage('GET', 'shop.example', '/', 'rest_route=/orillacart/v1/ucp/checkout-sessions/chk_1', $whole, ''), self::PROFILE);
+    }
+
+    public function testSignaturesOfAnotherKindArePassedOver(): void
+    {
+        foreach ([';tag="web-bot-auth"', ';alg="ecdsa-p256-sha256"'] as $parameter) {
+            $signed = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, parameters: $parameter);
+
+            self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($signed)), $parameter);
+        }
+    }
+
+    public function testAnExpiredSignatureIsRefused(): void
+    {
+        $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
+
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, parameters: ';expires=' . ($now - 1)))));
+        $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, parameters: ';created=' . ($now - 5) . ';expires=' . ($now + 60))), self::PROFILE);
+    }
+
+    public function testAKeyTheProfileGotSinceIsFoundByReadingItAnew(): void
+    {
+        $rotated = new SigningAgent('platform-2027');
+        $this->published[] = $rotated->jwk();
+
+        $this->signatures()->check($this->request($rotated->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
+
+        self::assertSame(1, $this->readAnew);
+    }
+
+    public function testAKeyTheProfileDoesNotPublishIsRefused(): void
+    {
+        $stranger = new SigningAgent('nobody');
+        self::assertSame([401, 'key_not_found'], $this->refusal($this->request($stranger->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY))));
+
+        // Another's key under the agent's key id: found, and not the one that signed.
+        $forger = new SigningAgent($this->agent->keyId);
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($forger->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY))));
+    }
+
+    public function testAKeyOfAKindNotCheckedHereIsSaidSo(): void
+    {
+        $this->kept = $this->published = [['use' => 'enc'] + $this->agent->jwk()];
+
+        self::assertSame([400, 'algorithm_unsupported'], $this->refusal($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY))));
+    }
+
+    public function testOneGoodSignatureAmongOthersIsEnough(): void
+    {
+        $good = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $stranger = new SigningAgent('nobody')->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $both = [
+            'Signature-Input' => str_replace('sig1=', 'other=', $stranger['Signature-Input']) . ', ' . $good['Signature-Input'],
+            'Signature' => str_replace('sig1=', 'other=', $stranger['Signature']) . ', ' . $good['Signature'],
+        ] + $good;
+
+        $this->expectNotToPerformAssertions();
+        $this->signatures()->check($this->request($both), self::PROFILE);
+    }
+
+    /** @param array<string, string> $signed */
+    private function request(array $signed): SignedMessage
+    {
+        return new SignedMessage('POST', 'shop.example', self::TARGET, '', $signed + self::HEADERS, self::BODY);
+    }
+
+    /** @return array{int, string}|null the status and code it was refused with */
+    private function refusal(SignedMessage $message): ?array
+    {
+        try {
+            $this->signatures()->check($message, self::PROFILE);
+        } catch (UcpError $e) {
+            return [$e->status, $e->ucpCode];
+        }
+
+        return null;
+    }
+
+    private function signatures(): AgentSignatures
+    {
+        $profiles = new class ($this->keys(...)) implements PlatformProfiles {
+            /** @param \Closure(bool): list<array<string, mixed>> $keys */
+            public function __construct(private \Closure $keys) {}
+
+            public function fetch(string $url): array
+            {
+                return [];
+            }
+
+            public function keys(string $url, bool $anew = false): array
+            {
+                return ($this->keys)($anew);
+            }
+        };
+        $switch = new class (fn(): bool => $this->required) implements AgentCommerceSwitch {
+            /** @param \Closure(): bool $required */
+            public function __construct(private \Closure $required) {}
+
+            public function on(): bool
+            {
+                return true;
+            }
+
+            public function set(bool $on): void {}
+
+            public function signaturesRequired(): bool
+            {
+                return ($this->required)();
+            }
+
+            public function requireSignatures(bool $required): void {}
+        };
+
+        return new AgentSignatures($profiles, $switch, new MockClock('2026-12-15 10:00:00'));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function keys(bool $anew): array
+    {
+        if ($anew) {
+            ++$this->readAnew;
+            $this->kept = $this->published;
+        }
+
+        return $this->kept;
+    }
+}

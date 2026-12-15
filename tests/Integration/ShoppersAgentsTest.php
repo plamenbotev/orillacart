@@ -15,6 +15,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 
 /**
  * Design 75: a shopper's agent buys through UCP. It reads the shop's profile, finds a product as shoppers find it,
@@ -33,6 +34,8 @@ final class ShoppersAgentsTest extends RestTestCase
     /** @var (\Closure(mixed, array<mixed>, string): mixed)|null */
     private ?\Closure $profiles = null;
     private mixed $wasOn = null;
+    /** @var list<array<string, string>> the public keys the agent's profile publishes */
+    private array $keys = [];
 
     protected function setUp(): void
     {
@@ -48,7 +51,8 @@ final class ShoppersAgentsTest extends RestTestCase
         $runner = self::kernel()->container()->get(JobRunner::class);
         self::assertInstanceOf(JobRunner::class, $runner);
         while ($runner->work(['search'], 100, 'test')->count() > 0);
-        $this->profiles = static function (mixed $pre, array $args, string $url): mixed {
+        $this->keys = [];
+        $this->profiles = function (mixed $pre, array $args, string $url): mixed {
             $version = match ($url) {
                 self::AGENT => Ucp::VERSION,
                 self::OLD_AGENT => '2026-01-11',
@@ -62,7 +66,7 @@ final class ShoppersAgentsTest extends RestTestCase
                 $capabilities[$name] = [['version' => $version]];
             }
 
-            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => $version, 'capabilities' => $capabilities]]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => $version, 'capabilities' => $capabilities], 'keys' => $this->keys]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
         };
         add_filter('pre_http_request', $this->profiles, 10, 3);
         delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
@@ -288,6 +292,81 @@ final class ShoppersAgentsTest extends RestTestCase
     }
 
     /** PLAN 1009: what a checkout session answers holds the buyer's details: no cache keeps it, an error neither. */
+    /**
+     * PLAN 673: a request the agent signed (RFC 9421, with a key its profile publishes) is taken when the signature
+     * holds for the whole of it, and refused when the body, the address or the key is not the one signed.
+     */
+    public function testAnAgentsSignatureIsCheckedAndTheOwnerMayAskForOne(): void
+    {
+        $agent = new SigningAgent();
+        $this->keys = [$agent->jwk()];
+        delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
+        $body = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
+        $was = get_option(OptionAgentCommerceSwitch::SIGNATURES);
+        $address = $_SERVER['REQUEST_URI'] ?? null;
+        try {
+            $made = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body);
+            self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+            $id = $this->body($made)['id'] ?? null;
+            self::assertIsString($id);
+            self::assertSame(200, $this->signedRequest($agent, 'GET', '/ucp/checkout-sessions/' . $id)->get_status(), 'a read is signed without a body');
+
+            $changed = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body, sent: ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 50]]]);
+            self::assertSame([400, 'digest_mismatch'], [$changed->get_status(), $this->body($changed)['code'] ?? null], 'another body than the one signed');
+            $elsewhere = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions/' . $id . '/cancel', [], signedFor: '/ucp/checkout-sessions/' . $id);
+            self::assertSame([401, 'signature_invalid'], [$elsewhere->get_status(), $this->body($elsewhere)['code'] ?? null], 'signed for another address');
+            $forged = $this->signedRequest(new SigningAgent($agent->keyId), 'POST', '/ucp/checkout-sessions', $body);
+            self::assertSame([401, 'signature_invalid'], [$forged->get_status(), $this->body($forged)['code'] ?? null], 'another key under the agent\'s key id');
+            $unknown = $this->signedRequest(new SigningAgent('nobody'), 'POST', '/ucp/checkout-sessions', $body);
+            self::assertSame([401, 'key_not_found'], [$unknown->get_status(), $this->body($unknown)['code'] ?? null]);
+            self::assertSame('incomplete', $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id))['status'] ?? null, 'nothing a refused request asked for was done; an unsigned one is taken still');
+
+            $this->actAs('administrator');
+            $set = $this->request('PUT', '/agent-commerce', ['signatures_required' => true], nonce: true);
+            self::assertSame([200, true, true], [$set->get_status(), $this->data($set)['signatures_required'] ?? null, $this->data($set)['on'] ?? null], (string) wp_json_encode($set->get_data()));
+            wp_set_current_user(0);
+            $unsigned = $this->ucpRequest('POST', '/ucp/checkout-sessions', $body, 'key-' . uniqid());
+            self::assertSame([401, 'signature_missing'], [$unsigned->get_status(), $this->body($unsigned)['code'] ?? null]);
+            self::assertSame(201, $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body)->get_status());
+
+            // Over MCP the same fields sign the JSON-RPC message, and a refusal is in the HTTP status too.
+            $message = ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'get_checkout', 'arguments' => ['id' => $id, 'meta' => ['ucp-agent' => ['profile' => self::AGENT]]]]];
+            $read = $this->signedRequest($agent, 'POST', '/ucp/mcp', $message, idempotent: false);
+            self::assertSame([200, $id], [$read->get_status(), self::at($this->body($read), 'result', 'structuredContent', 'id')], (string) wp_json_encode($read->get_data()));
+            $refused = $this->signedRequest(new SigningAgent($agent->keyId), 'POST', '/ucp/mcp', $message, idempotent: false);
+            self::assertSame([401, -32000, 'signature_invalid'], [$refused->get_status(), self::at($this->body($refused), 'error', 'code'), self::at($this->body($refused), 'error', 'data', 'code')]);
+            $borrowed = $message;
+            $borrowed['params']['arguments']['meta']['ucp-agent']['profile'] = self::OLD_AGENT;
+            self::assertSame('invalid_agent', self::at($this->body($this->signedRequest($agent, 'POST', '/ucp/mcp', $borrowed, idempotent: false)), 'error', 'data', 'code'), 'its own key, another agent\'s name');
+        } finally {
+            $was === false ? delete_option(OptionAgentCommerceSwitch::SIGNATURES) : update_option(OptionAgentCommerceSwitch::SIGNATURES, $was);
+            $_SERVER['REQUEST_URI'] = $address;
+        }
+    }
+
+    /**
+     * A request as the agent signs and sends it, the server told of its address as a web server tells it.
+     *
+     * @param array<string, mixed>      $body
+     * @param array<string, mixed>|null $sent      the body that arrives, when not the one signed
+     * @param string|null               $signedFor the route it was signed for, when not the one it goes to
+     */
+    private function signedRequest(SigningAgent $agent, string $method, string $route, array $body = [], ?array $sent = null, ?string $signedFor = null, bool $idempotent = true): \WP_REST_Response
+    {
+        $target = static fn(string $route): string => '/' . rest_get_url_prefix() . self::NAMESPACE . $route;
+        $headers = ['UCP-Agent' => 'profile="' . self::AGENT . '"'] + ($method === 'GET' ? [] : ['Content-Type' => 'application/json'] + ($idempotent ? ['Idempotency-Key' => 'key-' . uniqid()] : []));
+        $encode = static fn(array $body): string => $method === 'GET' ? '' : (string) wp_json_encode($body === [] ? new \stdClass() : $body);
+        $headers += $agent->sign($method, 'shop.example', $target($signedFor ?? $route), $headers, $encode($body));
+        $request = new \WP_REST_Request($method, self::NAMESPACE . $route);
+        foreach ($headers + ['Host' => 'shop.example', 'Request-Id' => 'req-' . uniqid()] as $name => $value) {
+            $request->set_header($name, $value);
+        }
+        $request->set_body($encode($sent ?? $body));
+        $_SERVER['REQUEST_URI'] = $target($route);
+
+        return rest_do_request($request);
+    }
+
     /** PLAN 671: what the agent gave of the buyer is in their export, and goes when they are erased. */
     public function testABuyersSessionsAreInTheirExportAndErasedWithThem(): void
     {

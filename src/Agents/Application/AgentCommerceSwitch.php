@@ -10,4 +10,12 @@ interface AgentCommerceSwitch
     public function on(): bool;
 
     public function set(bool $on): void;
+
+    /**
+     * Whether only agents that sign their requests are served (AgentSignatures). Off, a signature is checked when
+     * a request has one, and a request without is taken.
+     */
+    public function signaturesRequired(): bool;
+
+    public function requireSignatures(bool $required): void;
 }

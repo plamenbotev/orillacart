@@ -31,10 +31,10 @@ export function AgentsCard() {
 			.catch( ( failure ) => setError( errorMessage( failure ) ) );
 	}, [] );
 
-	const toggle = ( on: boolean ) => {
+	const save = ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => {
 		setSaving( true );
 		setError( null );
-		saveAgentCommerce( on )
+		saveAgentCommerce( changes )
 			.then( setState )
 			.catch( ( failure ) => setError( errorMessage( failure ) ) )
 			.finally( () => setSaving( false ) );
@@ -67,8 +67,26 @@ export function AgentsCard() {
 							) }
 							checked={ state.on }
 							disabled={ saving }
-							onChange={ toggle }
+							onChange={ ( on ) => save( { on } ) }
 						/>
+						{ state.on && (
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Only agents that sign their requests',
+									'orillacart'
+								) }
+								help={ __(
+									'A signature proves which platform sent a request and that nobody changed it on the way. It is always checked when a request has one. Switch this on to turn away agents that send none; some agents do not sign yet.',
+									'orillacart'
+								) }
+								checked={ state.signatures_required }
+								disabled={ saving }
+								onChange={ ( required ) =>
+									save( { signatures_required: required } )
+								}
+							/>
+						) }
 						{ state.on && (
 							<p>
 								{ __(

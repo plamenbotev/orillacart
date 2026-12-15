@@ -13,4 +13,16 @@ interface PlatformProfiles
      * @throws UcpError 424 profile_unreachable, 422 profile_malformed
      */
     public function fetch(string $url): array;
+
+    /**
+     * The public keys the profile publishes (its top-level `keys`, a JWK set), for checking what the agent signed.
+     *
+     * @param bool $anew read the profile again, for a key it may have added since: done at most once a minute for
+     *                   a profile, whoever asks; otherwise the keys kept are given
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws UcpError 424 profile_unreachable, 422 profile_malformed
+     */
+    public function keys(string $url, bool $anew = false): array;
 }

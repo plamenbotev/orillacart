@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shop › Integrations: whether shoppers' agents buy here (design 75), and where they find the shop. */
 #[Route('/agent-commerce', methods: ['GET', 'PUT'], capability: Capability::MANAGE_SHOP)]
-#[Tool(risk: Tool::OPENING, method: 'PUT', wholeBody: ['on' => 'whether shoppers\' AI agents may buy here, through the Universal Commerce Protocol'])]
+#[Tool(risk: Tool::OPENING, method: 'PUT', wholeBody: ['on' => 'whether shoppers\' AI agents may buy here, through the Universal Commerce Protocol', 'signatures_required' => 'whether only agents that sign their requests are served; off, a signature is checked when a request has one'])]
 final readonly class AgentCommerceAction implements RequestHandlerInterface
 {
     public function __construct(
@@ -32,14 +32,21 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
         if ($request->getMethod() === 'PUT') {
             $body = json_decode((string) $request->getBody(), true);
             $on = \is_array($body) ? ($body['on'] ?? null) : null;
-            if (!\is_bool($on)) {
-                throw new HttpException(422, 'orillacart_invalid', 'Say on: true or false.');
+            $signed = \is_array($body) ? ($body['signatures_required'] ?? null) : null;
+            if (($on === null && $signed === null) || ($on !== null && !\is_bool($on)) || ($signed !== null && !\is_bool($signed))) {
+                throw new HttpException(422, 'orillacart_invalid', 'Say on: true or false, or signatures_required: true or false.');
             }
-            $this->switch->set($on);
+            if ($on !== null) {
+                $this->switch->set($on);
+            }
+            if ($signed !== null) {
+                $this->switch->requireSignatures($signed);
+            }
         }
 
         return $this->responder->exact([
             'on' => $this->switch->on(),
+            'signatures_required' => $this->switch->signaturesRequired(),
             'version' => Ucp::VERSION,
             'profile' => $this->endpoints->profile(),
             'rest' => $this->endpoints->rest(),
