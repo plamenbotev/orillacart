@@ -984,7 +984,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | 0f399b77 |
 | ⬜ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 678 | P3 | Bundles and personalised products ([plan](docs/plans/shoppers-agents.md)) | |
-| 📝 | 679 | P2 | Identity linking: design ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 679 | P2 | Identity linking: design ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 680 | P2 | Identity linking: the capability ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 681 | P2 | Identity linking: a linked session is the customer's ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 682 | P3 | Identity linking: the customer's account lists their agents ([plan](docs/plans/shoppers-agents.md)) | |
