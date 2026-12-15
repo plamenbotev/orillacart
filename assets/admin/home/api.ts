@@ -29,7 +29,11 @@ export interface Tile {
 /** The Home screen, as GET /orillacart/v1/home answers. */
 export interface Home {
 	today: Figures;
-	week: Figures & { series: { date: string; net: string; orders: number }[] };
+	week: Figures & {
+		/** How many of the week's orders shoppers' AI agents prepared. */
+		from_agents: number;
+		series: { date: string; net: string; orders: number }[];
+	};
 	currency: string;
 	needs_you: NeedsYouLine[];
 	setup_finished: boolean;

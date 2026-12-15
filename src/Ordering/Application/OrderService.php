@@ -251,6 +251,21 @@ final readonly class OrderService
     }
 
     /**
+     * Records where an order came from (OrderSource), once: an order that has a source keeps it.
+     *
+     * @throws OrderNotFound
+     * @throws \InvalidArgumentException for a kind or a name that is not written as one
+     */
+    public function cameFrom(int $id, string $kind, string $name): void
+    {
+        $this->transactions->run(function () use ($id, $kind, $name): void {
+            $order = $this->orders->find($id, true) ?? throw new OrderNotFound();
+            $order->cameFrom($kind, $name);
+            $this->orders->save($order);
+        });
+    }
+
+    /**
      * The choices the shop's order filters offer.
      */
     public function facets(): OrderFacetsView
@@ -267,7 +282,7 @@ final readonly class OrderService
             $has[] = ['value' => $key, 'label' => $label];
         }
 
-        return new OrderFacetsView($facets['shipping'], $facets['countries'], $facets['currencies'], $has);
+        return new OrderFacetsView($facets['shipping'], $facets['countries'], $facets['currencies'], $has, $facets['sources']);
     }
 
     /**
@@ -325,6 +340,7 @@ final readonly class OrderService
             currency: $query->currency,
             addOnMarks: array_values(array_intersect($has, array_keys($addOnFilters))),
             test: $query->test === null ? null : $query->test === 'yes',
+            source: $forShop ? $query->source : null,
         );
     }
 

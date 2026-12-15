@@ -136,7 +136,7 @@ interface OrderRepository
     /**
      * What the shop's orders have used, for the list's filters: each once, in order.
      *
-     * @return array{shipping: list<string>, countries: list<string>, currencies: list<string>}
+     * @return array{shipping: list<string>, countries: list<string>, currencies: list<string>, sources: list<string>}
      */
     public function facets(): array;
 

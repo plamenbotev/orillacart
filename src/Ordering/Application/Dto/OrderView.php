@@ -123,6 +123,8 @@ final readonly class OrderView
         public bool $test = false,
         /** While it waits for a payment online: when its payment window ends, and the shop cancels it unpaid. */
         public ?string $payBy = null,
+        /** Where it came from, as "kind:name" (OrderSource), such as the AI agent that prepared it; for the shop only. */
+        public ?string $source = null,
     ) {}
 
     /**
@@ -215,6 +217,7 @@ final readonly class OrderView
             $order->buyerReference(),
             test: $order->isTest(),
             payBy: $order->status() === OrderStatus::PendingPayment ? $order->awaitingPaymentSince()->add(new \DateInterval(Order::PAYMENT_WINDOW))->format(\DATE_ATOM) : null,
+            source: $forShop ? $order->source() : null,
         );
     }
 }

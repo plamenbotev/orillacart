@@ -67,6 +67,8 @@ final readonly class OrderSearch
         public array $facts = [],
         public array $markedIds = [],
         public ?string $currency = null,
+        /** Where they came from (OrderSource): a whole source, or a kind alone for every source of it. */
+        public ?string $source = null,
         public array $addOnMarks = [],
         /** true for the test orders only, false for none of them, null for all (design 62) */
         public ?bool $test = null,

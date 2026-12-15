@@ -13,6 +13,7 @@ final readonly class OrderFacetsView
      * @param list<string>                               $shipping   the ways orders shipped, as they name them
      * @param list<string>                               $countries  billing and shipping countries
      * @param list<string>                               $currencies
+     * @param list<string>                               $sources    where orders came from, as "kind:name" (OrderSource)
      * @param list<array{value: string, label: string}>  $has        what an order may have: its own facts, then other areas' marks
      */
     public function __construct(
@@ -20,5 +21,6 @@ final readonly class OrderFacetsView
         public array $countries,
         public array $currencies,
         public array $has,
+        public array $sources = [],
     ) {}
 }

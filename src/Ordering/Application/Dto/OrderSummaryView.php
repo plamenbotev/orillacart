@@ -28,6 +28,8 @@ final readonly class OrderSummaryView
         public bool $paid = false,
         /** Placed to try the shop out (design 62). */
         public bool $test = false,
+        /** Where it came from, as "kind:name" (OrderSource), such as the AI agent that prepared it; for the shop only. */
+        public ?string $source = null,
     ) {}
 
     public static function fromOrder(Order $order, bool $forShop = false): self
@@ -46,6 +48,7 @@ final readonly class OrderSummaryView
             $forShop && $order->attention() !== null,
             $order->paidAt() !== null,
             test: $order->isTest(),
+            source: $forShop ? $order->source() : null,
         );
     }
 }

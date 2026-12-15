@@ -26,6 +26,7 @@ import {
 	STATUSES,
 } from './api';
 import { ordersQuery, viewArgs, viewFromArgs } from './listView';
+import { AGENT, sourceLabel } from './source';
 import { STATUS_LABELS } from './labels';
 import { money } from '../shared/money';
 import { NewOrder } from './NewOrder';
@@ -48,6 +49,7 @@ const NO_FACETS: OrderFacets = {
 	shipping: [],
 	countries: [],
 	currencies: [],
+	sources: [],
 	has: [],
 };
 
@@ -251,6 +253,29 @@ const fields = (
 		} ) ),
 		filterBy: { operators: [ 'isAll' ] },
 	},
+	// A column and a filter once an order came from somewhere else than the shop's own pages.
+	...( facets.sources.length > 0
+		? [
+				{
+					id: 'source',
+					label: __( 'Source', 'orillacart' ),
+					enableSorting: false,
+					elements: [ AGENT, ...facets.sources ].map(
+						( source ) => ( {
+							value: source,
+							label: sourceLabel( source ),
+						} )
+					),
+					filterBy: { operators: [ 'is' as const ] },
+					getValue: ( { item }: { item: OrderSummary } ) =>
+						item.source ?? '',
+					render: ( { item }: { item: OrderSummary } ) =>
+						typeof item.source === 'string'
+							? sourceLabel( item.source )
+							: null,
+				},
+			]
+		: [] ),
 	...( facets.currencies.length > 1
 		? [
 				{

@@ -18,6 +18,9 @@ use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Ordering\Application\OrderLinks;
+use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
@@ -53,6 +56,7 @@ final readonly class AgentCheckouts
         private AgentEndpoints $endpoints,
         private Translations $translations,
         private ClockInterface $clock,
+        private OrderService $orders,
     ) {}
 
     /**
@@ -224,6 +228,16 @@ final readonly class AgentCheckouts
         if ($session !== null && !$session->isFinal()) {
             $session->ordered($orderId, $this->clock->now());
             $this->sessions->save($session);
+            // The order says which platform prepared it (PLAN 669): the host of the agent's profile.
+            $platform = parse_url($session->agent(), \PHP_URL_HOST);
+            if (\is_string($platform) && $platform !== '') {
+                try {
+                    $this->orders->cameFrom($orderId, OrderSource::AGENT, $platform);
+                } catch (\InvalidArgumentException|OrderNotFound) {
+                    // A host not written as a name (an address in brackets), or no such order to write it on: the
+                    // sale is not lost for it, and the session is the order's all the same.
+                }
+            }
         }
     }
 

@@ -50,5 +50,11 @@ final readonly class OrderSummary
          * ("rate:4", "carrier:12:express", "pickup:12:3"); null for an order that ships nothing (API 23).
          */
         public ?string $shippingOption = null,
+        /**
+         * Where it came from, when not from the shop's own pages alone, as "kind:name": "agent:assistant.example"
+         * for an order a shopper's AI agent prepared, named by its platform's host. Null otherwise, and where the
+         * order is not read for the shop (API 35).
+         */
+        public ?string $source = null,
     ) {}
 }

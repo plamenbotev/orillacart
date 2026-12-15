@@ -121,6 +121,7 @@ describe( 'the orders list view', () => {
 				},
 				{ field: 'paid', operator: 'is', value: 'unpaid' },
 				{ field: 'country', operator: 'is', value: 'BG' },
+				{ field: 'source', operator: 'is', value: 'agent' },
 				{
 					field: 'placed_at',
 					operator: 'between',
@@ -135,6 +136,7 @@ describe( 'the orders list view', () => {
 			status: 'processing,on_hold',
 			paid: 'unpaid',
 			country: 'BG',
+			source: 'agent',
 			has: 'coupon,note',
 			placed: 'between:2026-03-01..2026-03-31',
 			total: 'lessThanOrEqual:20',

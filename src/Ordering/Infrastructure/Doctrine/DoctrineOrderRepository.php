@@ -16,6 +16,7 @@ use OrillaCart\Ordering\Domain\OrderFacet;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Persistence\FullTextQuery;
@@ -167,6 +168,13 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         }
         if ($search->currency !== null) {
             $query->andWhere('o.currency = :currency')->setParameter('currency', $search->currency);
+        }
+        if ($search->source !== null) {
+            // A kind alone finds every source of it: a kind holds no character LIKE reads as a wildcard but "_",
+            // which is escaped.
+            OrderSource::isKind($search->source)
+                ? $query->andWhere("o.source LIKE :source ESCAPE '!'")->setParameter('source', str_replace('_', '!_', $search->source) . ':%')
+                : $query->andWhere('o.source = :source')->setParameter('source', $search->source);
         }
         foreach ($search->facts as $fact) {
             match ($fact) {
@@ -342,14 +350,14 @@ final readonly class DoctrineOrderRepository implements OrderRepository
 
     public function facets(): array
     {
-        $facets = [OrderFacet::SHIPPING => [], OrderFacet::COUNTRY => [], OrderFacet::CURRENCY => []];
+        $facets = [OrderFacet::SHIPPING => [], OrderFacet::COUNTRY => [], OrderFacet::CURRENCY => [], OrderFacet::SOURCE => []];
         foreach ($this->entityManager->getConnection()->fetchAllAssociative('SELECT kind, value FROM ' . $this->facetTable() . ' ORDER BY kind, value') as $row) {
             if (\is_string($row['kind'] ?? null) && \is_string($row['value'] ?? null) && isset($facets[$row['kind']])) {
                 $facets[$row['kind']][] = $row['value'];
             }
         }
 
-        return ['shipping' => $facets[OrderFacet::SHIPPING], 'countries' => $facets[OrderFacet::COUNTRY], 'currencies' => $facets[OrderFacet::CURRENCY]];
+        return ['shipping' => $facets[OrderFacet::SHIPPING], 'countries' => $facets[OrderFacet::COUNTRY], 'currencies' => $facets[OrderFacet::CURRENCY], 'sources' => $facets[OrderFacet::SOURCE]];
     }
 
     public function ofPerson(string $email, ?int $customerId, int $offset, int $limit): array

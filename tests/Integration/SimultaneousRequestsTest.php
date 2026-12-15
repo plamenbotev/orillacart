@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Cart\Application\AbandonedCarts;
@@ -206,18 +207,7 @@ final class SimultaneousRequestsTest extends RestTestCase
     {
         $wasOn = get_option(OptionAgentCommerceSwitch::OPTION);
         update_option(OptionAgentCommerceSwitch::OPTION, '1');
-        // The agent's profile, read once here and remembered by the shop: the requests need not fetch it.
-        $profile = static function (mixed $pre, array $args, string $url): mixed {
-            if ($url !== self::AGENT) {
-                return $pre;
-            }
-            $capabilities = [];
-            foreach (array_keys(Ucp::CAPABILITIES) as $name) {
-                $capabilities[$name] = [['version' => Ucp::VERSION]];
-            }
-
-            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities]]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
-        };
+        $profile = self::agentsProfile();
         add_filter('pre_http_request', $profile, 10, 3);
         try {
             delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
@@ -255,6 +245,92 @@ final class SimultaneousRequestsTest extends RestTestCase
         self::assertSame(1, preg_match('/^' . CartCookie::NAME . '=([a-f0-9]{64});/', $header, $found));
 
         return $found[1];
+    }
+
+    /**
+     * PLAN 669: the order a buyer places from the cart an agent prepared says which platform prepared it, once,
+     * however often Place order is pressed: in the list, its filter, the order and Home's count of the week.
+     */
+    public function testAnAgentsCartOrderedTwiceAtOnceIsOneOrderThatSaysWhereItCameFrom(): void
+    {
+        $wasOn = get_option(OptionAgentCommerceSwitch::OPTION);
+        update_option(OptionAgentCommerceSwitch::OPTION, '1');
+        $profile = self::agentsProfile();
+        add_filter('pre_http_request', $profile, 10, 3);
+        try {
+            delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
+            $create = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/checkout-sessions');
+            foreach (['UCP-Agent' => 'profile="' . self::AGENT . '"', 'Request-Id' => 'req-' . uniqid(), 'Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
+                $create->set_header($name, $value);
+            }
+            $create->set_body((string) wp_json_encode(['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]]));
+            $session = json_decode((string) wp_json_encode(rest_do_request($create)->get_data()), true);
+            self::assertIsArray($session);
+            self::assertIsString($session['id'] ?? null, (string) wp_json_encode($session));
+            $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
+            \assert($checkouts instanceof AgentCheckouts);
+            $cart = $checkouts->handover($session['id']);
+            self::assertIsString($cart);
+            $order = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery'), cart: $cart);
+
+            $answers = AtOnce::together($order, $order);
+
+            self::assertSame([201], $this->statuses($answers, 201), $this->told($answers));
+            self::assertSame(['agent:agent.example'], $this->db()->get_col("SELECT source FROM {$this->db()->prefix}orillacart_orders"));
+            // Another shopper's order, of the shop's own pages.
+            self::assertSame([201], $this->statuses(AtOnce::together(AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery', 'bo@example.com'), cart: $this->cart())), 201));
+
+            $this->actAs('administrator');
+            $found = $this->data($this->request('GET', '/orders?source=agent'));
+            self::assertSame(1, $found['total'] ?? null);
+            $orders = $found['orders'] ?? null;
+            self::assertIsArray($orders);
+            $first = $orders[0] ?? null;
+            self::assertIsArray($first);
+            self::assertSame('agent:agent.example', $first['source'] ?? null);
+            self::assertIsInt($first['number'] ?? null);
+            self::assertSame(1, $this->data($this->request('GET', '/orders?source=agent:agent.example'))['total'] ?? null);
+            self::assertSame(0, $this->data($this->request('GET', '/orders?source=agent:other.example'))['total'] ?? null);
+            self::assertSame(2, $this->data($this->request('GET', '/orders'))['total'] ?? null);
+            self::assertSame(422, $this->request('GET', '/orders?source=' . rawurlencode('agent:%'))->get_status(), 'a source is written as one');
+            $sources = $this->data($this->request('GET', '/orders/facets'))['sources'] ?? null;
+            self::assertIsArray($sources);
+            self::assertContains('agent:agent.example', $sources);
+            self::assertSame('agent:agent.example', $this->data($this->request('GET', '/orders/' . $first['number']))['source'] ?? null);
+            foreach (array_keys(wp_load_alloptions()) as $option) {
+                if (str_starts_with((string) $option, '_transient_orillacart_home_')) {
+                    delete_transient(substr((string) $option, \strlen('_transient_')));
+                }
+            }
+            $week = $this->data($this->request('GET', '/home'))['week'] ?? null;
+            self::assertIsArray($week);
+            self::assertSame(1, $week['from_agents'] ?? null, 'of the two orders placed');
+        } finally {
+            remove_filter('pre_http_request', $profile, 10);
+            $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
+            $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_order_facets WHERE kind = 'source' AND value = 'agent:agent.example'");
+        }
+    }
+
+    /**
+     * The agent's profile, answered here in place of the web: read once and remembered by the shop, so the
+     * requests sent at once need not fetch it.
+     *
+     * @return \Closure(mixed, array<mixed>, string): mixed
+     */
+    private static function agentsProfile(): \Closure
+    {
+        return static function (mixed $pre, array $args, string $url): mixed {
+            if ($url !== self::AGENT) {
+                return $pre;
+            }
+            $capabilities = [];
+            foreach (array_keys(Ucp::CAPABILITIES) as $name) {
+                $capabilities[$name] = [['version' => Ucp::VERSION]];
+            }
+
+            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities]]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+        };
     }
 
     /**

@@ -56,6 +56,7 @@ final class TranslatedColumnNames implements ColumnNames
             'currency' => __('Currency', 'orillacart'),
             'payment' => __('Payment', 'orillacart'),
             'transaction_id' => __('Transaction', 'orillacart'),
+            'source' => __('Source', 'orillacart'),
             'shipping' => __('Shipping method', 'orillacart'),
             'note' => __('Customer note', 'orillacart'),
             'id' => __('Product ID', 'orillacart'),

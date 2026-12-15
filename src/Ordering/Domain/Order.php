@@ -28,6 +28,7 @@ use OrillaCart\Shared\Domain\Text;
 #[ORM\Index(name: 'order_total', columns: ['total', 'id'])]
 #[ORM\Index(name: 'order_placed', columns: ['placed_at'])]
 #[ORM\Index(name: 'order_caller_key', columns: ['caller_key'])]
+#[ORM\Index(name: 'order_source', columns: ['source', 'placed_at'])]
 #[ORM\Index(name: 'order_words', columns: ['words'], flags: ['fulltext'])]
 class Order
 {
@@ -166,6 +167,12 @@ class Order
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $callerKey = null;
 
+    /**
+     * Where it came from, when not from the shop's own pages alone: the kind and the name, as in
+     * "agent:assistant.example" for an order a shopper's AI agent prepared (the host of the agent's profile).
+     */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $source = null;
     /** The language the customer ordered in (a WordPress locale such as de_DE), for what the shop writes them. */
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $locale = null;
@@ -1545,6 +1552,25 @@ class Order
     public function callerKey(): ?string
     {
         return $this->callerKey;
+    }
+
+    /**
+     * Records where the order came from, once: what it was first said to come from stays.
+     *
+     * @param string $kind what brought it, such as OrderSource::AGENT
+     * @param string $name which one: a host name
+     *
+     * @throws \InvalidArgumentException for a kind or a name that is not written as one
+     */
+    public function cameFrom(string $kind, string $name): void
+    {
+        $this->source ??= OrderSource::of($kind, $name);
+    }
+
+    /** Where it came from, as "kind:name"; null for an order of the shop's own pages. */
+    public function source(): ?string
+    {
+        return $this->source;
     }
 
     /** The customer's language; null for the site's. */

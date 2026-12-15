@@ -39,6 +39,8 @@ export interface OrderSummary {
 	test?: boolean;
 	/** The money came, given back since or not: the order stays, with its invoice, for the books. */
 	paid: boolean;
+	/** Where it came from, as "kind:name", such as the AI agent that prepared it; null for the shop's own pages. */
+	source?: string | null;
 }
 
 export interface OrderPage {
@@ -169,6 +171,8 @@ export interface Order {
 	placed_at: string;
 	/** The language the customer ordered in (de_DE): what they read, and what the shop writes them; null for the site's. */
 	locale?: string | null;
+	/** Where it came from, as "kind:name", such as the AI agent that prepared it; null for the shop's own pages. */
+	source?: string | null;
 	paid_at: string | null;
 	customer_id: number | null;
 	transaction_id: string | null;
@@ -297,6 +301,8 @@ export interface OrderFacets {
 	shipping: string[];
 	countries: string[];
 	currencies: string[];
+	/** Where orders came from, each as "kind:name" (see sourceLabel). */
+	sources: string[];
 	/** The order's own facts, then what other areas and add-ons mark. */
 	has: { value: string; label: string }[];
 }
@@ -330,6 +336,8 @@ export interface OrderQuery {
 	/** What it has, comma-separated: each narrows the list. */
 	has?: string | undefined;
 	currency?: string | undefined;
+	/** Where they came from: a kind alone ("agent") or one source ("agent:host"). */
+	source?: string | undefined;
 	page: number;
 	per_page: number;
 }

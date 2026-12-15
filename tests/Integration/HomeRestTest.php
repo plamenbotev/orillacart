@@ -22,6 +22,7 @@ final class HomeRestTest extends RestTestCase
         self::assertIsArray($home['today']);
         self::assertSame(['orders', 'net', 'average_order', 'items'], array_keys($home['today']));
         self::assertIsArray($home['week']);
+        self::assertSame(['orders', 'net', 'average_order', 'items', 'from_agents', 'series'], array_keys($home['week']));
         self::assertIsArray($home['week']['series']);
         self::assertCount(7, $home['week']['series'], 'a point a day, the week through');
         self::assertIsArray($home['needs_you']);

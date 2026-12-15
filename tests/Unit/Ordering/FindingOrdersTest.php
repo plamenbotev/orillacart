@@ -17,6 +17,7 @@ use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Ordering\Application\OrderSummaries;
+use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
@@ -104,6 +105,18 @@ final class FindingOrdersTest extends TestCase
         self::assertSame([$unpaid], $this->found(new OrderQuery(has: 'note')));
         self::assertSame([$shipped, $paid, $unpaid], $this->found(new OrderQuery(shipping: 'Courier – Europe')));
         self::assertSame([$shipped], $this->found(new OrderQuery(status: 'shipped', country: 'BG', shipped: 'yes')), 'filters add up');
+
+        // PLAN 669: where an order came from, by the platform or by the kind alone; said once, it stays.
+        self::assertSame([], $this->shop->orders->facets()->sources);
+        $this->shop->orders->cameFrom($paid, OrderSource::AGENT, 'Assistant.Example');
+        $this->shop->orders->cameFrom($paid, OrderSource::AGENT, 'later.example');
+        $this->shop->orders->cameFrom($shipped, OrderSource::AGENT, 'other.example');
+        self::assertSame([$paid], $this->found(new OrderQuery(source: 'agent:assistant.example')));
+        self::assertSame([$shipped, $paid], $this->found(new OrderQuery(source: 'agent')));
+        self::assertSame([], $this->found(new OrderQuery(source: 'agen')), 'a kind is the whole of it');
+        self::assertSame(['agent:assistant.example', 'agent:other.example'], $this->shop->orders->facets()->sources);
+        self::assertSame('agent:assistant.example', $this->shop->orders->order($paid)->source);
+        self::assertSame([null], array_unique(array_column($this->shop->orders->orders(new OrderQuery(source: 'agent'), forShop: false)->orders, 'source')), 'for the shop only: a customer\'s list is neither narrowed by it nor shows it');
 
         $facets = $this->shop->orders->facets();
         self::assertSame([['Courier – Europe'], ['BG', 'GR'], ['EUR']], [$facets->shipping, $facets->countries, $facets->currencies]);

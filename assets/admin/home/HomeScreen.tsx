@@ -336,6 +336,22 @@ export function HomeScreen() {
 							value={ String( home.week.items ) }
 							detail={ __( 'last 7 days', 'orillacart' ) }
 						/>
+						{ home.week.from_agents > 0 && (
+							<Tile
+								label={ __(
+									'Through AI agents',
+									'orillacart'
+								) }
+								value={ String( home.week.from_agents ) }
+								detail={ _n(
+									'order, last 7 days',
+									'orders, last 7 days',
+									home.week.from_agents,
+									'orillacart'
+								) }
+								url={ adminUrl( 'orders?source=agent' ) }
+							/>
+						) }
 						{ home.tiles.map( ( tile, index ) => (
 							<Tile
 								key={ index }

@@ -91,6 +91,7 @@ const FACETS = {
 	shipping: [],
 	countries: [ 'BG' ],
 	currencies: [ 'EUR' ],
+	sources: [],
 	has: [],
 };
 

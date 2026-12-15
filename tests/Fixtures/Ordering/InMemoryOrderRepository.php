@@ -10,6 +10,7 @@ use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Domain\Money;
@@ -213,6 +214,7 @@ final class InMemoryOrderRepository implements OrderRepository
         $shipping = [];
         $countries = [];
         $currencies = [];
+        $sources = [];
         foreach ($this->orders as $order) {
             if (($order->shopShippingName() ?? '') !== '') {
                 $shipping[] = (string) $order->shopShippingName();
@@ -222,8 +224,11 @@ final class InMemoryOrderRepository implements OrderRepository
                 $countries[] = $order->shippingAddress()->country();
             }
             $currencies[] = $order->currency();
+            if ($order->source() !== null) {
+                $sources[] = $order->source();
+            }
         }
-        return ['shipping' => self::each($shipping), 'countries' => self::each($countries), 'currencies' => self::each($currencies)];
+        return ['shipping' => self::each($shipping), 'countries' => self::each($countries), 'currencies' => self::each($currencies), 'sources' => self::each($sources)];
     }
 
     /**
@@ -286,6 +291,7 @@ final class InMemoryOrderRepository implements OrderRepository
         && ($search->deliveryFrom === null || ($delivery !== null && $delivery >= $search->deliveryFrom->format('Y-m-d')))
         && ($search->deliveryUntil === null || ($delivery !== null && $delivery <= $search->deliveryUntil->format('Y-m-d')))
         && ($search->currency === null || $order->currency() === $search->currency)
+        && ($search->source === null || $order->source() === $search->source || (OrderSource::isKind($search->source) && str_starts_with($order->source() ?? '', $search->source . ':')))
         && array_filter($search->facts, static fn(string $fact): bool => !$has($fact)) === []
         && array_filter($search->markedIds, static fn(array $ids): bool => !\in_array($order->id(), $ids, true)) === []
         && ($text === null

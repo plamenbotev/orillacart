@@ -18,6 +18,7 @@ class OrderFacet
     public const string SHIPPING = 'shipping';
     public const string COUNTRY = 'country';
     public const string CURRENCY = 'currency';
+    public const string SOURCE = 'source';
 
     public function __construct(
         #[ORM\Id]
@@ -42,6 +43,9 @@ class OrderFacet
         $shipping = trim($order->shopShippingName() ?? '');
         if ($shipping !== '') {
             $facets[] = new self(self::SHIPPING, mb_substr($shipping, 0, 200));
+        }
+        if ($order->source() !== null) {
+            $facets[] = new self(self::SOURCE, $order->source());
         }
 
         return $facets;

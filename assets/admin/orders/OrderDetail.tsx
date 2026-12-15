@@ -59,6 +59,7 @@ import {
 	type Status,
 } from './api';
 import { EMAIL_LABELS, STATUS_LABELS } from './labels';
+import { AGENT, sourceLabel } from './source';
 import { money } from '../shared/money';
 import { when } from '../shared/dates';
 import { AccountCard, DownloadsCard, ShipmentsCard } from './OrderCards';
@@ -956,6 +957,24 @@ function Summary( { order }: { order: Order } ) {
 							) }
 				</p>
 				<OrderLanguage locale={ order.locale ?? null } />
+				{ typeof order.source === 'string' && (
+					<p>
+						{ order.source.startsWith( `${ AGENT }:` )
+							? sprintf(
+									/* translators: %s: the host name of the AI agent's platform */
+									__(
+										'Prepared by an AI agent: %s. The customer checked it and paid at the shop’s checkout.',
+										'orillacart'
+									),
+									order.source.slice( AGENT.length + 1 )
+								)
+							: sprintf(
+									/* translators: %s: where the order came from */
+									__( 'Came from %s.', 'orillacart' ),
+									sourceLabel( order.source )
+								) }
+					</p>
+				) }
 				{ order.delivery_date !== null && (
 					<p>
 						{ sprintf(

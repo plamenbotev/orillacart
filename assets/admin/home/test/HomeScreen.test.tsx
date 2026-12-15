@@ -15,6 +15,7 @@ const home: Home = {
 		...figures,
 		orders: 12,
 		net: '480.00',
+		from_agents: 0,
 		series: [ 1, 2, 3, 4, 5, 6, 7 ].map( ( day ) => ( {
 			date: `2026-11-0${ day }`,
 			net: String( day * 10 ),
@@ -100,12 +101,29 @@ describe( 'HomeScreen', () => {
 		delete window.orillacartAdmin;
 	} );
 
+	it( 'counts the orders AI agents prepared once there are some', async () => {
+		mockedFetch.mockResolvedValue( {
+			...home,
+			week: { ...home.week, from_agents: 4 },
+		} );
+		render( <HomeScreen /> );
+
+		expect(
+			await screen.findByRole( 'link', { name: /Through AI agents/ } )
+		).toHaveAttribute(
+			'href',
+			'admin.php?page=orillacart-orders&source=agent'
+		);
+		expect( screen.getByText( 'orders, last 7 days' ) ).toBeVisible();
+	} );
+
 	it( 'shows the figures, what needs the shop manager, the setup and the latest orders', async () => {
 		mockedFetch.mockResolvedValue( home );
 		render( <HomeScreen /> );
 
 		expect( await screen.findByText( '$480.00' ) ).toBeVisible();
 		expect( screen.getByText( '12 orders' ) ).toBeVisible();
+		expect( screen.queryByText( 'Through AI agents' ) ).toBeNull();
 		expect(
 			screen.getByRole( 'link', { name: '2 orders need attention' } )
 		).toHaveAttribute(

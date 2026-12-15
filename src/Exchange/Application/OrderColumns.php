@@ -58,6 +58,7 @@ final readonly class OrderColumns
             new Column('currency', 'Currency', static fn(OrderSummary $order): string => $order->currency),
             new Column('payment', 'Payment', static fn(OrderSummary $order): string => $order->payment ?? ''),
             new Column('transaction_id', 'Transaction', static fn(OrderSummary $order): string => $order->transactionId ?? ''),
+            new Column('source', 'Source', static fn(OrderSummary $order): string => $order->source ?? ''),
             new Column('shipping', 'Shipping method', static fn(OrderSummary $order): string => $order->shipping ?? ''),
             new Column('note', 'Customer note', static fn(OrderSummary $order): string => $order->note),
             new Column('answers', 'Checkout answers', static fn(OrderSummary $order): string => implode('; ', array_map(static fn(string $id, string $answer): string => "{$id}: {$answer}", array_keys($order->fields), array_values($order->fields)))),

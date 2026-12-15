@@ -12,6 +12,7 @@ use OrillaCart\Extension\Home\HomeUrl;
 use OrillaCart\Jobs\Application\JobOverview;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Reports\Application\Dto\ReportQuery;
 use OrillaCart\Settings\Application\SetupState;
 use OrillaCart\Settings\Application\ShopCalendar;
@@ -49,7 +50,7 @@ final readonly class Home
     /**
      * @return array{
      *     today: array{orders: int, net: string, average_order: string, items: int},
-     *     week: array{orders: int, net: string, average_order: string, items: int, series: list<array{date: string, net: string, orders: int}>},
+     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>},
      *     currency: string,
      *     needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>,
      *     setup_finished: bool,
@@ -65,7 +66,7 @@ final readonly class Home
         $key = $day->format('Y-m-d');
         $kept = $this->cache?->get($key);
         if ($kept !== null) {
-            /** @var array{today: array{orders: int, net: string, average_order: string, items: int}, week: array{orders: int, net: string, average_order: string, items: int, series: list<array{date: string, net: string, orders: int}>}, currency: string, needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>, setup_finished: bool, recent: list<object>, tiles: list<array{label: string, value: string, detail: string, url: string}>} $kept */
+            /** @var array{today: array{orders: int, net: string, average_order: string, items: int}, week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>}, currency: string, needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>, setup_finished: bool, recent: list<object>, tiles: list<array{label: string, value: string, detail: string, url: string}>} $kept */
             return $kept;
         }
         $overview = $this->build($day);
@@ -77,7 +78,7 @@ final readonly class Home
     /**
      * @return array{
      *     today: array{orders: int, net: string, average_order: string, items: int},
-     *     week: array{orders: int, net: string, average_order: string, items: int, series: list<array{date: string, net: string, orders: int}>},
+     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>},
      *     currency: string,
      *     needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>,
      *     setup_finished: bool,
@@ -95,6 +96,8 @@ final readonly class Home
         return [
             'today' => $this->figures($todaySales->totals->orders, $todaySales->totals->net, $todaySales->totals->averageOrder, $todaySales->totals->items),
             'week' => $this->figures($weekSales->totals->orders, $weekSales->totals->net, $weekSales->totals->averageOrder, $weekSales->totals->items) + [
+                // The orders of the week that shoppers' AI agents prepared (PLAN 669); test orders are not counted.
+                'from_agents' => $this->orders->orders(new OrderQuery(perPage: 1, placedFrom: $day->modify('-6 days')->format(\DATE_ATOM), test: 'no', source: OrderSource::AGENT), true)->total,
                 'series' => array_map(static fn(array $point): array => ['date' => $point['date'], 'net' => $point['net'], 'orders' => $point['orders']], $weekSales->series),
             ],
             'currency' => $weekSales->frame->currency,

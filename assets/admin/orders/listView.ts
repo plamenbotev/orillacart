@@ -22,6 +22,7 @@ const ARGS = {
 	delivery: 'delivery',
 	has: 'has',
 	currency: 'currency',
+	source: 'source',
 	search: 's',
 	page: 'paged',
 	sort: 'orderby',
@@ -43,6 +44,7 @@ const SINGLE = [
 	'shipping',
 	'country',
 	'currency',
+	'source',
 ] as const;
 /** Filters that take several: the statuses it may be in, what it has. Read back in this order: MANY, SINGLE, COMPARED. */
 const MANY = [ 'status', 'has' ] as const;
@@ -124,6 +126,7 @@ export function ordersQuery( view: View ): OrderQuery {
 		country: one( filter( 'country' ) ),
 		has: has.length > 0 ? has.join( ',' ) : undefined,
 		currency: one( filter( 'currency' ) ),
+		source: one( filter( 'source' ) ),
 		search: view.search === '' ? undefined : view.search,
 		page: view.page ?? 1,
 		per_page: view.perPage ?? 20,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Ordering\Application\Dto;
 
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSource;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -70,6 +71,9 @@ final readonly class OrderQuery
         /** "yes" for the test orders only, "no" for none of them; all when left out (design 62). */
         #[Assert\Choice(choices: ['yes', 'no'])]
         public ?string $test = null,
+        /** Where they came from: "agent" for every order an AI agent prepared, "agent:host" for one platform's. */
+        #[Assert\Regex(pattern: OrderSource::PATTERN)]
+        public ?string $source = null,
     ) {}
 
     /** The same query for another page: an export walks every page of it. */

@@ -401,7 +401,9 @@ $html)` sends in the shop's layout, and `$registry->orderCreation()->create(new 
 order as the shop does by hand.
 
 `$registry->orders()->find($number)` gives an `OrderSummary`: number, status, dates, email, customer,
-addresses, lines, totals, refunds, currency, payment, shipping, the customer's note and the field answers. Each
+addresses, lines, totals, refunds, currency, payment, shipping, the customer's note and the field answers, and
+from API 35 `source`: where it came from when not from the shop's own pages, such as `agent:assistant.example`
+for an order a shopper's AI agent prepared. Each
 `OrderLine` has, from API 7, `personalisation`: the answers to the shop's product forms (an engraving, a file by
 its name), each with its label and what it added to an item, and from API 21 `adjustments`: the changes to its
 price after its unit price as the order keeps them (kind, source, label, amount, scope, reason), so an adjuster

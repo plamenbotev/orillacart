@@ -136,6 +136,7 @@ final readonly class OrderSummaries implements Orders
             array_column(array_map(static fn(NewOrderFee $fee): array => [$fee->label, $fee->amount], $order->fees), 1, 0),
             $order->test,
             $order->shippingOption,
+            $order->source,
         );
     }
 

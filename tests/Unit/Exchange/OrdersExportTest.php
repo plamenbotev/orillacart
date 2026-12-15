@@ -60,6 +60,21 @@ final class OrdersExportTest extends TestCase
         self::assertSame([[(string) $second->number, 'grace@example.com']], array_map(static fn(array $row): array => \array_slice($row, 0, 2), \array_slice($this->csv(new OrderQuery(search: 'grace')), 1)), 'as the list filters');
     }
 
+    /** PLAN 669: the platform of the AI agent that prepared an order is a column of the export. */
+    public function testWhereAnOrderCameFromIsAColumn(): void
+    {
+        $own = $this->place('ada@example.com', 'Ada');
+        $agents = $this->place('grace@example.com', 'Grace');
+        $this->shop->orders->cameFrom($agents->number, 'agent', 'assistant.example');
+        $this->export->choose(new ChooseColumns(['number', 'source']));
+
+        self::assertSame([
+            ['Order', 'Source'],
+            [(string) $own->number, ''],
+            [(string) $agents->number, 'agent:assistant.example'],
+        ], $this->csv(new OrderQuery(order: 'asc')));
+    }
+
     public function testAnAddOnsColumnIsListedChosenAndExportedAsJson(): void
     {
         $order = $this->place('ada@example.com', 'Ada');

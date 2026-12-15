@@ -54,6 +54,7 @@ final class Version
      * Catalog\ProductsFound, Customer\CustomersFound).
      * 33: the name of the extension whose block editing screen it is (Storefront\BlockEditor::$name).
      * 34: closing a payment the customer has not finished before the order is paid again (Payment\ClosesPayments).
+     * 35: where an order came from, such as the AI agent's platform that prepared it (Order\OrderSummary::$source).
      */
-    public const int CURRENT = 34;
+    public const int CURRENT = 35;
 }

@@ -974,7 +974,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 666 | P1 | A signed-in buyer opening continue_url lost the session: it follows the claimed cart ([plan](docs/plans/shoppers-agents.md)) | 070a6a37 |
 | ⬜ | 667 | P2 | The handover keeps the browser's own cart ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 668 | P2 | The agent's context is honoured ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ✅ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | 23d8d3ae |
@@ -1445,6 +1445,7 @@ refunds.
 | ✅ | 1013 | P1 | Found by 737: on MariaDB 11.6.2 and later, shoppers who bought the same item at the same moment were shown "Something went wrong" instead of an order. The database refused the second shopper's read of the stock and gave up the whole order; undoing it then failed, and that failure hid the reason, so the order was not tried again (the same hid a deadlock on MySQL). The shop's connection now waits in line as it was written to, an order the database gave up is tried again, and nothing runs on in a transaction that is gone | e8552b47 |
 | ✅ | 1014 | P1 | Found by 737: "Pay now" pressed twice at the same moment could still leave two open PayPal or card payments (1007). The second press waited for the first, then judged the order's payments from what it had read before waiting, where the first's payment had no reference yet, and left it open. An order's payments are now always read from the database | e8552b47 |
 | ⬜ | 1015 | P3 | Left by 673: agents that sign in the "Web Bot Auth" way (a signature tagged `web-bot-auth`, its key named by a thumbprint, covering a member of the `Signature-Agent` header) are not recognised: their signature is passed over, so they are served only while unsigned requests are, and turned away when the owner asks for signatures. Reading that shape would let such agents be told apart too | |
+| ⬜ | 1016 | P3 | Left by 669: an order says which agent platform prepared it, but not what the agent itself says brought the buyer (the protocol's `attribution` field: a campaign, a referrer). Reading that field, once its shape is checked against the protocol's text, would let the shop see it on the order beside the platform | |
 
 ### Handover: what is left of the security work (957–970)
 

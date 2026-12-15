@@ -61,6 +61,22 @@ only agents that sign their requests (see Signed requests).
   comes at that very moment.
 - `Request-Id` is echoed back.
 
+## Which orders came through an agent
+
+An order a buyer places from a cart an agent prepared keeps where it came from: the host of the agent's profile,
+written `agent:assistant.example`. It is recorded once, as the order is placed, and never for an order of the
+shop's own pages.
+
+- Shop › Orders has a Source column (among the columns to show) and a Source filter, by platform or "Any AI
+  agent"; both appear once the shop has such an order. `GET /orders?source=agent` or
+  `?source=agent:assistant.example` over the API.
+- The order's screen says "Prepared by an AI agent: assistant.example".
+- The orders export has a Source column, and add-ons read it as `OrderSummary::$source` (API 35).
+- Home shows how many of the last seven days' orders came through agents, once there is one; test orders are not
+  counted.
+- The host is the profile's, as the agent named it in `UCP-Agent`: it is proven only when the request was signed
+  (see Signed requests). Ask for signatures if the figure must not be claimed by another.
+
 ## Signed requests
 
 An agent may sign its requests (HTTP Message Signatures, RFC 9421, as UCP writes them), with a key its profile
