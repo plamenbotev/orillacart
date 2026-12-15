@@ -12,10 +12,11 @@ interface AgentCatalog
 {
     /**
      * @param list<string> $categories category names or ids, any of them
+     * @param bool         $inStock    only what can be bought now
      *
      * @return array{products: list<array<string, mixed>>, pagination: array{has_next_page: bool, cursor?: string, total_count: int}}
      */
-    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null): array;
+    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null, bool $inStock = false): array;
 
     /**
      * @param list<string> $ids products' or variants' ids, as search gives them

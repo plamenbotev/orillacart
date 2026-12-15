@@ -16,6 +16,7 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
@@ -445,6 +446,58 @@ final class ShoppersAgentsTest extends RestTestCase
 
         update_option(OptionAgentCommerceSwitch::OPTION, '0');
         self::assertSame(404, $this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'x'])->get_status(), 'off until the owner switches it on');
+    }
+
+    /**
+     * PLAN 677: a product sold in variations says what is chosen (its options), each variant which of them it is
+     * and whether it can be bought; categories are named by path, and the search takes that path and "in stock only".
+     */
+    public function testAProductsOptionsAndCategoryPathAreInTheCatalogue(): void
+    {
+        $this->actAs('administrator');
+        $post = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Agent lamp ' . uniqid(), 'post_status' => 'publish']);
+        self::assertIsInt($post);
+        $this->posts[] = $post;
+        $saved = $this->request('PUT', "/products/{$post}", ['price' => '30', 'stock_mode' => 'always_available', 'attributes' => [['name' => 'Shade', 'required' => true, 'options' => [['name' => 'Green'], ['name' => 'Brass']]]]], nonce: true);
+        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
+        $optionIds = array_column(self::list(self::at($this->data($saved), 'offered', 0, 'options')), 'id');
+        self::assertCount(2, $optionIds);
+        [$green, $brass] = $optionIds;
+        self::assertIsInt($green);
+        self::assertIsInt($brass);
+        self::assertSame(201, $this->request('POST', "/products/{$post}/variations", ['option_ids' => [$green], 'price' => '30', 'stock_mode' => 'always_available'], nonce: true)->get_status());
+        self::assertSame(201, $this->request('POST', "/products/{$post}/variations", ['option_ids' => [$brass], 'price' => '34', 'stock_mode' => 'unavailable'], nonce: true)->get_status());
+        $names = ['Agent lighting ' . uniqid(), 'Desk lamps ' . uniqid()];
+        $parent = wp_insert_term($names[0], ProductCategoryTaxonomy::NAME);
+        self::assertIsArray($parent);
+        $child = wp_insert_term($names[1], ProductCategoryTaxonomy::NAME, ['parent' => max(0, (int) $parent['term_id'])]);
+        self::assertIsArray($child);
+        try {
+            wp_set_object_terms($post, [(int) $child['term_id']], ProductCategoryTaxonomy::NAME);
+            $runner = self::kernel()->container()->get(JobRunner::class);
+            self::assertInstanceOf(JobRunner::class, $runner);
+            while ($runner->work(['search'], 100, 'test')->count() > 0);
+            wp_set_current_user(0);
+            $path = implode(' > ', $names);
+
+            $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/search', ['filters' => ['categories' => [$path], 'in_stock' => true]]));
+            $product = self::at($found, 'products', 0);
+            self::assertSame('prod_' . $post, self::at($product, 'id'), 'found by the path a product names its category by');
+            self::assertSame([['value' => $path, 'taxonomy' => 'merchant']], self::at($product, 'categories'));
+            self::assertSame([['name' => 'Shade', 'values' => [['id' => (string) $green, 'label' => 'Green'], ['id' => (string) $brass, 'label' => 'Brass']]]], self::at($product, 'options'));
+            self::assertSame(
+                [[[['name' => 'Shade', 'id' => (string) $green, 'label' => 'Green']], ['available' => true, 'status' => 'in_stock']], [[['name' => 'Shade', 'id' => (string) $brass, 'label' => 'Brass']], ['available' => false, 'status' => 'out_of_stock']]],
+                array_map(static fn(mixed $variant): array => [self::at($variant, 'options'), self::at($variant, 'availability')], self::list(self::at($product, 'variants'))),
+            );
+            self::assertArrayNotHasKey('rating', self::list($product), 'no stars without reviews');
+
+            $simple = self::at($this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $this->product]])), 'products', 0);
+            self::assertArrayNotHasKey('options', self::list($simple), 'a product sold one way has nothing to choose');
+            self::assertSame(['available' => true, 'status' => 'in_stock'], self::at($simple, 'variants', 0, 'availability'));
+        } finally {
+            wp_delete_term((int) $child['term_id'], ProductCategoryTaxonomy::NAME);
+            wp_delete_term((int) $parent['term_id'], ProductCategoryTaxonomy::NAME);
+        }
     }
 
     /**

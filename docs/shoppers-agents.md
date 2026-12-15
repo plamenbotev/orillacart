@@ -34,6 +34,16 @@ only agents that sign their requests (see Signed requests).
   gather a cart or a checkout, as that customer sees them. Amounts are in the currency's smallest unit
   (`1250` is €12.50). The price filter reads the prices every visitor sees. A product's variants are its variations; a simple product is its own. A variant's id
   (`prod_12`, `prod_30_var_41`) is what a checkout takes.
+- **What a product says.** A product sold in variations lists what is chosen in `options` (each attribute's
+  `name` and its `values`), and each variant says which it is in its own `options` (`name`, `label`, and the
+  value's `id`). A variant's `availability` has `available` and a `status`: `in_stock`, `backorder` or
+  `out_of_stock`. `media` holds the product's picture and then its gallery's, up to 12. `categories` name each
+  category by path (`Lighting > Desk lamps`, `taxonomy: merchant`), and `filters.categories` takes that path, the
+  category's own name, or its id. `rating` (`value`, `scale_min` 1, `scale_max` 5, `count`) is there once the
+  product has published reviews.
+- **Only what can be bought now.** `filters.in_stock: true` in a search leaves out what is sold out: a filter of
+  the shop's own, as UCP lets a business add. The shop's attribute and brand filters are not offered to agents
+  yet (PLAN 1022).
 - **A checkout session is one of the shop's carts.** Items are added as a shopper adds them, refused for the same
   reasons (out of stock, not for sale, a cart rule), and priced by the shop's own checkout: taxes, discounts, fees,
   the ways to ship to the address given. What cannot be ordered comes back as a message on its line

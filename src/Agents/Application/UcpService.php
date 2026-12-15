@@ -311,6 +311,8 @@ final readonly class UcpService
             \is_string($pagination['cursor'] ?? null) ? $pagination['cursor'] : null,
             max(1, min(24, $limit)),
             $customer,
+            // A filter of the shop's own, as UCP lets a business add: only what can be bought now (PLAN 677).
+            ($filters['in_stock'] ?? null) === true,
         );
     }
 

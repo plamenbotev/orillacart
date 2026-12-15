@@ -6,9 +6,13 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\AgentCatalog;
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
+use OrillaCart\Catalog\Application\Dto\OptionView;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
+use OrillaCart\Reviews\Application\Dto\RatingView;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Domain\Money;
@@ -30,7 +34,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private Currencies $currencies,
     ) {}
 
-    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null): array
+    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null, bool $inStock = false): array
     {
         $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/', $cursor, $match) === 1 ? (int) $match[1] : 1;
         $words = SearchQuery::words($query ?? '');
@@ -45,7 +49,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             'options' => [],
             'price_min' => $priceMin === null ? null : $this->major($priceMin, $currency),
             'price_max' => $priceMax === null ? null : $this->major($priceMax, $currency),
-            'in_stock' => false,
+            'in_stock' => $inStock,
             'sort' => $words === '' ? 'order' : 'relevance',
             'page' => $page,
             'view' => '',
@@ -82,19 +86,27 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             if (!$offer instanceof ProductOffer || $offer->priceHidden) {
                 continue;
             }
-            $products[] = $this->product($offer, \is_string($card['url'] ?? null) ? $card['url'] : '', \is_string($card['excerpt'] ?? null) ? $card['excerpt'] : '', $currency);
+            $products[] = $this->product($offer, \is_string($card['url'] ?? null) ? $card['url'] : '', \is_string($card['excerpt'] ?? null) ? $card['excerpt'] : '', $currency, ($card['rating'] ?? null) instanceof RatingView ? $card['rating'] : null);
         }
 
         return $products;
     }
 
     /** @return array<string, mixed> */
-    private function product(ProductOffer $offer, string $url, string $excerpt, string $currency): array
+    private function product(ProductOffer $offer, string $url, string $excerpt, string $currency, ?RatingView $rating): array
     {
+        // What a variation's options are called, by option id: only for a product sold in variations, whose
+        // attributes are the ones its variations use.
+        $named = [];
+        foreach ($offer->variations === [] ? [] : $offer->attributes as $attribute) {
+            foreach ($attribute->options as $option) {
+                $named[$option->id] = ['name' => $attribute->name, 'id' => (string) $option->id, 'label' => $option->name];
+            }
+        }
         $media = self::media($offer->id);
         $variants = $offer->variations === []
-            ? [$this->variant('prod_' . $offer->id, $offer->name, $offer->price, $offer->regularPrice, $offer->forSale && !$offer->soldOut, $offer->sku, $url, $currency)]
-            : array_map(fn(OfferedVariation $v): array => $this->variant('prod_' . $offer->id . '_var_' . $v->id, $v->label, $v->price, $v->regularPrice, $v->forSale && !$v->soldOut, $v->sku, $url, $currency), $offer->variations);
+            ? [$this->variant('prod_' . $offer->id, $offer->name, $offer->price, $offer->regularPrice, $offer->forSale && !$offer->soldOut, $offer->onBackorder, $offer->sku, $url, $currency, [])]
+            : array_map(fn(OfferedVariation $v): array => $this->variant('prod_' . $offer->id . '_var_' . $v->id, $v->label, $v->price, $v->regularPrice, $v->forSale && !$v->soldOut, $v->onBackorder, $v->sku, $url, $currency, array_values(array_intersect_key($named, array_flip($v->optionIds)))), $offer->variations);
         $low = $offer->price;
         $high = $offer->highestPrice ?? $offer->price;
         $product = [
@@ -113,16 +125,37 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         }
         $categories = get_the_terms($offer->id, ProductCategoryTaxonomy::NAME);
         if (\is_array($categories) && $categories !== []) {
-            $product['categories'] = array_values(array_map(static fn(\WP_Term $term): array => ['value' => $term->name, 'taxonomy' => 'merchant'], $categories));
+            // By path, as the shop's menu shows it: "Lighting > Desk lamps".
+            $product['categories'] = array_values(array_map(static fn(\WP_Term $term): array => ['value' => self::path($term), 'taxonomy' => 'merchant'], $categories));
+        }
+        if ($named !== []) {
+            $product['options'] = array_values(array_map(
+                static fn(AttributeView $attribute): array => ['name' => $attribute->name, 'values' => array_map(static fn(OptionView $option): array => ['id' => (string) $option->id, 'label' => $option->name], $attribute->options)],
+                array_filter($offer->attributes, static fn(AttributeView $attribute): bool => $attribute->options !== []),
+            ));
+        }
+        if ($rating !== null && $rating->count > 0) {
+            $product['rating'] = ['value' => (float) $rating->average, 'scale_min' => 1, 'scale_max' => 5, 'count' => $rating->count];
         }
 
         return $product;
     }
 
-    /** @return array<string, mixed> */
-    private function variant(string $id, string $title, string $price, ?string $regular, bool $available, ?string $sku, string $url, string $currency): array
+    /**
+     * @param list<array{name: string, id: string, label: string}> $options what the variation is, of each attribute
+     *
+     * @return array<string, mixed>
+     */
+    private function variant(string $id, string $title, string $price, ?string $regular, bool $available, bool $backorder, ?string $sku, string $url, string $currency, array $options): array
     {
-        return ['id' => $id, 'title' => $title, 'description' => ['plain' => $title], 'price' => $this->price($price, $currency), 'availability' => ['available' => $available], 'url' => $url]
+        $status = match (true) {
+            !$available => 'out_of_stock',
+            $backorder => 'backorder',
+            default => 'in_stock',
+        };
+
+        return ['id' => $id, 'title' => $title, 'description' => ['plain' => $title], 'price' => $this->price($price, $currency), 'availability' => ['available' => $available, 'status' => $status], 'url' => $url]
+            + ($options === [] ? [] : ['options' => $options])
             + ($regular === null ? [] : ['list_price' => $this->price($regular, $currency)])
             + ($sku === null || $sku === '' ? [] : ['sku' => $sku]);
     }
@@ -130,24 +163,43 @@ final readonly class ShopAgentCatalog implements AgentCatalog
     /** @return list<array<string, mixed>> */
     private static function media(int $productId): array
     {
-        $picture = (int) get_post_thumbnail_id($productId);
-        $source = $picture > 0 ? wp_get_attachment_image_src($picture, 'large') : false;
-        if ($source === false) {
-            return [];
+        // The product's picture first, then its gallery's, as the product page shows them.
+        $media = [];
+        foreach (\array_slice(array_values(array_unique([(int) get_post_thumbnail_id($productId), ...ProductGallery::of($productId)])), 0, 12) as $picture) {
+            $source = $picture > 0 ? wp_get_attachment_image_src($picture, 'large') : false;
+            if ($source === false) {
+                continue;
+            }
+            $alt = get_post_meta($picture, '_wp_attachment_image_alt', true);
+            $media[] = ['type' => 'image', 'url' => $source[0], 'alt_text' => \is_string($alt) ? $alt : '', 'width' => $source[1], 'height' => $source[2]];
         }
-        $alt = get_post_meta($picture, '_wp_attachment_image_alt', true);
 
-        return [['type' => 'image', 'url' => $source[0], 'alt_text' => \is_string($alt) ? $alt : '', 'width' => $source[1], 'height' => $source[2]]];
+        return $media;
+    }
+
+    /** A category with those above it: "Lighting > Desk lamps". */
+    private static function path(\WP_Term $term): string
+    {
+        $names = [$term->name];
+        foreach (get_ancestors($term->term_id, ProductCategoryTaxonomy::NAME, 'taxonomy') as $ancestor) {
+            $parent = get_term($ancestor, ProductCategoryTaxonomy::NAME);
+            if ($parent instanceof \WP_Term) {
+                array_unshift($names, $parent->name);
+            }
+        }
+
+        return implode(' > ', $names);
     }
 
     /**
-     * The first of the categories named, by id or name.
+     * The first of the categories named, by id, name or path ("Lighting > Desk lamps", as a product names it).
      *
      * @param list<string> $categories
      */
     private static function category(array $categories): ?int
     {
         foreach ($categories as $category) {
+            $category = trim(substr($category, (int) strrpos(' > ' . $category, ' > ')));
             $term = ctype_digit($category) ? get_term((int) $category, ProductCategoryTaxonomy::NAME) : get_term_by('name', $category, ProductCategoryTaxonomy::NAME);
             if ($term instanceof \WP_Term) {
                 return $term->term_id;

@@ -982,7 +982,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | 12842cd2 |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | 0f399b77 |
-| ⬜ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 678 | P3 | Bundles and personalised products ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 679 | P2 | Identity linking: design ([plan](docs/plans/shoppers-agents.md)) | 737f50a4 |
 | ✅ | 680 | P2 | Identity linking: the capability ([plan](docs/plans/shoppers-agents.md)) | c472165c |
@@ -1451,6 +1451,7 @@ refunds.
 | ✅ | 1019 | P1 | Found after 683–684: sessions were deleted a day after they ended, also those that became an order, so about 30 hours after a sale the agent could no longer read its order (`get_order` answered not found) nor be told when it shipped. A session that became an order now stays while the order does, without what it held of the buyer (`keepForItsOrder`); an order deleted takes it along | 18caef08 |
 | ✅ | 1020 | P3 | Left by 681: a linked buyer's agent sees the catalogue's prices as any visitor does; the buyer's own prices (their group's) show only once an item is in a cart or checkout. Search and lookup would price for the linked customer | 12842cd2 |
 | ⬜ | 1021 | P3 | Left by 670: an agent is told what the shop's checkout will also ask the buyer (a gift note, a VAT number), but cannot pass on the buyer's answers; the buyer types them at checkout. Taking the answers from the agent and filling them in needs a protocol extension of the shop's own, and the protocol asks that its description be published at a web address under the extension's name. Waits for the owner: which address that is | |
+| ⬜ | 1022 | P3 | Left by 677: an agent can search by words, category, price and "in stock only", but not by the shop's own filters (size, colour, brand) that shoppers see beside the product list, and cannot choose the order of the results (the protocol has no field for it). Taking those filters by the names shoppers see would let an agent narrow a search as a shopper does | |
 
 ### Handover: what is left of the security work (957–970)
 
