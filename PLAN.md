@@ -974,7 +974,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 666 | P1 | A signed-in buyer opening continue_url lost the session: it follows the claimed cart ([plan](docs/plans/shoppers-agents.md)) | 070a6a37 |
 | ⬜ | 667 | P2 | The handover keeps the browser's own cart ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 668 | P2 | The agent's context is honoured ([plan](docs/plans/shoppers-agents.md)) | |
-| ✅ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | 96755219 |
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ✅ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | 23d8d3ae |
