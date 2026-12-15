@@ -89,12 +89,18 @@ orillacart.php → Plugin::boot()
   WP-CLI command is made when it is run. So **a constructor only keeps what it is given**: one that calls what it
   was handed (to register a listener, say) starts it for every request. `RepositoriesStartNothingTest` holds the
   repositories to that.
-- **Whether any extension runs** is a note beside the options (`RunningExtensions`): a shop without enabled
-  extensions reads none of them at start, and so starts neither the database layer nor the scripts' runtime on a
-  request that needs neither. Only "none" spares the reading, so it is written only where nothing was known and
-  the extensions were just read; saving an enabled extension writes "one runs" over it, any other save forgets
-  the note. Whoever changes the extensions' table by hand (a migration) forgets it too: activating or upgrading
-  the plugin does.
+- **The list of extensions** is kept beside the options (`RunningExtensions`, PLAN 1027), as WordPress keeps the
+  list of its active plugins: each installed extension's id, name, state and the checksum of the scripts it runs.
+  A start loads the compiled classes the list names from the signed store, which checks them as ever, and they
+  register what they declare; no row is read, so the database layer does not start for them. An extension's row is
+  read when something of it is used (`LoadedPackage::$package`). A class the store lacks (a new server, a cache
+  emptied) is compiled from the row.
+  A list that said an extension runs after it was switched off would keep it running, so a list is believed only
+  while it carries the current mark: saving or removing an extension changes the mark, as the change is written
+  and again once its transaction is kept, and whoever reads the rows to make a list takes the mark first. A list
+  made from rows read before a change carries an old mark and is read anew. What comes back from the option is
+  believed only in the shape it was written in. Whoever changes the extensions' table by hand (a migration)
+  changes the mark too: activating or upgrading the plugin does.
 - **Attributes are the registration.** A new hook, route or listener is a class with its attribute; there is no
   list to keep.
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded

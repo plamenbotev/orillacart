@@ -49,15 +49,10 @@ final readonly class ScriptedRegistrant implements Registrant
         private ?ExtensionAssets $assets = null,
         private ?ExtensionFrames $frames = null,
         private ?Translations $translations = null,
-        private ?RunningExtensions $running = null,
     ) {}
 
     public function register(Registry $registry): void
     {
-        // Asked on every request: where no extension is enabled, nothing of them is read or made (PLAN 1026).
-        if ($this->running?->none() === true) {
-            return;
-        }
         foreach ($this->packages->loaded() as $loaded) {
             try {
                 foreach ($this->providers($loaded) as $provider) {
@@ -67,8 +62,8 @@ final readonly class ScriptedRegistrant implements Registrant
                     $owner === 'order' ? $registry->orderColumn($column) : $registry->productColumn($column);
                 }
             } catch (\Throwable $e) {
-                $this->logger->error('The extension "{extension}" could not register: {message}', ['extension' => $loaded->package->slug(), 'message' => $e->getMessage(), 'exception' => $e]);
-                $this->packages->failed($loaded->package->slug(), $e->getMessage());
+                $this->logger->error('The extension "{extension}" could not register: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage(), 'exception' => $e]);
+                $this->packages->failed($loaded->slug, $e->getMessage());
             }
         }
     }
@@ -122,7 +117,7 @@ final readonly class ScriptedRegistrant implements Registrant
         }
         $columns = [];
         foreach (['product', 'order'] as $owner) {
-            $section = $this->fields->section($owner, $loaded->package->slug());
+            $section = $this->fields->section($owner, $loaded->slug);
             if ($section === null) {
                 continue;
             }

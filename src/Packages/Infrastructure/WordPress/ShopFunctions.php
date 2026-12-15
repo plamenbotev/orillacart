@@ -443,7 +443,7 @@ final readonly class ShopFunctions implements HostNamespace
         $packages = ($this->packages)();
         \assert($packages instanceof PackageService);
         foreach ($packages->loaded() as $loaded) {
-            if ($loaded->package->slug() === $c->grant->extension) {
+            if ($loaded->slug === $c->grant->extension) {
                 foreach ($loaded->manifest->ofKind($kind) as $declaration) {
                     $own[] = $declaration['name'];
                 }

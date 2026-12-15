@@ -44,7 +44,7 @@ final class ScriptedHomeContributor extends ScriptedProvider implements HomeCont
      */
     private function named(string $text): string
     {
-        $named = Text::of('Extension “%1$s” (%2$s): %3$s', $this->loaded->package->name(), $this->loaded->package->slug(), $text);
+        $named = Text::of('Extension “%1$s” (%2$s): %3$s', $this->loaded->name, $this->loaded->slug, $text);
 
         return $this->translations?->text($named) ?? (string) $named;
     }

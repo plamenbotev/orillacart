@@ -112,7 +112,7 @@ final readonly class ExtensionJobHandler implements JobHandler, LeavesNoFailedJo
     {
         $loaded = [];
         foreach ($this->packages->loaded(PackageState::Stopped) as $package) {
-            $loaded[$package->package->slug()] = $package;
+            $loaded[$package->slug] = $package;
         }
         foreach ($jobs as $job) {
             $slug = \is_string($job->payload['extension'] ?? null) ? $job->payload['extension'] : '';

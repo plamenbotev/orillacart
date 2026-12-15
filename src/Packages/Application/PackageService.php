@@ -10,6 +10,7 @@ use OrillaCart\Packages\Application\Dto\ArchiveFile;
 use OrillaCart\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCart\Packages\Application\Dto\EnablePackage;
 use OrillaCart\Packages\Application\Dto\InstallPackage;
+use OrillaCart\Packages\Application\Dto\ListedExtension;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\Dto\PackageExport;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
@@ -71,6 +72,7 @@ final readonly class PackageService implements StoppedExtensions
         private ?RateLimiter $limits = null,
         private ?ExtensionCache $cache = null,
         private ?Jobs $jobs = null,
+        private ?ListedExtensions $listedExtensions = null,
     ) {}
 
     /** The guard that lets one anonymous caller's failures count once an hour (TransientRateLimiter). */
@@ -477,21 +479,51 @@ final readonly class PackageService implements StoppedExtensions
     public function loaded(?PackageState $also = null): array
     {
         $loaded = [];
-        $packages = $this->packages->enabled();
-        if ($also !== null) {
-            $packages = [...$packages, ...array_values(array_filter($this->packages->all(), static fn(Package $package): bool => $package->state() === $also))];
-        }
-        foreach ($packages as $package) {
-            try {
-                $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $this->grantOf($package));
-            } catch (\InvalidArgumentException $e) {
-                $this->failed($package->slug(), $e->getMessage());
+        $others = [];
+        foreach ($this->listed() as $entry) {
+            if ($entry->state !== PackageState::Enabled && $entry->state !== $also) {
                 continue;
             }
-            $loaded[] = new LoadedPackage($package, $script::class, PackageManifest::ofClass($script::class), $this->words);
+            $slug = $entry->slug;
+            $find = fn(): Package => $this->get($slug);
+            // The class the list names, from the store; where the store has none (a new server, a cache emptied),
+            // compiled from the row as ever.
+            $className = $this->scripts->kept($slug, $entry->checksum);
+            if ($className === null) {
+                $package = $this->packages->find($slug);
+                if ($package === null) {
+                    continue;
+                }
+                try {
+                    $className = $this->scripts->load($package->runningSource(), $slug, new Budget(), $this->grantOf($package))::class;
+                } catch (\InvalidArgumentException $e) {
+                    $this->failed($slug, $e->getMessage());
+                    continue;
+                }
+                $find = static fn(): Package => $package;
+            }
+            $one = new LoadedPackage($slug, $entry->name, $entry->state, $className, PackageManifest::ofClass($className), $find, $this->words);
+            $entry->state === PackageState::Enabled ? $loaded[] = $one : $others[] = $one;
         }
 
-        return $loaded;
+        return [...$loaded, ...$others];
+    }
+
+    /**
+     * The installed extensions as the list has them (PLAN 1027), so that a start reads no row; from the rows where
+     * nothing keeps a list.
+     *
+     * @return list<ListedExtension>
+     */
+    private function listed(): array
+    {
+        if ($this->listedExtensions !== null) {
+            return $this->listedExtensions->listed();
+        }
+        $entries = array_map(static fn(Package $package): ListedExtension => new ListedExtension($package->slug(), $package->name(), $package->state(), Scripts::checksum($package->runningSource())), $this->packages->all());
+        usort($entries, static fn(ListedExtension $a, ListedExtension $b): int => $a->slug <=> $b->slug);
+
+        return $entries;
     }
 
     /**

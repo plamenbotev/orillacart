@@ -125,16 +125,16 @@ final readonly class ScriptRunner
         $now = $this->clock?->now() ?? new \DateTimeImmutable();
         // An error says where it happened; a refusal or "unavailable" is an answer, said as the script said it.
         $located = $message !== null && \in_array($outcome, [ExtensionRun::ERROR, ExtensionRun::STOPPED], true) ? Debugging::located($message, $scripts, $stack) : $message;
-        $this->log?->record($loaded->package->slug(), $what, $outcome, $located, $used, $now);
+        $this->log?->record($loaded->slug, $what, $outcome, $located, $used, $now);
         if ($recorder !== null && $this->recordings !== null) {
             if ($message !== null && $outcome !== ExtensionRun::OK) {
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
             try {
-                $this->recordings->save(new ExtensionRecording($loaded->package->slug(), ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now));
+                $this->recordings->save(new ExtensionRecording($loaded->slug, ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now));
             } catch (\Throwable $e) {
                 // A recording is the developer's; the shop's run goes on without it.
-                $this->logger->warning('The capture of "{extension}" could not be saved: {message}', ['extension' => $loaded->package->slug(), 'message' => $e->getMessage()]);
+                $this->logger->warning('The capture of "{extension}" could not be saved: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage()]);
             }
         }
     }

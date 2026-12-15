@@ -6,15 +6,48 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Packages\Application\Dto\ListedExtension;
+use OrillaCart\Packages\Application\ListedExtensions;
 use OrillaCart\Packages\Application\RunningExtensions;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Packages\Domain\PackageStates;
+use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Shared\Persistence\OnceKept;
 
-final readonly class DoctrinePackageRepository implements PackageRepository, PackageStates
+final readonly class DoctrinePackageRepository implements PackageRepository, PackageStates, ListedExtensions
 {
-    public function __construct(private EntityManagerInterface $entityManager, private ?RunningExtensions $running = null) {}
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private ?RunningExtensions $running = null,
+        private ?OnceKept $kept = null,
+    ) {}
+
+    /**
+     * From the list where one is kept; else from the rows, and kept for the next request. Not kept inside a
+     * transaction, where the rows may hold this request's own unkept word, nor before the shop's tables are there.
+     */
+    public function listed(): array
+    {
+        $listed = $this->running?->listed();
+        if ($listed !== null) {
+            return $listed;
+        }
+        $mark = $this->running?->mark();
+        try {
+            /** @var list<Package> $packages */
+            $packages = $this->entityManager->getRepository(Package::class)->findBy([], ['slug' => 'ASC']);
+        } catch (TableNotFoundException) {
+            return [];
+        }
+        $entries = array_map(static fn(Package $package): ListedExtension => new ListedExtension($package->slug(), $package->name(), $package->state(), Scripts::checksum($package->runningSource())), $packages);
+        if ($mark !== null && !$this->entityManager->getConnection()->isTransactionActive()) {
+            $this->running?->keep($mark, $entries);
+        }
+
+        return $entries;
+    }
 
     public function all(): array
     {
@@ -25,16 +58,8 @@ final readonly class DoctrinePackageRepository implements PackageRepository, Pac
     public function enabled(): array
     {
         try {
-            /** @var list<Package> $enabled */
-            $enabled = $this->entityManager->getRepository(Package::class)->findBy(['state' => PackageState::Enabled], ['slug' => 'ASC']);
-            if ($enabled !== []) {
-                $this->running?->running();
-            } elseif (!$this->entityManager->getConnection()->isTransactionActive()) {
-                // Inside a transaction "none" may be this request's own unsaved word, which a rollback takes back.
-                $this->running?->noneFound();
-            }
-
-            return $enabled;
+            /** @var list<Package> */
+            return $this->entityManager->getRepository(Package::class)->findBy(['state' => PackageState::Enabled], ['slug' => 'ASC']);
         } catch (TableNotFoundException) {
             // Asked on every request, so also on one that comes before the shop's tables are there (files newer
             // than the database, until an administrator's request upgrades it): no extension runs yet.
@@ -90,13 +115,30 @@ final readonly class DoctrinePackageRepository implements PackageRepository, Pac
     {
         $this->entityManager->persist($package);
         $this->entityManager->flush();
-        $package->state() === PackageState::Enabled ? $this->running?->running() : $this->running?->changed();
+        $this->changed();
     }
 
     public function remove(Package $package): void
     {
         $this->entityManager->remove($package);
         $this->entityManager->flush();
-        $this->running?->changed();
+        $this->changed();
+    }
+
+    /**
+     * No list of the extensions made before now is believed: said as the change is written, for the requests that
+     * read the rows from here on, and again once the transaction around it is kept, for one that read them in
+     * between and saw the rows as they were.
+     */
+    private function changed(): void
+    {
+        $running = $this->running;
+        if ($running === null) {
+            return;
+        }
+        $running->changed();
+        if ($this->entityManager->getConnection()->isTransactionActive()) {
+            $this->kept?->defer(static fn() => $running->changed());
+        }
     }
 }

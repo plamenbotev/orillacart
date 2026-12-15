@@ -82,7 +82,7 @@ final readonly class PackagePreview
             }
             if ($answer instanceof ScriptResponse) {
                 if ($answer->kind === ScriptResponse::HTML && $answer->template !== null) {
-                    return new PreviewView($this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim($answer->template, '/'), $answer->data ?? []), $answer->data);
+                    return new PreviewView($this->templates->render(PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim($answer->template, '/'), $answer->data ?? []), $answer->data);
                 }
 
                 return new PreviewView('', $answer->data ?? ['status' => $answer->status, 'message' => $answer->message, 'url' => $answer->url]);
@@ -134,7 +134,7 @@ final readonly class PackagePreview
     private function loaded(string $slug): LoadedPackage
     {
         foreach ($this->packages->loaded() as $loaded) {
-            if ($loaded->package->slug() === $slug) {
+            if ($loaded->slug === $slug) {
                 return $loaded;
             }
         }

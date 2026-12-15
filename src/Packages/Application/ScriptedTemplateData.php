@@ -28,7 +28,7 @@ final readonly class ScriptedTemplateData implements TemplateContextSource
                 }
                 // The storefront's templates and its own only, and a customer's or an order's with the permission to read them:
                 // an email's or an invoice's context (a gift card's code, a link to an account) is no extension's.
-                $need = ScriptReference::templateData($template, $loaded->package->slug());
+                $need = ScriptReference::templateData($template, $loaded->slug);
                 if ($need === false || ($need !== null && !\in_array($need, $loaded->package->granted(), true))) {
                     continue;
                 }
@@ -39,7 +39,7 @@ final readonly class ScriptedTemplateData implements TemplateContextSource
                 }
                 if (\is_array($data)) {
                     $plain = Ops::plain($data);
-                    $added[$loaded->package->slug()] = (\is_array($plain) ? $plain : []) + ($added[$loaded->package->slug()] ?? []);
+                    $added[$loaded->slug] = (\is_array($plain) ? $plain : []) + ($added[$loaded->slug] ?? []);
                 }
             }
         }

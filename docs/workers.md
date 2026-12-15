@@ -60,7 +60,7 @@ opcache.file_cache=/var/cache/php-opcache $(which wp) orillacart jobs work --loo
 restart` after a deploy as before: a worker keeps the code it started with.
 
 The shop itself starts only what a process uses: a command is made when it is run, a service when it is first
-called, and a shop without enabled extensions reads none of them at start.
+called, and the extensions register from a list kept beside the options, their rows read when one is used.
 
 ## Failures
 

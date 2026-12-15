@@ -71,7 +71,7 @@ final class ScriptedRoutes implements DynamicRoutes
                 );
             } catch (\InvalidArgumentException $e) {
                 // One route the shop cannot take does not keep the site's REST API from registering.
-                $this->packages->failed($loaded->package->slug(), \sprintf('The route %s %s cannot be registered: %s', $method, $declaration['name'] ?? '', $e->getMessage()));
+                $this->packages->failed($loaded->slug, \sprintf('The route %s %s cannot be registered: %s', $method, $declaration['name'] ?? '', $e->getMessage()));
             }
         }
 
@@ -98,14 +98,14 @@ final class ScriptedRoutes implements DynamicRoutes
     {
         $routes = [];
         foreach ($this->handlers() as $key => [$loaded, $declaration]) {
-            if ($loaded->package->state() !== PackageState::Enabled) {
+            if ($loaded->state !== PackageState::Enabled) {
                 continue;
             }
             if (self::who($declaration) !== 'manager') {
                 continue;
             }
             [$method, $full] = explode(' ', $key, 2);
-            $within = substr($full, \strlen(self::PREFIX . $loaded->package->slug()));
+            $within = substr($full, \strlen(self::PREFIX . $loaded->slug));
             $routes[] = [$loaded, $declaration, $method, $within === '' ? '/' : $within];
         }
 
@@ -184,7 +184,7 @@ final class ScriptedRoutes implements DynamicRoutes
                 if (preg_match('#^(/[A-Za-z0-9_{}.-]+)+$#', $path) !== 1 && $path !== '/') {
                     continue;
                 }
-                $this->handlers[$method . ' ' . self::PREFIX . $loaded->package->slug() . ($path === '/' ? '' : $path)] = [$loaded, $declaration];
+                $this->handlers[$method . ' ' . self::PREFIX . $loaded->slug . ($path === '/' ? '' : $path)] = [$loaded, $declaration];
             }
         }
 

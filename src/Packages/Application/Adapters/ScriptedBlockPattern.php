@@ -17,7 +17,7 @@ final class ScriptedBlockPattern extends ScriptedProvider implements BlockPatter
 
     public function id(): string
     {
-        return $this->loaded->package->slug() . '_' . parent::id();
+        return $this->loaded->slug . '_' . parent::id();
     }
 
     public function title(): string

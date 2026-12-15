@@ -44,7 +44,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         $slug = \is_string($attributes['extension'] ?? null) ? $attributes['extension'] : '';
         $path = '/' . trim(\is_string($attributes['path'] ?? null) ? $attributes['path'] : '', '/');
         foreach ($this->packages->loaded() as $loaded) {
-            if ($loaded->package->slug() !== $slug) {
+            if ($loaded->slug !== $slug) {
                 continue;
             }
             foreach ($loaded->manifest->ofKind('page') as $declaration) {

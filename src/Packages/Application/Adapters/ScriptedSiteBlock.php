@@ -86,23 +86,23 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         }
         $html = Values::text($html);
         if ($mark === '') {
-            $html = $this->cleaner->clean($html, $this->loaded->package->slug());
+            $html = $this->cleaner->clean($html, $this->loaded->slug);
         } else {
             // Cleaned whole, so the block's elements around the mark stay open around it; the mark is replaced only
             // where it stands as an element's content, never inside a tag (`<div title="mark">`), where the inner
             // blocks' own quotes and brackets would close an attribute of the extension's.
-            $clean = $this->cleaner->clean($html, $this->loaded->package->slug());
+            $clean = $this->cleaner->clean($html, $this->loaded->slug);
             if (self::onlyAsContent($clean, $mark)) {
                 $html = str_contains($clean, $mark) ? str_replace($mark, $place->content, $clean) : $clean . $place->content;
             } else {
                 // Each part around the mark is cleaned by itself: the part before a mark inside a tag is no tag at
                 // all, and prints as text.
-                $parts = array_map(fn(string $part): string => $this->cleaner->clean($part, $this->loaded->package->slug()), explode($mark, $html));
+                $parts = array_map(fn(string $part): string => $this->cleaner->clean($part, $this->loaded->slug), explode($mark, $html));
                 $html = \count($parts) === 1 ? $parts[0] . $place->content : implode($place->content, $parts);
             }
         }
 
-        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->package->slug()) . Assets::tags($this->assets, $this->loaded, $this->declaration);
+        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->slug) . Assets::tags($this->assets, $this->loaded, $this->declaration);
     }
 
     /**
@@ -131,14 +131,14 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         if (!\is_string($file) || !str_ends_with($file, '.js') || $this->assets === null || $this->frames === null) {
             return null;
         }
-        $url = $this->assets->url($this->loaded->package->slug(), $file);
+        $url = $this->assets->url($this->loaded->slug, $file);
         if ($url === null) {
             return null;
         }
 
-        $slug = $this->loaded->package->slug();
+        $slug = $this->loaded->slug;
 
-        return new BlockEditor($this->frames->document($slug, \sprintf('<div id="editor"></div><script src="%s" defer></script>', htmlspecialchars($url, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'))), $slug, $this->loaded->package->name());
+        return new BlockEditor($this->frames->document($slug, \sprintf('<div id="editor"></div><script src="%s" defer></script>', htmlspecialchars($url, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'))), $slug, $this->loaded->name);
     }
 
     private function translated(Setting $setting): Setting

@@ -50,7 +50,7 @@ final class ScriptedAdminPages
     {
         $position = self::beforeSystem();
         foreach ($this->pages() as [$loaded, $declaration, $path, $title]) {
-            $slug = self::slug($loaded->package->slug(), $path);
+            $slug = self::slug($loaded->slug, $path);
             // WordPress prints a menu's title as HTML: the extension's is text.
             $hook = add_submenu_page(self::MENU, $title, esc_html($title), Capability::MANAGE_SHOP, $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
             if (\is_string($hook)) {
@@ -89,7 +89,7 @@ final class ScriptedAdminPages
                 if (preg_match('#^(/[a-z0-9_-]+)*/?$#', $path) !== 1 || !\is_string($declaration['props']['template'] ?? null)) {
                     continue;
                 }
-                $title = \is_string($declaration['props']['title'] ?? null) && trim($declaration['props']['title']) !== '' ? trim($declaration['props']['title']) : $loaded->package->name();
+                $title = \is_string($declaration['props']['title'] ?? null) && trim($declaration['props']['title']) !== '' ? trim($declaration['props']['title']) : $loaded->name;
                 $pages[] = [$loaded, $declaration, $path, $title];
             }
         }
@@ -102,7 +102,7 @@ final class ScriptedAdminPages
      */
     private function render(LoadedPackage $loaded, array $declaration, string $path, string $title): void
     {
-        printf('<div class="wrap orillacart-extension-page" data-extension="%s"><h1>%s</h1>', esc_attr($loaded->package->slug()), esc_html($title));
+        printf('<div class="wrap orillacart-extension-page" data-extension="%s"><h1>%s</h1>', esc_attr($loaded->slug), esc_html($title));
         $data = [];
         if ($declaration['handler'] !== null) {
             try {
@@ -120,10 +120,10 @@ final class ScriptedAdminPages
         try {
             // The template is sandboxed and cleaned as printed; the frame keeps its scripts from the admin's page.
             $template = $declaration['props']['template'];
-            $html = $this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim(\is_string($template) ? $template : '', '/'), $data + ['page' => $path]);
-            echo $this->frame->render($loaded->package->slug(), $html, $title, $loaded->package->name()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
+            $html = $this->templates->render(PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim(\is_string($template) ? $template : '', '/'), $data + ['page' => $path]);
+            echo $this->frame->render($loaded->slug, $html, $title, $loaded->name); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
-            $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->package->slug(), 'page' => $path, 'message' => $e->getMessage()]);
+            $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->slug, 'page' => $path, 'message' => $e->getMessage()]);
             printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart'));
         }
         echo '</div>';

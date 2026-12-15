@@ -538,6 +538,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(FormRepository::class, DoctrineFormRepository::class);
     $services->alias(PackageRepository::class, DoctrinePackageRepository::class);
     $services->alias(\OrillaCart\Packages\Application\RunningExtensions::class, \OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::class);
+    $services->alias(\OrillaCart\Packages\Application\ListedExtensions::class, DoctrinePackageRepository::class);
+    $services->alias(\OrillaCart\Shared\Persistence\OnceKept::class, \OrillaCart\Platform\Doctrine\AfterCommit::class);
     $services->alias(PackageStates::class, DoctrinePackageRepository::class);
     $services->alias(PackageTemplates::class, DoctrinePackageTemplates::class);
     $services->alias(TemplateWords::class, TwigTemplateWords::class);

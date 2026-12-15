@@ -61,9 +61,9 @@ final readonly class ScriptedSlots implements SlotContent
             $context = self::map($added) + $context;
         }
         try {
-            return ExtensionBox::around($this->templates->render(PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim($template, '/'), $context), $loaded->package->slug());
+            return ExtensionBox::around($this->templates->render(PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim($template, '/'), $context), $loaded->slug);
         } catch (\Throwable $e) {
-            $this->logger->warning('The extension "{extension}" could not render its slot {slot}: {message}', ['extension' => $loaded->package->slug(), 'slot' => $declaration['name'], 'message' => $e->getMessage()]);
+            $this->logger->warning('The extension "{extension}" could not render its slot {slot}: {message}', ['extension' => $loaded->slug, 'slot' => $declaration['name'], 'message' => $e->getMessage()]);
 
             return '';
         }

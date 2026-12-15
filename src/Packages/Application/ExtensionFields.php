@@ -46,7 +46,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
                 }
             }
             if ($fields !== []) {
-                $sections[] = new FieldSection($loaded->package->slug(), $loaded->word($loaded->package->name()), $fields);
+                $sections[] = new FieldSection($loaded->slug, $loaded->word($loaded->name), $fields);
             }
         }
 

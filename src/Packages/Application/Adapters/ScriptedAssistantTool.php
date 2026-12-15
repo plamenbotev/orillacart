@@ -23,7 +23,7 @@ final class ScriptedAssistantTool extends ScriptedProvider implements AssistantT
 
     public function addOn(): string
     {
-        return $this->loaded->package->slug();
+        return $this->loaded->slug;
     }
 
     public function title(): string

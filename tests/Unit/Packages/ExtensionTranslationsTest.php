@@ -215,7 +215,7 @@ final class ExtensionTranslationsTest extends TestCase
         ]);
         $this->locale->locale = 'de_DE';
         $class = $this->scripts->load(self::SCRIPT . "\n", 'greeter')::class;
-        $loaded = new LoadedPackage($this->package, $class, PackageManifest::ofClass($class), $this->translations);
+        $loaded = LoadedPackage::of($this->package, $class, PackageManifest::ofClass($class), $this->translations);
 
         $settings = $this->translations->settings('greeter', ...$loaded->manifest->settings());
         self::assertSame(['Gruß', 'What it says', ['warm' => 'Warm (de)', 'cold' => 'Cold']], [$settings[0]->label, $settings[0]->help, $settings[1]->choices]);

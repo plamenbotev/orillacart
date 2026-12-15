@@ -246,7 +246,7 @@ final class ObjectDefinitions
         }
         $this->read[$extension] = true;
         foreach ($this->packages->loaded() as $loaded) {
-            if ($loaded->package->slug() === $extension) {
+            if ($loaded->slug === $extension) {
                 $this->apply($extension, $loaded->manifest);
             }
         }

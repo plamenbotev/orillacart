@@ -74,7 +74,7 @@ final readonly class ExtensionPersonalData implements PersonalDataSource
     {
         $items = [];
         foreach ($this->packages->loaded() as $loaded) {
-            $slug = $loaded->package->slug();
+            $slug = $loaded->slug;
             if (!\in_array(ErasureNotices::NEEDS, $loaded->package->granted(), true)) {
                 continue;
             }
@@ -89,7 +89,7 @@ final readonly class ExtensionPersonalData implements PersonalDataSource
                 }
                 foreach (\array_slice(\is_array($records) && array_is_list($records) ? $records : [], 0, self::MOST_TOLD) as $at => $record) {
                     if (\is_array($record) && $record !== []) {
-                        $items[] = ['group' => 'orillacart-extension-' . $slug, 'label' => $loaded->package->name(), 'id' => \sprintf('orillacart-extension-%s-told-%d', $slug, $at), 'data' => self::rows($record)];
+                        $items[] = ['group' => 'orillacart-extension-' . $slug, 'label' => $loaded->name, 'id' => \sprintf('orillacart-extension-%s-told-%d', $slug, $at), 'data' => self::rows($record)];
                     }
                 }
             }

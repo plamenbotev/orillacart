@@ -25,7 +25,7 @@ final class Assets
         $tags = '';
         foreach ($names as $name) {
             if (\is_string($name) && (str_ends_with($name, '.js') || str_ends_with($name, '.css'))) {
-                $tags .= $assets->tag($loaded->package->slug(), $name);
+                $tags .= $assets->tag($loaded->slug, $name);
             }
         }
 

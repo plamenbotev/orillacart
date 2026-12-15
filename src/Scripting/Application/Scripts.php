@@ -90,6 +90,27 @@ final readonly class Scripts
     }
 
     /**
+     * The class the source with this checksum compiles to in a scope, defined now if the store has it: for whoever
+     * knows what runs by its checksum and not its source (the list of extensions, PLAN 1027). The store checks
+     * what it loads as ever; null where it has no such class, and for what is no checksum.
+     *
+     * @return class-string<CompiledScript>|null
+     */
+    public function kept(string $scope, string $checksum): ?string
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $checksum) !== 1) {
+            return null;
+        }
+        $className = $this->namespace() . '\\Script_' . self::named($scope) . '_' . $checksum;
+        $key = 's' . preg_replace('/[^0-9]/', '', $this->store->site()) . '-' . self::named($scope) . '-' . $checksum;
+        if (!class_exists($className, false) && !$this->store->load($key, $className)) {
+            return null;
+        }
+
+        return is_subclass_of($className, CompiledScript::class) ? $className : null;
+    }
+
+    /**
      * A scope as a part of a class's name and a store's key: its letters and digits, and a mark of the scope as it
      * was given, so "shop-debug" and the debug build of "shop" (or "a/b" and "a-b") are never one class.
      */

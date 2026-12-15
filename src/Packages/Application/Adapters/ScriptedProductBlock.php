@@ -48,9 +48,9 @@ final class ScriptedProductBlock extends ScriptedProvider implements ProductBloc
             return '';
         }
 
-        $html = $this->cleaner->clean(Values::text($html), $this->loaded->package->slug());
+        $html = $this->cleaner->clean(Values::text($html), $this->loaded->slug);
 
         // Its `assets` (design 73), on the pages it is placed on.
-        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->package->slug()) . Assets::tags($this->assets, $this->loaded, $this->declaration);
+        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->slug) . Assets::tags($this->assets, $this->loaded, $this->declaration);
     }
 }

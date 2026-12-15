@@ -69,7 +69,7 @@ final readonly class JobFunctions implements HostNamespace
     private function declared(string $extension, string $name): ?array
     {
         foreach ($this->packages->loaded() as $loaded) {
-            if ($loaded->package->slug() !== $extension) {
+            if ($loaded->slug !== $extension) {
                 continue;
             }
             foreach ($loaded->manifest->ofKind('job') as $declaration) {

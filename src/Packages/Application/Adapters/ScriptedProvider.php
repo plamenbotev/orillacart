@@ -33,7 +33,7 @@ abstract class ScriptedProvider
 
     public function id(): string
     {
-        return $this->declaration['name'] ?? $this->loaded->package->slug();
+        return $this->declaration['name'] ?? $this->loaded->slug;
     }
 
     /** The declaration's kind: `payment_gateway`, `order_column`, … */
@@ -50,7 +50,7 @@ abstract class ScriptedProvider
 
         $settings = new PackageManifest($nested)->settings();
 
-        return $this->loaded->translations?->settings($this->loaded->package->slug(), ...$settings) ?? $settings;
+        return $this->loaded->translations?->settings($this->loaded->slug, ...$settings) ?? $settings;
     }
 
     /** What the shop calls the provider: its declared name, else the extension's. */
@@ -58,7 +58,7 @@ abstract class ScriptedProvider
     {
         $name = $this->declaration['props']['name'] ?? null;
 
-        return $this->loaded->word(\is_string($name) && $name !== '' ? $name : $this->loaded->package->name());
+        return $this->loaded->word(\is_string($name) && $name !== '' ? $name : $this->loaded->name);
     }
 
     protected function has(string $function): bool

@@ -37,12 +37,13 @@ final readonly class ScriptedRouteHandler
             return new ScriptResponse(ScriptResponse::ERROR, 404, message: 'No extension answers here.');
         }
         [$loaded, $declaration] = $found;
+        // Asked of the row, not of the list the routes were registered from: it may have stopped since.
         if ($loaded->package->state() === PackageState::Stopped) {
-            return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->package->name()));
+            return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->name));
         }
         $spending = null;
         if ($caller !== null && ScriptedRoutes::who($declaration) === 'public') {
-            $count = fn() => $this->count($loaded->package->slug(), $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
+            $count = fn() => $this->count($loaded->slug, $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
             if ($method !== 'GET') {
                 $count();
             } else {
@@ -71,7 +72,7 @@ final readonly class ScriptedRouteHandler
         }
         if ($answer instanceof ScriptResponse) {
             if ($answer->kind === ScriptResponse::HTML) {
-                return new ScriptResponse(ScriptResponse::HTML, $answer->status, $answer->data, PackageTemplates::PREFIX . $loaded->package->slug() . '/' . ltrim((string) $answer->template, '/'));
+                return new ScriptResponse(ScriptResponse::HTML, $answer->status, $answer->data, PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim((string) $answer->template, '/'));
             }
 
             return $answer;
@@ -95,7 +96,7 @@ final readonly class ScriptedRouteHandler
         [$loaded, $declaration] = $found;
         $seconds = ScriptedRoutes::cacheOf($declaration);
 
-        return $seconds === 0 || $loaded->package->state() !== PackageState::Enabled ? null : [$seconds, $loaded->package->slug() . '|' . md5($loaded->className . '|' . serialize($loaded->package->settings()))];
+        return $seconds === 0 || $loaded->state !== PackageState::Enabled ? null : [$seconds, $loaded->slug . '|' . md5($loaded->className . '|' . serialize($loaded->package->settings()))];
     }
 
     /**

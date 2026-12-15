@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine;
 
+use OrillaCart\Shared\Persistence\OnceKept;
+
 /**
  * Work that must wait until the database keeps what the transaction did, such as telling add-ons of an order:
  * it runs when the outermost transaction commits, and is dropped with a transaction or savepoint that rolls
  * back. Outside any transaction it runs at once. DoctrineTransactions marks where transactions begin and end.
  */
-final class AfterCommit
+final class AfterCommit implements OnceKept
 {
     /** @var list<list<\Closure(): void>> one list of waiting work per open transaction, outermost first */
     private array $open = [];

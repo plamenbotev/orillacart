@@ -44,7 +44,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
             $tools[] = new ToolDefinition(
                 $name,
                 \is_string($title) ? $title : ucfirst(str_replace('_', ' ', substr($name, 2))),
-                \is_string($description) ? $description : \sprintf('%s %s of the extension "%s".', $method, $path, $loaded->package->name()),
+                \is_string($description) ? $description : \sprintf('%s %s of the extension "%s".', $method, $path, $loaded->name),
                 $schema === [] ? self::defaultSchema($path) : $schema,
                 $method === 'GET',
                 $method === 'DELETE',
@@ -84,7 +84,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
             $value = $given[$placeholder] ?? null;
             $params[$placeholder] = \is_scalar($value) ? (string) $value : null;
         }
-        $slug = $found[4]->package->slug();
+        $slug = $found[4]->slug;
         $request = [
             'method' => $method,
             'path' => $slug . ($path === '/' ? '' : $path),
@@ -114,7 +114,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
             if ($tool === false) {
                 continue;
             }
-            $slug = $loaded->package->slug();
+            $slug = $loaded->slug;
             $suffix = \is_string($tool) ? preg_replace('/[^a-z0-9_]+/', '_', strtolower($tool)) : strtolower($method) . preg_replace('/[^a-z0-9_]+/', '_', strtolower(str_replace(['{', '}'], '', $path)));
             $tools[] = ['x_' . $slug . '_' . trim((string) $suffix, '_'), $method, $path, $declaration, $loaded];
         }
