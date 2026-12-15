@@ -50,6 +50,51 @@ final readonly class ShopSigningKeys
     }
 
     /**
+     * What a request of the shop's carries to be known as the shop's (RFC 9421, as UCP asks): Content-Digest of
+     * the body, and Signature-Input and Signature over the method, the address, the digest, Content-Type and
+     * UCP-Agent, with the key the profile publishes first.
+     *
+     * @param array<string, string> $headers the request's own; those UCP asks to be covered are
+     *
+     * @return array<string, string>|null null when the shop has no key it can sign with
+     */
+    public function signed(string $method, string $url, array $headers, string $body): ?array
+    {
+        $this->published();
+        $key = self::current($this->store->all());
+        $host = parse_url($url, \PHP_URL_HOST);
+        if ($key === null || !\is_string($host) || $host === '') {
+            return null;
+        }
+        $port = parse_url($url, \PHP_URL_PORT);
+        $path = parse_url($url, \PHP_URL_PATH);
+        $query = parse_url($url, \PHP_URL_QUERY);
+        $lower = array_change_key_case($headers) + ['content-digest' => 'sha-256=:' . base64_encode(hash('sha256', $body, true)) . ':'];
+        $values = [
+            '@method' => strtoupper($method),
+            '@authority' => strtolower($host) . (\is_int($port) && $port !== 443 ? ':' . $port : ''),
+            '@path' => \is_string($path) && $path !== '' ? $path : '/',
+        ] + (\is_string($query) && $query !== '' ? ['@query' => '?' . $query] : []) + array_intersect_key(['content-digest' => $lower['content-digest']] + $lower, ['content-digest' => true, 'content-type' => true, 'ucp-agent' => true]);
+        $stated = '(' . implode(' ', array_map(static fn(string $component): string => '"' . $component . '"', array_keys($values))) . ');created=' . $this->clock->now()->getTimestamp() . ';keyid="' . $key['kid'] . '"';
+        $lines = [];
+        foreach ($values as $component => $value) {
+            if (preg_match('/[\r\n]/', $value) === 1) {
+                return null;
+            }
+            $lines[] = '"' . $component . '": ' . $value;
+        }
+        $lines[] = '"@signature-params": ' . $stated;
+        $signature = openssl_sign(implode("\n", $lines), $der, $key['private'], \OPENSSL_ALGO_SHA256) && \is_string($der) ? self::plain($der) : null;
+        if ($signature === null) {
+            $this->logger->warning('The shop could not sign with its key for agents ({kid}).', ['kid' => $key['kid']]);
+
+            return null;
+        }
+
+        return ['Content-Digest' => $lower['content-digest'], 'Signature-Input' => 'sig1=' . $stated, 'Signature' => 'sig1=:' . base64_encode($signature) . ':'];
+    }
+
+    /**
      * A new key from now on; the one before stays published for a week.
      *
      * @return string|null the new key's id; null when this server cannot make one
@@ -121,6 +166,33 @@ final readonly class ShopSigningKeys
         }
 
         return $keys;
+    }
+
+    /**
+     * An ES256 signature as RFC 9421 writes it, the two numbers side by side, from the way OpenSSL writes it (DER:
+     * a sequence of two integers).
+     */
+    private static function plain(string $der): ?string
+    {
+        if (\strlen($der) < 8 || \strlen($der) > 72 || $der[0] !== "\x30" || \ord($der[1]) !== \strlen($der) - 2) {
+            return null;
+        }
+        $at = 2;
+        $numbers = '';
+        for ($number = 0; $number < 2; ++$number) {
+            if (substr($der, $at, 1) !== "\x02" || $at + 2 > \strlen($der)) {
+                return null;
+            }
+            $length = \ord($der[$at + 1]);
+            $digits = ltrim(substr($der, $at + 2, $length), "\0");
+            if ($at + 2 + $length > \strlen($der) || \strlen($digits) > 32) {
+                return null;
+            }
+            $numbers .= str_pad($digits, 32, "\0", \STR_PAD_LEFT);
+            $at += 2 + $length;
+        }
+
+        return $at === \strlen($der) ? $numbers : null;
     }
 
     /** @return KeptKey|null */

@@ -6,7 +6,9 @@ namespace OrillaCart\Tests\Unit\Agents;
 
 use OrillaCart\Agents\Application\ShopSigningKeys;
 use OrillaCart\Agents\Application\SigningKeyStore;
+use OrillaCart\Shared\Http\Signatures\MessageSignatures;
 use OrillaCart\Shared\Http\Signatures\PublicJwk;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -45,6 +47,46 @@ final class ShopSigningKeysTest extends TestCase
         openssl_sign('an order update', $der, $private, 'sha256');
         self::assertIsString($der);
         self::assertTrue(PublicJwk::verifies($published[0], 'an order update', self::sideBySide($der)));
+    }
+
+    public function testWhatTheShopSendsIsSignedAsItsProfilesKeyChecks(): void
+    {
+        $keys = $this->keys();
+        $body = '{"id":"1042"}';
+        $headers = ['Content-Type' => 'application/json', 'UCP-Agent' => 'profile="https://shop.example/.well-known/ucp"', 'Webhook-Id' => 'e1'];
+
+        $signed = $keys->signed('post', 'https://Platform.Example:8443/hooks/orders?shop=7', $headers, $body);
+
+        self::assertIsArray($signed, 'a shop without a key makes one to sign with');
+        self::assertSame(['Content-Digest', 'Signature-Input', 'Signature'], array_keys($signed));
+        $message = new SignedMessage('POST', 'platform.example:8443', '/hooks/orders', 'shop=7', $headers + $signed, $body);
+        self::assertTrue(MessageSignatures::bodyIsDigested($message, ['sha-256']));
+        $claimed = MessageSignatures::claimed($signed['Signature-Input'], $signed['Signature']);
+        self::assertCount(1, $claimed);
+        self::assertSame(['@method', '@authority', '@path', '@query', 'content-digest', 'content-type', 'ucp-agent'], $claimed[0]->components);
+        self::assertSame([$keys->published()[0]['kid'], $this->clock->now()->getTimestamp()], [$claimed[0]->keyId(), (int) ($claimed[0]->parameters['created'] ?? 0)]);
+        self::assertArrayNotHasKey('alg', $claimed[0]->parameters, 'UCP reads the algorithm from the key');
+        $base = MessageSignatures::base($claimed[0], $message);
+        self::assertIsString($base);
+        self::assertSame(64, \strlen($claimed[0]->signature), 'the two numbers side by side, not as OpenSSL writes them');
+        self::assertTrue(PublicJwk::verifies($keys->published()[0], $base, $claimed[0]->signature));
+        // Another body, another address: not what was signed.
+        $other = new SignedMessage('POST', 'platform.example:8443', '/hooks/orders', 'shop=8', $headers + $signed, $body);
+        self::assertFalse(PublicJwk::verifies($keys->published()[0], (string) MessageSignatures::base($claimed[0], $other), $claimed[0]->signature));
+
+        // An address with nothing after its name is signed as "/", and the usual port is not named.
+        $plain = $keys->signed('POST', 'https://platform.example', $headers, $body);
+        self::assertIsArray($plain);
+        $claimed = MessageSignatures::claimed($plain['Signature-Input'], $plain['Signature']);
+        self::assertSame(['@method', '@authority', '@path', 'content-digest', 'content-type', 'ucp-agent'], $claimed[0]->components ?? null);
+        $base = MessageSignatures::base($claimed[0], new SignedMessage('POST', 'platform.example', '/', '', $headers + $plain, $body));
+        self::assertTrue(PublicJwk::verifies($keys->published()[0], (string) $base, $claimed[0]->signature));
+
+        // After a rotation it signs with the new key.
+        $second = $keys->rotate();
+        $again = $keys->signed('POST', 'https://platform.example/', $headers, $body);
+        self::assertIsArray($again);
+        self::assertSame($second, MessageSignatures::claimed($again['Signature-Input'], $again['Signature'])[0]->keyId());
     }
 
     public function testRotatingPublishesTheKeyBeforeForAWeekMore(): void

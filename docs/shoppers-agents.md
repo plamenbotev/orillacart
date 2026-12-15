@@ -84,8 +84,29 @@ over MCP.
   is the town, region, postcode and country. `permalink_url` is the shop's account page, where the buyer finds the
   order with their own number and email.
 - A line's `total` is what is left of it after refunds; a cancelled order's lines are `removed`, with a message.
-- A buyer who linked their account reading their own orders through any agent is not built (PLAN 680–682), nor
-  are updates sent to the agent as they happen (PLAN 684): the agent asks.
+- A buyer who linked their account reading their own orders through any agent is not built (PLAN 680–682).
+
+### The agent is told when the order changes
+
+A platform that wants to hear of its orders names an address in its profile, in the order capability's
+`config.webhook_url`. The shop then POSTs the order there, whole and as it is at that moment (the same body
+`GET /orders/{id}` answers), when it is placed, paid, moved along (sent, completed, cancelled), edited, refunded,
+or a shipment is booked for it.
+
+- **Signed by the shop.** Each message carries `Content-Digest`, `Signature-Input` and `Signature` (RFC 9421, over
+  the method, the address, the digest, `Content-Type` and `UCP-Agent`), made with the key the shop's profile
+  publishes first (`keys`), and `UCP-Agent` naming that profile: the platform checks it as the shop checks the
+  platform's. Nothing is sent unsigned.
+- `Webhook-Id` is the message's id, the same on every try, and `Webhook-Timestamp` when it was sent.
+- Any `2xx` is taken as received. Anything else is tried again after 1, 4, 16 and 64 minutes and about 4 hours,
+  then left among the failed jobs (Shop › Status) for the owner to see or retry.
+- Changes that come together are one message. A message says how the order is, not what happened: the platform
+  compares it with what it knew.
+- The address is `https`, on the public internet; the shop follows no redirect from it. A profile without one is
+  told nothing: its agent asks.
+- A test order is told to nobody, and nothing is sent while the shop does not sell through agents.
+- A courier's later word on a shipment (on its way, delivered) is told when it moves the order along; where it
+  does not, the agent reads it with `get_order`.
 
 ## What the agent says of the buyer
 

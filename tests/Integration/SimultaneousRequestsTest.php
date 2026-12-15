@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Agents\Application\AgentOrderUpdates;
+use OrillaCart\Agents\Application\ShopSigningKeys;
+use OrillaCart\Agents\Application\TellAgentOfOrder;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Cart\Application\AbandonedCarts;
@@ -12,8 +15,12 @@ use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\StockService;
+use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Payment\Application\Payments;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Shared\Http\Signatures\MessageSignatures;
+use OrillaCart\Shared\Http\Signatures\PublicJwk;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 
 /**
@@ -26,6 +33,8 @@ final class SimultaneousRequestsTest extends RestTestCase
 {
     private const string AGENT = 'https://agent.example/profile.json';
     private const string OTHER_AGENT = 'https://other-agent.example/profile.json';
+    /** Where the agent's profile says it takes order updates: a name that leads nowhere, should a message ever leave the test. */
+    private const string AGENT_HEARS_AT = 'https://agent.example/webhooks/orders?shop=7';
 
     /** @var list<int> */
     private array $posts = [];
@@ -259,7 +268,9 @@ final class SimultaneousRequestsTest extends RestTestCase
         update_option(OptionAgentCommerceSwitch::OPTION, '1');
         $agent = new SigningAgent();
         $stranger = new SigningAgent('another-platform');
-        $profile = self::agentsProfile([self::AGENT => [$agent->jwk()], self::OTHER_AGENT => [$stranger->jwk()]]);
+        /** @var \ArrayObject<int, array{headers: array<mixed>, body: string}> $told */
+        $told = new \ArrayObject();
+        $profile = self::agentsProfile([self::AGENT => [$agent->jwk()], self::OTHER_AGENT => [$stranger->jwk()]], $told);
         add_filter('pre_http_request', $profile, 10, 3);
         $address = $_SERVER['REQUEST_URI'] ?? null;
         try {
@@ -345,6 +356,7 @@ final class SimultaneousRequestsTest extends RestTestCase
                 self::assertStringNotContainsString($private, $whole, 'what the buyer gave the shop is not the agent\'s to read back');
             }
             // Sent: the line is fulfilled, and the order says when it left.
+            $this->db()->query((string) $this->db()->prepare('DELETE FROM %i WHERE type = %s', $this->db()->prefix . 'orillacart_jobs', TellAgentOfOrder::TYPE));
             $this->actAs('administrator');
             foreach ($this->data($this->request('GET', "/orders/{$number}"))['status'] === 'processing' ? ['shipped'] : ['processing', 'shipped'] as $status) {
                 $moved = $this->request('PUT', "/orders/{$number}/status", ['status' => $status], nonce: true);
@@ -354,6 +366,41 @@ final class SimultaneousRequestsTest extends RestTestCase
             $sent = json_decode((string) wp_json_encode($read($agent, self::AGENT, $number)->get_data()), true);
             self::assertIsArray($sent);
             self::assertSame([1, 'fulfilled', 'shipped'], [self::at($sent, 'line_items', 0, 'quantity', 'fulfilled'), self::at($sent, 'line_items', 0, 'status'), self::at($sent, 'fulfillment', 'events', 0, 'type')]);
+
+            // PLAN 684: the agent is told, at the address its profile names: the order whole, signed by the shop.
+            self::assertCount(0, $told, 'queued with the change, sent by a worker');
+            $runner = self::kernel()->container()->get(JobRunner::class);
+            self::assertInstanceOf(JobRunner::class, $runner);
+            while ($runner->work(['webhooks'], 10, 'test')->count() > 0);
+            self::assertCount(1, $told, 'the changes that came together are one message');
+            $message = $told[0] ?? null;
+            self::assertIsArray($message);
+            $headers = [];
+            foreach ($message['headers'] as $name => $value) {
+                if (\is_string($name) && \is_string($value)) {
+                    $headers[strtolower($name)] = $value;
+                }
+            }
+            $update = json_decode($message['body'], true);
+            self::assertSame([(string) $number, 'fulfilled', 'success'], [self::at($update, 'id'), self::at($update, 'line_items', 0, 'status'), self::at($update, 'ucp', 'status')]);
+            self::assertStringNotContainsString('ada@example.com', $message['body']);
+            self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $headers['webhook-id'] ?? '');
+            self::assertEqualsWithDelta(time(), (int) ($headers['webhook-timestamp'] ?? 0), 120);
+            self::assertSame('profile="' . home_url('/.well-known/ucp') . '"', $headers['ucp-agent'] ?? null);
+            // Checked as a platform would: with the key the shop's profile publishes, over what was sent.
+            $keys = self::kernel()->container()->get(ShopSigningKeys::class);
+            self::assertInstanceOf(ShopSigningKeys::class, $keys);
+            $claimed = MessageSignatures::claimed($headers['signature-input'] ?? '', $headers['signature'] ?? '');
+            self::assertCount(1, $claimed);
+            self::assertSame(['@method', '@authority', '@path', '@query', 'content-digest', 'content-type', 'ucp-agent'], $claimed[0]->components);
+            $sentAs = new SignedMessage('POST', 'agent.example', '/webhooks/orders', 'shop=7', $headers, $message['body']);
+            self::assertTrue(MessageSignatures::bodyIsDigested($sentAs, ['sha-256']));
+            $key = array_values(array_filter($keys->published(), static fn(array $key): bool => $key['kid'] === $claimed[0]->keyId()))[0] ?? null;
+            self::assertIsArray($key, 'the key that signed is one the profile publishes');
+            $base = MessageSignatures::base($claimed[0], $sentAs);
+            self::assertIsString($base);
+            self::assertTrue(PublicJwk::verifies($key, $base, $claimed[0]->signature));
+            self::assertFalse(PublicJwk::verifies($key, str_replace('shop=7', 'shop=8', $base), $claimed[0]->signature));
             // Money given back is an adjustment, written below zero, with the line it was for.
             $this->actAs('administrator');
             self::assertSame(200, $this->request('POST', "/orders/{$number}/paid", [], nonce: true)->get_status());
@@ -364,9 +411,21 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertIsArray($after);
             self::assertSame(['refund', 'completed', [['type' => 'total', 'amount' => -3333]], [['id' => 'li_0', 'quantity' => -1]]], [self::at($after, 'adjustments', 0, 'type'), self::at($after, 'adjustments', 0, 'status'), self::at($after, 'adjustments', 0, 'totals'), self::at($after, 'adjustments', 0, 'line_items')]);
             self::assertSame([['original' => 1, 'total' => 0, 'fulfilled' => 0], 'removed'], [self::at($after, 'line_items', 0, 'quantity'), self::at($after, 'line_items', 0, 'status')]);
+
+            // The refund is another change to tell of; a test order's changes are told to nobody (design 62).
+            $jobs = $this->db()->prefix . 'orillacart_jobs';
+            $waiting = fn(): int => (int) $this->db()->get_var((string) $this->db()->prepare('SELECT COUNT(*) FROM %i WHERE type = %s', $jobs, TellAgentOfOrder::TYPE));
+            self::assertSame(1, $waiting());
+            $this->db()->query((string) $this->db()->prepare('DELETE FROM %i WHERE type = %s', $jobs, TellAgentOfOrder::TYPE));
+            $this->db()->query((string) $this->db()->prepare('UPDATE %i SET test = 1 WHERE id = %d', $this->db()->prefix . 'orillacart_orders', $number));
+            $updates = self::kernel()->container()->get(AgentOrderUpdates::class);
+            self::assertInstanceOf(AgentOrderUpdates::class, $updates);
+            $updates->changed($number);
+            self::assertSame(0, $waiting());
         } finally {
             remove_filter('pre_http_request', $profile, 10);
             $_SERVER['REQUEST_URI'] = $address;
+            $this->db()->query((string) $this->db()->prepare('DELETE FROM %i WHERE type = %s', $this->db()->prefix . 'orillacart_jobs', TellAgentOfOrder::TYPE));
             $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
             $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_order_facets WHERE kind = 'source' AND value = 'agent:agent.example'");
         }
@@ -408,18 +467,27 @@ final class SimultaneousRequestsTest extends RestTestCase
      * requests sent at once need not fetch it.
      *
      * @param array<string, list<array<string, string>>> $keys the public keys each profile publishes, by its address
+     * @param \ArrayObject<int, array{headers: array<mixed>, body: string}>|null $told what the shop posts to the agent's address for order updates, which its profile then names
      *
      * @return \Closure(mixed, array<mixed>, string): mixed
      */
-    private static function agentsProfile(array $keys = []): \Closure
+    private static function agentsProfile(array $keys = [], ?\ArrayObject $told = null): \Closure
     {
-        return static function (mixed $pre, array $args, string $url) use ($keys): mixed {
+        return static function (mixed $pre, array $args, string $url) use ($keys, $told): mixed {
+            if ($told !== null && $url === self::AGENT_HEARS_AT) {
+                $told->append(['headers' => \is_array($args['headers'] ?? null) ? $args['headers'] : [], 'body' => \is_string($args['body'] ?? null) ? $args['body'] : '']);
+
+                return ['headers' => [], 'body' => '{"ucp":{"version":"' . Ucp::VERSION . '"}}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+            }
             if (!isset($keys[$url]) && $url !== self::AGENT) {
                 return $pre;
             }
             $capabilities = [];
             foreach (array_keys(Ucp::CAPABILITIES) as $name) {
                 $capabilities[$name] = [['version' => Ucp::VERSION]];
+            }
+            if ($told !== null && $url === self::AGENT) {
+                $capabilities[Ucp::ORDER][0]['config'] = ['webhook_url' => self::AGENT_HEARS_AT];
             }
 
             return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities], 'keys' => $keys[$url] ?? []]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];

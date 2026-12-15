@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\Events;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Agents\Application\AgentOrderUpdates;
 use OrillaCart\Cart\Domain\Event\CartClaimed;
 use OrillaCart\Cart\Domain\Event\CartOrdered;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -15,12 +16,14 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  */
 final readonly class RecordAgentOrders
 {
-    public function __construct(private AgentCheckouts $checkouts) {}
+    public function __construct(private AgentCheckouts $checkouts, private AgentOrderUpdates $updates) {}
 
     #[AsEventListener]
     public function ordered(CartOrdered $event): void
     {
         $this->checkouts->ordered($event->cartId, $event->orderId);
+        // The agent hears of the order from the start (PLAN 684).
+        $this->updates->changed($event->orderId);
     }
 
     #[AsEventListener]

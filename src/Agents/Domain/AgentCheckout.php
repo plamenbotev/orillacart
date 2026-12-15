@@ -15,6 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'agent_checkouts')]
 #[ORM\Index(name: 'agent_checkout_cart', columns: ['cart_id'])]
 #[ORM\Index(name: 'agent_checkout_expires', columns: ['expires_at'])]
+#[ORM\Index(name: 'agent_checkout_order', columns: ['order_id'])]
 class AgentCheckout
 {
     public const string INCOMPLETE = 'incomplete';
