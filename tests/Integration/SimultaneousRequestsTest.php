@@ -645,8 +645,11 @@ final class SimultaneousRequestsTest extends RestTestCase
             $request->set_header($name, $value);
         }
         $_SERVER['REQUEST_URI'] = '/' . rest_get_url_prefix() . $route;
+        $response = rest_do_request($request);
+        // PLAN 675: the order, or its refusal, is what UCP's published schema says it is.
+        self::assertNull(UcpSchemas::wrongAnswer($route, $response));
 
-        return rest_do_request($request);
+        return $response;
     }
 
     /**

@@ -513,8 +513,11 @@ final class AgentLinkingTest extends RestTestCase
             $request->set_header('Content-Type', 'application/json');
             $request->set_body((string) wp_json_encode($body === [] ? new \stdClass() : $body));
         }
+        $response = rest_do_request($request);
+        // PLAN 675: every answer is what UCP's published schema says it is.
+        self::assertNull(UcpSchemas::wrongAnswer($route, $response), "{$method} {$route}");
 
-        return rest_do_request($request);
+        return $response;
     }
 
     /**

@@ -111,6 +111,7 @@ final class ShoppersAgentsTest extends RestTestCase
     public function testAnAgentGathersACartAndMakesTheCheckoutOfIt(): void
     {
         self::assertArrayHasKey(Ucp::CART, self::list(self::at(json_decode((string) wp_json_encode($this->ucp()->profile()), true), 'ucp', 'capabilities')));
+        self::assertNull(UcpSchemas::wrong('ucp.json#/$defs/business_schema', (string) wp_json_encode($this->ucp()->profile()['ucp'])), 'PLAN 675: the profile is what UCP\'s schema says a business publishes');
         $line = fn(int $quantity): array => ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => $quantity]]];
         self::assertSame(400, $this->ucpRequest('POST', '/ucp/carts', $line(1))->get_status(), 'a change carries an Idempotency-Key');
 
@@ -495,6 +496,18 @@ final class ShoppersAgentsTest extends RestTestCase
             $simple = self::at($this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $this->product]])), 'products', 0);
             self::assertArrayNotHasKey('options', self::list($simple), 'a product sold one way has nothing to choose');
             self::assertSame(['available' => true, 'status' => 'in_stock'], self::at($simple, 'variants', 0, 'availability'));
+            self::assertSame([['id' => 'prod_' . $this->product, 'match' => 'exact']], self::at($simple, 'variants', 0, 'inputs'), 'PLAN 675: which id of the request gave the variant');
+
+            $variantId = self::at($product, 'variants', 1, 'id');
+            self::assertIsString($variantId);
+            $one = self::at($this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => [$variantId]])), 'products', 0, 'variants');
+            self::assertSame([[$variantId, [['id' => $variantId, 'match' => 'exact']]]], array_map(static fn(mixed $variant): array => [self::at($variant, 'id'), self::at($variant, 'inputs')], self::list($one)), 'a variant asked for comes alone');
+            $all = self::at($this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $post, $variantId]])), 'products', 0, 'variants');
+            self::assertSame(
+                [[['id' => 'prod_' . $post, 'match' => 'featured']], [['id' => $variantId, 'match' => 'exact'], ['id' => 'prod_' . $post, 'match' => 'featured']]],
+                array_map(static fn(mixed $variant): mixed => self::at($variant, 'inputs'), self::list($all)),
+                'the product asked for comes with all it is sold as',
+            );
         } finally {
             wp_delete_term((int) $child['term_id'], ProductCategoryTaxonomy::NAME);
             wp_delete_term((int) $parent['term_id'], ProductCategoryTaxonomy::NAME);
@@ -941,8 +954,11 @@ final class ShoppersAgentsTest extends RestTestCase
             $request->set_header('Content-Type', 'application/json');
             $request->set_body((string) wp_json_encode($body === [] ? new \stdClass() : $body));
         }
+        $response = rest_do_request($request);
+        // PLAN 675: every answer is what UCP's published schema says it is.
+        self::assertNull(UcpSchemas::wrongAnswer($route, $response), "{$method} {$route}");
 
-        return rest_do_request($request);
+        return $response;
     }
 
     /**

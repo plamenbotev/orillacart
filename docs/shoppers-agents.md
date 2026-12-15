@@ -41,6 +41,9 @@ only agents that sign their requests (see Signed requests).
   category by path (`Lighting > Desk lamps`, `taxonomy: merchant`), and `filters.categories` takes that path, the
   category's own name, or its id. `rating` (`value`, `scale_min` 1, `scale_max` 5, `count`) is there once the
   product has published reviews.
+- **A lookup says which id gave what.** Asked for a product's id, the shop answers the product with all it is
+  sold as; asked for a variant's, with that variant alone. Each variant carries `inputs`: the ids of the request
+  that gave it, `match: exact` for its own id and `featured` for its product's.
 - **Only what can be bought now.** `filters.in_stock: true` in a search leaves out what is sold out: a filter of
   the shop's own, as UCP lets a business add.
 - **The filters shoppers see.** `filters.brands` takes brand names (or ids), any of them. `filters.options` takes

@@ -18,8 +18,8 @@ final class Ucp
     public const string CART = 'dev.ucp.shopping.cart';
     /** What the shop offers, and the specification and schema of each. */
     public const array CAPABILITIES = [
-        self::SEARCH => ['spec' => 'specification/shopping/catalog/search/', 'schema' => 'schemas/shopping/catalog.json'],
-        self::LOOKUP => ['spec' => 'specification/shopping/catalog/lookup/', 'schema' => 'schemas/shopping/catalog.json'],
+        self::SEARCH => ['spec' => 'specification/shopping/catalog/search/', 'schema' => 'schemas/shopping/catalog_search.json'],
+        self::LOOKUP => ['spec' => 'specification/shopping/catalog/lookup/', 'schema' => 'schemas/shopping/catalog_lookup.json'],
         self::CHECKOUT => ['spec' => 'specification/shopping/checkout/', 'schema' => 'schemas/shopping/checkout.json'],
         self::FULFILLMENT => ['spec' => 'specification/shopping/fulfillment/', 'schema' => 'schemas/shopping/fulfillment.json', 'extends' => self::CHECKOUT],
         self::CART => ['spec' => 'specification/shopping/cart/', 'schema' => 'schemas/shopping/cart.json'],

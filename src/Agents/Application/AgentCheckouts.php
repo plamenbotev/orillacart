@@ -52,6 +52,8 @@ final readonly class AgentCheckouts
     public const string ITEM = '/^prod_([1-9][0-9]{0,9})(?:_var_([1-9][0-9]{0,9}))?$/';
     /** The fields of an address UCP writes, and what the shop's checkout calls them. */
     /** What a session keeps of what the agent was shown, for once its cart is no longer the agent's to read. */
+    /** The totals of nothing: UCP wants a subtotal and a total in every answer. */
+    private const array NOTHING = [['type' => 'subtotal', 'amount' => 0], ['type' => 'total', 'amount' => 0]];
     private const array SHOWN = ['currency' => true, 'line_items' => true, 'totals' => true, 'fulfillment' => true];
     public const array ADDRESS = ['first_name' => 'first_name', 'last_name' => 'last_name', 'street_address' => 'street', 'extended_address' => 'street2', 'address_locality' => 'city', 'address_region' => 'state', 'postal_code' => 'postcode', 'address_country' => 'country', 'phone_number' => 'phone'];
 
@@ -747,7 +749,7 @@ final readonly class AgentCheckouts
             'status' => $status,
             'currency' => $currency,
             'line_items' => $lines,
-            'totals' => $view === null ? [] : $this->totals($view),
+            'totals' => $view === null ? self::NOTHING : $this->totals($view),
             'messages' => $messages,
             'links' => [],
             'expires_at' => $session->expiresAt()->format(\DATE_ATOM),
@@ -780,7 +782,7 @@ final readonly class AgentCheckouts
     private function claimedAnswer(AgentCheckout $session, array $messages): array
     {
         $status = $session->status($this->clock->now());
-        $answer = ['id' => $session->id(), 'status' => $status] + ($session->shown() ?? ['currency' => $this->currencies->current(), 'line_items' => [], 'totals' => []]);
+        $answer = ['id' => $session->id(), 'status' => $status] + ($session->shown() ?? ['currency' => $this->currencies->current(), 'line_items' => [], 'totals' => self::NOTHING]);
         if (!\in_array($status, [AgentCheckout::COMPLETED, AgentCheckout::CANCELED], true)) {
             $answer['status'] = AgentCheckout::REQUIRES_ESCALATION;
             $messages[] = self::message('error', 'payment_required', 'The buyer has this checkout in their account at the shop, where they review and pay.', 'requires_buyer_input');

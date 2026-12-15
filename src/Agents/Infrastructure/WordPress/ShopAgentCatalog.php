@@ -71,14 +71,35 @@ final readonly class ShopAgentCatalog implements AgentCatalog
 
     public function lookup(array $ids, ?int $customer = null): array
     {
-        $productIds = [];
+        // What was asked for, by product: its id for the product with all it is sold as, a variant's for that one.
+        $asked = [];
         foreach (\array_slice($ids, 0, 50) as $id) {
             if (preg_match(AgentCheckouts::ITEM, $id, $match) === 1) {
-                $productIds[] = (int) $match[1];
+                $asked[(int) $match[1]][$id] = true;
+            }
+        }
+        $products = [];
+        foreach ($this->products(array_keys($asked), $this->currencies->current(), $customer) as $product) {
+            $own = \is_string($product['id'] ?? null) ? $product['id'] : '';
+            $wanted = $asked[(int) substr($own, 5)] ?? [];
+            $variants = [];
+            foreach (\is_array($product['variants'] ?? null) ? $product['variants'] : [] as $variant) {
+                // UCP's correlation: which id of the request gave this variant, and how.
+                $id = \is_array($variant) && \is_string($variant['id'] ?? null) ? $variant['id'] : '';
+                $inputs = array_merge(
+                    isset($wanted[$id]) ? [['id' => $id, 'match' => 'exact']] : [],
+                    isset($wanted[$own]) && $id !== $own ? [['id' => $own, 'match' => 'featured']] : [],
+                );
+                if (\is_array($variant) && $inputs !== []) {
+                    $variants[] = $variant + ['inputs' => $inputs];
+                }
+            }
+            if ($variants !== []) {
+                $products[] = ['variants' => $variants] + $product;
             }
         }
 
-        return $this->products(array_values(array_unique($productIds)), $this->currencies->current(), $customer);
+        return $products;
     }
 
     /**

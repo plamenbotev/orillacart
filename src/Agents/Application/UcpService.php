@@ -180,6 +180,12 @@ final readonly class UcpService
                     throw new UcpError(409, 'idempotency_in_progress', 'The request with this Idempotency-Key is still being answered: send it again in a moment.');
                 }
 
+                // Kept as text, where an empty object reads back as an empty list.
+                $envelope = $known['answer']['body']['ucp'] ?? null;
+                if (\is_array($envelope) && isset($envelope['payment_handlers'])) {
+                    $known['answer']['body']['ucp'] = array_replace($envelope, ['payment_handlers' => new \stdClass()]);
+                }
+
                 return $known['answer'];
             }
         }
@@ -194,7 +200,7 @@ final readonly class UcpService
 
             throw $e;
         }
-        $answer['body'] = ['ucp' => ['version' => Ucp::VERSION, 'status' => ($answer['body']['error'] ?? false) === true ? 'error' : 'success', 'capabilities' => $capabilities]] + array_diff_key($answer['body'], ['error' => true]);
+        $answer['body'] = ['ucp' => ['version' => Ucp::VERSION, 'status' => ($answer['body']['error'] ?? false) === true ? 'error' : 'success', 'capabilities' => $capabilities] + self::handlers($operation)] + array_diff_key($answer['body'], ['error' => true]);
         if ($changes) {
             $this->answers->keep((string) $key, hash('sha256', $body), $answer);
         }
@@ -317,6 +323,17 @@ final readonly class UcpService
             self::words($filters['brands'] ?? null),
             self::chosen($filters['options'] ?? null),
         );
+    }
+
+    /**
+     * The ways to pay through the agent, which UCP wants named in every answer about a checkout: none, the buyer
+     * pays at the shop.
+     *
+     * @return array{payment_handlers?: \stdClass}
+     */
+    private static function handlers(string $operation): array
+    {
+        return \in_array(Ucp::CHECKOUT, Ucp::OPERATIONS[$operation], true) ? ['payment_handlers' => new \stdClass()] : [];
     }
 
     /**
