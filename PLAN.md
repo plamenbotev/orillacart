@@ -972,7 +972,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 664 | P3 | The same operations as MCP tools at `/ucp/mcp` | 6a2f56d1 |
 | ✅ | 665 | P3 | Sessions forgotten a day after they end; docs/shoppers-agents.md, design 75; tests (integration, end to end) | 6a2f56d1 |
 | ✅ | 666 | P1 | A signed-in buyer opening continue_url lost the session: it follows the claimed cart ([plan](docs/plans/shoppers-agents.md)) | 070a6a37 |
-| ✅ | 667 | P2 | The handover keeps the browser's own cart ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 667 | P2 | The handover keeps the browser's own cart ([plan](docs/plans/shoppers-agents.md)) | ad88cb06 |
 | ✅ | 668 | P2 | The agent's context is honoured ([plan](docs/plans/shoppers-agents.md)) | 16029709 |
 | ✅ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | 96755219 |
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
