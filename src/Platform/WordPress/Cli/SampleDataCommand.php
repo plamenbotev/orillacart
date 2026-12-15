@@ -12,7 +12,7 @@ use OrillaCart\Shared\WordPress\CliCommand;
  */
 final readonly class SampleDataCommand implements CliCommand
 {
-    public function __construct(private SampleData $samples) {}
+    public function __construct(private SampleData $samples, private ShopManagerForCommand $manager) {}
 
     public static function name(): string
     {
@@ -45,12 +45,11 @@ final readonly class SampleDataCommand implements CliCommand
         \WP_CLI::success(\sprintf('Removed %d sample products.', $this->samples->remove()));
     }
 
-    /** The shop's API takes them from a shop manager: the first administrator. */
+    /** The shop's API takes them from someone who manages the shop only. */
     private function asShopManager(): void
     {
-        if (get_current_user_id() === 0) {
-            $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
-            wp_set_current_user(is_numeric($admins[0] ?? null) ? (int) $admins[0] : 1);
+        if (!$this->manager->become()) {
+            \WP_CLI::error('The sample products are added and removed by someone who manages the shop. Say who: add --user=<login>, with the login of an administrator or a shop manager.');
         }
     }
 }
