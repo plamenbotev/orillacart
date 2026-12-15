@@ -1,4 +1,4 @@
-version 2
+version 3
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option template
@@ -160,6 +160,7 @@ declaration test option now
 declaration test option settings
 declaration test option shop
 declaration test requires handler
+event agent_checkout_completed
 event cart_item_added
 event cart_item_changed
 event cart_item_removed

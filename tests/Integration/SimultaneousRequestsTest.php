@@ -11,6 +11,8 @@ use OrillaCart\Agents\Application\TellAgentOfOrder;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Cart\Application\AbandonedCarts;
+use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
@@ -422,6 +424,28 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertInstanceOf(AgentOrderUpdates::class, $updates);
             $updates->changed($number);
             self::assertSame(0, $waiting());
+
+            // PLAN 693: add-ons and extension scripts hear that an agent's checkout became an order, and from which platform.
+            $heard = new \ArrayObject();
+            $listener = static function (mixed ...$arguments) use ($heard): void {
+                $heard->append($arguments);
+            };
+            add_action('orillacart_agent_checkout_completed', $listener, 10, 2);
+            try {
+                $create->set_header('Idempotency-Key', 'key-' . uniqid());
+                $second = json_decode((string) wp_json_encode(rest_do_request($create)->get_data()), true);
+                self::assertIsString(self::at($second, 'id'), (string) wp_json_encode($second));
+                $token = $checkouts->handover(self::at($second, 'id'));
+                self::assertIsString($token);
+                $carts = self::kernel()->container()->get(CartService::class);
+                self::assertInstanceOf(CartService::class, $carts);
+                $cartId = $carts->contents(new CartOwner($token))?->cartId;
+                self::assertIsInt($cartId);
+                $carts->placing($cartId, $number);
+            } finally {
+                remove_action('orillacart_agent_checkout_completed', $listener, 10);
+            }
+            self::assertSame([[$number, 'agent.example']], $heard->getArrayCopy());
         } finally {
             remove_filter('pre_http_request', $profile, 10);
             $_SERVER['REQUEST_URI'] = $address;

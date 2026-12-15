@@ -23,6 +23,8 @@ final class Language
      * its currency, flags that are true or false, searches that answer { products, next }, { customers, next } or { orders, next }.
      * 2: what only an extension knows of a person, under a privacy request (PLAN 899): `on person_erased` tells
      * it they were erased, `personal_data fn(person)` asks it what it keeps of them for the export.
+     * 3: orders that AI agents prepared (PLAN 693): `on agent_checkout_completed` when a buyer places one, and the
+     * order map's `source`.
      */
-    public const int VERSION = 2;
+    public const int VERSION = 3;
 }

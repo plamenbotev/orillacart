@@ -6,6 +6,7 @@ namespace OrillaCart\Agents\Application;
 
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
+use OrillaCart\Agents\Domain\Event\AgentCheckoutCompleted;
 use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
@@ -27,6 +28,7 @@ use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Shoppers' agents' checkout sessions in UCP's shape (design 75). A session is one of the shop's carts: the lines
@@ -57,6 +59,7 @@ final readonly class AgentCheckouts
         private Translations $translations,
         private ClockInterface $clock,
         private OrderService $orders,
+        private EventDispatcherInterface $events,
     ) {}
 
     /**
@@ -254,6 +257,7 @@ final readonly class AgentCheckouts
                         // What the agent says brought the buyer (PLAN 1016), as it sent it: the shop's to read, not proven.
                         $this->orders->note($orderId, 'The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.', false);
                     }
+                    $this->events->dispatch(new AgentCheckoutCompleted($orderId, $platform));
                 } catch (\InvalidArgumentException|OrderNotFound) {
                     // A host not written as a name (an address in brackets), or no such order to write it on: the
                     // sale is not lost for it, and the session is the order's all the same.

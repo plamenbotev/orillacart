@@ -14,6 +14,7 @@ use OrillaCart\Shared\WordPress\AsHook;
  * commit) each push a job per extension that listens, with the event's arguments; the handler runs in the
  * `extensions` lane, never in the request that fired the event.
  */
+#[AsHook('orillacart_agent_checkout_completed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_cart_item_added', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_cart_item_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_cart_item_removed', method: 'heard', arguments: 5)]
@@ -65,7 +66,7 @@ final readonly class ScriptedEvents
     private static function named(string $event, array $arguments): array
     {
         $first = $arguments[0] ?? null;
-        if (str_starts_with($event, 'order_')) {
+        if (str_starts_with($event, 'order_') || $event === 'agent_checkout_completed') {
             return ['order' => $first];
         }
         if (str_starts_with($event, 'product_') || str_starts_with($event, 'stock_')) {

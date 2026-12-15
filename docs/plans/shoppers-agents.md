@@ -111,7 +111,7 @@ which phase 1 already offers; the checkout API matters again only where a platfo
 
 | | # | P | Item |
 | --- | --- | --- | --- |
-| ⬜ | 693 | P3 | **Extensions see agents' orders.** The order's source (669) in extension scripts (`order.source`) and the add-on API (`OrderSummary::$source`), and an `on agent_checkout_completed` event. The add-on API's half came with 669 (API 35); scripts' `order.source` and the event are left |
+| ✅ | 693 | P3 | **Extensions see agents' orders.** The order's source (669) in extension scripts (`order.source`) and the add-on API (`OrderSummary::$source`), and an `on agent_checkout_completed` event. The add-on API's half came with 669 (API 35); scripts' `order.source` and `on agent_checkout_completed` (also the action `orillacart_agent_checkout_completed`) came with language version 3 |
 | 📝 | 694 | P3 | **Extensions add capabilities.** An extension declares a UCP extension of its own (`capability "dev.example.gift_wrap" { extends: checkout, schema: "…" } fn …`), listed in the profile and run in the sandbox like a route, so a shop's add-ons are agents' too |
 
 ## Phase 9: the owner sees it

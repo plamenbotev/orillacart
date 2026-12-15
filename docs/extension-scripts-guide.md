@@ -648,7 +648,7 @@ order_filter "needs_invoice" {
   answers ids for a search under the filter, `[]` for none.
 
 **The order map**, as `order_action`, `order_column` and `shop.orders.find` give it: number, status, placed_at,
-paid_at, email, customer_id, billing{first_name, last_name, street, city, postcode, country, state, phone},
+paid_at, email, customer_id, source, billing{first_name, last_name, street, city, postcode, country, state, phone},
 shipping_address (the same or null), lines[{product_id, variation_id, sku, name, quantity, unit_price, total,
 tax, personalisation, type, add_on_type, adjustments[{kind, source, label, amount, scope, reason}]}], subtotal,
 discount, shipping_total, tax, total, refunded, currency, payment, transaction_id, shipping, shipping_option,
@@ -658,6 +658,9 @@ nothing ships. A line's `adjustments` are the changes to its price after its uni
 `coupon`, `automatic`, `manual`, `add_on` or `adjuster`; `source` the coupon's code, the extension's or
 adjuster's id, or the shop manager's user id; `amount` is money, below zero for a discount; `scope` is `line` for
 the line's own or `order` for its share of a change to the whole order.
+
+An order's `source` is null for the shop's own checkout and `"agent:<platform>"` (as `agent:assistant.example`)
+when an AI agent prepared it for the buyer (`language: 3`).
 
 ### Home, assistant tools, product blocks and mailing lists
 
@@ -1299,7 +1302,7 @@ every "daily" fn() {
 - `on <event> fn(event)` runs after one of the shop's events, as a job in the `extensions` lane, never in the
   request that caused it. `event` has `event` (the name), `arguments` (the hook's arguments, in this order) and
   the first argument under a guessable name: `order` for `order_*`, `product` for `product_*` and `stock_*`,
-  `cart` for `cart_*`. The events and their arguments:
+  `cart` for `cart_*`, and `order` for `agent_checkout_completed`. The events and their arguments:
 
   | Event                                                            | `event.arguments`                                                                                                    |
   | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -1308,6 +1311,7 @@ every "daily" fn() {
   | `order_refunded`                                                 | `[order_number, amount, in_full]`: the amount as decimal text, and whether the order is now refunded in full         |
   | `order_note_added`                                               | `[order_number, note, for_customer]`                                                                                 |
   | `order_needs_attention`                                          | `[order_number, reason]`                                                                                             |
+  | `agent_checkout_completed` (`language: 3`)                       | `[order_number, platform]`: a buyer placed the order an AI agent prepared; the platform as in the order's `source` |
   | `product_changed`                                                | `[product_id]`                                                                                                       |
   | `stock_changed`                                                  | `[item, before, after]`: the item as `"product:12"` or `"variation:34"`, how many could be sold before and after (null: stock did not limit it) |
   | `cart_item_added`                                                | `[product_id, variation_id, quantity_added, customer_id]` (null for no variation, or a guest)                         |

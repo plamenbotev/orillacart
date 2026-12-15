@@ -172,6 +172,7 @@ final class Values
             'paid_at' => $order->paidAt?->format(\DATE_ATOM),
             'email' => $order->email,
             'customer_id' => $order->customerId,
+            'source' => $order->source,
             'billing' => self::address($order->billing),
             'shipping_address' => $order->shippingAddress === null ? null : self::address($order->shippingAddress),
             'lines' => array_map(static fn(OrderLine $line): array => [
