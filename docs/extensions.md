@@ -149,6 +149,16 @@ Version 3 lets the shop ask the provider itself, every hour, so payments settle 
   `RefundResult::done()`, `pending()` while it waits, or throw `RefundRefused` when the provider gave up on it
   (the refund fails and the order is flagged for the shop).
 
+Version 34 lets the shop close a payment the customer left open before the order is paid again:
+
+- `ClosesPayments::close($reference, $settings)` answers true when the payment can take no money now (closed at
+  the provider, run out, or never paid) and false when it was paid or its money may be on its way. An order has
+  one payment the customer may still finish: before "Pay now" starts another, the shop closes the earlier ones,
+  and starts none while one answers false or the provider cannot be asked (throw `ProviderUnavailable`). A provider
+  that charges on its own page closes the session there; where the shop takes the money (a capture), say only
+  whether anything was taken, since the shop never takes money for a payment it closed. Without it, a customer who
+  left a payment open and pays again may pay twice, and the order is flagged for the shop to give one back.
+
 A gateway whose settings can point at different accounts or modes of the provider (a sandbox and live, another
 app) implements `NamesAccounts` (version 11): `account($settings)` names the one they point at. Each payment
 keeps it; while the settings point elsewhere the shop does not ask about the payment, take its notifications,

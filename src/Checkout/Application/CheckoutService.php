@@ -114,6 +114,7 @@ final readonly class CheckoutService
         private GivenItems $given,
         private CallerKeys $callers,
         private EmailConfirmations $emailConfirmations,
+        private ShopperLocks $shopperLocks,
     ) {}
 
     /**
@@ -362,6 +363,16 @@ final readonly class CheckoutService
      */
     public function placeOrder(CartOwner $owner, PlaceOrder $command, string $caller = '', ?\Closure $mayMail = null): PlacedOrderView
     {
+        try {
+            return $this->place($owner, $command, $caller, $mayMail);
+        } finally {
+            $this->shopperLocks->releaseAll();
+        }
+    }
+
+    /** placeOrder(), the shopper's lock let go of after it, whatever happened. */
+    private function place(CartOwner $owner, PlaceOrder $command, string $caller, ?\Closure $mayMail): PlacedOrderView
+    {
         if ($this->settings->current()->catalogOnly) {
             throw new CheckoutRuleViolation('The shop does not take orders online.', 'orillacart_catalog_only');
         }
@@ -497,6 +508,13 @@ final readonly class CheckoutService
         $offline = $gateway !== null && \in_array($gateway, $this->paymentOptions->paidOffline(), true);
         $callerKey = $offline && !$test && $owner->customerId === null && $caller !== '' ? $this->callers->of($caller) : null;
         $tooMany = static fn(): CheckoutRuleViolation => new CheckoutRuleViolation('Too many orders wait for a payment like this one. Choose another way to pay, or pay for the orders that wait first.', 'orillacart_too_many_unpaid_orders');
+        // Counted and placed in the shopper's turn: two orders sent at once do not both see room (PLAN 1008).
+        if ($most !== null && $offline && !$test && $owner->customerId !== null) {
+            $this->turn('customer:' . $owner->customerId);
+        }
+        if ($most !== null && $callerKey !== null) {
+            $this->turn('caller:' . $callerKey);
+        }
         if ($most !== null && $offline && !$test && $owner->customerId !== null && $this->orders->countUnpaidOnHold($owner->customerId, $this->paymentOptions->paidOffline()) >= $most) {
             throw $tooMany();
         }
@@ -516,6 +534,7 @@ final readonly class CheckoutService
                 throw new CheckoutRuleViolation('Too many orders wait for a payment like this one. To order this way, confirm your email: we sent a link to %s. Follow it, on any device, then place the order again here; or choose another way to pay.', 'orillacart_confirm_email', values: [$command->email]);
             }
             $callerKey = $this->callers->of(EmailConfirmations::shopper($command->email));
+            $this->turn('caller:' . $callerKey);
             if ($this->orders->countUnpaidOnHoldOfCaller($callerKey, $this->paymentOptions->paidOffline()) >= $most) {
                 throw $tooMany();
             }
@@ -604,6 +623,14 @@ final readonly class CheckoutService
      * @throws CheckoutRuleViolation when the shop requires an account
      * @throws RuleViolation         for an email that has an account, or a short password
      */
+    /** @throws CheckoutRuleViolation when another of the shopper's orders keeps its turn too long */
+    private function turn(string $who): void
+    {
+        if (!$this->shopperLocks->hold($who)) {
+            throw new CheckoutRuleViolation('Another of your orders is being placed right now. Wait a moment, then place this one again.', 'orillacart_order_in_progress');
+        }
+    }
+
     private function registration(CartOwner $owner, PlaceOrder $command): bool
     {
         if ($owner->customerId !== null) {

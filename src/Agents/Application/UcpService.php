@@ -83,16 +83,31 @@ final readonly class UcpService
             // A key is its caller's, for the session it named: another agent, or another session, that sends the same
             // key is not answered with what this one was.
             $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', $key]);
-            $known = $this->answers->get($key);
+            // Claimed before it runs, in one step the database decides: two requests with the key sent at once do
+            // not both run it (PLAN 1011).
+            $known = $this->answers->claim($key, hash('sha256', $body));
             if ($known !== null) {
                 if (!hash_equals($known['body'], hash('sha256', $body))) {
                     throw new UcpError(409, 'idempotency_conflict', 'This Idempotency-Key was used with another request.');
+                }
+                if ($known['answer'] === null) {
+                    throw new UcpError(409, 'idempotency_in_progress', 'The request with this Idempotency-Key is still being answered: send it again in a moment.');
                 }
 
                 return $known['answer'];
             }
         }
-        $answer = $this->run($operation, $arguments, $agent);
+        try {
+            $answer = $this->run($operation, $arguments, $agent);
+        } catch (UcpError $e) {
+            // Refused before anything changed: a retry may run it. What broke in the middle keeps its claim until
+            // it runs out, so a retry is not run on top of half a change at once.
+            if ($changes) {
+                $this->answers->release((string) $key);
+            }
+
+            throw $e;
+        }
         $answer['body'] = ['ucp' => ['version' => Ucp::VERSION, 'status' => ($answer['body']['error'] ?? false) === true ? 'error' : 'success', 'capabilities' => $capabilities]] + array_diff_key($answer['body'], ['error' => true]);
         if ($changes) {
             $this->answers->keep((string) $key, hash('sha256', $body), $answer);

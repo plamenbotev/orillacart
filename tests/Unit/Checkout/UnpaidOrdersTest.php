@@ -100,6 +100,45 @@ final class UnpaidOrdersTest extends TestCase
         self::assertSame('on_hold', $this->place(customer: $ada)->status, 'one paid makes room');
     }
 
+    /**
+     * PLAN 1008: a shopper's orders that wait for a transfer are counted and placed in their turn, one after the
+     * other, so two sent at once cannot both see room; the turn is let go of after each, and others order meanwhile.
+     */
+    public function testAShoppersOrdersThatWaitAreCountedAndPlacedInTheirTurn(): void
+    {
+        $this->stocked();
+        $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
+        self::assertSame('on_hold', $this->place(customer: $ada)->status);
+        self::assertSame([], $this->shop->shopperLocks->holding, 'let go of after');
+        $this->place('guest@example.com', caller: 'ip:198.51.100.9');
+        self::assertSame(['customer:' . $ada, 'caller:' . new CallerKeys($this->shop->signatures)->of('ip:198.51.100.9')], $this->shop->shopperLocks->held, 'counted and placed in her turn; a guest by where they order from');
+
+        // Another of her orders is being placed right now.
+        $this->shop->shopperLocks->busy = ['customer:' . $ada];
+        try {
+            $this->place(customer: $ada);
+            self::fail('she waits for her other order');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_order_in_progress', $e->errorCode);
+        }
+        $this->shop->paymentMethods->update('cash_on_delivery', new SavePaymentMethod('Cash on delivery', true));
+        self::assertSame('on_hold', $this->place(customer: $ada, payment: 'cash_on_delivery')->status, 'one paid on delivery holds nothing unpaid and needs no turn');
+        self::assertSame('on_hold', $this->place('grace@example.com', customer: $this->shop->accounts->add('grace@example.com', 'Grace'))->status, 'another shopper orders meanwhile');
+
+        // Moving an order to a transfer from its receipt takes her turn too.
+        $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => 'whsec_shop']));
+        $this->shop->shopperLocks->busy = [];
+        $card = $this->place(customer: $ada, payment: 'stripe');
+        $this->shop->shopperLocks->busy = ['customer:' . $ada];
+        try {
+            $this->shop->payNow->pay($this->shop->receipts->issue($card->number), new PayOrder('bank_transfer'));
+            self::fail('she waits for her other order');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_order_in_progress', $e->errorCode);
+        }
+        self::assertSame([], $this->shop->shopperLocks->holding);
+    }
+
     public function testOrdersPlacedInSomeonesEmailNeverLockThemOut(): void
     {
         $this->stocked();

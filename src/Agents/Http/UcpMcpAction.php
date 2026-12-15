@@ -36,6 +36,12 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // A checkout's answer holds the buyer's contact, address and handover link: no cache keeps it (PLAN 1009).
+        return $this->answer($request)->withHeader('Cache-Control', 'no-store, private');
+    }
+
+    private function answer(ServerRequestInterface $request): ResponseInterface
+    {
         $message = json_decode((string) $request->getBody(), true);
         if (!\is_array($message) || ($message['jsonrpc'] ?? null) !== '2.0' || !\is_string($message['method'] ?? null)) {
             return $this->responder->exact(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'A JSON-RPC 2.0 request.']], 400);

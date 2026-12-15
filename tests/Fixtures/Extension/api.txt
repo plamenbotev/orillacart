@@ -1,4 +1,4 @@
-version 33
+version 34
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -536,6 +536,8 @@ OrillaCart\Extension\Payment\ChecksPayments is interface extends OrillaCart\Exte
 OrillaCart\Extension\Payment\ChecksPayments::check(string $reference, ?string $transactionId, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentOutcome
 OrillaCart\Extension\Payment\ChecksRefunds is interface extends OrillaCart\Extension\Payment\RefundsPayments
 OrillaCart\Extension\Payment\ChecksRefunds::checkRefund(string $reference, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\RefundResult
+OrillaCart\Extension\Payment\ClosesPayments is interface extends OrillaCart\Extension\Payment\PaymentGateway
+OrillaCart\Extension\Payment\ClosesPayments::close(string $reference, OrillaCart\Extension\Settings $settings): bool
 OrillaCart\Extension\Payment\ConfirmsNotifications is interface extends OrillaCart\Extension\Payment\ChecksPayments, OrillaCart\Extension\Payment\HandlesNotifications, OrillaCart\Extension\Payment\PaymentGateway
 OrillaCart\Extension\Payment\ConfirmsNotifications::NOTIFICATION_KEY const = "key"
 OrillaCart\Extension\Payment\HandlesNotifications is interface

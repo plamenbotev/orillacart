@@ -121,6 +121,12 @@ class Cart
     }
 
     /** A new token for the cart, for a customer who comes back on another device: the old cookie stops working. */
+    /** Whether the token is the cart's now: a cart a customer took has a new one. */
+    public function isKeyedBy(#[\SensitiveParameter] string $token): bool
+    {
+        return hash_equals($this->tokenHash, self::hash($token));
+    }
+
     public function rekey(#[\SensitiveParameter] string $token): void
     {
         $this->tokenHash = self::hash($token);

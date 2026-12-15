@@ -366,6 +366,32 @@ final readonly class CartService
     }
 
     /**
+     * Empties a visitor's cart, found by its token, only while it is still the visitor's: under its lock, still
+     * keyed by that token and in no account. One a customer took when they logged in (theirs, under a new token)
+     * stays as it is, so whoever filled it for them (a shopper's agent) no longer changes it (PLAN 1010). False when
+     * it was not the visitor's to empty.
+     */
+    public function clearVisitors(#[\SensitiveParameter] string $token): bool
+    {
+        $found = $this->carts->findByToken($token);
+        if ($found === null) {
+            return false;
+        }
+        $id = $found->id();
+
+        return (bool) $this->change(function () use ($id, $token): bool {
+            $cart = $this->carts->find($id, true);
+            if ($cart === null || $cart->customerId() !== null || !$cart->isKeyedBy($token)) {
+                return false;
+            }
+            $cart->clear($this->clock->now());
+            $this->carts->save($cart);
+
+            return true;
+        });
+    }
+
+    /**
      * The customer is at checkout with the cart: their email, and whether they ask to be reminded of the cart.
      *
      * @param (\Closure(string): bool)|null $mayRemind asked once a cart, when it asks for the first time to be

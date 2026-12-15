@@ -7,12 +7,14 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpService;
+use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 
 /**
  * Design 75: a shopper's agent buys through UCP. It reads the shop's profile, finds a product as shoppers find it,
@@ -225,6 +227,43 @@ final class ShoppersAgentsTest extends RestTestCase
         }
     }
 
+    /**
+     * PLAN 1010: an agent's change that read the session just before the buyer took its cart (the session not yet
+     * marked theirs) leaves the buyer's cart as it is: the cart is emptied only while it is still the visitor's.
+     */
+    public function testAnAgentsChangeAtTheMomentTheBuyerTakesTheCartLeavesItTheirs(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $user = wp_insert_user(['user_login' => 'agent-race-' . uniqid(), 'user_email' => uniqid() . '@buyer.example', 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
+        self::assertIsInt($user);
+        try {
+            $carts = self::kernel()->container()->get(CartService::class);
+            \assert($carts instanceof CartService);
+            $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 2]], 'buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid()));
+            $id = $made['id'] ?? null;
+            self::assertIsString($id);
+            $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
+            \assert($checkouts instanceof AgentCheckouts);
+            $token = $checkouts->handover($id);
+            self::assertIsString($token);
+            $claimed = $carts->claim(new CartOwner($token, $user));
+            self::assertIsString($claimed);
+            // The agent's request read the session before the buyer's sign-in marked it theirs.
+            $wpdb->update("{$wpdb->prefix}orillacart_agent_checkouts", ['claimed' => 0], ['id' => $id]);
+
+            $changed = $this->body($this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid()));
+            self::assertContains('checkout_closed', array_column(self::list($changed['messages'] ?? null), 'code'), (string) wp_json_encode($changed));
+            $this->ucpRequest('POST', '/ucp/checkout-sessions/' . $id . '/cancel', [], 'key-' . uniqid());
+            $theirs = $carts->contents(new CartOwner($claimed, $user));
+            self::assertNotNull($theirs);
+            self::assertSame([2], array_column($theirs->lines, 'quantity'), 'the buyer\'s cart as they took it');
+        } finally {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($user);
+        }
+    }
+
     public function testAnAgentCancelsAndTheCapabilitiesAreItsProfilesAndOff(): void
     {
         $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid()));
@@ -246,6 +285,46 @@ final class ShoppersAgentsTest extends RestTestCase
 
         update_option(OptionAgentCommerceSwitch::OPTION, '0');
         self::assertSame(404, $this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'x'])->get_status(), 'off until the owner switches it on');
+    }
+
+    /** PLAN 1009: what a checkout session answers holds the buyer's details: no cache keeps it, an error neither. */
+    public function testNoCacheKeepsWhatASessionAnswers(): void
+    {
+        $made = $this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid());
+        $id = $this->body($made)['id'] ?? null;
+        self::assertIsString($id);
+        foreach (['made' => $made, 'read' => $this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id), 'unknown' => $this->ucpRequest('GET', '/ucp/checkout-sessions/chk_' . str_repeat('0', 32)), 'mcp' => $this->mcpResponse(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])] as $what => $response) {
+            self::assertSame('no-store, private', $response->get_headers()['Cache-Control'] ?? null, $what);
+        }
+    }
+
+    /**
+     * PLAN 1011: a change is claimed by its key before it runs: while one request with the key runs, another with
+     * it changes nothing and is told to send it again; once the claim is given back, the change runs.
+     */
+    public function testAChangeWhoseKeyIsBeingAnsweredIsNotRunTwice(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $answers = new DatabaseIdempotentAnswers(SiteSignatures::createSecrets());
+        $body = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
+        $key = 'key-' . uniqid();
+        $claimed = implode('|', ['create_checkout', self::AGENT, '', $key]);
+        // The first request has the key and is still running.
+        self::assertNull($answers->claim($claimed, hash('sha256', (string) wp_json_encode($body))));
+        $sessions = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_agent_checkouts");
+
+        $second = $this->ucpRequest('POST', '/ucp/checkout-sessions', $body, $key);
+        self::assertSame(409, $second->get_status(), (string) wp_json_encode($second->get_data()));
+        self::assertSame('idempotency_in_progress', $this->body($second)['code'] ?? null);
+        self::assertSame($sessions, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_agent_checkouts"), 'nothing made');
+        self::assertSame(409, $this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => []], $key)->get_status(), 'another body with the key is a conflict');
+
+        $answers->release($claimed);
+        self::assertSame(201, $this->ucpRequest('POST', '/ucp/checkout-sessions', $body, $key)->get_status(), 'given back, it runs');
+        $again = $this->ucpRequest('POST', '/ucp/checkout-sessions', $body, $key);
+        self::assertSame(201, $again->get_status(), 'and a retry gets its answer');
+        self::assertSame($sessions + 1, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_agent_checkouts"), 'once');
     }
 
     public function testTheSameOperationsAreMcpTools(): void
@@ -329,5 +408,15 @@ final class ShoppersAgentsTest extends RestTestCase
         $request->set_header('Content-Type', 'application/json');
         $request->set_body((string) wp_json_encode($message));
         return $this->body(rest_do_request($request));
+    }
+
+    /** @param array<string, mixed> $message */
+    private function mcpResponse(array $message): \WP_REST_Response
+    {
+        $request = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/mcp');
+        $request->set_header('Content-Type', 'application/json');
+        $request->set_body((string) wp_json_encode($message));
+
+        return rest_do_request($request);
     }
 }

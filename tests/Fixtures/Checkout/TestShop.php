@@ -399,6 +399,7 @@ final class TestShop
     public readonly CheckoutService $checkout;
     public readonly CheckoutCodes $checkoutCodes;
     public readonly PayNow $payNow;
+    public readonly FakeShopperLocks $shopperLocks;
     public readonly PriceHistory $priceHistory;
     public readonly InMemoryPriceHistory $pricePoints;
     public readonly FakeVatRegistry $vies;
@@ -622,6 +623,7 @@ final class TestShop
         $orderLines = new PricedOrderLines($this->stock, $this->shopForms);
         $this->editing = new OrderEditing($this->orders, $this->pricing, $orderLines, $this->transactions, $shippingQuotes, $this->discounts, $this->languages, $vatNumbers);
         $this->manualOrders = new ManualOrders($this->pricing, $orderLines, $this->orders, $this->orderPayments, $paymentOptions, new AddressRules($settings, $geography), $this->customers, $settings, $this->transactions, $this->discounts, $this->failures, $this->languages, $vatNumbers, new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers));
+        $this->shopperLocks = new FakeShopperLocks();
         $this->checkout = new CheckoutService(
             $this->carts,
             $this->pricing,
@@ -654,6 +656,7 @@ final class TestShop
             $this->givenItems = new GivenItems($this->carts, $this->pricing, $quotes, $this->currencies, $this->discounts),
             new CallerKeys($this->signatures),
             $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails()),
+            $this->shopperLocks,
         );
         $this->checkoutCodes = new CheckoutCodes($this->carts, $this->pricing, $this->giftCardPayments, $this->currencies, $this->checkout, $this->transactions);
         $this->events->addListener(CartChanged::class, new KeepGivenItems($this->givenItems, $this->checkout)->changed(...));
@@ -662,7 +665,7 @@ final class TestShop
         $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository(), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)));
         $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->events, $this->logger));
         $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock);
-        $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures));
+        $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks);
         $this->invoiceRecords = new InMemoryInvoices($this->transactions);
         $this->invoiceSettings = new MemoryInvoiceSettings();
         $this->invoices = new Invoices($this->invoiceRecords, $this->invoiceSettings, $this->orders, new FakeInvoiceLinks(), new SofiaCalendar(), $this->clock, $this->invoiceKeys = new InvoiceKeys($this->signatures, $this->clock));

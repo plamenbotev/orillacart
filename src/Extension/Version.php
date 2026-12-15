@@ -53,6 +53,7 @@ final class Version
      * 32: whether a page of products or customers found has one after it (Products::found, Customers::found,
      * Catalog\ProductsFound, Customer\CustomersFound).
      * 33: the name of the extension whose block editing screen it is (Storefront\BlockEditor::$name).
+     * 34: closing a payment the customer has not finished before the order is paid again (Payment\ClosesPayments).
      */
-    public const int CURRENT = 33;
+    public const int CURRENT = 34;
 }

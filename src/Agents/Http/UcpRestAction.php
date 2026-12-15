@@ -41,6 +41,12 @@ final readonly class UcpRestAction implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // A checkout's answer holds the buyer's contact, address and handover link: no cache keeps it (PLAN 1009).
+        return $this->answer($request)->withHeader('Cache-Control', 'no-store, private');
+    }
+
+    private function answer(ServerRequestInterface $request): ResponseInterface
+    {
         $route = RouteDefinition::fromRequest($request);
         $method = $request->getMethod();
         $id = $request->getAttribute('id');

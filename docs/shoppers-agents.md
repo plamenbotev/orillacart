@@ -51,7 +51,13 @@ The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
   that is not a profile 422 `profile_malformed`; a profile at another version gets `capabilities_incompatible`.
 - `Idempotency-Key` on every REST change (in MCP, `meta["idempotency-key"]`, required to complete or cancel). The
   same key and body, from the same agent for the same session, is answered as before, for a day; the same key
-  with another body is 409.
+  with another body is 409. The key is claimed before the change runs, in the database: a second request with it
+  while the first runs changes nothing and gets 409 `idempotency_in_progress` (send it again in a moment). A
+  claim whose request never answered runs out after a minute.
+- Every answer of the checkout endpoints (REST and MCP) is sent `Cache-Control: no-store, private`: it holds the
+  buyer's details.
+- Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
+  comes at that very moment.
 - `Request-Id` is echoed back.
 
 ## Limits and what is kept

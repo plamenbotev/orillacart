@@ -26,7 +26,7 @@ final class Recorder
     public const int MAX_TEXT = 200;
     public const int MAX_ITEMS = 50;
     public const int MAX_DEPTH = 4;
-    public const string REDACTED = '•••';
+    public const string REDACTED = SecretText::DOTS;
 
     /** Keys whose values are secrets wherever they appear. */
     private const string SECRET_KEY = '/pass(word)?|secret|token|api[_-]?key|auth|bearer|credential|signature|[_-]sig$|private|cookie|^key$/i';
@@ -52,42 +52,13 @@ final class Recorder
     /** Whether a text holds a secret: as it is, a piece of one, or one written in base64, hex or for an address. */
     private function hides(string $value): bool
     {
-        foreach ($this->secrets as $secret) {
-            if ($secret === '') {
-                continue;
-            }
-            if (str_contains($value, $secret) || str_contains($value, rawurlencode($secret)) || (\strlen($value) >= 6 && str_contains($secret, $value))) {
-                return true;
-            }
-        }
-        // "Basic dXNlcjprZXk=": what a long run of base64 or hex letters says, read back.
-        if ($this->secrets !== [] && preg_match_all('~[A-Za-z0-9+/_-]{12,}={0,2}~', $value, $runs) > 0) {
-            foreach (\array_slice($runs[0], 0, 20) as $run) {
-                $read = [base64_decode(strtr($run, '-_', '+/'), true), ctype_xdigit($run) && \strlen($run) % 2 === 0 ? hex2bin($run) : false];
-                foreach ($read as $text) {
-                    foreach ($this->secrets as $secret) {
-                        if (\is_string($text) && $secret !== '' && str_contains($text, $secret)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-
-        return false;
+        return SecretText::holds($value, $this->secrets);
     }
 
-    /** A message with the secrets it quotes taken out. */
     /** The text without the extension's secrets: an error's message may quote one. */
     public function clean(string $message): string
     {
-        foreach ($this->secrets as $secret) {
-            if ($secret !== '') {
-                $message = str_replace($secret, self::REDACTED, $message);
-            }
-        }
-
-        return $message;
+        return SecretText::hidden($message, $this->secrets);
     }
 
     /** @param array<string, mixed> $vars */

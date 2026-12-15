@@ -13,10 +13,10 @@ use OrillaCart\Agents\Application\PlatformProfiles;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Agents\Infrastructure\Doctrine\DoctrineAgentCheckoutRepository;
 use OrillaCart\Agents\Infrastructure\WordPress\AgentCheckoutPrefills;
+use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
 use OrillaCart\Agents\Infrastructure\WordPress\HttpPlatformProfiles;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\ShopAgentCatalog;
-use OrillaCart\Agents\Infrastructure\WordPress\TransientIdempotentAnswers;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Assistant\Application\AssistantContext;
 use OrillaCart\Assistant\Application\AssistantRequests;
@@ -533,7 +533,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AgentCommerceSwitch::class, OptionAgentCommerceSwitch::class);
     $services->alias(AgentEndpoints::class, WordPressAgentEndpoints::class);
     $services->alias(PlatformProfiles::class, HttpPlatformProfiles::class);
-    $services->alias(IdempotentAnswers::class, TransientIdempotentAnswers::class);
+    $services->alias(IdempotentAnswers::class, DatabaseIdempotentAnswers::class);
     $services->alias(AgentCatalog::class, ShopAgentCatalog::class);
     $services->alias(CheckoutPrefills::class, AgentCheckoutPrefills::class);
     $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
@@ -653,6 +653,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(\OrillaCart\Returns\Application\WithdrawalLinks::class, \OrillaCart\Storefront\Infrastructure\WordPress\StorefrontWithdrawalLinks::class);
     $services->alias(\OrillaCart\Checkout\Application\EmailConfirmationLinks::class, \OrillaCart\Storefront\Infrastructure\WordPress\StorefrontEmailConfirmationLinks::class);
     $services->alias(\OrillaCart\Checkout\Application\ConfirmedEmails::class, \OrillaCart\Checkout\Infrastructure\WordPress\TransientConfirmedEmails::class);
+    $services->alias(\OrillaCart\Checkout\Application\ShopperLocks::class, \OrillaCart\Checkout\Infrastructure\WordPress\DatabaseShopperLocks::class);
     $services->alias(PriceRuleRepository::class, DoctrinePriceRuleRepository::class);
     $services->alias(ShopperGroups::class, GroupsOfShoppers::class);
     $services->alias(RedemptionRepository::class, DoctrineRedemptionRepository::class);

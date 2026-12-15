@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Application\PayPal;
 
 use OrillaCart\Extension\Payment\ChecksPayments;
 use OrillaCart\Extension\Payment\ChecksRefunds;
+use OrillaCart\Extension\Payment\ClosesPayments;
 use OrillaCart\Extension\Payment\HandlesReturns;
 use OrillaCart\Extension\Payment\InvalidNotification;
 use OrillaCart\Extension\Payment\NamesAccounts;
@@ -44,7 +45,7 @@ use Psr\Log\LoggerInterface;
  * never collides with the shop. A webhook verified against PayPal's certificate settles payments whose
  * customer never came back, and tells of refunds made in PayPal's own dashboard. Refunds go back to the capture. Built on the extension API, as an add-on's gateway would be.
  */
-final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedPayments, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings
+final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedPayments, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings, ClosesPayments
 {
     public const string ID = 'paypal';
 
@@ -191,6 +192,17 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
         }
 
         return $refund->status === 'PENDING' ? RefundResult::pending($refund->id) : RefundResult::done($refund->id);
+    }
+
+    /**
+     * The shop takes PayPal's money itself (a capture), and never for a payment it closed: closed while nothing was
+     * captured, the order not yet completed at PayPal. An order PayPal no longer knows ran out.
+     */
+    public function close(string $reference, Settings $settings): bool
+    {
+        $order = $this->call(fn(): ?array => $this->api->order(self::credentials($settings), $reference));
+
+        return $order === null || (\in_array($order['status'], ['CREATED', 'SAVED', 'APPROVED', 'PAYER_ACTION_REQUIRED', 'VOIDED'], true) && $order['capture'] === null);
     }
 
     public function check(string $reference, ?string $transactionId, Settings $settings): PaymentOutcome

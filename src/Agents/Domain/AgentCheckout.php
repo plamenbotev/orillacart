@@ -95,11 +95,6 @@ class AgentCheckout
         return $this->id;
     }
 
-    public function cartId(): int
-    {
-        return $this->cartId;
-    }
-
     public function cartToken(): string
     {
         return $this->cartToken;

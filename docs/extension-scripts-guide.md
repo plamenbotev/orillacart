@@ -1379,7 +1379,8 @@ as it is kept, so the first run reads what every later one will): a provider's a
 on the Extensions screen (Recent runs), the data as JSON, 500 characters at most. A run keeps 20 lines of `log.info` and 20 of `log.warn` and
 `log.error`, so what it told about never pushes out what went wrong, and says how many more there were; a
 warning or an error it keeps goes to the shop's log as well, where the manager looks for problems. The value of
-a secret setting never shows in a line, an error's message or what the console answers: it is written as `•••`.
+a secret setting never shows in a line, an error's message or what the console answers: it is written as `•••`,
+also when it was encoded (in an address, as base64 in an `Authorization: Basic` header, or as hex).
 
 ## 14. Reading the shop
 

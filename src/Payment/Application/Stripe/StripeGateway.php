@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Application\Stripe;
 
 use OrillaCart\Extension\Payment\ChecksPayments;
 use OrillaCart\Extension\Payment\ChecksRefunds;
+use OrillaCart\Extension\Payment\ClosesPayments;
 use OrillaCart\Extension\Payment\HandlesReturns;
 use OrillaCart\Extension\Payment\InvalidNotification;
 use OrillaCart\Extension\Payment\NamesAccounts;
@@ -34,7 +35,7 @@ use Psr\Clock\ClockInterface;
  * debits); it tells of refunds made in Stripe's dashboard, and of disputes. Refunds go back to the payment
  * intent. Built on the extension API, as an add-on's gateway would be.
  */
-final readonly class StripeGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings
+final readonly class StripeGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings, ClosesPayments
 {
     public const string ID = 'stripe';
 
@@ -173,6 +174,21 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
             return self::outcome($this->session($reference, $settings));
         } catch (PaymentProviderUnavailable|StripeRefused) {
             return PaymentOutcome::pending($reference);
+        }
+    }
+
+    /**
+     * Stripe takes the money itself: the session is expired there. One Stripe will not expire is closed only when
+     * it ran out already; paid, or complete with a bank debit on its way, it is not.
+     */
+    public function close(string $reference, Settings $settings): bool
+    {
+        try {
+            $this->call(fn(): array => $this->api->request(self::key($settings), 'POST', '/v1/checkout/sessions/' . rawurlencode($reference) . '/expire'));
+
+            return true;
+        } catch (StripeRefused) {
+            return self::text($this->call(fn(): array => $this->session($reference, $settings)), 'status') === 'expired';
         }
     }
 

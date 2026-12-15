@@ -25,6 +25,7 @@ use OrillaCart\Payment\Application\Dto\StartPayment;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Payment\Application\Payments;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
+use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
@@ -52,6 +53,7 @@ final readonly class PayNow
         private OrderPricing $pricing,
         private SettingsService $settings,
         private CallerKeys $callers,
+        private ShopperLocks $shopperLocks,
     ) {}
 
     /**
@@ -95,6 +97,16 @@ final readonly class PayNow
      */
     public function pay(string $receipt, PayOrder $command, string $caller = ''): PlacedOrderView
     {
+        try {
+            return $this->payHeld($receipt, $command, $caller);
+        } finally {
+            $this->shopperLocks->releaseAll();
+        }
+    }
+
+    /** pay(), the shopper's lock let go of after it, whatever happened. */
+    private function payHeld(string $receipt, PayOrder $command, string $caller): PlacedOrderView
+    {
         $order = $this->orders->byReceipt($receipt);
         // A payment held for the shop to check may have taken the money: paying again could take it twice.
         if (!$order->payable || $this->payments->isHeld($order->number)) {
@@ -102,6 +114,16 @@ final readonly class PayNow
         }
         if (!\in_array($command->payment, array_map(static fn(PaymentOptionView $method): string => $method->gateway, $this->methods($order)), true)) {
             throw new CheckoutRuleViolation('Choose how to pay.', 'orillacart_payment_required');
+        }
+        // One payment of the order at a time (PLAN 1007): two presses of Pay now wait for each other, and the payments
+        // it had are closed at their provider before it changes, so a customer who left one open is not charged twice.
+        if (!$this->shopperLocks->hold('order:' . $order->number)) {
+            throw new CheckoutRuleViolation('This order is being paid right now. Wait a moment, then look at it again.', 'orillacart_order_in_progress');
+        }
+        try {
+            $this->payments->closeOpen($order->number);
+        } catch (PaymentRuleViolation $e) {
+            throw new CheckoutRuleViolation($e->text, $e->errorCode, $e);
         }
         $failed = $order->status === 'failed';
         if ($failed) {
@@ -115,6 +137,11 @@ final readonly class PayNow
         $callerKey = null;
         if (\in_array($command->payment, $offline, true) && !$order->test && !($order->status === 'on_hold' && \in_array($order->paymentGateway, $offline, true))) {
             $callerKey = $order->customerId === null && $caller !== '' ? $this->callers->of($caller) : null;
+            // Counted and moved in the shopper's turn, as checkout counts and places (PLAN 1008).
+            $who = $order->customerId !== null ? 'customer:' . $order->customerId : ($callerKey !== null ? 'caller:' . $callerKey : null);
+            if ($most !== null && $who !== null && !$this->shopperLocks->hold($who)) {
+                throw new CheckoutRuleViolation('Another of your orders is being placed right now. Wait a moment, then place this one again.', 'orillacart_order_in_progress');
+            }
             $waiting = match (true) {
                 $most === null => 0,
                 $order->customerId !== null => $this->orders->countUnpaidOnHold($order->customerId, $offline),

@@ -41,6 +41,7 @@ final class ExtensionDebuggingTest extends RestTestCase
 
             fn leak() {
               log.warn("using " ~ settings.get("token"), { token: settings.get("token") })
+              log.warn("signing in with Basic " ~ base64.encode("shop:" ~ settings.get("token")))
               fail error("refused with " ~ settings.get("token"))
             }
             route GET "/leak" { who: public } fn(request) { return leak() }
@@ -137,7 +138,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     /** PLAN 1006: a secret setting a run logs or puts in its error shows as dots in the run's log and the shop's. */
     public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
     {
-        $this->expectOutputRegex('/^(?![\s\S]*tok-secret-1)[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
+        $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
         self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
 
         $console = (string) wp_json_encode($this->request('POST', '/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)->get_data(), JSON_UNESCAPED_UNICODE);
@@ -152,6 +153,8 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(['route GET /leak', 'console: leak'], \array_slice(array_column($runs, 'what'), 0, 2));
         $written = (string) wp_json_encode($runs, JSON_UNESCAPED_UNICODE) . $console;
         self::assertStringNotContainsString('tok-secret-1', $written);
+        self::assertStringNotContainsString(base64_encode('shop:tok-secret-1'), $written, 'nor encoded (PLAN 1012)');
+        self::assertStringContainsString('signing in with Basic •••', $written);
         self::assertStringContainsString('using •••', $written, 'the line is kept, the secret hidden');
     }
 

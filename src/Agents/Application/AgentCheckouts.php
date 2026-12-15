@@ -102,7 +102,10 @@ final readonly class AgentCheckouts
         }
         $messages = [];
         if (\array_key_exists('line_items', $checkout)) {
-            $this->carts->clear($session->cartId());
+            // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
+            if (!$this->carts->clearVisitors($session->cartToken())) {
+                return $this->answer($session, [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
+            }
             [, $messages] = $this->fill($session->cartToken(), self::lineItems($checkout));
         }
         [$buyer, $address, $option] = self::details($checkout, $session->buyer(), $session->address(), $session->shippingOption());
@@ -130,8 +133,9 @@ final readonly class AgentCheckouts
         if (!$session->isFinal() && $session->status($this->clock->now()) !== AgentCheckout::CANCELED) {
             $session->cancel($this->clock->now());
             if (!$session->isClaimed()) {
-                // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs.
-                $this->carts->clear($session->cartId());
+                // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs, also when
+                // they took it at this very moment (PLAN 1010).
+                $this->carts->clearVisitors($session->cartToken());
             }
             $this->sessions->save($session);
         }

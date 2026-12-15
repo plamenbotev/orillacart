@@ -94,6 +94,79 @@ final class PayNowTest extends TestCase
         self::assertSame($this->shop->clock->now()->getTimestamp() + 1860, $created[\count($created) - 1]['params']['expires_at'] ?? null);
     }
 
+    /**
+     * PLAN 1007: an order has one payment the customer may still finish. Paying again closes the session left open,
+     * so the order cannot be paid twice; one that may have taken the money, or a provider that cannot be asked,
+     * starts no other and leaves the order as it was.
+     */
+    public function testPayingAgainClosesThePaymentLeftOpen(): void
+    {
+        $placed = $this->place('stripe');
+        $receipt = $this->shop->receipts->issue($placed->number);
+
+        $this->shop->payNow->pay($receipt, new PayOrder('stripe'));
+        self::assertSame('expired', $this->shop->stripeApi->sessions['cs_test_1']['status'], 'the first can no longer be paid');
+        self::assertSame('open', $this->shop->stripeApi->sessions['cs_test_2']['status']);
+        self::assertSame([], $this->shop->shopperLocks->holding, 'the order\'s turn let go of');
+
+        // The second was paid at Stripe, and the shop has not heard yet.
+        $this->shop->stripeApi->complete('cs_test_2');
+        foreach (['stripe', 'bank_transfer'] as $again) {
+            try {
+                $this->shop->payNow->pay($receipt, new PayOrder($again));
+                self::fail('It may be paid already.');
+            } catch (CheckoutRuleViolation $e) {
+                self::assertSame('orillacart_earlier_payment_open', $e->errorCode, $again);
+            }
+        }
+        self::assertCount(2, $this->shop->stripeApi->sessions, 'no third');
+        self::assertSame('stripe', $this->shop->orders->order($placed->number)->paymentGateway, 'the order as it was');
+    }
+
+    public function testNoOtherPaymentStartsWhileTheOpenOneCannotBeClosed(): void
+    {
+        $placed = $this->place('stripe');
+        $receipt = $this->shop->receipts->issue($placed->number);
+        $this->shop->stripeApi->reachable = false;
+        try {
+            $this->shop->payNow->pay($receipt, new PayOrder('bank_transfer'));
+            self::fail('Stripe could not be asked.');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertStringContainsString('Stripe is not available right now', $e->getMessage());
+        }
+        self::assertSame('stripe', $this->shop->orders->order($placed->number)->paymentGateway);
+        $this->shop->stripeApi->reachable = true;
+
+        $this->shop->shopperLocks->busy = ['order:' . $placed->number];
+        try {
+            $this->shop->payNow->pay($receipt, new PayOrder('stripe'));
+            self::fail('Paid from another tab right now.');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_order_in_progress', $e->errorCode);
+        }
+        self::assertCount(1, $this->shop->stripeApi->sessions);
+    }
+
+    public function testAPayPalOrderLeftOpenIsClosedOnlyWhileNothingWasCaptured(): void
+    {
+        $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, 3, settings: ['client_id' => 'id', 'client_secret' => 'secret', 'webhook_id' => 'WH-1']));
+        $placed = $this->place('paypal');
+        $receipt = $this->shop->receipts->issue($placed->number);
+        $this->shop->payPalApi->orderStatus['PAYPAL-1'] = 'APPROVED';
+        $this->shop->payNow->pay($receipt, new PayOrder('paypal'));
+        self::assertCount(2, $this->shop->payPalApi->created, 'approved but not captured: closed, and another starts');
+
+        $this->shop->payPalApi->orderStatus['PAYPAL-2'] = 'COMPLETED';
+        $this->shop->payPalApi->captured[] = 'PAYPAL-2';
+        try {
+            $this->shop->payNow->pay($receipt, new PayOrder('paypal'));
+            self::fail('captured');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_earlier_payment_open', $e->errorCode);
+        }
+        self::assertCount(2, $this->shop->payPalApi->created);
+    }
+
     private function place(string $payment): PlacedOrderView
     {
         $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Application;
 
+use OrillaCart\Extension\Payment\ClosesPayments;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
@@ -14,6 +15,7 @@ use OrillaCart\Payment\Domain\PaymentMethodNotFound;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Payment\Domain\PaymentRepository;
+use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -40,6 +42,7 @@ final readonly class Payments
     {
         $method = $this->methods->findByGateway($command->gateway) ?? throw new PaymentMethodNotFound($command->gateway);
         $gateway = $this->gateways->get($command->gateway);
+        $this->closeOpen($command->orderId);
 
         $payment = new Payment($command->orderId, $command->gateway, Money::of($command->amount), $command->currency, $this->clock->now(), PaymentAccount::of($gateway, new Settings($method->settings())));
         $this->payments->save($payment);
@@ -87,6 +90,44 @@ final readonly class Payments
         }
 
         return new PaymentStartView($payment->id(), $start->redirectUrl);
+    }
+
+    /**
+     * An order has one payment the customer may still finish (PLAN 1007): the ones it had are closed at their
+     * provider before another starts, so a customer who left one open and pays again is not charged twice. None
+     * starts while one may have taken the money, or its provider cannot be asked. One whose gateway cannot close
+     * it is left: should both be paid, the order is flagged for the shop to give one back.
+     *
+     * @throws PaymentRuleViolation       when an earlier payment was paid, or may have been
+     * @throws PaymentProviderUnavailable when its provider cannot be asked now
+     */
+    public function closeOpen(int $orderId): void
+    {
+        foreach ($this->payments->ofOrder($orderId) as $open) {
+            $reference = $open->reference();
+            if ($open->isSettled() || $reference === null) {
+                continue;
+            }
+            try {
+                $gateway = $this->gateways->get($open->gateway());
+            } catch (PaymentMethodNotFound) {
+                continue;
+            }
+            $settings = new Settings($this->methods->findByGateway($open->gateway())?->settings() ?? []);
+            if (!$gateway instanceof ClosesPayments || PaymentAccount::left($open, $gateway, $settings)) {
+                continue;
+            }
+            try {
+                $closed = $gateway->close($reference, $settings);
+            } catch (ProviderUnavailable $e) {
+                throw new PaymentProviderUnavailable($e->provider, $e->getMessage(), $e);
+            }
+            if (!$closed) {
+                throw new PaymentRuleViolation('The payment started before for this order may have gone through. Look at the order in a few minutes: if it still waits for payment, pay it then.', 'orillacart_earlier_payment_open');
+            }
+            $open->cancel($this->clock->now());
+            $this->payments->save($open);
+        }
     }
 
     /**
