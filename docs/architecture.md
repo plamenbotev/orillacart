@@ -174,6 +174,11 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
   table to count what it makes, and the classes pass in any order (`--order-by=random`).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
+  A race is tested as a race (`SimultaneousRequestsTest`): `AtOnce::together()` runs each request in a PHP
+  process of its own, with its own database connection, holds them all at a gate (a database lock) until every
+  one has loaded WordPress, then lets them go within a millisecond. The test asserts what must hold however they
+  fall (one order from one cart, a piece of stock sold once, one open payment). What a process may do is the list
+  in `AtOnce`; a new kind of job is added there.
 - **End to end** (`tests/e2e`): Playwright on the same site (`npm run test:e2e`). CI runs them against the
   release zip, not the source (the `built` job): the release prefixes its libraries, and what the prefixing breaks
   shows only there. To do the same here: `bin/build`, unzip the zip into `dist/`, and a `.wp-env.override.json` of
@@ -184,6 +189,12 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
 - **What changes together and what is read again** (PLAN 732–733): a change to a cart or an order runs in a
   transaction (the in-memory repositories fail a test that writes outside one), on the aggregate read again under
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
+- **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.
+  `Transactions::runRetrying()` runs the outermost work once more, then refuses with "the shop is very busy"
+  (`Contention`). Between the error and the rollback the driver (`StrictMysqli\LostTransaction`) lets nothing
+  more run on the connection, so no statement is kept outside the transaction it was written for. The shop locks
+  rows and reads them as they are then, so a second request waits for the first; MariaDB from 11.6.2 by default
+  refuses such a read instead (`innodb_snapshot_isolation`), and the connection switches that off for its session.
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
 - **Static**, all in one command: `bin/check` runs what follows in CI's order and lists what failed; CI runs the
   same command, a group to a job (`bin/check php`, `js`, `repo`), so what passes here passes there. `bin/check site`

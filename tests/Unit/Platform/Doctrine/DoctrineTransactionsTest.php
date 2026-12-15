@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Platform\Doctrine;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\DriverException as DbalDriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
@@ -41,6 +42,57 @@ final class DoctrineTransactionsTest extends TestCase
         $transactions->runRetrying(static fn() => throw self::deadlock());
     }
 
+    /** PLAN 1013: MariaDB's refusal of a row that changed since it was read, which Doctrine has no name for. */
+    public function testWorkMariaDbGaveUpForARowThatChangedRunsOnceMore(): void
+    {
+        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
+        $tries = 0;
+
+        $result = $transactions->runRetrying(function () use (&$tries): string {
+            if (++$tries === 1) {
+                throw self::changedSinceRead();
+            }
+
+            return 'placed';
+        });
+
+        self::assertSame(['placed', 2], [$result, $tries]);
+
+        $this->expectException(Contention::class);
+        $transactions->runRetrying(static fn() => throw self::changedSinceRead());
+    }
+
+    public function testAnotherFailureIsNotTriedAgain(): void
+    {
+        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
+        $tries = 0;
+
+        try {
+            $transactions->runRetrying(function () use (&$tries): never {
+                ++$tries;
+
+                throw new \DomainException('Out of stock.');
+            });
+        } catch (\DomainException) {
+        }
+
+        self::assertSame(1, $tries);
+    }
+
+    /** A commit that failed has ended the transaction: rolling back then would throw in the failure's place. */
+    public function testAFailedCommitIsHeardOfAsItIs(): void
+    {
+        $connection = self::createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $connection->method('commit')->willThrowException(self::deadlock());
+        $connection->expects(self::never())->method('rollBack');
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+
+        $this->expectException(DeadlockException::class);
+        new DoctrineTransactions($entityManager, new AfterCommit())->run(static fn(): string => 'placed');
+    }
+
     public function testInsideOtherWorkNothingIsTriedAgain(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(true), new AfterCommit());
@@ -66,6 +118,16 @@ final class DoctrineTransactionsTest extends TestCase
         $entityManager->method('getConnection')->willReturn($connection);
 
         return $entityManager;
+    }
+
+    private static function changedSinceRead(): DbalDriverException
+    {
+        return new DbalDriverException(new class ('Record has changed since last read in table', 1020) extends \RuntimeException implements DriverException {
+            public function getSQLState(): string
+            {
+                return 'HY000';
+            }
+        }, null);
     }
 
     private static function deadlock(): DeadlockException

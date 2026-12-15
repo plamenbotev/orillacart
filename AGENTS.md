@@ -80,6 +80,8 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 - A fix comes with the test that failed before it. Unit tests use the fakes in `tests/Fixtures`; a class that
   two tests share has its own file.
 - Integration tests leave the database as they found it and pass in any order.
+- What two requests at once must not do (place a cart's order twice, sell a piece twice, open a second payment) is
+  tested with two requests at once: `AtOnce::together()` in `tests/Integration`, as `SimultaneousRequestsTest` does.
 - CI installs the newest WordPress, while the plugin supports older ones: assert what holds on both.
 
 ## With every change

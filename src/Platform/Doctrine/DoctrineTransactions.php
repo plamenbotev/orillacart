@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine;
 
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -31,13 +33,26 @@ final readonly class DoctrineTransactions implements Transactions
         }
         try {
             return $this->run($work);
-        } catch (RetryableException) {
+        } catch (\Throwable $first) {
+            if (!self::gaveWay($first)) {
+                throw $first;
+            }
             try {
                 return $this->run($work);
-            } catch (RetryableException $e) {
-                throw new Contention($e);
+            } catch (\Throwable $e) {
+                throw self::gaveWay($e) ? new Contention($e) : $e;
             }
         }
+    }
+
+    /**
+     * Whether the database gave the work up for other work on the same rows, and it may be tried again: what
+     * Doctrine knows as such (a deadlock, a lock waited for too long), and the errors it does not know by a name
+     * of their own, after which the transaction is gone as well (LostTransaction::GIVEN_UP).
+     */
+    private static function gaveWay(\Throwable $e): bool
+    {
+        return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
     }
 
     public function run(callable $work): mixed
@@ -51,7 +66,10 @@ final readonly class DoctrineTransactions implements Transactions
             $connection->commit();
         } catch (\Throwable $e) {
             $this->afterCommit->rollBack();
-            $connection->rollBack();
+            // A commit that failed has ended the transaction already: rolling back then would throw in its place.
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
             if ($connection->getTransactionNestingLevel() === 0) {
                 $this->entityManager->clear();
             }

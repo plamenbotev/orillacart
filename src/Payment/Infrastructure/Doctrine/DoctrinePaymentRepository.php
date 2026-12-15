@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use OrillaCart\Payment\Domain\Payment;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentStatus;
@@ -51,8 +52,13 @@ final readonly class DoctrinePaymentRepository implements PaymentRepository
 
     public function ofOrder(int $orderId): array
     {
+        // As the rows are now, also for the payments this request loaded before: another request may have given
+        // one its reference, or closed it, since (PLAN 1014), and Doctrine would hand back the copies it has.
         /** @var list<Payment> */
-        return $this->entityManager->getRepository(Payment::class)->findBy(['orderId' => $orderId], ['id' => 'ASC']);
+        return $this->entityManager->createQuery('SELECT p FROM ' . Payment::class . ' p WHERE p.orderId = :order ORDER BY p.id ASC')
+            ->setParameter('order', $orderId)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getResult();
     }
 
     public function save(Payment $payment): void

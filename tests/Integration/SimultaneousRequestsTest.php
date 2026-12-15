@@ -1,0 +1,341 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Integration;
+
+use OrillaCart\Agents\Application\Ucp;
+use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
+use OrillaCart\Cart\Application\AbandonedCarts;
+use OrillaCart\Cart\Http\CartCookie;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Inventory\Application\Dto\StockItemRef;
+use OrillaCart\Inventory\Application\StockService;
+use OrillaCart\Payment\Application\Payments;
+use OrillaCart\Settings\Application\SettingsService;
+
+/**
+ * PLAN 737: races tested as races. Each test sends several requests at the same moment, every one a process with
+ * its own database connection (AtOnce), and asserts what must hold however they fall: one cart is one order, a
+ * piece of stock is sold once, a cart is claimed once, a reminder is sent once, a shopper's waiting orders stay
+ * within the shop's limit, an order has one open payment, and an agent's key runs its change once.
+ */
+final class SimultaneousRequestsTest extends RestTestCase
+{
+    private const string AGENT = 'https://agent.example/profile.json';
+
+    /** @var list<int> */
+    private array $posts = [];
+    private int $product;
+    private int $stockroom;
+    private int $rate;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clean();
+        unset($_COOKIE[CartCookie::NAME]);
+        $this->actAs('administrator');
+        $post = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Lamp', 'post_status' => 'publish']);
+        self::assertIsInt($post);
+        $this->posts[] = $post;
+        $this->product = $post;
+        self::assertSame(200, $this->request('PUT', "/products/{$post}", ['price' => '33.33', 'weight' => '2.5'], nonce: true)->get_status());
+        $this->stockroom = $this->id($this->request('POST', '/stockrooms', ['name' => 'Sofia'], nonce: true));
+        $this->setStock('product', $this->product, [$this->stockroom => 3]);
+        $rates = $this->data($this->request('POST', '/carriers', ['name' => 'Courier', 'rates' => [['name' => 'Bulgaria', 'price' => '5', 'regions' => ['BG'], 'weight' => ['min' => '0', 'max' => '20']]]], nonce: true))['rates'] ?? null;
+        self::assertIsArray($rates);
+        self::assertIsArray($rates[0]);
+        self::assertIsInt($rates[0]['id']);
+        $this->rate = $rates[0]['id'];
+        foreach ([
+            'cash_on_delivery' => ['name' => 'Cash on delivery', 'active' => true, 'countries' => ['BG']],
+            'bank_transfer' => ['name' => 'Bank transfer', 'active' => true, 'position' => 2],
+            'paypal' => ['name' => 'PayPal', 'active' => true, 'position' => 3, 'settings' => ['client_id' => 'client', 'client_secret' => 'S3cr3t-value', 'sandbox' => true, 'webhook_id' => 'WH-1']],
+        ] as $gateway => $method) {
+            $saved = $this->request('PUT', "/payment-methods/{$gateway}", $method, nonce: true);
+            self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
+        }
+        wp_set_current_user(0);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($_COOKIE[CartCookie::NAME]);
+        foreach ($this->posts as $post) {
+            wp_delete_post($post, true);
+        }
+        $this->posts = [];
+        $this->clean();
+        parent::tearDown();
+    }
+
+    public function testACartSentThreeTimesAtOnceIsOneOrder(): void
+    {
+        $cart = $this->cart();
+        $order = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery'), cart: $cart);
+
+        $answers = AtOnce::together($order, $order, $order);
+
+        self::assertSame([201], $this->statuses($answers, 201), $this->told($answers));
+        self::assertSame([], $this->statuses($answers, 0, 500), 'the others are refused, not broken: ' . $this->told($answers));
+        self::assertSame('1', $this->rows('orders'));
+        self::assertSame(2, $this->available(), 'its piece was taken once');
+    }
+
+    public function testTheLastPiecesAreSoldOnceEach(): void
+    {
+        // Three lamps, five shoppers who each want one.
+        $orders = [];
+        foreach (range(1, 5) as $shopper) {
+            $orders[] = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery', "shopper{$shopper}@example.com"), cart: $this->cart());
+        }
+
+        $answers = AtOnce::together(...$orders);
+
+        self::assertCount(3, $this->statuses($answers, 201), $this->told($answers));
+        $refused = array_values(array_filter($answers, static fn(array $answer): bool => $answer['status'] !== 201));
+        self::assertSame(['orillacart_out_of_stock', 'orillacart_out_of_stock'], array_map(static fn(array $answer): mixed => \is_array($answer['data']) ? ($answer['data']['code'] ?? null) : null, $refused), $this->told($answers));
+        self::assertSame(0, $this->available(), 'none sold twice, none left');
+        self::assertSame('3', $this->rows('orders'));
+    }
+
+    public function testAVisitorsCartIsClaimedOnceWhenItsCustomerSignsInTwiceAtOnce(): void
+    {
+        $cart = $this->cart();
+        $customer = $this->actAs('subscriber');
+        wp_set_current_user(0);
+        $claim = AtOnce::claim($cart, $customer);
+
+        $answers = AtOnce::together($claim, $claim, $claim);
+
+        self::assertSame([200, 200, 200], array_column($answers, 'status'), $this->told($answers));
+        $tokens = array_values(array_filter(array_column($answers, 'data'), \is_string(...)));
+        self::assertCount(1, $tokens, 'one sign-in took it: ' . $this->told($answers));
+        self::assertNotSame($cart, $tokens[0], 'under a new token');
+        $wpdb = $this->db();
+        self::assertSame([(string) $customer], $wpdb->get_col("SELECT customer_id FROM {$wpdb->prefix}orillacart_carts"), 'one cart, the customer\'s');
+        self::assertSame(['1'], $wpdb->get_col("SELECT quantity FROM {$wpdb->prefix}orillacart_cart_lines"), 'with its lamp once');
+    }
+
+    public function testAReminderThreeWorkersTakeAtOnceIsSentOnce(): void
+    {
+        $cart = $this->cart();
+        $_COOKIE[CartCookie::NAME] = $cart;
+        self::assertSame(204, $this->request('POST', '/cart/checkout-contact', ['email' => 'ada@example.com', 'remind' => true], nonce: true)->get_status());
+        unset($_COOKIE[CartCookie::NAME]);
+        $abandoned = self::kernel()->container()->get(AbandonedCarts::class);
+        self::assertInstanceOf(AbandonedCarts::class, $abandoned);
+        $left = $abandoned->mark(new \DateTimeImmutable('+5 hours'));
+        self::assertCount(1, $left);
+        $remind = AtOnce::remind($left[0]);
+
+        $answers = AtOnce::together($remind, $remind, $remind);
+
+        self::assertSame([200, 200, 200], array_column($answers, 'status'), $this->told($answers));
+        self::assertSame(['ada@example.com'], array_merge(...array_column($answers, 'mails')), 'one worker sent it');
+    }
+
+    public function testAShoppersOrdersSentAtOnceStayWithinTheUnpaidLimit(): void
+    {
+        $settings = self::kernel()->container()->get(SettingsService::class);
+        self::assertInstanceOf(SettingsService::class, $settings);
+        $most = $settings->current()->unpaidOrdersEach;
+        self::assertIsInt($most, 'the shop limits the orders that wait for a transfer');
+        $this->actAs('administrator');
+        $this->setStock('product', $this->product, [$this->stockroom => $most + 5]);
+        wp_set_current_user(0);
+        // One guest, by where the orders come from, with two carts more than may wait.
+        $orders = [];
+        for ($n = 0; $n < $most + 2; ++$n) {
+            $orders[] = AtOnce::request('POST', '/checkout', $this->order('bank_transfer'), cart: $this->cart());
+        }
+
+        $answers = AtOnce::together(...$orders);
+
+        self::assertCount($most, $this->statuses($answers, 201), $this->told($answers));
+        self::assertSame([], $this->statuses($answers, 0, 500), $this->told($answers));
+        self::assertSame((string) $most, $this->rows('orders'));
+        self::assertSame(5, $this->available(), 'and hold no more stock than that');
+    }
+
+    public function testPayNowPressedTwiceAtOnceLeavesTheOrderOneOpenPayment(): void
+    {
+        $_COOKIE[CartCookie::NAME] = $this->cart();
+        $placed = $this->request('POST', '/checkout', $this->order('bank_transfer'), nonce: true);
+        unset($_COOKIE[CartCookie::NAME]);
+        self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
+        $url = $this->data($placed)['receipt_url'] ?? null;
+        self::assertIsString($url);
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        self::assertIsString($query['orillacart_order'] ?? null);
+        $pay = AtOnce::request('POST', "/receipts/{$query['orillacart_order']}/payment", ['payment' => 'paypal'], paypal: true);
+
+        $answers = AtOnce::together($pay, $pay);
+
+        self::assertNotSame([], $this->statuses($answers, 200), $this->told($answers));
+        self::assertSame([], $this->statuses($answers, 0, 500), $this->told($answers));
+        $wpdb = $this->db();
+        self::assertSame('1', $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_payments WHERE gateway = 'paypal' AND status = 'pending'"), 'one PayPal payment the customer may still finish: ' . $this->told($answers));
+    }
+
+    /**
+     * PLAN 1014, what the test above caught now and then: the second press read the order's payments before it
+     * waited for the first, and after the wait was handed the same copies, the first's payment still without the
+     * reference PayPal had given it since, so it was left open. Whatever asks for an order's payments reads the rows.
+     */
+    public function testAnOrdersPaymentsAreReadAsTheyAreNow(): void
+    {
+        $_COOKIE[CartCookie::NAME] = $this->cart();
+        $placed = $this->request('POST', '/checkout', $this->order('bank_transfer'), nonce: true);
+        unset($_COOKIE[CartCookie::NAME]);
+        $number = $this->data($placed)['number'] ?? null;
+        self::assertIsInt($number);
+        $payments = self::kernel()->container()->get(Payments::class);
+        self::assertInstanceOf(Payments::class, $payments);
+        self::assertFalse($payments->isHeld($number), 'nothing of it may have been paid');
+
+        // Another request hears from the provider meanwhile that the money may have been taken.
+        $wpdb = $this->db();
+        self::assertSame(1, $wpdb->query((string) $wpdb->prepare('UPDATE %i SET transaction_id = %s WHERE order_id = %d', $wpdb->prefix . 'orillacart_payments', 'TX-SINCE', $number)));
+
+        self::assertTrue($payments->isHeld($number));
+    }
+
+    public function testAnAgentsKeySentThreeTimesAtOnceMakesOneSession(): void
+    {
+        $wasOn = get_option(OptionAgentCommerceSwitch::OPTION);
+        update_option(OptionAgentCommerceSwitch::OPTION, '1');
+        // The agent's profile, read once here and remembered by the shop: the requests need not fetch it.
+        $profile = static function (mixed $pre, array $args, string $url): mixed {
+            if ($url !== self::AGENT) {
+                return $pre;
+            }
+            $capabilities = [];
+            foreach (array_keys(Ucp::CAPABILITIES) as $name) {
+                $capabilities[$name] = [['version' => Ucp::VERSION]];
+            }
+
+            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities]]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+        };
+        add_filter('pre_http_request', $profile, 10, 3);
+        try {
+            delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
+            $body = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
+            $headers = ['UCP-Agent' => 'profile="' . self::AGENT . '"', 'Request-Id' => 'req-' . uniqid()];
+            $first = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/checkout-sessions');
+            foreach ($headers + ['Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
+                $first->set_header($name, $value);
+            }
+            $first->set_body((string) wp_json_encode($body));
+            $made = rest_do_request($first);
+            self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+            self::assertSame('1', $this->rows('agent_checkouts'));
+            $create = AtOnce::request('POST', '/ucp/checkout-sessions', $body, headers: $headers + ['Idempotency-Key' => 'key-' . uniqid()], nonce: false);
+
+            $answers = AtOnce::together($create, $create, $create);
+
+            self::assertNotSame([], $this->statuses($answers, 201), $this->told($answers));
+            self::assertSame([], $this->statuses($answers, 0, 500), $this->told($answers));
+            self::assertSame('2', $this->rows('agent_checkouts'), 'the key made one session: ' . $this->told($answers));
+        } finally {
+            remove_filter('pre_http_request', $profile, 10);
+            $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
+        }
+    }
+
+    /** A visitor's cart with one lamp: its cookie. */
+    private function cart(): string
+    {
+        unset($_COOKIE[CartCookie::NAME]);
+        $added = $this->request('POST', '/cart/items', ['product_id' => $this->product, 'quantity' => 1], nonce: true);
+        self::assertSame(201, $added->get_status(), (string) wp_json_encode($added->get_data()));
+        $header = $added->get_headers()['Set-Cookie'] ?? '';
+        self::assertIsString($header);
+        self::assertSame(1, preg_match('/^' . CartCookie::NAME . '=([a-f0-9]{64});/', $header, $found));
+
+        return $found[1];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function order(string $payment, string $email = 'ada@example.com'): array
+    {
+        return [
+            'email' => $email,
+            'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
+            'shipping_option' => 'rate:' . $this->rate,
+            'payment' => $payment,
+        ];
+    }
+
+    /**
+     * The answers' statuses from one to another, or the one status alone.
+     *
+     * @param list<array{status: int, data: mixed, mails: list<string>, log: string}> $answers
+     *
+     * @return list<int>
+     */
+    private function statuses(array $answers, int $from, ?int $to = null): array
+    {
+        return array_values(array_filter(array_column($answers, 'status'), static fn(int $status): bool => $to === null ? $status === $from : $status === $from || $status >= $to));
+    }
+
+    /**
+     * @param list<array{status: int, data: mixed, mails: list<string>, log: string}> $answers
+     */
+    private function told(array $answers): string
+    {
+        return (string) wp_json_encode($answers);
+    }
+
+    private function available(): int
+    {
+        $stock = self::kernel()->container()->get(StockService::class);
+        self::assertInstanceOf(StockService::class, $stock);
+
+        $available = $stock->stock(StockItemRef::product($this->product))->available;
+        self::assertIsInt($available);
+
+        return $available;
+    }
+
+    private function id(\WP_REST_Response $response): int
+    {
+        $id = $this->data($response)['id'] ?? null;
+        self::assertIsInt($id);
+
+        return $id;
+    }
+
+    private function rows(string $table): string
+    {
+        $wpdb = $this->db();
+        $count = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_{$table}");
+        self::assertIsString($count);
+
+        return $count;
+    }
+
+    private function db(): \wpdb
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+
+        return $wpdb;
+    }
+
+    private function clean(): void
+    {
+        $wpdb = $this->db();
+        foreach (['agent_checkouts', 'abandoned_carts', 'invoices', 'refunds', 'payments', 'payment_methods', 'order_lines', 'orders', 'cart_lines', 'carts', 'shipping_rates', 'carriers', 'stock_levels', 'stockrooms', 'variations', 'products'] as $table) {
+            $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
+        }
+        foreach (array_keys(wp_load_alloptions()) as $option) {
+            if (str_starts_with((string) $option, '_transient_orillacart_paypal_')) {
+                delete_transient(substr((string) $option, \strlen('_transient_')));
+            }
+        }
+    }
+}

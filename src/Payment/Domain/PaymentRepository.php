@@ -16,7 +16,11 @@ interface PaymentRepository
 
     public function findByTransaction(string $gateway, string $transactionId): ?Payment;
 
-    /** @return list<Payment> */
+    /**
+     * The order's payments as they are now, not as the request may have loaded them before.
+     *
+     * @return list<Payment>
+     */
     public function ofOrder(int $orderId): array;
 
     /**
