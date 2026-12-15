@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+#
+# Measures the shop with a large catalogue and many orders (PLAN 738): a wp-env of its own beside the usual one,
+# filled by bin/load-shop.php, then timed: the storefront's pages over HTTP, the admin's lists and reports through
+# the REST API (bin/load-measure.php). The site is removed afterwards unless KEEP=1.
+#
+#   bin/load-test                       2 000 products and 2 000 orders, each in batches of 500
+#   PRODUCTS=20000 ORDERS=20000 bin/load-test
+#
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SITE="$ROOT/var/load-site/orillacart"
+PORT="${LOAD_SITE_PORT:-8868}"
+WP_ENV="$ROOT/node_modules/.bin/wp-env"
+[ -x "$WP_ENV" ] || { echo "wp-env is not installed: npm ci" >&2; exit 1; }
+
+mkdir -p "$SITE"
+cat > "$SITE/.wp-env.json" << JSON
+{
+  "core": null,
+  "phpVersion": "8.5",
+  "port": $PORT,
+  "testsPort": $((PORT + 1)),
+  "plugins": ["$ROOT"],
+  "config": {"WP_DEBUG": false}
+}
+JSON
+
+cd "$SITE"
+if [ "${KEEP:-}" != 1 ]; then
+    trap '"$WP_ENV" destroy --force > /dev/null 2>&1 || true' EXIT
+fi
+wp() { "$WP_ENV" run cli --env-cwd=wp-content/plugins/orillacart "$@"; }
+
+"$WP_ENV" start
+wp wp rewrite structure '/%postname%/' --hard > /dev/null
+if [ "${SEED:-1}" = 1 ]; then
+    # In batches of 500, each a process of its own: the rate of each says how making a product, and placing an
+    # order, slow as the shop grows.
+    products="${PRODUCTS:-2000}"
+    orders="${ORDERS:-2000}"
+    for ((have = 500; have - 500 < products; have += 500)); do
+        wp env LOAD_PRODUCTS="$((have < products ? have : products))" LOAD_ORDERS=0 wp eval-file bin/load-shop.php | grep Success
+    done
+    # The search index of them all. One worker may not get through so many (PLAN 738 found it running out of
+    # memory): it is started again until it ends well, and how often is said.
+    runs=1
+    until wp wp orillacart jobs work > /dev/null 2>&1; do
+        runs=$((runs + 1))
+        [ "$runs" -le 200 ] || { echo "The jobs were not done after 200 workers." >&2; exit 1; }
+    done
+    echo "The jobs of $products products took $runs worker(s)."
+    for ((batch = 1; (batch - 1) * 500 < orders; batch++)); do
+        left=$((orders - (batch - 1) * 500))
+        wp env LOAD_PRODUCTS="$products" LOAD_ORDERS="$((left < 500 ? left : 500))" LOAD_BATCH="$batch" LOAD_BUYERS="$((orders / 4 + 1))" wp eval-file bin/load-shop.php | grep Success
+    done
+    wp wp orillacart jobs work > /dev/null 2>&1 || wp wp orillacart jobs work > /dev/null
+fi
+
+echo
+echo "The admin's lists and reports (median of 5):"
+wp wp eval-file bin/load-measure.php
+
+echo
+echo "The storefront over HTTP (median of 7, after one call to warm up):"
+shop="$(wp wp option get orillacart_load_shop 2> /dev/null | tail -1)"
+product="$(wp wp eval 'echo get_permalink((int) get_posts(["post_type" => "orillacart_product", "numberposts" => 1, "fields" => "ids"])[0]);' 2> /dev/null | tail -1)"
+timed() {
+    curl -s -o /dev/null "$2"
+    for _ in 1 2 3 4 5 6 7; do curl -s -o /dev/null -w '%{time_total} %{http_code}\n' "$2"; done | sort -n | awk -v label="$1" 'NR == 4 { printf "%-28s %7.0f ms  (%s)\n", label, $1 * 1000, $2 }'
+}
+timed 'Shop page' "$shop"
+timed 'Shop page, page 50' "${shop%/}/50/"
+timed 'Search for a word' "$shop?q=lamp"
+timed 'Filtered by size and colour' "$shop?f%5Bsize%5D%5B%5D=m&f%5Bcolour%5D%5B%5D=red"
+timed 'Sorted by price' "$shop?sort=price_asc"
+timed 'A product' "$product"
