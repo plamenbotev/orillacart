@@ -36,6 +36,18 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
         return $this->entityManager->getRepository(AgentCheckout::class)->findOneBy(['cartId' => $cartId], ['createdAt' => 'DESC']);
     }
 
+    public function all(): iterable
+    {
+        /** @var iterable<AgentCheckout> */
+        return $this->entityManager->createQuery('SELECT c FROM ' . AgentCheckout::class . ' c ORDER BY c.createdAt ASC')->toIterable();
+    }
+
+    public function ofOrder(int $orderId): array
+    {
+        /** @var list<AgentCheckout> */
+        return $this->entityManager->getRepository(AgentCheckout::class)->findBy(['orderId' => $orderId]);
+    }
+
     public function save(AgentCheckout $checkout): void
     {
         $this->entityManager->persist($checkout);

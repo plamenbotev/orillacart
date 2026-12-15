@@ -41,7 +41,7 @@ the agent hearing what happens to the order after.
 | ⬜ | 668 | P2 | **The agent's context is honoured.** `context.currency` prices in that currency when the shop offers it (`Currencies::isOffered`), `context.language` reads products in it (`ContentLanguages`), `address_country` estimates tax and shipping before an address is given. Today the shop's default currency and language are used whatever the agent asks |
 | ⬜ | 669 | P2 | **Orders carry where they came from.** An order placed from an agent's session records the agent's platform (its profile's host) as the order's source: a column of the orders list and the export, a filter, a line on the order's screen ("Prepared by an AI agent: …"), and a figure on Home. UCP's `attribution` field fills it when the agent sends one |
 | ⬜ | 670 | P3 | **Checkout questions the agent cannot answer.** Add-ons' and forms' checkout fields (`AskedField`) come back as a `requires_buyer_input` message naming each, so the agent tells the buyer what the shop will ask; answers given in a UCP extension (`dev.orillacart.checkout_fields`) are kept and filled in at checkout |
-| ⬜ | 671 | P3 | **Personal data.** Sessions are in WordPress's exporter and eraser by email (`ExtensionPersonalData`'s pattern), though they last at most 30 hours |
+| ✅ | 671 | P3 | **Personal data.** Sessions are in WordPress's exporter and eraser by email, though they last at most 30 hours. Done: `AgentCheckoutPersonalData` (the export) and `ForgetErasedBuyers` (the eraser); the buyer is sealed, so the sessions are read through, not queried by email |
 
 ## Phase 2: trust between the shop and agents
 

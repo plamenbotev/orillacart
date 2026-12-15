@@ -288,6 +288,52 @@ final class ShoppersAgentsTest extends RestTestCase
     }
 
     /** PLAN 1009: what a checkout session answers holds the buyer's details: no cache keeps it, an error neither. */
+    /** PLAN 671: what the agent gave of the buyer is in their export, and goes when they are erased. */
+    public function testABuyersSessionsAreInTheirExportAndErasedWithThem(): void
+    {
+        $lines = [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]];
+        $ids = [];
+        foreach (['Grace@Example.com', 'someone.else@example.com'] as $email) {
+            $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => $lines], 'key-' . uniqid()));
+            self::assertIsString($made['id'] ?? null);
+            $set = $this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $made['id'], ['line_items' => $lines, 'buyer' => ['email' => $email, 'first_name' => 'Grace', 'last_name' => 'Hopper']], 'key-' . uniqid());
+            self::assertSame(200, $set->get_status(), (string) wp_json_encode($set->get_data()));
+            $ids[] = $made['id'];
+        }
+
+        $exported = (string) wp_json_encode(self::privacyTool('wp_privacy_personal_data_exporters')('grace@example.com', 1));
+        self::assertStringContainsString('orillacart-agent-checkout-' . $ids[0], $exported);
+        self::assertStringContainsString('Grace Hopper', $exported);
+        self::assertStringContainsString(self::AGENT, wp_unslash($exported));
+        self::assertStringNotContainsString($ids[1], $exported, 'another buyer\'s is not hers');
+
+        self::privacyTool('wp_privacy_personal_data_erasers')('grace@example.com', 1);
+
+        $hers = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $ids[0]));
+        self::assertSame('canceled', $hers['status'] ?? null, 'there is no one left to hand it to');
+        self::assertArrayNotHasKey('buyer', $hers);
+        self::assertStringNotContainsStringIgnoringCase('grace', (string) wp_json_encode($hers));
+        self::assertStringNotContainsString($ids[0], (string) wp_json_encode(self::privacyTool('wp_privacy_personal_data_exporters')('grace@example.com', 1)));
+        $other = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $ids[1]));
+        self::assertSame('someone.else@example.com', self::at($other, 'buyer', 'email'), 'the other buyer\'s stays');
+    }
+
+    /**
+     * @param 'wp_privacy_personal_data_exporters'|'wp_privacy_personal_data_erasers' $filter
+     *
+     * @return callable(string, int): mixed WordPress's privacy tool of the shop
+     */
+    private static function privacyTool(string $filter): callable
+    {
+        $tools = apply_filters($filter, []);
+        self::assertIsArray($tools);
+        self::assertIsArray($tools['orillacart'] ?? null);
+        $callback = $tools['orillacart']['callback'] ?? null;
+        self::assertIsCallable($callback);
+
+        return $callback;
+    }
+
     public function testNoCacheKeepsWhatASessionAnswers(): void
     {
         $made = $this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid());

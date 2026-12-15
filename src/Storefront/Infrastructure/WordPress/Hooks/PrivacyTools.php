@@ -86,7 +86,8 @@ final readonly class PrivacyTools
             . '<p>' . __('If you sign up for our newsletter we keep your email address, when you signed up and what you agreed to, and may pass them to the mailing list service we use. You can unsubscribe at any time, from any newsletter or in your account.', 'orillacart') . '</p>'
             . '<p>' . __('If you ask to be told when a product is back in stock, we keep your email address until we have told you, or for half a year.', 'orillacart') . '</p>'
             . '<p>' . __('Files you upload with an order, and tax exemption certificates you send, are kept privately with the order or your account, for as long as the order or the exemption needs them.', 'orillacart') . '</p>'
-            . '<p>' . __('Gift cards keep the name, email address and message of the person they are for.', 'orillacart') . '</p>',
+            . '<p>' . __('Gift cards keep the name, email address and message of the person they are for.', 'orillacart') . '</p>'
+            . '<p>' . __('If an AI assistant prepares a checkout for you at this shop, we keep the name, email address, phone number and address it gave us until a day after that checkout ends.', 'orillacart') . '</p>',
         ));
     }
 }

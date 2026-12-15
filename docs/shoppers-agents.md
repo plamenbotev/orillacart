@@ -66,6 +66,10 @@ The card shows where agents find the shop: `https://your-site/.well-known/ucp`.
   addresses). Reads are not counted. A site changes the limit with `orillacart_rate_limits`, guard `ucp`.
 - A session lasts six hours. Its buyer's details and address are kept sealed in `agent_checkouts`, and forgotten a
   day after it ends; the cart and any order are the shop's, as for every customer.
+- WordPress's privacy tools (Tools › Export Personal Data, Erase Personal Data) find a person's sessions by the
+  email the agent gave: the export lists each with its agent, name, phone and address; erasing forgets those and
+  what the session last showed, and ends a session still open. Erasing a customer from an order does the same to
+  the session that order completed.
 - The endpoints act for no one: a session is its own cart, never the caller's cookies' or account's, so they take
   no nonce (agents call server to server) and need no account.
 - Opening the `continue_url` asks first, with a button; then it gives that cart to the browser, in place of the

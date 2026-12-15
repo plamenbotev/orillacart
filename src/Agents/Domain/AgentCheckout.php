@@ -213,6 +213,31 @@ class AgentCheckout
         $this->updatedAt = $now;
     }
 
+    /**
+     * A privacy request erased the buyer: what the agent gave of them goes, with the session as it was shown (its
+     * fulfilment names the address), and a session still open ends, as there is no one left to hand it to.
+     */
+    public function forgetBuyer(\DateTimeImmutable $now): void
+    {
+        $this->buyer = [];
+        $this->address = null;
+        $this->shown = null;
+        if (!$this->isFinal()) {
+            $this->status = self::CANCELED;
+        }
+        $this->updatedAt = $now;
+    }
+
+    public function agent(): string
+    {
+        return $this->agent;
+    }
+
+    public function createdAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     private function open(\DateTimeImmutable $now): void
     {
         if ($this->isFinal() || $this->expiresAt <= $now) {
