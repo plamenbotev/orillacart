@@ -976,7 +976,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ⬜ | 668 | P2 | The agent's context is honoured ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
-| ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ⬜ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
