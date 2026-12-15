@@ -22,6 +22,7 @@ use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Customers\Domain\CustomerNotFound;
+use OrillaCart\Forms\Application\Dto\AskedField;
 use OrillaCart\Ordering\Application\OrderLinks;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
@@ -727,6 +728,12 @@ final readonly class AgentCheckouts
         if ($status !== AgentCheckout::COMPLETED && $status !== AgentCheckout::CANCELED) {
             $status = $this->status($session, $view, $lines, $messages);
             $session->become($status, $now);
+            // What the shop's checkout will ask besides (add-ons' fields, the shop's checkout forms), so the agent
+            // can tell the buyer before handing over (PLAN 670): theirs to answer there, and no lack of the session.
+            // A cart is not yet anyone's to buy, and is asked nothing.
+            foreach ($session->isCart() ? [] : $view->fields ?? [] as $field) {
+                $messages[] = self::message('info', 'buyer_input_required', self::question($field), 'requires_buyer_input');
+            }
         }
 
         $answer = [
@@ -978,6 +985,20 @@ final readonly class AgentCheckouts
     private function minor(string $amount, string $currency): int
     {
         return (int) str_replace(['.', '-'], '', Money::of($amount)->format($this->currencies->decimals($currency))) * (str_starts_with(trim($amount), '-') ? -1 : 1);
+    }
+
+    /** A question of the shop's checkout in words: what it asks, whether it must be answered, what may be chosen. */
+    private static function question(AskedField $field): string
+    {
+        $choices = array_map(static fn(array $choice): string => $choice['label'], \array_slice($field->choices, 0, 20));
+
+        return \sprintf(
+            'At the shop\'s checkout the buyer is also asked%s: %s%s%s',
+            $field->required ? ' (required)' : ' (optional)',
+            $field->label,
+            $field->help === '' ? '' : ' (' . $field->help . ')',
+            $choices === [] ? '' : '. One of: ' . implode(', ', $choices),
+        );
     }
 
     /** @return array<string, string> */

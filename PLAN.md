@@ -975,7 +975,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 667 | P2 | The handover keeps the browser's own cart ([plan](docs/plans/shoppers-agents.md)) | ad88cb06 |
 | ✅ | 668 | P2 | The agent's context is honoured ([plan](docs/plans/shoppers-agents.md)) | 16029709 |
 | ✅ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | 96755219 |
-| ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ✅ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | 23d8d3ae |
 | ✅ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | 676a05bf |
@@ -1450,6 +1450,7 @@ refunds.
 | ⬜ | 1018 | P3 | Left by 696: the sales report's export holds the figures by day only; the splits the screen shows beside them (payment methods, countries, shipping, where orders came from) are in no file. A second file, or a choice of which table to export | |
 | ✅ | 1019 | P1 | Found after 683–684: sessions were deleted a day after they ended, also those that became an order, so about 30 hours after a sale the agent could no longer read its order (`get_order` answered not found) nor be told when it shipped. A session that became an order now stays while the order does, without what it held of the buyer (`keepForItsOrder`); an order deleted takes it along | 18caef08 |
 | ✅ | 1020 | P3 | Left by 681: a linked buyer's agent sees the catalogue's prices as any visitor does; the buyer's own prices (their group's) show only once an item is in a cart or checkout. Search and lookup would price for the linked customer | 12842cd2 |
+| ⬜ | 1021 | P3 | Left by 670: an agent is told what the shop's checkout will also ask the buyer (a gift note, a VAT number), but cannot pass on the buyer's answers; the buyer types them at checkout. Taking the answers from the agent and filling them in needs a protocol extension of the shop's own, and the protocol asks that its description be published at a web address under the extension's name. Waits for the owner: which address that is | |
 
 ### Handover: what is left of the security work (957–970)
 

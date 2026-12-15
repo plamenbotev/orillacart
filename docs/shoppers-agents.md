@@ -38,6 +38,11 @@ only agents that sign their requests (see Signed requests).
   reasons (out of stock, not for sale, a cart rule), and priced by the shop's own checkout: taxes, discounts, fees,
   the ways to ship to the address given. What cannot be ordered comes back as a message on its line
   (`out_of_stock`, `item_unavailable`), never as an order changed silently.
+- **What else the checkout asks.** Questions the shop's checkout asks besides (an add-on's field, a checkout
+  form's: a gift note, a VAT number) come back on a checkout session as messages, one each: `type: info`,
+  `code: buyer_input_required`, `severity: requires_buyer_input`, saying the question, whether it must be
+  answered, and what may be chosen. The buyer answers them at the shop's checkout; they keep no session from
+  being handed over, and a cart is asked none. An agent cannot give the answers yet (PLAN 1021).
 - **The buyer pays at the shop.** Once the session has the items, the buyer's email, and where it ships with a way
   to ship chosen, it is `requires_escalation` with a `payment_required` message and a `continue_url`. That link
   asks the buyer once ("An assistant prepared a cart for you…"), then

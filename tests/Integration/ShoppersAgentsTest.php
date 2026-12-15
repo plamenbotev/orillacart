@@ -448,6 +448,40 @@ final class ShoppersAgentsTest extends RestTestCase
     }
 
     /**
+     * PLAN 670: what the shop's checkout asks besides (a checkout form's questions) is said to the agent, each as
+     * the buyer's to answer, and keeps no session from being handed over.
+     */
+    public function testTheAgentIsToldWhatTheCheckoutWillAskTheBuyer(): void
+    {
+        $this->actAs('administrator');
+        $form = $this->request('POST', '/forms', ['name' => 'Agent questions ' . uniqid(), 'placement' => 'checkout', 'fields' => [
+            ['label' => 'Gift note', 'kind' => 'text', 'help' => 'Printed on a card'],
+            ['label' => 'Wrapping', 'kind' => 'choice', 'required' => true, 'choices' => [['label' => 'Plain'], ['label' => 'Festive']]],
+        ]], nonce: true);
+        self::assertSame(201, $form->get_status(), (string) wp_json_encode($form->get_data()));
+        $formId = $this->data($form)['id'] ?? null;
+        self::assertIsInt($formId);
+        wp_set_current_user(0);
+        try {
+            $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'buyer' => ['email' => 'ada@example.com']], 'key-' . uniqid()));
+            self::assertSame('requires_escalation', $made['status'] ?? null, 'a question for the buyer is no lack of the session');
+            $asked = array_values(array_filter(self::list($made['messages'] ?? null), static fn(mixed $said): bool => \is_array($said) && ($said['code'] ?? null) === 'buyer_input_required' && \is_string($said['content'] ?? null) && preg_match('/: (Gift note \\(Printed|Wrapping)/', $said['content']) === 1));
+            self::assertSame([
+                ['type' => 'info', 'code' => 'buyer_input_required', 'content' => 'At the shop\'s checkout the buyer is also asked (optional): Gift note (Printed on a card)', 'severity' => 'requires_buyer_input'],
+                ['type' => 'info', 'code' => 'buyer_input_required', 'content' => 'At the shop\'s checkout the buyer is also asked (required): Wrapping. One of: Plain, Festive', 'severity' => 'requires_buyer_input'],
+            ], $asked);
+            $id = $made['id'] ?? null;
+            self::assertIsString($id);
+            $canceled = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions/' . $id . '/cancel', [], 'key-' . uniqid()));
+            self::assertNotContains('buyer_input_required', array_column(self::list($canceled['messages'] ?? null), 'code'), 'nothing is asked of a session that ended');
+        } finally {
+            $this->actAs('administrator');
+            self::assertSame(204, $this->request('DELETE', "/forms/{$formId}", nonce: true)->get_status());
+            wp_set_current_user(0);
+        }
+    }
+
+    /**
      * PLAN 674: the owner says which platforms' agents may buy. One turned away is answered 403 platform_blocked
      * before its profile is read, on every operation, and is not listed among what stopped agents.
      */
