@@ -74,6 +74,12 @@ The customer saves a new address in their address book, or changes one.
 
 - Who: logged-in customers; needs a nonce (not with an API key)
 
+### `DELETE /account/assistants/{id}`
+
+A customer unlinks an assistant from their own account (design 76): its tokens stop working at once.
+
+- Who: logged-in customers; needs a nonce (not with an API key)
+
 ### `GET /account/downloads`
 
 Every file the logged-in customer bought and may download.
@@ -3145,6 +3151,30 @@ UCP's REST binding (design 75): the catalogue's search and lookup, checkout sess
 ### `POST /ucp/mcp`
 
 UCP's MCP binding (design 75): the same operations as tools (search_catalog, lookup_catalog, create_checkout, get_checkout, update_checkout, complete_checkout, cancel_checkout), the agent's profile and idempotency key in each call's `meta`. Stateless, as MCP allows: `initialize` is answered for clients that start with it, every other request stands alone. A business outcome is a result; a protocol failure is error -32000 (-32001 for the agent's profile), with UCP's code and words in its data.
+
+- Who: the payment provider, signed
+
+### `GET /ucp/oauth/.well-known/oauth-authorization-server`
+
+The metadata of the sign-in buyers link their account through (RFC 8414), where a platform looks for it by appending a discovery path to the issuer; the site's root well-known addresses answer the same (UcpWellKnown).
+
+- Who: anyone
+
+### `GET /ucp/oauth/.well-known/openid-configuration`
+
+The metadata of the sign-in buyers link their account through (RFC 8414), where a platform looks for it by appending a discovery path to the issuer; the site's root well-known addresses answer the same (UcpWellKnown).
+
+- Who: anyone
+
+### `POST /ucp/oauth/revoke`
+
+The token and revocation endpoints of account linking (design 76): a code and its PKCE verifier for tokens, a refresh token for new ones, or either token to end the link (RFC 7009). Platforms are public clients and prove themselves with PKCE and the token itself, so no nonce: the action checks (signed). Errors are RFC 6749's.
+
+- Who: the payment provider, signed
+
+### `POST /ucp/oauth/token`
+
+The token and revocation endpoints of account linking (design 76): a code and its PKCE verifier for tokens, a refresh token for new ones, or either token to end the link (RFC 7009). Platforms are public clients and prove themselves with PKCE and the token itself, so no nonce: the action checks (signed). Errors are RFC 6749's.
 
 - Who: the payment provider, signed
 

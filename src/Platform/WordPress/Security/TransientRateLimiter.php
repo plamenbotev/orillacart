@@ -101,6 +101,8 @@ final readonly class TransientRateLimiter implements RateLimiter
         // at once are a soft limit, which one provider's customer, with all of its /64s, must not fill alone.
         'oauth_register_network' => [60, 3600],
         'oauth_token' => [120, 600],
+        // Buyers' account links (design 76): platforms' servers ask for tokens and revoke them.
+        'agent_link_token' => [300, 600],
         // Payment providers' webhooks, per caller: PayPal and Stripe send from few addresses, a flood from one is
         // not theirs.
         'payment_notifications' => [1200, 600],

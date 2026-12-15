@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Geography\Application\Dto\AddressData;
@@ -43,26 +44,34 @@ final readonly class AgentOrders
 
     /**
      * @param string $id    the order's id, as the completed session gave it
-     * @param string $agent the profile that asks, proven by its signature
+     * @param string|null      $agent the profile that asks, when its signature proved it
+     * @param LinkedBuyer|null $buyer the buyer whose account link the request came with, allowed to read orders
      *
      * @return array<string, mixed>
      *
-     * @throws UcpError 404 for no such order, and for an order of another agent's session or of none: the answer
+     * @throws UcpError 404 for no such order, and for an order of another agent's session or another buyer's: the answer
      *                  does not say which
      */
-    public function get(string $id, string $agent): array
+    public function get(string $id, ?string $agent, ?LinkedBuyer $buyer = null): array
     {
-        $session = preg_match('/^[1-9][0-9]{0,17}$/D', $id) !== 1 ? null : array_values(array_filter(
-            $this->sessions->ofOrder((int) $id),
-            static fn(AgentCheckout $session): bool => hash_equals($session->agent(), $agent),
-        ))[0] ?? null;
-        if ($session === null) {
-            throw new UcpError(404, 'not_found', 'There is no order here.');
+        $none = new UcpError(404, 'not_found', 'There is no order here.');
+        if (preg_match('/^[1-9][0-9]{0,17}$/D', $id) !== 1) {
+            throw $none;
         }
+        $sessions = $this->sessions->ofOrder((int) $id);
+        // The session the one who asks made: the agent's own, or one made through the buyer's link.
+        $session = array_values(array_filter($sessions, static fn(AgentCheckout $session): bool => ($agent !== null && hash_equals($session->agent(), $agent))
+            || ($buyer !== null && $session->linkId() === $buyer->linkId)))[0] ?? null;
         try {
             $order = $this->orders->order((int) $id);
         } catch (OrderNotFound) {
-            throw new UcpError(404, 'not_found', 'There is no order here.');
+            throw $none;
+        }
+        // An order of the agent's own session, or one of the buyer whose link the request came with (design 76),
+        // wherever they placed it.
+        $ofAgent = $session !== null && $agent !== null && hash_equals($session->agent(), $agent);
+        if (!$ofAgent && ($buyer === null || $order->customerId !== $buyer->customerId)) {
+            throw $none;
         }
         $shipments = $this->shipments->forOrder($order->number);
         $lines = array_values(array_filter($order->lines, static fn(OrderLineView $line): bool => \in_array($line->type, self::ITEMS, true)));
@@ -99,7 +108,6 @@ final readonly class AgentOrders
         }
         $answer = [
             'id' => (string) $order->number,
-            'checkout_id' => $session->id(),
             'permalink_url' => $this->links->ordersUrl(),
             'line_items' => $items,
             'fulfillment' => ['expectations' => $this->expectations($order, $lines), 'events' => $this->events($order, $lines, $shipments, $sent)],
@@ -110,8 +118,12 @@ final readonly class AgentOrders
         if ($gone) {
             $answer['messages'] = [['type' => 'info', 'code' => 'order_' . $order->status, 'content' => $order->status === 'cancelled' ? 'The order was cancelled.' : 'The order\'s payment failed.']];
         }
-        if ($session->attribution() !== []) {
-            $answer['attribution'] = $session->attribution();
+        // An order the buyer placed at the shop themselves came from no session the one who asks knows.
+        if ($session !== null) {
+            $answer = ['id' => $answer['id'], 'checkout_id' => $session->id()] + $answer;
+            if ($session->attribution() !== []) {
+                $answer['attribution'] = $session->attribution();
+            }
         }
 
         return $answer;

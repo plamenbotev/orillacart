@@ -14,6 +14,9 @@ const commerce = (
 ): AgentCommerce => ( {
 	on: true,
 	signatures_required: false,
+	linking: false,
+	link_platforms: [],
+	linking_available: true,
 	version: '2026-08-25',
 	profile: 'https://shop.example/.well-known/ucp',
 	rest: 'https://shop.example/wp-json/orillacart/v1/ucp',
@@ -115,5 +118,65 @@ describe( 'AgentsCard', () => {
 		expect(
 			screen.getByText( 'This shop takes signed requests only.' )
 		).toBeInTheDocument();
+	} );
+
+	it( 'lets buyers link their account only to the platforms the owner names', async () => {
+		mockedFetch.mockResolvedValueOnce( commerce() );
+		mockedFetch.mockResolvedValueOnce( commerce( { linking: true } ) );
+		mockedFetch.mockResolvedValueOnce(
+			commerce( {
+				linking: true,
+				link_platforms: [ 'agents.example.com' ],
+			} )
+		);
+		render( <AgentsCard /> );
+		expect(
+			screen.queryByLabelText( 'Platforms that may ask, one a line' )
+		).not.toBeInTheDocument();
+
+		await userEvent.click(
+			await screen.findByLabelText(
+				'Buyers may link their account to an agent'
+			)
+		);
+		expect( mockedFetch ).toHaveBeenLastCalledWith( {
+			path: '/orillacart/v1/agent-commerce',
+			method: 'PUT',
+			data: { linking: true },
+		} );
+
+		await userEvent.type(
+			await screen.findByLabelText(
+				'Platforms that may ask, one a line'
+			),
+			' agents.example.com {enter}{enter}'
+		);
+		await userEvent.click(
+			screen.getByRole( 'button', { name: 'Save the platforms' } )
+		);
+		expect( mockedFetch ).toHaveBeenLastCalledWith( {
+			path: '/orillacart/v1/agent-commerce',
+			method: 'PUT',
+			data: { link_platforms: [ 'agents.example.com' ] },
+		} );
+		expect(
+			await screen.findByLabelText( 'Platforms that may ask, one a line' )
+		).toHaveValue( 'agents.example.com' );
+	} );
+
+	it( 'says so where the site cannot offer linking', async () => {
+		mockedFetch.mockResolvedValueOnce(
+			commerce( { linking_available: false } )
+		);
+		render( <AgentsCard /> );
+
+		expect(
+			await screen.findByText( /it needs pretty permalinks and https/ )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByLabelText(
+				'Buyers may link their account to an agent'
+			)
+		).not.toBeInTheDocument();
 	} );
 } );

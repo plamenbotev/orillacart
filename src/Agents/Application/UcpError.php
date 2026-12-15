@@ -7,7 +7,10 @@ namespace OrillaCart\Agents\Application;
 /** A protocol error: an HTTP status (or an MCP error) with UCP's code and words, never a business outcome. */
 final class UcpError extends \RuntimeException
 {
-    public function __construct(public readonly int $status, public readonly string $ucpCode, string $content)
+    /**
+     * @param string|null $challenge what WWW-Authenticate says with it, for an error about the buyer's link
+     */
+    public function __construct(public readonly int $status, public readonly string $ucpCode, string $content, public readonly ?string $challenge = null)
     {
         parent::__construct($content);
     }

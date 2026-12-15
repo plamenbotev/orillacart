@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\AgentEndpoints;
+use OrillaCart\Agents\Application\LinkEndpoints;
 
 /**
  * The REST and MCP endpoints under the shop's namespace, and the link that hands a session's cart to the buyer:
  * the session's id with a signature of it, so only who was given the link opens that cart.
  */
-final readonly class WordPressAgentEndpoints implements AgentEndpoints
+final readonly class WordPressAgentEndpoints implements AgentEndpoints, LinkEndpoints
 {
+    /** The query parameter of the page where a buyer links their account. */
+    public const string LINK = 'orillacart_agent_link';
+
     public const string SESSION = 'orillacart_agent_checkout';
     public const string SIGNATURE = 'orillacart_agent_sig';
 
@@ -33,6 +37,46 @@ final readonly class WordPressAgentEndpoints implements AgentEndpoints
     public function shop(): string
     {
         return home_url('/');
+    }
+
+    /**
+     * The issuer is the UCP endpoint's /oauth address, so a platform that appends a discovery path to it reaches
+     * the metadata with no rewrite rule. A site without pretty permalinks has no such address, and one served
+     * over plain http beyond this machine would send tokens in the clear: neither links accounts.
+     */
+    public function issuer(): ?string
+    {
+        $permalinks = get_option('permalink_structure');
+        if (!\is_string($permalinks) || $permalinks === '') {
+            return null;
+        }
+        $issuer = $this->rest() . '/oauth';
+        $parts = wp_parse_url($issuer);
+        if (!\is_array($parts) || isset($parts['query'])) {
+            return null;
+        }
+
+        return ($parts['scheme'] ?? '') === 'https' || \in_array($parts['host'] ?? '', ['localhost', '127.0.0.1'], true) ? $issuer : null;
+    }
+
+    public function authorization(): string
+    {
+        return add_query_arg([self::LINK => '1'], home_url('/'));
+    }
+
+    public function token(): string
+    {
+        return $this->rest() . '/oauth/token';
+    }
+
+    public function revocation(): string
+    {
+        return $this->rest() . '/oauth/revoke';
+    }
+
+    public function resourceMetadata(): string
+    {
+        return home_url('/.well-known/oauth-protected-resource');
     }
 
     public function continueUrl(string $checkoutId): string

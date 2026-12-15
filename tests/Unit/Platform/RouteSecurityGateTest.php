@@ -47,6 +47,8 @@ final class RouteSecurityGateTest extends TestCase
         'POST /ucp/checkout-sessions/{id}/cancel',
         'POST /ucp/checkout-sessions/{id}/complete',
         'POST /ucp/mcp',
+        'POST /ucp/oauth/revoke',
+        'POST /ucp/oauth/token',
     ];
 
     /**
@@ -58,6 +60,8 @@ final class RouteSecurityGateTest extends TestCase
         // an id only its agent was given; nothing of a customer's, nothing while the owner has not switched it on.
         'GET /ucp/checkout-sessions/{id}',
         'GET /ucp/carts/{id}',
+        'GET /ucp/oauth/.well-known/oauth-authorization-server',
+        'GET /ucp/oauth/.well-known/openid-configuration',
         'GET /ucp/orders/{id}',
         'POST /ucp/carts',
         'POST /ucp/carts/{id}/cancel',
@@ -69,6 +73,8 @@ final class RouteSecurityGateTest extends TestCase
         'POST /ucp/checkout-sessions/{id}/cancel',
         'POST /ucp/checkout-sessions/{id}/complete',
         'POST /ucp/mcp',
+        'POST /ucp/oauth/revoke',
+        'POST /ucp/oauth/token',
         'GET /cart',
         // The caller's own cart's distance from free shipping, by its cookie: nothing of anyone else's.
         'GET /cart/free-shipping',
@@ -237,6 +243,8 @@ final class RouteSecurityGateTest extends TestCase
         'POST /ucp/checkout-sessions/{id}/cancel',
         'POST /ucp/checkout-sessions/{id}/complete',
         'POST /ucp/mcp',
+        'POST /ucp/oauth/revoke',
+        'POST /ucp/oauth/token',
         'PUT /ucp/carts/{id}',
         'PUT /ucp/checkout-sessions/{id}',
     ];

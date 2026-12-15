@@ -226,6 +226,12 @@ export interface AgentCommerce {
 	on: boolean;
 	/** Whether only agents that sign their requests are served. */
 	signatures_required: boolean;
+	/** Whether buyers may link their account to a platform's agents (design 76). */
+	linking: boolean;
+	/** The hosts of the platforms that may ask a buyer to link. */
+	link_platforms: string[];
+	/** Whether this site can offer linking: it needs pretty permalinks and https. */
+	linking_available: boolean;
 	version: string;
 	profile: string;
 	rest: string;
@@ -265,13 +271,18 @@ export function fetchAgentCommerce(): Promise< AgentCommerce > {
 }
 
 /**
- * Saves how the shop sells through shoppers' agents: whether at all, and whether only to agents that sign
- * their requests. What is left out stays as it is.
+ * Saves how the shop sells through shoppers' agents: whether at all, whether only to agents that sign their
+ * requests, and whether buyers may link their account, to which platforms. What is left out stays as it is.
  *
  * @param changes What to change.
  */
 export function saveAgentCommerce(
-	changes: Partial< Pick< AgentCommerce, 'on' | 'signatures_required' > >
+	changes: Partial<
+		Pick<
+			AgentCommerce,
+			'on' | 'signatures_required' | 'linking' | 'link_platforms'
+		>
+	>
 ): Promise< AgentCommerce > {
 	return apiFetch< AgentCommerce >( {
 		path: '/orillacart/v1/agent-commerce',

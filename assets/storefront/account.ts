@@ -221,6 +221,36 @@ export function bindAddressBook( book: HTMLElement ): void {
 }
 
 /**
+ * The assistants linked to the account: each can be unlinked.
+ * @param list The account's list of assistants.
+ */
+export function bindAssistants( list: HTMLElement ): void {
+	list.querySelectorAll< HTMLButtonElement >(
+		'[data-orillacart-unlink-assistant]'
+	).forEach( ( button ) => {
+		button.addEventListener( 'click', async () => {
+			button.disabled = true;
+			const result = await api(
+				'DELETE',
+				`/account/assistants/${
+					button.dataset.orillacartUnlinkAssistant ?? ''
+				}`
+			);
+			if ( result.ok ) {
+				window.location.reload();
+				return;
+			}
+			button.disabled = false;
+			showMessage(
+				button.closest( '.orillacart-saved-address' ),
+				failure( result ),
+				'error'
+			);
+		} );
+	} );
+}
+
+/**
  * The emails the customer wants: the newsletter, and the reminders of carts they leave.
  * @param form The account's emails form.
  */

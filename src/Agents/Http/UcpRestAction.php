@@ -90,7 +90,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (\is_string($id)) {
                 $arguments = ['id' => $id, 'checkout' => $arguments];
             }
-            $answer = $this->ucp->call($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request));
+            $answer = $this->ucp->call($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request), self::bearer($request->getHeaderLine('Authorization')));
         } catch (UcpError $e) {
             return $this->failed($e, $requestId);
         }
@@ -105,9 +105,21 @@ final readonly class UcpRestAction implements RequestHandlerInterface
         return preg_match('/(?:^|[;,\s])profile\s*=\s*"([^"]{1,500})"/', $header, $match) === 1 ? $match[1] : '';
     }
 
+    /**
+     * The token of a buyer's account link (design 76) in the Authorization header: anything after "Bearer", so
+     * that a token the shop does not know is refused, not taken for a request without one.
+     */
+    public static function bearer(string $header): ?string
+    {
+        return preg_match('/^Bearer\s+(\S{1,200})$/i', trim($header), $match) === 1 ? $match[1] : null;
+    }
+
     private function failed(UcpError $e, string $requestId): ResponseInterface
     {
         $response = $this->responder->exact(['code' => $e->ucpCode, 'content' => $e->getMessage()], $e->status);
+        if ($e->challenge !== null) {
+            $response = $response->withHeader('WWW-Authenticate', $e->challenge)->withHeader('Cache-Control', 'no-store');
+        }
 
         return $requestId === '' ? $response : $response->withHeader('Request-Id', mb_substr($requestId, 0, 200));
     }

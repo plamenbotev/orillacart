@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Agents\Application\AgentLinks;
 use OrillaCart\Agents\Application\AgentOrderUpdates;
 use OrillaCart\Agents\Application\ShopSigningKeys;
 use OrillaCart\Agents\Application\TellAgentOfOrder;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
+use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentLinkSettings;
 use OrillaCart\Cart\Application\AbandonedCarts;
 use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Customers\Infrastructure\WordPress\WordPressAccounts;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Jobs\Application\JobRunner;
@@ -518,6 +521,100 @@ final class SimultaneousRequestsTest extends RestTestCase
             $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_order_facets WHERE kind = 'source' AND value = 'agent:agent.example'");
             $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'");
             delete_option(OptionAgentErrors::OPTION);
+        }
+    }
+
+    /**
+     * Design 76: a platform changes the code of a buyer's yes for tokens. Sent three times at once, the code gives
+     * at most one pair, and one link; the buyer whose account is linked reads their own orders through it, placed
+     * anywhere, and nobody else's.
+     */
+    public function testACodeChangedThreeTimesAtOnceGivesOnePairAndItsBuyerReadsTheirOwnOrders(): void
+    {
+        $client = 'https://platform.example/oauth/client.json';
+        $redirect = 'https://platform.example/callback';
+        $were = [];
+        foreach ([OptionAgentCommerceSwitch::OPTION => '1', OptionAgentLinkSettings::OPTION => '1', OptionAgentLinkSettings::PLATFORMS => ['platform.example']] as $option => $value) {
+            $were[$option] = get_option($option);
+            update_option($option, $value);
+        }
+        $profile = self::agentsProfile();
+        $document = static fn(mixed $pre, array $args, string $url): mixed => $url !== $client ? $pre : [
+            // Not kept by the shop: the test leaves nothing of it behind.
+            'headers' => ['cache-control' => 'no-store'],
+            'body' => (string) wp_json_encode(['client_id' => $client, 'redirect_uris' => [$redirect]]),
+            'response' => ['code' => 200, 'message' => 'OK'],
+            'cookies' => [],
+            'filename' => null,
+        ];
+        add_filter('pre_http_request', $profile, 10, 3);
+        add_filter('pre_http_request', $document, 10, 3);
+        $customer = wp_insert_user(['user_login' => 'linked_' . uniqid(), 'user_email' => 'linked.' . uniqid() . '@example.com', 'user_pass' => wp_generate_password(), 'role' => WordPressAccounts::ROLE]);
+        self::assertIsInt($customer);
+        try {
+            delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
+            $code = function () use ($client, $redirect, $customer): array {
+                $links = self::kernel()->container()->get(AgentLinks::class);
+                self::assertInstanceOf(AgentLinks::class, $links);
+                $verifier = bin2hex(random_bytes(32));
+                $request = $links->authorization(['response_type' => 'code', 'client_id' => $client, 'redirect_uri' => $redirect, 'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256']);
+                parse_str((string) wp_parse_url($links->approve($request, $customer), \PHP_URL_QUERY), $back);
+                self::assertIsString($back['code'] ?? null);
+
+                return ['grant_type' => 'authorization_code', 'client_id' => $client, 'redirect_uri' => $redirect, 'code' => $back['code'], 'code_verifier' => $verifier];
+            };
+            $exchange = AtOnce::request('POST', '/ucp/oauth/token', $code(), nonce: false);
+
+            $answers = AtOnce::together($exchange, $exchange, $exchange);
+
+            self::assertLessThanOrEqual(1, \count($this->statuses($answers, 200)), $this->told($answers));
+            self::assertCount(3, [...$this->statuses($answers, 200), ...$this->statuses($answers, 400)], $this->told($answers));
+            self::assertLessThanOrEqual(1, (int) $this->rows('agent_links'), 'one code, at most one link');
+
+            // Linked once more, one request: the buyer's own order is theirs to read, another's is not.
+            $token = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/oauth/token');
+            $token->set_header('Content-Type', 'application/json');
+            $token->set_body((string) wp_json_encode($code()));
+            $access = self::at(json_decode((string) wp_json_encode(rest_do_request($token)->get_data()), true), 'access_token');
+            self::assertIsString($access);
+            self::assertSame('1', $this->rows('agent_links'));
+            $mine = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery'), cart: $this->cart(), user: $customer);
+            $theirs = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery', 'bo@example.com'), cart: $this->cart());
+            self::assertSame([201, 201], $this->statuses(AtOnce::together($mine, $theirs), 201));
+            $ids = static fn(array $column): array => array_values(array_map(static fn(mixed $id): string => \is_string($id) ? $id : '', $column));
+            $own = $ids($this->db()->get_col((string) $this->db()->prepare('SELECT id FROM %i WHERE customer_id = %d', $this->db()->prefix . 'orillacart_orders', $customer)));
+            self::assertCount(1, $own);
+            $other = array_values(array_diff($ids($this->db()->get_col("SELECT id FROM {$this->db()->prefix}orillacart_orders")), $own));
+            self::assertCount(1, $other);
+            wp_set_current_user(0);
+            $read = static function (string $order, ?string $bearer): \WP_REST_Response {
+                $request = new \WP_REST_Request('GET', self::NAMESPACE . '/ucp/orders/' . $order);
+                $request->set_header('UCP-Agent', 'profile="' . self::AGENT . '"');
+                if ($bearer !== null) {
+                    $request->set_header('Authorization', 'Bearer ' . $bearer);
+                }
+
+                return rest_do_request($request);
+            };
+            $order = json_decode((string) wp_json_encode($read($own[0], $access)->get_data()), true);
+            self::assertSame($own[0], self::at($order, 'id'), (string) wp_json_encode($order));
+            self::assertIsArray($order);
+            self::assertArrayNotHasKey('checkout_id', $order, 'placed at the shop\'s own checkout: no session of anyone\'s');
+            self::assertStringNotContainsString('Vitosha', (string) wp_json_encode($order), 'as any order is shown to an agent: without the street');
+            self::assertSame(404, $read($other[0], $access)->get_status());
+            self::assertSame([401, 'signature_missing'], [$read($own[0], null)->get_status(), self::code($read($own[0], null))]);
+        } finally {
+            remove_filter('pre_http_request', $profile, 10);
+            remove_filter('pre_http_request', $document, 10);
+            $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_links");
+            $this->db()->query((string) $this->db()->prepare('DELETE FROM %i WHERE customer_id = %d', $this->db()->prefix . 'orillacart_carts', $customer));
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($customer);
+            foreach ($were as $option => $was) {
+                $was === false ? delete_option($option) : update_option($option, $was);
+            }
+            delete_option(OptionAgentErrors::OPTION);
+            wp_set_current_user(0);
         }
     }
 

@@ -73,9 +73,12 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
         };
         // A signature that does not hold is said in the HTTP status too, which UCP reads first over MCP.
         $status = \is_int($answer['status'] ?? null) ? $answer['status'] : 200;
-        unset($answer['status']);
+        // And so is a buyer's link that does not hold, with how to go on (design 76).
+        $challenge = \is_string($answer['challenge'] ?? null) ? $answer['challenge'] : null;
+        unset($answer['status'], $answer['challenge']);
+        $response = $this->responder->exact($answer, $status);
 
-        return $this->responder->exact($answer, $status);
+        return $challenge === null ? $response : $response->withHeader('WWW-Authenticate', $challenge)->withHeader('Cache-Control', 'no-store');
     }
 
     /**
@@ -105,13 +108,13 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             if ($named !== '' && $named !== $agent && $request->getHeaderLine('Signature-Input') !== '') {
                 throw new UcpError(400, 'invalid_agent', 'The UCP-Agent header and the message name different profiles.');
             }
-            $answer = $this->ucp->call($name, $arguments, $agent, $key, (string) json_encode($arguments), SignedMessage::fromRequest($request));
+            $answer = $this->ucp->call($name, $arguments, $agent, $key, (string) json_encode($arguments), SignedMessage::fromRequest($request), UcpRestAction::bearer($request->getHeaderLine('Authorization')));
         } catch (UcpError $e) {
             return self::error($id, match (true) {
                 \in_array($e->ucpCode, ['profile_unreachable', 'profile_malformed', 'version_unsupported', 'invalid_agent'], true) => -32001,
                 \in_array($e->ucpCode, ['digest_mismatch', 'algorithm_unsupported'], true) => -32600,
                 default => -32000,
-            }, $e->ucpCode, $e->getMessage()) + (\in_array($e->ucpCode, self::SIGNATURE_CODES, true) ? ['status' => $e->status] : []);
+            }, $e->ucpCode, $e->getMessage()) + (\in_array($e->ucpCode, self::SIGNATURE_CODES, true) || $e->challenge !== null ? ['status' => $e->status] : []) + ($e->challenge !== null ? ['challenge' => $e->challenge] : []);
         }
 
         return ['jsonrpc' => '2.0', 'id' => $id, 'result' => [

@@ -22,6 +22,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
+use OrillaCart\Storefront\Application\LinkedAssistants;
 use OrillaCart\Storefront\Application\StorefrontSettingsService;
 use OrillaCart\Storefront\Domain\WishlistPolicy;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
@@ -37,7 +38,8 @@ use OrillaCart\Tax\Application\ExemptionCertificates;
 /**
  * The customer's account page. Visitors see WordPress's login form and, unless the shop makes no accounts,
  * a form to make one. Customers see their orders (?section=orders, or ?order=ID for one), their files
- * (?section=downloads), their address book (?section=addresses) and the emails they want (?section=emails).
+ * (?section=downloads), their address book (?section=addresses), the emails they want (?section=emails) and,
+ * while they linked one, the assistants that may shop as them (?section=assistants).
  */
 final readonly class AccountBlock implements BlockDefinition
 {
@@ -60,6 +62,7 @@ final readonly class AccountBlock implements BlockDefinition
         private StorefrontSettingsService $storefront,
         private ExemptionCertificates $certificates,
         private GeographyService $geography,
+        private LinkedAssistants $assistants,
     ) {}
 
     public static function name(): string
@@ -95,7 +98,9 @@ final readonly class AccountBlock implements BlockDefinition
         $exemptions = $this->certificates->mine($customerId);
         // Customers who sent certificates still see them when the shop no longer takes new ones.
         $taxExemptions = $this->certificates->accepts() || $exemptions !== [];
-        $section = \in_array($section, ['orders', 'order', 'downloads', 'addresses', 'emails', ...($wishlist === WishlistPolicy::Off ? [] : ['wishlist']), ...($taxExemptions ? ['tax-exemptions'] : [])], true) ? $section : 'orders';
+        // The assistants the customer linked their account to (design 76): shown while there is one.
+        $assistants = $this->assistants->ofCustomer($customerId);
+        $section = \in_array($section, ['orders', 'order', 'downloads', 'addresses', 'emails', ...($assistants === [] ? [] : ['assistants']), ...($wishlist === WishlistPolicy::Off ? [] : ['wishlist']), ...($taxExemptions ? ['tax-exemptions'] : [])], true) ? $section : 'orders';
         $me = $this->customers->account($customerId);
         $context = [
             'logged_in' => true,
@@ -104,12 +109,14 @@ final readonly class AccountBlock implements BlockDefinition
             'me' => ['id' => $me->id, 'email' => $me->email, 'first_name' => $me->firstName, 'last_name' => $me->lastName],
             'wishlist' => $wishlist !== WishlistPolicy::Off,
             'tax_exemptions' => $taxExemptions,
+            'assistants' => $assistants,
             'links' => $links,
             'urls' => [
                 'orders' => $here,
                 'downloads' => add_query_arg('section', 'downloads', $here),
                 'addresses' => add_query_arg('section', 'addresses', $here),
                 'emails' => add_query_arg('section', 'emails', $here),
+                'assistants' => add_query_arg('section', 'assistants', $here),
                 'wishlist' => add_query_arg('section', 'wishlist', $here),
                 'tax_exemptions' => add_query_arg('section', 'tax-exemptions', $here),
                 // wp_logout_url() returns the address escaped for HTML (&amp;); the template escapes it.
@@ -122,7 +129,7 @@ final readonly class AccountBlock implements BlockDefinition
             'downloads' => ['downloads' => $this->downloads->ofCustomer($customerId)],
             'addresses' => $this->addressForm($customerId),
             'emails' => $this->emailChoices($customerId),
-            'wishlist' => [],
+            'wishlist', 'assistants' => [],
             'tax-exemptions' => ['exemptions' => $exemptions, 'accepts_certificates' => $this->certificates->accepts(), 'exemption_states' => $this->geography->states('US')],
             default => $this->orderList($customerId, $here),
         });

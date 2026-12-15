@@ -10,6 +10,7 @@ import './blocks-listing.css';
 import {
 	bindAddressBook,
 	bindConfirm,
+	bindAssistants,
 	bindEmails,
 	bindTaxExemption,
 	bindFindOrder,
@@ -137,6 +138,9 @@ function start(): void {
 	document
 		.querySelectorAll< HTMLFormElement >( 'form[data-orillacart-emails]' )
 		.forEach( bindEmails );
+	document
+		.querySelectorAll< HTMLElement >( '[data-orillacart-assistants]' )
+		.forEach( bindAssistants );
 	document
 		.querySelectorAll< HTMLFormElement >(
 			'form[data-orillacart-tax-exemption]'

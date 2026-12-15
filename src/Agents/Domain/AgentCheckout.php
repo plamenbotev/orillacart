@@ -92,6 +92,14 @@ class AgentCheckout
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $handedAt = null;
 
+    /** The account link the session was made through (design 76): only that link's token opens it. */
+    #[ORM\Column(nullable: true)]
+    private ?int $linkId = null;
+
+    /** The customer of that link: the session's cart is read and priced as theirs. */
+    #[ORM\Column(nullable: true)]
+    private ?int $customerId = null;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(length: 40)]
@@ -121,6 +129,23 @@ class AgentCheckout
         $session->cart = true;
 
         return $session;
+    }
+
+    /** Made through a buyer's account link: theirs to price, and that link's alone to open. */
+    public function linkedTo(int $linkId, int $customerId): void
+    {
+        $this->linkId = $linkId;
+        $this->customerId = $customerId;
+    }
+
+    public function linkId(): ?int
+    {
+        return $this->linkId;
+    }
+
+    public function customerId(): ?int
+    {
+        return $this->customerId;
     }
 
     public function isCart(): bool
@@ -156,6 +181,12 @@ class AgentCheckout
     public function id(): string
     {
         return $this->id;
+    }
+
+    /** The shop's cart the session works in. */
+    public function shopCartId(): int
+    {
+        return $this->cartId;
     }
 
     public function cartToken(): string

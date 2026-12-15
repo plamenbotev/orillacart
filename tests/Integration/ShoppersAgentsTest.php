@@ -637,7 +637,8 @@ final class ShoppersAgentsTest extends RestTestCase
         $answers = new DatabaseIdempotentAnswers(SiteSignatures::createSecrets());
         $body = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
         $key = 'key-' . uniqid();
-        $claimed = implode('|', ['create_checkout', self::AGENT, '', $key]);
+        // As the shop writes it: the operation, the agent, no session yet, no buyer's link, the key.
+        $claimed = implode('|', ['create_checkout', self::AGENT, '', '', $key]);
         // The first request has the key and is still running.
         self::assertNull($answers->claim($claimed, hash('sha256', (string) wp_json_encode($body))));
         $sessions = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}orillacart_agent_checkouts");

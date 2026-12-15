@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use Psr\Clock\ClockInterface;
@@ -17,7 +18,7 @@ use Psr\Clock\ClockInterface;
 final readonly class UcpService
 {
     /** Answers that are no trouble of the agent's: nothing there, too much at once, a key being answered, the buyer's turn. */
-    private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required'];
+    private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required', 'identity_required'];
 
     public function __construct(
         private AgentCommerceSwitch $switch,
@@ -32,6 +33,8 @@ final readonly class UcpService
         private AgentOrders $orders,
         private AgentErrors $errors,
         private ClockInterface $clock,
+        private AgentLinks $links,
+        private LinkEndpoints $linkEndpoints,
     ) {}
 
     public function on(): bool
@@ -49,6 +52,16 @@ final readonly class UcpService
         $capabilities = [];
         foreach (Ucp::CAPABILITIES as $name => $capability) {
             $capabilities[$name] = [['version' => Ucp::VERSION, 'spec' => Ucp::url($capability['spec']), 'schema' => Ucp::url($capability['schema'])] + (isset($capability['extends']) ? ['extends' => $capability['extends']] : [])];
+        }
+
+        if ($this->links->on()) {
+            // Design 76: the scopes a buyer can allow; an operation is never refused for lacking a link.
+            $capabilities[AgentLinks::CAPABILITY] = [[
+                'version' => Ucp::VERSION,
+                'spec' => Ucp::url('specification/common/identity-linking/'),
+                'schema' => Ucp::url('schemas/common/identity_linking.json'),
+                'config' => ['scopes' => array_fill_keys(AgentLinks::SCOPES, new \stdClass())],
+            ]];
         }
 
         // The shop's public keys, beside the `ucp` member as UCP places them: what it signs is checked with them.
@@ -76,10 +89,10 @@ final readonly class UcpService
      *
      * @throws UcpError
      */
-    public function call(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message): array
+    public function call(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message, #[\SensitiveParameter] ?string $bearer = null): array
     {
         try {
-            $answer = $this->answered($operation, $arguments, $agent, $key, $body, $message);
+            $answer = $this->answered($operation, $arguments, $agent, $key, $body, $message, $bearer);
         } catch (UcpError $e) {
             $this->met($agent, $operation, $e->ucpCode, $e->getMessage());
 
@@ -116,7 +129,7 @@ final readonly class UcpService
      *
      * @throws UcpError
      */
-    private function answered(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message): array
+    private function answered(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message, #[\SensitiveParameter] ?string $bearer): array
     {
         if (!$this->switch->on() || !isset(Ucp::OPERATIONS[$operation])) {
             throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
@@ -124,8 +137,14 @@ final readonly class UcpService
         if (preg_match('#^https://[^\s]+$#', $agent) !== 1) {
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
+        // A buyer's account link (design 76): the token says whom the request acts for, or the request is refused;
+        // it is never read as a request without one.
+        $buyer = $bearer === null ? null : $this->buyer($bearer, $operation);
         // Before anything is read or changed for it: a request that says it is signed is the agent's own, whole.
-        $this->signatures->check($message, $agent, \in_array($operation, Ucp::SIGNED, true));
+        // What is answered to a signed request only is also answered to the buyer's own link.
+        $this->signatures->check($message, $agent, \in_array($operation, Ucp::SIGNED, true) && $buyer === null);
+        // A signature that is there was checked: only then is the profile named proven to be the caller's.
+        $proven = ($message->headers['signature-input'] ?? '') !== '';
         $capabilities = $this->negotiate($this->profiles->fetch($agent), $operation);
         if ($capabilities === []) {
             return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()], 'messages' => [['type' => 'error', 'code' => 'capabilities_incompatible', 'content' => 'Your profile names none of the capabilities this operation needs, at version ' . Ucp::VERSION . '.', 'severity' => 'unrecoverable']]]];
@@ -141,7 +160,8 @@ final readonly class UcpService
             }
             // A key is its caller's, for the session it named: another agent, or another session, that sends the same
             // key is not answered with what this one was.
-            $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', $key]);
+            // And its buyer's link: an answer made for a linked buyer is not repeated to a request without the token.
+            $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', $buyer === null ? '' : 'link:' . $buyer->linkId, $key]);
             // Claimed before it runs, in one step the database decides: two requests with the key sent at once do
             // not both run it (PLAN 1011).
             $known = $this->answers->claim($key, hash('sha256', $body));
@@ -157,7 +177,7 @@ final readonly class UcpService
             }
         }
         try {
-            $answer = $this->run($operation, $arguments, $agent);
+            $answer = $this->run($operation, $arguments, $agent, $buyer, $proven);
         } catch (UcpError $e) {
             // Refused before anything changed: a retry may run it. What broke in the middle keeps its claim until
             // it runs out, so a retry is not run on top of half a change at once.
@@ -180,7 +200,7 @@ final readonly class UcpService
      *
      * @return array{status: int, body: array<string, mixed>}
      */
-    private function run(string $operation, array $arguments, string $agent): array
+    private function run(string $operation, array $arguments, string $agent, ?LinkedBuyer $buyer, bool $proven): array
     {
         $id = \is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
         $checkout = \is_array($arguments['checkout'] ?? null) ? $arguments['checkout'] : $arguments;
@@ -190,17 +210,39 @@ final readonly class UcpService
         return match ($operation) {
             'search_catalog' => ['status' => 200, 'body' => $this->search($arguments)],
             'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))))]],
-            'create_checkout' => self::created($this->checkouts->create($checkout, $agent)),
-            'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id)],
-            'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout)],
-            'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id)],
-            'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $agent)],
-            'create_cart' => self::created($this->checkouts->createCart($cart, $agent)),
-            'get_cart' => ['status' => 200, 'body' => $this->checkouts->getCart($id)],
-            'update_cart' => ['status' => 200, 'body' => $this->checkouts->updateCart($id, $cart)],
-            'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id)],
-            default => ['status' => 200, 'body' => $this->checkouts->cancel($id)],
+            'create_checkout' => self::created($this->checkouts->create($checkout, $agent, $buyer)),
+            'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id, $buyer)],
+            'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout, $buyer)],
+            'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id, $buyer)],
+            'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $proven ? $agent : null, $buyer)],
+            'create_cart' => self::created($this->checkouts->createCart($cart, $agent, $buyer)),
+            'get_cart' => ['status' => 200, 'body' => $this->checkouts->getCart($id, $buyer)],
+            'update_cart' => ['status' => 200, 'body' => $this->checkouts->updateCart($id, $cart, $buyer)],
+            'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id, $buyer)],
+            default => ['status' => 200, 'body' => $this->checkouts->cancel($id, $buyer)],
         };
+    }
+
+    /**
+     * Whom a request's token acts for, allowed what the operation needs.
+     *
+     * @throws UcpError 401 identity_required for a token that is wrong, ran out or was taken back; 403
+     *                  insufficient_scope for one the buyer did not allow this to. Both say how to go on, as
+     *                  RFC 6750 writes it.
+     */
+    private function buyer(#[\SensitiveParameter] string $bearer, string $operation): LinkedBuyer
+    {
+        $challenge = \sprintf('Bearer realm="%s", resource_metadata="%s"', $this->links->issuer() ?? $this->endpoints->rest(), $this->linkEndpoints->resourceMetadata());
+        $buyer = $this->links->authenticate($bearer);
+        if ($buyer === null) {
+            throw new UcpError(401, 'identity_required', 'The buyer\'s link does not hold: its token is wrong or ran out, or the buyer unlinked. Refresh the token, or ask the buyer to link again.', $challenge . ', error="invalid_token"');
+        }
+        $needs = AgentLinks::NEEDS[$operation] ?? null;
+        if ($needs !== null && !$buyer->may($needs)) {
+            throw new UcpError(403, 'insufficient_scope', \sprintf('The buyer did not allow this: it needs the scope %s.', $needs), $challenge . \sprintf(', error="insufficient_scope", scope="%s"', $needs));
+        }
+
+        return $buyer;
     }
 
     /**

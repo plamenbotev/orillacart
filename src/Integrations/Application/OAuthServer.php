@@ -467,7 +467,7 @@ final readonly class OAuthServer
      *
      * @param list<string> $registered
      */
-    private static function registered(string $redirect, array $registered): bool
+    public static function registered(string $redirect, array $registered): bool
     {
         if (\in_array($redirect, $registered, true)) {
             return true;

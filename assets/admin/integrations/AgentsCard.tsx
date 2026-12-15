@@ -1,8 +1,10 @@
 import {
+	Button,
 	Card,
 	CardBody,
 	CardHeader,
 	Notice,
+	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
@@ -103,11 +105,106 @@ export function AgentsCard() {
 								<code>{ state.version }</code>
 							</p>
 						) }
+						{ state.on && (
+							<AccountLinking
+								state={ state }
+								saving={ saving }
+								save={ save }
+							/>
+						) }
 						<AgentsWork activity={ state.activity } />
 					</>
 				) }
 			</CardBody>
 		</Card>
+	);
+}
+
+/**
+ * Whether buyers may link their account to a platform's agents (design 76), and which platforms may ask.
+ * @param props
+ * @param props.state
+ * @param props.saving
+ * @param props.save
+ */
+function AccountLinking( {
+	state,
+	saving,
+	save,
+}: {
+	state: AgentCommerce;
+	saving: boolean;
+	save: ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => void;
+} ) {
+	const [ platforms, setPlatforms ] = useState(
+		state.link_platforms.join( '\n' )
+	);
+	useEffect(
+		() => setPlatforms( state.link_platforms.join( '\n' ) ),
+		[ state.link_platforms ]
+	);
+	if ( ! state.linking_available ) {
+		return (
+			<p>
+				{ __(
+					'Buyers cannot link their account to an agent on this site yet: it needs pretty permalinks and https.',
+					'orillacart'
+				) }
+			</p>
+		);
+	}
+	return (
+		<>
+			<ToggleControl
+				__nextHasNoMarginBottom
+				label={ __(
+					'Buyers may link their account to an agent',
+					'orillacart'
+				) }
+				help={ __(
+					'A customer who says yes on your shop’s own page lets one platform’s agents shop as them: with their prices and saved addresses, and reading their orders. They still pay at your checkout, and can unlink on their account page. Only the platforms you name below may ask.',
+					'orillacart'
+				) }
+				checked={ state.linking }
+				disabled={ saving }
+				onChange={ ( linking ) => save( { linking } ) }
+			/>
+			{ state.linking && (
+				<>
+					<TextareaControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Platforms that may ask, one a line',
+							'orillacart'
+						) }
+						help={ __(
+							'The address each platform gives for account linking, such as agents.example.com. A platform you take off the list loses the links it had.',
+							'orillacart'
+						) }
+						value={ platforms }
+						disabled={ saving }
+						onChange={ setPlatforms }
+					/>
+					<Button
+						variant="secondary"
+						disabled={
+							saving ||
+							platforms === state.link_platforms.join( '\n' )
+						}
+						onClick={ () =>
+							save( {
+								link_platforms: platforms
+									.split( '\n' )
+									.map( ( line ) => line.trim() )
+									.filter( ( line ) => line !== '' ),
+							} )
+						}
+					>
+						{ __( 'Save the platforms', 'orillacart' ) }
+					</Button>
+				</>
+			) }
+		</>
 	);
 }
 

@@ -76,6 +76,7 @@
                 <li><a href="{{ urls.downloads }}"{{ section == 'downloads' ? ' aria-current="page"' }}>{{ __('Downloads') }}</a></li>
                 <li><a href="{{ urls.addresses }}"{{ section == 'addresses' ? ' aria-current="page"' }}>{{ __('Addresses') }}</a></li>
                 <li><a href="{{ urls.emails }}"{{ section == 'emails' ? ' aria-current="page"' }}>{{ __('Emails') }}</a></li>
+                {% if assistants ?? [] %}<li><a href="{{ urls.assistants }}"{{ section == 'assistants' ? ' aria-current="page"' }}>{{ __('Assistants') }}</a></li>{% endif %}
                 {% if tax_exemptions ?? false %}<li><a href="{{ urls.tax_exemptions }}"{{ section == 'tax-exemptions' ? ' aria-current="page"' }}>{{ __('Tax exemption') }}</a></li>{% endif %}
                 {% if wishlist ?? false %}<li><a href="{{ urls.wishlist }}"{{ section == 'wishlist' ? ' aria-current="page"' }}>{{ __('Wishlist') }}</a></li>{% endif %}
                 <li><a href="{{ urls.logout }}">{{ __('Log out') }}</a></li>
@@ -95,6 +96,23 @@
 
             {% elseif section == 'wishlist' %}
                 {% include 'storefront/_wishlist.html.twig' %}
+
+            {% elseif section == 'assistants' %}
+                <div class="orillacart-account__assistants" data-orillacart-assistants>
+                    <p>{{ __('These assistants may shop here as you. Unlink one and it stops at once; changing your password unlinks them all.') }}</p>
+                    {% for assistant in assistants %}
+                        <section class="orillacart-saved-address">
+                            <h3 class="orillacart-heading">{{ assistant.platform }}</h3>
+                            <ul>
+                                {% if 'dev.ucp.shopping.cart:manage' in assistant.scopes or 'dev.ucp.shopping.checkout:manage' in assistant.scopes %}<li>{{ __('Prepares carts and checkouts as you, with your prices and your saved addresses.') }}</li>{% endif %}
+                                {% if 'dev.ucp.shopping.order:read' in assistant.scopes %}<li>{{ __('Reads the orders you placed here.') }}</li>{% endif %}
+                            </ul>
+                            <p>{{ __('Linked on %s.')|format(assistant.linked_at|shop_date(false)) }} {{ assistant.last_used_at ? __('Last used on %s.')|format(assistant.last_used_at|shop_date(false)) : __('Not used yet.') }}</p>
+                            <p class="orillacart-message" role="alert" data-orillacart-message></p>
+                            <button type="button" class="wp-element-button orillacart-button orillacart-button--secondary" data-orillacart-unlink-assistant="{{ assistant.id }}">{{ __('Unlink') }}</button>
+                        </section>
+                    {% endfor %}
+                </div>
 
             {% elseif section == 'downloads' %}
                 {% if downloads %}

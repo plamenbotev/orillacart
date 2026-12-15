@@ -1,6 +1,6 @@
 # 76 · Buyers link their account to an agent
 
-Status: designed (2026-12-15), not built. PLAN items 679 (this page), 680–682 (to build). The protocol is UCP
+Status: built (2026-12-15). PLAN items 679 (this page), 680–682. The protocol is UCP
 2026-08-25, `dev.ucp.common.identity_linking`; the guide it will change is `docs/shoppers-agents.md`.
 
 An agent shops for a person without knowing who they are at the shop (design 75): visitor prices, no saved
@@ -71,3 +71,17 @@ used for thirty days.
 
 Identity providers and token exchange; `order:manage`; per-scope policies (`min_acr`, `require_mfa`); security
 event feeds (RISC). Paying with what the account holds waits for design 685.
+
+## As built
+
+- The sign-in is `AgentLinks`, the links the table `agent_links`; codes are kept apart from the manager's
+  (`LinkCodes`). The consent page is `AgentLinkConsent`, at `/?orillacart_agent_link=1`.
+- A session is linked when it is made (`AgentCheckout::$linkId`, `$customerId`), not later.
+- The session's cart stays a visitor's cart that is read as the customer: reading prices it for them and joins
+  nothing; changes are made as the visitor, so nothing is merged into the customer's own cart. An emptied cart is
+  read as a visitor's, as the account's own cart would otherwise show through.
+- `get_order` with a buyer's token needs no signature: the token is the proof. Without a signature the profile a
+  request names is not proven, so only the buyer's orders are answered, not that profile's sessions'.
+- An idempotency key is the link's too: an answer made for a linked buyer is not repeated to a request without
+  the token.
+- Left for later (PLAN 1020): the catalogue priced for the linked buyer.

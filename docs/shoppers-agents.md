@@ -27,7 +27,7 @@ only agents that sign their requests (see Signed requests).
 | Read it | `GET /carts/{id}` | `get_cart` |
 | Change it (the whole cart) | `PUT /carts/{id}` | `update_cart` |
 | End it | `POST /carts/{id}/cancel` | `cancel_cart` |
-| Read the order it became | `GET /orders/{id}` (signed) | `get_order` (signed) |
+| Read the order it became, or a linked buyer's own | `GET /orders/{id}` (signed, or with the buyer's token) | `get_order` (the same) |
 
 - **The catalogue is the shop page's.** The same search, only what shoppers may find (published, not behind a
   password, not "ask for the price"), priced as a visitor sees prices. Amounts are in the currency's smallest unit
@@ -88,6 +88,48 @@ capability, `dev.ucp.shopping.cart`).
   answered `not_found` in an error answer with status 200, as UCP writes it, not as a missing page.
 - Changes carry an `Idempotency-Key` (over MCP, cancelling does) and are counted per caller like a checkout's.
   Shop › Integrations counts a checkout as started when one is made from the cart, not when the cart is.
+
+## Buyers link their account
+
+A buyer can let one platform's agents shop as them (UCP's identity linking, `dev.ucp.common.identity_linking`;
+[design 76](designs/76-buyers-link-their-account.md)). Off until the owner says.
+
+**The owner.** Shop › Integrations › Shoppers' AI agents › "Buyers may link their account to an agent", and
+below it the platforms that may ask, one host a line (`agents.example.com`). Only a platform on the list may ask a
+customer for anything; one taken off the list loses the links it had. The site needs pretty permalinks and https.
+
+**The buyer.** The platform sends them to a page of the shop. They log in as at any time, and the page says which
+platform asks, named by its address, and what it will be able to do; they press Allow or Not now. An account that
+manages the shop cannot be linked. On their account page, under Assistants, they see the platforms they linked,
+when each last acted, and unlink one. Changing the password unlinks all of them; so does deleting the account or
+erasing the person.
+
+**What a linked agent gets.** With the buyer's token on a request:
+
+- a cart or checkout it makes is the customer's: their group's prices and tax exemption, and a checkout starts
+  with who they are (email, name) and where they have things sent (their saved address), which the agent may
+  replace. It is still a cart of its own: nothing is added to the cart the customer has open at the shop until
+  they open the agent's link, and they still review and pay at the shop's checkout;
+- only that link opens the session afterwards. Its id alone, or another buyer's token, finds nothing;
+- `get_order` answers the customer's own orders, wherever they were placed, as it answers an agent its session's
+  order (the street, phone and email left out), and needs no signature. An order placed at the shop's own
+  checkout has no `checkout_id`.
+
+Store credit, gift cards and downloads are not shown to an agent. A request without a token works as before.
+
+**For platforms.** OAuth 2.1, authorization code with PKCE (`S256` only), public clients.
+
+| | |
+| --- | --- |
+| Discovery | `/.well-known/oauth-protected-resource` names the issuer, `…/wp-json/orillacart/v1/ucp/oauth`; its metadata is at `/.well-known/oauth-authorization-server/wp-json/orillacart/v1/ucp/oauth` and at `{issuer}/.well-known/openid-configuration` |
+| Client | A client ID metadata document: `client_id` is its https address, whose host the owner named; `redirect_uris` matched exactly (a loopback's port aside); `token_endpoint_auth_method: none`. Nothing registers itself |
+| Scopes | `dev.ucp.shopping.cart:manage`, `dev.ucp.shopping.checkout:manage`, `dev.ucp.shopping.order:read`; all three when none is asked. Asked again for more, a link keeps what it had |
+| Authorization | The answer carries `code`, `state` and `iss` (RFC 9207). A code is good once, for ten minutes; shown a second time, it ends the link it made |
+| Tokens | `POST {issuer}/token`. Access tokens last an hour; refresh tokens thirty days and are used once: the one replaced, shown again after a minute, ends the link |
+| Revocation | `POST {issuer}/revoke` with `token` and `client_id` (RFC 7009): either token ends the link at once |
+| On a request | `Authorization: Bearer …`, over REST and over MCP's HTTP request. A token that is wrong, ran out or was taken back is 401 `identity_required` with `WWW-Authenticate: Bearer realm="{issuer}", resource_metadata="…", error="invalid_token"`; one the buyer did not allow the operation to is 403 `insufficient_scope` with the `scope` needed. A token the shop does not know is never read as no token |
+
+A session is linked when it is made: a token on a later request does not make an older session the buyer's.
 
 ## The order, for the agent that prepared it
 
@@ -254,5 +296,5 @@ private half is kept sealed, as the payment providers' keys are, and never leave
 ## Not yet
 
 Payment the agent completes with the buyer's proven consent (Google Pay, AP2 mandates; Stripe's delegated token
-for the Agentic Commerce Protocol), signing into the buyer's account (identity linking), order updates sent to the
-agent, and the cart capability.
+for the Agentic Commerce Protocol). The catalogue shows a linked buyer the prices every visitor sees; their own
+prices show once an item is in a cart or checkout.
