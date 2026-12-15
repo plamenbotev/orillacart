@@ -21,7 +21,9 @@ wp orillacart jobs work --loop [--queue=search,mail] [--batch=100] [--sleep=3] [
 - `--loop` keeps it running; it waits `--sleep` seconds when nothing is due.
 - `--queue` serves some lanes only, so a slow lane cannot hold up another: a worker or two for `mail`, more for
   `search` while the catalog is rebuilt. Without it, a worker serves every lane.
-- It stops cleanly when it ran `--max-jobs` jobs, ran `--max-time` seconds, used more than `--memory` megabytes,
+- It stops cleanly when it ran `--max-jobs` jobs, ran `--max-time` seconds, used more than `--memory` megabytes
+  (it raises PHP's `memory_limit` to hold that; on a host that does not let it, it stops at four fifths of the
+  limit instead of being killed mid-job),
   or was asked to restart; the supervisor then starts a fresh one. Restarting every hour or so keeps memory in
   check.
 - On SIGTERM, SIGINT or SIGQUIT it finishes its batch and stops, where PHP has the `pcntl` extension. Without it,

@@ -14,6 +14,7 @@ use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\JobSites;
 use OrillaCart\Jobs\Application\JobWorkers;
 use OrillaCart\Jobs\Application\SiteTurns;
+use OrillaCart\Jobs\Application\WorkerMemory;
 use OrillaCart\Shared\WordPress\CliCommand;
 use Psr\Clock\ClockInterface;
 
@@ -81,7 +82,7 @@ final readonly class JobsCommand implements CliCommand
      * : Stop after running this long.
      *
      * [--memory=<megabytes>]
-     * : Stop when the process uses more memory than this.
+     * : Stop when the process uses more memory than this. PHP's memory_limit is raised to hold it where the host allows; where not, the worker stops at four fifths of that limit.
      * ---
      * default: 256
      * ---
@@ -118,7 +119,14 @@ final readonly class JobsCommand implements CliCommand
         $loop = ($options['loop'] ?? false) !== false;
         $maxJobs = isset($options['max-jobs']) ? max(1, (int) $options['max-jobs']) : null;
         $maxTime = isset($options['max-time']) ? max(1, (int) $options['max-time']) : null;
-        $memory = max(32, (int) ($options['memory'] ?? 256)) * 1024 * 1024;
+        $asked = max(32, (int) ($options['memory'] ?? 256)) * 1024 * 1024;
+        // Room for what was asked, where the host lets a process raise its own limit; the worker then stops at
+        // what it got, never past it.
+        $wanted = WorkerMemory::wanted($asked, (string) \ini_get('memory_limit'));
+        if ($wanted !== null) {
+            ini_set('memory_limit', (string) $wanted);
+        }
+        $memory = WorkerMemory::limit($asked, (string) \ini_get('memory_limit'));
 
         $network = ($options['network'] ?? false) !== false;
         if ($network && !$this->sites->network()) {
@@ -185,7 +193,8 @@ final readonly class JobsCommand implements CliCommand
         try {
             while (true) {
                 // WordPress keeps posts, terms and options for the life of the process: read them afresh each batch.
-                if ($loop && \function_exists('wp_cache_flush_runtime')) {
+                // Without --loop too: what is due now may be thousands of batches (PLAN 1024).
+                if (\function_exists('wp_cache_flush_runtime')) {
                     wp_cache_flush_runtime();
                 }
                 $reason = false;
