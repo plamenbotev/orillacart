@@ -22,6 +22,7 @@ final readonly class UcpService
         private AgentCheckouts $checkouts,
         private AgentEndpoints $endpoints,
         private AgentSignatures $signatures,
+        private ShopSigningKeys $keys,
     ) {}
 
     public function on(): bool
@@ -30,7 +31,7 @@ final readonly class UcpService
     }
 
     /**
-     * /.well-known/ucp: the services, the capabilities, and (none yet) the payment handlers.
+     * /.well-known/ucp: the services, the capabilities, (none yet) the payment handlers, and the shop's public keys.
      *
      * @return array<string, mixed>
      */
@@ -41,6 +42,9 @@ final readonly class UcpService
             $capabilities[$name] = [['version' => Ucp::VERSION, 'spec' => Ucp::url($capability['spec']), 'schema' => Ucp::url($capability['schema'])] + (isset($capability['extends']) ? ['extends' => $capability['extends']] : [])];
         }
 
+        // The shop's public keys, beside the `ucp` member as UCP places them: what it signs is checked with them.
+        $keys = $this->keys->published();
+
         return ['ucp' => [
             'version' => Ucp::VERSION,
             'services' => [Ucp::SERVICE => [
@@ -49,7 +53,7 @@ final readonly class UcpService
             ]],
             'capabilities' => $capabilities,
             'payment_handlers' => new \stdClass(),
-        ]];
+        ]] + ($keys === [] ? [] : ['keys' => $keys]);
     }
 
     /**

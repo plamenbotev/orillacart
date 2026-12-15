@@ -90,6 +90,22 @@ changed it on the way.
 - Not checked yet: signatures in the Web Bot Auth shape (`tag="web-bot-auth"`, PLAN 1015); they are passed
   over, so a request with only such a signature is refused as covering too little.
 
+## The shop's own key
+
+The shop has a signing key of its own (ES256), so an agent can check what the shop signs. Its public half is in
+the shop's profile, in the top-level `keys` (a JWK set: `kid`, `kty`, `crv`, `x`, `y`, `use: sig`, `alg`); the
+private half is kept sealed, as the payment providers' keys are, and never leaves the shop.
+
+- The key is made the first time the profile is asked for while the shop sells through agents. Nothing is to be
+  set up.
+- `wp orillacart agents rotate` gives the shop a new key. The one before it stays in the profile for a week, so
+  what was signed with it shortly before still checks. Rotate when the key may have been seen by someone else.
+- A site whose salts changed can no longer open its key: the shop then makes a new one by itself and publishes
+  the old one a week more. `wp orillacart doctor --fix` seals the key again with the site's current salts, as it
+  does every sealed value.
+- Uninstalling with the shop's data removes the keys.
+- Nothing is signed with it yet: order updates sent to the agent (PLAN 684) are the first that will be.
+
 ## Limits and what is kept
 
 - Changes to sessions count per caller: 1 200 in 10 minutes (an agent platform calls for many shoppers from few

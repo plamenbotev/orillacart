@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
+use OrillaCart\Agents\Infrastructure\WordPress\OptionSigningKeyStore;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
@@ -80,6 +81,7 @@ final class ShoppersAgentsTest extends RestTestCase
             remove_filter('pre_http_request', $this->profiles, 10);
         }
         $this->wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $this->wasOn);
+        delete_option(OptionSigningKeyStore::OPTION);
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
         }
@@ -93,6 +95,16 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame(Ucp::VERSION, self::at($profile, 'ucp', 'version'));
         self::assertSame(['rest', 'mcp'], array_column(self::list(self::at($profile, 'ucp', 'services', Ucp::SERVICE)), 'transport'));
         self::assertArrayHasKey(Ucp::CHECKOUT, self::list(self::at($profile, 'ucp', 'capabilities')));
+        // PLAN 672: the shop's public signing key, beside the ucp member; the private half is kept sealed.
+        $published = self::list($profile['keys'] ?? null);
+        self::assertCount(1, $published);
+        self::assertIsArray($published[0]);
+        self::assertSame(['EC', 'P-256', 'sig', 'ES256'], [$published[0]['kty'] ?? null, $published[0]['crv'] ?? null, $published[0]['use'] ?? null, $published[0]['alg'] ?? null]);
+        self::assertSame(['kid', 'kty', 'crv', 'x', 'y', 'use', 'alg'], array_keys($published[0]), 'nothing of the private key');
+        self::assertSame($published, self::list($this->ucp()->profile()['keys'] ?? null), 'the same key each time');
+        $kept = (string) wp_json_encode(get_option(OptionSigningKeyStore::OPTION));
+        self::assertStringContainsString('orillacart:sealed:', $kept);
+        self::assertStringNotContainsString('PRIVATE KEY', $kept);
 
         $found = $this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'Agent guide', 'pagination' => ['limit' => 5]]);
         self::assertSame(200, $found->get_status(), (string) wp_json_encode($found->get_data()));
