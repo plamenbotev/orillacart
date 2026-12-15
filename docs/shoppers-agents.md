@@ -36,7 +36,9 @@ only agents that sign their requests (see Signed requests).
   to ship chosen, it is `requires_escalation` with a `payment_required` message and a `continue_url`. That link
   asks the buyer once ("An assistant prepared a cart for you…"), then
   gives the cart to the buyer's browser and opens the shop's checkout, filled with the buyer and address the agent
-  gave. They review it, choose how to pay, and place the order as any customer does: the shop's terms, payment
+  gave. A browser that holds a filled cart of its own keeps it, as a reminder's link does: the agent's items are
+  added to it, and the cart is then the buyer's, which the agent reads as it last saw it and changes no more
+  (`checkout_closed`), as when the buyer logs in with it. They review it, choose how to pay, and place the order as any customer does: the shop's terms, payment
   methods, 3-D Secure, confirmation email. The session is then `completed`, with the order's id and, as its
   `permalink_url`, the shop's account page: the buyer has the receipt's link in their confirmation email, and
   whoever holds the session's id (who made it, and need not be the buyer) is given none.
@@ -155,8 +157,8 @@ private half is kept sealed, as the payment providers' keys are, and never leave
   the session that order completed.
 - The endpoints act for no one: a session is its own cart, never the caller's cookies' or account's, so they take
   no nonce (agents call server to server) and need no account.
-- Opening the `continue_url` asks first, with a button; then it gives that cart to the browser, in place of the
-  cart it held. A browser that holds the cart already is not asked again. The cart's cookie is HttpOnly and set
+- Opening the `continue_url` asks first, with a button; then it gives that cart to the browser, or adds its
+  items to the filled cart the browser holds, which keeps its own token. A browser that holds the cart already is not asked again. The cart's cookie is HttpOnly and set
   at the site's own path, so on a network with sites in folders of one domain (`/shop-a/`, `/shop-b/`) another
   site's scripts cannot read it. They share the site's origin, though: a script on `/shop-b/` can still send
   requests to `/shop-a/`, which carry the cookie, and read the answers. Sites in folders trust one another's

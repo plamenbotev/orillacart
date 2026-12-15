@@ -464,6 +464,40 @@ final readonly class CartService
         });
     }
 
+    /**
+     * Joins a visitor's cart that was prepared for the shopper (by their AI agent) to the filled cart this browser
+     * holds, as a reminder's link does (recover()): the browser keeps its cart and its token, what the prepared
+     * cart held is added as far as there is room, and the prepared cart is gone. What followed it (the agent's
+     * checkout session) follows the browser's cart from then on (CartClaimed).
+     *
+     * @return bool false when the browser holds no filled cart of its own, or the prepared cart is gone or an
+     *              account's: nothing changed, and the prepared cart is the browser's to take as it is
+     */
+    public function joinTo(#[\SensitiveParameter] string $token, CartOwner $browser): bool
+    {
+        return $this->change(function (\Closure $tell) use ($token, $browser): bool {
+            // Under their locks, the prepared cart first, as recover() takes the reminded one.
+            $cart = $this->lockedCart($this->carts->findByToken($token));
+            if ($cart === null || $cart->customerId() !== null) {
+                return false;
+            }
+            $held = $browser->token === null || $browser->token === '' ? null : $this->lockedCart($this->carts->findByToken($browser->token));
+            if ($held === null || $held->id() === $cart->id() || $held->isEmpty() || $held->customerId() !== null && $held->customerId() !== $browser->customerId) {
+                return false;
+            }
+            $from = $cart->id();
+            $held->takeFrom($cart, $this->clock->now(), FormUploads::MAX_HELD);
+            $this->keepAddOns($held);
+            $this->carts->remove($cart);
+            $this->carts->save($held);
+            $this->uploads->holdNamed($held->fileHashes());
+            $tell(new CartChanged($held->id(), $held->customerId()));
+            $tell(new CartClaimed($from, $held->id(), $held->customerId()));
+
+            return true;
+        });
+    }
+
     /** Puts a coupon code a reminder offered in the owner's cart; checkout decides whether it holds. */
     public function offerCoupon(CartOwner $owner, string $code): ?string
     {

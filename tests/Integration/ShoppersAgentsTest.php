@@ -12,6 +12,8 @@ use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionSigningKeyStore;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\Dto\AddToCart;
+use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
@@ -182,6 +184,57 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertNotSame($ready, $this->body($other), 'the answer kept for the first session, with its buyer');
         $elsewhere = $this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, $buyer, $key, self::OLD_AGENT);
         self::assertNotSame($ready, $this->body($elsewhere), 'nor is another agent');
+    }
+
+    /**
+     * PLAN 667: a browser that holds a filled cart of its own keeps it when it opens the agent's link, with the
+     * agent's items added; the session follows the cart, which is no longer the agent's to change.
+     */
+    public function testABrowserWithACartOfItsOwnKeepsItAndGetsTheAgentsItems(): void
+    {
+        $this->actAs('administrator');
+        $own = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Own lamp ' . uniqid(), 'post_status' => 'publish']);
+        self::assertIsInt($own);
+        $this->posts[] = $own;
+        self::assertSame(200, $this->request('PUT', "/products/{$own}", ['price' => '30', 'type' => 'virtual', 'stock_mode' => 'always_available'], nonce: true)->get_status());
+        wp_set_current_user(0);
+        $carts = self::kernel()->container()->get(CartService::class);
+        \assert($carts instanceof CartService);
+        $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
+        \assert($checkouts instanceof AgentCheckouts);
+        $browser = $carts->add(new CartOwner(null), new AddToCart($own, quantity: 2))->newToken;
+        self::assertIsString($browser);
+        $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid()));
+        $id = $made['id'] ?? null;
+        self::assertIsString($id);
+        $token = $checkouts->handover($id);
+        self::assertIsString($token);
+
+        self::assertTrue($carts->joinTo($token, new CartOwner($browser)));
+
+        $cart = $carts->contents(new CartOwner($browser));
+        self::assertNotNull($cart, 'the browser\'s cart, under the token it had');
+        self::assertSame([$own, $this->product], array_map(static fn(CartLineView $line): int => $line->productId, $carts->cart(new CartOwner($browser))->cart->lines), 'its own, then the agent\'s');
+        self::assertNull($carts->contents(new CartOwner($token)), 'the agent\'s cart is gone into it');
+        self::assertFalse($carts->joinTo($token, new CartOwner($browser)), 'once');
+        self::assertNull($checkouts->handover($id), 'the link gives no cart again');
+        self::assertTrue($checkouts->isWithBuyer($id), 'it opens their checkout');
+        self::assertSame('shopper@example.com', $checkouts->given($cart->cartId)['email'] ?? null, 'which starts with what the agent gave');
+
+        $seen = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id));
+        self::assertSame(['prod_' . $this->product], array_map(static fn(mixed $l): mixed => self::at($l, 'item', 'id'), self::list($seen['line_items'] ?? null)), 'the agent sees what it put in, not what the browser held');
+        $changed = $this->body($this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 5]]], 'key-' . uniqid()));
+        self::assertContains('checkout_closed', array_column(self::list($changed['messages'] ?? null), 'code'), 'nor changes it');
+        self::assertCount(2, $carts->contents(new CartOwner($browser))->lines ?? []);
+
+        // A browser with no cart, or an empty one, is given the agent's as it is.
+        $other = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid()));
+        self::assertIsString($other['id'] ?? null);
+        $second = $checkouts->handover($other['id']);
+        self::assertIsString($second);
+        self::assertFalse($carts->joinTo($second, new CartOwner(null)));
+        self::assertFalse($carts->joinTo($second, new CartOwner($second)), 'nor is a cart joined to itself');
+        self::assertNotNull($carts->contents(new CartOwner($second)));
     }
 
     public function testABuyerWhoLogsInWithTheCartTakesTheSessionAlong(): void

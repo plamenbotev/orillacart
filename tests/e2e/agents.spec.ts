@@ -156,6 +156,51 @@ test( "a shopper's agent prepares the order and the buyer pays at the shop's che
 	expect( done.order?.id ).toMatch( /^\d+$/ );
 } );
 
+test( 'a buyer with a cart of their own keeps it when they open the agent’s link', async ( {
+	page,
+	request,
+} ) => {
+	// What the buyer put in their cart themselves.
+	await page.goto( shop.lampUrl );
+	await page.getByRole( 'button', { name: 'Add to cart' } ).click();
+	await expect( page.getByRole( 'status' ).first() ).toHaveText( /Added/ );
+	const cart = async (): Promise< { items: number; token: string } > => {
+		const cookies = await page.context().cookies();
+		const answer = await page.request.get(
+			'/?rest_route=/orillacart/v1/cart'
+		);
+		return {
+			items: ( ( await answer.json() ) as { items: number } ).items,
+			token:
+				cookies.find( ( cookie ) => cookie.name === 'orillacart_cart' )
+					?.value ?? '',
+		};
+	};
+	const before = await cart();
+	expect( before.items ).toBe( 1 );
+
+	const made = await ucp( request, 'POST', SESSIONS, {
+		line_items: [ { item: { id: `prod_${ shop.lamp }` }, quantity: 2 } ],
+	} );
+	await page.goto( made.continue_url ?? '/' );
+	await expect(
+		page.getByText( 'adds its items to the cart' )
+	).toBeVisible();
+	await page.getByRole( 'button', { name: 'Open the cart' } ).click();
+	await expect( page ).toHaveURL( shop.urls.checkout );
+
+	const after = await cart();
+	expect( after.items ).toBe( 3 );
+	expect( after.token ).toBe( before.token );
+	// The cart is the buyer's now: the agent sees what it put in, and changes it no more.
+	const seen = await ucp( request, 'GET', `${ SESSIONS }/${ made.id }` );
+	expect( seen.status ).toBe( 'requires_escalation' );
+	// Opened again, the link opens their checkout and adds nothing twice.
+	await page.goto( made.continue_url ?? '/' );
+	await expect( page ).toHaveURL( shop.urls.checkout );
+	expect( ( await cart() ).items ).toBe( 3 );
+} );
+
 test( 'a customer who opens the link logged in keeps the session going and pays at their checkout', async ( {
 	page,
 	request,

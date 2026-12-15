@@ -12,6 +12,7 @@ use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
+use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 
 /**
  * A session's continue_url (design 75): gives its cart to this browser and opens the shop's checkout, filled with
@@ -29,6 +30,8 @@ final readonly class AgentHandover
         private WordPressAgentEndpoints $endpoints,
         private ShopLinks $links,
         private ShopperCurrency $currency,
+        private CartService $carts,
+        private Shopper $shopper,
     ) {}
 
     /** The field of the button that takes the cart. */
@@ -40,7 +43,7 @@ final readonly class AgentHandover
         header('X-Robots-Tag: noindex');
         $form = \sprintf(
             '<p>%s</p><form method="post"><input type="hidden" name="%s" value="1"><p><button type="submit" class="button">%s</button></p></form>',
-            esc_html__('An assistant prepared a cart for you at this shop. Opening it replaces the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave.', 'orillacart'),
+            esc_html__('An assistant prepared a cart for you at this shop. Opening it adds its items to the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave.', 'orillacart'),
             esc_attr(self::CONFIRM),
             esc_html__('Open the cart', 'orillacart'),
         );
@@ -87,7 +90,7 @@ final readonly class AgentHandover
         header('Referrer-Policy: no-referrer');
         $verified = $this->endpoints->verify($id, $signature);
         // The buyer is asked first, with a button that posts back: the link is whoever made the session's to send,
-        // with an address of their choosing in it, and opening it replaces the cart this browser holds.
+        // with an address of their choosing in it, and opening it changes the cart this browser holds.
         // A browser that holds the cart already is not asked again.
         $token = $verified ? $this->checkouts->handover($id) : null;
         if ($token !== null && ($_COOKIE[CartOwner::COOKIE] ?? null) !== $token && !self::confirmed()) {
@@ -102,7 +105,11 @@ final readonly class AgentHandover
             wp_safe_redirect(home_url('/'), 303);
             exit;
         }
-        SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+        // A browser that holds a filled cart of its own keeps it, with the agent's items added (PLAN 667), as a
+        // reminder's link does; any other is given the agent's cart.
+        if (!$this->carts->joinTo($token, $this->shopper->cart())) {
+            SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+        }
         // The checkout shows the prices the agent showed: in the currency it priced the session in.
         $currency = $this->checkouts->currencyOf($id);
         if ($currency !== null) {
