@@ -447,6 +447,62 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame(404, $this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'x'])->get_status(), 'off until the owner switches it on');
     }
 
+    /**
+     * PLAN 674: the owner says which platforms' agents may buy. One turned away is answered 403 platform_blocked
+     * before its profile is read, on every operation, and is not listed among what stopped agents.
+     */
+    public function testTheOwnerChoosesWhichPlatformsAgentsMayBuy(): void
+    {
+        $was = [OptionAgentCommerceSwitch::WHICH_PLATFORMS => get_option(OptionAgentCommerceSwitch::WHICH_PLATFORMS), OptionAgentCommerceSwitch::NAMED_PLATFORMS => get_option(OptionAgentCommerceSwitch::NAMED_PLATFORMS)];
+        $search = fn(string $agent = self::AGENT): \WP_REST_Response => $this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'Agent guide'], null, $agent);
+        try {
+            self::assertSame(200, $search()->get_status(), 'any platform, until the owner says otherwise');
+
+            $saved = $this->choosePlatforms(['platforms' => 'except', 'platform_names' => ['https://Agent.example/profile.json']]);
+            self::assertSame(['except', ['agent.example']], [$saved['platforms'] ?? null, $saved['platform_names'] ?? null], 'an address is read as its host');
+            $refused = $search();
+            self::assertSame([403, 'platform_blocked'], [$refused->get_status(), $this->body($refused)['code'] ?? null]);
+            self::assertSame(403, $this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid())->get_status());
+            self::assertSame([], get_option(OptionAgentErrors::OPTION, []), 'a platform the owner turned away is no trouble to show them');
+            self::assertSame(424, $search('https://nowhere.invalid/profile.json')->get_status(), 'another platform is served: its profile is asked for');
+
+            $saved = $this->choosePlatforms(['platforms' => 'only']);
+            self::assertSame(['only', ['agent.example']], [$saved['platforms'] ?? null, $saved['platform_names'] ?? null], 'the list stays when only the choice changes');
+            self::assertSame(200, $search()->get_status());
+            self::assertSame(403, $search('https://nowhere.invalid/profile.json')->get_status(), 'one not named is turned away before its profile is asked for');
+            self::assertSame(403, $search('https://sub.agent.example/profile.json')->get_status(), 'a platform is its host exactly');
+
+            $this->actAs('administrator');
+            self::assertSame(422, $this->request('PUT', '/agent-commerce', ['platforms' => 'some'], nonce: true)->get_status());
+            self::assertSame(422, $this->request('PUT', '/agent-commerce', ['platform_names' => ['not a host']], nonce: true)->get_status());
+            wp_set_current_user(0);
+            self::assertSame(200, $search()->get_status(), 'a refused change changed nothing');
+
+            $this->choosePlatforms(['platforms' => 'any']);
+            self::assertSame(424, $search('https://nowhere.invalid/profile.json')->get_status());
+        } finally {
+            wp_set_current_user(0);
+            foreach ($was as $option => $value) {
+                $value === false ? delete_option($option) : update_option($option, $value);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<mixed>
+     */
+    private function choosePlatforms(array $body): array
+    {
+        $this->actAs('administrator');
+        $set = $this->request('PUT', '/agent-commerce', $body, nonce: true);
+        wp_set_current_user(0);
+        self::assertSame(200, $set->get_status(), (string) wp_json_encode($set->get_data()));
+
+        return $this->data($set);
+    }
+
     /** PLAN 1009: what a checkout session answers holds the buyer's details: no cache keeps it, an error neither. */
     /**
      * PLAN 673: a request the agent signed (RFC 9421, with a key its profile publishes) is taken when the signature

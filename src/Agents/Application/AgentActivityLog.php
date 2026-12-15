@@ -17,8 +17,8 @@ interface AgentActivityLog
     public function count(string $platform, string $what, \DateTimeImmutable $day): void;
 
     /**
-     * @return list<array{platform: string, started: int, handed: int, completed: int}> each platform's sums from
-     *                                                                                 that day on, the busiest first
+     * @return list<array{platform: string, started: int, handed: int, completed: int, last: string}> each platform's
+     *                                                                                               sums from that day on and the last day it did any (Y-m-d), the busiest first
      */
     public function since(\DateTimeImmutable $day): array;
 

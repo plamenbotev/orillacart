@@ -30,7 +30,7 @@ final readonly class AgentsWork
      * @return array{
      *     days: int,
      *     currency: string,
-     *     platforms: list<array{platform: string, started: int, handed: int, completed: int, abandoned: int, orders: int, total: string}>,
+     *     platforms: list<array{platform: string, started: int, handed: int, completed: int, last: string, abandoned: int, orders: int, total: string}>,
      *     errors: list<array{at: string, platform: string, operation: string, code: string, text: string}>
      * }
      */

@@ -28,11 +28,14 @@ final readonly class ProductCards
     /**
      * @param list<int> $ids
      * @param bool      $excerpts with a short description each, for rows
+     * @param int|null  $customer priced for this customer, not whoever is logged in: for one who is not at the
+     *                            browser, as a buyer whose agent asks (PLAN 1020)
      *
      * @return list<array<string, mixed>> in the order of the ids
      */
-    public function cards(array $ids, bool $excerpts = false): array
+    public function cards(array $ids, bool $excerpts = false, ?int $customer = null): array
     {
+        $customer ??= $this->shopper->customerId();
         self::prime($ids);
         // Not one behind a password the visitor has not given.
         $ids = array_values(array_filter($ids, static fn(int $id): bool => get_post_status($id) === 'publish' && !post_password_required($id)));
@@ -50,7 +53,7 @@ final readonly class ProductCards
             $pictures[$id] = has_post_thumbnail($shown[$id]) ? $shown[$id] : $id;
         }
         self::primePictures(array_values($pictures));
-        $offers = $this->shownPrices->offers($this->catalog->offers($ids, $this->shopper->customerId()), $this->shopper->customerId());
+        $offers = $this->shownPrices->offers($this->catalog->offers($ids, $customer), $customer);
         $urls = $this->links->products($ids);
         $ratings = $this->reviews->ratings($ids);
         $cards = [];

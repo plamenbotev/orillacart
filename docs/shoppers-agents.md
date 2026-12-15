@@ -30,8 +30,9 @@ only agents that sign their requests (see Signed requests).
 | Read the order it became, or a linked buyer's own | `GET /orders/{id}` (signed, or with the buyer's token) | `get_order` (the same) |
 
 - **The catalogue is the shop page's.** The same search, only what shoppers may find (published, not behind a
-  password, not "ask for the price"), priced as a visitor sees prices. Amounts are in the currency's smallest unit
-  (`1250` is €12.50). A product's variants are its variations; a simple product is its own. A variant's id
+  password, not "ask for the price"), priced as a visitor sees prices, or, with a linked buyer's token that may
+  gather a cart or a checkout, as that customer sees them. Amounts are in the currency's smallest unit
+  (`1250` is €12.50). The price filter reads the prices every visitor sees. A product's variants are its variations; a simple product is its own. A variant's id
   (`prod_12`, `prod_30_var_41`) is what a checkout takes.
 - **A checkout session is one of the shop's carts.** Items are added as a shopper adds them, refused for the same
   reasons (out of stock, not for sale, a cart rule), and priced by the shop's own checkout: taxes, discounts, fees,
@@ -218,13 +219,28 @@ shop's own pages.
   checkouts started, opened by the buyer (the link the agent handed them), ordered and abandoned, with the paid
   orders and sales the report counts for it; and the last 20 errors agents were answered (platform, what it
   tried, the error's code and words), so you see what stops agents buying: a product that cannot be ordered, a
-  missing signature, a profile the shop could not read. `activity` in `GET /agent-commerce`. The counts are kept
+  missing signature, a profile the shop could not read. Each platform's row says the last day it came.
+  `activity` in `GET /agent-commerce`. The counts are kept
   by day and platform, with nothing of a buyer in them, for 400 days; what a session still lacks (the buyer's
   email) is its state and no error, and the same error from the same platform is listed once in ten minutes.
 - Home shows how many of the last seven days' orders came through agents, once there is one; test orders are not
   counted.
 - The host is the profile's, as the agent named it in `UCP-Agent`: it is proven only when the request was signed
   (see Signed requests). Ask for signatures if the figure must not be claimed by another.
+
+## Which platforms may buy
+
+Shop › Integrations, "Platforms whose agents may buy": any (as it starts), only the ones you name, or any but the
+ones you name. A platform is named by its profile's host, exactly (`agents.example.com`; a subdomain is another
+platform), as the table of the agents' work shows it; up to 50. `platforms` (`any`, `only`, `except`) and
+`platform_names` in `PUT /agent-commerce`.
+
+- A platform turned away is answered 403 `platform_blocked` on every operation, before its profile is read, and
+  is not listed among what stopped agents.
+- Orders it already prepared stay as they are, and the buyer's link to the shop's checkout still opens.
+- A request without a signature only names its platform. Where the choice must hold against an agent that names
+  another's profile, also switch on "Only agents that sign their requests".
+- "Only the ones I name" with no platform named turns every agent away.
 
 ## Signed requests
 
@@ -296,5 +312,4 @@ private half is kept sealed, as the payment providers' keys are, and never leave
 ## Not yet
 
 Payment the agent completes with the buyer's proven consent (Google Pay, AP2 mandates; Stripe's delegated token
-for the Agentic Commerce Protocol). The catalogue shows a linked buyer the prices every visitor sees; their own
-prices show once an item is in a cart or checkout.
+for the Agentic Commerce Protocol).

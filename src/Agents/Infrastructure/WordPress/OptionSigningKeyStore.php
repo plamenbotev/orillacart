@@ -65,6 +65,8 @@ final readonly class OptionSigningKeyStore implements SigningKeyStore, HoldsSeal
         delete_option(self::OPTION);
         delete_option(OptionAgentCommerceSwitch::OPTION);
         delete_option(OptionAgentCommerceSwitch::SIGNATURES);
+        delete_option(OptionAgentCommerceSwitch::WHICH_PLATFORMS);
+        delete_option(OptionAgentCommerceSwitch::NAMED_PLATFORMS);
     }
 
     /**

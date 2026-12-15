@@ -4,6 +4,7 @@ import {
 	CardBody,
 	CardHeader,
 	Notice,
+	SelectControl,
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
@@ -91,6 +92,13 @@ export function AgentsCard() {
 							/>
 						) }
 						{ state.on && (
+							<WhichPlatforms
+								state={ state }
+								saving={ saving }
+								save={ save }
+							/>
+						) }
+						{ state.on && (
 							<p>
 								{ __(
 									'Agents find the shop at',
@@ -117,6 +125,94 @@ export function AgentsCard() {
 				) }
 			</CardBody>
 		</Card>
+	);
+}
+
+/**
+ * Which platforms' agents may buy (PLAN 674): any, only the ones the owner names, or any but those.
+ * @param props
+ * @param props.state
+ * @param props.saving
+ * @param props.save
+ */
+function WhichPlatforms( {
+	state,
+	saving,
+	save,
+}: {
+	state: AgentCommerce;
+	saving: boolean;
+	save: ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => void;
+} ) {
+	const [ names, setNames ] = useState( state.platform_names.join( '\n' ) );
+	useEffect(
+		() => setNames( state.platform_names.join( '\n' ) ),
+		[ state.platform_names ]
+	);
+	return (
+		<>
+			<SelectControl
+				__nextHasNoMarginBottom
+				__next40pxDefaultSize
+				label={ __( 'Platforms whose agents may buy', 'orillacart' ) }
+				help={ __(
+					'A platform is named by the address in the profile its agents send, such as agents.example.com; the table below shows the ones that came. An agent that does not sign its requests can name any platform, so also switch on “Only agents that sign their requests” where the choice must hold.',
+					'orillacart'
+				) }
+				value={ state.platforms }
+				disabled={ saving }
+				options={ [
+					{ value: 'any', label: __( 'Any', 'orillacart' ) },
+					{
+						value: 'only',
+						label: __( 'Only the ones I name', 'orillacart' ),
+					},
+					{
+						value: 'except',
+						label: __( 'Any but the ones I name', 'orillacart' ),
+					},
+				] }
+				onChange={ ( platforms ) => save( { platforms } ) }
+			/>
+			{ state.platforms !== 'any' && (
+				<>
+					<TextareaControl
+						__nextHasNoMarginBottom
+						label={
+							state.platforms === 'only'
+								? __(
+										'Platforms that may buy, one a line',
+										'orillacart'
+									)
+								: __(
+										'Platforms turned away, one a line',
+										'orillacart'
+									)
+						}
+						value={ names }
+						disabled={ saving }
+						onChange={ setNames }
+					/>
+					<Button
+						variant="secondary"
+						disabled={
+							saving ||
+							names === state.platform_names.join( '\n' )
+						}
+						onClick={ () =>
+							save( {
+								platform_names: names
+									.split( '\n' )
+									.map( ( line ) => line.trim() )
+									.filter( ( line ) => line !== '' ),
+							} )
+						}
+					>
+						{ __( 'Save the list', 'orillacart' ) }
+					</Button>
+				</>
+			) }
+		</>
 	);
 }
 
@@ -252,6 +348,9 @@ function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
 								{ __( 'Paid orders', 'orillacart' ) }
 							</th>
 							<th scope="col">{ __( 'Sales', 'orillacart' ) }</th>
+							<th scope="col">
+								{ __( 'Last came', 'orillacart' ) }
+							</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -266,6 +365,7 @@ function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
 								<td>
 									{ money( row.total, activity.currency ) }
 								</td>
+								<td>{ row.last }</td>
 							</tr>
 						) ) }
 					</tbody>

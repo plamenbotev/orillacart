@@ -27,7 +27,7 @@ final readonly class DbalAgentActivityLog implements AgentActivityLog
     public function since(\DateTimeImmutable $day): array
     {
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
-            "SELECT platform, SUM(started) AS started, SUM(handed) AS handed, SUM(completed) AS completed FROM {$this->table()} WHERE day >= ? GROUP BY platform ORDER BY started DESC, platform LIMIT 50",
+            "SELECT platform, SUM(started) AS started, SUM(handed) AS handed, SUM(completed) AS completed, MAX(day) AS last_day FROM {$this->table()} WHERE day >= ? GROUP BY platform ORDER BY started DESC, platform LIMIT 50",
             [$day->format('Y-m-d')],
         );
 
@@ -36,6 +36,7 @@ final readonly class DbalAgentActivityLog implements AgentActivityLog
             'started' => is_numeric($row['started']) ? (int) $row['started'] : 0,
             'handed' => is_numeric($row['handed']) ? (int) $row['handed'] : 0,
             'completed' => is_numeric($row['completed']) ? (int) $row['completed'] : 0,
+            'last' => \is_string($row['last_day']) ? substr($row['last_day'], 0, 10) : '',
         ], $rows);
     }
 

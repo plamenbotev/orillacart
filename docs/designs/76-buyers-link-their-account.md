@@ -84,4 +84,5 @@ event feeds (RISC). Paying with what the account holds waits for design 685.
   request names is not proven, so only the buyer's orders are answered, not that profile's sessions'.
 - An idempotency key is the link's too: an answer made for a linked buyer is not repeated to a request without
   the token.
-- Left for later (PLAN 1020): the catalogue priced for the linked buyer.
+- The catalogue is priced for the linked buyer too (PLAN 1020), when the link may gather a cart or a checkout; a
+  link that only reads orders is shown what a visitor is. The price filter reads the prices every visitor sees.

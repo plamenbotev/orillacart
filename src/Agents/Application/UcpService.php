@@ -17,8 +17,11 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class UcpService
 {
-    /** Answers that are no trouble of the agent's: nothing there, too much at once, a key being answered, the buyer's turn. */
-    private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required', 'identity_required'];
+    /**
+     * Answers that are no trouble of the agent's: nothing there, too much at once, a key being answered, the buyer's
+     * turn, a platform the owner turned away.
+     */
+    private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required', 'identity_required', 'platform_blocked'];
 
     public function __construct(
         private AgentCommerceSwitch $switch,
@@ -137,6 +140,10 @@ final readonly class UcpService
         if (preg_match('#^https://[^\s]+$#', $agent) !== 1) {
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
+        // The owner's choice of platforms (PLAN 674), before the profile is fetched or anything is read for it.
+        if (!$this->serves($agent)) {
+            throw new UcpError(403, 'platform_blocked', 'This shop does not sell through this platform\'s agents.');
+        }
         // A buyer's account link (design 76): the token says whom the request acts for, or the request is refused;
         // it is never read as a request without one.
         $buyer = $bearer === null ? null : $this->buyer($bearer, $operation);
@@ -208,8 +215,8 @@ final readonly class UcpService
         $cart = \is_array($arguments['cart'] ?? null) ? $arguments['cart'] : $checkout;
 
         return match ($operation) {
-            'search_catalog' => ['status' => 200, 'body' => $this->search($arguments)],
-            'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))))]],
+            'search_catalog' => ['status' => 200, 'body' => $this->search($arguments, self::pricedFor($buyer))],
+            'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))), self::pricedFor($buyer))]],
             'create_checkout' => self::created($this->checkouts->create($checkout, $agent, $buyer)),
             'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id, $buyer)],
             'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout, $buyer)],
@@ -221,6 +228,23 @@ final readonly class UcpService
             'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id, $buyer)],
             default => ['status' => 200, 'body' => $this->checkouts->cancel($id, $buyer)],
         };
+    }
+
+    /**
+     * Whether the owner serves the platform the profile is of, named by its host exactly. A profile a request only
+     * names is not proven to be its sender's: a choice of platforms holds against one that names another's when
+     * the owner also asks for signed requests.
+     */
+    private function serves(string $agent): bool
+    {
+        $which = $this->switch->whichPlatforms();
+        if ($which === AgentCommerceSwitch::ANY) {
+            return true;
+        }
+        $host = parse_url($agent, \PHP_URL_HOST);
+        $named = \is_string($host) && \in_array(strtolower($host), $this->switch->namedPlatforms(), true);
+
+        return $which === AgentCommerceSwitch::ONLY ? $named : !$named;
     }
 
     /**
@@ -246,6 +270,16 @@ final readonly class UcpService
     }
 
     /**
+     * Whose prices the catalogue shows (PLAN 1020): the linked buyer's own, when they let the agent gather a cart
+     * or a checkout for them, so what search says an item costs is what the session will. A link that only reads
+     * orders is shown what any visitor is.
+     */
+    private static function pricedFor(?LinkedBuyer $buyer): ?int
+    {
+        return $buyer !== null && ($buyer->may(AgentLinks::CART) || $buyer->may(AgentLinks::CHECKOUT)) ? $buyer->customerId : null;
+    }
+
+    /**
      * @param array<string, mixed> $made
      *
      * @return array{status: int, body: array<string, mixed>}
@@ -260,7 +294,7 @@ final readonly class UcpService
      *
      * @return array<string, mixed>
      */
-    private function search(array $arguments): array
+    private function search(array $arguments, ?int $customer): array
     {
         $filters = \is_array($arguments['filters'] ?? null) ? $arguments['filters'] : [];
         $price = \is_array($filters['price'] ?? null) ? $filters['price'] : [];
@@ -276,6 +310,7 @@ final readonly class UcpService
             \is_int($price['max'] ?? null) ? $price['max'] : null,
             \is_string($pagination['cursor'] ?? null) ? $pagination['cursor'] : null,
             max(1, min(24, $limit)),
+            $customer,
         );
     }
 

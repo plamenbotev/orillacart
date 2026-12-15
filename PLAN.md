@@ -979,7 +979,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
 | ✅ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | 23d8d3ae |
 | ✅ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | 676a05bf |
-| ⬜ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | 0f399b77 |
 | ⬜ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
@@ -1449,7 +1449,7 @@ refunds.
 | ⬜ | 1017 | P2 | Left by 668: an agent that says which language the buyer reads (in its request, or by the usual browser header) still gets product names and messages in the shop's main language. Answering in that language, where the shop has it, needs a site with Polylang or WPML to build and test against | |
 | ⬜ | 1018 | P3 | Left by 696: the sales report's export holds the figures by day only; the splits the screen shows beside them (payment methods, countries, shipping, where orders came from) are in no file. A second file, or a choice of which table to export | |
 | ✅ | 1019 | P1 | Found after 683–684: sessions were deleted a day after they ended, also those that became an order, so about 30 hours after a sale the agent could no longer read its order (`get_order` answered not found) nor be told when it shipped. A session that became an order now stays while the order does, without what it held of the buyer (`keepForItsOrder`); an order deleted takes it along | 18caef08 |
-| ⬜ | 1020 | P3 | Left by 681: a linked buyer's agent sees the catalogue's prices as any visitor does; the buyer's own prices (their group's) show only once an item is in a cart or checkout. Search and lookup would price for the linked customer | |
+| ✅ | 1020 | P3 | Left by 681: a linked buyer's agent sees the catalogue's prices as any visitor does; the buyer's own prices (their group's) show only once an item is in a cart or checkout. Search and lookup would price for the linked customer | |
 
 ### Handover: what is left of the security work (957–970)
 

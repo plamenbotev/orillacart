@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shop › Integrations: whether shoppers' agents buy here (design 75), and where they find the shop. */
 #[Route('/agent-commerce', methods: ['GET', 'PUT'], capability: Capability::MANAGE_SHOP)]
-#[Tool(risk: Tool::OPENING, method: 'PUT', wholeBody: ['on' => 'whether shoppers\' AI agents may buy here, through the Universal Commerce Protocol', 'signatures_required' => 'whether only agents that sign their requests are served; off, a signature is checked when a request has one', 'linking' => 'whether buyers may link their account to a platform\'s agents, which then shop as them: their prices, addresses and orders', 'link_platforms' => 'the hosts of the platforms that may ask a buyer to link, a list; a platform taken off it keeps no link'])]
+#[Tool(risk: Tool::OPENING, method: 'PUT', wholeBody: ['on' => 'whether shoppers\' AI agents may buy here, through the Universal Commerce Protocol', 'signatures_required' => 'whether only agents that sign their requests are served; off, a signature is checked when a request has one', 'linking' => 'whether buyers may link their account to a platform\'s agents, which then shop as them: their prices, addresses and orders', 'link_platforms' => 'the hosts of the platforms that may ask a buyer to link, a list; a platform taken off it keeps no link', 'platforms' => 'which platforms\' agents may buy: any, only (those in platform_names) or except (all but those)', 'platform_names' => 'the hosts of the platforms that choice names, a list'])]
 final readonly class AgentCommerceAction implements RequestHandlerInterface
 {
     public function __construct(
@@ -43,10 +43,16 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
             $signed = \is_array($body) ? ($body['signatures_required'] ?? null) : null;
             $linking = \is_array($body) ? ($body['linking'] ?? null) : null;
             $platforms = \is_array($body) ? ($body['link_platforms'] ?? null) : null;
-            if (($on === null && $signed === null && $linking === null && $platforms === null) || ($on !== null && !\is_bool($on)) || ($signed !== null && !\is_bool($signed)) || ($linking !== null && !\is_bool($linking))) {
-                throw new HttpException(422, 'orillacart_invalid', 'Say on, signatures_required or linking: true or false, or link_platforms: a list of hosts.');
+            $which = \is_array($body) ? ($body['platforms'] ?? null) : null;
+            $names = \is_array($body) ? ($body['platform_names'] ?? null) : null;
+            if ($which !== null && !\in_array($which, AgentCommerceSwitch::WHICH, true)) {
+                throw new HttpException(422, 'orillacart_invalid', 'platforms is any, only or except.');
             }
-            $hosts = $platforms === null ? null : self::hosts($platforms);
+            if (($on === null && $signed === null && $linking === null && $platforms === null && $which === null && $names === null) || ($on !== null && !\is_bool($on)) || ($signed !== null && !\is_bool($signed)) || ($linking !== null && !\is_bool($linking))) {
+                throw new HttpException(422, 'orillacart_invalid', 'Say on, signatures_required or linking: true or false, link_platforms or platform_names: a list of hosts, or platforms: any, only or except.');
+            }
+            $hosts = $platforms === null ? null : self::hosts($platforms, 'link_platforms');
+            $named = $names === null ? null : self::hosts($names, 'platform_names');
             if ($on !== null) {
                 $this->switch->set($on);
             }
@@ -55,6 +61,9 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
             }
             if ($linking !== null) {
                 $this->linking->set($linking);
+            }
+            if ($which !== null || $named !== null) {
+                $this->switch->choosePlatforms($which ?? $this->switch->whichPlatforms(), $named ?? $this->switch->namedPlatforms());
             }
             if ($hosts !== null) {
                 $this->linking->setPlatforms($hosts);
@@ -66,6 +75,9 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
         return $this->responder->exact([
             'on' => $this->switch->on(),
             'signatures_required' => $this->switch->signaturesRequired(),
+            // PLAN 674: which platforms' agents are served.
+            'platforms' => $this->switch->whichPlatforms(),
+            'platform_names' => $this->switch->namedPlatforms(),
             // Design 76: whether buyers may link their account, to which platforms, and whether this site can
             // offer it at all (it needs pretty permalinks and https).
             'linking' => $this->linking->on(),
@@ -86,10 +98,10 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
      *
      * @return list<string>
      */
-    private static function hosts(mixed $given): array
+    private static function hosts(mixed $given, string $field): array
     {
         if (!\is_array($given) || \count($given) > AgentLinkSettings::MOST_PLATFORMS) {
-            throw new HttpException(422, 'orillacart_invalid', \sprintf('link_platforms is a list of at most %d hosts.', AgentLinkSettings::MOST_PLATFORMS));
+            throw new HttpException(422, 'orillacart_invalid', \sprintf('%s is a list of at most %d hosts.', $field, AgentLinkSettings::MOST_PLATFORMS));
         }
         $hosts = [];
         foreach ($given as $entry) {

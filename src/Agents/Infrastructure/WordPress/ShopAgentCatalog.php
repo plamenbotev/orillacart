@@ -17,7 +17,8 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
 
 /**
  * The shop's products as a UCP catalogue: the shop page's search (ShopListing) and its cards (ProductCards), so
- * an agent finds what a shopper finds, published and not behind a password, priced as the shop shows a visitor.
+ * an agent finds what a shopper finds, published and not behind a password, priced as the shop shows a visitor,
+ * or the customer whose link the agent holds. The price filter reads the prices every visitor sees.
  * A product's variants are its variations, or, for a simple product, itself; a variant's id is what checkout
  * takes (AgentCheckouts::ITEM). Amounts are in the currency's smallest unit.
  */
@@ -29,7 +30,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private Currencies $currencies,
     ) {}
 
-    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit): array
+    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null): array
     {
         $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/', $cursor, $match) === 1 ? (int) $match[1] : 1;
         $words = SearchQuery::words($query ?? '');
@@ -50,13 +51,13 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             'view' => '',
         ];
         $result = $this->listing->search($choices, ($page - 1) * $limit, $limit, false);
-        $products = $this->products($result->ids, $currency);
+        $products = $this->products($result->ids, $currency, $customer);
         $more = $page * $limit < $result->total;
 
         return ['products' => $products, 'pagination' => ['has_next_page' => $more, 'total_count' => $result->total] + ($more ? ['cursor' => 'p' . ($page + 1)] : [])];
     }
 
-    public function lookup(array $ids): array
+    public function lookup(array $ids, ?int $customer = null): array
     {
         $productIds = [];
         foreach (\array_slice($ids, 0, 50) as $id) {
@@ -65,7 +66,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             }
         }
 
-        return $this->products(array_values(array_unique($productIds)), $this->currencies->current());
+        return $this->products(array_values(array_unique($productIds)), $this->currencies->current(), $customer);
     }
 
     /**
@@ -73,10 +74,10 @@ final readonly class ShopAgentCatalog implements AgentCatalog
      *
      * @return list<array<string, mixed>>
      */
-    private function products(array $ids, string $currency): array
+    private function products(array $ids, string $currency, ?int $customer): array
     {
         $products = [];
-        foreach ($this->cards->cards($ids, true) as $card) {
+        foreach ($this->cards->cards($ids, true, $customer) as $card) {
             $offer = $card['offer'];
             if (!$offer instanceof ProductOffer || $offer->priceHidden) {
                 continue;

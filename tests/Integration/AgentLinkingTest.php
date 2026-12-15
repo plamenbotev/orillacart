@@ -171,6 +171,13 @@ final class AgentLinkingTest extends RestTestCase
         $id = $mine['id'] ?? null;
         self::assertIsString($id);
         self::assertSame(2250, self::total($mine), 'the trade group\'s price');
+        // PLAN 1020: the catalogue says the same price the session will, to the buyer's agent only.
+        foreach ([[null, 1250], [$tokens['access_token'], 1125]] as [$bearer, $price]) {
+            $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $this->product]], null, $bearer));
+            self::assertSame($price, self::at($found, 'products', 0, 'variants', 0, 'price', 'amount'), $bearer === null ? 'a visitor\'s price' : 'the buyer\'s own');
+            $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/search', ['query' => get_the_title($this->product)], null, $bearer));
+            self::assertSame($price, self::at($found, 'products', 0, 'price_range', 'min', 'amount'));
+        }
         self::assertSame(get_userdata($this->customer)->user_email ?? null, self::at($mine, 'buyer', 'email'));
         $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
         self::assertInstanceOf(AgentCheckouts::class, $checkouts);

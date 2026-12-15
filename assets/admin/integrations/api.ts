@@ -226,6 +226,10 @@ export interface AgentCommerce {
 	on: boolean;
 	/** Whether only agents that sign their requests are served. */
 	signatures_required: boolean;
+	/** Which platforms' agents may buy: any, only those named, or any but those named. */
+	platforms: 'any' | 'only' | 'except';
+	/** The hosts that choice names. */
+	platform_names: string[];
 	/** Whether buyers may link their account to a platform's agents (design 76). */
 	linking: boolean;
 	/** The hosts of the platforms that may ask a buyer to link. */
@@ -251,6 +255,8 @@ export interface AgentPlatformWork {
 	started: number;
 	handed: number;
 	completed: number;
+	/** The last day it did any of these, as YYYY-MM-DD. */
+	last: string;
 	abandoned: number;
 	orders: number;
 	total: string;
@@ -272,7 +278,7 @@ export function fetchAgentCommerce(): Promise< AgentCommerce > {
 
 /**
  * Saves how the shop sells through shoppers' agents: whether at all, whether only to agents that sign their
- * requests, and whether buyers may link their account, to which platforms. What is left out stays as it is.
+ * requests, to which platforms, and whether buyers may link their account, to which platforms. What is left out stays as it is.
  *
  * @param changes What to change.
  */
@@ -280,7 +286,12 @@ export function saveAgentCommerce(
 	changes: Partial<
 		Pick<
 			AgentCommerce,
-			'on' | 'signatures_required' | 'linking' | 'link_platforms'
+			| 'on'
+			| 'signatures_required'
+			| 'linking'
+			| 'link_platforms'
+			| 'platforms'
+			| 'platform_names'
 		>
 	>
 ): Promise< AgentCommerce > {

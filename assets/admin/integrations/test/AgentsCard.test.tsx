@@ -14,6 +14,8 @@ const commerce = (
 ): AgentCommerce => ( {
 	on: true,
 	signatures_required: false,
+	platforms: 'any',
+	platform_names: [],
 	linking: false,
 	link_platforms: [],
 	linking_available: true,
@@ -81,6 +83,7 @@ describe( 'AgentsCard', () => {
 							started: 12,
 							handed: 7,
 							completed: 3,
+							last: '2026-12-14',
 							abandoned: 9,
 							orders: 2,
 							total: '180.5',
@@ -111,6 +114,7 @@ describe( 'AgentsCard', () => {
 				.map( ( cell ) => cell.textContent )
 		).toEqual( [ '12', '7', '3', '9', '2' ] );
 		expect( row ).toHaveTextContent( '180.50' );
+		expect( row ).toHaveTextContent( '2026-12-14' );
 		expect(
 			screen.getByText( 'What stopped agents lately' )
 		).toBeInTheDocument();
@@ -118,6 +122,46 @@ describe( 'AgentsCard', () => {
 		expect(
 			screen.getByText( 'This shop takes signed requests only.' )
 		).toBeInTheDocument();
+	} );
+
+	it( 'lets the owner say which platforms may buy, and names them only then', async () => {
+		mockedFetch.mockResolvedValueOnce( commerce() );
+		mockedFetch.mockResolvedValueOnce(
+			commerce( { platforms: 'except' } )
+		);
+		mockedFetch.mockResolvedValueOnce(
+			commerce( {
+				platforms: 'except',
+				platform_names: [ 'pushy.example' ],
+			} )
+		);
+		render( <AgentsCard /> );
+		const which = await screen.findByLabelText(
+			'Platforms whose agents may buy'
+		);
+		expect(
+			screen.queryByLabelText( 'Platforms turned away, one a line' )
+		).not.toBeInTheDocument();
+
+		await userEvent.selectOptions( which, 'except' );
+		expect( mockedFetch ).toHaveBeenLastCalledWith( {
+			path: '/orillacart/v1/agent-commerce',
+			method: 'PUT',
+			data: { platforms: 'except' },
+		} );
+
+		await userEvent.type(
+			await screen.findByLabelText( 'Platforms turned away, one a line' ),
+			'pushy.example\n'
+		);
+		await userEvent.click(
+			screen.getByRole( 'button', { name: 'Save the list' } )
+		);
+		expect( mockedFetch ).toHaveBeenLastCalledWith( {
+			path: '/orillacart/v1/agent-commerce',
+			method: 'PUT',
+			data: { platform_names: [ 'pushy.example' ] },
+		} );
 	} );
 
 	it( 'lets buyers link their account only to the platforms the owner names', async () => {

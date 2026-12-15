@@ -510,7 +510,7 @@ final class SimultaneousRequestsTest extends RestTestCase
             wp_set_current_user(0);
             self::assertSame(30, self::at($activity, 'days'));
             $mine = array_values(array_filter(\is_array(self::at($activity, 'platforms')) ? self::at($activity, 'platforms') : [], static fn(mixed $row): bool => \is_array($row) && ($row['platform'] ?? null) === 'agent.example'));
-            self::assertSame([['platform' => 'agent.example', 'started' => 3, 'handed' => 0, 'completed' => 2, 'abandoned' => 1]], array_map(static fn(array $row): array => array_diff_key($row, ['orders' => 0, 'total' => 0]), $mine));
+            self::assertSame([['platform' => 'agent.example', 'started' => 3, 'handed' => 0, 'completed' => 2, 'last' => gmdate('Y-m-d'), 'abandoned' => 1]], array_map(static fn(array $row): array => array_diff_key($row, ['orders' => 0, 'total' => 0]), $mine));
             $errors = array_values(array_filter(\is_array(self::at($activity, 'errors')) ? self::at($activity, 'errors') : [], static fn(mixed $error): bool => \is_array($error) && ($error['platform'] ?? null) === 'agent.example'));
             self::assertSame([['create_checkout', 'item_unavailable'], ['get_order', 'key_not_found'], ['get_order', 'signature_missing']], array_map(static fn(array $error): array => [$error['operation'], $error['code']], $errors), 'the newest first; a session that still lacks the buyer\'s email is no error, nor is an order that is not there');
         } finally {

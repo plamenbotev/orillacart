@@ -190,6 +190,18 @@ final class AgentSignaturesTest extends TestCase
             }
 
             public function requireSignatures(bool $required): void {}
+
+            public function whichPlatforms(): string
+            {
+                return self::ANY;
+            }
+
+            public function namedPlatforms(): array
+            {
+                return [];
+            }
+
+            public function choosePlatforms(string $which, array $hosts): void {}
         };
 
         return new AgentSignatures($profiles, $switch, new MockClock('2026-12-15 10:00:00'));
