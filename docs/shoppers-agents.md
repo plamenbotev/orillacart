@@ -42,8 +42,13 @@ only agents that sign their requests (see Signed requests).
   category's own name, or its id. `rating` (`value`, `scale_min` 1, `scale_max` 5, `count`) is there once the
   product has published reviews.
 - **Only what can be bought now.** `filters.in_stock: true` in a search leaves out what is sold out: a filter of
-  the shop's own, as UCP lets a business add. The shop's attribute and brand filters are not offered to agents
-  yet (PLAN 1022).
+  the shop's own, as UCP lets a business add.
+- **The filters shoppers see.** `filters.brands` takes brand names (or ids), any of them. `filters.options` takes
+  the shop's own filters, each with the values wanted, any of them: `{"Size": ["M", "L"], "Colour": ["Red"]}`. A
+  filter is named by the label shoppers see beside the product list, or by the name a product's `options` carry;
+  the values are the option labels, in any case. Every filter given must hold. A brand or a filter the shop has
+  not finds nothing, never everything. The results come in the shop's own order, or by best match when there
+  are words: UCP has no field to choose an order.
 - **A checkout session is one of the shop's carts.** Items are added as a shopper adds them, refused for the same
   reasons (out of stock, not for sale, a cart rule), and priced by the shop's own checkout: taxes, discounts, fees,
   the ways to ship to the address given. What cannot be ordered comes back as a message on its line

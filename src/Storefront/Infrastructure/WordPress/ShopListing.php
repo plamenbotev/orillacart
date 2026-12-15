@@ -244,9 +244,11 @@ final readonly class ShopListing
     }
 
     /**
+     * The shop's filters a listing of the category shows, or of the whole shop.
+     *
      * @return list<SearchFilterView>
      */
-    private function definitions(?int $categoryId): array
+    public function definitions(?int $categoryId): array
     {
         if ($categoryId === null || $categoryId === 0) {
             return $this->search->filters();

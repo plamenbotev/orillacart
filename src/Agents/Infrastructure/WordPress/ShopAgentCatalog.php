@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\OptionView;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
 use OrillaCart\Reviews\Application\Dto\RatingView;
@@ -34,19 +35,26 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private Currencies $currencies,
     ) {}
 
-    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null, bool $inStock = false): array
+    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null, bool $inStock = false, array $brands = [], array $options = []): array
     {
         $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/', $cursor, $match) === 1 ? (int) $match[1] : 1;
         $words = SearchQuery::words($query ?? '');
         $currency = $this->currencies->current();
+        $category = self::category($categories);
+        $brandIds = self::brands($brands);
+        $chosen = $this->chosen($options, $category);
+        if ($brandIds === null || $chosen === null) {
+            // A brand or a filter the shop has not: nothing, never everything.
+            return ['products' => [], 'pagination' => ['has_next_page' => false, 'total_count' => 0]];
+        }
         $choices = [
             'category' => '',
-            'category_id' => self::category($categories),
+            'category_id' => $category,
             'tag' => '',
             'tag_id' => null,
             'search' => $words,
-            'brands' => [],
-            'options' => [],
+            'brands' => $brandIds,
+            'options' => $chosen,
             'price_min' => $priceMin === null ? null : $this->major($priceMin, $currency),
             'price_max' => $priceMax === null ? null : $this->major($priceMax, $currency),
             'in_stock' => $inStock,
@@ -207,6 +215,58 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         }
 
         return $categories === [] ? null : 0;
+    }
+
+    /**
+     * The brands named, by id or name: null when some were named and the shop has none of them.
+     *
+     * @param list<string> $brands
+     *
+     * @return list<int>|null
+     */
+    private static function brands(array $brands): ?array
+    {
+        $ids = [];
+        foreach ($brands as $brand) {
+            $term = ctype_digit($brand) ? get_term((int) $brand, ProductBrandTaxonomy::NAME) : get_term_by('name', $brand, ProductBrandTaxonomy::NAME);
+            if ($term instanceof \WP_Term) {
+                $ids[] = $term->term_id;
+            }
+        }
+
+        return $brands !== [] && $ids === [] ? null : \array_slice(array_values(array_unique($ids)), 0, SearchQuery::MAX_BRANDS);
+    }
+
+    /**
+     * The shop's filters an agent chose, by filter key: a filter is named by its label as shoppers see it, by its
+     * key, or by an attribute it covers (the name a product's options carry). Null when one is no filter of the
+     * shop's for this category.
+     *
+     * @param array<string, list<string>> $options
+     *
+     * @return array<string, list<string>>|null
+     */
+    private function chosen(array $options, ?int $category): ?array
+    {
+        if ($options === []) {
+            return [];
+        }
+        $keys = [];
+        foreach ($this->listing->definitions($category) as $filter) {
+            foreach ([$filter->key, $filter->label, ...array_values($filter->translations), ...$filter->attributes] as $name) {
+                $keys[mb_strtolower($name)] ??= $filter->key;
+            }
+        }
+        $chosen = [];
+        foreach ($options as $name => $values) {
+            $key = $keys[mb_strtolower($name)] ?? null;
+            if ($key === null) {
+                return null;
+            }
+            $chosen[$key] = array_values(array_unique([...$chosen[$key] ?? [], ...$values]));
+        }
+
+        return $chosen;
     }
 
     /**

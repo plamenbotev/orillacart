@@ -313,7 +313,45 @@ final readonly class UcpService
             $customer,
             // A filter of the shop's own, as UCP lets a business add: only what can be bought now (PLAN 677).
             ($filters['in_stock'] ?? null) === true,
+            // And the filters shoppers see beside the product list, by the names they see (PLAN 1022).
+            self::words($filters['brands'] ?? null),
+            self::chosen($filters['options'] ?? null),
         );
+    }
+
+    /**
+     * The first strings of a list an agent gave, each within what a name takes; one string is a list of one.
+     *
+     * @return list<string>
+     */
+    private static function words(mixed $given): array
+    {
+        $words = [];
+        foreach (\is_string($given) ? [$given] : (\is_array($given) ? $given : []) as $word) {
+            if (\is_string($word) && trim($word) !== '' && mb_strlen($word) <= 100) {
+                $words[] = trim($word);
+            }
+        }
+
+        return \array_slice(array_values(array_unique($words)), 0, 20);
+    }
+
+    /**
+     * The shop's filters an agent chose: the first ten, by name.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function chosen(mixed $given): array
+    {
+        $chosen = [];
+        foreach (\is_array($given) ? $given : [] as $name => $values) {
+            $values = self::words($values);
+            if (\is_string($name) && trim($name) !== '' && mb_strlen($name) <= 100 && $values !== [] && \count($chosen) < 10) {
+                $chosen[trim($name)] = $values;
+            }
+        }
+
+        return $chosen;
     }
 
     /**

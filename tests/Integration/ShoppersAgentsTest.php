@@ -16,6 +16,7 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
@@ -497,6 +498,57 @@ final class ShoppersAgentsTest extends RestTestCase
         } finally {
             wp_delete_term((int) $child['term_id'], ProductCategoryTaxonomy::NAME);
             wp_delete_term((int) $parent['term_id'], ProductCategoryTaxonomy::NAME);
+        }
+    }
+
+    /**
+     * PLAN 1022: an agent narrows a search as a shopper does beside the product list: by brand, and by the
+     * shop's own filters, named as shoppers see them or as a product's options are. What the shop has not finds
+     * nothing.
+     */
+    public function testAnAgentNarrowsASearchByBrandAndTheShopsFilters(): void
+    {
+        $this->actAs('administrator');
+        $mark = uniqid();
+        $made = [];
+        foreach (['Matte', 'Gloss'] as $finish) {
+            $post = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => "Agent tile {$finish} {$mark}", 'post_status' => 'publish']);
+            self::assertIsInt($post);
+            $this->posts[] = $post;
+            $saved = $this->request('PUT', "/products/{$post}", ['price' => '8', 'stock_mode' => 'always_available', 'attributes' => [['name' => "Finish {$mark}", 'options' => [['name' => $finish]]]]], nonce: true);
+            self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
+            $made[$finish] = 'prod_' . $post;
+        }
+        $brand = wp_insert_term("Tilers {$mark}", ProductBrandTaxonomy::NAME);
+        self::assertIsArray($brand);
+        $filter = $this->request('POST', '/search-filters', ['label' => "Surface {$mark}", 'key' => 'surface_' . $mark, 'attributes' => ["Finish {$mark}"]], nonce: true);
+        self::assertSame(201, $filter->get_status(), (string) wp_json_encode($filter->get_data()));
+        $filterId = self::at($this->data($filter), 'id');
+        self::assertIsInt($filterId);
+        try {
+            wp_set_object_terms((int) substr($made['Gloss'], 5), [(int) $brand['term_id']], ProductBrandTaxonomy::NAME);
+            $runner = self::kernel()->container()->get(JobRunner::class);
+            self::assertInstanceOf(JobRunner::class, $runner);
+            while ($runner->work(['search'], 100, 'test')->count() > 0);
+            wp_set_current_user(0);
+            $found = fn(array $filters): array => array_map(
+                static fn(mixed $product): mixed => self::at($product, 'id'),
+                self::list(self::at($this->body($this->ucpRequest('POST', '/ucp/catalog/search', ['query' => "tile {$mark}", 'filters' => $filters])), 'products')),
+            );
+
+            self::assertEqualsCanonicalizing(array_values($made), $found([]));
+            self::assertSame([$made['Matte']], $found(['options' => ["Surface {$mark}" => ['Matte']]]), 'by the name shoppers see');
+            self::assertSame([$made['Gloss']], $found(['options' => ["finish {$mark}" => 'gloss']]), 'by the name the product\'s option carries, in any case');
+            self::assertEqualsCanonicalizing(array_values($made), $found(['options' => ["Surface {$mark}" => ['Matte', 'Gloss']]]), 'any of the values');
+            self::assertSame([$made['Gloss']], $found(['brands' => ["Tilers {$mark}"]]));
+            self::assertSame([], $found(['brands' => ["Tilers {$mark}"], 'options' => ["Surface {$mark}" => ['Matte']]]), 'every filter holds together');
+            self::assertSame([], $found(['brands' => ['No such brand ' . $mark]]), 'an unknown brand finds nothing, never everything');
+            self::assertSame([], $found(['options' => ['No such filter ' . $mark => ['Matte']]]), 'and so does an unknown filter');
+        } finally {
+            $this->actAs('administrator');
+            $this->request('DELETE', "/search-filters/{$filterId}", nonce: true);
+            wp_delete_term((int) $brand['term_id'], ProductBrandTaxonomy::NAME);
+            wp_set_current_user(0);
         }
     }
 
