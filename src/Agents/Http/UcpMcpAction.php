@@ -141,6 +141,7 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             ['name' => 'update_checkout', 'description' => 'The whole checkout session again: lines, buyer and fulfilment as given.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id, 'checkout' => $checkout], 'required' => ['meta', 'id', 'checkout']]],
             ['name' => 'complete_checkout', 'description' => 'The shop takes no delegated payment: this answers where the buyer completes it (continue_url).', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id, 'checkout' => ['type' => 'object']], 'required' => ['meta', 'id']]],
             ['name' => 'cancel_checkout', 'description' => 'Ends the checkout session and empties its cart.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id], 'required' => ['meta', 'id']]],
+            ['name' => 'get_order', 'description' => 'The order a buyer placed from one of your checkout sessions, as it is now: what shipped, with tracking, and what was refunded. Answered to a signed request only.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => ['type' => 'string', 'description' => 'The order\'s id, as the completed session gave it']], 'required' => ['meta', 'id']]],
         ];
     }
 }

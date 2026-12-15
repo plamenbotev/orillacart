@@ -23,6 +23,7 @@ only agents that sign their requests (see Signed requests).
 | Change it (the whole session) | `PUT /checkout-sessions/{id}` | `update_checkout` |
 | Ask to complete it | `POST /checkout-sessions/{id}/complete` | `complete_checkout` |
 | Cancel it | `POST /checkout-sessions/{id}/cancel` | `cancel_checkout` |
+| Read the order it became | `GET /orders/{id}` (signed) | `get_order` (signed) |
 
 - **The catalogue is the shop page's.** The same search, only what shoppers may find (published, not behind a
   password, not "ask for the price"), priced as a visitor sees prices. Amounts are in the currency's smallest unit
@@ -62,6 +63,29 @@ only agents that sign their requests (see Signed requests).
 - Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
   comes at that very moment.
 - `Request-Id` is echoed back.
+
+## The order, for the agent that prepared it
+
+Once the buyer has placed the order, the agent whose session it was can read how it stands (UCP's order
+capability, `dev.ucp.shopping.order`): `GET /orders/{id}` with the id the completed session gave, or `get_order`
+over MCP.
+
+- **Signed requests only**, whatever the owner chose for the rest: an order's number can be guessed, and the name
+  in `UCP-Agent` is anyone's to write, so the shop answers the platform that proves it is the one (see Signed
+  requests). An unsigned request is refused `signature_missing` (401); an order of another platform's session, of
+  the shop's own pages, or none at all is `not_found` (404) alike.
+- The answer is the order as it is now: `checkout_id`, the lines with `quantity { original, total, fulfilled }`
+  and their status (`processing`, `partial`, `fulfilled`, `removed`), `fulfillment.expectations` (what ships and
+  where to, what is digital), `fulfillment.events` (each shipment with its carrier, tracking number and link, as
+  `processing`, `shipped`, `delivered` or `returned_to_sender`; for a shop that books no shipments, one `shipped`
+  event when the order left), `adjustments` (each refund, its amount below zero, with the lines it was for),
+  the totals, and the `attribution` the agent sent.
+- What the buyer gave the shop is not read back: no name, street, phone, email or way of paying. The destination
+  is the town, region, postcode and country. `permalink_url` is the shop's account page, where the buyer finds the
+  order with their own number and email.
+- A line's `total` is what is left of it after refunds; a cancelled order's lines are `removed`, with a message.
+- A buyer who linked their account reading their own orders through any agent is not built (PLAN 680–682), nor
+  are updates sent to the agent as they happen (PLAN 684): the agent asks.
 
 ## What the agent says of the buyer
 

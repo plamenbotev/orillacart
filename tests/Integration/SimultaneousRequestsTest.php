@@ -14,6 +14,7 @@ use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Payment\Application\Payments;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 
 /**
  * PLAN 737: races tested as races. Each test sends several requests at the same moment, every one a process with
@@ -24,6 +25,7 @@ use OrillaCart\Settings\Application\SettingsService;
 final class SimultaneousRequestsTest extends RestTestCase
 {
     private const string AGENT = 'https://agent.example/profile.json';
+    private const string OTHER_AGENT = 'https://other-agent.example/profile.json';
 
     /** @var list<int> */
     private array $posts = [];
@@ -255,10 +257,14 @@ final class SimultaneousRequestsTest extends RestTestCase
     {
         $wasOn = get_option(OptionAgentCommerceSwitch::OPTION);
         update_option(OptionAgentCommerceSwitch::OPTION, '1');
-        $profile = self::agentsProfile();
+        $agent = new SigningAgent();
+        $stranger = new SigningAgent('another-platform');
+        $profile = self::agentsProfile([self::AGENT => [$agent->jwk()], self::OTHER_AGENT => [$stranger->jwk()]]);
         add_filter('pre_http_request', $profile, 10, 3);
+        $address = $_SERVER['REQUEST_URI'] ?? null;
         try {
             delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
+            delete_transient('orillacart_ucp_agent_' . md5(self::OTHER_AGENT));
             $create = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/checkout-sessions');
             foreach (['UCP-Agent' => 'profile="' . self::AGENT . '"', 'Request-Id' => 'req-' . uniqid(), 'Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
                 $create->set_header($name, $value);
@@ -312,23 +318,103 @@ final class SimultaneousRequestsTest extends RestTestCase
             $week = $this->data($this->request('GET', '/home'))['week'] ?? null;
             self::assertIsArray($week);
             self::assertSame(1, $week['from_agents'] ?? null, 'of the two orders placed');
+
+            // PLAN 683: the agent reads the order its session placed, with a signed request, and no other does.
+            $number = $first['number'];
+            $others = array_values(array_diff(array_map(intval(...), $this->db()->get_col("SELECT id FROM {$this->db()->prefix}orillacart_orders")), [$number]));
+            self::assertCount(1, $others);
+            wp_set_current_user(0);
+            $read = fn(SigningAgent $as, string $who, int $order, bool $signed = true): \WP_REST_Response => $this->orderAsAgent($as, $who, $order, $signed);
+            $unsigned = $read($agent, self::AGENT, $number, false);
+            self::assertSame([401, 'signature_missing'], [$unsigned->get_status(), self::code($unsigned)]);
+            self::assertSame(404, $read($stranger, self::OTHER_AGENT, $number)->get_status(), 'another platform, signing as itself');
+            self::assertSame(401, $read($stranger, self::AGENT, $number)->get_status(), 'another\'s key under the agent\'s name');
+            self::assertSame(404, $read($agent, self::AGENT, $others[0])->get_status(), 'an order no session of its placed');
+            $answer = $read($agent, self::AGENT, $number);
+            self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+            $order = json_decode((string) wp_json_encode($answer->get_data()), true);
+            self::assertIsArray($order);
+            self::assertSame([(string) $number, $session['id'], 'EUR'], [$order['id'] ?? null, $order['checkout_id'] ?? null, $order['currency'] ?? null]);
+            self::assertSame(['original' => 1, 'total' => 1, 'fulfilled' => 0], self::at($order, 'line_items', 0, 'quantity'));
+            self::assertSame(['processing', 'prod_' . $this->product, 3333], [self::at($order, 'line_items', 0, 'status'), self::at($order, 'line_items', 0, 'item', 'id'), self::at($order, 'line_items', 0, 'item', 'price')]);
+            self::assertSame(3833, array_column(array_filter(\is_array($order['totals'] ?? null) ? $order['totals'] : [], is_array(...)), 'amount', 'type')['total'] ?? null);
+            self::assertSame(['shipping', ['address_locality' => 'Sofia', 'postal_code' => '1000', 'address_country' => 'BG']], [self::at($order, 'fulfillment', 'expectations', 0, 'method_type'), self::at($order, 'fulfillment', 'expectations', 0, 'destination')]);
+            self::assertSame(['campaign_id' => 'spring', 'gclid' => 'abc-123'], $order['attribution'] ?? null);
+            $whole = (string) wp_json_encode($order);
+            foreach (['ada@example.com', 'Lovelace', 'Vitosha', '+359'] as $private) {
+                self::assertStringNotContainsString($private, $whole, 'what the buyer gave the shop is not the agent\'s to read back');
+            }
+            // Sent: the line is fulfilled, and the order says when it left.
+            $this->actAs('administrator');
+            foreach ($this->data($this->request('GET', "/orders/{$number}"))['status'] === 'processing' ? ['shipped'] : ['processing', 'shipped'] as $status) {
+                $moved = $this->request('PUT', "/orders/{$number}/status", ['status' => $status], nonce: true);
+                self::assertSame(200, $moved->get_status(), $status . ': ' . (string) wp_json_encode($moved->get_data()));
+            }
+            wp_set_current_user(0);
+            $sent = json_decode((string) wp_json_encode($read($agent, self::AGENT, $number)->get_data()), true);
+            self::assertIsArray($sent);
+            self::assertSame([1, 'fulfilled', 'shipped'], [self::at($sent, 'line_items', 0, 'quantity', 'fulfilled'), self::at($sent, 'line_items', 0, 'status'), self::at($sent, 'fulfillment', 'events', 0, 'type')]);
+            // Money given back is an adjustment, written below zero, with the line it was for.
+            $this->actAs('administrator');
+            self::assertSame(200, $this->request('POST', "/orders/{$number}/paid", [], nonce: true)->get_status());
+            $refunded = $this->request('POST', "/orders/{$number}/refunds", ['amount' => '33.33', 'lines' => [['line' => 0, 'quantity' => 1]], 'outside' => true], nonce: true);
+            self::assertContains($refunded->get_status(), [200, 201], (string) wp_json_encode($refunded->get_data()));
+            wp_set_current_user(0);
+            $after = json_decode((string) wp_json_encode($read($agent, self::AGENT, $number)->get_data()), true);
+            self::assertIsArray($after);
+            self::assertSame(['refund', 'completed', [['type' => 'total', 'amount' => -3333]], [['id' => 'li_0', 'quantity' => -1]]], [self::at($after, 'adjustments', 0, 'type'), self::at($after, 'adjustments', 0, 'status'), self::at($after, 'adjustments', 0, 'totals'), self::at($after, 'adjustments', 0, 'line_items')]);
+            self::assertSame([['original' => 1, 'total' => 0, 'fulfilled' => 0], 'removed'], [self::at($after, 'line_items', 0, 'quantity'), self::at($after, 'line_items', 0, 'status')]);
         } finally {
             remove_filter('pre_http_request', $profile, 10);
+            $_SERVER['REQUEST_URI'] = $address;
             $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
             $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_order_facets WHERE kind = 'source' AND value = 'agent:agent.example'");
         }
+    }
+
+    private static function at(mixed $value, int|string ...$path): mixed
+    {
+        foreach ($path as $step) {
+            $value = \is_array($value) ? ($value[$step] ?? null) : null;
+        }
+
+        return $value;
+    }
+
+    private static function code(\WP_REST_Response $response): mixed
+    {
+        $data = json_decode((string) wp_json_encode($response->get_data()), true);
+
+        return \is_array($data) ? $data['code'] ?? null : null;
+    }
+
+    /** GET /ucp/orders/{id} as the platform's agent sends it: signed with its key, or not at all. */
+    private function orderAsAgent(SigningAgent $agent, string $profile, int $order, bool $signed): \WP_REST_Response
+    {
+        $route = self::NAMESPACE . '/ucp/orders/' . $order;
+        $headers = ['UCP-Agent' => 'profile="' . $profile . '"'];
+        $headers += $signed ? $agent->sign('GET', 'shop.example', '/' . rest_get_url_prefix() . $route, $headers, '') : [];
+        $request = new \WP_REST_Request('GET', $route);
+        foreach ($headers + ['Host' => 'shop.example', 'Request-Id' => 'req-' . uniqid()] as $name => $value) {
+            $request->set_header($name, $value);
+        }
+        $_SERVER['REQUEST_URI'] = '/' . rest_get_url_prefix() . $route;
+
+        return rest_do_request($request);
     }
 
     /**
      * The agent's profile, answered here in place of the web: read once and remembered by the shop, so the
      * requests sent at once need not fetch it.
      *
+     * @param array<string, list<array<string, string>>> $keys the public keys each profile publishes, by its address
+     *
      * @return \Closure(mixed, array<mixed>, string): mixed
      */
-    private static function agentsProfile(): \Closure
+    private static function agentsProfile(array $keys = []): \Closure
     {
-        return static function (mixed $pre, array $args, string $url): mixed {
-            if ($url !== self::AGENT) {
+        return static function (mixed $pre, array $args, string $url) use ($keys): mixed {
+            if (!isset($keys[$url]) && $url !== self::AGENT) {
                 return $pre;
             }
             $capabilities = [];
@@ -336,7 +422,7 @@ final class SimultaneousRequestsTest extends RestTestCase
                 $capabilities[$name] = [['version' => Ucp::VERSION]];
             }
 
-            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities]]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+            return ['headers' => [], 'body' => (string) wp_json_encode(['ucp' => ['version' => Ucp::VERSION, 'capabilities' => $capabilities], 'keys' => $keys[$url] ?? []]), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
         };
     }
 

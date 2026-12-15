@@ -54,6 +54,7 @@ final class RouteSecurityGateTest extends TestCase
         // Shoppers' agents (UCP, design 75): what shoppers find, and checkout sessions of their own carts, each by
         // an id only its agent was given; nothing of a customer's, nothing while the owner has not switched it on.
         'GET /ucp/checkout-sessions/{id}',
+        'GET /ucp/orders/{id}',
         'POST /ucp/catalog/lookup',
         'POST /ucp/catalog/search',
         'POST /ucp/checkout-sessions',

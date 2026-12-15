@@ -25,6 +25,7 @@ final readonly class UcpService
         private AgentSignatures $signatures,
         private ShopSigningKeys $keys,
         private Currencies $currencies,
+        private AgentOrders $orders,
     ) {}
 
     public function on(): bool
@@ -78,7 +79,7 @@ final readonly class UcpService
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
         // Before anything is read or changed for it: a request that says it is signed is the agent's own, whole.
-        $this->signatures->check($message, $agent);
+        $this->signatures->check($message, $agent, \in_array($operation, Ucp::SIGNED, true));
         $capabilities = $this->negotiate($this->profiles->fetch($agent), $operation);
         if ($capabilities === []) {
             return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()], 'messages' => [['type' => 'error', 'code' => 'capabilities_incompatible', 'content' => 'Your profile names none of the capabilities this operation needs, at version ' . Ucp::VERSION . '.', 'severity' => 'unrecoverable']]]];
@@ -145,6 +146,7 @@ final readonly class UcpService
             'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id)],
             'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout)],
             'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id)],
+            'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $agent)],
             default => ['status' => 200, 'body' => $this->checkouts->cancel($id)],
         };
     }

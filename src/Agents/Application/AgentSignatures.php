@@ -33,15 +33,19 @@ final readonly class AgentSignatures
 
     /**
      * @param string $agent the profile the request names, whose keys sign it
+     * @param bool   $must  whether what is asked for is given to a signed request only, whatever the owner chose
      *
      * @throws UcpError 401 signature_missing, signature_invalid, key_not_found; 400 digest_mismatch,
      *                  algorithm_unsupported; and what reading the profile throws
      */
-    public function check(SignedMessage $message, string $agent): void
+    public function check(SignedMessage $message, string $agent, bool $must = false): void
     {
         $input = $message->headers['signature-input'] ?? '';
         $signature = $message->headers['signature'] ?? '';
         if ($input === '' && $signature === '') {
+            if ($must) {
+                throw new UcpError(401, 'signature_missing', 'This is answered to a signed request only: sign it with a key your profile publishes (Signature-Input, Signature).');
+            }
             if ($this->switch->signaturesRequired()) {
                 throw new UcpError(401, 'signature_missing', 'This shop takes signed requests only: sign it with a key your profile publishes (Signature-Input, Signature).');
             }

@@ -18,7 +18,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * UCP's REST binding (design 75): the catalogue's search and lookup, and checkout sessions. Agents call it server
+ * UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server
  * to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what
  * it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every
  * change names an Idempotency-Key and is counted per caller; reads are not counted.
@@ -29,6 +29,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route('/ucp/checkout-sessions/{id}', methods: ['GET', 'PUT'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
 #[Route('/ucp/checkout-sessions/{id}/complete', methods: ['POST'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
 #[Route('/ucp/checkout-sessions/{id}/cancel', methods: ['POST'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
+#[Route('/ucp/orders/{id}', methods: ['GET'], capability: Route::PUBLIC, requirements: ['id' => '[1-9][0-9]{0,17}'], signed: true, changes: false)]
 final readonly class UcpRestAction implements RequestHandlerInterface
 {
     /** Agents' changes per caller: as many as two carts' worth a second, over ten minutes (TransientRateLimiter). */
@@ -55,6 +56,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             $route->path === '/ucp/catalog/search' => 'search_catalog',
             $route->path === '/ucp/catalog/lookup' => 'lookup_catalog',
             $route->path === '/ucp/checkout-sessions' => 'create_checkout',
+            str_starts_with($route->path, '/ucp/orders/') => 'get_order',
             str_ends_with($route->path, '/complete') => 'complete_checkout',
             str_ends_with($route->path, '/cancel') => 'cancel_checkout',
             $method === 'PUT' => 'update_checkout',
