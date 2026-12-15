@@ -431,6 +431,23 @@ final class SimultaneousRequestsTest extends RestTestCase
             $updates->changed($number);
             self::assertSame(0, $waiting());
 
+            // PLAN 1019: days later the session is still the order's, without what it held of the buyer; one that
+            // became no order is gone.
+            $sessions = $this->db()->prefix . 'orillacart_agent_checkouts';
+            $create->set_header('Idempotency-Key', 'key-' . uniqid());
+            $left = self::at(json_decode((string) wp_json_encode(rest_do_request($create)->get_data()), true), 'id');
+            self::assertIsString($left);
+            $this->db()->query((string) $this->db()->prepare('UPDATE %i SET expires_at = %s WHERE id IN (%s, %s)', $sessions, gmdate('Y-m-d H:i:s', time() - 3 * 86400), $session['id'], $left));
+            $later = self::kernel()->container()->get(AgentCheckouts::class);
+            self::assertInstanceOf(AgentCheckouts::class, $later);
+            $later->forgetOld();
+            self::assertSame(['1', '0'], [
+                $this->db()->get_var((string) $this->db()->prepare('SELECT COUNT(*) FROM %i WHERE id = %s AND order_id = %d AND shown IS NULL AND address IS NULL AND context IS NULL AND attribution IS NOT NULL', $sessions, $session['id'], $number)),
+                $this->db()->get_var((string) $this->db()->prepare('SELECT COUNT(*) FROM %i WHERE id = %s', $sessions, $left)),
+            ]);
+            self::assertSame(200, $read($agent, self::AGENT, $number)->get_status(), 'the agent still reads its order');
+            self::assertSame(404, $read($stranger, self::OTHER_AGENT, $number)->get_status());
+
             // PLAN 693: add-ons and extension scripts hear that an agent's checkout became an order, and from which platform.
             $heard = new \ArrayObject();
             $listener = static function (mixed ...$arguments) use ($heard): void {

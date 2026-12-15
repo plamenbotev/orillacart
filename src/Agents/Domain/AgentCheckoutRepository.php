@@ -24,6 +24,15 @@ interface AgentCheckoutRepository
 
     public function save(AgentCheckout $checkout): void;
 
-    /** @return int how many sessions over for a day were removed */
+    /** Removes the sessions that ended before then and became no order. */
     public function forgetOlderThan(\DateTimeImmutable $before): int;
+
+    /**
+     * @return list<AgentCheckout> the sessions that ended before then, became an order, and still hold what they
+     *                             showed of the buyer
+     */
+    public function orderedBefore(\DateTimeImmutable $before, int $limit): array;
+
+    /** Removes the sessions of an order that is no more. */
+    public function forgetOfOrder(int $orderId): void;
 }

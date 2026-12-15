@@ -8,6 +8,7 @@ use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\AgentOrderUpdates;
 use OrillaCart\Cart\Domain\Event\CartClaimed;
 use OrillaCart\Cart\Domain\Event\CartOrdered;
+use OrillaCart\Ordering\Domain\Event\OrderDeleted;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
@@ -24,6 +25,12 @@ final readonly class RecordAgentOrders
         $this->checkouts->ordered($event->cartId, $event->orderId);
         // The agent hears of the order from the start (PLAN 684).
         $this->updates->changed($event->orderId);
+    }
+
+    #[AsEventListener]
+    public function deleted(OrderDeleted $event): void
+    {
+        $this->checkouts->orderDeleted($event->orderId);
     }
 
     #[AsEventListener]

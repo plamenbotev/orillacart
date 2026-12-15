@@ -232,6 +232,20 @@ class AgentCheckout
     }
 
     /**
+     * Long done, it stays for its order alone (PLAN 1019): which platform's session the order came from, so the
+     * agent can still ask how it stands and be told, and what the agent said brought the buyer. What it gave of
+     * the buyer goes, as the order has its own.
+     */
+    public function keepForItsOrder(\DateTimeImmutable $now): void
+    {
+        $this->buyer = [];
+        $this->address = null;
+        $this->shown = null;
+        $this->context = null;
+        $this->updatedAt = $now;
+    }
+
+    /**
      * A privacy request erased the buyer: what the agent gave of them goes, with the session as it was shown (its
      * fulfilment names the address), and a session still open ends, as there is no one left to hand it to.
      */

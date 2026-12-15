@@ -222,10 +222,26 @@ final readonly class AgentCheckouts
         return \in_array($session->status($this->clock->now()), [AgentCheckout::COMPLETED, AgentCheckout::CANCELED], true);
     }
 
-    /** Sessions a day past their end are forgotten: the cart and the order are the shop's to keep. */
+    /**
+     * Sessions a day past their end are forgotten: the cart is the shop's to keep. One that became an order stays
+     * as long as the order does, for the order alone: the agent asks how it stands, and is told, long after
+     * (PLAN 1019). What it held of the buyer goes all the same.
+     */
     public function forgetOld(): int
     {
-        return $this->sessions->forgetOlderThan($this->clock->now()->sub(new \DateInterval('P1D')));
+        $before = $this->clock->now()->sub(new \DateInterval('P1D'));
+        foreach ($this->sessions->orderedBefore($before, 500) as $session) {
+            $session->keepForItsOrder($this->clock->now());
+            $this->sessions->save($session);
+        }
+
+        return $this->sessions->forgetOlderThan($before);
+    }
+
+    /** An order deleted takes its sessions along. */
+    public function orderDeleted(int $orderId): void
+    {
+        $this->sessions->forgetOfOrder($orderId);
     }
 
     /**

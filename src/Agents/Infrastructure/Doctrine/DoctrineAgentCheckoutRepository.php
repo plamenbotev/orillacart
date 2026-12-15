@@ -57,9 +57,23 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
     public function forgetOlderThan(\DateTimeImmutable $before): int
     {
         $removed = $this->entityManager->createQueryBuilder()->delete(AgentCheckout::class, 'c')
-            ->where('c.expiresAt < :before')->setParameter('before', $before)
+            ->where('c.expiresAt < :before AND c.orderId IS NULL')->setParameter('before', $before)
             ->getQuery()->execute();
 
         return \is_int($removed) ? $removed : 0;
+    }
+
+    public function orderedBefore(\DateTimeImmutable $before, int $limit): array
+    {
+        /** @var list<AgentCheckout> */
+        return $this->entityManager->createQuery('SELECT c FROM ' . AgentCheckout::class . ' c WHERE c.expiresAt < :before AND c.orderId IS NOT NULL AND c.shown IS NOT NULL ORDER BY c.expiresAt ASC')
+            ->setParameter('before', $before)->setMaxResults($limit)->getResult();
+    }
+
+    public function forgetOfOrder(int $orderId): void
+    {
+        $this->entityManager->createQueryBuilder()->delete(AgentCheckout::class, 'c')
+            ->where('c.orderId = :order')->setParameter('order', $orderId)
+            ->getQuery()->execute();
     }
 }

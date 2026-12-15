@@ -84,6 +84,9 @@ over MCP.
   is the town, region, postcode and country. `permalink_url` is the shop's account page, where the buyer finds the
   order with their own number and email.
 - A line's `total` is what is left of it after refunds; a cancelled order's lines are `removed`, with a message.
+- The session stays the order's for as long as the shop keeps the order, so the agent can ask months later. A day
+  after it ended, what the session held of the buyer (contact, address, what it showed) is dropped; an order
+  deleted takes its session along, and a session that became no order is forgotten a day after it ended.
 - A buyer who linked their account reading their own orders through any agent is not built (PLAN 680–682).
 
 ### The agent is told when the order changes
