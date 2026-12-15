@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Domain\AgentActivityDay;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Agents\Domain\Event\AgentCheckoutCompleted;
@@ -60,6 +61,7 @@ final readonly class AgentCheckouts
         private ClockInterface $clock,
         private OrderService $orders,
         private EventDispatcherInterface $events,
+        private AgentActivityLog $activity,
     ) {}
 
     /**
@@ -84,6 +86,7 @@ final readonly class AgentCheckouts
         $session->set($buyer, $address, $option, $this->clock->now());
         $session->hinted($context, self::attribution($checkout), $this->clock->now());
         $this->sessions->save($session);
+        $this->counted($session, AgentActivityDay::STARTED);
 
         return $this->answer($session, $messages);
     }
@@ -178,6 +181,25 @@ final readonly class AgentCheckouts
         return $session === null || $this->over($session) || $session->isClaimed() ? null : $session->cartToken();
     }
 
+    /** The buyer opened the session's link and has its cart: counted once for the session. */
+    public function handed(string $id): void
+    {
+        $session = $this->sessions->find($id);
+        if ($session !== null && $session->handed($this->clock->now())) {
+            $this->sessions->save($session);
+            $this->counted($session, AgentActivityDay::HANDED);
+        }
+    }
+
+    /** @param AgentActivityDay::STARTED|AgentActivityDay::HANDED|AgentActivityDay::COMPLETED $what */
+    private function counted(AgentCheckout $session, string $what): void
+    {
+        $platform = parse_url($session->agent(), \PHP_URL_HOST);
+        if (\is_string($platform) && $platform !== '') {
+            $this->activity->count(strtolower($platform), $what, $this->clock->now());
+        }
+    }
+
     /** An open session a customer logged in with: its link opens the checkout, the cart is their account's. */
     public function isWithBuyer(string $id): bool
     {
@@ -235,6 +257,8 @@ final readonly class AgentCheckouts
             $this->sessions->save($session);
         }
 
+        $this->activity->forgetBefore($this->clock->now()->modify('-400 days'));
+
         return $this->sessions->forgetOlderThan($before);
     }
 
@@ -264,6 +288,7 @@ final readonly class AgentCheckouts
         if ($session !== null && !$session->isFinal()) {
             $session->ordered($orderId, $this->clock->now());
             $this->sessions->save($session);
+            $this->counted($session, AgentActivityDay::COMPLETED);
             // The order says which platform prepared it (PLAN 669): the host of the agent's profile.
             $platform = parse_url($session->agent(), \PHP_URL_HOST);
             if (\is_string($platform) && $platform !== '') {

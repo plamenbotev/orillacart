@@ -81,6 +81,10 @@ class AgentCheckout
     #[ORM\Column(type: 'sealed_json', nullable: true)]
     private ?array $attribution = null;
 
+    /** When the buyer opened the agent's link and took the cart: once, for the counts (PLAN 695). */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $handedAt = null;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(length: 40)]
@@ -214,6 +218,17 @@ class AgentCheckout
             $this->status = $status;
             $this->updatedAt = $now;
         }
+    }
+
+    /** @return bool whether this is the first time the buyer took it */
+    public function handed(\DateTimeImmutable $now): bool
+    {
+        if ($this->handedAt !== null) {
+            return false;
+        }
+        $this->handedAt = $now;
+
+        return true;
     }
 
     /** The order the buyer placed from its cart, at the shop's checkout. */

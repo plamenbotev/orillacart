@@ -6,6 +6,7 @@ namespace OrillaCart\Agents\Application;
 
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
+use Psr\Clock\ClockInterface;
 
 /**
  * The shop as a UCP business (design 75): its profile, and each operation an agent asks for over REST or MCP. An
@@ -15,6 +16,9 @@ use OrillaCart\Shared\Http\Signatures\SignedMessage;
  */
 final readonly class UcpService
 {
+    /** Answers that are no trouble of the agent's: nothing there, too much at once, a key being answered, the buyer's turn. */
+    private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required'];
+
     public function __construct(
         private AgentCommerceSwitch $switch,
         private PlatformProfiles $profiles,
@@ -26,6 +30,8 @@ final readonly class UcpService
         private ShopSigningKeys $keys,
         private Currencies $currencies,
         private AgentOrders $orders,
+        private AgentErrors $errors,
+        private ClockInterface $clock,
     ) {}
 
     public function on(): bool
@@ -71,6 +77,46 @@ final readonly class UcpService
      * @throws UcpError
      */
     public function call(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message): array
+    {
+        try {
+            $answer = $this->answered($operation, $arguments, $agent, $key, $body, $message);
+        } catch (UcpError $e) {
+            $this->met($agent, $operation, $e->ucpCode, $e->getMessage());
+
+            throw $e;
+        }
+        // An answer that is an error whole: what a session still lacks (the buyer's email) is its state, no failure.
+        $failed = \is_array($answer['body']['ucp'] ?? null) && ($answer['body']['ucp']['status'] ?? null) === 'error';
+        foreach ($failed && \is_array($answer['body']['messages'] ?? null) ? $answer['body']['messages'] : [] as $said) {
+            if (\is_array($said) && ($said['type'] ?? null) === 'error' && \is_string($said['code'] ?? null)) {
+                $this->met($agent, $operation, $said['code'], \is_string($said['content'] ?? null) ? $said['content'] : '');
+            }
+        }
+
+        return $answer;
+    }
+
+    /**
+     * Kept for the owner, who sees what stops agents buying (PLAN 695): not what says nothing of an agent's trouble
+     * (nothing there, too many at once, the buyer's turn to pay), and only for a profile named as one is.
+     */
+    private function met(string $agent, string $operation, string $code, string $text): void
+    {
+        $platform = preg_match('#^https://[^\s]+$#', $agent) === 1 ? parse_url($agent, \PHP_URL_HOST) : null;
+        if (!\is_string($platform) || $platform === '' || !isset(Ucp::OPERATIONS[$operation]) || \in_array($code, self::UNREMARKABLE, true) || !$this->switch->on()) {
+            return;
+        }
+        $this->errors->met(strtolower($platform), $operation, $code, $text, $this->clock->now());
+    }
+
+    /**
+     * @param array<mixed> $arguments
+     *
+     * @return array{status: int, body: array<string, mixed>}
+     *
+     * @throws UcpError
+     */
+    private function answered(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message): array
     {
         if (!$this->switch->on() || !isset(Ucp::OPERATIONS[$operation])) {
             throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');

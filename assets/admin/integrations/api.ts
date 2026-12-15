@@ -230,6 +230,32 @@ export interface AgentCommerce {
 	profile: string;
 	rest: string;
 	mcp: string;
+	/** What agents did here in the last `days` days, and the last errors they were answered. */
+	activity: {
+		days: number;
+		currency: string;
+		platforms: AgentPlatformWork[];
+		errors: AgentError[];
+	};
+}
+
+/** One platform's checkout sessions, and the paid orders they became. */
+export interface AgentPlatformWork {
+	platform: string;
+	started: number;
+	handed: number;
+	completed: number;
+	abandoned: number;
+	orders: number;
+	total: string;
+}
+
+export interface AgentError {
+	at: string;
+	platform: string;
+	operation: string;
+	code: string;
+	text: string;
 }
 
 export function fetchAgentCommerce(): Promise< AgentCommerce > {

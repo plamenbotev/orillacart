@@ -6,6 +6,7 @@ namespace OrillaCart\Agents\Http;
 
 use OrillaCart\Agents\Application\AgentCommerceSwitch;
 use OrillaCart\Agents\Application\AgentEndpoints;
+use OrillaCart\Agents\Application\AgentsWork;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -25,6 +26,7 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
         private AgentCommerceSwitch $switch,
         private AgentEndpoints $endpoints,
         private JsonResponder $responder,
+        private AgentsWork $work,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -51,6 +53,8 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
             'profile' => $this->endpoints->profile(),
             'rest' => $this->endpoints->rest(),
             'mcp' => $this->endpoints->mcp(),
+            // What agents did here lately, and what stopped them (PLAN 695).
+            'activity' => $this->work->overview(),
         ]);
     }
 }

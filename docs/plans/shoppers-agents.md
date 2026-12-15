@@ -118,7 +118,7 @@ which phase 1 already offers; the checkout API matters again only where a platfo
 
 | | # | P | Item |
 | --- | --- | --- | --- |
-| ⬜ | 695 | P3 | **Shop › Integrations shows the agents' work.** Sessions in the last 30 days by platform: started, handed to the buyer, completed, abandoned; the orders they became and their total; the last errors agents met (`messages` with error codes), so an owner sees what stops agents buying |
+| ✅ | 695 | P3 | **Shop › Integrations shows the agents' work.** Sessions in the last 30 days by platform: started, handed to the buyer, completed, abandoned; the orders they became and their total; the last errors agents met (`messages` with error codes), so an owner sees what stops agents buying. Done: counts by day and platform in their own table (`AgentActivityDay`: sessions that became no order are forgotten after a day), orders and sales from the sales report's sources (696), the last 20 errors in an option (`AgentErrors`); `activity` in `GET /agent-commerce` |
 | ✅ | 696 | P3 | **Reports.** Sales by source (the shop's checkout, agents by platform) in the sales report and its export. Done on the screen and in the REST answer (`sources`); the sales export holds the days only, as before: its splits are PLAN 1018 |
 
 ## Order of work

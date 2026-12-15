@@ -147,6 +147,13 @@ shop's own pages.
   platform ("Where orders came from"), once an agent sold in it; `sources` in `GET /reports/sales`. Orders counted
   before this was built say so after the reports are built again (`wp orillacart reports rebuild`).
 - Extension scripts read it as the order map's `source` and hear `on agent_checkout_completed` (language 3).
+- Shop › Integrations shows, under the agents' switch, what each platform's agents did in the last 30 days:
+  checkouts started, opened by the buyer (the link the agent handed them), ordered and abandoned, with the paid
+  orders and sales the report counts for it; and the last 20 errors agents were answered (platform, what it
+  tried, the error's code and words), so you see what stops agents buying: a product that cannot be ordered, a
+  missing signature, a profile the shop could not read. `activity` in `GET /agent-commerce`. The counts are kept
+  by day and platform, with nothing of a buyer in them, for 400 days; what a session still lacks (the buyer's
+  email) is its state and no error, and the same error from the same platform is listed once in ten minutes.
 - Home shows how many of the last seven days' orders came through agents, once there is one; test orders are not
   counted.
 - The host is the profile's, as the agent named it in `UCP-Agent`: it is proven only when the request was signed

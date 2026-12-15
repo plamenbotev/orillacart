@@ -6,9 +6,10 @@ import {
 	ToggleControl,
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { money } from '../shared/money';
 import {
 	type AgentCommerce,
 	fetchAgentCommerce,
@@ -102,9 +103,101 @@ export function AgentsCard() {
 								<code>{ state.version }</code>
 							</p>
 						) }
+						<AgentsWork activity={ state.activity } />
 					</>
 				) }
 			</CardBody>
 		</Card>
+	);
+}
+
+/**
+ * What agents did here lately, by platform, and the last errors they were answered: shown once there is any.
+ * @param props
+ * @param props.activity
+ */
+function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
+	if ( activity.platforms.length === 0 && activity.errors.length === 0 ) {
+		return null;
+	}
+	return (
+		<>
+			{ activity.platforms.length > 0 && (
+				<table className="widefat striped orillacart-agents-work">
+					<caption>
+						{ sprintf(
+							/* translators: %d: number of days */
+							__(
+								'What agents did in the last %d days',
+								'orillacart'
+							),
+							activity.days
+						) }
+					</caption>
+					<thead>
+						<tr>
+							<th scope="col">
+								{ __( 'Platform', 'orillacart' ) }
+							</th>
+							<th scope="col">
+								{ __( 'Checkouts started', 'orillacart' ) }
+							</th>
+							<th scope="col">
+								{ __( 'Opened by the buyer', 'orillacart' ) }
+							</th>
+							<th scope="col">
+								{ __( 'Ordered', 'orillacart' ) }
+							</th>
+							<th scope="col">
+								{ __( 'Abandoned', 'orillacart' ) }
+							</th>
+							<th scope="col">
+								{ __( 'Paid orders', 'orillacart' ) }
+							</th>
+							<th scope="col">{ __( 'Sales', 'orillacart' ) }</th>
+						</tr>
+					</thead>
+					<tbody>
+						{ activity.platforms.map( ( row ) => (
+							<tr key={ row.platform }>
+								<th scope="row">{ row.platform }</th>
+								<td>{ row.started }</td>
+								<td>{ row.handed }</td>
+								<td>{ row.completed }</td>
+								<td>{ row.abandoned }</td>
+								<td>{ row.orders }</td>
+								<td>
+									{ money( row.total, activity.currency ) }
+								</td>
+							</tr>
+						) ) }
+					</tbody>
+				</table>
+			) }
+			{ activity.errors.length > 0 && (
+				<>
+					<h3>
+						{ __( 'What stopped agents lately', 'orillacart' ) }
+					</h3>
+					<ul className="orillacart-agents-errors">
+						{ activity.errors.map( ( error ) => (
+							<li
+								key={ `${ error.at }${ error.platform }${ error.operation }${ error.code }` }
+							>
+								<strong>{ error.platform }</strong>
+								{ ' · ' }
+								<code>{ error.operation }</code>
+								{ ' · ' }
+								<code>{ error.code }</code>
+								{ ' · ' }
+								{ new Date( error.at ).toLocaleString() }
+								<br />
+								<span>{ error.text }</span>
+							</li>
+						) ) }
+					</ul>
+				</>
+			) }
+		</>
 	);
 }

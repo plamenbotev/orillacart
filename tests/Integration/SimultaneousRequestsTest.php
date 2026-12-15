@@ -10,6 +10,7 @@ use OrillaCart\Agents\Application\ShopSigningKeys;
 use OrillaCart\Agents\Application\TellAgentOfOrder;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
+use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
 use OrillaCart\Cart\Application\AbandonedCarts;
 use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
@@ -241,8 +242,12 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertNotSame([], $this->statuses($answers, 201), $this->told($answers));
             self::assertSame([], $this->statuses($answers, 0, 500), $this->told($answers));
             self::assertSame('2', $this->rows('agent_checkouts'), 'the key made one session: ' . $this->told($answers));
+            // PLAN 695: counted as the two it made.
+            self::assertSame('2', $this->db()->get_var("SELECT SUM(started) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"));
         } finally {
             remove_filter('pre_http_request', $profile, 10);
+            $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'");
+            delete_option(OptionAgentErrors::OPTION);
             $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
         }
     }
@@ -278,6 +283,7 @@ final class SimultaneousRequestsTest extends RestTestCase
         try {
             delete_transient('orillacart_ucp_agent_' . md5(self::AGENT));
             delete_transient('orillacart_ucp_agent_' . md5(self::OTHER_AGENT));
+            delete_option(OptionAgentErrors::OPTION);
             $create = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/checkout-sessions');
             foreach (['UCP-Agent' => 'profile="' . self::AGENT . '"', 'Request-Id' => 'req-' . uniqid(), 'Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
                 $create->set_header($name, $value);
@@ -331,6 +337,11 @@ final class SimultaneousRequestsTest extends RestTestCase
             $week = $this->data($this->request('GET', '/home'))['week'] ?? null;
             self::assertIsArray($week);
             self::assertSame(1, $week['from_agents'] ?? null, 'of the two orders placed');
+
+            // PLAN 695: the owner sees what the platform's agents did: one session started and, though two
+            // requests placed its order at once, one completed.
+            $counts = $this->db()->get_row((string) $this->db()->prepare('SELECT SUM(started) AS started, SUM(handed) AS handed, SUM(completed) AS completed FROM %i WHERE platform = %s', $this->db()->prefix . 'orillacart_agent_activity', 'agent.example'), ARRAY_A);
+            self::assertSame(['started' => '1', 'handed' => '0', 'completed' => '1'], $counts);
 
             // PLAN 696: the reports count it as the agent's.
             $runner = self::kernel()->container()->get(JobRunner::class);
@@ -469,12 +480,29 @@ final class SimultaneousRequestsTest extends RestTestCase
                 remove_action('orillacart_agent_checkout_completed', $listener, 10);
             }
             self::assertSame([[$number, 'agent.example']], $heard->getArrayCopy());
+
+            // PLAN 695: what the screen is given. An error an agent met is kept for the owner; one that says
+            // nothing of an agent's trouble (no such session) is not.
+            $create->set_header('Idempotency-Key', 'key-' . uniqid());
+            $create->set_body((string) wp_json_encode(['line_items' => [['item' => ['id' => 'prod_999999999'], 'quantity' => 1]]]));
+            rest_do_request($create);
+            $this->orderAsAgent($agent, self::AGENT, 999999999, true);
+            $this->actAs('administrator');
+            $activity = self::at(json_decode((string) wp_json_encode($this->request('GET', '/agent-commerce')->get_data()), true), 'activity');
+            wp_set_current_user(0);
+            self::assertSame(30, self::at($activity, 'days'));
+            $mine = array_values(array_filter(\is_array(self::at($activity, 'platforms')) ? self::at($activity, 'platforms') : [], static fn(mixed $row): bool => \is_array($row) && ($row['platform'] ?? null) === 'agent.example'));
+            self::assertSame([['platform' => 'agent.example', 'started' => 3, 'handed' => 0, 'completed' => 2, 'abandoned' => 1]], array_map(static fn(array $row): array => array_diff_key($row, ['orders' => 0, 'total' => 0]), $mine));
+            $errors = array_values(array_filter(\is_array(self::at($activity, 'errors')) ? self::at($activity, 'errors') : [], static fn(mixed $error): bool => \is_array($error) && ($error['platform'] ?? null) === 'agent.example'));
+            self::assertSame([['create_checkout', 'item_unavailable'], ['get_order', 'key_not_found'], ['get_order', 'signature_missing']], array_map(static fn(array $error): array => [$error['operation'], $error['code']], $errors), 'the newest first; a session that still lacks the buyer\'s email is no error, nor is an order that is not there');
         } finally {
             remove_filter('pre_http_request', $profile, 10);
             $_SERVER['REQUEST_URI'] = $address;
             $this->db()->query((string) $this->db()->prepare('DELETE FROM %i WHERE type = %s', $this->db()->prefix . 'orillacart_jobs', TellAgentOfOrder::TYPE));
             $wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $wasOn);
             $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_order_facets WHERE kind = 'source' AND value = 'agent:agent.example'");
+            $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'");
+            delete_option(OptionAgentErrors::OPTION);
         }
     }
 

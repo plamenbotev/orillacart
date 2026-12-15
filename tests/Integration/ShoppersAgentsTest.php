@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
+use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionSigningKeyStore;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Cart\Application\CartService;
@@ -78,6 +79,14 @@ final class ShoppersAgentsTest extends RestTestCase
         wp_set_current_user(0);
     }
 
+    private function db(): \wpdb
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+
+        return $wpdb;
+    }
+
     protected function tearDown(): void
     {
         if (\is_callable($this->profiles)) {
@@ -85,6 +94,8 @@ final class ShoppersAgentsTest extends RestTestCase
         }
         $this->wasOn === false ? delete_option(OptionAgentCommerceSwitch::OPTION) : update_option(OptionAgentCommerceSwitch::OPTION, $this->wasOn);
         delete_option(OptionSigningKeyStore::OPTION);
+        delete_option(OptionAgentErrors::OPTION);
+        $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform LIKE '%agent.example'");
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
         }
@@ -162,6 +173,13 @@ final class ShoppersAgentsTest extends RestTestCase
         $cartId = $carts->contents(new CartOwner($token))?->cartId;
         self::assertIsInt($cartId);
         self::assertSame(['email' => 'shopper@example.com', 'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace']], $checkouts->given($cartId));
+
+        // PLAN 695: the buyer opening the link is counted once for the session, however often they open it.
+        $checkouts->handed($id);
+        $again = self::kernel()->container()->get(AgentCheckouts::class);
+        \assert($again instanceof AgentCheckouts);
+        $again->handed($id);
+        self::assertSame(['1', '1'], array_values((array) $this->db()->get_row("SELECT SUM(started), SUM(handed) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'", ARRAY_A)));
 
         // Completing is the buyer's: the agent is told where.
         $complete = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions/' . $id . '/complete', [], 'key-' . uniqid()));

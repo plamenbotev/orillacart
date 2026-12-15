@@ -107,6 +107,7 @@ final readonly class AgentHandover
         }
         // A browser that holds a filled cart of its own keeps it, with the agent's items added (PLAN 667), as a
         // reminder's link does; any other is given the agent's cart.
+        $this->checkouts->handed($id);
         if (!$this->carts->joinTo($token, $this->shopper->cart())) {
             SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
         }
