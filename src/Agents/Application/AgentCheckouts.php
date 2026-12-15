@@ -16,6 +16,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\ShopCatalog;
+use OrillaCart\Catalog\Domain\InvalidSelection;
 use OrillaCart\Checkout\Application\CheckoutService;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
@@ -28,6 +29,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -599,7 +601,11 @@ final readonly class AgentCheckouts
                 $token = $result->newToken ?? $token;
             } catch (RuleViolation|NotFound $e) {
                 $stock = !$e instanceof NotFound && str_contains($e->errorCode, 'stock');
-                $messages[] = self::message('error', $stock ? 'out_of_stock' : 'item_unavailable', $this->translations->text($e->text), 'recoverable', $path);
+                // A product that wants a choice made or a question answered (an option, a bundle's parts, a text to
+                // print) is the buyer's to order on its page: an agent cannot give those yet, and it is never
+                // added without them (PLAN 678).
+                $page = $e instanceof InvalidSelection || $e instanceof InvalidFields ? $this->endpoints->product($productId) : null;
+                $messages[] = self::message('error', $stock ? 'out_of_stock' : 'item_unavailable', $this->translations->text($e->text) . ($page === null ? '' : ' It is ordered with choices an agent cannot make yet: the buyer orders it on its page, ' . $page), 'recoverable', $path);
             }
         }
 

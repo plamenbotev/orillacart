@@ -61,7 +61,7 @@ Phases 4 to 6 need it.
 | --- | --- | --- | --- |
 | ✅ | 676 | P2 | **The cart capability** (`dev.ucp.shopping.cart`): `create_cart`, `get_cart`, `update_cart` (whole), `cancel_cart`, REST and MCP, each one of the shop's carts with estimated totals; `create_checkout` with `cart_id` starts from it (the cart's lines win, the conversion is idempotent, the two stay linked, the cart is cleared when the order is placed). Done as a stage of the session, not a second record: `AgentCheckout::$cart`, the cart's id the session's with another prefix, the conversion one statement (`leaveCartStage`); a cart keeps no buyer |
 | ✅ | 677 | P3 | **The catalogue's filters and options.** Products carry `options` (attribute names and values), each variant its option values and a stock `status`, `rating` from reviews, every image as `media`, `categories` by path; the search takes `filters.in_stock` and a category by its path. The shop's attribute and brand filters, and a choice of order (UCP has no field for it), are PLAN 1022 |
-| ⬜ | 678 | P3 | **Bundles and personalised products.** Line items that carry a bundle's choices or a form's answers (a UCP extension of the line item), so what the shop's product page can put in a cart an agent can too; until then such products come back `item_unavailable` with a message saying the buyer orders them on the product's page (`continue_url` to it) |
+| ✅ | 678 | P3 | **Bundles and personalised products.** Such products come back `item_unavailable` with the shop's reason and the product's page, where the buyer orders them; they are never added without their choices. Line items that carry a bundle's choices or a form's answers (a UCP extension of the line item) are PLAN 1021 |
 
 ## Phase 4: the buyer's account (identity linking)
 

@@ -48,6 +48,10 @@ only agents that sign their requests (see Signed requests).
   reasons (out of stock, not for sale, a cart rule), and priced by the shop's own checkout: taxes, discounts, fees,
   the ways to ship to the address given. What cannot be ordered comes back as a message on its line
   (`out_of_stock`, `item_unavailable`), never as an order changed silently.
+- **Products that need choices.** A product ordered with a choice or an answer (an option that is no variation,
+  a bundle's parts, a text to print) is not put in a cart by an agent: its line comes back `item_unavailable`
+  with the shop's reason and the product's page, where the buyer orders it. The other lines are taken. An agent
+  cannot give those choices yet (PLAN 1021).
 - **What else the checkout asks.** Questions the shop's checkout asks besides (an add-on's field, a checkout
   form's: a gift note, a VAT number) come back on a checkout session as messages, one each: `type: info`,
   `code: buyer_input_required`, `severity: requires_buyer_input`, saying the question, whether it must be

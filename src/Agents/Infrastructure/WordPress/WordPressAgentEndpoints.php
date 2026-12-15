@@ -39,6 +39,13 @@ final readonly class WordPressAgentEndpoints implements AgentEndpoints, LinkEndp
         return home_url('/');
     }
 
+    public function product(int $productId): ?string
+    {
+        $url = get_post_status($productId) === 'publish' ? get_permalink($productId) : false;
+
+        return \is_string($url) && $url !== '' ? $url : null;
+    }
+
     /**
      * The issuer is the UCP endpoint's /oauth address, so a platform that appends a discovery path to it reaches
      * the metadata with no rewrite rule. A site without pretty permalinks has no such address, and one served

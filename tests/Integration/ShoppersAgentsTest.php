@@ -501,6 +501,30 @@ final class ShoppersAgentsTest extends RestTestCase
     }
 
     /**
+     * PLAN 678: a product the buyer must make choices for (an option to pick, a text to give) cannot be put in a
+     * cart by an agent yet: it is refused with where the buyer orders it, never added without its choices.
+     */
+    public function testAProductThatNeedsChoicesIsLeftToTheBuyerOnItsPage(): void
+    {
+        $this->actAs('administrator');
+        $post = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Agent mug ' . uniqid(), 'post_status' => 'publish']);
+        self::assertIsInt($post);
+        $this->posts[] = $post;
+        $saved = $this->request('PUT', "/products/{$post}", ['price' => '9', 'type' => 'virtual', 'stock_mode' => 'always_available', 'attributes' => [['name' => 'Colour', 'required' => true, 'options' => [['name' => 'Red'], ['name' => 'Blue']]]]], nonce: true);
+        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
+        wp_set_current_user(0);
+
+        $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $post], 'quantity' => 1], ['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid()));
+        $refusal = array_values(array_filter(self::list($made['messages'] ?? null), static fn(mixed $said): bool => \is_array($said) && ($said['code'] ?? null) === 'item_unavailable'));
+        self::assertCount(1, $refusal);
+        self::assertSame(['error', 'recoverable', '$.line_items[0]'], [self::at($refusal, 0, 'type'), self::at($refusal, 0, 'severity'), self::at($refusal, 0, 'path')]);
+        $content = self::at($refusal, 0, 'content');
+        self::assertIsString($content);
+        self::assertStringContainsString((string) get_permalink($post), $content, 'where the buyer orders it');
+        self::assertSame(['prod_' . $this->product], array_map(static fn(mixed $line): mixed => self::at($line, 'item', 'id'), self::list($made['line_items'] ?? null)), 'the rest of the cart is made');
+    }
+
+    /**
      * PLAN 670: what the shop's checkout asks besides (a checkout form's questions) is said to the agent, each as
      * the buyer's to answer, and keeps no session from being handed over.
      */
