@@ -125,6 +125,9 @@ site_group() {
         return
     fi
     step 'Build of the scripts' npm run --silent build
+    # The zip CI makes and installs: prefixing the libraries reads every source file, and has refused one that
+    # every other check passed.
+    step 'Release build' bin/build
     step 'Integration tests (the test site must be up)' npm run --silent test:integration
     step 'Browser tests' npm run --silent test:e2e
 }

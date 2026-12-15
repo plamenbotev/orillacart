@@ -191,6 +191,14 @@ return [
             ));
             $before = $literals($original);
             $after = $literals($contents);
+            // PHP-Scoper adds a literal of its own where code asks function_exists('name'): the prefixed name,
+            // right after the plain one. It stands for no literal of the original, so it is left out of the match.
+            $added = static fn(int $index): bool => $index > 0 && in_array(
+                $after[$index][1],
+                ["'" . $prefix . '\\' . trim($after[$index - 1][1], '\'"') . "'", "'" . str_replace('\\', '\\\\', $prefix . '\\') . trim($after[$index - 1][1], '\'"') . "'"],
+                true,
+            );
+            $after = array_values(array_filter($after, static fn(int $index): bool => !$added($index), ARRAY_FILTER_USE_KEY));
             if (count($before) !== count($after)) {
                 throw new RuntimeException("Cannot match the string literals of {$filePath} before and after prefixing.");
             }
