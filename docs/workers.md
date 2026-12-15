@@ -35,6 +35,33 @@ wp orillacart jobs work --loop [--queue=search,mail] [--batch=100] [--sleep=3] [
 - `wp orillacart jobs restart` asks every worker to finish its batch and stop. Run it after deploying a new
   version, so the workers start again on the new code.
 
+## Memory
+
+A worker is a command-line PHP process, and what it weighs is mostly PHP reading code: WordPress, the shop and
+the libraries, compiled anew by every process unless PHP's code cache (OPcache) is on for the command line too.
+Hosts turn it on for the web and leave it off for the command line. Measured on a shop without extensions, at
+the point where a worker starts on its first batch:
+
+| | Without the code cache | With it |
+| --- | --- | --- |
+| WordPress alone | 48 MB | 8 MB |
+| WordPress and the shop | 65 MB | 10 MB |
+
+So turn it on where the workers run, with a file cache, which is what lets one process use what another compiled:
+
+```
+; php.ini of the command line (php --ini says which file that is)
+opcache.enable_cli=1
+opcache.file_cache=/var/cache/php-opcache   ; a folder only PHP's user can write to
+```
+
+or for the workers alone, in the supervisor's command: `php -d opcache.enable_cli=1 -d
+opcache.file_cache=/var/cache/php-opcache $(which wp) orillacart jobs work --loop`. Run `wp orillacart jobs
+restart` after a deploy as before: a worker keeps the code it started with.
+
+The shop itself starts only what a process uses: a command is made when it is run, a service when it is first
+called, and a shop without enabled extensions reads none of them at start.
+
 ## Failures
 
 A job that throws is tried again after a wait that grows with each attempt; its batch is run again job by job, so

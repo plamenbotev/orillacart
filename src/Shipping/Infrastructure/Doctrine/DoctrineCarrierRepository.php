@@ -18,11 +18,7 @@ final class DoctrineCarrierRepository implements CarrierRepository
     private const string CACHE_GROUP = 'orillacart_request';
     private const string CACHE_KEY = 'carriers';
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
-        // What was read goes with the entities: a worker forgets them between batches (LoadedEntities).
-        $entityManager->getEventManager()->addEventListener(Events::onClear, $this);
-    }
+    public function __construct(private readonly EntityManagerInterface $entityManager) {}
 
     /** @internal Doctrine's, when the entity manager forgets what it loaded */
     public function onClear(): void
@@ -76,6 +72,10 @@ final class DoctrineCarrierRepository implements CarrierRepository
         wp_cache_add_non_persistent_groups([self::CACHE_GROUP]);
         $kept = wp_cache_get(self::CACHE_KEY, self::CACHE_GROUP);
         if (!\is_array($kept)) {
+            // What is read goes with the entities: a worker forgets them between batches (LoadedEntities). Heard
+            // from the first read on, not from when the repository is made, which would start the database layer
+            // on requests that read no carrier (PLAN 1026).
+            $this->entityManager->getEventManager()->addEventListener(Events::onClear, $this);
             $kept = $read();
             $kept = \is_array($kept) ? $kept : [];
             wp_cache_set(self::CACHE_KEY, $kept, self::CACHE_GROUP);

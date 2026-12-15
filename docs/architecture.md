@@ -81,6 +81,20 @@ orillacart.php → Plugin::boot()
 
 - **The container** is autowired from [config/services.php](../config/services.php). Only Application services
   are public. Each interface is aliased to its implementation there by name.
+- **A service is made when it is first used** (`LazyServicesPass`, PLAN 1026). A hook's class is built when its
+  hook runs, and the container hands it everything its constructor names; without this, that would build what
+  those name too, and so most of the shop on a request that uses little of it. Each service of the shop whose
+  constructor is given something is therefore an empty object of its class until something reads it; the database
+  layer, the serializer, the validator and Twig, made by factories, say `->lazy()` in `config/services.php`; and a
+  WP-CLI command is made when it is run. So **a constructor only keeps what it is given**: one that calls what it
+  was handed (to register a listener, say) starts it for every request. `RepositoriesStartNothingTest` holds the
+  repositories to that.
+- **Whether any extension runs** is a note beside the options (`RunningExtensions`): a shop without enabled
+  extensions reads none of them at start, and so starts neither the database layer nor the scripts' runtime on a
+  request that needs neither. Only "none" spares the reading, so it is written only where nothing was known and
+  the extensions were just read; saving an enabled extension writes "one runs" over it, any other save forgets
+  the note. Whoever changes the extensions' table by hand (a migration) forgets it too: activating or upgrading
+  the plugin does.
 - **Attributes are the registration.** A new hook, route or listener is a class with its attribute; there is no
   list to keep.
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded

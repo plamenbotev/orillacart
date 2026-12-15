@@ -537,6 +537,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AttributeSetRepository::class, DoctrineAttributeSetRepository::class);
     $services->alias(FormRepository::class, DoctrineFormRepository::class);
     $services->alias(PackageRepository::class, DoctrinePackageRepository::class);
+    $services->alias(\OrillaCart\Packages\Application\RunningExtensions::class, \OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::class);
     $services->alias(PackageStates::class, DoctrinePackageRepository::class);
     $services->alias(PackageTemplates::class, DoctrinePackageTemplates::class);
     $services->alias(TemplateWords::class, TwigTemplateWords::class);
@@ -720,7 +721,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(DatabaseConfig::class)
         ->factory([DatabaseConfig::class, 'fromWordPress']);
     $services->set(EntityManagerInterface::class)
-        ->factory([service(EntityManagerFactory::class), 'create']);
+        ->factory([service(EntityManagerFactory::class), 'create'])
+        ->lazy();
     $services->set(DependencyFactory::class)
         ->factory([service(MigrationsFactory::class), 'create']);
 
@@ -734,14 +736,16 @@ return static function (ContainerConfigurator $container): void {
 
     // Serialization and validation
     $services->set(Serializer::class)
-        ->factory([service(SerializerFactory::class), 'create']);
+        ->factory([service(SerializerFactory::class), 'create'])
+        ->lazy();
     $services->alias(SerializerInterface::class, Serializer::class);
     $services->alias(NormalizerInterface::class, Serializer::class);
     $services->alias(DenormalizerInterface::class, Serializer::class);
     $services->set(NameConverterInterface::class)
         ->factory([service(SerializerFactory::class), 'nameConverter']);
     $services->set(ValidatorInterface::class)
-        ->factory([service(ValidatorFactory::class), 'create']);
+        ->factory([service(ValidatorFactory::class), 'create'])
+        ->lazy();
 
     // Events (PSR-14); listeners come from #[AsEventListener] and EventSubscriberInterface.
     $services->set('event_dispatcher', EventDispatcher::class);
@@ -752,10 +756,12 @@ return static function (ContainerConfigurator $container): void {
 
     // Storefront templates
     $services->set(Environment::class)
-        ->factory([service(TwigFactory::class), 'create']);
+        ->factory([service(TwigFactory::class), 'create'])
+        ->lazy();
     // Email templates: the shop's edits before the files, always sandboxed
     $services->set('orillacart.email_twig', Environment::class)
-        ->factory([service(EmailTwig::class), 'create']);
+        ->factory([service(EmailTwig::class), 'create'])
+        ->lazy();
     $services->set('orillacart.email_templates', TwigRenderer::class)
         ->arg('$twig', service('orillacart.email_twig'));
     $services->get(EmailWriter::class)->arg('$templates', service('orillacart.email_templates'));

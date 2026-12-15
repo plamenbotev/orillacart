@@ -12,6 +12,7 @@ use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Platform\DependencyInjection\HookPass;
+use OrillaCart\Platform\DependencyInjection\LazyServicesPass;
 use OrillaCart\Platform\DependencyInjection\RoutePass;
 use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
@@ -138,6 +139,7 @@ final class Kernel
         $builder->addCompilerPass(new HookPass());
         $builder->addCompilerPass(new TaggedKeyPass());
         $builder->addCompilerPass(new RegisterListenersPass());
+        $builder->addCompilerPass(new LazyServicesPass());
 
         $loader = new PhpFileLoader($builder, new FileLocator($pluginDir . '/config'));
         $loader->load('services.php');

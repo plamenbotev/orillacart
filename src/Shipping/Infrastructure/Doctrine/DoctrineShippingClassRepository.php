@@ -18,11 +18,7 @@ final class DoctrineShippingClassRepository implements ShippingClassRepository
     private const string CACHE_GROUP = 'orillacart_request';
     private const string CACHE_KEY = 'shipping_classes';
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
-        // What was read goes with the entities: a worker forgets them between batches (LoadedEntities).
-        $entityManager->getEventManager()->addEventListener(Events::onClear, $this);
-    }
+    public function __construct(private readonly EntityManagerInterface $entityManager) {}
 
     /** @internal Doctrine's, when the entity manager forgets what it loaded */
     public function onClear(): void
@@ -88,6 +84,9 @@ final class DoctrineShippingClassRepository implements ShippingClassRepository
         wp_cache_add_non_persistent_groups([self::CACHE_GROUP]);
         $kept = wp_cache_get(self::CACHE_KEY, self::CACHE_GROUP);
         if (!\is_array($kept)) {
+            // Heard from a read on (adding it again changes nothing), not from when the repository is made: that
+            // would start the database layer on requests that read nothing here (PLAN 1026).
+            $this->entityManager->getEventManager()->addEventListener(Events::onClear, $this);
             $kept = $read();
             $kept = \is_array($kept) ? $kept : [];
             wp_cache_set(self::CACHE_KEY, $kept, self::CACHE_GROUP);

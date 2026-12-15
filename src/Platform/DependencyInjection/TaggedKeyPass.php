@@ -46,6 +46,11 @@ final class TaggedKeyPass implements CompilerPassInterface
                 if (!\is_string($key) || $key === '') {
                     throw new InvalidArgumentException(\sprintf('%s::%s() names it with nothing.', $class, $method));
                 }
+                // WP-CLI is given every command at start, and reads only its class until one is run: the command,
+                // and all it needs, is made when its first property is read (PLAN 1026).
+                if ($tag === CliCommand::TAG) {
+                    $definition->setLazy(true);
+                }
                 $definition->clearTag($tag);
                 foreach ($tags as $attributes) {
                     $definition->addTag($tag, [self::KEY => $key] + (\is_array($attributes) ? $attributes : []));

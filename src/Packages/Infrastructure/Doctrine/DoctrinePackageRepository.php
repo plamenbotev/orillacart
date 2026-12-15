@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Packages\Application\RunningExtensions;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
@@ -13,7 +14,7 @@ use OrillaCart\Packages\Domain\PackageStates;
 
 final readonly class DoctrinePackageRepository implements PackageRepository, PackageStates
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private ?RunningExtensions $running = null) {}
 
     public function all(): array
     {
@@ -24,8 +25,16 @@ final readonly class DoctrinePackageRepository implements PackageRepository, Pac
     public function enabled(): array
     {
         try {
-            /** @var list<Package> */
-            return $this->entityManager->getRepository(Package::class)->findBy(['state' => PackageState::Enabled], ['slug' => 'ASC']);
+            /** @var list<Package> $enabled */
+            $enabled = $this->entityManager->getRepository(Package::class)->findBy(['state' => PackageState::Enabled], ['slug' => 'ASC']);
+            if ($enabled !== []) {
+                $this->running?->running();
+            } elseif (!$this->entityManager->getConnection()->isTransactionActive()) {
+                // Inside a transaction "none" may be this request's own unsaved word, which a rollback takes back.
+                $this->running?->noneFound();
+            }
+
+            return $enabled;
         } catch (TableNotFoundException) {
             // Asked on every request, so also on one that comes before the shop's tables are there (files newer
             // than the database, until an administrator's request upgrades it): no extension runs yet.
@@ -81,11 +90,13 @@ final readonly class DoctrinePackageRepository implements PackageRepository, Pac
     {
         $this->entityManager->persist($package);
         $this->entityManager->flush();
+        $package->state() === PackageState::Enabled ? $this->running?->running() : $this->running?->changed();
     }
 
     public function remove(Package $package): void
     {
         $this->entityManager->remove($package);
         $this->entityManager->flush();
+        $this->running?->changed();
     }
 }

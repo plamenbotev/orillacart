@@ -49,10 +49,15 @@ final readonly class ScriptedRegistrant implements Registrant
         private ?ExtensionAssets $assets = null,
         private ?ExtensionFrames $frames = null,
         private ?Translations $translations = null,
+        private ?RunningExtensions $running = null,
     ) {}
 
     public function register(Registry $registry): void
     {
+        // Asked on every request: where no extension is enabled, nothing of them is read or made (PLAN 1026).
+        if ($this->running?->none() === true) {
+            return;
+        }
         foreach ($this->packages->loaded() as $loaded) {
             try {
                 foreach ($this->providers($loaded) as $provider) {

@@ -26,11 +26,17 @@ final readonly class DoctrineOrderRepository implements OrderRepository
     /** The way an order ships as the shop names it: its own words where the customer read another language's. */
     private const string SHOP_SHIPPING = "COALESCE(JSON_VALUE(o.shopWords, '$.shipping_name'), o.shippingName)";
 
-    public function __construct(private EntityManagerInterface $entityManager)
+    public function __construct(private EntityManagerInterface $entityManager) {}
+
+    /**
+     * DQL has no JSON functions of its own; the shop's words are a JSON column. Named before a query that uses
+     * them, not when the repository is made: that would start the database layer on every request that is only
+     * handed the repository (PLAN 1026).
+     */
+    private function nameFunctions(): void
     {
-        // DQL has no JSON functions of its own; the shop's words are a JSON column.
-        $entityManager->getConfiguration()->addCustomStringFunction(JsonValue::NAME, JsonValue::class);
-        $entityManager->getConfiguration()->addCustomNumericFunction(MatchAgainst::NAME, MatchAgainst::class);
+        $this->entityManager->getConfiguration()->addCustomStringFunction(JsonValue::NAME, JsonValue::class);
+        $this->entityManager->getConfiguration()->addCustomNumericFunction(MatchAgainst::NAME, MatchAgainst::class);
     }
 
     public function find(int $id, bool $lock = false): ?Order
@@ -110,6 +116,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
     /** The orders the search finds, as a query with no select yet. */
     private function filtered(OrderSearch $search): QueryBuilder
     {
+        $this->nameFunctions();
         $query = $this->entityManager->createQueryBuilder()->from(Order::class, 'o');
         $text = $search->text;
         $lines = 'SELECT 1 FROM ' . OrderLine::class . ' %1$s WHERE %1$s.order = o AND (%2$s)';
