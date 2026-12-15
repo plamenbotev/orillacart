@@ -44,6 +44,7 @@ import {
 	TrendChart,
 } from './charts';
 import { download, toCsv } from './csv';
+import { sourceLabel } from '../orders/source';
 import { change, day, PRESETS, presetOf } from './periods';
 import './reports.css';
 import { Page } from '../shared/ui';
@@ -718,6 +719,18 @@ function SalesTab( { report }: { report: SalesReport } ) {
 						key === '' ? __( 'Not shipped', 'orillacart' ) : key
 					}
 				/>
+				{ report.sources.some( ( share ) => share.key !== '' ) && (
+					<Shares
+						title={ __( 'Where orders came from', 'orillacart' ) }
+						shares={ report.sources }
+						currency={ currency }
+						label={ ( key ) =>
+							key === ''
+								? __( 'The shop’s checkout', 'orillacart' )
+								: sourceLabel( key )
+						}
+					/>
+				) }
 			</div>
 		</>
 	);

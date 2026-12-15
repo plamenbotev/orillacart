@@ -89,6 +89,7 @@ final readonly class DbalReportQueries implements ReportQueries
             'payment' => 'o.payment',
             'country' => 'o.country',
             'shipping' => 'o.shipping',
+            'source' => 'o.source',
         };
 
         return array_map(static fn(array $row): array => [

@@ -72,6 +72,7 @@ final readonly class Reports
             $this->queries->breakdown($period, $currency, 'payment', $query->limit),
             $this->queries->breakdown($period, $currency, 'country', $query->limit),
             $this->queries->breakdown($period, $currency, 'shipping', $query->limit),
+            $this->queries->breakdown($period, $currency, 'source', $query->limit),
         );
     }
 

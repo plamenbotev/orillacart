@@ -75,6 +75,8 @@ export interface SalesReport {
 	payments: Share[];
 	countries: Share[];
 	shipping: Share[];
+	/** Where the orders came from: '' is the shop's own checkout, 'agent:<platform>' an AI agent's. */
+	sources: Share[];
 }
 
 export interface ProductRow {

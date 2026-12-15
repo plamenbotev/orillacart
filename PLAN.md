@@ -1001,7 +1001,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 693 | P3 | Extensions see agents' orders ([plan](docs/plans/shoppers-agents.md)) | 97df25b9 |
 | 📝 | 694 | P3 | Extensions add capabilities ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 695 | P3 | Shop › Integrations shows the agents' work ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 696 | P3 | Reports ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 696 | P3 | Reports ([plan](docs/plans/shoppers-agents.md)) | |
 
 ## Module boundaries (2026-11-14)
 
@@ -1447,6 +1447,7 @@ refunds.
 | ⬜ | 1015 | P3 | Left by 673: agents that sign in the "Web Bot Auth" way (a signature tagged `web-bot-auth`, its key named by a thumbprint, covering a member of the `Signature-Agent` header) are not recognised: their signature is passed over, so they are served only while unsigned requests are, and turned away when the owner asks for signatures. Reading that shape would let such agents be told apart too | |
 | ✅ | 1016 | P3 | Left by 669: an order says which agent platform prepared it, but not what the agent itself says brought the buyer (the protocol's `attribution` field: a campaign, a referrer). Reading that field, once its shape is checked against the protocol's text, would let the shop see it on the order beside the platform. Done with 668: the protocol's text was read (a map of names to text values); it is kept with the session and written on the order as a note | 16029709 |
 | ⬜ | 1017 | P2 | Left by 668: an agent that says which language the buyer reads (in its request, or by the usual browser header) still gets product names and messages in the shop's main language. Answering in that language, where the shop has it, needs a site with Polylang or WPML to build and test against | |
+| ⬜ | 1018 | P3 | Left by 696: the sales report's export holds the figures by day only; the splits the screen shows beside them (payment methods, countries, shipping, where orders came from) are in no file. A second file, or a choice of which table to export | |
 
 ### Handover: what is left of the security work (957–970)
 

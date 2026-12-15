@@ -151,6 +151,7 @@ final readonly class ProjectOrders implements KeepsFailures
                 $order->reverseCharge,
                 // Kept only for an order in another currency than the shop's.
                 $order->exchangeRate,
+                $order->source ?? '',
             ),
             array_map(static fn(OrderLineView $line): SoldLine => new SoldLine(
                 $order->number,

@@ -332,6 +332,12 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertIsArray($week);
             self::assertSame(1, $week['from_agents'] ?? null, 'of the two orders placed');
 
+            // PLAN 696: the reports count it as the agent's.
+            $runner = self::kernel()->container()->get(JobRunner::class);
+            self::assertInstanceOf(JobRunner::class, $runner);
+            while ($runner->work(['reports'], 50, 'test')->count() > 0);
+            self::assertSame('agent:agent.example', $this->db()->get_var((string) $this->db()->prepare('SELECT source FROM %i WHERE order_id = %d', $this->db()->prefix . 'orillacart_report_orders', $first['number'])));
+
             // PLAN 683: the agent reads the order its session placed, with a signed request, and no other does.
             $number = $first['number'];
             $others = array_values(array_diff(array_map(intval(...), $this->db()->get_col("SELECT id FROM {$this->db()->prefix}orillacart_orders")), [$number]));

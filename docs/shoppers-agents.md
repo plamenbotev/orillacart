@@ -140,6 +140,10 @@ shop's own pages.
   `?source=agent:assistant.example` over the API.
 - The order's screen says "Prepared by an AI agent: assistant.example".
 - The orders export has a Source column, and add-ons read it as `OrderSummary::$source` (API 35).
+- Shop › Reports › Sales splits the paid orders of the period between the shop's checkout and each agent's
+  platform ("Where orders came from"), once an agent sold in it; `sources` in `GET /reports/sales`. Orders counted
+  before this was built say so after the reports are built again (`wp orillacart reports rebuild`).
+- Extension scripts read it as the order map's `source` and hear `on agent_checkout_completed` (language 3).
 - Home shows how many of the last seven days' orders came through agents, once there is one; test orders are not
   counted.
 - The host is the profile's, as the agent named it in `UCP-Agent`: it is proven only when the request was signed

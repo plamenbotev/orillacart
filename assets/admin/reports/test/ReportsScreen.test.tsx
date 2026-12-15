@@ -73,6 +73,7 @@ const sales: SalesReport = {
 	payments: [ { key: 'Bank transfer', orders: 10, total: '1290' } ],
 	countries: [ { key: 'BG', orders: 10, total: '1290' } ],
 	shipping: [ { key: '', orders: 10, total: '1290' } ],
+	sources: [ { key: '', orders: 10, total: '1290' } ],
 };
 
 const products: RankingReport< ProductRow > = {
@@ -131,9 +132,37 @@ describe( 'ReportsScreen', () => {
 			screen.getAllByText( /Orders paid in USD are left out/ ).length
 		).toBeGreaterThan( 0 );
 		expect( screen.getByText( 'Not shipped' ) ).toBeInTheDocument();
+		// Every order came through the shop's own checkout: nothing to split.
+		expect(
+			screen.queryByText( 'Where orders came from' )
+		).not.toBeInTheDocument();
 		expect( mockedFetch.mock.calls[ 0 ]?.[ 0 ].path ).toBe(
 			'/orillacart/v1/reports/sales?from=2030-03-01&to=2030-03-31&compare=previous&limit=10&sort=net'
 		);
+	} );
+
+	it( 'splits sales between the shop’s checkout and AI agents once an agent sold', async () => {
+		mockedFetch.mockImplementation( () =>
+			Promise.resolve( {
+				...sales,
+				sources: [
+					{ key: '', orders: 8, total: '1000' },
+					{ key: 'agent:assistant.example', orders: 2, total: '290' },
+				],
+			} )
+		);
+		render( <ReportsScreen /> );
+
+		const card = (
+			await screen.findByText( 'Where orders came from' )
+		).closest( '.components-card' ) as HTMLElement;
+		expect(
+			within( card ).getByText( 'The shop’s checkout' )
+		).toBeInTheDocument();
+		expect(
+			within( card ).getByText( 'AI agent: assistant.example' )
+		).toBeInTheDocument();
+		expect( within( card ).getByText( /2 orders/ ) ).toBeInTheDocument();
 	} );
 
 	it( 'ranks products and keeps the report in the address', async () => {

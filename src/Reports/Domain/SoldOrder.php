@@ -74,5 +74,8 @@ class SoldOrder
         /** Units of its currency for one of the shop's, as it was priced at; null in the shop's own currency. */
         #[ORM\Column(type: 'decimal', precision: 18, scale: 8, nullable: true)]
         public readonly ?string $exchangeRate = null,
+        /** Where it came from when not the shop's own checkout, as the order writes it: "agent:assistant.example". */
+        #[ORM\Column(length: 100, options: ['default' => ''])]
+        public readonly string $source = '',
     ) {}
 }

@@ -15,6 +15,7 @@ final readonly class SalesReport
      * @param list<array{key: string, orders: int, total: string}> $payments
      * @param list<array{key: string, orders: int, total: string}> $countries
      * @param list<array{key: string, orders: int, total: string}> $shipping
+     * @param list<array{key: string, orders: int, total: string}> $sources  where the orders came from: "" is the shop's own checkout
      */
     public function __construct(
         public ReportFrame $frame,
@@ -24,5 +25,6 @@ final readonly class SalesReport
         public array $payments,
         public array $countries,
         public array $shipping,
+        public array $sources = [],
     ) {}
 }

@@ -63,8 +63,8 @@ final class ReportQueriesTest extends RestTestCase
         $this->store->replace(self::ORDERS, [
             $this->facts(990001, '2030-03-02', 'c7', '100', refund: ['2030-03-10', '30']),
             $this->facts(990002, '2030-03-03', 'c7', '50', coupon: ['SPRING', '5']),
-            $this->facts(990003, '2030-03-09', 'eguest@example.com', '20'),
-            $this->facts(990004, '2030-03-09', 'c8', '999', counted: false),
+            $this->facts(990003, '2030-03-09', 'eguest@example.com', '20', source: 'agent:assistant.example'),
+            $this->facts(990004, '2030-03-09', 'c8', '999', counted: false, source: 'agent:assistant.example'),
             $this->facts(990005, '2030-03-09', 'c9', '70', currency: 'USD'),
         ]);
         $march = new Period(new \DateTimeImmutable('2030-03-01'), new \DateTimeImmutable('2030-03-31'));
@@ -84,6 +84,8 @@ final class ReportQueriesTest extends RestTestCase
         self::assertSame([['category_id' => $this->category, 'quantity' => 6, 'net' => '165', 'orders' => 3]], array_map(static fn(array $row): array => array_diff_key($row, ['name' => 0]), $this->queries->categories($march, 'EUR', 10)));
         self::assertSame([['code' => 'SPRING', 'orders' => 1, 'amount' => '5']], $this->queries->coupons($march, 'EUR', 10));
         self::assertSame([['key' => 'BG', 'orders' => 3, 'total' => '170']], $this->queries->breakdown($march, 'EUR', 'country', 5));
+        // PLAN 696: paid orders by where they came from; "" is the shop's own checkout.
+        self::assertSame([['key' => '', 'orders' => 2, 'total' => '150'], ['key' => 'agent:assistant.example', 'orders' => 1, 'total' => '20']], $this->queries->breakdown($march, 'EUR', 'source', 5));
         self::assertSame(['Ada Lovelace', 2, '150'], [($top = $this->queries->topCustomers($march, 'EUR', 1)[0])['name'], $top['orders'], $top['total']]);
 
         $this->store->replace([990001], []);
@@ -197,13 +199,13 @@ final class ReportQueriesTest extends RestTestCase
      * @param array{string, string}|null $coupon
      * @param list<CollectedTax>         $taxes
      */
-    private function facts(int $id, string $day, string $customer, string $gross, bool $counted = true, string $currency = 'EUR', ?array $refund = null, ?array $coupon = null, array $taxes = [], string $country = 'BG', ?string $region = null, string $tax = '0', ?string $rate = null): OrderFacts
+    private function facts(int $id, string $day, string $customer, string $gross, bool $counted = true, string $currency = 'EUR', ?array $refund = null, ?array $coupon = null, array $taxes = [], string $country = 'BG', ?string $region = null, string $tax = '0', ?string $rate = null, string $source = ''): OrderFacts
     {
         $date = new \DateTimeImmutable($day);
         $discount = $coupon[1] ?? '0';
 
         return new OrderFacts(
-            new SoldOrder($id, $date, $date->setTime(10, 0), $counted, $counted ? 'processing' : 'pending_payment', $currency, $customer, str_starts_with($customer, 'c') ? (int) substr($customer, 1) : null, 'Ada Lovelace', $country, 'Bank transfer', '', 2, $gross, $discount, '0', $tax, (string) Money::of($gross)->add(Money::of($tax)), $region, false, $rate),
+            new SoldOrder($id, $date, $date->setTime(10, 0), $counted, $counted ? 'processing' : 'pending_payment', $currency, $customer, str_starts_with($customer, 'c') ? (int) substr($customer, 1) : null, 'Ada Lovelace', $country, 'Bank transfer', '', 2, $gross, $discount, '0', $tax, (string) Money::of($gross)->add(Money::of($tax)), $region, false, $rate, $source),
             [new SoldLine($id, $date, $counted, $currency, $this->product, null, 'Report lamp', 2, (string) ((float) $gross - (float) $discount))],
             $coupon === null ? [] : [new UsedCoupon($id, $date, $counted, $currency, $coupon[0], $coupon[1])],
             $refund === null ? [] : [new GivenRefund($id, $id, new \DateTimeImmutable($refund[0]), $currency, $refund[1], $refund[2] ?? '0', $refund[3] ?? $refund[1])],

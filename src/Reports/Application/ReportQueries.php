@@ -26,9 +26,10 @@ interface ReportQueries
     public function series(Period $period, Interval $interval, string $currency): array;
 
     /**
-     * Paid orders by payment method, country or shipping method, the largest first.
+     * Paid orders by payment method, country, shipping method or where they came from ("" for the shop's own
+     * checkout, "agent:<platform>" for an AI agent's), the largest first.
      *
-     * @param 'payment'|'country'|'shipping' $dimension
+     * @param 'payment'|'country'|'shipping'|'source' $dimension
      *
      * @return list<array{key: string, orders: int, total: string}>
      */
