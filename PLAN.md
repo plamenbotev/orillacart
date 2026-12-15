@@ -982,7 +982,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | 12842cd2 |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | 0f399b77 |
-| ✅ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | 9794ed0c |
 | ⬜ | 678 | P3 | Bundles and personalised products ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 679 | P2 | Identity linking: design ([plan](docs/plans/shoppers-agents.md)) | 737f50a4 |
 | ✅ | 680 | P2 | Identity linking: the capability ([plan](docs/plans/shoppers-agents.md)) | c472165c |
