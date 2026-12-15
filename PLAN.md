@@ -1001,7 +1001,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 693 | P3 | Extensions see agents' orders ([plan](docs/plans/shoppers-agents.md)) | 97df25b9 |
 | 📝 | 694 | P3 | Extensions add capabilities ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 695 | P3 | Shop › Integrations shows the agents' work ([plan](docs/plans/shoppers-agents.md)) | |
-| ✅ | 696 | P3 | Reports ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 696 | P3 | Reports ([plan](docs/plans/shoppers-agents.md)) | 92845147 |
 
 ## Module boundaries (2026-11-14)
 
