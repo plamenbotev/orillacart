@@ -988,7 +988,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ⬜ | 680 | P2 | Identity linking: the capability ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 681 | P2 | Identity linking: a linked session is the customer's ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 682 | P3 | Identity linking: the customer's account lists their agents ([plan](docs/plans/shoppers-agents.md)) | |
-| ✅ | 683 | P2 | The order capability ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 683 | P2 | The order capability ([plan](docs/plans/shoppers-agents.md)) | 82c0290b |
 | ⬜ | 684 | P2 | Webhooks to the agent ([plan](docs/plans/shoppers-agents.md)) | |
 | 📝 | 685 | P1 | Agents that pay: design ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 686 | P1 | Payment handlers in the profile ([plan](docs/plans/shoppers-agents.md)) | |
