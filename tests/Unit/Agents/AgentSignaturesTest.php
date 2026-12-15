@@ -91,6 +91,47 @@ final class AgentSignaturesTest extends TestCase
         }
     }
 
+    /**
+     * PLAN 1015: a signature made the Web Bot Auth way, with a key the agent's profile publishes, says who sent
+     * the request. Covering only the host, it lets the request be taken as an unsigned one is, and no further.
+     */
+    public function testAWebBotAuthSignatureNamesTheSenderAndIsNoSignatureOfTheRequest(): void
+    {
+        $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
+        $signed = $this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300);
+
+        self::assertNull($this->refusal($this->request($signed)), 'taken, as an unsigned request is');
+        $this->required = true;
+        self::assertSame([401, 'signature_missing'], $this->refusal($this->request($signed)), 'not where the owner asks for signed requests');
+        $this->required = false;
+        try {
+            $this->signatures()->check($this->request($signed), self::PROFILE, true);
+            self::fail('what is answered to a signed request only is not answered to it');
+        } catch (UcpError $e) {
+            self::assertSame('signature_missing', $e->ucpCode);
+        }
+
+        self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('POST', 'other-shop.example', self::TARGET, '', $signed + self::HEADERS, self::BODY)), 'made for another shop');
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request(['Signature-Agent' => 'sig1="https://someone-else.example/"'] + $signed)), 'naming another sender');
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 600, $now - 1))), 'expired');
+        self::assertSame([400, 'digest_mismatch'], $this->refusal($this->request($this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 7 * 86400))), 'good for longer than a day: passed over, and nothing else signs the body');
+        self::assertSame([401, 'key_not_found'], $this->refusal($this->request(new SigningAgent('nobody')->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300))), 'a key the profile does not publish');
+    }
+
+    public function testAWebBotAuthSignatureOfTheWholeRequestCountsAsAnyOther(): void
+    {
+        $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
+        $this->required = true;
+        foreach (['P-256', 'Ed25519'] as $curve) {
+            $agent = new SigningAgent('platform-' . $curve, $curve);
+            $this->kept = $this->published = [$agent->jwk()];
+            $signed = $agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300, true);
+
+            self::assertNull($this->refusal($this->request($signed)), $curve);
+            self::assertSame([401, 'signature_invalid'], $this->refusal(new SignedMessage('POST', 'shop.example', self::TARGET . '/chk_1/cancel', '', $signed + self::HEADERS, self::BODY)), 'sent to another address');
+        }
+    }
+
     public function testAnExpiredSignatureIsRefused(): void
     {
         $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();

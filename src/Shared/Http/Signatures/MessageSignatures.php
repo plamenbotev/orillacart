@@ -9,13 +9,16 @@ namespace OrillaCart\Shared\Http\Signatures;
  * text each one signed (its signature base), made from the request as it came.
  *
  * What is understood is listed, and the rest makes a signature unreadable, never half-read: the derived components
- * of COMPONENTS, fields by their plain name (no parameters on a component: no `;sf`, `;key`, `;bs`, `;req`), and
- * the parameters of PARAMETERS. A signature that covers or states anything else is not one this shop can check,
- * and is left out, as one that fails is.
+ * of COMPONENTS, fields by their plain name (no parameters on a component: no `;sf`, `;bs`, `;req`), one member of
+ * a field of KEYED (`"signature-agent";key="sig1"`, as Web Bot Auth covers it), and the parameters of PARAMETERS.
+ * A signature that covers or states anything else is not one this shop can check, and is left out, as one that
+ * fails is.
  */
 final class MessageSignatures
 {
     public const array COMPONENTS = ['@method', '@authority', '@path', '@query', '@target-uri', '@scheme'];
+    /** The dictionary fields one member of which may be covered, the member a plain string. */
+    public const array KEYED = ['signature-agent'];
     public const array PARAMETERS = ['created', 'expires', 'keyid', 'alg', 'nonce', 'tag'];
     /** A request states a handful at most; whatever is past that is not read. */
     private const int MOST = 8;
@@ -63,16 +66,44 @@ final class MessageSignatures
                 '@query' => '?' . $message->query,
                 '@scheme' => 'https',
                 '@target-uri' => 'https://' . strtolower($message->authority) . ($message->path === '' ? '/' : $message->path) . ($message->query === '' ? '' : '?' . $message->query),
-                default => $message->headers[$component] ?? null,
+                default => str_contains($component, ';') ? self::member($component, $message) : $message->headers[$component] ?? null,
             };
             if ($value === null || preg_match('/[\r\n]/', $value) === 1) {
                 return null;
             }
-            $lines[] = '"' . $component . '": ' . $value;
+            $lines[] = self::identifier($component) . ': ' . $value;
         }
         $lines[] = '"@signature-params": ' . $claimed->stated;
 
         return implode("\n", $lines);
+    }
+
+    /** The field a component covers: its own name, without the member it picks. */
+    public static function field(string $component): string
+    {
+        return explode(';', $component, 2)[0];
+    }
+
+    /** A component as a signature states it: `"@method"`, `"signature-agent";key="sig1"`. */
+    private static function identifier(string $component): string
+    {
+        [$name, $parameter] = explode(';', $component, 2) + [1 => null];
+
+        return '"' . $name . '"' . ($parameter === null ? '' : ';' . $parameter);
+    }
+
+    /**
+     * The member of a dictionary field that a component such as `signature-agent;key="sig1"` covers, when it is a
+     * plain string: written as it came, which is how such a string is signed.
+     */
+    private static function member(string $component, SignedMessage $message): ?string
+    {
+        if (preg_match('/^([a-z0-9_.-]+);key="([a-z*][a-z0-9_.*-]*)"$/', $component, $found) !== 1 || !isset($message->headers[$found[1]])) {
+            return null;
+        }
+        $value = self::members($message->headers[$found[1]])[$found[2]] ?? null;
+
+        return $value !== null && preg_match('/^"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"$/', $value) === 1 ? $value : null;
     }
 
     /**
@@ -151,21 +182,23 @@ final class MessageSignatures
      */
     private static function innerList(string $member): ?array
     {
-        if (preg_match('/^\(\s*((?:"[a-z0-9@_.-]+"\s*)*)\)((?:;[a-z*][a-z0-9_.*-]*=(?:-?\d{1,15}|"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"|[A-Za-z*][A-Za-z0-9!#$%&\'*+.^_`|~:\/-]*))*)$/', $member, $found) !== 1) {
+        if (preg_match('/^\(\s*((?:"[a-z0-9@_.-]+"(?:;key="[a-z*][a-z0-9_.*-]*")?\s*)*)\)((?:;[a-z*][a-z0-9_.*-]*=(?:-?\d{1,15}|"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"|[A-Za-z*][A-Za-z0-9!#$%&\'*+.^_`|~:\/-]*))*)$/', $member, $found) !== 1) {
             return null;
         }
-        preg_match_all('/"([^"]+)"/', $found[1], $names);
-        $components = $names[1];
-        foreach ($components as $component) {
-            if (str_starts_with($component, '@') && !\in_array($component, self::COMPONENTS, true)) {
+        preg_match_all('/"([a-z0-9@_.-]+)"(?:;key="([a-z*][a-z0-9_.*-]*)")?/', $found[1], $names, \PREG_SET_ORDER);
+        $components = [];
+        foreach ($names as $named) {
+            $keyed = ($named[2] ?? '') !== '';
+            if ((str_starts_with($named[1], '@') && !\in_array($named[1], self::COMPONENTS, true)) || ($keyed && !\in_array($named[1], self::KEYED, true))) {
                 return null;
             }
+            $components[] = $keyed ? $named[1] . ';key="' . $named[2] . '"' : $named[1];
         }
         if ($components === [] || \count($components) !== \count(array_unique($components))) {
             return null;
         }
         $parameters = [];
-        $stated = '(' . implode(' ', array_map(static fn(string $component): string => '"' . $component . '"', $components)) . ')';
+        $stated = '(' . implode(' ', array_map(self::identifier(...), $components)) . ')';
         preg_match_all('/;([a-z*][a-z0-9_.*-]*)=(-?\d{1,15}|"(?:[^"\\\\]|\\\\.)*"|[A-Za-z*][^;]*)/', $found[2], $pairs, \PREG_SET_ORDER);
         foreach ($pairs as [, $name, $value]) {
             if (!\in_array($name, self::PARAMETERS, true) || isset($parameters[$name])) {

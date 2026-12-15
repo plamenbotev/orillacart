@@ -17,14 +17,25 @@ use Psr\Clock\ClockInterface;
  *
  * A signature counts when it covers what UCP asks: the method, the host and the path; the query when there is
  * one; the body's digest and type when there is a body; and UCP-Agent, Signature-Agent and Idempotency-Key when
- * the request has them. One that covers less is passed over, as is one with a `tag` (another profile of
- * signatures than UCP's own) or an `alg` (UCP takes the algorithm from the key). The body is checked against its
- * Content-Digest (SHA-256). One good signature is enough; when none is, the request is refused.
+ * the request has them. One that covers less is passed over, as is one with an `alg` (UCP takes the algorithm from
+ * the key) or a `tag` other than Web Bot Auth's. The body is checked against its Content-Digest (SHA-256). One
+ * good signature is enough; when none is, the request is refused.
+ *
+ * A signature made the Web Bot Auth way (PLAN 1015: `tag="web-bot-auth"`, its key named by thumbprint, `created`
+ * and `expires` a day apart at most, covering the shop's host and the Signature-Agent member) is checked with
+ * the keys of the same profile, never with a key directory the request points to: the profile is what names the
+ * platform. One that covers the whole request counts as any other. One that covers only what Web Bot Auth asks
+ * says who sent the request and not what was sent, so the request is taken as an unsigned one is: served unless
+ * the owner, or what is asked for, wants a signature of the whole.
  *
  * A request without signatures is taken as before unless the owner asks for signatures from every agent.
  */
 final readonly class AgentSignatures
 {
+    /** The tag of a signature made the Web Bot Auth way. */
+    private const string WEB_BOT_AUTH = 'web-bot-auth';
+    private const int DAY = 86400;
+
     public function __construct(
         private PlatformProfiles $profiles,
         private AgentCommerceSwitch $switch,
@@ -52,25 +63,34 @@ final readonly class AgentSignatures
 
             return;
         }
-        if ($message->body !== '' || isset($message->headers['content-digest'])) {
-            if (MessageSignatures::bodyIsDigested($message, ['sha-256']) !== true) {
-                throw new UcpError(400, 'digest_mismatch', 'The Content-Digest (sha-256) is not the digest of the body sent.');
-            }
+        if (isset($message->headers['content-digest']) && MessageSignatures::bodyIsDigested($message, ['sha-256']) !== true) {
+            throw new UcpError(400, 'digest_mismatch', 'The Content-Digest (sha-256) is not the digest of the body sent.');
         }
+        $undigested = $message->body !== '' && !isset($message->headers['content-digest']);
         $needed = self::needed($message);
         $now = $this->clock->now()->getTimestamp();
         $refusals = [];
+        // A Web Bot Auth signature that holds but covers only part of the request: who sent it, not what was sent.
+        $named = false;
+        $asked = false;
         foreach (MessageSignatures::claimed($input, $signature) as $claimed) {
             $keyId = $claimed->keyId();
-            if ($keyId === null || isset($claimed->parameters['tag']) || isset($claimed->parameters['alg']) || array_diff($needed, $claimed->components) !== []) {
+            $tag = $claimed->parameters['tag'] ?? null;
+            if ($keyId === null || isset($claimed->parameters['alg']) || ($tag !== null && $tag !== self::WEB_BOT_AUTH)) {
                 continue;
             }
+            $covered = $tag === null ? $claimed->components : array_map(MessageSignatures::field(...), $claimed->components);
+            $whole = array_diff($needed, $covered) === [];
+            if ($tag === null ? !$whole : !self::isWebBotAuth($claimed, $covered, $message)) {
+                continue;
+            }
+            $asked = $asked || !$whole;
             if ($claimed->expires() !== null && $claimed->expires() <= $now) {
                 $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' has expired.';
 
                 continue;
             }
-            $key = $this->key($agent, $keyId);
+            $key = $this->key($agent, $keyId, $tag !== null);
             if ($key === null) {
                 $refusals['key_not_found'] = 'Your profile publishes no key with the id the signature ' . $claimed->label . ' names.';
 
@@ -81,18 +101,48 @@ final readonly class AgentSignatures
 
                 continue;
             }
-            if (self::holds($claimed, $message, $key)) {
+            if (!self::holds($claimed, $message, $key)) {
+                $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' is not the one its key makes of this request.';
+
+                continue;
+            }
+            if ($whole) {
                 return;
             }
-            $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' is not the one its key makes of this request.';
+            $named = true;
+        }
+        // A body nobody gave a digest of, in a request that claims a signature of the whole of it.
+        if ($undigested && !$asked) {
+            throw new UcpError(400, 'digest_mismatch', 'The Content-Digest (sha-256) is not the digest of the body sent.');
         }
         foreach (['signature_invalid' => 401, 'algorithm_unsupported' => 400, 'key_not_found' => 401] as $code => $status) {
             if (isset($refusals[$code])) {
                 throw new UcpError($status, $code, $refusals[$code]);
             }
         }
+        if (!$named) {
+            throw new UcpError(401, 'signature_invalid', 'No signature covers the whole request: ' . implode(', ', $needed) . ', with a keyid and without alg.');
+        }
+        if ($must || $this->switch->signaturesRequired()) {
+            throw new UcpError(401, 'signature_missing', 'Your Web Bot Auth signature covers only part of the request, and ' . ($must ? 'this is answered' : 'this shop answers') . ' only to a signature of the whole of it: cover ' . implode(', ', $needed) . '.');
+        }
+    }
 
-        throw new UcpError(401, 'signature_invalid', 'No signature covers the whole request: ' . implode(', ', $needed) . ', with a keyid and without tag or alg.');
+    /**
+     * Whether the signature is one Web Bot Auth asks for: it says when it was made and when it ends, a day apart
+     * at most, covers the shop it was sent to, and the member of Signature-Agent that names its sender when the
+     * request has that field.
+     *
+     * @param list<string> $covered the fields and derived components it covers
+     */
+    private static function isWebBotAuth(ClaimedSignature $claimed, array $covered, SignedMessage $message): bool
+    {
+        $created = $claimed->created();
+        $expires = $claimed->expires();
+
+        return $created !== null && $expires !== null && $expires > $created && $expires - $created <= self::DAY
+            && array_intersect(['@authority', '@target-uri'], $covered) !== []
+            && (!isset($message->headers['signature-agent']) || \in_array('signature-agent', $covered, true));
     }
 
     /**
@@ -120,15 +170,15 @@ final readonly class AgentSignatures
     }
 
     /**
-     * The profile's key of that id; one the kept profile does not have is looked for in the profile read anew.
+     * The profile's key of that id (its `kid`, or, as Web Bot Auth names a key, its thumbprint); one the kept profile does not have is looked for in the profile read anew.
      *
      * @return array<string, mixed>|null
      */
-    private function key(string $agent, string $keyId): ?array
+    private function key(string $agent, string $keyId, bool $byThumbprint = false): ?array
     {
         foreach ([false, true] as $anew) {
             foreach ($this->profiles->keys($agent, $anew) as $key) {
-                if (($key['kid'] ?? null) === $keyId) {
+                if ($byThumbprint ? PublicJwk::thumbprint($key) === $keyId : ($key['kid'] ?? null) === $keyId) {
                     return $key;
                 }
             }

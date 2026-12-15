@@ -278,7 +278,15 @@ changed it on the way.
 - A signature counts when it covers the whole request: `@method`, `@authority` and `@path`; `@query` when the
   address has one; `content-digest` and `content-type` when there is a body; and `ucp-agent`, `signature-agent`
   and `idempotency-key` when the request has them. It names its key by `keyid`, the `kid` of a key in the
-  profile. One that covers less, or carries a `tag` or an `alg`, is passed over.
+  profile. One that covers less, or carries an `alg` or a `tag` other than `web-bot-auth`, is passed over.
+- **Web Bot Auth.** A signature tagged `web-bot-auth` is read too: its `keyid` is the thumbprint (RFC 7638) of a
+  key in the same profile, it carries `created` and `expires` a day apart at most, and it covers `@authority`
+  (or `@target-uri`) and, when the request has a `Signature-Agent` field, the member that names the signer
+  (`"signature-agent";key="sig1"`). The key directory that field points to is not read: the profile named in
+  `UCP-Agent` is what says whose keys count. One that also covers the whole request, as above, counts as any
+  other signature. One that covers only what Web Bot Auth asks says who sent the request, not what was sent, so
+  the request is taken as an unsigned one is: served by default, and refused with `signature_missing` where the
+  owner takes signed requests only, or for what is answered to signed requests only.
 - Keys: ECDSA P-256 (ES256), P-384 (ES384), with the signature as `r` and `s` side by side, and Ed25519. The
   key's curve decides the algorithm. A key marked for encryption, or without `verify` among its `key_ops`, signs
   nothing.

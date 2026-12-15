@@ -11,7 +11,7 @@ final readonly class ClaimedSignature
 {
     /**
      * @param list<string>              $components what it says it covers, in its order: derived ones ("@method")
-     *                                              and field names, lower-case
+     *                                              and field names, lower-case; one member of a field as `signature-agent;key="sig1"`
      * @param array<string, int|string> $parameters created, expires, keyid, alg, nonce, tag
      * @param string                    $stated     the components and parameters, written as the signer signed them
      * @param string                    $signature  the bytes

@@ -62,7 +62,8 @@ final class MessageSignaturesTest extends TestCase
         yield 'no bytes for the label' => ['sig1=("@method");keyid="k"', 'sig2=:AAAA:'];
         yield 'bytes that are not base64' => ['sig1=("@method");keyid="k"', 'sig1=:not base64:'];
         yield 'a derived component not known here' => ['sig1=("@method" "@status");keyid="k"', 'sig1=:AAAA:'];
-        yield 'a component with a parameter' => ['sig1=("@method" "signature-agent";key="sig1");keyid="k"', 'sig1=:AAAA:'];
+        yield 'a component with a parameter' => ['sig1=("@method" "content-type";sf);keyid="k"', 'sig1=:AAAA:'];
+        yield 'a member of a field other than Signature-Agent' => ['sig1=("@method" "content-type";key="a");keyid="k"', 'sig1=:AAAA:'];
         yield 'a parameter not known here' => ['sig1=("@method");keyid="k";shoe=1', 'sig1=:AAAA:'];
         yield 'a parameter given twice' => ['sig1=("@method");keyid="k";keyid="l"', 'sig1=:AAAA:'];
         yield 'a component named twice' => ['sig1=("@method" "@method");keyid="k"', 'sig1=:AAAA:'];
@@ -75,6 +76,25 @@ final class MessageSignaturesTest extends TestCase
     public function testWhatIsNotUnderstoodIsNotHalfRead(string $input, string $signature): void
     {
         self::assertSame([], MessageSignatures::claimed($input, $signature));
+    }
+
+    /** PLAN 1015: Web Bot Auth covers one member of Signature-Agent, the one that names the signer. */
+    public function testAMemberOfSignatureAgentIsCoveredAsItWasWritten(): void
+    {
+        $claimed = MessageSignatures::claimed('sig1=("@authority" "signature-agent";key="sig1");keyid="k"', 'sig1=:AAAA:');
+        self::assertCount(1, $claimed);
+        self::assertSame(['@authority', 'signature-agent;key="sig1"'], $claimed[0]->components);
+        self::assertSame('("@authority" "signature-agent";key="sig1");keyid="k"', $claimed[0]->stated);
+
+        $message = static fn(string $agent): SignedMessage => new SignedMessage('GET', 'Shop.example', '/', '', ['Signature-Agent' => $agent], '');
+        self::assertSame(
+            "\"@authority\": shop.example\n\"signature-agent\";key=\"sig1\": \"https://agent.example/keys\"\n\"@signature-params\": " . $claimed[0]->stated,
+            MessageSignatures::base($claimed[0], $message('other="https://else.example", sig1="https://agent.example/keys"')),
+        );
+        self::assertNull(MessageSignatures::base($claimed[0], $message('other="https://else.example"')), 'no such member');
+        self::assertNull(MessageSignatures::base($claimed[0], $message('sig1=?1')), 'not a string');
+        self::assertNull(MessageSignatures::base($claimed[0], $message('sig1="https://agent.example/keys";a=1')), 'a string with parameters is not signed as it was written');
+        self::assertNull(MessageSignatures::base($claimed[0], new SignedMessage('GET', 'shop.example', '/', '', [], '')), 'no such field');
     }
 
     public function testSeveralSignaturesAreReadEachWithItsOwn(): void

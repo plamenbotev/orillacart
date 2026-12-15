@@ -79,6 +79,34 @@ final class PublicJwk
             && (!isset($jwk['key_ops']) || (\is_array($jwk['key_ops']) && \in_array('verify', $jwk['key_ops'], true)));
     }
 
+    /**
+     * The key's thumbprint (RFC 7638, SHA-256, base64url), which some signers name a key by; null for a key of a
+     * kind not checked here.
+     *
+     * @param array<mixed> $jwk
+     */
+    public static function thumbprint(array $jwk): ?string
+    {
+        $members = match (true) {
+            ($jwk['kty'] ?? null) === 'OKP' => ['crv', 'kty', 'x'],
+            ($jwk['kty'] ?? null) === 'EC' => ['crv', 'kty', 'x', 'y'],
+            default => null,
+        };
+        if ($members === null || !self::isChecked($jwk)) {
+            return null;
+        }
+        $pairs = [];
+        foreach ($members as $member) {
+            $value = $jwk[$member] ?? null;
+            if (!\is_string($value) || preg_match('/^[A-Za-z0-9_-]{1,200}$/', $value) !== 1) {
+                return null;
+            }
+            $pairs[] = '"' . $member . '":"' . $value . '"';
+        }
+
+        return rtrim(strtr(base64_encode(hash('sha256', '{' . implode(',', $pairs) . '}', true)), '+/', '-_'), '=');
+    }
+
     /** A JWK member's bytes (base64url, unpadded), or null. */
     private static function bytes(mixed $member): ?string
     {

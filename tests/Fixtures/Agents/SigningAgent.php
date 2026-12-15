@@ -86,6 +86,44 @@ final class SigningAgent
         return $added + ['Signature-Input' => 'sig1=' . $stated, 'Signature' => 'sig1=:' . base64_encode($this->signature(implode("\n", $lines))) . ':'];
     }
 
+    /**
+     * The fields of a request signed the Web Bot Auth way: Signature-Agent, and a signature tagged `web-bot-auth`
+     * whose key is named by its thumbprint, covering the host and the Signature-Agent member, or, when $whole,
+     * all that UCP asks besides.
+     *
+     * @param array<string, string> $headers the request's own
+     *
+     * @return array<string, string>
+     */
+    public function webBotAuth(string $method, string $authority, string $target, array $headers, string $body, int $created, int $expires, bool $whole = false): array
+    {
+        [$path, $query] = explode('?', $target, 2) + [1 => ''];
+        $lower = array_change_key_case($headers);
+        $added = ['Signature-Agent' => 'sig1="https://agent.example/.well-known/http-message-signatures-directory"'];
+        if ($whole && $body !== '') {
+            $added['Content-Digest'] = 'sha-256=:' . base64_encode(hash('sha256', $body, true)) . ':';
+        }
+        $lower += array_change_key_case($added);
+        $values = ['"@authority"' => strtolower($authority), '"signature-agent";key="sig1"' => '"https://agent.example/.well-known/http-message-signatures-directory"'];
+        if ($whole) {
+            $values = ['"@method"' => $method] + $values + ['"@path"' => $path] + ($query === '' ? [] : ['"@query"' => '?' . $query]);
+            foreach (array_intersect(['content-digest', 'content-type', 'ucp-agent', 'idempotency-key'], array_keys($lower)) as $field) {
+                $values['"' . $field . '"'] = $lower[$field];
+            }
+        }
+        $jwk = $this->jwk();
+        $members = array_intersect_key($jwk, ['crv' => 0, 'kty' => 0, 'x' => 0, 'y' => 0]);
+        ksort($members);
+        $stated = '(' . implode(' ', array_keys($values)) . ');created=' . $created . ';expires=' . $expires . ';keyid="' . self::url(hash('sha256', (string) json_encode($members), true)) . '";tag="web-bot-auth"';
+        $lines = [];
+        foreach ($values as $component => $value) {
+            $lines[] = $component . ': ' . $value;
+        }
+        $lines[] = '"@signature-params": ' . $stated;
+
+        return $added + ['Signature-Input' => 'sig1=' . $stated, 'Signature' => 'sig1=:' . base64_encode($this->signature(implode("\n", $lines))) . ':'];
+    }
+
     private function signature(string $base): string
     {
         if ($this->ed !== null) {
