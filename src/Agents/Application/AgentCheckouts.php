@@ -69,6 +69,8 @@ final readonly class AgentCheckouts
     public function create(array $checkout, string $agent): array
     {
         $lines = self::lineItems($checkout);
+        $context = $this->context($checkout, []);
+        $this->priceFor($context ?? []);
         [$token, $messages] = $this->fill(null, $lines);
         $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
         if ($token === null || $cartId === null) {
@@ -77,6 +79,7 @@ final readonly class AgentCheckouts
         $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $agent, $this->clock->now());
         [$buyer, $address, $option] = self::details($checkout, [], null, null);
         $session->set($buyer, $address, $option, $this->clock->now());
+        $session->hinted($context, self::attribution($checkout), $this->clock->now());
         $this->sessions->save($session);
 
         return $this->answer($session, $messages);
@@ -86,6 +89,17 @@ final readonly class AgentCheckouts
     public function get(string $id): array
     {
         return $this->answer($this->find($id));
+    }
+
+    /**
+     * The currency an open session is priced in, when the agent asked for one the shop offers: the buyer's browser
+     * is given it with the cart, so the checkout shows the prices the agent showed.
+     */
+    public function currencyOf(string $id): ?string
+    {
+        $session = $this->sessions->find($id);
+
+        return $session === null || $this->over($session) ? null : $session->context()['currency'] ?? null;
     }
 
     /**
@@ -105,6 +119,8 @@ final readonly class AgentCheckouts
             return $this->answer($session, [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
         }
         $messages = [];
+        $context = $this->context($checkout, $session->context());
+        $this->priceFor($context ?? $session->context());
         if (\array_key_exists('line_items', $checkout)) {
             // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
             if (!$this->carts->clearVisitors($session->cartToken())) {
@@ -114,6 +130,7 @@ final readonly class AgentCheckouts
         }
         [$buyer, $address, $option] = self::details($checkout, $session->buyer(), $session->address(), $session->shippingOption());
         $session->set($buyer, $address, $option, $this->clock->now());
+        $session->hinted($context, self::attribution($checkout), $this->clock->now());
         $this->sessions->save($session);
 
         return $this->answer($session, $messages);
@@ -233,6 +250,10 @@ final readonly class AgentCheckouts
             if (\is_string($platform) && $platform !== '') {
                 try {
                     $this->orders->cameFrom($orderId, OrderSource::AGENT, $platform);
+                    if ($session->attribution() !== []) {
+                        // What the agent says brought the buyer (PLAN 1016), as it sent it: the shop's to read, not proven.
+                        $this->orders->note($orderId, 'The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.', false);
+                    }
                 } catch (\InvalidArgumentException|OrderNotFound) {
                     // A host not written as a name (an address in brackets), or no such order to write it on: the
                     // sale is not lost for it, and the session is the order's all the same.
@@ -393,7 +414,9 @@ final readonly class AgentCheckouts
             return $this->claimedAnswer($session, $messages);
         }
         $owner = new CartOwner($session->cartToken());
-        $address = $session->address();
+        // The agent's hints stand in while no address is given: what is surer replaces them.
+        $this->priceFor($session->context());
+        $address = $session->address() ?? array_intersect_key($session->context(), ['address_country' => true, 'address_region' => true, 'postal_code' => true]);
         $view = null;
         $status = $session->status($now);
         if (!\in_array($status, [AgentCheckout::COMPLETED, AgentCheckout::CANCELED], true)) {
@@ -522,6 +545,80 @@ final readonly class AgentCheckouts
     }
 
     /**
+     * The agent's hints of the buyer (UCP's context), over those the session has: the currency they prefer, kept
+     * only when the shop offers it, and where they are, for an estimate before an address is given. Each is taken
+     * as written or not at all; a hint the request leaves out stays.
+     *
+     * @param array<mixed>                                                                                      $checkout
+     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} $had
+     *
+     * @return array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null null when the request gives no context
+     */
+    private function context(array $checkout, array $had): ?array
+    {
+        $given = $checkout['context'] ?? null;
+        if (!\is_array($given)) {
+            return null;
+        }
+        $context = $had;
+        $currency = \is_string($given['currency'] ?? null) ? strtoupper($given['currency']) : '';
+        if (preg_match('/^[A-Z]{3}$/D', $currency) === 1 && $this->currencies->isOffered($currency)) {
+            $context['currency'] = $currency;
+        }
+        $country = \is_string($given['address_country'] ?? null) ? strtoupper($given['address_country']) : '';
+        if (preg_match('/^[A-Z]{2}$/D', $country) === 1) {
+            $context['address_country'] = $country;
+            unset($context['address_region'], $context['postal_code']);
+            $region = \is_string($given['address_region'] ?? null) ? strtoupper($given['address_region']) : '';
+            if (preg_match('/^[A-Z0-9]{1,3}$/D', $region) === 1) {
+                $context['address_region'] = $region;
+            }
+            $postcode = \is_string($given['postal_code'] ?? null) ? trim($given['postal_code']) : '';
+            if (preg_match('/^[A-Za-z0-9 -]{1,12}$/D', $postcode) === 1) {
+                $context['postal_code'] = $postcode;
+            }
+        }
+
+        return $context;
+    }
+
+    /**
+     * What the agent says brought the buyer (UCP's attribution): names and text values, as many and as long as a
+     * link's parameters are; what is written otherwise is left out.
+     *
+     * @param array<mixed> $checkout
+     *
+     * @return array<string, string>|null null when the request gives none
+     */
+    private static function attribution(array $checkout): ?array
+    {
+        $given = $checkout['attribution'] ?? null;
+        if (!\is_array($given)) {
+            return null;
+        }
+        $attribution = [];
+        foreach ($given as $name => $value) {
+            if (\count($attribution) < 20 && \is_string($name) && \is_string($value) && preg_match('/^[A-Za-z0-9_.-]{1,40}$/D', $name) === 1 && preg_match('/^[A-Za-z0-9_.~:\/+@ -]{1,200}$/D', $value) === 1) {
+                $attribution[$name] = $value;
+            }
+        }
+
+        return $attribution;
+    }
+
+    /**
+     * Prices this request in the currency the agent said the buyer prefers, while the shop still offers it.
+     *
+     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} $context
+     */
+    private function priceFor(array $context): void
+    {
+        if (isset($context['currency'])) {
+            $this->currencies->preferFor($context['currency']);
+        }
+    }
+
+    /**
      * @param array<string, string>|null $address
      */
     private static function region(?array $address): ?string
@@ -585,6 +682,10 @@ final readonly class AgentCheckouts
         $method = ['id' => 'shipping', 'type' => 'shipping', 'line_item_ids' => $ids, 'destinations' => $address === null ? [] : [['id' => 'dest_1'] + $address]];
         if ($address !== null) {
             $method['selected_destination_id'] = 'dest_1';
+        }
+        // The ways to ship: to the address given, or, before one is, to the country the agent said the buyer is
+        // in, as an estimate the address then replaces.
+        if ($address !== null || isset($session->context()['address_country'])) {
             $group = [
                 'id' => 'group_1',
                 'line_item_ids' => $ids,

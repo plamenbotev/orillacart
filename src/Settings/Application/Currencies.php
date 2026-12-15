@@ -64,6 +64,22 @@ final readonly class Currencies
         return $chosen !== null && $this->offered()->find($chosen) !== null ? $chosen : $this->shop->current()->currency;
     }
 
+    /**
+     * Prices the rest of this request in the currency a shopper is said to prefer (an AI agent's hint), when the
+     * shop offers it.
+     *
+     * @return bool whether it does
+     */
+    public function preferFor(string $code): bool
+    {
+        if (!$this->isOffered($code)) {
+            return false;
+        }
+        $this->choice->choose($code);
+
+        return true;
+    }
+
     public function isOffered(string $code): bool
     {
         return \in_array($code, $this->codes(), true);

@@ -10,6 +10,7 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 
 /**
@@ -27,6 +28,7 @@ final readonly class AgentHandover
         private AgentCheckouts $checkouts,
         private WordPressAgentEndpoints $endpoints,
         private ShopLinks $links,
+        private ShopperCurrency $currency,
     ) {}
 
     /** The field of the button that takes the cart. */
@@ -101,6 +103,11 @@ final readonly class AgentHandover
             exit;
         }
         SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+        // The checkout shows the prices the agent showed: in the currency it priced the session in.
+        $currency = $this->checkouts->currencyOf($id);
+        if ($currency !== null) {
+            $this->currency->keep($currency);
+        }
         wp_safe_redirect($this->links->pages()['checkout'] ?? home_url('/'), 303);
         exit;
     }

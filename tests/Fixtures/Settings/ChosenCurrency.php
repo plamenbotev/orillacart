@@ -14,4 +14,9 @@ final class ChosenCurrency implements CurrencyChoice
     {
         return $this->currency;
     }
+
+    public function choose(string $currency): void
+    {
+        $this->currency = $currency;
+    }
 }

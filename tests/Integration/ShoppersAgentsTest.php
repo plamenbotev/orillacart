@@ -16,6 +16,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 
 /**
@@ -377,6 +378,53 @@ final class ShoppersAgentsTest extends RestTestCase
         $_SERVER['REQUEST_URI'] = $target($route);
 
         return rest_do_request($request);
+    }
+
+    /**
+     * PLAN 668: the currency the agent says the buyer prefers (UCP's context) prices the catalogue and the session
+     * when the shop offers it, stays the session's on later requests, and is the buyer's at the shop's checkout.
+     */
+    public function testTheCurrencyTheAgentAsksForIsTheSessionsWhenTheShopOffersIt(): void
+    {
+        $this->actAs('administrator');
+        self::assertSame(200, $this->request('PUT', '/currencies', ['offered' => [['code' => 'USD', 'rate' => '2']]], nonce: true)->get_status());
+        wp_set_current_user(0);
+        $items = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
+        $asked = static function (): void {
+            // Each request is its own: what one was priced in is not the next one's.
+            unset($_COOKIE[ShopperCurrency::COOKIE]);
+        };
+        try {
+            $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/search', ['query' => 'Agent guide', 'context' => ['currency' => 'USD']]));
+            $product = array_values(array_filter(self::list($found['products'] ?? null), fn(mixed $p): bool => \is_array($p) && ($p['id'] ?? null) === 'prod_' . $this->product))[0] ?? null;
+            self::assertSame(['amount' => 2500, 'currency' => 'USD'], self::at($product, 'price_range', 'min'));
+            $asked();
+            $looked = $this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $this->product], 'context' => ['currency' => 'usd']]));
+            self::assertSame('USD', self::at($looked, 'products', 0, 'price_range', 'min', 'currency'));
+            $asked();
+
+            $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', $items + ['context' => ['currency' => 'USD', 'address_country' => 'BG', 'intent' => 'a gift']], 'key-' . uniqid()));
+            self::assertSame(['USD', 2500], [$made['currency'] ?? null, self::at($made, 'line_items', 0, 'item', 'price')], (string) wp_json_encode($made));
+            $id = $made['id'] ?? null;
+            self::assertIsString($id);
+            $asked();
+            self::assertSame('USD', $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id))['currency'] ?? null, 'it stays the session\'s');
+            $asked();
+            $kept = $this->body($this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, $items + ['context' => ['currency' => 'JPY']], 'key-' . uniqid()));
+            self::assertSame(['USD', 2500], [$kept['currency'] ?? null, self::at($kept, 'line_items', 0, 'item', 'price')], 'a currency the shop does not offer changes nothing');
+            $asked();
+            $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
+            \assert($checkouts instanceof AgentCheckouts);
+            self::assertSame('USD', $checkouts->currencyOf($id), 'the buyer\'s browser gets it with the cart');
+
+            $plain = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', $items + ['context' => ['currency' => 'JPY']], 'key-' . uniqid()));
+            self::assertSame(['EUR', 1250], [$plain['currency'] ?? null, self::at($plain, 'line_items', 0, 'item', 'price')], 'the shop\'s own otherwise');
+            self::assertIsString($plain['id'] ?? null);
+            self::assertNull($checkouts->currencyOf($plain['id']));
+        } finally {
+            $asked();
+            delete_option('orillacart_currencies');
+        }
     }
 
     /** PLAN 671: what the agent gave of the buyer is in their export, and goes when they are erased. */

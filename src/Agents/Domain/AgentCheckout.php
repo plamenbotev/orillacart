@@ -63,6 +63,23 @@ class AgentCheckout
     #[ORM\Column(type: 'sealed_json', nullable: true)]
     private ?array $shown = null;
 
+    /**
+     * What the agent said of the buyer before an address is known (UCP's context): hints, used while nothing
+     * surer is given.
+     *
+     * @var array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null
+     */
+    #[ORM\Column(type: 'sealed_json', nullable: true)]
+    private ?array $context = null;
+
+    /**
+     * What the agent says brought the buyer (UCP's attribution: campaign and click ids), as it sent it.
+     *
+     * @var array<string, string>|null
+     */
+    #[ORM\Column(type: 'sealed_json', nullable: true)]
+    private ?array $attribution = null;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(length: 40)]
@@ -222,10 +239,39 @@ class AgentCheckout
         $this->buyer = [];
         $this->address = null;
         $this->shown = null;
+        $this->context = null;
+        $this->attribution = null;
         if (!$this->isFinal()) {
             $this->status = self::CANCELED;
         }
         $this->updatedAt = $now;
+    }
+
+    /**
+     * Keeps the agent's hints and what it says brought the buyer; null leaves what the session has.
+     *
+     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null $context
+     * @param array<string, string>|null                                                                             $attribution
+     *
+     * @throws \LogicException for a session that is done
+     */
+    public function hinted(?array $context, ?array $attribution, \DateTimeImmutable $now): void
+    {
+        $this->open($now);
+        $this->context = $context ?? $this->context;
+        $this->attribution = $attribution ?? $this->attribution;
+    }
+
+    /** @return array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} */
+    public function context(): array
+    {
+        return $this->context ?? [];
+    }
+
+    /** @return array<string, string> */
+    public function attribution(): array
+    {
+        return $this->attribution ?? [];
     }
 
     public function agent(): string

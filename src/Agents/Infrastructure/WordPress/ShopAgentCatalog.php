@@ -156,16 +156,23 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         return $categories === [] ? null : 0;
     }
 
-    /** @return array{amount: int, currency: string} */
+    /**
+     * A price of the shop's in the currency the request is priced in (the shop's own, or the one the agent said
+     * the buyer prefers), as checkout will charge it.
+     *
+     * @return array{amount: int, currency: string}
+     */
     private function price(string $amount, string $currency): array
     {
-        return ['amount' => (int) str_replace('.', '', Money::of($amount)->format($this->currencies->decimals($currency))), 'currency' => $currency];
+        return ['amount' => (int) str_replace('.', '', $this->currencies->price(Money::of($amount), $currency)->format($this->currencies->decimals($currency))), 'currency' => $currency];
     }
 
+    /** An amount the agent gave in the request's currency, in the shop's own, as the listing filters by. */
     private function major(int $minor, string $currency): string
     {
         $decimals = $this->currencies->decimals($currency);
+        $amount = $decimals === 0 ? (string) $minor : number_format($minor / 10 ** $decimals, $decimals, '.', '');
 
-        return $decimals === 0 ? (string) $minor : number_format($minor / 10 ** $decimals, $decimals, '.', '');
+        return $this->currencies->back(Money::of($amount), $currency)->toFixed();
     }
 }

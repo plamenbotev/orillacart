@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
 
 /**
@@ -23,6 +24,7 @@ final readonly class UcpService
         private AgentEndpoints $endpoints,
         private AgentSignatures $signatures,
         private ShopSigningKeys $keys,
+        private Currencies $currencies,
     ) {}
 
     public function on(): bool
@@ -138,7 +140,7 @@ final readonly class UcpService
 
         return match ($operation) {
             'search_catalog' => ['status' => 200, 'body' => $this->search($arguments)],
-            'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->catalog->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))))]],
+            'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))))]],
             'create_checkout' => self::created($this->checkouts->create($checkout, $agent)),
             'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id)],
             'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout)],
@@ -169,6 +171,7 @@ final readonly class UcpService
         $pagination = \is_array($arguments['pagination'] ?? null) ? $arguments['pagination'] : [];
         $categories = array_values(array_filter(\is_array($filters['categories'] ?? null) ? $filters['categories'] : [], is_string(...)));
         $limit = \is_int($pagination['limit'] ?? null) ? $pagination['limit'] : 10;
+        $this->priceFor($arguments);
 
         return $this->catalog->search(
             \is_string($arguments['query'] ?? null) ? $arguments['query'] : null,
@@ -178,6 +181,23 @@ final readonly class UcpService
             \is_string($pagination['cursor'] ?? null) ? $pagination['cursor'] : null,
             max(1, min(24, $limit)),
         );
+    }
+
+    /**
+     * The catalogue, priced in the currency the agent says the buyer prefers (UCP's context.currency) when the
+     * shop offers it.
+     *
+     * @param array<mixed> $arguments
+     */
+    private function priceFor(array $arguments): AgentCatalog
+    {
+        $context = \is_array($arguments['context'] ?? null) ? $arguments['context'] : [];
+        $currency = \is_string($context['currency'] ?? null) ? strtoupper($context['currency']) : '';
+        if (preg_match('/^[A-Z]{3}$/D', $currency) === 1) {
+            $this->currencies->preferFor($currency);
+        }
+
+        return $this->catalog;
     }
 
     /**

@@ -263,10 +263,16 @@ final class SimultaneousRequestsTest extends RestTestCase
             foreach (['UCP-Agent' => 'profile="' . self::AGENT . '"', 'Request-Id' => 'req-' . uniqid(), 'Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
                 $create->set_header($name, $value);
             }
-            $create->set_body((string) wp_json_encode(['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]]));
+            $create->set_body((string) wp_json_encode([
+                'line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]],
+                // PLAN 668: where the buyer is, before an address is known. PLAN 1016: what the agent says brought them.
+                'context' => ['address_country' => 'bg', 'postal_code' => '1000'],
+                'attribution' => ['campaign_id' => 'spring', 'gclid' => 'abc-123', 'count' => 5, 'a name' => 'x', 'note' => '<b>bold</b>'],
+            ]));
             $session = json_decode((string) wp_json_encode(rest_do_request($create)->get_data()), true);
             self::assertIsArray($session);
             self::assertIsString($session['id'] ?? null, (string) wp_json_encode($session));
+            self::assertStringContainsString('"rate:' . $this->rate . '"', (string) wp_json_encode($session['fulfillment'] ?? null), 'the ways to ship to the country said, before an address');
             $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
             \assert($checkouts instanceof AgentCheckouts);
             $cart = $checkouts->handover($session['id']);
@@ -277,6 +283,7 @@ final class SimultaneousRequestsTest extends RestTestCase
 
             self::assertSame([201], $this->statuses($answers, 201), $this->told($answers));
             self::assertSame(['agent:agent.example'], $this->db()->get_col("SELECT source FROM {$this->db()->prefix}orillacart_orders"));
+            self::assertSame(['The agent says what brought the buyer: campaign_id=spring, gclid=abc-123.'], $this->db()->get_col("SELECT text FROM {$this->db()->prefix}orillacart_order_notes WHERE text LIKE 'The agent says%'"), 'once, and only what is written as a link\'s parameters are');
             // Another shopper's order, of the shop's own pages.
             self::assertSame([201], $this->statuses(AtOnce::together(AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery', 'bo@example.com'), cart: $this->cart())), 201));
 

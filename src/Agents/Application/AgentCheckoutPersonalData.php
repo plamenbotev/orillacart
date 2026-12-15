@@ -31,6 +31,8 @@ final readonly class AgentCheckoutPersonalData implements PersonalDataSource
                 ['name' => 'Name', 'value' => trim(($buyer['first_name'] ?? '') . ' ' . ($buyer['last_name'] ?? ''))],
                 ['name' => 'Phone', 'value' => $buyer['phone_number'] ?? ''],
                 ['name' => 'Address', 'value' => implode(', ', array_filter($session->address() ?? [], static fn(string $part): bool => $part !== ''))],
+                ['name' => 'Said by the agent before an address', 'value' => implode(', ', $session->context())],
+                ['name' => 'What the agent says brought you', 'value' => implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution()))],
             ];
             $items[] = [
                 'group' => 'orillacart-agent-checkouts',

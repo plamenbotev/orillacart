@@ -40,17 +40,30 @@ final readonly class ShopperCurrency implements CurrencyChoice
         return \is_string($chosen) && preg_match('/^[A-Z]{3}$/', $chosen) === 1 ? $chosen : null;
     }
 
+    public function choose(string $currency): void
+    {
+        if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+            // Read back by chosen() for the rest of the request; no cookie is sent.
+            $_COOKIE[self::COOKIE] = $currency;
+        }
+    }
+
+    /** Keeps the choice in the shopper's browser, when the shop offers the currency. */
+    public function keep(string $currency): void
+    {
+        if (preg_match('/^[A-Z]{3}$/', $currency) === 1 && ($this->currencies)()->isOffered($currency)) {
+            setcookie(self::COOKIE, $currency, ['expires' => time() + YEAR_IN_SECONDS, 'path' => SiteCookies::path(), 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
+            $_COOKIE[self::COOKIE] = $currency;
+        }
+    }
+
     public function __invoke(): void
     {
         $asked = $_GET[self::PARAMETER] ?? null;
         if (!\is_string($asked)) {
             return;
         }
-        $currencies = ($this->currencies)();
-        if (preg_match('/^[A-Z]{3}$/', $asked) === 1 && $currencies->isOffered($asked)) {
-            setcookie(self::COOKIE, $asked, ['expires' => time() + YEAR_IN_SECONDS, 'path' => SiteCookies::path(), 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
-            $_COOKIE[self::COOKIE] = $asked;
-        }
+        $this->keep($asked);
         wp_safe_redirect(remove_query_arg(self::PARAMETER), 303);
         exit;
     }

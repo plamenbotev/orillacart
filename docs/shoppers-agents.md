@@ -61,6 +61,27 @@ only agents that sign their requests (see Signed requests).
   comes at that very moment.
 - `Request-Id` is echoed back.
 
+## What the agent says of the buyer
+
+An agent may send hints with a search, a lookup or a session (UCP's `context`), and what it says brought the buyer
+(`attribution`). They are the agent's word, not proof; an address, once given, replaces them.
+
+- `context.currency`: the catalogue and the session are priced in it when the shop offers the currency (Shop ›
+  Settings › Currencies), by the shop's own rate and rounding; otherwise in the shop's own. The answer's
+  `currency` says which. It stays the session's on later requests until the agent names another the shop offers,
+  and the buyer's browser is given it with the cart, so the checkout shows the prices the agent showed. A price
+  filter of a search is read in the same currency.
+- `context.address_country` (two letters), with `address_region` and `postal_code`: before an address is given,
+  tax and the ways to ship are estimated for that place, and the session lists the shipping options with their
+  prices. The session is still not ready without an address.
+- `attribution`: up to twenty names with text values, as a link's parameters are written (`campaign_id`,
+  `gclid`…). They are kept with the session and written on the order as a note for the shop ("The agent says
+  what brought the buyer: …"). Whether it is sent or not changes no answer.
+- The hints and the attribution are sealed with the session, are part of the buyer's export, and go when the
+  buyer is erased.
+- Not read yet: `context.language` and `Accept-Language` (PLAN 1017): names come in the shop's main language.
+  `intent`, `eligibility`, `location` and `payment` are ignored.
+
 ## Which orders came through an agent
 
 An order a buyer places from a cart an agent prepared keeps where it came from: the host of the agent's profile,
