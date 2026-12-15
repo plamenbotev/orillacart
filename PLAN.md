@@ -853,7 +853,7 @@ for templates nobody vetted as PHP, and blocks for the whole site.
 | ✅ | 558 | P1 | The release build failed since Symfony 8.1.11 (9b4683d3) brought symfony/polyfill-deepclone: prefixed, its global `deepclone_to_array()` was not found by VarExporter. Exposed as `trigger_deprecation()` is; `bin/check-build.php` loads the plugin's own `scoper-autoload.php`, as orillacart.php does, so it checks what runs | ed7795b2 |
 | ✅ | 559 | P3 | `bin/smoke-test-release` took the newest `orillacart-*.zip` in dist/, whatever zip that was; and ordered with an `example.com` address, which design 62 never emails | ed7795b2 |
 | ✅ | 560 | P2 | `bin/smoke-test-release` "the receipt page does not show the order": the emailed receipt link now keeps its key in a cookie and goes on to `?orillacart_order=kept` (63f4fab1); the smoke test opens it without cookies or redirects. Bring the check to the new flow and confirm the receipt shows | Done in ee246e69 (with 728–731): the check follows the link as a browser does, with its cookies. Confirmed 2026-12-15: `bin/smoke-test-release` passes on a fresh build | ee246e69 |
-| ⬜ | 561 | P3 | `wp orillacart sample-data add` without `--user` ends in an uncaught 401 from its REST calls: say to run it as a shop manager | |
+| ✅ | 561 | P3 | `wp orillacart sample-data add` without `--user` ends in an uncaught 401 from its REST calls: say to run it as a shop manager. On a clean site it runs as the first administrator and works (checked on the release zip, 2026-12-15); it now takes anyone who manages the shop, and where there is nobody, or the user named does not, says to add `--user` | 607eab4a |
 
 ## An extension's tests on another shop (2026-11-11)
 
@@ -977,7 +977,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ⬜ | 669 | P2 | Orders carry where they came from ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 670 | P3 | Checkout questions the agent cannot answer ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 671 | P3 | Agents' sessions in the personal data export and eraser ([plan](docs/plans/shoppers-agents.md)) | 8d8f8aa6 |
-| ⬜ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 672 | P2 | The shop's signing key ([plan](docs/plans/shoppers-agents.md)) | 23d8d3ae |
 | ✅ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | 676a05bf |
 | ⬜ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
