@@ -43,7 +43,7 @@ import {
 	RankingChart,
 	TrendChart,
 } from './charts';
-import { download, toCsv } from './csv';
+import { download, splitsCsv, toCsv } from './csv';
 import { sourceLabel } from '../orders/source';
 import { change, day, PRESETS, presetOf } from './periods';
 import './reports.css';
@@ -292,6 +292,26 @@ export function ReportsScreen() {
 							{ __( 'Download CSV', 'orillacart' ) }
 						</Button>
 					</FlexItem>
+					{ tab === 'sales' && (
+						<FlexItem>
+							<Button
+								variant="secondary"
+								disabled={ report === null || loading }
+								onClick={ () =>
+									report &&
+									download(
+										`orillacart-sales-splits-${ report.frame.from }-${ report.frame.to }.csv`,
+										splitsCsv( report as SalesReport )
+									)
+								}
+							>
+								{ __(
+									'Download the splits (CSV)',
+									'orillacart'
+								) }
+							</Button>
+						</FlexItem>
+					) }
 				</Flex>
 
 				{ error !== null && (

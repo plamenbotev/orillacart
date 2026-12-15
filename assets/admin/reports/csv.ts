@@ -1,3 +1,5 @@
+import type { SalesReport } from './api';
+
 /**
  * Rows as CSV, quoted where needed, with a header; Excel opens it as UTF-8 thanks to the byte order mark.
  *
@@ -45,4 +47,31 @@ export function download( name: string, text: string ): void {
 	link.click();
 	link.remove();
 	URL.revokeObjectURL( url );
+}
+
+/**
+ * How the sales of a period split, as rows of one file: by payment method, country, shipping and where the
+ * orders came from, each named as the shop keeps it (a method's id, a country's code; none is an empty name).
+ *
+ * @param report The sales report.
+ * @return The file's text.
+ */
+export function splitsCsv( report: SalesReport ): string {
+	const splits = [
+		[ 'payment_method', report.payments ],
+		[ 'country', report.countries ],
+		[ 'shipping', report.shipping ],
+		[ 'source', report.sources ],
+	] as const;
+	return toCsv(
+		[ 'split', 'name', 'orders', 'total_sales' ],
+		splits.flatMap( ( [ split, shares ] ) =>
+			shares.map( ( share ) => [
+				split,
+				share.key,
+				share.orders,
+				share.total,
+			] )
+		)
+	);
 }

@@ -34,5 +34,6 @@ Period presets and chosen days, compared with the days before or the same days a
 or month (by default what suits the period's length). Tabs: Overview (figures with change, a chart of net sales,
 orders or total sales against the compared period, and shares by payment method, country and shipping), Products
 (by net sales or items sold), Categories, Coupons, Customers (new and returning over time, who spent the most). Every
-report downloads as CSV, and the address keeps the report and period, so it can be bookmarked or sent on. Charts
+report downloads as CSV (Sales as two files: the figures by day, and the splits by payment method, country,
+shipping and where the orders came from), and the address keeps the report and period, so it can be bookmarked or sent on. Charts
 use Recharts.

@@ -5,7 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 
 import { ReportsScreen } from '../ReportsScreen';
 import type { RankingReport, ProductRow, SalesReport, Totals } from '../api';
-import { toCsv } from '../csv';
+import { splitsCsv, toCsv } from '../csv';
 import { change, day, presetOf } from '../periods';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -189,6 +189,28 @@ describe( 'ReportsScreen', () => {
 } );
 
 describe( 'report helpers', () => {
+	it( 'puts the sales splits in one file, a row for each share', () => {
+		expect(
+			splitsCsv( {
+				...sales,
+				payments: [ { key: 'stripe', orders: 2, total: '40.00' } ],
+				countries: [ { key: 'BG', orders: 2, total: '40.00' } ],
+				shipping: [ { key: '', orders: 1, total: '10.00' } ],
+				sources: [
+					{ key: '', orders: 1, total: '30.00' },
+					{ key: 'agent:agent.example', orders: 1, total: '10.00' },
+				],
+			} )
+		).toBe(
+			'\uFEFFsplit,name,orders,total_sales\r\n' +
+				'payment_method,stripe,2,40.00\r\n' +
+				'country,BG,2,40.00\r\n' +
+				'shipping,,1,10.00\r\n' +
+				'source,,1,30.00\r\n' +
+				'source,agent:agent.example,1,10.00'
+		);
+	} );
+
 	it( 'writes CSV that spreadsheets open safely', () => {
 		expect(
 			toCsv(
