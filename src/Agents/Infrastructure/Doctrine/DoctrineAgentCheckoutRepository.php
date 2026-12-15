@@ -70,6 +70,21 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
             ->setParameter('before', $before)->setMaxResults($limit)->getResult();
     }
 
+    public function leaveCartStage(AgentCheckout $session, \DateTimeImmutable $now): bool
+    {
+        $changed = $this->entityManager->createQuery('UPDATE ' . AgentCheckout::class . ' c SET c.cart = false WHERE c.id = :id AND c.cart = true')
+            ->setParameter('id', $session->id())->execute();
+        if ($changed !== 1) {
+            $this->entityManager->refresh($session);
+
+            return false;
+        }
+        $session->leftCartStage($now);
+        $this->save($session);
+
+        return true;
+    }
+
     public function forgetOfOrder(int $orderId): void
     {
         $this->entityManager->createQueryBuilder()->delete(AgentCheckout::class, 'c')

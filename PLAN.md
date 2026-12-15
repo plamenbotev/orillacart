@@ -981,7 +981,7 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 673 | P2 | Verifying agents' signatures (RFC 9421) ([plan](docs/plans/shoppers-agents.md)) | 676a05bf |
 | ⬜ | 674 | P3 | Which agents may buy ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 675 | P3 | Versions and schema conformance ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | |
+| ✅ | 676 | P2 | The cart capability ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 677 | P3 | The catalogue's filters and options ([plan](docs/plans/shoppers-agents.md)) | |
 | ⬜ | 678 | P3 | Bundles and personalised products ([plan](docs/plans/shoppers-agents.md)) | |
 | 📝 | 679 | P2 | Identity linking: design ([plan](docs/plans/shoppers-agents.md)) | |

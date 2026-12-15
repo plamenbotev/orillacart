@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Http;
 
+use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -29,6 +30,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route('/ucp/checkout-sessions/{id}', methods: ['GET', 'PUT'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
 #[Route('/ucp/checkout-sessions/{id}/complete', methods: ['POST'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
 #[Route('/ucp/checkout-sessions/{id}/cancel', methods: ['POST'], capability: Route::PUBLIC, requirements: ['id' => 'chk_[a-f0-9]{32}'], signed: true, changes: false)]
+#[Route('/ucp/carts', methods: ['POST'], capability: Route::PUBLIC, signed: true, changes: false)]
+#[Route('/ucp/carts/{id}', methods: ['GET', 'PUT'], capability: Route::PUBLIC, requirements: ['id' => 'cart_[a-f0-9]{32}'], signed: true, changes: false)]
+#[Route('/ucp/carts/{id}/cancel', methods: ['POST'], capability: Route::PUBLIC, requirements: ['id' => 'cart_[a-f0-9]{32}'], signed: true, changes: false)]
 #[Route('/ucp/orders/{id}', methods: ['GET'], capability: Route::PUBLIC, requirements: ['id' => '[1-9][0-9]{0,17}'], signed: true, changes: false)]
 final readonly class UcpRestAction implements RequestHandlerInterface
 {
@@ -56,6 +60,9 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             $route->path === '/ucp/catalog/search' => 'search_catalog',
             $route->path === '/ucp/catalog/lookup' => 'lookup_catalog',
             $route->path === '/ucp/checkout-sessions' => 'create_checkout',
+            $route->path === '/ucp/carts' => 'create_cart',
+            str_starts_with($route->path, '/ucp/carts/') && str_ends_with($route->path, '/cancel') => 'cancel_cart',
+            str_starts_with($route->path, '/ucp/carts/') => $method === 'PUT' ? 'update_cart' : 'get_cart',
             str_starts_with($route->path, '/ucp/orders/') => 'get_order',
             str_ends_with($route->path, '/complete') => 'complete_checkout',
             str_ends_with($route->path, '/cancel') => 'cancel_checkout',
@@ -68,7 +75,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (!$this->ucp->on()) {
                 throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
             }
-            $changes = \in_array($operation, ['create_checkout', 'update_checkout', 'complete_checkout', 'cancel_checkout'], true);
+            $changes = \in_array($operation, Ucp::CHANGES, true);
             $key = $request->getHeaderLine('Idempotency-Key');
             if ($changes && $key === '') {
                 throw new UcpError(400, 'idempotency_key_required', 'A change carries an Idempotency-Key.');

@@ -23,6 +23,10 @@ only agents that sign their requests (see Signed requests).
 | Change it (the whole session) | `PUT /checkout-sessions/{id}` | `update_checkout` |
 | Ask to complete it | `POST /checkout-sessions/{id}/complete` | `complete_checkout` |
 | Cancel it | `POST /checkout-sessions/{id}/cancel` | `cancel_checkout` |
+| Gather a cart | `POST /carts` | `create_cart` |
+| Read it | `GET /carts/{id}` | `get_cart` |
+| Change it (the whole cart) | `PUT /carts/{id}` | `update_cart` |
+| End it | `POST /carts/{id}/cancel` | `cancel_cart` |
 | Read the order it became | `GET /orders/{id}` (signed) | `get_order` (signed) |
 
 - **The catalogue is the shop page's.** The same search, only what shoppers may find (published, not behind a
@@ -63,6 +67,27 @@ only agents that sign their requests (see Signed requests).
 - Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
   comes at that very moment.
 - `Request-Id` is echoed back.
+
+## A cart before a checkout
+
+An agent that is still gathering items, with nobody asked to buy yet, keeps them in a cart (UCP's cart
+capability, `dev.ucp.shopping.cart`).
+
+- A cart is one of the shop's carts, priced as a visitor sees prices: `line_items`, `currency`, `totals` and
+  `expires_at`. It has no status, no buyer and no link to pay at. Its totals are an estimate: shipping and the
+  tax of where it ships are worked out by the checkout. The agent's `context` (country, currency) and
+  `attribution` are taken as for a checkout.
+- `create_checkout` with `cart_id` makes the checkout of it. The cart's lines and context are the checkout's,
+  whatever the request names for them; the buyer and where it ships, which a cart has not, come from the request.
+  Asked again for the same cart, the shop answers the checkout there is, as it is: a cart becomes one checkout,
+  also when asked several times at once.
+- The cart and its checkout are one session (`cart_…` and `chk_…` with the same digits), so they cannot drift
+  apart: changing either changes both, and the cart can still be changed while the checkout waits.
+- A cart lasts as a checkout does (six hours; a checkout made from it starts its own six). Cancelling a cart
+  answers it as it was and ends the checkout made from it. A cart that was cancelled, ordered or ran out is
+  answered `not_found` in an error answer with status 200, as UCP writes it, not as a missing page.
+- Changes carry an `Idempotency-Key` (over MCP, cancelling does) and are counted per caller like a checkout's.
+  Shop › Integrations counts a checkout as started when one is made from the cart, not when the cart is.
 
 ## The order, for the agent that prepared it
 

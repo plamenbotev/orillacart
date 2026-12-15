@@ -37,6 +37,9 @@ final class RouteSecurityGateTest extends TestCase
         'POST /payments/{gateway}/webhook',
         // Shoppers' agents (UCP, design 75), server to server: they act for no one (a session is its own cart,
         // never the caller's cookies' or account's), every change names an idempotency key and is counted.
+        'POST /ucp/carts',
+        'PUT /ucp/carts/{id}',
+        'POST /ucp/carts/{id}/cancel',
         'POST /ucp/catalog/lookup',
         'POST /ucp/catalog/search',
         'POST /ucp/checkout-sessions',
@@ -54,10 +57,14 @@ final class RouteSecurityGateTest extends TestCase
         // Shoppers' agents (UCP, design 75): what shoppers find, and checkout sessions of their own carts, each by
         // an id only its agent was given; nothing of a customer's, nothing while the owner has not switched it on.
         'GET /ucp/checkout-sessions/{id}',
+        'GET /ucp/carts/{id}',
         'GET /ucp/orders/{id}',
+        'POST /ucp/carts',
+        'POST /ucp/carts/{id}/cancel',
         'POST /ucp/catalog/lookup',
         'POST /ucp/catalog/search',
         'POST /ucp/checkout-sessions',
+        'PUT /ucp/carts/{id}',
         'PUT /ucp/checkout-sessions/{id}',
         'POST /ucp/checkout-sessions/{id}/cancel',
         'POST /ucp/checkout-sessions/{id}/complete',
@@ -222,12 +229,15 @@ final class RouteSecurityGateTest extends TestCase
         'POST /oauth/register',
         'POST /oauth/token',
         'POST /payments/{gateway}/webhook',
+        'POST /ucp/carts',
+        'POST /ucp/carts/{id}/cancel',
         'POST /ucp/catalog/lookup',
         'POST /ucp/catalog/search',
         'POST /ucp/checkout-sessions',
         'POST /ucp/checkout-sessions/{id}/cancel',
         'POST /ucp/checkout-sessions/{id}/complete',
         'POST /ucp/mcp',
+        'PUT /ucp/carts/{id}',
         'PUT /ucp/checkout-sessions/{id}',
     ];
 

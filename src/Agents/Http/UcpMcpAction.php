@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Http;
 
+use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -94,7 +95,7 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32602, 'message' => 'No such tool.']];
         }
         try {
-            if (\in_array($name, ['create_checkout', 'update_checkout', 'complete_checkout', 'cancel_checkout'], true)
+            if (\in_array($name, Ucp::CHANGES, true)
                 && $this->limits->hit(UcpRestAction::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()))) !== null) {
                 throw new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.');
             }
@@ -141,6 +142,10 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             ['name' => 'update_checkout', 'description' => 'The whole checkout session again: lines, buyer and fulfilment as given.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id, 'checkout' => $checkout], 'required' => ['meta', 'id', 'checkout']]],
             ['name' => 'complete_checkout', 'description' => 'The shop takes no delegated payment: this answers where the buyer completes it (continue_url).', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id, 'checkout' => ['type' => 'object']], 'required' => ['meta', 'id']]],
             ['name' => 'cancel_checkout', 'description' => 'Ends the checkout session and empties its cart.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => $id], 'required' => ['meta', 'id']]],
+            ['name' => 'create_cart', 'description' => 'A cart to gather items in before anyone is asked to buy: cart { line_items [{ item: { id }, quantity }], context }. Totals are an estimate. create_checkout with cart_id makes the checkout of it.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'cart' => ['type' => 'object']], 'required' => ['meta', 'cart']]],
+            ['name' => 'get_cart', 'description' => 'The cart as it is now.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => ['type' => 'string', 'description' => 'The cart, cart_…']], 'required' => ['meta', 'id']]],
+            ['name' => 'update_cart', 'description' => 'The whole cart again: its lines as given.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => ['type' => 'string', 'description' => 'The cart, cart_…'], 'cart' => ['type' => 'object']], 'required' => ['meta', 'id', 'cart']]],
+            ['name' => 'cancel_cart', 'description' => 'Ends the cart, and the checkout made from it; answers it as it was.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => ['type' => 'string', 'description' => 'The cart, cart_…']], 'required' => ['meta', 'id']]],
             ['name' => 'get_order', 'description' => 'The order a buyer placed from one of your checkout sessions, as it is now: what shipped, with tracking, and what was refunded. Answered to a signed request only.', 'inputSchema' => ['type' => 'object', 'properties' => ['meta' => $meta, 'id' => ['type' => 'string', 'description' => 'The order\'s id, as the completed session gave it']], 'required' => ['meta', 'id']]],
         ];
     }

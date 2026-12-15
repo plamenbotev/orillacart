@@ -242,6 +242,21 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertNotSame([], $this->statuses($answers, 201), $this->told($answers));
             self::assertSame([], $this->statuses($answers, 0, 500), $this->told($answers));
             self::assertSame('2', $this->rows('agent_checkouts'), 'the key made one session: ' . $this->told($answers));
+            // PLAN 676: a cart asked to become a checkout three times at once becomes one, counted once.
+            $cart = new \WP_REST_Request('POST', self::NAMESPACE . '/ucp/carts');
+            foreach ($headers + ['Idempotency-Key' => 'key-' . uniqid(), 'Content-Type' => 'application/json'] as $name => $value) {
+                $cart->set_header($name, $value);
+            }
+            $cart->set_body((string) wp_json_encode($body));
+            $cartId = self::at(json_decode((string) wp_json_encode(rest_do_request($cart)->get_data()), true), 'id');
+            self::assertIsString($cartId);
+            $convert = static fn(): array => AtOnce::request('POST', '/ucp/checkout-sessions', ['cart_id' => $cartId], headers: $headers + ['Idempotency-Key' => 'key-' . uniqid()], nonce: false);
+            $converted = AtOnce::together($convert(), $convert(), $convert());
+            self::assertCount(3, $this->statuses($converted, 201), $this->told($converted));
+            self::assertSame('3', $this->rows('agent_checkouts'));
+            self::assertSame('3', $this->db()->get_var("SELECT SUM(started) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"), 'the two before and this one');
+            $this->db()->query("UPDATE {$this->db()->prefix}orillacart_agent_activity SET started = started - 1 WHERE platform = 'agent.example'");
+
             // PLAN 695: counted as the two it made.
             self::assertSame('2', $this->db()->get_var("SELECT SUM(started) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"));
         } finally {

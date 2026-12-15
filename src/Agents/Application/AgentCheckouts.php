@@ -73,6 +73,9 @@ final readonly class AgentCheckouts
      */
     public function create(array $checkout, string $agent): array
     {
+        if (\array_key_exists('cart_id', $checkout)) {
+            return $this->fromCart($checkout);
+        }
         $lines = self::lineItems($checkout);
         $context = $this->context($checkout, []);
         $this->priceFor($context ?? []);
@@ -89,6 +92,159 @@ final readonly class AgentCheckouts
         $this->counted($session, AgentActivityDay::STARTED);
 
         return $this->answer($session, $messages);
+    }
+
+    /**
+     * A checkout from a cart the agent gathered (PLAN 676): the cart's lines and hints are the checkout's, whatever
+     * else the request names for them; the buyer and where it ships, which a cart has not, are taken from it. The
+     * cart becomes the checkout, once: asked again, the same checkout answers, as it is.
+     *
+     * @param array<mixed> $checkout
+     *
+     * @return Answer
+     */
+    private function fromCart(array $checkout): array
+    {
+        $session = \is_string($checkout['cart_id']) ? $this->cartSession($checkout['cart_id']) : null;
+        if ($session === null) {
+            return $this->noCart();
+        }
+        if ($session->isCart() && $this->sessions->leaveCartStage($session, $this->clock->now())) {
+            if (!$session->isClaimed()) {
+                [$buyer, $address, $option] = self::details($checkout, [], null, null);
+                $session->set($buyer, $address, $option, $this->clock->now());
+                $this->sessions->save($session);
+            }
+            $this->counted($session, AgentActivityDay::STARTED);
+        }
+
+        return $this->answer($session);
+    }
+
+    /**
+     * A cart for an agent to gather items in, before anyone is asked to buy: one of the shop's carts, priced as
+     * a visitor sees prices, with totals that are an estimate until a checkout knows where it ships.
+     *
+     * @param array<mixed> $cart as the agent sent it
+     *
+     * @return Answer the cart, or an error envelope's body when nothing could be put in it
+     *
+     * @throws UcpError 400 for a request that is not a cart
+     */
+    public function createCart(array $cart, string $agent): array
+    {
+        $lines = self::lineItems($cart);
+        $context = $this->context($cart, []);
+        $this->priceFor($context ?? []);
+        [$token, $messages] = $this->fill(null, $lines);
+        $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
+        if ($token === null || $cartId === null) {
+            return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+        }
+        $session = AgentCheckout::cart($cartId, $token, $agent, $this->clock->now());
+        $session->hinted($context, self::attribution($cart), $this->clock->now());
+        $this->sessions->save($session);
+
+        return $this->cartAnswer($session, $messages);
+    }
+
+    /** @return Answer */
+    public function getCart(string $id): array
+    {
+        $session = $this->cartSession($id);
+
+        return $session === null ? $this->noCart() : $this->cartAnswer($session);
+    }
+
+    /**
+     * The whole cart again: its lines as given. A checkout made from it has them too.
+     *
+     * @param array<mixed> $cart
+     *
+     * @return Answer
+     *
+     * @throws UcpError 400 for a request that is not a cart
+     */
+    public function updateCart(string $id, array $cart): array
+    {
+        $session = $this->cartSession($id);
+        if ($session === null) {
+            return $this->noCart();
+        }
+        $lines = self::lineItems($cart);
+        $context = $this->context($cart, $session->context());
+        $this->priceFor($context ?? $session->context());
+        // Only while the cart is still the agent's: a buyer who logged in with it has it now.
+        if ($session->isClaimed() || !$this->carts->clearVisitors($session->cartToken())) {
+            return $this->cartAnswer($session, [self::message('error', 'checkout_closed', 'The buyer has this cart in their account at the shop: it changes there.', 'requires_buyer_input')]);
+        }
+        [, $messages] = $this->fill($session->cartToken(), $lines);
+        $session->hinted($context, self::attribution($cart), $this->clock->now());
+        $this->sessions->save($session);
+
+        return $this->cartAnswer($session, $messages);
+    }
+
+    /**
+     * Ends the cart, and the checkout made from it: answered as it was, and not there afterwards.
+     *
+     * @return Answer
+     */
+    public function cancelCart(string $id): array
+    {
+        $session = $this->cartSession($id);
+        if ($session === null) {
+            return $this->noCart();
+        }
+        $answer = $this->cartAnswer($session);
+        $session->cancel($this->clock->now());
+        if (!$session->isClaimed()) {
+            $this->carts->clearVisitors($session->cartToken());
+        }
+        $this->sessions->save($session);
+
+        return $answer;
+    }
+
+    /** The session a cart's id names, while there is a cart: not once it was ordered, cancelled or ran out. */
+    private function cartSession(string $cartId): ?AgentCheckout
+    {
+        $id = AgentCheckout::idOfCart($cartId);
+        $session = $id === null ? null : $this->sessions->find($id);
+
+        return $session === null || $this->over($session) ? null : $session;
+    }
+
+    /** @return Answer UCP answers a cart that is not there as an outcome, not as a missing page */
+    private function noCart(): array
+    {
+        return ['error' => true, 'messages' => [self::message('error', 'not_found', 'There is no such cart: it was ordered, cancelled, or ran out.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+    }
+
+    /**
+     * The session as a cart shows it: its lines and what they come to. What a checkout still lacks (the buyer,
+     * an address, the buyer's turn to pay) is no trouble of a cart's.
+     *
+     * @param list<array<string, string>> $messages
+     *
+     * @return Answer
+     */
+    private function cartAnswer(AgentCheckout $session, array $messages = []): array
+    {
+        $answer = $this->answer($session, $messages);
+
+        return [
+            'id' => $session->cartId(),
+            'currency' => $answer['currency'] ?? $this->currencies->current(),
+            'line_items' => $answer['line_items'] ?? [],
+            'totals' => $answer['totals'] ?? [],
+            'messages' => array_values(array_filter(
+                \is_array($answer['messages'] ?? null) ? $answer['messages'] : [],
+                static fn(mixed $message): bool => \is_array($message) && !\in_array($message['code'] ?? null, ['field_required', 'payment_required'], true),
+            )),
+            'links' => [],
+            'expires_at' => $session->expiresAt()->format(\DATE_ATOM),
+        ];
     }
 
     /** @return Answer */
@@ -178,7 +334,7 @@ final readonly class AgentCheckouts
     {
         $session = $this->sessions->find($id);
 
-        return $session === null || $this->over($session) || $session->isClaimed() ? null : $session->cartToken();
+        return $session === null || $session->isCart() || $this->over($session) || $session->isClaimed() ? null : $session->cartToken();
     }
 
     /** The buyer opened the session's link and has its cart: counted once for the session. */
@@ -309,7 +465,10 @@ final readonly class AgentCheckouts
 
     private function find(string $id): AgentCheckout
     {
-        return $this->sessions->find($id) ?? throw UcpError::notFound();
+        $session = $this->sessions->find($id);
+
+        // A cart is no checkout until one is asked for.
+        return $session === null || $session->isCart() ? throw UcpError::notFound() : $session;
     }
 
     /**

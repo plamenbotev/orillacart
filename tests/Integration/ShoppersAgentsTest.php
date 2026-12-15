@@ -102,6 +102,78 @@ final class ShoppersAgentsTest extends RestTestCase
         parent::tearDown();
     }
 
+    /**
+     * PLAN 676: UCP's cart capability. A cart gathers items before anyone is asked to buy; the checkout made
+     * from it is the same session, so the two show the same lines whichever is changed.
+     */
+    public function testAnAgentGathersACartAndMakesTheCheckoutOfIt(): void
+    {
+        self::assertArrayHasKey(Ucp::CART, self::list(self::at(json_decode((string) wp_json_encode($this->ucp()->profile()), true), 'ucp', 'capabilities')));
+        $line = fn(int $quantity): array => ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => $quantity]]];
+        self::assertSame(400, $this->ucpRequest('POST', '/ucp/carts', $line(1))->get_status(), 'a change carries an Idempotency-Key');
+
+        $made = $this->ucpRequest('POST', '/ucp/carts', $line(1), 'key-' . uniqid());
+        self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+        $cart = $this->body($made);
+        $id = $cart['id'] ?? null;
+        self::assertIsString($id);
+        self::assertMatchesRegularExpression('/^cart_[a-f0-9]{32}$/', $id);
+        self::assertSame(['ucp', 'id', 'currency', 'line_items', 'totals', 'messages', 'links', 'expires_at'], array_keys($cart), 'a cart has no status, no buyer and no link to pay at');
+        self::assertSame([Ucp::CART], array_keys(self::list(self::at($cart, 'ucp', 'capabilities'))));
+        self::assertSame([1, 1250, []], [self::at($cart, 'line_items', 0, 'quantity'), array_column(self::list($cart['totals']), 'amount', 'type')['total'] ?? null, $cart['messages']], 'an estimate, and nothing a cart lacks');
+        // A cart is no checkout until one is asked for.
+        self::assertSame(404, $this->ucpRequest('GET', '/ucp/checkout-sessions/chk_' . substr($id, 5))->get_status());
+        self::assertSame('0', $this->db()->get_var("SELECT COALESCE(SUM(started), 0) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"), 'no checkout started yet');
+
+        // The whole cart again.
+        $changed = $this->body($this->ucpRequest('PUT', '/ucp/carts/' . $id, $line(3), 'key-' . uniqid()));
+        self::assertSame([3, 3750], [self::at($changed, 'line_items', 0, 'quantity'), array_column(self::list($changed['totals'] ?? null), 'amount', 'type')['total'] ?? null]);
+        self::assertSame($changed, $this->body($this->ucpRequest('GET', '/ucp/carts/' . $id)));
+
+        // The checkout of it: the cart's lines, whatever lines the request names; the buyer, which a cart has not, from the request.
+        $from = ['cart_id' => $id, 'line_items' => $line(9)['line_items'], 'buyer' => ['email' => 'shopper@example.com']];
+        $asked = $this->ucpRequest('POST', '/ucp/checkout-sessions', $from, 'key-' . uniqid());
+        self::assertSame(201, $asked->get_status(), (string) wp_json_encode($asked->get_data()));
+        $checkout = $this->body($asked);
+        self::assertSame(['chk_' . substr($id, 5), 3, 'shopper@example.com'], [$checkout['id'] ?? null, self::at($checkout, 'line_items', 0, 'quantity'), self::at($checkout, 'buyer', 'email')]);
+        self::assertIsString($checkout['continue_url'] ?? null);
+        $checkoutId = $checkout['id'];
+        self::assertIsString($checkoutId);
+        self::assertSame('1', $this->db()->get_var("SELECT SUM(started) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"));
+        // Asked again, with another key and another buyer: the checkout there is, as it is.
+        $again = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['cart_id' => $id, 'buyer' => ['email' => 'other@example.com']], 'key-' . uniqid()));
+        self::assertSame([$checkout['id'], 'shopper@example.com'], [$again['id'] ?? null, self::at($again, 'buyer', 'email')]);
+        self::assertSame('1', $this->db()->get_var("SELECT SUM(started) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'"));
+        self::assertSame('1', $this->db()->get_var((string) $this->db()->prepare('SELECT COUNT(*) FROM %i WHERE id = %s', $this->db()->prefix . 'orillacart_agent_checkouts', $checkoutId)));
+
+        // The two stay one: the cart changed is the checkout changed.
+        $this->ucpRequest('PUT', '/ucp/carts/' . $id, $line(2), 'key-' . uniqid());
+        self::assertSame(2, self::at($this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $checkoutId)), 'line_items', 0, 'quantity'));
+        $this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $checkoutId, $line(4) + ['buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid());
+        self::assertSame(4, self::at($this->body($this->ucpRequest('GET', '/ucp/carts/' . $id)), 'line_items', 0, 'quantity'));
+
+        // Cancelled, it answers as it was, and is not there afterwards: said as an outcome, not as a missing page.
+        $cancelled = $this->ucpRequest('POST', '/ucp/carts/' . $id . '/cancel', [], 'key-' . uniqid());
+        self::assertSame([200, $id, 4], [$cancelled->get_status(), $this->body($cancelled)['id'] ?? null, self::at($this->body($cancelled), 'line_items', 0, 'quantity')]);
+        $gone = $this->ucpRequest('GET', '/ucp/carts/' . $id);
+        self::assertSame([200, 'error', 'not_found'], [$gone->get_status(), self::at($this->body($gone), 'ucp', 'status'), self::at($this->body($gone), 'messages', 0, 'code')]);
+        self::assertSame('not_found', self::at($this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['cart_id' => $id], 'key-' . uniqid())), 'messages', 0, 'code'));
+        self::assertSame('canceled', $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $checkoutId))['status'] ?? null, 'the checkout made from it ended with it');
+        self::assertSame('not_found', self::at($this->body($this->ucpRequest('GET', '/ucp/carts/cart_' . str_repeat('0', 32))), 'messages', 0, 'code'));
+
+        // The same over MCP: the cart under `cart`.
+        $tool = fn(string $name, array $arguments): array => $this->mcp(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => ['meta' => ['ucp-agent' => ['profile' => self::AGENT]]] + $arguments]]);
+        $viaMcp = self::at($tool('create_cart', ['cart' => $line(2)]), 'result', 'structuredContent');
+        self::assertSame(2, self::at($viaMcp, 'line_items', 0, 'quantity'), (string) wp_json_encode($viaMcp));
+        $mcpId = self::at($viaMcp, 'id');
+        self::assertIsString($mcpId);
+        self::assertSame(5, self::at($tool('update_cart', ['id' => $mcpId, 'cart' => $line(5)]), 'result', 'structuredContent', 'line_items', 0, 'quantity'));
+        self::assertSame(5, self::at($tool('get_cart', ['id' => $mcpId]), 'result', 'structuredContent', 'line_items', 0, 'quantity'));
+        self::assertArrayHasKey('error', $tool('cancel_cart', ['id' => $mcpId]), 'cancelling carries an idempotency key');
+        $ended = $this->mcp(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'cancel_cart', 'arguments' => ['meta' => ['ucp-agent' => ['profile' => self::AGENT], 'idempotency-key' => 'key-' . uniqid()], 'id' => $mcpId]]]);
+        self::assertSame($mcpId, self::at($ended, 'result', 'structuredContent', 'id'));
+    }
+
     public function testAnAgentFindsAProductAndHandsTheBuyerACheckoutOfIt(): void
     {
         $profile = json_decode((string) wp_json_encode($this->ucp()->profile()), true);

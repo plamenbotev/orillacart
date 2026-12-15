@@ -33,6 +33,13 @@ interface AgentCheckoutRepository
      */
     public function orderedBefore(\DateTimeImmutable $before, int $limit): array;
 
+    /**
+     * Makes a checkout of a session that is a cart, in one step the database decides.
+     *
+     * @return bool false when it was a checkout already: another request made it one at the same moment
+     */
+    public function leaveCartStage(AgentCheckout $session, \DateTimeImmutable $now): bool;
+
     /** Removes the sessions of an order that is no more. */
     public function forgetOfOrder(int $orderId): void;
 }

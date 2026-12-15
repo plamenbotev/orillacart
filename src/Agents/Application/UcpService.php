@@ -131,7 +131,7 @@ final readonly class UcpService
             return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()], 'messages' => [['type' => 'error', 'code' => 'capabilities_incompatible', 'content' => 'Your profile names none of the capabilities this operation needs, at version ' . Ucp::VERSION . '.', 'severity' => 'unrecoverable']]]];
         }
         // MCP asks for a key on completing and cancelling; REST on every change (UcpRestAction).
-        if ($key === null && \in_array($operation, ['complete_checkout', 'cancel_checkout'], true)) {
+        if ($key === null && \in_array($operation, ['complete_checkout', 'cancel_checkout', 'cancel_cart'], true)) {
             throw new UcpError(400, 'idempotency_key_required', 'Completing or cancelling carries an idempotency key.');
         }
         $changes = $key !== null && \in_array($operation, Ucp::CHANGES, true);
@@ -184,6 +184,8 @@ final readonly class UcpService
     {
         $id = \is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
         $checkout = \is_array($arguments['checkout'] ?? null) ? $arguments['checkout'] : $arguments;
+        // MCP names it `cart`; REST's body is the cart.
+        $cart = \is_array($arguments['cart'] ?? null) ? $arguments['cart'] : $checkout;
 
         return match ($operation) {
             'search_catalog' => ['status' => 200, 'body' => $this->search($arguments)],
@@ -193,6 +195,10 @@ final readonly class UcpService
             'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout)],
             'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id)],
             'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $agent)],
+            'create_cart' => self::created($this->checkouts->createCart($cart, $agent)),
+            'get_cart' => ['status' => 200, 'body' => $this->checkouts->getCart($id)],
+            'update_cart' => ['status' => 200, 'body' => $this->checkouts->updateCart($id, $cart)],
+            'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id)],
             default => ['status' => 200, 'body' => $this->checkouts->cancel($id)],
         };
     }

@@ -81,6 +81,13 @@ class AgentCheckout
     #[ORM\Column(type: 'sealed_json', nullable: true)]
     private ?array $attribution = null;
 
+    /**
+     * Still a cart (UCP's cart capability, PLAN 676): lines an agent gathers before a checkout is asked for. A
+     * checkout made from it is this same session, one step on, so the two cannot drift apart.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $cart = false;
+
     /** When the buyer opened the agent's link and took the cart: once, for the counts (PLAN 695). */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $handedAt = null;
@@ -105,6 +112,40 @@ class AgentCheckout
         }
         $this->updatedAt = $createdAt;
         $this->expiresAt = $createdAt->add(new \DateInterval(self::LASTS));
+    }
+
+    /** The session as a cart, before any checkout was asked for. */
+    public static function cart(int $cartId, #[\SensitiveParameter] string $cartToken, string $agent, \DateTimeImmutable $now): self
+    {
+        $session = new self(self::newId(), $cartId, $cartToken, $agent, $now);
+        $session->cart = true;
+
+        return $session;
+    }
+
+    public function isCart(): bool
+    {
+        return $this->cart;
+    }
+
+    /** The id the agent knows it by as a cart, whatever it has become since: cart_ and the session's digits. */
+    public function cartId(): string
+    {
+        return 'cart_' . substr($this->id, 4);
+    }
+
+    /** The session's id for a cart's: null for what is not written as one. */
+    public static function idOfCart(string $cartId): ?string
+    {
+        return preg_match('/^cart_[a-f0-9]{32}$/D', $cartId) === 1 ? 'chk_' . substr($cartId, 5) : null;
+    }
+
+    /** A checkout was made from the cart: its time starts anew. */
+    public function leftCartStage(\DateTimeImmutable $now): void
+    {
+        $this->cart = false;
+        $this->expiresAt = $now->add(new \DateInterval(self::LASTS));
+        $this->updatedAt = $now;
     }
 
     public static function newId(): string

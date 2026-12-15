@@ -3076,6 +3076,30 @@ The translations of some of a type's objects, by object id, field and locale; no
 
 ## /ucp
 
+### `POST /ucp/carts`
+
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+
+- Who: the payment provider, signed
+
+### `GET /ucp/carts/{id}`
+
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+
+- Who: the payment provider, signed
+
+### `PUT /ucp/carts/{id}`
+
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+
+- Who: the payment provider, signed
+
+### `POST /ucp/carts/{id}/cancel`
+
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+
+- Who: the payment provider, signed
+
 ### `POST /ucp/catalog/lookup`
 
 UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
