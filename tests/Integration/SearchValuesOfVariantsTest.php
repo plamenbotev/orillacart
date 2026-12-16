@@ -77,21 +77,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
 
     public function testAFilteredSearchReadsTheProductsThatMatchNotTheCatalogue(): void
     {
-        global $wpdb;
-        \assert($wpdb instanceof \wpdb);
-        $digits = '(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
-        $numbers = "(SELECT a.n + b.n * 10 + c.n * 100 + d.n * 1000 AS n FROM {$digits} a, {$digits} b, {$digits} c, {$digits} d) numbers WHERE numbers.n < " . self::OTHERS;
-        $id = self::FIRST_OTHER . ' + numbers.n';
-        // Cotton shirts in M, none of them wool: removed with the test's tables.
-        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_documents (product_id, title, text, price_min, price_max, in_stock, featured, on_sale, menu_order, published_at, locale, original) SELECT {$id}, CONCAT('Shirt ', numbers.n), '', 10, 10, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1 FROM {$numbers}");
-        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_variants (variant_id, product_id, price, in_stock) SELECT {$id}, {$id}, 10, 1 FROM {$numbers}");
-        foreach (['attr:material' => 'cotton', 'attr:size' => 'm'] as $facet => $value) {
-            $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label) SELECT {$id}, {$id}, '{$facet}', '{$value}', '{$value}' FROM {$numbers}");
-        }
-        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label) SELECT {$id}, NULL, 'sku', CONCAT('bulk-', numbers.n), CONCAT('BULK-', numbers.n) FROM {$numbers}");
-        foreach (['search_documents', 'search_variants', 'search_values'] as $table) {
-            $wpdb->get_results("ANALYZE TABLE {$wpdb->prefix}orillacart_{$table}");
-        }
+        $this->shirts();
         self::assertSame(self::OTHERS + 1, $this->search(['Material' => [], 'Size' => ['M']])->total);
 
         // The start of a SKU finds its products: a few named by their ids, many asked of each document.
@@ -134,10 +120,67 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         self::assertSame([$this->coat], $this->search(['Material' => ['Wool'], 'Size' => ['M']])->ids);
     }
 
+    public function testAFiltersCountReadsPriceAndStockWithItsValues(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $kept = $wpdb->get_results("SELECT value, CAST(price AS SIGNED), in_stock FROM {$wpdb->prefix}orillacart_search_values WHERE product_id = {$this->coat} ORDER BY facet, value", ARRAY_N);
+        self::assertSame([['wool', '30', '1'], ['m', '30', '1'], ['s', '30', '1']], $kept, 'each value with its variant\'s price and stock');
+
+        $this->shirts();
+        $before = $this->rowsRead();
+        $found = $this->search(['Material' => [], 'Size' => []], inStockOnly: true, priceMin: '5', priceMax: '20', facets: true);
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame(self::OTHERS + 1, $found->total, 'the shirts at 10 and the scarf at 15');
+        self::assertSame([['cotton' => self::OTHERS, 'silk' => 1], ['m' => self::OTHERS]], [$this->counts($found, 'material'), $this->counts($found, 'size')]);
+        // Each count reads its filter's values, with the price and stock beside them. Before, each value was asked
+        // for its variant as well: 12 000 rows more here.
+        self::assertLessThan(8 * self::OTHERS, $read);
+    }
+
+    public function testTheUpgradeGivesTheValuesTheirVariantsPriceAndStock(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $values = "{$wpdb->prefix}orillacart_search_values";
+        // As the index before kept them.
+        $wpdb->query("UPDATE {$values} SET price = NULL, in_stock = 0");
+
+        foreach ([1, 2] as $run) {
+            self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261216180000'"), "run {$run}");
+            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            self::assertInstanceOf(DatabaseMigrator::class, $migrator);
+            $migrator->migrate();
+        }
+
+        self::assertSame('0', $wpdb->get_var("SELECT COUNT(*) FROM {$values} WHERE variant_id IS NOT NULL AND (price IS NULL OR in_stock = 0)"));
+        self::assertSame(['m' => 1, 's' => 1], $this->counts($this->search(['Size' => []], inStockOnly: true, priceMin: '25', facets: true), 'size'));
+    }
+
+    /** Cotton shirts in M at 10, in stock, written straight into the index: removed with the test's tables. */
+    private function shirts(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $digits = '(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
+        $numbers = "(SELECT a.n + b.n * 10 + c.n * 100 + d.n * 1000 AS n FROM {$digits} a, {$digits} b, {$digits} c, {$digits} d) numbers WHERE numbers.n < " . self::OTHERS;
+        $id = self::FIRST_OTHER . ' + numbers.n';
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_documents (product_id, title, text, price_min, price_max, in_stock, featured, on_sale, menu_order, published_at, locale, original) SELECT {$id}, CONCAT('Shirt ', numbers.n), '', 10, 10, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1 FROM {$numbers}");
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_variants (variant_id, product_id, price, in_stock) SELECT {$id}, {$id}, 10, 1 FROM {$numbers}");
+        foreach (['attr:material' => 'cotton', 'attr:size' => 'm'] as $facet => $value) {
+            $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label, price, in_stock) SELECT {$id}, {$id}, '{$facet}', '{$value}', '{$value}', 10, 1 FROM {$numbers}");
+        }
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label) SELECT {$id}, NULL, 'sku', CONCAT('bulk-', numbers.n), CONCAT('BULK-', numbers.n) FROM {$numbers}");
+        foreach (['search_documents', 'search_variants', 'search_values'] as $table) {
+            $wpdb->get_results("ANALYZE TABLE {$wpdb->prefix}orillacart_{$table}");
+        }
+    }
+
     /**
      * @param array<string, list<string>> $options the values chosen of each attribute, none to count it only
      */
-    private function search(array $options, bool $inStockOnly = false, ?string $priceMin = null, bool $facets = false): SearchResult
+    private function search(array $options, bool $inStockOnly = false, ?string $priceMin = null, ?string $priceMax = null, bool $facets = false): SearchResult
     {
         $search = self::kernel()->container()->get(ShopSearch::class);
         self::assertInstanceOf(ShopSearch::class, $search);
@@ -145,6 +188,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         return $search->search(new SearchQuery(
             options: array_map(static fn(string $name, array $values): OptionFilter => new OptionFilter(strtolower($name), [$name], $values), array_keys($options), array_values($options)),
             priceMin: $priceMin,
+            priceMax: $priceMax,
             inStockOnly: $inStockOnly,
             facets: $facets,
         ));

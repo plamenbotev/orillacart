@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use OrillaCart\Search\Application\Dto\DocumentOption;
 use OrillaCart\Search\Application\Dto\DocumentTerm;
 use OrillaCart\Search\Application\Dto\DocumentText;
+use OrillaCart\Search\Application\Dto\DocumentVariant;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
@@ -63,7 +64,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
             $this->delete($connection, array_map(static fn(SearchDocument $document): int => $document->productId, $documents));
             $this->insert($connection, $this->tables->documents(), ['product_id', 'locale', 'original', 'title', 'text', 'price_min', 'price_max', 'in_stock', 'featured', 'on_sale', 'menu_order', 'published_at'], $products);
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
-            $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels'], $values);
+            $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels', 'price', 'in_stock'], $values);
         });
         // Once the rows are there: recorded before them, a listing made in between was kept as the new index's.
         IndexChanges::record();
@@ -111,16 +112,17 @@ final readonly class MysqlSearchIndex implements SearchIndex
     /**
      * Each value once: a category, brand, tag or SKU for the product; an option for a variant. An option the whole
      * product offers is kept with every variant of it, so a search asks one variant for all the options chosen,
-     * each by the variant's id (PLAN 1031).
+     * each by the variant's id (PLAN 1031); a variant's values carry its price and stock, which a filter's count
+     * then reads with them (PLAN 1032).
      *
-     * @return list<list<string|int|null>> product_id, variant_id, facet, value, label, labels
+     * @return list<list<string|int|null>> product_id, variant_id, facet, value, label, labels, price, in_stock
      */
     private static function values(SearchDocument $document): array
     {
         $rows = [];
-        $add = static function (?int $variantId, string $facet, string $value, string $label, ?string $labels = null) use (&$rows, $document): void {
+        $add = static function (?DocumentVariant $variant, string $facet, string $value, string $label, ?string $labels = null) use (&$rows, $document): void {
             if ($value !== '') {
-                $rows[$variantId . '|' . $facet . '|' . $value] = [$document->productId, $variantId, $facet, $value, mb_substr($label, 0, 255), $labels];
+                $rows[$variant?->id . '|' . $facet . '|' . $value] = [$document->productId, $variant?->id, $facet, $value, mb_substr($label, 0, 255), $labels, $variant?->price, (int) ($variant !== null && $variant->inStock)];
             }
         };
         foreach ([Facets::CATEGORY => $document->categories, Facets::BRAND => $document->brands, Facets::TAG => $document->tags] as $facet => $terms) {
@@ -132,10 +134,10 @@ final readonly class MysqlSearchIndex implements SearchIndex
         foreach ($document->skus as $sku) {
             $add(null, Facets::SKU, Facets::value($sku), $sku);
         }
-        $option = static fn(int $variantId, DocumentOption $option) => $add($variantId, Facets::attribute($option->attribute), Facets::value($option->name), $option->name, self::labels($option->labels));
+        $option = static fn(DocumentVariant $variant, DocumentOption $option) => $add($variant, Facets::attribute($option->attribute), Facets::value($option->name), $option->name, self::labels($option->labels));
         foreach ($document->variants as $variant) {
             foreach ([...$document->options, ...$variant->options] as $documentOption) {
-                $option($variant->id, $documentOption);
+                $option($variant, $documentOption);
             }
         }
 

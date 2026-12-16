@@ -23,7 +23,8 @@ use OrillaCart\Shared\Persistence\FullTextQuery;
  *
  * Every option value in the index belongs to a variant (PLAN 1031), so a search starts from the values chosen and
  * a facet from its own values, each found and counted in an index: what they cost follows how many products
- * match, not how many the shop has. The documents are read only for what they alone hold: words, the featured
+ * match, not how many the shop has. A variant's values hold its price and stock (PLAN 1032), so a count within
+ * a price range or of what is in stock reads them where it counts. The documents are read only for what they alone hold: words, the featured
  * and on sale marks, and which products a language has.
  */
 final readonly class MysqlCatalogSearch implements CatalogSearch
@@ -90,12 +91,12 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     {
         $params = new SqlParams();
         $label = self::label($query, $params);
-        $where = ['f.facet IN (' . $params->list(self::attributeFacets($filter)) . ')', ...$this->optionConditions($query, 'f.variant_id', $params, $filter->key)];
-        $own = $this->variantConditions($query, 'pv', $params, $filter->key);
-        if ($own !== []) {
-            $where[] = \sprintf('EXISTS (SELECT 1 FROM %s pv WHERE pv.variant_id = f.variant_id AND %s)', $this->tables->variants(), implode(' AND ', $own));
-        }
-        array_push($where, ...$this->termConditions($query, 'f.product_id', $params, $filter->key));
+        $where = [
+            'f.facet IN (' . $params->list(self::attributeFacets($filter)) . ')',
+            ...$this->variantConditions($query, 'f', $params, $filter->key),
+            ...$this->optionConditions($query, 'f.variant_id', $params, $filter->key),
+            ...$this->termConditions($query, 'f.product_id', $params, $filter->key),
+        ];
 
         return new Facet($filter->key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
     }
@@ -264,11 +265,7 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
 
             return $own === [] ? null : "SELECT a.product_id FROM {$this->tables->variants()} a WHERE " . implode(' AND ', $own);
         }
-        $where = [$this->chosen($query->options[$first], 'a', $params), ...$this->optionConditions($query, 'a.variant_id', $params, $except, $first)];
-        $own = $this->variantConditions($query, 'pv', $params, $except);
-        if ($own !== []) {
-            $where[] = \sprintf('EXISTS (SELECT 1 FROM %s pv WHERE pv.variant_id = a.variant_id AND %s)', $this->tables->variants(), implode(' AND ', $own));
-        }
+        $where = [$this->chosen($query->options[$first], 'a', $params), ...$this->variantConditions($query, 'a', $params, $except), ...$this->optionConditions($query, 'a.variant_id', $params, $except, $first)];
 
         return "SELECT a.product_id FROM {$this->tables->values()} a WHERE " . implode(' AND ', $where);
     }
@@ -306,8 +303,10 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
-     * What a variant itself must be: in stock, within the prices.
+     * What a variant itself must be: in stock, within the prices. Each of a variant's values holds both too
+     * (PLAN 1032), so they are asked of the values a query already reads.
      *
+     * @param string $variant the variant, or a value of one, as the query around names it
      * @return list<string>
      */
     private function variantConditions(SearchQuery $query, string $variant, SqlParams $params, ?string $except): array

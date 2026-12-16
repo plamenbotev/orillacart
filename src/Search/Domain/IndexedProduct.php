@@ -20,8 +20,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'search_listing', columns: ['original', 'menu_order', 'title'])]
 #[ORM\Index(name: 'search_locale_listing', columns: ['locale', 'menu_order', 'title'])]
 #[ORM\Index(name: 'search_published', columns: ['published_at'])]
-#[ORM\Index(name: 'search_price', columns: ['price_min'])]
-#[ORM\Index(name: 'search_price_max', columns: ['price_max'])]
+#[ORM\Index(name: 'search_by_price', columns: ['original', 'price_min', 'title'])]
+#[ORM\Index(name: 'search_by_price_max', columns: ['original', 'price_max', 'title'])]
+#[ORM\Index(name: 'search_by_name', columns: ['original', 'title'])]
 class IndexedProduct
 {
     public function __construct(
