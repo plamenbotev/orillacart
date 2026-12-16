@@ -73,9 +73,19 @@ final class ListingCountsKeptTest extends RestTestCase
         self::assertSame(1, $this->total());
     }
 
-    public function testAListingOfTheShoppersOwnChoicesIsCountedEachTime(): void
+    public function testOnlyWhatIsInStockIsAListingEveryVisitorMeetsToo(): void
     {
         $_GET = ['in_stock' => '1'];
+        self::assertSame(2, $this->total());
+
+        $this->loseOneBehindTheShopsBack();
+
+        self::assertSame(2, $this->total(), 'kept');
+    }
+
+    public function testAListingOfTheShoppersOwnChoicesIsCountedEachTime(): void
+    {
+        $_GET = ['price_min' => '5'];
         self::assertSame(2, $this->total());
 
         $this->loseOneBehindTheShopsBack();

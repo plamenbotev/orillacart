@@ -82,12 +82,13 @@ final readonly class SearchQuery
     }
 
     /**
-     * Whether the shopper chose nothing of their own: no words, brand, option, price or stock. Such listings are
-     * the few every visitor meets (the shop, a category, a tag), where every other choice makes one more.
+     * Whether the shopper chose nothing of their own but, at most, to see only what is in stock: no words, brand,
+     * option or price. Such listings are the few every visitor meets (the shop, a category, a tag, each with and
+     * without what is sold out), where every other choice makes one more.
      */
     public function asMet(): bool
     {
-        return $this->text === null && $this->brandIds === [] && $this->priceMin === null && $this->priceMax === null && !$this->inStockOnly
+        return $this->text === null && $this->brandIds === [] && $this->priceMin === null && $this->priceMax === null
             && array_all($this->options, static fn(OptionFilter $option): bool => $option->values === []);
     }
 

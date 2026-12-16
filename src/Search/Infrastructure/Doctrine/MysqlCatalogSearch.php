@@ -16,29 +16,42 @@ use OrillaCart\Shared\Persistence\FullTextQuery;
 
 /**
  * Searches the database engine's tables. Product-wide conditions (words, categories, brands, featured, on sale)
- * test the document; options, price and stock must hold for one variant together. A facet counts the products
- * every other condition leaves, so choosing "M" still shows how many "L" would find. In a language, a product's
- * document is its words in it, else its own (unless the query leaves those out); values are named in it.
+ * test the document and the product's terms; options, price and stock must hold for one variant together. A facet
+ * counts the products every other condition leaves, so choosing "M" still shows how many "L" would find. In a
+ * language, a product's document is its words in it, else its own (unless the query leaves those out); values are
+ * named in it.
+ *
+ * Every option value in the index belongs to a variant (PLAN 1031), so a search starts from the values chosen and
+ * a facet from its own values, each found and counted in an index: what they cost follows how many products
+ * match, not how many the shop has. The documents are read only for what they alone hold: words, the featured
+ * and on sale marks, and which products a language has.
  */
 final readonly class MysqlCatalogSearch implements CatalogSearch
 {
     /** The facet key of the price range, which no option filter can take. */
     private const string PRICE = "\0price";
+    /** So many products of SKUs that start with the words are named by id in a search; more are asked of each document. */
+    private const int FEW_SKUS = 200;
 
     public function __construct(private SearchTables $tables) {}
 
     public function search(SearchQuery $query): SearchResult
     {
-        $text = $query->text === null ? null : trim($query->text);
-        $words = $text === null || $text === '' ? null : FullTextQuery::parse($text);
+        $text = $query->text === null ? '' : trim($query->text);
+        $asked = $text === '' ? null : new SearchedWords($text, FullTextQuery::parse($text), $this->productsOfSku($text));
 
         $params = new SqlParams();
-        $where = $this->where($query, $text, $words, $params, null, true);
+        $where = [...$this->documentConditions($query, $asked, $params), ...$this->termConditions($query, 'd.product_id', $params, null)];
+        $variants = $this->productsOfVariants($query, $params, null);
+        if ($variants !== null) {
+            $where[] = "d.product_id IN ({$variants})";
+        }
+        $where = implode(' AND ', $where);
         $documents = $this->tables->documents();
         $connection = $this->tables->connection();
 
         $total = $query->count ? (int) self::scalar($connection->fetchOne("SELECT COUNT(*) FROM {$documents} d WHERE {$where}", $params->values())) : 0;
-        $order = $this->order($query->sort, $words, $params);
+        $order = $this->order($query->sort, $asked?->words, $params);
         $rows = $query->limit < 1 ? [] : $connection->fetchFirstColumn(
             \sprintf('SELECT d.product_id FROM %s d WHERE %s ORDER BY %s LIMIT %d OFFSET %d', $documents, $where, $order, $query->limit, max(0, $query->offset)),
             $params->values(),
@@ -50,64 +63,68 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         }
 
         $facets = [
-            $this->termFacet(Facet::CATEGORIES, Facets::CATEGORY, $query, $text, $words),
-            $this->termFacet(Facet::BRANDS, Facets::BRAND, $query, $text, $words),
+            $this->termFacet(Facet::CATEGORIES, Facets::CATEGORY, $query, $asked),
+            $this->termFacet(Facet::BRANDS, Facets::BRAND, $query, $asked),
         ];
         foreach ($query->options as $filter) {
-            $facets[] = $this->optionFacet($filter, $query, $text, $words);
+            $facets[] = $this->optionFacet($filter, $query, $asked);
         }
 
-        return new SearchResult($ids, $total, $facets, $this->priceRange($query, $text, $words));
+        return new SearchResult($ids, $total, $facets, $this->priceRange($query, $asked));
     }
 
-    private function termFacet(string $key, string $facet, SearchQuery $query, ?string $text, ?FullTextQuery $words): Facet
+    private function termFacet(string $key, string $facet, SearchQuery $query, ?SearchedWords $asked): Facet
     {
         $params = new SqlParams();
-        $where = $this->where($query, $text, $words, $params, $key, true);
-        $sql = \sprintf(
-            'SELECT f.value, %s AS label, COUNT(DISTINCT d.product_id) AS products FROM %s d JOIN %s f ON f.product_id = d.product_id AND f.variant_id IS NULL AND f.facet = %s WHERE %s GROUP BY f.value ORDER BY label',
-            self::label($query, $params),
-            $this->tables->documents(),
-            $this->tables->values(),
-            $params->add($facet),
-            $where,
-        );
+        $label = self::label($query, $params);
+        $where = ['f.facet = ' . $params->add($facet), ...$this->termConditions($query, 'f.product_id', $params, $key)];
+        $variants = $this->productsOfVariants($query, $params, $key);
+        if ($variants !== null) {
+            $where[] = "f.product_id IN ({$variants})";
+        }
 
-        return new Facet($key, $this->counts($sql, $params));
+        return new Facet($key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
     }
 
-    private function optionFacet(OptionFilter $filter, SearchQuery $query, ?string $text, ?FullTextQuery $words): Facet
+    private function optionFacet(OptionFilter $filter, SearchQuery $query, ?SearchedWords $asked): Facet
     {
         $params = new SqlParams();
-        $where = $this->where($query, $text, $words, $params, $filter->key, false);
-        $variantWhere = $this->variantWhere($query, 'v', $params, $filter->key);
-        $sql = \sprintf(
-            'SELECT f.value, %s AS label, COUNT(DISTINCT d.product_id) AS products FROM %s d
-             JOIN %s v ON v.product_id = d.product_id
-             JOIN %s f ON f.product_id = d.product_id AND (f.variant_id = v.variant_id OR f.variant_id IS NULL) AND f.facet IN (%s)
-             WHERE %s AND %s GROUP BY f.value ORDER BY label',
-            self::label($query, $params),
-            $this->tables->documents(),
-            $this->tables->variants(),
-            $this->tables->values(),
-            $params->list(self::attributeFacets($filter)),
-            $where,
-            $variantWhere === [] ? '1 = 1' : implode(' AND ', $variantWhere),
-        );
+        $label = self::label($query, $params);
+        $where = ['f.facet IN (' . $params->list(self::attributeFacets($filter)) . ')', ...$this->optionConditions($query, 'f.variant_id', $params, $filter->key)];
+        $own = $this->variantConditions($query, 'pv', $params, $filter->key);
+        if ($own !== []) {
+            $where[] = \sprintf('EXISTS (SELECT 1 FROM %s pv WHERE pv.variant_id = f.variant_id AND %s)', $this->tables->variants(), implode(' AND ', $own));
+        }
+        array_push($where, ...$this->termConditions($query, 'f.product_id', $params, $filter->key));
 
-        return new Facet($filter->key, $this->counts($sql, $params));
+        return new Facet($filter->key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
+    }
+
+    /**
+     * The count of a facet's values: from its values alone where the documents hold nothing asked for; from the
+     * documents first where words or a mark choose few of them; from the values first otherwise, whatever the
+     * database would guess.
+     *
+     * @param list<string> $where
+     */
+    private function counted(string $label, string $values, string $product, array $where, SearchQuery $query, ?SearchedWords $asked, SqlParams $params): string
+    {
+        return \sprintf(
+            'SELECT f.value, %s AS label, COUNT(DISTINCT f.product_id) AS products FROM %s GROUP BY f.value ORDER BY label',
+            $label,
+            $this->withDocuments($values, $product, $where, $query, $asked, $params),
+        );
     }
 
     /**
      * @return array{string, string}|null
      */
-    private function priceRange(SearchQuery $query, ?string $text, ?FullTextQuery $words): ?array
+    private function priceRange(SearchQuery $query, ?SearchedWords $asked): ?array
     {
         $params = new SqlParams();
-        $where = $this->where($query, $text, $words, $params, self::PRICE, false);
-        $variantWhere = [...$this->variantWhere($query, 'v', $params, self::PRICE), 'v.price IS NOT NULL'];
+        $where = ['v.price IS NOT NULL', ...$this->variantConditions($query, 'v', $params, self::PRICE), ...$this->optionConditions($query, 'v.variant_id', $params, self::PRICE), ...$this->termConditions($query, 'v.product_id', $params, self::PRICE)];
         $row = $this->tables->connection()->fetchAssociative(
-            \sprintf('SELECT MIN(v.price) AS low, MAX(v.price) AS high FROM %s d JOIN %s v ON v.product_id = d.product_id WHERE %s AND %s', $this->tables->documents(), $this->tables->variants(), $where, implode(' AND ', $variantWhere)),
+            'SELECT MIN(v.price) AS low, MAX(v.price) AS high FROM ' . $this->withDocuments("{$this->tables->variants()} v", 'v.product_id', $where, $query, $asked, $params),
             $params->values(),
         );
         $low = $row['low'] ?? null;
@@ -128,17 +145,35 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
-     * The conditions on the document d.
+     * "FROM" a table of values or variants and its conditions, joined to the documents only where they hold
+     * something asked for.
      *
-     * @param string|null $except   leave out this facet's own condition, to count its values
-     * @param bool        $variants include the variant conditions; facets over variants join them themselves
+     * @param list<string> $where
      */
-    private function where(SearchQuery $query, ?string $text, ?FullTextQuery $words, SqlParams $params, ?string $except, bool $variants): string
+    private function withDocuments(string $table, string $product, array $where, SearchQuery $query, ?SearchedWords $asked, SqlParams $params): string
     {
-        $values = $this->tables->values();
+        $chosenFew = $asked !== null || $query->featuredOnly || $query->onSaleOnly;
+        // Every product has one document where no language is asked for, or where one is and a product without
+        // its words is listed by its own: the documents then leave nothing out.
+        if (!$chosenFew && ($query->locale === null || $query->untranslated)) {
+            return $table . ' WHERE ' . implode(' AND ', $where);
+        }
+        $documents = "{$this->tables->documents()} d";
+        $where = [...$where, ...$this->documentConditions($query, $asked, $params)];
+
+        return ($chosenFew ? "{$documents} STRAIGHT_JOIN {$table}" : "{$table} STRAIGHT_JOIN {$documents}") . " ON d.product_id = {$product} WHERE " . implode(' AND ', $where);
+    }
+
+    /**
+     * What the document d must hold: the language's words, the words asked for, the marks.
+     *
+     * @return non-empty-list<string>
+     */
+    private function documentConditions(SearchQuery $query, ?SearchedWords $asked, SqlParams $params): array
+    {
         $conditions = [$this->languageCondition($query, $params)];
-        if ($text !== null && $text !== '' && $words !== null) {
-            $conditions[] = $this->textCondition($text, $words, $params);
+        if ($asked !== null) {
+            $conditions[] = $this->textCondition($asked, $params);
         }
         if ($query->featuredOnly) {
             $conditions[] = 'd.featured = 1';
@@ -146,25 +181,35 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         if ($query->onSaleOnly) {
             $conditions[] = 'd.on_sale = 1';
         }
+
+        return $conditions;
+    }
+
+    /**
+     * The categories, brands and tags a product must be in, which the index keeps once for the product.
+     *
+     * @param string      $product the product's id, as the query around names it
+     * @param string|null $except  leave out this facet's own condition, to count its values
+     *
+     * @return list<string>
+     */
+    private function termConditions(SearchQuery $query, string $product, SqlParams $params, ?string $except): array
+    {
+        $conditions = [];
         // Tags have no filter panel: their key is the facet's, which no count leaves out.
         foreach ([Facet::CATEGORIES => [Facets::CATEGORY, $query->categoryIds], Facet::BRANDS => [Facets::BRAND, $query->brandIds], Facets::TAG => [Facets::TAG, $query->tagIds]] as $key => [$facet, $ids]) {
             if ($ids !== [] && $except !== $key) {
                 $conditions[] = \sprintf(
-                    'EXISTS (SELECT 1 FROM %s t WHERE t.product_id = d.product_id AND t.variant_id IS NULL AND t.facet = %s AND t.value IN (%s))',
-                    $values,
+                    'EXISTS (SELECT 1 FROM %s t WHERE t.product_id = %s AND t.facet = %s AND t.value IN (%s))',
+                    $this->tables->values(),
+                    $product,
                     $params->add($facet),
                     $params->list(array_map(strval(...), $ids)),
                 );
             }
         }
-        if ($variants) {
-            $variantWhere = $this->variantWhere($query, 'v', $params, $except);
-            if ($variantWhere !== []) {
-                $conditions[] = \sprintf('EXISTS (SELECT 1 FROM %s v WHERE v.product_id = d.product_id AND %s)', $this->tables->variants(), implode(' AND ', $variantWhere));
-            }
-        }
 
-        return implode(' AND ', $conditions);
+        return $conditions;
     }
 
     /**
@@ -202,12 +247,70 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
-     * The conditions one variant must meet together: stock, price, and an option of every chosen filter, its own
-     * or the whole product's.
+     * The products with a variant that meets every condition on variants together, as a query of their ids; null
+     * where nothing is asked of variants. It starts from the values of one chosen filter, the one with the fewest
+     * values chosen, and asks the rest of each variant found.
+     */
+    private function productsOfVariants(SearchQuery $query, SqlParams $params, ?string $except): ?string
+    {
+        $first = null;
+        foreach ($query->options as $index => $filter) {
+            if ($filter->values !== [] && $filter->key !== $except && ($first === null || \count($filter->values) < \count($query->options[$first]->values))) {
+                $first = $index;
+            }
+        }
+        if ($first === null) {
+            $own = $this->variantConditions($query, 'a', $params, $except);
+
+            return $own === [] ? null : "SELECT a.product_id FROM {$this->tables->variants()} a WHERE " . implode(' AND ', $own);
+        }
+        $where = [$this->chosen($query->options[$first], 'a', $params), ...$this->optionConditions($query, 'a.variant_id', $params, $except, $first)];
+        $own = $this->variantConditions($query, 'pv', $params, $except);
+        if ($own !== []) {
+            $where[] = \sprintf('EXISTS (SELECT 1 FROM %s pv WHERE pv.variant_id = a.variant_id AND %s)', $this->tables->variants(), implode(' AND ', $own));
+        }
+
+        return "SELECT a.product_id FROM {$this->tables->values()} a WHERE " . implode(' AND ', $where);
+    }
+
+    /**
+     * An option of every chosen filter, held by the variant.
+     *
+     * @param string   $variant the variant's id, as the query around names it
+     * @param int|null $skip    the filter the query around starts from
      *
      * @return list<string>
      */
-    private function variantWhere(SearchQuery $query, string $variant, SqlParams $params, ?string $except): array
+    private function optionConditions(SearchQuery $query, string $variant, SqlParams $params, ?string $except, ?int $skip = null): array
+    {
+        $conditions = [];
+        foreach ($query->options as $index => $filter) {
+            if ($filter->values !== [] && $filter->key !== $except && $index !== $skip) {
+                $alias = 'o' . $index;
+                $conditions[] = \sprintf('EXISTS (SELECT 1 FROM %s %s WHERE %s.variant_id = %s AND %s)', $this->tables->values(), $alias, $alias, $variant, $this->chosen($filter, $alias, $params));
+            }
+        }
+
+        return $conditions;
+    }
+
+    /** One of the filter's chosen values, under one of its attribute names. */
+    private function chosen(OptionFilter $filter, string $alias, SqlParams $params): string
+    {
+        return \sprintf(
+            '%1$s.facet IN (%2$s) AND %1$s.value IN (%3$s)',
+            $alias,
+            $params->list(self::attributeFacets($filter)),
+            $params->list(array_values(array_unique(array_map(Facets::value(...), $filter->values)))),
+        );
+    }
+
+    /**
+     * What a variant itself must be: in stock, within the prices.
+     *
+     * @return list<string>
+     */
+    private function variantConditions(SearchQuery $query, string $variant, SqlParams $params, ?string $except): array
     {
         $conditions = [];
         if ($query->inStockOnly) {
@@ -221,44 +324,62 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
                 $conditions[] = "{$variant}.price <= " . $params->add($query->priceMax);
             }
         }
-        foreach ($query->options as $index => $filter) {
-            if ($filter->values === [] || $filter->key === $except) {
-                continue;
-            }
-            $alias = 'o' . $index;
-            $conditions[] = \sprintf(
-                'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.product_id = %3$s.product_id AND (%2$s.variant_id = %3$s.variant_id OR %2$s.variant_id IS NULL) AND %2$s.facet IN (%4$s) AND %2$s.value IN (%5$s))',
-                $this->tables->values(),
-                $alias,
-                $variant,
-                $params->list(self::attributeFacets($filter)),
-                $params->list(array_values(array_unique(array_map(Facets::value(...), $filter->values)))),
-            );
-        }
 
         return $conditions;
     }
 
     /**
-     * The words, the title holding the short ones; or the start of a SKU.
+     * The words, the title holding the short ones; or the start of a SKU. The products of such SKUs are named by
+     * their ids where they are few, and left out where there are none, so the words' own index finds the documents:
+     * asked of every document, "or one of its SKUs starts so" had the database read them all.
      */
-    private function textCondition(string $text, FullTextQuery $words, SqlParams $params): string
+    private function textCondition(SearchedWords $asked, SqlParams $params): string
     {
         $parts = [];
-        if ($words->boolean !== null) {
-            $parts[] = 'MATCH (d.title, d.text) AGAINST (' . $params->add($words->boolean) . ' IN BOOLEAN MODE)';
+        if ($asked->words->boolean !== null) {
+            $parts[] = 'MATCH (d.title, d.text) AGAINST (' . $params->add($asked->words->boolean) . ' IN BOOLEAN MODE)';
         }
-        foreach ($words->shortWords as $word) {
+        foreach ($asked->words->shortWords as $word) {
             $parts[] = 'd.title LIKE ' . $params->add('%' . addcslashes($word, '%_\\') . '%');
         }
-        $sku = \sprintf(
-            'EXISTS (SELECT 1 FROM %s s WHERE s.product_id = d.product_id AND s.facet = %s AND s.value LIKE %s)',
-            $this->tables->values(),
-            $params->add(Facets::SKU),
-            $params->add(addcslashes(Facets::value($text), '%_\\') . '%'),
+        $sku = match (true) {
+            $asked->ofSku === null => \sprintf(
+                'EXISTS (SELECT 1 FROM %s s WHERE s.product_id = d.product_id AND s.facet = %s AND s.value LIKE %s)',
+                $this->tables->values(),
+                $params->add(Facets::SKU),
+                $params->add(self::skuStart($asked->text)),
+            ),
+            $asked->ofSku === [] => null,
+            default => 'd.product_id IN (' . $params->list($asked->ofSku) . ')',
+        };
+        $words = $parts === [] ? null : implode(' AND ', $parts);
+
+        return match (true) {
+            $words === null => $sku ?? '1 = 0',
+            $sku === null => "({$words})",
+            default => "(({$words}) OR {$sku})",
+        };
+    }
+
+    /**
+     * The products with a SKU that starts with the words, where they are few; null where they are more.
+     *
+     * @return list<int>|null
+     */
+    private function productsOfSku(string $text): ?array
+    {
+        $found = $this->tables->connection()->fetchFirstColumn(
+            \sprintf('SELECT DISTINCT s.product_id FROM %s s WHERE s.facet = ? AND s.value LIKE ? LIMIT %d', $this->tables->values(), self::FEW_SKUS + 1),
+            [Facets::SKU, self::skuStart($text)],
         );
 
-        return $parts === [] ? $sku : '((' . implode(' AND ', $parts) . ") OR {$sku})";
+        return \count($found) > self::FEW_SKUS ? null : array_map(static fn(mixed $id): int => (int) self::scalar($id), $found);
+    }
+
+    /** The words as the start of a SKU, for LIKE. */
+    private static function skuStart(string $text): string
+    {
+        return addcslashes(Facets::value($text), '%_\\') . '%';
     }
 
     private function order(SearchSort $sort, ?FullTextQuery $words, SqlParams $params): string

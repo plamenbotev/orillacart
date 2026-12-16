@@ -109,7 +109,9 @@ final readonly class MysqlSearchIndex implements SearchIndex
     }
 
     /**
-     * Each value once per product or variant.
+     * Each value once: a category, brand, tag or SKU for the product; an option for a variant. An option the whole
+     * product offers is kept with every variant of it, so a search asks one variant for all the options chosen,
+     * each by the variant's id (PLAN 1031).
      *
      * @return list<list<string|int|null>> product_id, variant_id, facet, value, label, labels
      */
@@ -130,12 +132,9 @@ final readonly class MysqlSearchIndex implements SearchIndex
         foreach ($document->skus as $sku) {
             $add(null, Facets::SKU, Facets::value($sku), $sku);
         }
-        $option = static fn(?int $variantId, DocumentOption $option) => $add($variantId, Facets::attribute($option->attribute), Facets::value($option->name), $option->name, self::labels($option->labels));
-        foreach ($document->options as $documentOption) {
-            $option(null, $documentOption);
-        }
+        $option = static fn(int $variantId, DocumentOption $option) => $add($variantId, Facets::attribute($option->attribute), Facets::value($option->name), $option->name, self::labels($option->labels));
         foreach ($document->variants as $variant) {
-            foreach ($variant->options as $documentOption) {
+            foreach ([...$document->options, ...$variant->options] as $documentOption) {
                 $option($variant->id, $documentOption);
             }
         }

@@ -68,7 +68,17 @@ The MySQL engine keeps it in three tables:
 |---|---|
 | `search_documents` | one per indexed product: title, text, price_min/max, in_stock, featured, on_sale, menu_order, published_at; FULLTEXT on title and on title+text |
 | `search_variants` | one per variant: price, in_stock |
-| `search_values` | product, variant (null: the whole product), facet, value, label; index (facet, value, product_id). Facets: `category`, `brand`, `sku`, `attr:<attribute name>` |
+| `search_values` | product, variant, facet, value, label. Facets: `category`, `brand`, `tag`, `sku` (the product's, kept once without a variant) and `attr:<attribute name>` (a variant's; an option of the whole product is kept with each of its variants) |
+
+Since PLAN 1031 every option value has a variant, so a search asks one variant for all the options chosen by the
+variant's id, and three indexes answer without reading the rows: (facet, value, variant, product, label) finds
+the variants of a value and counts a filter with its labels, (variant, facet, value) asks a variant for another
+value, (product, facet, value) asks a product for a term or a SKU. A search starts from the chosen filter with the
+fewest values; a filter's count starts from that filter's own values; the documents are joined only for what they
+alone hold (words, the featured and on sale marks, the products a language has). The products whose SKU starts
+with the words are looked up once for a search: none or a few (to 200) are named by id, so the words' own index
+finds the documents; more are asked of each document, as before. `bin/load-test`'s figures are in
+[workers.md](../workers.md#under-load).
 
 Text search splits the query into words. Words of three letters or more that are not InnoDB stopwords are
 required in `MATCH … AGAINST` in boolean mode, as prefixes; shorter words must appear in the title; stopwords

@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Integration;
+
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Platform\Doctrine\DatabaseMigrator;
+use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\PluginContext;
+use OrillaCart\Search\Application\Dto\OptionFilter;
+use OrillaCart\Search\Application\Dto\SearchQuery;
+use OrillaCart\Search\Application\Dto\SearchResult;
+use OrillaCart\Search\Application\ShopSearch;
+
+/**
+ * PLAN 1031: the database's search index keeps every option value with a variant, one of the whole product with
+ * each of its variants, so a search asks one variant for all the options chosen and what it reads follows the
+ * products that match, not the size of the catalogue.
+ */
+final class SearchValuesOfVariantsTest extends RestTestCase
+{
+    private const array TABLES = ['jobs', 'failed_jobs', 'search_values', 'search_variants', 'search_documents', 'stock_levels', 'stockrooms', 'variations', 'products'];
+    /** Products the index holds besides the test's own, written straight into it. */
+    private const int OTHERS = 3000;
+    private const int FIRST_OTHER = 5000000;
+
+    /** @var list<int> */
+    private array $posts = [];
+    private int $coat;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clean();
+        $this->actAs('administrator');
+        $this->coat = $this->product('Coat', ['price' => '30', 'stock_mode' => 'always_available', 'attributes' => [
+            ['name' => 'Material', 'options' => [['name' => 'Wool']]],
+            ['name' => 'Size', 'options' => [['name' => 'S'], ['name' => 'M']]],
+        ]]);
+        $this->product('Scarf', ['price' => '15', 'stock_mode' => 'always_available', 'attributes' => [['name' => 'Material', 'options' => [['name' => 'Silk']]]]]);
+        wp_set_current_user(0);
+        $runner = self::kernel()->container()->get(JobRunner::class);
+        self::assertInstanceOf(JobRunner::class, $runner);
+        while ($runner->work(['search'], 100, 'test')->count() > 0);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->posts as $post) {
+            wp_delete_post($post, true);
+        }
+        $this->clean();
+        parent::tearDown();
+    }
+
+    public function testAnOptionOfTheWholeProductIsFoundTogetherWithAVariantsOwn(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $kept = $wpdb->get_results("SELECT facet, value, variant_id IS NULL AS whole FROM {$wpdb->prefix}orillacart_search_values WHERE product_id = {$this->coat} AND facet IN ('attr:material', 'attr:size') ORDER BY facet, value", ARRAY_N);
+        self::assertSame([['attr:material', 'wool', '0'], ['attr:size', 'm', '0'], ['attr:size', 's', '0']], $kept, 'each with the variant the product is sold as');
+
+        self::assertSame([$this->coat], $this->search(['Material' => ['Wool'], 'Size' => ['M']])->ids);
+        self::assertSame([], $this->search(['Material' => ['Silk'], 'Size' => ['M']])->ids, 'no one product is both');
+        self::assertSame([$this->coat], $this->search(['Material' => ['Wool'], 'Size' => ['S', 'M']], inStockOnly: true)->ids);
+        self::assertSame([$this->coat], $this->search(['Material' => ['Wool'], 'Size' => ['M']], priceMin: '25')->ids);
+        self::assertSame([], $this->search(['Material' => ['Wool'], 'Size' => ['M']], priceMin: '40')->ids, 'the coat costs 30');
+
+        $wool = $this->search(['Material' => ['Wool'], 'Size' => []], inStockOnly: true, facets: true);
+        self::assertSame(['m' => 1, 's' => 1], $this->counts($wool, 'size'), 'the sizes in wool');
+        self::assertSame(['silk' => 1, 'wool' => 1], $this->counts($wool, 'material'), 'the materials, whatever is chosen of them');
+        self::assertSame(['30', '30'], $wool->priceRange);
+        self::assertSame([], $this->counts($this->search(['Material' => ['Silk'], 'Size' => []], facets: true), 'size'), 'the scarf has no size');
+    }
+
+    public function testAFilteredSearchReadsTheProductsThatMatchNotTheCatalogue(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $digits = '(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
+        $numbers = "(SELECT a.n + b.n * 10 + c.n * 100 + d.n * 1000 AS n FROM {$digits} a, {$digits} b, {$digits} c, {$digits} d) numbers WHERE numbers.n < " . self::OTHERS;
+        $id = self::FIRST_OTHER . ' + numbers.n';
+        // Cotton shirts in M, none of them wool: removed with the test's tables.
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_documents (product_id, title, text, price_min, price_max, in_stock, featured, on_sale, menu_order, published_at, locale, original) SELECT {$id}, CONCAT('Shirt ', numbers.n), '', 10, 10, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1 FROM {$numbers}");
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_variants (variant_id, product_id, price, in_stock) SELECT {$id}, {$id}, 10, 1 FROM {$numbers}");
+        foreach (['attr:material' => 'cotton', 'attr:size' => 'm'] as $facet => $value) {
+            $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label) SELECT {$id}, {$id}, '{$facet}', '{$value}', '{$value}' FROM {$numbers}");
+        }
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label) SELECT {$id}, NULL, 'sku', CONCAT('bulk-', numbers.n), CONCAT('BULK-', numbers.n) FROM {$numbers}");
+        foreach (['search_documents', 'search_variants', 'search_values'] as $table) {
+            $wpdb->get_results("ANALYZE TABLE {$wpdb->prefix}orillacart_{$table}");
+        }
+        self::assertSame(self::OTHERS + 1, $this->search(['Material' => [], 'Size' => ['M']])->total);
+
+        // The start of a SKU finds its products: a few named by their ids, many asked of each document.
+        self::assertSame([111, self::OTHERS, 0], array_map(fn(string $words): int => $this->words($words)->total, ['BULK-12', 'bulk', 'bulk-x']));
+        self::assertSame([self::FIRST_OTHER + 2999], $this->words('bulk-2999')->ids);
+
+        $before = $this->rowsRead();
+        $found = $this->search(['Material' => ['Wool'], 'Size' => ['M']], facets: true);
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame([[$this->coat], 1], [$found->ids, $found->total]);
+        self::assertSame(['cotton' => self::OTHERS, 'wool' => 1], $this->counts($found, 'material'), 'the materials in M are still counted: every one of them');
+        // The count of a filter reads the values of that filter, each asked for the rest (here two filters of 3000
+        // values); the search, the total, the price range and the other counts read the one product. Before, each
+        // of them walked every product and its variants: 54 000 rows here.
+        self::assertLessThan(5 * self::OTHERS, $read);
+    }
+
+    public function testTheUpgradeMovesAProductsOptionsToItsVariants(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $values = "{$wpdb->prefix}orillacart_search_values";
+        // As the index before kept the coat: wool once, for the whole product.
+        $wpdb->delete($values, ['product_id' => $this->coat, 'facet' => 'attr:material']);
+        $wpdb->insert($values, ['product_id' => $this->coat, 'variant_id' => null, 'facet' => 'attr:material', 'value' => 'wool', 'label' => 'Wool']);
+        $wpdb->insert($values, ['product_id' => $this->coat, 'variant_id' => null, 'facet' => 'sku', 'value' => 'coat-1', 'label' => 'COAT-1']);
+        self::assertSame([], $this->search(['Material' => ['Wool'], 'Size' => ['M']])->ids, 'not found as it was kept');
+
+        // Twice: an upgrade cut off halfway runs again.
+        foreach ([1, 2] as $run) {
+            self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261216100000'"), "run {$run}");
+            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            self::assertInstanceOf(DatabaseMigrator::class, $migrator);
+            $migrator->migrate();
+        }
+
+        $kept = $wpdb->get_results("SELECT facet, value, variant_id IS NULL AS whole FROM {$values} WHERE product_id = {$this->coat} AND facet IN ('attr:material', 'sku') ORDER BY facet, value", ARRAY_N);
+        self::assertSame([['attr:material', 'wool', '0'], ['sku', 'coat-1', '1']], $kept, 'wool with the variant, once; the SKU still the product\'s');
+        self::assertSame([$this->coat], $this->search(['Material' => ['Wool'], 'Size' => ['M']])->ids);
+    }
+
+    /**
+     * @param array<string, list<string>> $options the values chosen of each attribute, none to count it only
+     */
+    private function search(array $options, bool $inStockOnly = false, ?string $priceMin = null, bool $facets = false): SearchResult
+    {
+        $search = self::kernel()->container()->get(ShopSearch::class);
+        self::assertInstanceOf(ShopSearch::class, $search);
+
+        return $search->search(new SearchQuery(
+            options: array_map(static fn(string $name, array $values): OptionFilter => new OptionFilter(strtolower($name), [$name], $values), array_keys($options), array_values($options)),
+            priceMin: $priceMin,
+            inStockOnly: $inStockOnly,
+            facets: $facets,
+        ));
+    }
+
+    private function words(string $words): SearchResult
+    {
+        $search = self::kernel()->container()->get(ShopSearch::class);
+        self::assertInstanceOf(ShopSearch::class, $search);
+
+        return $search->search(new SearchQuery(text: $words));
+    }
+
+    /**
+     * @return array<string, int> the products of each value
+     */
+    private function counts(SearchResult $result, string $key): array
+    {
+        $counts = [];
+        foreach ($result->facet($key)->values ?? [] as $value) {
+            $counts[$value->value] = $value->count;
+        }
+
+        return $counts;
+    }
+
+    /** The rows this connection has read by walking an index or a table, as the database counts them. */
+    private function rowsRead(): int
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $read = 0;
+        foreach ((array) $wpdb->get_col("SHOW SESSION STATUS WHERE Variable_name IN ('Handler_read_next', 'Handler_read_rnd_next', 'Handler_read_key')", 1) as $count) {
+            $read += is_numeric($count) ? (int) $count : 0;
+        }
+
+        return $read;
+    }
+
+    /**
+     * @param array<string, mixed> $details
+     */
+    private function product(string $title, array $details): int
+    {
+        $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => $title, 'post_status' => 'publish']);
+        self::assertIsInt($id);
+        $this->posts[] = $id;
+        $saved = $this->request('PUT', "/products/{$id}", $details, nonce: true);
+        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
+
+        return $id;
+    }
+
+    private function clean(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        foreach (self::TABLES as $table) {
+            $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
+        }
+    }
+}

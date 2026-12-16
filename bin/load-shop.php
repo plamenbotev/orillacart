@@ -7,7 +7,9 @@
  *
  * One run makes a batch, as bin/load-test calls it: a process that made everything would only measure itself
  * growing. LOAD_PRODUCTS is how many the shop should have after the run, LOAD_ORDERS how many to place in it,
- * LOAD_BUYERS how many guests they are spread over.
+ * LOAD_BUYERS how many guests they are spread over. LOAD_VARIED is how many products with variations (four sizes in
+ * three colours, each a variation with a price and stock of its own) the shop should have besides: the orders are
+ * of the others.
  *
  *   LOAD_PRODUCTS=500 LOAD_ORDERS=0 wp eval-file bin/load-shop.php
  */
@@ -16,6 +18,8 @@ use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Platform\WordPress\Plugin;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 $wanted = ['products' => max(1, (int) (getenv('LOAD_PRODUCTS') ?: 500)), 'orders' => max(0, (int) getenv('LOAD_ORDERS'))];
 $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
@@ -81,7 +85,9 @@ $adjectives = ['Classic', 'Modern', 'Soft', 'Heavy', 'Light', 'Bright', 'Quiet',
 $colours = ['Black', 'White', 'Red', 'Blue', 'Green', 'Yellow', 'Grey', 'Brown'];
 $names = array_keys($categories);
 // What an earlier run on a kept site made is counted in.
-$products = array_map(intval(...), get_posts(['post_type' => ProductPostType::NAME, 'post_status' => 'publish', 'numberposts' => $wanted['products'], 'fields' => 'ids']));
+// By their titles: a run cut off may have made some it did not yet note.
+$varied = array_map(intval(...), get_posts(['post_type' => ProductPostType::NAME, 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 's' => 'in sizes', 'search_columns' => ['post_title']]));
+$products = array_map(intval(...), get_posts(['post_type' => ProductPostType::NAME, 'post_status' => 'publish', 'numberposts' => $wanted['products'], 'fields' => 'ids', 'post__not_in' => $varied]));
 $had = count($products);
 $started = microtime(true);
 for ($i = $had + 1; $i <= $wanted['products']; ++$i) {
@@ -103,6 +109,44 @@ for ($i = $had + 1; $i <= $wanted['products']; ++$i) {
 $making = microtime(true) - $started;
 $made = max(0, $wanted['products'] - $had);
 
+// Products with variations, as a shop of clothes has them: a filter then has to find the variant that is M and red.
+for ($i = count($varied) + 1; $i <= max(0, (int) getenv('LOAD_VARIED')); ++$i) {
+    $kind = ['T-shirts', 'Hoodies', 'Jackets', 'Trousers', 'Socks'][mt_rand(0, 4)];
+    $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => $adjectives[mt_rand(0, 15)] . ' ' . rtrim(strtolower($kind), 's') . ' in sizes ' . $i, 'post_status' => 'publish', 'post_excerpt' => 'In four sizes and three colours, number ' . $i . '.']);
+    if (!is_int($id) || $id === 0) {
+        WP_CLI::error('The product could not be made.');
+    }
+    $first = mt_rand(0, 7);
+    $saved = load_api('PUT', "/products/{$id}", ['price' => '50.00', 'type' => 'virtual', 'stock_mode' => 'always_available', 'attributes' => [
+        ['name' => 'Size', 'options' => array_map(static fn(string $size): array => ['name' => $size], ['S', 'M', 'L', 'XL'])],
+        ['name' => 'Colour', 'options' => array_map(static fn(int $step): array => ['name' => $colours[($first + $step) % 8]], [0, 3, 5])],
+        ['name' => 'Material', 'options' => [['name' => ['Cotton', 'Wool', 'Linen'][mt_rand(0, 2)]]]],
+    ]])->get_data();
+    $options = [];
+    foreach (is_array($saved) && is_array($saved['offered'] ?? null) ? $saved['offered'] : [] as $attribute) {
+        $options[$attribute['name']] = array_column($attribute['options'], 'id');
+    }
+    $base = mt_rand(1500, 9000);
+    foreach ($options['Size'] ?? [] as $size) {
+        foreach ($options['Colour'] ?? [] as $colour) {
+            // One in eight is sold out.
+            load_api('POST', "/products/{$id}/variations", ['option_ids' => [$size, $colour], 'sku' => "VAR-{$i}-{$size}-{$colour}", 'price' => number_format(($base + mt_rand(0, 800)) / 100, 2, '.', ''), 'stock_mode' => mt_rand(0, 7) === 0 ? 'unavailable' : 'always_available']);
+        }
+    }
+    wp_set_object_terms($id, [$categories[$kind]], ProductCategoryTaxonomy::NAME);
+    wp_set_object_terms($id, [$brands[mt_rand(0, count($brands) - 1)]], ProductBrandTaxonomy::NAME);
+    $varied[] = $id;
+    // As a new request would: a process that kept every product it made would only measure itself growing.
+    $loaded = Plugin::booted()?->container()->get(LoadedEntities::class);
+    if ($loaded instanceof LoadedEntities) {
+        $loaded->forget();
+    }
+    if ($i % 50 === 0) {
+        update_option('orillacart_load_varied', $varied, false);
+    }
+}
+update_option('orillacart_load_varied', $varied, false);
+
 // Orders, each a guest's from an address of their own, as the shop's checkout places them.
 wp_set_current_user(0);
 $started = microtime(true);
@@ -122,6 +166,10 @@ for ($i = 1; $i <= $wanted['orders']; ++$i) {
         'billing' => ['first_name' => 'Buyer', 'last_name' => (string) $buyer, 'street' => $buyer . ' Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
         'payment' => 'cash_on_delivery',
     ]);
+    $loaded = Plugin::booted()?->container()->get(LoadedEntities::class);
+    if ($loaded instanceof LoadedEntities) {
+        $loaded->forget();
+    }
 }
 $placing = microtime(true) - $started;
 // The shop page, with the filters beside the products: the costliest listing a shopper asks for.
@@ -135,4 +183,4 @@ if (is_array($pages) && is_int($pages['shop'] ?? null) && $pages['shop'] > 0) {
     $shop = wp_insert_post(['post_type' => 'page', 'post_title' => 'Load shop', 'post_name' => 'load-shop', 'post_status' => 'publish', 'post_content' => $content]);
 }
 update_option('orillacart_load_shop', get_permalink((int) $shop));
-WP_CLI::success(sprintf('%d products (%d made, %.0f a second), %d orders placed (%.0f a second).', count($products), $made, $made / max(0.001, $making), $wanted['orders'], $wanted['orders'] / max(0.001, $placing)));
+WP_CLI::success(sprintf('%d products (%d made, %.0f a second) and %d with variations, %d orders placed (%.0f a second).', count($products), $made, $made / max(0.001, $making), count($varied), $wanted['orders'], $wanted['orders'] / max(0.001, $placing)));

@@ -176,13 +176,24 @@ the queues no worker serves: a shopper's cheap push does not work the queue of i
 running, requests run none, and PHP's workers are free for shoppers. A shop under real traffic runs a
 worker. It also runs a persistent object cache (Redis, Memcached): the storefront's listings then share their totals
 and filter counts across requests for a minute, or until the search index changes (design 55). Without one the
-listings every visitor meets (the shop, a category, a tag, with no words or filters chosen) share them the same
-way, kept in the database; a listing of a shopper's own words and filters is counted at each request. The
-categories' product counts are kept until a category or a product's categories change, with or without such a
-cache.
+listings every visitor meets (the shop, a category, a tag, each also with only what is in stock, and no words or
+other filters chosen) share them the same way, kept in the database; a listing of a shopper's own words and
+filters is counted at each request. The categories' product counts are kept until a category or a product's
+categories change, with or without such a cache.
 
-Measured on a shop of 20 000 products without a persistent object cache (`bin/load-test`): the shop page in about
-120 ms, a product's page in 110 ms, a search for a word in 200 ms, a listing filtered by two options in 400 ms.
+Measured without a persistent object cache on a shop of 20 000 products and 1 700 more with twelve variations
+each, 40 000 variants in all (`bin/load-test`, `LOAD_VARIED` for the latter):
+
+| Page | Time |
+| --- | --- |
+| The shop, a category, any page of them, sorted or not | 110–140 ms |
+| A product | 110 ms |
+| Filtered by one or two options | 215–230 ms |
+| Only a range of prices | 280 ms |
+| A search for a word, with or without a filter | 170–185 ms |
+| The admin's lists of orders and customers, the stock sheet, the reports | 1–17 ms |
+
+A page of the blog on the same site takes 70 ms, and a listing page about 110 ms before its search.
 
 ## Sharded networks
 
