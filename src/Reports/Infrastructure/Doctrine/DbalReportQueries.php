@@ -23,6 +23,7 @@ final readonly class DbalReportQueries implements ReportQueries
     private const string RATED = 'CASE WHEN o.exchange_rate > 0 THEN (%1$s) / o.exchange_rate ELSE %1$s END';
 
     private const string DAY = 'Y-m-d';
+    private const array DIMENSIONS = ['payment', 'country', 'shipping', 'source'];
 
     public function __construct(private ReportTables $tables) {}
 
@@ -83,28 +84,31 @@ final readonly class DbalReportQueries implements ReportQueries
         return $series;
     }
 
-    public function breakdown(Period $period, string $currency, string $dimension, int $limit): array
+    public function breakdowns(Period $period, string $currency, int $limit): array
     {
-        $column = match ($dimension) {
-            'payment' => 'o.payment',
-            'country' => 'o.country',
-            'shipping' => 'o.shipping',
-            'source' => 'o.source',
-        };
-
-        return array_map(static fn(array $row): array => [
-            'key' => self::string($row['k']),
-            'orders' => self::int($row['orders']),
-            'total' => self::money($row['total']),
-        ], $this->tables->connection()->fetchAllAssociative(
-            "SELECT {$column} AS k, COUNT(*) AS orders, SUM(o.total) AS total
+        // One reading of the period's orders for the four: each asked alone read them all again.
+        $rows = $this->tables->connection()->fetchAllAssociative(
+            "SELECT o.payment, o.country, o.shipping, o.source, COUNT(*) AS orders, SUM(o.total) AS total
              FROM {$this->tables->orders()} o
              WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
-             GROUP BY {$column}
-             ORDER BY total DESC, k
-             LIMIT " . max(1, $limit),
+             GROUP BY o.payment, o.country, o.shipping, o.source",
             [$currency, ...$this->days($period)],
-        ));
+        );
+        $by = [];
+        foreach (self::DIMENSIONS as $dimension) {
+            $found = [];
+            foreach ($rows as $row) {
+                $key = self::string($row[$dimension]);
+                $found[$key] = ['orders' => ($found[$key]['orders'] ?? 0) + self::int($row['orders']), 'total' => ($found[$key]['total'] ?? Money::zero())->add(Money::of(self::money($row['total'])))];
+            }
+            uksort($found, static fn(int|string $a, int|string $b): int => [$found[$b]['total']->compare($found[$a]['total']), (string) $a] <=> [0, (string) $b]);
+            $by[$dimension] = array_map(
+                static fn(string $key): array => ['key' => $key, 'orders' => $found[$key]['orders'], 'total' => (string) $found[$key]['total']],
+                \array_slice(array_map(strval(...), array_keys($found)), 0, max(1, $limit)),
+            );
+        }
+
+        return $by;
     }
 
     public function products(Period $period, string $currency, string $sort, int $limit, ?array $only = null): array
@@ -115,7 +119,7 @@ final readonly class DbalReportQueries implements ReportQueries
         $order = $sort === 'quantity' ? 'quantity DESC, net DESC' : 'net DESC, quantity DESC';
         $filter = $only === null ? '' : ' AND l.product_id IN (' . implode(', ', array_fill(0, \count($only), '?')) . ')';
         $rows = $this->tables->connection()->fetchAllAssociative(
-            "SELECT l.product_id, MAX(l.name) AS line_name, SUM(CASE WHEN l.given = 0 THEN l.quantity ELSE 0 END) AS quantity, SUM(CASE WHEN l.given = 1 THEN l.quantity ELSE 0 END) AS given, SUM(l.net - l.refunded) AS net, COUNT(DISTINCT l.order_id) AS orders
+            "SELECT l.product_id, SUM(CASE WHEN l.given = 0 THEN l.quantity ELSE 0 END) AS quantity, SUM(CASE WHEN l.given = 1 THEN l.quantity ELSE 0 END) AS given, SUM(l.net - l.refunded) AS net, COUNT(DISTINCT l.order_id) AS orders
              FROM {$this->tables->lines()} l
              WHERE l.counted = 1 AND l.currency = ? AND l.day BETWEEN ? AND ?{$filter}
              GROUP BY l.product_id
@@ -123,12 +127,15 @@ final readonly class DbalReportQueries implements ReportQueries
              LIMIT " . max(1, $limit),
             [$currency, ...$this->days($period), ...($only ?? [])],
         );
-        $names = $this->postTitles(array_map(static fn(array $row): int => self::int($row['product_id']), $rows));
+        $ids = array_map(static fn(array $row): int => self::int($row['product_id']), $rows);
+        $names = $this->postTitles($ids);
+        // A product deleted since keeps the name its last line had; asked only of those, as a name of every line
+        // read slowed the whole report.
+        $names += $this->lineNames(array_values(array_diff($ids, array_keys($names))));
 
         return array_map(static fn(array $row): array => [
             'product_id' => self::int($row['product_id']),
-            // A product deleted since keeps the name its last line had.
-            'name' => $names[self::int($row['product_id'])] ?? self::string($row['line_name']),
+            'name' => $names[self::int($row['product_id'])] ?? '',
             'quantity' => self::int($row['quantity']),
             'given' => self::int($row['given']),
             'net' => self::money($row['net']),
@@ -142,25 +149,32 @@ final readonly class DbalReportQueries implements ReportQueries
             return [];
         }
         $filter = $only === null ? '' : ' AND tt.term_id IN (' . implode(', ', array_fill(0, \count($only), '?')) . ')';
-
-        return array_map(static fn(array $row): array => [
-            'category_id' => self::int($row['category_id']),
-            'name' => self::string($row['name']),
-            'quantity' => self::int($row['quantity']),
-            'net' => self::money($row['net']),
-            'orders' => self::int($row['orders']),
-        ], $this->tables->connection()->fetchAllAssociative(
-            "SELECT tt.term_id AS category_id, MAX(t.name) AS name, SUM(CASE WHEN l.given = 0 THEN l.quantity ELSE 0 END) AS quantity, SUM(l.net - l.refunded) AS net, COUNT(DISTINCT l.order_id) AS orders
-             FROM {$this->tables->lines()} l
-             JOIN {$this->tables->wordpress('term_relationships')} tr ON tr.object_id = l.product_id
-             JOIN {$this->tables->wordpress('term_taxonomy')} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = ?
-             JOIN {$this->tables->wordpress('terms')} t ON t.term_id = tt.term_id
-             WHERE l.counted = 1 AND l.currency = ? AND l.day BETWEEN ? AND ?{$filter}
+        // The lines are summed by product and order before their categories are looked up, and the ten categories
+        // named last: joined line by line to WordPress's tables, a year of a large shop took twice as long.
+        $rows = $this->tables->connection()->fetchAllAssociative(
+            "SELECT tt.term_id AS category_id, SUM(x.quantity) AS quantity, SUM(x.net) AS net, COUNT(DISTINCT x.order_id) AS orders
+             FROM (
+                 SELECT l.product_id, l.order_id, SUM(CASE WHEN l.given = 0 THEN l.quantity ELSE 0 END) AS quantity, SUM(l.net - l.refunded) AS net
+                 FROM {$this->tables->lines()} l
+                 WHERE l.counted = 1 AND l.currency = ? AND l.day BETWEEN ? AND ?
+                 GROUP BY l.product_id, l.order_id
+             ) x
+             JOIN {$this->tables->wordpress('term_relationships')} tr ON tr.object_id = x.product_id
+             JOIN {$this->tables->wordpress('term_taxonomy')} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = ?{$filter}
              GROUP BY tt.term_id
              ORDER BY net DESC, tt.term_id
              LIMIT " . max(1, $limit),
-            [ProductCategoryTaxonomy::NAME, $currency, ...$this->days($period), ...($only ?? [])],
-        ));
+            [$currency, ...$this->days($period), ProductCategoryTaxonomy::NAME, ...($only ?? [])],
+        );
+        $names = $this->termNames(array_map(static fn(array $row): int => self::int($row['category_id']), $rows));
+
+        return array_map(static fn(array $row): array => [
+            'category_id' => self::int($row['category_id']),
+            'name' => $names[self::int($row['category_id'])] ?? '',
+            'quantity' => self::int($row['quantity']),
+            'net' => self::money($row['net']),
+            'orders' => self::int($row['orders']),
+        ], $rows);
     }
 
     public function coupons(Period $period, string $currency, int $limit, ?array $only = null): array
@@ -188,52 +202,84 @@ final readonly class DbalReportQueries implements ReportQueries
     public function customerSeries(Period $period, Interval $interval, string $currency): array
     {
         $series = [];
+        // Grouped where an order is told new or returning, so each is told once: summed four ways over a query
+        // within, the database asked it of every order four times.
         foreach ($this->tables->connection()->fetchAllAssociative(
-            "SELECT x.bucket, SUM(x.first) AS new_orders, SUM(1 - x.first) AS returning_orders,
-                    SUM(x.first * x.total) AS new_total, SUM((1 - x.first) * x.total) AS returning_total
-             FROM (
-                 SELECT {$this->bucket($interval, 'o.day')} AS bucket, {$this->isFirst('o')} AS first, o.total
-                 FROM {$this->tables->orders()} o
-                 WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
-             ) x
-             GROUP BY x.bucket",
+            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, {$this->isFirst('o')} AS first, COUNT(*) AS orders, SUM(o.total) AS total
+             FROM {$this->tables->orders()} o
+             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
+             GROUP BY bucket, first",
             [$currency, ...$this->days($period)],
         ) as $row) {
-            $series[self::string($row['bucket'])] = [
-                'new' => self::int($row['new_orders']),
-                'returning' => self::int($row['returning_orders']),
-                'new_total' => self::money($row['new_total']),
-                'returning_total' => self::money($row['returning_total']),
-            ];
+            $bucket = self::string($row['bucket']);
+            $series[$bucket] ??= ['new' => 0, 'returning' => 0, 'new_total' => '0', 'returning_total' => '0'];
+            if (self::int($row['first']) === 1) {
+                $series[$bucket]['new'] = self::int($row['orders']);
+                $series[$bucket]['new_total'] = self::money($row['total']);
+            } else {
+                $series[$bucket]['returning'] = self::int($row['orders']);
+                $series[$bucket]['returning_total'] = self::money($row['total']);
+            }
         }
+        ksort($series);
 
         return $series;
     }
 
     public function topCustomers(Period $period, string $currency, int $limit): array
     {
-        return array_map(static fn(array $row): array => [
-            'customer_id' => $row['customer_id'] === null ? null : self::int($row['customer_id']),
-            'name' => self::string($row['name']),
-            'orders' => self::int($row['orders']),
-            'total' => self::money($row['total']),
-        ], $this->tables->connection()->fetchAllAssociative(
-            "SELECT o.customer_key, MAX(o.customer_id) AS customer_id, MAX(o.customer_name) AS name, COUNT(*) AS orders, SUM(o.total) AS total
+        $connection = $this->tables->connection();
+        $where = 'o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?';
+        $rows = $connection->fetchAllAssociative(
+            "SELECT o.customer_key, COUNT(*) AS orders, SUM(o.total) AS total
              FROM {$this->tables->orders()} o
-             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
+             WHERE {$where}
              GROUP BY o.customer_key
              ORDER BY total DESC, o.customer_key
              LIMIT " . max(1, $limit),
             [$currency, ...$this->days($period)],
-        ));
+        );
+        // Who the few are is asked last, of their own orders: a name carried for every customer of the period
+        // nearly doubled the time of a year in a large shop.
+        $who = [];
+        if ($rows !== []) {
+            foreach ($connection->fetchAllAssociative(
+                "SELECT o.customer_key, MAX(o.customer_id) AS customer_id, MAX(o.customer_name) AS name
+                 FROM {$this->tables->orders()} o
+                 WHERE o.customer_key IN (?) AND {$where}
+                 GROUP BY o.customer_key",
+                [array_map(static fn(array $row): string => self::string($row['customer_key']), $rows), $currency, ...$this->days($period)],
+                [ArrayParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
+            ) as $row) {
+                $who[self::string($row['customer_key'])] = $row;
+            }
+        }
+
+        return array_map(static fn(array $row): array => [
+            'customer_id' => ($id = $who[self::string($row['customer_key'])]['customer_id'] ?? null) === null ? null : self::int($id),
+            'name' => self::string($who[self::string($row['customer_key'])]['name'] ?? ''),
+            'orders' => self::int($row['orders']),
+            'total' => self::money($row['total']),
+        ], $rows);
     }
 
     public function currencies(Period $period): array
     {
-        return array_map(self::string(...), $this->tables->connection()->fetchFirstColumn(
-            "SELECT DISTINCT o.currency FROM {$this->tables->orders()} o WHERE o.counted = 1 AND o.day BETWEEN ? AND ? ORDER BY o.currency",
-            $this->days($period),
-        ));
+        // Each currency is asked for alone: the index gives the next one, and whether it has a paid order in the
+        // period, where DISTINCT read every paid order the shop ever had, for one day's as for a year's.
+        $connection = $this->tables->connection();
+        $found = [];
+        $after = '';
+        while (true) {
+            $next = $connection->fetchOne("SELECT MIN(o.currency) FROM {$this->tables->orders()} o WHERE o.counted = 1 AND o.currency > ?", [$after]);
+            if (!\is_string($next) || $next === '') {
+                return $found;
+            }
+            if ($connection->fetchOne("SELECT 1 FROM {$this->tables->orders()} o WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ? LIMIT 1", [$next, ...$this->days($period)]) !== false) {
+                $found[] = $next;
+            }
+            $after = $next;
+        }
     }
 
     /** @return array{string, string} the money given back with its tax, and the items' share of it before tax */
@@ -250,16 +296,17 @@ final readonly class DbalReportQueries implements ReportQueries
     }
 
     /**
-     * 1 for an order that is its customer's first paid one, else 0: no paid order of theirs came before it. The
-     * (customer_key, placed_at) index answers it.
+     * 1 for an order that is its customer's first paid one, else 0. The first is the one the
+     * (customer_key, counted, placed_at) index starts the customer's paid orders with: one entry of it is read for
+     * an order, whichever of the customer's many it is, and no order's row.
      */
     private function isFirst(string $alias): string
     {
-        return "(CASE WHEN EXISTS (
-                    SELECT 1 FROM {$this->tables->orders()} earlier
-                    WHERE earlier.customer_key = {$alias}.customer_key AND earlier.counted = 1
-                      AND (earlier.placed_at < {$alias}.placed_at OR (earlier.placed_at = {$alias}.placed_at AND earlier.order_id < {$alias}.order_id))
-                ) THEN 0 ELSE 1 END)";
+        return "(CASE WHEN {$alias}.order_id = (
+                    SELECT earliest.order_id FROM {$this->tables->orders()} earliest
+                    WHERE earliest.customer_key = {$alias}.customer_key AND earliest.counted = 1
+                    ORDER BY earliest.placed_at, earliest.order_id LIMIT 1
+                ) THEN 1 ELSE 0 END)";
     }
 
     /** The first day of the group a day is in, as Y-m-d; weeks start on Monday. */
@@ -291,6 +338,48 @@ final readonly class DbalReportQueries implements ReportQueries
         }
 
         return $titles;
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return array<int, string> the name a line of each product had
+     */
+    private function lineNames(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $names = [];
+        foreach ($this->tables->connection()->fetchAllAssociative(
+            "SELECT l.product_id, MAX(l.name) AS name FROM {$this->tables->lines()} l WHERE l.product_id IN (" . implode(', ', array_fill(0, \count($ids), '?')) . ') GROUP BY l.product_id',
+            $ids,
+        ) as $row) {
+            $names[self::int($row['product_id'])] = self::string($row['name']);
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return array<int, string>
+     */
+    private function termNames(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $names = [];
+        foreach ($this->tables->connection()->fetchAllAssociative(
+            "SELECT term_id, name FROM {$this->tables->wordpress('terms')} WHERE term_id IN (" . implode(', ', array_fill(0, \count($ids), '?')) . ')',
+            $ids,
+        ) as $row) {
+            $names[self::int($row['term_id'])] = self::string($row['name']);
+        }
+
+        return $names;
     }
 
     public function taxes(Period $period, string $currency): array

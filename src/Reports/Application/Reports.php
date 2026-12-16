@@ -64,15 +64,17 @@ final readonly class Reports
             ];
         }
 
+        $by = $this->queries->breakdowns($period, $currency, $query->limit);
+
         return new SalesReport(
             $frame,
             $this->queries->totals($period, $currency),
             $previous === null ? null : $this->queries->totals($previous, $currency),
             $series,
-            $this->queries->breakdown($period, $currency, 'payment', $query->limit),
-            $this->queries->breakdown($period, $currency, 'country', $query->limit),
-            $this->queries->breakdown($period, $currency, 'shipping', $query->limit),
-            $this->queries->breakdown($period, $currency, 'source', $query->limit),
+            $by['payment'],
+            $by['country'],
+            $by['shipping'],
+            $by['source'],
         );
     }
 

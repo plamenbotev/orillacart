@@ -265,6 +265,26 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertSame(200, $this->request('GET', '/account/orders')->get_status());
     }
 
+    public function testAnEmailAddressFindsTheOrdersOfThatEmailAlone(): void
+    {
+        $ada = $this->order([[$this->lamp, 1]]);
+        // Another buyer, whose name and town hold the address's words.
+        $other = $this->order([[$this->lamp, 1]], [
+            'email' => 'grace@shop.test',
+            'billing' => ['first_name' => 'Ada', 'last_name' => 'Example', 'street' => '1 Vitosha Blvd', 'city' => 'Com', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
+        ]);
+        $this->actAs('administrator');
+        $found = fn(string $search): array => array_column($this->rows($this->data($this->request('GET', '/orders?search=' . rawurlencode($search)))['orders']), 'number');
+
+        self::assertSame([$ada['number']], $found('ada@example.com'));
+        self::assertSame([$ada['number']], $found('ADA@Example.com'));
+        self::assertSame([$ada['number']], $found('ada@exam'), 'as far as it is typed');
+        self::assertSame([$ada['number']], $found('ada@'));
+        self::assertSame([], $found('ada@example.org'));
+        self::assertSame([$other['number'], $ada['number']], $found('ada'), 'a word finds both');
+        self::assertSame([$other['number']], $found('shop.test'), 'part of an address is words still');
+    }
+
     public function testTheShopMovesAnOrderAlongAndTheCustomerHearsOfIt(): void
     {
         $order = $this->order([[$this->lamp, 1]]);

@@ -206,13 +206,21 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             // FULLTEXT-indexed column (design 55): each word searched starts a word there; the short ones, which
             // the index leaves out, appear in it.
             $matches = [];
-            $words = FullTextQuery::parse($text);
+            // An email address, or its start as far as it is typed past the "@", finds the orders of that email by
+            // the email's own index: as words, "ann@gmail.com" asked the index for every order of gmail and of
+            // com, a quarter of a second among 100 000 orders, and found "Ann Com" of Gmail Street too.
+            $email = preg_match('/^[^\s@]+@[^\s@]*$/', $text) === 1;
+            if ($email) {
+                $matches[] = 'o.email LIKE :email';
+                $query->setParameter('email', addcslashes($text, '%_\\') . '%');
+            }
+            $words = $email ? null : FullTextQuery::parse($text);
             $conditions = [];
-            if ($words->boolean !== null) {
+            if ($words?->boolean !== null) {
                 $conditions[] = 'MATCH_AGAINST(o.words, :words) > 0';
                 $query->setParameter('words', $words->boolean);
             }
-            foreach ($words->shortWords as $index => $word) {
+            foreach ($words->shortWords ?? [] as $index => $word) {
                 $conditions[] = "o.words LIKE :short{$index}";
                 $query->setParameter("short{$index}", '%' . addcslashes($word, '%_\\') . '%');
             }

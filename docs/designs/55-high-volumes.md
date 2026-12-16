@@ -88,6 +88,9 @@ midnight.
   counting was the heavier part and is shared now; this waits for a measured need.
 - **Daily rollups for the reports.** The facts tables are one row per order, aggregated per request, and the group
   queries run on indexed day columns. Rollups pay off at tens of millions of facts, not before.
+  Measured by PLAN 738 at 107 000 orders in a year: the year's sales report takes under half a second and the
+  customers report under one, after PLAN 1033 took out what read more than the period (a customer's first paid
+  order is one index entry, the four breakdowns one reading, the currencies a lookup each, names asked last).
 - **Read replicas for the shop.** Design 54: every shop query goes to the tenant's primary, by design.
 
 ## Proof

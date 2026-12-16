@@ -191,9 +191,22 @@ each, 40 000 variants in all (`bin/load-test`, `LOAD_VARIED` for the latter):
 | Filtered by one or two options | 215–230 ms |
 | Only a range of prices | 280 ms |
 | A search for a word, with or without a filter | 170–185 ms |
-| The admin's lists of orders and customers, the stock sheet, the reports | 1–17 ms |
 
 A page of the blog on the same site takes 70 ms, and a listing page about 110 ms before its search.
+
+The admin, on the same shop with a year of 107 000 orders of 19 000 customers (`HISTORY=49 bin/load-test`), each
+call as a request of its own:
+
+| Asked | Time |
+| --- | --- |
+| A page of orders, also of one status, of a month, by total, or found by an email | 2–20 ms |
+| Orders found by a word | 60 ms |
+| The last page of them all | 100 ms |
+| An order, the customers, the stock sheet, Home | 1–60 ms |
+| The sales report of 30 days; of the year | 90 ms; 460 ms |
+| The products and the categories reports of the year | 230–250 ms |
+| The customers report of the year | 790 ms |
+| The taxes and coupons reports of the year | 2 ms |
 
 ## Sharded networks
 

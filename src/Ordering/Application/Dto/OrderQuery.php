@@ -11,7 +11,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Query: a page of orders, newest first unless sorted otherwise. The search matches the order number, the email,
  * names, phones and addresses, the VAT number, the transaction id, a line's name or SKU, and what other areas
- * find by it (tracking, invoice and coupon numbers). The other filters narrow by status (one or several), when it
+ * find by it (tracking, invoice and coupon numbers); an email address, or its start past the "@", finds the orders
+ * of that email alone. The other filters narrow by status (one or several), when it
  * was placed (moments, as the shop's days begin and end), the way it was paid, its total, who placed it, payment
  * and refunds, shipping, country, delivery day, currency, and what it has.
  */

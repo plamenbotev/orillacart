@@ -15,7 +15,7 @@ use OrillaCart\Shared\Domain\Money;
 #[ORM\Entity]
 #[ORM\Table(name: 'report_orders')]
 #[ORM\Index(name: 'report_order_day', columns: ['counted', 'currency', 'day'])]
-#[ORM\Index(name: 'report_order_customer', columns: ['customer_key', 'placed_at'])]
+#[ORM\Index(name: 'report_order_first', columns: ['customer_key', 'counted', 'placed_at'])]
 #[ORM\Index(name: 'report_order_region', columns: ['country', 'region', 'day'])]
 class SoldOrder
 {

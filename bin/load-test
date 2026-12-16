@@ -6,6 +6,8 @@
 #
 #   bin/load-test                       2 000 products and 2 000 orders, each in batches of 500
 #   PRODUCTS=20000 ORDERS=20000 bin/load-test
+#   HISTORY=49 bin/load-test            the orders placed, and 49 copies of them a week apart: a year of 100 000
+#                                       (bin/load-history.php)
 #
 set -euo pipefail
 
@@ -56,6 +58,9 @@ if [ "${SEED:-1}" = 1 ]; then
         wp env LOAD_PRODUCTS="$products" LOAD_ORDERS="$((left < 500 ? left : 500))" LOAD_BATCH="$batch" LOAD_BUYERS="$((orders / 4 + 1))" wp eval-file bin/load-shop.php | grep Success
     done
     wp wp orillacart jobs work > /dev/null 2>&1 || wp wp orillacart jobs work > /dev/null
+    if [ -n "${HISTORY:-}" ]; then
+        wp env LOAD_COPIES="$HISTORY" wp eval-file bin/load-history.php | grep Success
+    fi
 fi
 
 echo
