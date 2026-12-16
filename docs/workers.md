@@ -188,7 +188,7 @@ each, 40 000 variants in all (`bin/load-test`, `LOAD_VARIED` for the latter):
 | --- | --- |
 | The shop, a category, any page of them, sorted or not | 110–140 ms |
 | A product | 110 ms |
-| Filtered by one or two options, also with a range of prices or only what is in stock | 215–280 ms |
+| Filtered by one or two options, also with a range of prices or only what is in stock | 200–240 ms |
 | Only a range of prices | 205–230 ms |
 | A search for a word, with or without a filter | 170–185 ms |
 

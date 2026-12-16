@@ -33,6 +33,8 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     private const string PRICE = "\0price";
     /** So many products of SKUs that start with the words are named by id in a search; more are asked of each document. */
     private const int FEW_SKUS = 200;
+    /** So many products of the variants that match are found once and named by id to the queries of a search; more are looked up by each. */
+    private const int FEW_PRODUCTS = 5000;
 
     public function __construct(private SearchTables $tables) {}
 
@@ -42,11 +44,8 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         $asked = $text === '' ? null : new SearchedWords($text, FullTextQuery::parse($text), $this->productsOfSku($text));
 
         $params = new SqlParams();
-        $where = [...$this->documentConditions($query, $asked, $params), ...$this->termConditions($query, 'd.product_id', $params, null)];
-        $variants = $this->productsOfVariants($query, $params, null);
-        if ($variants !== null) {
-            $where[] = "d.product_id IN ({$variants})";
-        }
+        $found = $this->productsFound($query);
+        $where = [...$this->documentConditions($query, $asked, $params), ...$this->termConditions($query, 'd.product_id', $params, null), ...$this->ofVariants($query, 'd.product_id', $params, $found)];
         $where = implode(' AND ', $where);
         $documents = $this->tables->documents();
         $connection = $this->tables->connection();
@@ -64,8 +63,8 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         }
 
         $facets = [
-            $this->termFacet(Facet::CATEGORIES, Facets::CATEGORY, $query, $asked),
-            $this->termFacet(Facet::BRANDS, Facets::BRAND, $query, $asked),
+            $this->termFacet(Facet::CATEGORIES, Facets::CATEGORY, $query, $asked, $found),
+            $this->termFacet(Facet::BRANDS, Facets::BRAND, $query, $asked, $found),
         ];
         foreach ($query->options as $filter) {
             $facets[] = $this->optionFacet($filter, $query, $asked);
@@ -74,15 +73,15 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         return new SearchResult($ids, $total, $facets, $this->priceRange($query, $asked));
     }
 
-    private function termFacet(string $key, string $facet, SearchQuery $query, ?SearchedWords $asked): Facet
+    /**
+     * @param list<int>|null $found the products of the variants that match, where they were few
+     */
+    private function termFacet(string $key, string $facet, SearchQuery $query, ?SearchedWords $asked, ?array $found): Facet
     {
         $params = new SqlParams();
         $label = self::label($query, $params);
-        $where = ['f.facet = ' . $params->add($facet), ...$this->termConditions($query, 'f.product_id', $params, $key)];
-        $variants = $this->productsOfVariants($query, $params, $key);
-        if ($variants !== null) {
-            $where[] = "f.product_id IN ({$variants})";
-        }
+        // A count of categories or brands leaves out its own choice, which is no condition on variants.
+        $where = ['f.facet = ' . $params->add($facet), ...$this->termConditions($query, 'f.product_id', $params, $key), ...$this->ofVariants($query, 'f.product_id', $params, $found)];
 
         return new Facet($key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
     }
@@ -248,41 +247,88 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
-     * The products with a variant that meets every condition on variants together, as a query of their ids; null
-     * where nothing is asked of variants. It starts from the values of one chosen filter, the one with the fewest
-     * values chosen, and asks the rest of each variant found.
+     * The products with a variant of every option chosen, where two filters or more are chosen and the products are
+     * few; null otherwise. The total, the page and the counts of categories and brands all ask for the same ones,
+     * and matching the filters' values variant by variant is the costly part: found once, the products are named
+     * to each (PLAN 1036). The variants of one filter, or of a price, are read straight from an index, which
+     * naming them does not beat.
+     *
+     * @return list<int>|null
      */
-    private function productsOfVariants(SearchQuery $query, SqlParams $params, ?string $except): ?string
+    private function productsFound(SearchQuery $query): ?array
+    {
+        if (\count(array_filter($query->options, static fn(OptionFilter $filter): bool => $filter->values !== [])) < 2) {
+            return null;
+        }
+        $params = new SqlParams();
+        $variants = $this->productsOfVariants($query, $params);
+        if ($variants === null) {
+            return null;
+        }
+        $found = $this->tables->connection()->fetchFirstColumn(\sprintf('SELECT DISTINCT found.product_id FROM (%s) found LIMIT %d', $variants, self::FEW_PRODUCTS + 1), $params->values());
+
+        return \count($found) > self::FEW_PRODUCTS ? null : array_map(static fn(mixed $id): int => (int) self::scalar($id), $found);
+    }
+
+    /**
+     * That the product has a variant meeting every condition on variants: one of those found, or asked anew.
+     *
+     * @param string         $product the product's id, as the query around names it
+     * @param list<int>|null $found
+     *
+     * @return list<string>
+     */
+    private function ofVariants(SearchQuery $query, string $product, SqlParams $params, ?array $found): array
+    {
+        if ($found !== null) {
+            return [$found === [] ? '1 = 0' : "{$product} IN (" . implode(', ', $found) . ')'];
+        }
+        $variants = $this->productsOfVariants($query, $params);
+
+        return $variants === null ? [] : ["{$product} IN ({$variants})"];
+    }
+
+    /**
+     * The products with a variant that meets every condition on variants together, as a query of their ids (a
+     * product may come more than once); null where nothing is asked of variants. The values of each chosen filter
+     * are joined by the variant, so the database starts from the filter whose chosen values are the fewest rows.
+     */
+    private function productsOfVariants(SearchQuery $query, SqlParams $params): ?string
     {
         $first = null;
+        $joins = '';
         foreach ($query->options as $index => $filter) {
-            if ($filter->values !== [] && $filter->key !== $except && ($first === null || \count($filter->values) < \count($query->options[$first]->values))) {
-                $first = $index;
+            if ($filter->values === []) {
+                continue;
             }
-        }
-        if ($first === null) {
-            $own = $this->variantConditions($query, 'a', $params, $except);
+            if ($first === null) {
+                $first = $filter;
 
+                continue;
+            }
+            $alias = 'o' . $index;
+            $joins .= \sprintf(' JOIN %s %s ON %2$s.variant_id = a.variant_id AND %s', $this->tables->values(), $alias, $this->chosen($filter, $alias, $params));
+        }
+        $own = $this->variantConditions($query, 'a', $params, null);
+        if ($first === null) {
             return $own === [] ? null : "SELECT a.product_id FROM {$this->tables->variants()} a WHERE " . implode(' AND ', $own);
         }
-        $where = [$this->chosen($query->options[$first], 'a', $params), ...$this->variantConditions($query, 'a', $params, $except), ...$this->optionConditions($query, 'a.variant_id', $params, $except, $first)];
 
-        return "SELECT a.product_id FROM {$this->tables->values()} a WHERE " . implode(' AND ', $where);
+        return "SELECT a.product_id FROM {$this->tables->values()} a{$joins} WHERE " . implode(' AND ', [$this->chosen($first, 'a', $params), ...$own]);
     }
 
     /**
      * An option of every chosen filter, held by the variant.
      *
-     * @param string   $variant the variant's id, as the query around names it
-     * @param int|null $skip    the filter the query around starts from
+     * @param string $variant the variant's id, as the query around names it
      *
      * @return list<string>
      */
-    private function optionConditions(SearchQuery $query, string $variant, SqlParams $params, ?string $except, ?int $skip = null): array
+    private function optionConditions(SearchQuery $query, string $variant, SqlParams $params, ?string $except): array
     {
         $conditions = [];
         foreach ($query->options as $index => $filter) {
-            if ($filter->values !== [] && $filter->key !== $except && $index !== $skip) {
+            if ($filter->values !== [] && $filter->key !== $except) {
                 $alias = 'o' . $index;
                 $conditions[] = \sprintf('EXISTS (SELECT 1 FROM %s %s WHERE %s.variant_id = %s AND %s)', $this->tables->values(), $alias, $alias, $variant, $this->chosen($filter, $alias, $params));
             }

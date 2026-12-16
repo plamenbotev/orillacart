@@ -139,6 +139,22 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         self::assertLessThan(8 * self::OTHERS, $read);
     }
 
+    public function testTheVariantsOfTwoOptionsAreLookedUpOnceARequest(): void
+    {
+        $this->shirts();
+        $before = $this->rowsRead();
+        // M is the 3000 shirts' and the coat's, wool the coat's alone.
+        $found = $this->search(['Size' => ['M'], 'Material' => ['Wool']], facets: true);
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame([[$this->coat], 1], [$found->ids, $found->total]);
+        self::assertSame([['cotton' => self::OTHERS, 'wool' => 1], ['m' => 1, 's' => 1]], [$this->counts($found, 'material'), $this->counts($found, 'size')]);
+        // The wool variants in M are found once, from the wool, and the coat named to the total, the page and the
+        // counts of categories and brands; only the two filters' own counts read their 3000 values, each asked
+        // for the other option. Before, each of those four walked the variants in M: 24 000 rows more.
+        self::assertLessThan(4 * self::OTHERS, $read);
+    }
+
     public function testTheUpgradeGivesTheValuesTheirVariantsPriceAndStock(): void
     {
         global $wpdb;
