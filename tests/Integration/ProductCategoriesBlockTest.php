@@ -101,6 +101,45 @@ final class ProductCategoriesBlockTest extends RestTestCase
         self::assertMatchesRegularExpression('#aria-current="page">Shirts ' . $this->suffix . '</a>#', $html);
     }
 
+    public function testTheCountsAreKeptUntilACategoryOrAProductsCategoriesChange(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $below = '{"source":"below","parent":' . $this->terms['Wear'] . '}';
+        self::assertSame(['Hoodies', 'Shirts'], $this->tiles($below));
+
+        // The next request reads no product's categories to count them (PLAN 1030).
+        wp_cache_flush();
+        $counted = 0;
+        $watch = static function (string $sql) use (&$counted, $wpdb): string {
+            $counted += (int) (str_contains($sql, $wpdb->term_relationships) && str_contains($sql, 'object_id, term_taxonomy_id'));
+
+            return $sql;
+        };
+        add_filter('query', $watch);
+        try {
+            self::assertSame(['Hoodies', 'Shirts'], $this->tiles($below));
+        } finally {
+            remove_filter('query', $watch);
+        }
+        self::assertSame(0, $counted);
+
+        $this->actAs('administrator');
+        $this->product('Sock', 'Socks');
+        self::assertSame(['Hoodies', 'Shirts', 'Socks'], $this->tiles($below), 'a product put in a category');
+        self::assertMatchesRegularExpression('#Wear ' . $this->suffix . '</span>\s*<span class="orillacart-category-tile__count">3 products#', $this->render('{"showCount":true}'));
+
+        wp_update_post(['ID' => $this->posts[0], 'post_status' => 'draft']);
+        self::assertSame(['Hoodies', 'Socks'], $this->tiles($below), 'the shirt no longer published');
+
+        wp_set_object_terms($this->posts[1], [$this->terms['Lights']], ProductCategoryTaxonomy::NAME);
+        self::assertSame(['Socks'], $this->tiles($below), 'the hoodie moved to another category');
+
+        wp_update_term($this->terms['Socks'], ProductCategoryTaxonomy::NAME, ['parent' => max(0, $this->terms['Lights'])]);
+        self::assertSame([], $this->tiles($below), 'the category moved under another');
+        self::assertMatchesRegularExpression('#Lights ' . $this->suffix . '</span>\s*<span class="orillacart-category-tile__count">3 products#', $this->render('{"showCount":true}'));
+    }
+
     private function render(string $attributes): string
     {
         return do_blocks('<!-- wp:orillacart/product-categories ' . ($attributes === '' ? '' : $attributes . ' ') . '/-->');

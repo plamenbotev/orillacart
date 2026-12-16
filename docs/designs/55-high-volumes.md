@@ -58,6 +58,12 @@ ids is one indexed query each time. On a site without one nothing changes: WordP
 request. The result holds nothing of the shopper: the query names categories, brands, filters, words and language
 only.
 
+Since PLAN 1029 a site without one keeps them too, for the listings every visitor meets (no words, brand, option,
+price or stock chosen): one transient each, holding the index's generation it was made in, which is then an option
+with a new mark at each change. A load test at 20 000 products found the counting to be 400 of the shop page's
+600 ms there. A listing of the shopper's own choices is still counted at each request: one transient for every
+choice would fill the options table.
+
 ## History kept for as long as a setting says (315)
 
 Stock movements, past prices (kept for the EU's Omnibus rule) and the records of carts left at checkout only grew.

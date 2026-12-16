@@ -54,7 +54,21 @@ final readonly class DoctrineProductRepository implements ProductRepository
             )->setParameter('ids', $ids)->getResult();
             $fill('v, vo', 'LEFT JOIN p.variations v LEFT JOIN v.options vo WHERE p.id IN (:ids) ORDER BY v.id ASC');
             $fill('a, ao', 'LEFT JOIN p.attributes a LEFT JOIN a.options ao WHERE p.id IN (:ids) ORDER BY a.id ASC, ao.position ASC, ao.id ASC');
-            $fill('s, sa, sao', 'LEFT JOIN p.sets s LEFT JOIN s.attributes sa LEFT JOIN sa.options sao WHERE p.id IN (:ids) ORDER BY s.id ASC, sa.id ASC, sao.position ASC, sao.id ASC');
+            // The sets first, then the attributes of those sets alone, asked for by the sets' ids. Joined to the
+            // products in one query, a product without a set looked for the attributes of no set, and MariaDB
+            // then walked every attribute that belongs to a product: the whole catalogue's (PLAN 1028).
+            $fill('s', 'LEFT JOIN p.sets s WHERE p.id IN (:ids) ORDER BY s.id ASC');
+            $sets = [];
+            foreach ($products as $product) {
+                foreach ($product->sets() as $set) {
+                    $sets[(int) $set->id()] = true;
+                }
+            }
+            if ($sets !== []) {
+                $this->entityManager->createQuery(
+                    'SELECT s, sa, sao FROM ' . AttributeSet::class . ' s LEFT JOIN s.attributes sa LEFT JOIN sa.options sao WHERE s.id IN (:sets) ORDER BY s.id ASC, sa.id ASC, sao.position ASC, sao.id ASC',
+                )->setParameter('sets', array_keys($sets))->getResult();
+            }
             $fill('d', 'LEFT JOIN p.downloads d WHERE p.id IN (:ids) ORDER BY d.id ASC');
         }
 

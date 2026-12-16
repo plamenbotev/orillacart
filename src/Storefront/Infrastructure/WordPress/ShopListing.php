@@ -40,10 +40,12 @@ final readonly class ShopListing
     public const string PAGE_ARGUMENT = 'product-page';
     /** The highest page number a listing takes. */
     public const int MAX_PAGE = 10000;
-    /** Results shared by the requests of a site with a persistent object cache; this request's without one. */
+    /** Results shared by the requests of a site with a persistent object cache; this request's without one, where a transient shares those of the listings every visitor meets. */
     private const string CACHE_GROUP = 'orillacart_listing';
     /** How long a listing's total and counts are reused: the index's generation ends it sooner. */
     private const int RESULTS_FOR = 60;
+    /** The transient of a listing's total and counts on a site without a persistent object cache, before its key. */
+    private const string KEPT = 'orillacart_listing_';
 
     public function __construct(
         private ShopSearch $search,
@@ -112,18 +114,32 @@ final readonly class ShopListing
         );
 
         // The Products and Product filters blocks of a page search for the same choices: the matches are
-        // counted, and the filters' counts made, once; the other search only fetches its page of them. On a site
-        // with a persistent object cache every request shares them for a minute, or until the index changes
-        // (design 55): the counting and the facets are the costly part, the page of ids is one indexed query.
-        $key = 'shop_listing:' . md5(serialize([$query->matching(), $this->languages->current()?->locale, IndexChanges::generation()]));
+        // counted, and the filters' counts made, once; the other search only fetches its page of them. Every
+        // request shares them for a minute, or until the index changes (design 55): the counting and the facets
+        // are the costly part, the page of ids is one indexed query.
+        $matching = [$query->matching(), $this->languages->current()?->locale];
+        $generation = IndexChanges::generation();
+        $key = 'shop_listing:' . md5(serialize([...$matching, $generation]));
         $known = wp_cache_get($key, self::CACHE_GROUP);
-        if (\is_array($known) && $known['result'] instanceof SearchResult && ($known['facets'] === true || !$facets)) {
+        // Without a persistent object cache they are kept as a transient, and only for a listing as every visitor
+        // meets it (the shop, a category, a tag): each has one transient, written over at every change, where one
+        // for every choice of filters and words would fill the options table (PLAN 1029).
+        $kept = !wp_using_ext_object_cache() && $query->asMet() ? self::KEPT . md5(serialize($matching)) : null;
+        if (!\is_array($known) && $kept !== null) {
+            $transient = get_transient($kept);
+            $known = \is_array($transient) && ($transient['generation'] ?? null) === $generation ? $transient : null;
+        }
+        if (\is_array($known) && ($known['result'] ?? null) instanceof SearchResult && (($known['facets'] ?? null) === true || !$facets)) {
             $ids = $limit < 1 ? [] : $this->search->search($query->pageOnly())->ids;
 
             return $facets ? new SearchResult($ids, $known['result']->total, $known['result']->facets, $known['result']->priceRange) : new SearchResult($ids, $known['result']->total);
         }
         $result = $this->search->search($query);
         wp_cache_set($key, ['result' => $result, 'facets' => $facets], self::CACHE_GROUP, self::RESULTS_FOR);
+        if ($kept !== null) {
+            // Without its page of products: each request fetches its own.
+            set_transient($kept, ['result' => new SearchResult([], $result->total, $result->facets, $result->priceRange), 'facets' => $facets, 'generation' => $generation], self::RESULTS_FOR);
+        }
 
         return $result;
     }

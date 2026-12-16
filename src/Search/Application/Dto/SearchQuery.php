@@ -81,6 +81,16 @@ final readonly class SearchQuery
         return clone($this, ['sort' => SearchSort::Order, 'offset' => 0, 'limit' => 0, 'facets' => false, 'count' => true]);
     }
 
+    /**
+     * Whether the shopper chose nothing of their own: no words, brand, option, price or stock. Such listings are
+     * the few every visitor meets (the shop, a category, a tag), where every other choice makes one more.
+     */
+    public function asMet(): bool
+    {
+        return $this->text === null && $this->brandIds === [] && $this->priceMin === null && $this->priceMax === null && !$this->inStockOnly
+            && array_all($this->options, static fn(OptionFilter $option): bool => $option->values === []);
+    }
+
     /** Its page of products only, the total and the filters' counts known already. */
     public function pageOnly(): self
     {

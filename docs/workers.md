@@ -175,8 +175,14 @@ A request that pushed jobs runs up to twenty of them after its response, only on
 the queues no worker serves: a shopper's cheap push does not work the queue of imports or invoices, and with a worker
 running, requests run none, and PHP's workers are free for shoppers. A shop under real traffic runs a
 worker. It also runs a persistent object cache (Redis, Memcached): the storefront's listings then share their totals
-and filter counts across requests for a minute, or until the search index changes (design 55); without one each
-request counts for itself.
+and filter counts across requests for a minute, or until the search index changes (design 55). Without one the
+listings every visitor meets (the shop, a category, a tag, with no words or filters chosen) share them the same
+way, kept in the database; a listing of a shopper's own words and filters is counted at each request. The
+categories' product counts are kept until a category or a product's categories change, with or without such a
+cache.
+
+Measured on a shop of 20 000 products without a persistent object cache (`bin/load-test`): the shop page in about
+120 ms, a product's page in 110 ms, a search for a word in 200 ms, a listing filtered by two options in 400 ms.
 
 ## Sharded networks
 

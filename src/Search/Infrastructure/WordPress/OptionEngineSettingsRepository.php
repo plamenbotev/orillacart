@@ -95,5 +95,6 @@ final readonly class OptionEngineSettingsRepository implements EngineSettingsRep
     {
         delete_option(self::OPTION);
         delete_option(EngineCatalogSearch::OUTAGE_OPTION);
+        delete_option(IndexChanges::OPTION);
     }
 }

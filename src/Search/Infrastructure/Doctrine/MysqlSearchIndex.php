@@ -31,7 +31,6 @@ final readonly class MysqlSearchIndex implements SearchIndex
         if ($documents === []) {
             return;
         }
-        IndexChanges::record();
         $products = [];
         $variants = [];
         $values = [];
@@ -66,6 +65,8 @@ final readonly class MysqlSearchIndex implements SearchIndex
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
             $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels'], $values);
         });
+        // Once the rows are there: recorded before them, a listing made in between was kept as the new index's.
+        IndexChanges::record();
     }
 
     public function productIds(): array
@@ -76,8 +77,8 @@ final readonly class MysqlSearchIndex implements SearchIndex
     public function remove(array $productIds): void
     {
         if ($productIds !== []) {
-            IndexChanges::record();
             $this->tables->connection()->transactional(fn(Connection $connection) => $this->delete($connection, $productIds));
+            IndexChanges::record();
         }
     }
 

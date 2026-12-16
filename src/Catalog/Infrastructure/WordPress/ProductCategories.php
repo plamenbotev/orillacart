@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Infrastructure\WordPress;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryCounts;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryOrder;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryThumbnail;
 
@@ -87,7 +88,7 @@ final readonly class ProductCategories
      */
     private function all(): array
     {
-        $terms = get_terms(['taxonomy' => ProductCategoryTaxonomy::NAME, 'hide_empty' => false, 'pad_counts' => true]);
+        $terms = get_terms(['taxonomy' => ProductCategoryTaxonomy::NAME, 'hide_empty' => false]);
         if (!\is_array($terms)) {
             return [];
         }
@@ -96,9 +97,10 @@ final readonly class ProductCategories
         foreach ($terms as $term) {
             $children[$term->parent] = ($children[$term->parent] ?? 0) + 1;
         }
+        $counts = CategoryCounts::of(array_map(static fn(\WP_Term $term): int => $term->term_id, $terms));
         usort($terms, static fn(\WP_Term $a, \WP_Term $b): int => [CategoryOrder::position($a->term_id), $a->name] <=> [CategoryOrder::position($b->term_id), $b->name]);
 
-        return array_map(static function (\WP_Term $term) use ($children): array {
+        return array_map(static function (\WP_Term $term) use ($children, $counts): array {
             $url = get_term_link($term);
 
             return [[
@@ -107,7 +109,7 @@ final readonly class ProductCategories
                 'slug' => $term->slug,
                 'url' => \is_string($url) ? $url : '',
                 'image_id' => CategoryThumbnail::of($term->term_id),
-                'count' => $term->count,
+                'count' => $counts[$term->term_id] ?? 0,
                 'children' => $children[$term->term_id] ?? 0,
             ], $term->parent];
         }, $terms);
