@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Whether customers can, must or cannot have accounts, and whether guests can order; nothing changes. */
-#[Route('/customer-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customer-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowCustomerSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

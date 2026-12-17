@@ -11,8 +11,10 @@ you.
 
 Three facts make this safe enough to use on a real shop:
 
-1. **It acts as you.** The assistant does what the shop manager who connected it can do, and nothing more. A
-   tool runs the same request the admin's screen sends, with the same checks.
+1. **It acts as you, within a role.** When you connect it you choose the staff role it works in, such as
+   *Order desk* (Solution 11). It can do what that role allows and what you may do yourself, and nothing
+   more. It is shown only the tools of that role. A tool runs the same request the admin's screen sends,
+   with the same checks.
 2. **It asks before anything that matters.** You decide what "matters" means, below.
 3. **Everything it changes is recorded** in the change log, marked as done through the assistant, with the
    name of the key it used. The log is under **Shop › System › Status › Changes**, and behind **Choose…**
@@ -129,6 +131,8 @@ the **Add order** screen (Chapter 6).
 ## Good practice
 
 - **A key for each app**, named for what uses it. Revoking one then disturbs nothing else.
+- **The narrowest role its work needs.** An assistant that answers questions about orders needs *Order
+  desk* or *Bookkeeper*, not *Shop manager*.
 - **Read only until you need more.**
 - **Leave all six boxes ticked** at first, and say yes on the shop's page.
 - **Read what you approve.** The question is written to be read, and your yes covers exactly it.

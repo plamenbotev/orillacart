@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * order records it as paid in full, and the customer is emailed as the shop's emails are set.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/status', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/status', methods: ['PUT'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ChangeOrderStatusAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * how it got there: the outcome and message, the place and the stack, the variables at the last line, the last
  * steps by file and line, and the calls to the shop with their answers. Changes nothing: a test's writes are rolled back.
  */
-#[Route('/extensions/{id}/debug', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'], changes: false)]
+#[Route('/extensions/{id}/debug', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'], changes: false)]
 final readonly class DebugPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageRecordings $recordings, private RequestMapper $input, private JsonResponder $responder) {}

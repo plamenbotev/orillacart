@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * counting; turned on, it counts again and customers who asked to hear of an item back in stock are emailed.
  */
 #[Tool(unasked: 'inventory setup')]
-#[Route('/stockrooms/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/stockrooms/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UpdateStockroomAction implements RequestHandlerInterface
 {
     public function __construct(

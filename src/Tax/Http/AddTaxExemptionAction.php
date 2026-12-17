@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Records a customer's exemption from tax, from their certificate. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/customers/{id}/tax-exemptions', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/tax-exemptions', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class AddTaxExemptionAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -86,7 +87,7 @@ final readonly class DeliverWebhook implements JobHandler
         // However the manager stopped managing the shop (a role changed by hand, a capability a plugin took away),
         // what was set up in their name stops with them: checked as each event goes.
         $owner = $webhook->ownerId();
-        if ($topic !== WebhookTopics::PING && ($owner === null || !$this->managers->manages($owner))) {
+        if ($topic !== WebhookTopics::PING && ($owner === null || !$this->managers->holds($owner, Capability::EXTENSIONS))) {
             if ($webhook->ownerLeft($this->clock->now())) {
                 $this->webhooks->save($webhook);
                 $this->logger->warning('Webhook "{name}" (#{id}) was switched off: the shop manager it was saved by no longer manages the shop. A manager who switches it on again answers for it.', ['name' => $webhook->name(), 'id' => $webhook->id()]);

@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Reports new and returning customers over a period, and those who spent the most; nothing changes. */
-#[Route('/reports/customers', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/customers', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowCustomersReportAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** A new key, acting as the shop manager who makes it; the answer holds the key, shown this once. */
 #[Tool(leftOut: 'API keys are made and revoked by a shop manager logged in, never with a key.')]
-#[Route('/api-keys', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/api-keys', methods: ['POST'], capability: Capability::EXTENSIONS)]
 final readonly class CreateApiKeyAction implements RequestHandlerInterface
 {
     public function __construct(

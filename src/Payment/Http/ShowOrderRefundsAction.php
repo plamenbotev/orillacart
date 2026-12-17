@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shows an order's refunds and what is left to refund, and through which provider; nothing changes. */
-#[Route('/orders/{id}/refunds', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/refunds', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShowOrderRefundsAction implements RequestHandlerInterface
 {
     public function __construct(

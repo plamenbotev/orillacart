@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** What the answers would change, in words, with what there is already; nothing is saved. */
-#[Route('/setup/plan', methods: ['POST'], capability: Capability::MANAGE_SHOP, changes: false)]
+#[Route('/setup/plan', methods: ['POST'], capability: Capability::SETTINGS, changes: false)]
 final readonly class PlanSetupAction implements RequestHandlerInterface
 {
     public function __construct(

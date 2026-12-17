@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Runs the static check over script files sent in the request, saved nowhere: an editor's check as its user types. Answers each finding with its file, line and column. */
-#[Route('/script/check', methods: ['POST'], capability: Capability::MANAGE_SHOP, changes: false)]
+#[Route('/script/check', methods: ['POST'], capability: Capability::EXTENSIONS, changes: false)]
 final readonly class CheckScriptAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

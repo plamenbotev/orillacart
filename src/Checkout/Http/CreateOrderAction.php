@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * asks.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/orders', methods: ['POST'], capability: Capability::ORDERS)]
 final readonly class CreateOrderAction implements RequestHandlerInterface
 {
     public function __construct(

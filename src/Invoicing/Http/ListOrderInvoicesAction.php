@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** An order's invoices and credit notes, with the address of each one's printable page; nothing changes. */
-#[Route('/orders/{id}/invoices', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/invoices', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ListOrderInvoicesAction implements RequestHandlerInterface
 {
     public function __construct(

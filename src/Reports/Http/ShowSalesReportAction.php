@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reports the shop's sales over a period, by day, week or month, with totals by payment, country and shipping, against
  * the period it is compared with; nothing changes.
  */
-#[Route('/reports/sales', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/sales', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowSalesReportAction implements RequestHandlerInterface
 {
     public function __construct(

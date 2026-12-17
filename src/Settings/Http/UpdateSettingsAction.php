@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * checkout, hide prices, or change where it sells.
  */
 #[Tool(risk: Tool::OPENING)]
-#[Route('/settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

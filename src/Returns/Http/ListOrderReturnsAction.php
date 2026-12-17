@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * An order's returns, and what may still go back.
  */
-#[Route('/orders/{id}/returns', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/returns', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ListOrderReturnsAction implements RequestHandlerInterface
 {
     public function __construct(

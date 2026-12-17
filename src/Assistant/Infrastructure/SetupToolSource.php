@@ -45,7 +45,7 @@ final readonly class SetupToolSource implements ToolSource
                 true,
                 null,
                 'Setup',
-                Capability::MANAGE_SHOP,
+                Capability::SETTINGS,
                 unasked: 'keeps one step\'s answers; nothing in the shop changes until apply_setup, which asks',
             );
         }
@@ -56,7 +56,7 @@ final readonly class SetupToolSource implements ToolSource
     public function run(ToolDefinition $tool, array $arguments, Caller $caller): ToolOutcome
     {
         $key = substr($tool->name, \strlen(self::PREFIX));
-        $route = new RouteTool($tool->name, $tool->title, $tool->description, 'Setup', 'PUT', self::PATH, [], 'body', $tool->inputSchema, false, false, true, null, Capability::MANAGE_SHOP);
+        $route = new RouteTool($tool->name, $tool->title, $tool->description, 'Setup', 'PUT', self::PATH, [], 'body', $tool->inputSchema, false, false, true, null, Capability::SETTINGS);
 
         return $this->caller->call($route, $arguments, ['step' => $key]);
     }

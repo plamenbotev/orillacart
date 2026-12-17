@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sets whether customers can, must or cannot have accounts, and whether guests can order. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/customer-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customer-settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateCustomerSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

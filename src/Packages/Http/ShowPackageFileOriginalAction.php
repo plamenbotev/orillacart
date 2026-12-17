@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop's own source of the template an extension's file overrides, for the diff beside the editor; `original` is null for a file that overrides nothing. */
-#[Route('/extensions/{id}/files/{path}/original', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*', 'path' => '.+'])]
+#[Route('/extensions/{id}/files/{path}/original', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*', 'path' => '.+'])]
 final readonly class ShowPackageFileOriginalAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

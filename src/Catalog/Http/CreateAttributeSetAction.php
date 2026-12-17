@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop adds an attribute set: a named list of attributes, with their options, that products can offer. */
 #[Tool(unasked: 'catalog setup')]
-#[Route('/attribute-sets', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/attribute-sets', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class CreateAttributeSetAction implements RequestHandlerInterface
 {
     public function __construct(

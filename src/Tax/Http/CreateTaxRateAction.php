@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a rate to a tax group, for a country and, if given, a state, cities or postcodes. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/tax/groups/{id}/rates', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/tax/groups/{id}/rates', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class CreateTaxRateAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * categories or brands it names. Placed orders keep their prices.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/price-rules', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/price-rules', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class CreatePriceRuleAction implements RequestHandlerInterface
 {
     public function __construct(

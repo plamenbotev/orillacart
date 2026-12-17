@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * once the order is completed, cancelled, refunded or failed, or older than the shop keeps its history.
  */
 #[Tool(risk: Tool::DELETING)]
-#[Route('/orders/{id}/anonymise', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/anonymise', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class AnonymiseOrderAction implements RequestHandlerInterface
 {
     public function __construct(

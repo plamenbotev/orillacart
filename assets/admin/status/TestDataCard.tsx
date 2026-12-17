@@ -10,6 +10,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
+import { may } from '../shared/rights';
 import { fetchTestData, removeTestData, type TestData } from './api';
 
 /**
@@ -104,25 +105,28 @@ export function TestDataCard() {
 				) }
 				{ data !== null && some && (
 					<>
+						{ /* Removing takes orders and customers together: a full manager's. */ }
 						<p>{ counted( data ) }</p>
-						<Button
-							variant="secondary"
-							isDestructive
-							isBusy={ removing }
-							disabled={ removing }
-							onClick={ () =>
-								confirm(
-									__(
-										'Remove every test order and test customer? Open test orders are cancelled first, so their stock comes back. Sales and real customers stay.',
-										'orillacart'
-									),
-									remove,
-									__( 'Remove them', 'orillacart' )
-								)
-							}
-						>
-							{ __( 'Remove the test data', 'orillacart' ) }
-						</Button>
+						{ may( 'manage_orillacart' ) && (
+							<Button
+								variant="secondary"
+								isDestructive
+								isBusy={ removing }
+								disabled={ removing }
+								onClick={ () =>
+									confirm(
+										__(
+											'Remove every test order and test customer? Open test orders are cancelled first, so their stock comes back. Sales and real customers stay.',
+											'orillacart'
+										),
+										remove,
+										__( 'Remove them', 'orillacart' )
+									)
+								}
+							>
+								{ __( 'Remove the test data', 'orillacart' ) }
+							</Button>
+						) }
 					</>
 				) }
 			</CardBody>

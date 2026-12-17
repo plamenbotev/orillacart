@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Who issues the shop's invoices, how their numbers read, and whether customers' emails carry them; nothing changes.
  */
-#[Route('/invoice-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/invoice-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowInvoiceSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

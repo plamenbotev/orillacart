@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Renames a shipping class. */
 #[Tool(unasked: 'a name')]
-#[Route('/shipping-classes/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/shipping-classes/{id}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class RenameShippingClassAction implements RequestHandlerInterface
 {
     public function __construct(

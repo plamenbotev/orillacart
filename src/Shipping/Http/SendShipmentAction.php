@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Records a shipment the shop sent itself, with each parcel's tracking number.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/orders/{id}/shipments/sent', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/shipments/sent', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class SendShipmentAction implements RequestHandlerInterface
 {
     public function __construct(

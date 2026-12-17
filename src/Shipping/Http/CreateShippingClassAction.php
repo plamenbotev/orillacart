@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a shipping class, which products are put in and rates can be limited to. */
 #[Tool(unasked: 'shipping setup')]
-#[Route('/shipping-classes', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/shipping-classes', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class CreateShippingClassAction implements RequestHandlerInterface
 {
     public function __construct(

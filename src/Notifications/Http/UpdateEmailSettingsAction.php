@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * reminders go, with which coupon.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/email-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/email-settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateEmailSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

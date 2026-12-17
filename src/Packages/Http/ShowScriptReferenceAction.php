@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The script language's reference for whoever writes an extension: every host function with what it takes and needs, the filters and the tests. */
-#[Route('/script-reference', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/script-reference', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ShowScriptReferenceAction implements RequestHandlerInterface
 {
     public function __construct(private ScriptReference $reference, private JsonResponder $responder) {}

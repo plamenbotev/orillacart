@@ -11,6 +11,7 @@ use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Integrations\Domain\Webhook;
 use OrillaCart\Integrations\Domain\WebhookRepository;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
@@ -125,7 +126,7 @@ final readonly class Webhooks
      */
     public function ownerChanged(int $userId, bool $leaving = false): int
     {
-        if (!$leaving && $this->managers->manages($userId)) {
+        if (!$leaving && $this->managers->holds($userId, Capability::EXTENSIONS)) {
             return 0;
         }
         $off = 0;

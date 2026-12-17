@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The Home screen in one answer: today's and the week's figures, what needs the shop manager, the latest orders,
  * and what add-ons put there; nothing changes.
  */
-#[Route('/home', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/home', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowHomeAction implements RequestHandlerInterface
 {
     public function __construct(

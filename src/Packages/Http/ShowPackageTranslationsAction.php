@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * many plural forms each has. Words come from the declarations (labels, names, help) and the scripts' and
  * templates' __(), _x(), _n() and _nx() calls. On a site in one language there are no languages to translate into.
  */
-#[Route('/extensions/{id}/translations', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/translations', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ShowPackageTranslationsAction implements RequestHandlerInterface
 {
     public function __construct(private PackageTranslations $translations, private JsonResponder $responder) {}

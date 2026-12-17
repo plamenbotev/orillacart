@@ -24,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * database search, which keeps the administrator's connection (address, user, password) as it was.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/search-engine', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/search-engine', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class ChangeSearchEngineAction implements RequestHandlerInterface
 {
     public function __construct(

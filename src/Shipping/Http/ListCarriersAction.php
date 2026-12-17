@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Lists the carriers in checkout order, with their rates; nothing changes. */
-#[Route('/carriers', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/carriers', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ListCarriersAction implements RequestHandlerInterface
 {
     public function __construct(

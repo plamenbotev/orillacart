@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Ends a live capture of the extension's runs before its runs or minutes are used up. */
 #[Tool(unasked: 'a debugger\'s capture of an extension\'s runs ended early')]
-#[Route('/extensions/{id}/capture', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/capture', methods: ['DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class StopPackageCaptureAction implements RequestHandlerInterface
 {
     public function __construct(private PackageRecordings $recordings, private JsonResponder $responder) {}

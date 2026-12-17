@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sends an invitation's link again, as a new one: once a day at most, or once the last stopped working (422 orillacart_invitation_recent). */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/customer-invitations/{id}/resend', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customer-invitations/{id}/resend', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class ResendCustomerInvitationAction implements RequestHandlerInterface
 {
     public function __construct(

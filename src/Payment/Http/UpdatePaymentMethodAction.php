@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * secret left empty keeps the saved one.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/payment-methods/{gateway}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['gateway' => '[a-z][a-z0-9_]{0,39}'])]
+#[Route('/payment-methods/{gateway}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['gateway' => '[a-z][a-z0-9_]{0,39}'])]
 final readonly class UpdatePaymentMethodAction implements RequestHandlerInterface
 {
     public function __construct(

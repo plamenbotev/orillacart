@@ -46,7 +46,7 @@ final class ApiKeyScopeMiddlewareTest extends TestCase
 
     private function process(RouteDefinition $route, string $method, ?ApiKeyScope $scope): ResponseInterface
     {
-        $keys = new ApiKeyRequest();
+        $keys = new ApiKeyRequest(new \OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles());
         $keys->key = $scope === null ? null : new AuthenticatedKey(1, 1, $scope);
 
         return new ApiKeyScopeMiddleware($keys)->process(

@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * An order's shipments, and whether its carrier's courier books one.
  */
-#[Route('/orders/{id}/shipments', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/shipments', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShowOrderShipmentsAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The economic nexus thresholds the shop goes by. */
-#[Route('/tax/nexus-thresholds', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/tax/nexus-thresholds', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowNexusThresholdsAction implements RequestHandlerInterface
 {
     public function __construct(

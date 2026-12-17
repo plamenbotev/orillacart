@@ -9,6 +9,7 @@ use OrillaCart\Integrations\Application\OAuthServer;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Integrations\Infrastructure\WordPress\ForgetUnconnectedOAuthClients;
 use OrillaCart\Integrations\Infrastructure\WordPress\Hooks\OAuthConsent;
+use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
 
 /**
  * OAuth 2.1 for AI assistants' apps that log in instead of taking a key: a client registers or describes itself,
@@ -60,7 +61,7 @@ final class OAuthTest extends RestTestCase
         self::assertIsString($client['client_id']);
         $admin = $this->actAs('administrator');
         [$verifier, $challenge] = self::pkce();
-        $back = $server->approve($server->authorization(self::query($client['client_id'], self::REDIRECT, $challenge)), $admin, true);
+        $back = $server->approve($server->authorization(self::query($client['client_id'], self::REDIRECT, $challenge)), $admin, true, ShopCapabilities::SHOP_MANAGER);
         parse_str((string) parse_url($back, \PHP_URL_QUERY), $answer);
         $code = $answer['code'] ?? null;
         self::assertIsString($code);
@@ -83,7 +84,7 @@ final class OAuthTest extends RestTestCase
         [$verifier, $challenge] = self::pkce();
         // A native app picks a free loopback port each time.
         $request = $server->authorization(self::query($client['client_id'], 'http://127.0.0.1:50999/callback', $challenge));
-        $back = $server->approve($request, $admin, true);
+        $back = $server->approve($request, $admin, true, ShopCapabilities::SHOP_MANAGER);
         parse_str((string) parse_url($back, \PHP_URL_QUERY), $answer);
         self::assertSame('xyz', $answer['state'] ?? null);
         self::assertSame($server->metadata()['issuer'], $answer['iss'] ?? null);
@@ -129,7 +130,7 @@ final class OAuthTest extends RestTestCase
         self::assertCount(1, $listed, 'the owner\'s yes stays: the app connects again without asking them');
         self::assertSame($client['client_id'], $listed[0]->client);
         [$verifier, $challenge] = self::pkce();
-        $again = $server->approve($server->authorization(self::query($client['client_id'], self::REDIRECT, $challenge)), $admin, true);
+        $again = $server->approve($server->authorization(self::query($client['client_id'], self::REDIRECT, $challenge)), $admin, true, ShopCapabilities::SHOP_MANAGER);
         parse_str((string) parse_url($again, \PHP_URL_QUERY), $answer);
         self::assertIsString($answer['code'] ?? null);
         $fresh = $server->token(['grant_type' => 'authorization_code', 'code' => $answer['code'], 'client_id' => $client['client_id'], 'code_verifier' => $verifier]);
@@ -201,7 +202,7 @@ final class OAuthTest extends RestTestCase
         $fresh = self::id($server->register(['client_name' => 'Just registered', 'redirect_uris' => [self::REDIRECT]]));
         $admin = $this->actAs('administrator');
         [, $challenge] = self::pkce();
-        $server->approve($server->authorization(self::query($connected, self::REDIRECT, $challenge)), $admin, false);
+        $server->approve($server->authorization(self::query($connected, self::REDIRECT, $challenge)), $admin, false, ShopCapabilities::SHOP_MANAGER);
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
         $wpdb->query("UPDATE {$wpdb->prefix}orillacart_oauth_clients SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 90000) . "' WHERE id IN ('" . esc_sql($stale) . "', '" . esc_sql($connected) . "')");

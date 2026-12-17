@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a stockroom, a place that holds stock, with its delivery times and when it warns of low stock. */
 #[Tool(unasked: 'inventory setup')]
-#[Route('/stockrooms', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/stockrooms', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class CreateStockroomAction implements RequestHandlerInterface
 {
     public function __construct(

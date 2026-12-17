@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Removes a customer's exemption; orders it covered keep it. */
-#[Route('/customers/{id}/tax-exemptions/{exemption}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
+#[Route('/customers/{id}/tax-exemptions/{exemption}', methods: ['DELETE'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
 final readonly class RemoveTaxExemptionAction implements RequestHandlerInterface
 {
     public function __construct(

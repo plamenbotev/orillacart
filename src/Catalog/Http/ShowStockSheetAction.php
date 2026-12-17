@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * A page of the stock sheet, by stockroom: products and their variations, or attribute options, with their levels to
  * count and correct; nothing changes.
  */
-#[Route('/stock-sheet', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/stock-sheet', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class ShowStockSheetAction implements RequestHandlerInterface
 {
     public function __construct(

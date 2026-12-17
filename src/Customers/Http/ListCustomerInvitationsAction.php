@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The customers the shop invited to make an account who have not yet, the newest first; kept a month after their link stopped working. */
-#[Route('/customer-invitations', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customer-invitations', methods: ['GET'], capability: Capability::VIEW_CUSTOMERS)]
 final readonly class ListCustomerInvitationsAction implements RequestHandlerInterface
 {
     public function __construct(

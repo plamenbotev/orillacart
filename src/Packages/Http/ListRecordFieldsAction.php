@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * "Extensions" section of the record's screen from it; a record's values are in its own view under
  * extensions.<id>. Nothing changes.
  */
-#[Route('/record-fields/{kind}', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['kind' => 'products|orders|customers'])]
+#[Route('/record-fields/{kind}', methods: ['GET'], capability: Capability::STAFF, requirements: ['kind' => 'products|orders|customers'])]
 final readonly class ListRecordFieldsAction implements RequestHandlerInterface
 {
     public function __construct(private ExtensionFields $fields, private JsonResponder $responder) {}

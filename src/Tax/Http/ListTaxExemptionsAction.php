@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** A customer's exemptions from tax, newest first. */
-#[Route('/customers/{id}/tax-exemptions', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/tax-exemptions', methods: ['GET'], capability: Capability::VIEW_CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class ListTaxExemptionsAction implements RequestHandlerInterface
 {
     public function __construct(

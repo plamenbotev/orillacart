@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** What the owner chose for the AI assistant that uses a key: its areas and tools, how they are listed, what it asks first. */
 #[Tool(leftOut: 'API keys are managed by a shop manager logged in, never with a key.')]
-#[Route('/api-keys/{id}/assistant', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/api-keys/{id}/assistant', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '\d+'])]
 final readonly class ShowKeyAssistantAction implements RequestHandlerInterface
 {
     public function __construct(

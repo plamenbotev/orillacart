@@ -50,7 +50,7 @@ final readonly class ProductPostType implements PostTypeDefinition
     }
 
     /**
-     * Everything about products needs the shop capability.
+     * Everything about products needs the right to change the catalog.
      *
      * @return array<string, string>
      */
@@ -59,6 +59,6 @@ final readonly class ProductPostType implements PostTypeDefinition
         $primitive = ['edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'publish_posts',
             'read_private_posts', 'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts', 'create_posts'];
 
-        return array_fill_keys($primitive, Capability::MANAGE_SHOP);
+        return array_fill_keys($primitive, Capability::CATALOG);
     }
 }

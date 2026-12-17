@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * with what the jobs are doing.
  */
 #[Tool(unasked: 'background workers restarted')]
-#[Route('/jobs/workers/restart', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/jobs/workers/restart', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class RestartWorkersAction implements RequestHandlerInterface
 {
     public function __construct(

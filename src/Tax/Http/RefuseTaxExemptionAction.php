@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop refuses a certificate the customer sent, and tells them why. */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/customers/{id}/tax-exemptions/{exemption}/refuse', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
+#[Route('/customers/{id}/tax-exemptions/{exemption}/refuse', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
 final readonly class RefuseTaxExemptionAction implements RequestHandlerInterface
 {
     public function __construct(

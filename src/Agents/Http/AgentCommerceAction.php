@@ -21,7 +21,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shop › Integrations: whether shoppers' agents buy here (design 75), and where they find the shop. */
-#[Route('/agent-commerce', methods: ['GET', 'PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/agent-commerce', methods: ['GET', 'PUT'], capability: Capability::SETTINGS, looking: Capability::VIEW_SETTINGS)]
 #[Tool(risk: Tool::OPENING, method: 'PUT', wholeBody: ['on' => 'whether shoppers\' AI agents may buy here, through the Universal Commerce Protocol', 'signatures_required' => 'whether only agents that sign their requests are served; off, a signature is checked when a request has one', 'linking' => 'whether buyers may link their account to a platform\'s agents, which then shop as them: their prices, addresses and orders', 'link_platforms' => 'the hosts of the platforms that may ask a buyer to link, a list; a platform taken off it keeps no link', 'platforms' => 'which platforms\' agents may buy: any, only (those in platform_names) or except (all but those)', 'platform_names' => 'the hosts of the platforms that choice names, a list'])]
 final readonly class AgentCommerceAction implements RequestHandlerInterface
 {

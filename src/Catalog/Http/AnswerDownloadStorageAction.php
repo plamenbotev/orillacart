@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * own and leaves the other alone). Answers with the folder as GET /download-storage shows it.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/download-storage/answer', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/download-storage/answer', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class AnswerDownloadStorageAction implements RequestHandlerInterface
 {
     public function __construct(

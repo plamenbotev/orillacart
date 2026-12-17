@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * and every change of its balance.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/gift-cards/{id}/adjustments', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/gift-cards/{id}/adjustments', methods: ['POST'], capability: Capability::MARKETING, requirements: ['id' => '\d+'])]
 final readonly class AdjustGiftCardAction implements RequestHandlerInterface
 {
     public function __construct(

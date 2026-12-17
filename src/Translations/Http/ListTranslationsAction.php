@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The translations of some of a type's objects, by object id, field and locale; nothing changes. */
-#[Route('/translations', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/translations', methods: ['GET'], capability: Capability::STAFF)]
 final readonly class ListTranslationsAction implements RequestHandlerInterface
 {
     public function __construct(

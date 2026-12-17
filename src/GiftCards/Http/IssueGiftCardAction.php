@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** A new gift card; the answer holds its code, shown this once. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/gift-cards', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/gift-cards', methods: ['POST'], capability: Capability::MARKETING)]
 final readonly class IssueGiftCardAction implements RequestHandlerInterface
 {
     public function __construct(

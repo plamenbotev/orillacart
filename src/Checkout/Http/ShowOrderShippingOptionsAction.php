@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * The ways an order can ship to its address, for changing how it ships.
  */
-#[Route('/orders/{id}/shipping-options', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/shipping-options', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShowOrderShippingOptionsAction implements RequestHandlerInterface
 {
     public function __construct(

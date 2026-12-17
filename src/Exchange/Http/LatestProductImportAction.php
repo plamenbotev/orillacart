@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The newest import, or null: the screen shows what came of it. */
-#[Route('/imports/products/latest', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/imports/products/latest', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class LatestProductImportAction implements RequestHandlerInterface
 {
     public function __construct(

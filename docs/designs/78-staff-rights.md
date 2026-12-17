@@ -1,6 +1,8 @@
 # 78 · Staff rights, for people and for their keys
 
-Status: proposed (2026-12-17), not built. PLAN items 1042 (this page), 1043–1050.
+Status: built in part (2026-12-17). PLAN items 1042 (this page), 1043–1045, 1048 and 1049 done; 1046 in part;
+1047 and 1050 open. Where the owner said "the most secure approach", the stricter reading was built: see
+"As built" at the end.
 
 Everything in the shop's admin asks for one right, `manage_orillacart`: 281 routes, every screen. Whoever may
 ship an order may also refund it, change prices, read every customer and install code. An API key, and so an
@@ -94,3 +96,29 @@ check: "N people can install code in this shop", worth a look when more than the
 
 1043–1045 make the division real; 1048–1049 bring it to keys and assistants and can follow at once. The book's
 solution 11 (staff) and chapter 19 (the assistant) change with them.
+
+## As built
+
+Where this page left a choice, the stricter one was taken (the owner's word, 2026-12-17).
+
+- **A key is its role and nothing of WordPress beyond it.** The role's capabilities are an allow-list for every
+  question WordPress asks about the key's user, not only the shop's rights. An administrator's key is at most a
+  Shop manager: no plugins, users or WordPress settings.
+- **Only the shop's own roles can be a key's.** "Administrator" or "Editor" is refused. There is no
+  "Everything I may": the widest is Shop manager.
+- **No role is chosen for anyone.** The API refuses a key without one; the screens start at "Choose".
+- **Making a key, or connecting an assistant, needs the extensions right**, so it stays with those who could
+  already run code. The key still never exceeds its maker, which matters when its maker is later given less.
+- **Keys from before** are held to Shop manager by the migration, which is what they were, less WordPress's own.
+- **A few routes stay a full manager's**, each listed with its reason in `RouteRightsTest`: the change log,
+  removing the test data, the sample data, the settings archive.
+- **Home needs the reports right**: it is figures and recent orders. Others land on their first screen.
+- **Newsletter settings are settings**, not marketing, and group names, tax group names and shipping classes can
+  be read by any staff, since the screens of several rights list them.
+- **An extension's fields on a record** are changed by whoever may change that kind of record.
+- **A refusal tells staff it is their role**; a customer is told only that it is not allowed.
+
+Open: the screens hide the money actions and the test-data removal from those without the right, and every
+other refused action answers with the plain message (1046, in part); the Staff roles screen (1047), so until
+then a different mix of rights is made with a role-editing plugin from the `orillacart_…` capabilities; and
+add-ons naming a right (1050), which until then are full managers' alone.

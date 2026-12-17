@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The setup's answers so far, by step: null for a step not answered yet. */
-#[Route('/setup/answers', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/setup/answers', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowSetupAnswersAction implements RequestHandlerInterface
 {
     public function __construct(

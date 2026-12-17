@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * do, such as sending an email.
  */
 #[Tool(unasked: 'jobs that failed run as they would have')]
-#[Route('/jobs/failed/retry', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/jobs/failed/retry', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class RetryFailedJobsAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Removes one recording of an extension's run before its day is out. */
 #[Tool(unasked: 'a debugger\'s recording removed, which would go within a day anyway')]
-#[Route('/extensions/{id}/recordings/{recording}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*', 'recording' => '\d+'])]
+#[Route('/extensions/{id}/recordings/{recording}', methods: ['DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*', 'recording' => '\d+'])]
 final readonly class DeletePackageRecordingAction implements RequestHandlerInterface
 {
     public function __construct(private PackageRecordings $recordings, private JsonResponder $responder) {}

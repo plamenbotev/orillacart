@@ -8,7 +8,8 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * A key an integration (an accounting app, a warehouse, a script) calls the shop's API with, as the shop manager
- * who made it, within its scope. Only the key's hash is kept; its first characters name it on the screen.
+ * who made it, within its scope and its role (design 78): at each call it may do what the role allows and its
+ * maker may still do. Only the key's hash is kept; its first characters name it on the screen.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'api_keys')]
@@ -56,6 +57,9 @@ class ApiKey
         private string $hash,
         #[ORM\Column]
         private \DateTimeImmutable $createdAt,
+        /** One of the shop's staff roles, by its name in WordPress. A role that is gone leaves the key nothing. */
+        #[ORM\Column(length: 60, options: ['default' => ''])]
+        private string $role = '',
     ) {
         $this->name = trim($name);
         if ($this->name === '' || mb_strlen($this->name) > self::MAX_NAME_LENGTH) {
@@ -104,13 +108,19 @@ class ApiKey
     }
 
     /**
-     * The key an OAuth client connects with: made when the owner said yes, and given its scope again when they
-     * say yes once more.
+     * The key an OAuth client connects with: made when the owner said yes, and given its scope and role again when
+     * they say yes once more.
      */
-    public function connect(string $client, ApiKeyScope $scope): void
+    public function connect(string $client, ApiKeyScope $scope, string $role): void
     {
         $this->client = $client;
         $this->scope = $scope;
+        $this->role = $role;
+    }
+
+    public function role(): string
+    {
+        return $this->role;
     }
 
     /** @return array<array-key, mixed>|null */

@@ -20,8 +20,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /** The shop saves a new address in a customer's address book, or changes one. */
 #[Tool(path: '/customers/{id}/addresses', name: 'add_customer_address', risk: Tool::CHANGES)]
 #[Tool(path: '/customers/{id}/addresses/{address}', name: 'change_customer_address', risk: Tool::CHANGES)]
-#[Route('/customers/{id}/addresses', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
-#[Route('/customers/{id}/addresses/{address}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'address' => AddressBook::ID_PATTERN])]
+#[Route('/customers/{id}/addresses', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/addresses/{address}', methods: ['PUT'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+', 'address' => AddressBook::ID_PATTERN])]
 final readonly class SaveCustomerAddressAction implements RequestHandlerInterface
 {
     public function __construct(

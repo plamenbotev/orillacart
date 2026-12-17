@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * setting left empty keeps the saved one.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/carriers/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/carriers/{id}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class UpdateCarrierAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Withdraws an invitation: its link stops working. */
-#[Route('/customer-invitations/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customer-invitations/{id}', methods: ['DELETE'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class WithdrawCustomerInvitationAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop's legal pages, and whether checkout asks to accept the terms and what its order button says. */
 #[Tool(area: 'Storefront')]
-#[Route('/legal-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/legal-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowLegalSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

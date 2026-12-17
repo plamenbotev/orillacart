@@ -28,6 +28,7 @@ import { useConfirm } from '../shared/useConfirm';
 import { useLatest } from '../shared/useLatest';
 import { MoneyControl } from '../shared/MoneyControl';
 import { Skeleton } from '../shared/ui';
+import { may } from '../shared/rights';
 
 interface RefundsCardProps {
 	order: Order;
@@ -302,256 +303,268 @@ export function RefundsCard( {
 						) ) }
 					</ul>
 				) }
-				{ refundable > 0 && state.paid && (
-					<>
-						<p>
-							{ sprintf(
-								/* translators: %s: amount */
-								__( '%s is left to refund.', 'orillacart' ),
-								money( state.refundable, order.currency )
-							) }
-						</p>
-						{ byQuantity( order ).map( ( { line, position } ) => {
-							const left = line.quantity - line.refunded_quantity;
-							if ( left <= 0 ) {
-								return null;
-							}
-							return (
-								<TextControl
-									__next40pxDefaultSize
-									key={ position }
-									type="number"
-									min={ 0 }
-									max={ left }
-									label={ sprintf(
-										/* translators: 1: product, 2: items left to refund */
-										__(
-											'%1$s: items to refund (of %2$d)',
-											'orillacart'
-										),
-										line.name,
-										left
-									) }
-									value={ String(
-										quantities[ position ] ?? 0
-									) }
-									onChange={ ( count ) => {
-										const changed = {
-											...quantities,
-											[ position ]: Math.max(
-												0,
-												Math.min(
-													left,
-													Math.floor(
-														Number( count ) || 0
-													)
-												)
-											),
-										};
-										// An item's deposit follows it; a charge set by hand stays as set.
-										setQuantities(
-											line.type === 'charge'
-												? changed
-												: withCharges( order, changed )
-										);
-										setAmount( null );
-									} }
-								/>
-							);
-						} ) }
-						{ order.shipping !== null &&
-							! order.shipping_refunded && (
-								<CheckboxControl
-									label={ sprintf(
-										/* translators: %s: shipping charge */
-										__(
-											'Refund the shipping (%s)',
-											'orillacart'
-										),
-										money(
-											decimal(
-												Number( order.shipping_total ) +
-													Number(
-														order.shipping_tax
-													),
-												decimals
-											),
-											order.currency
-										)
-									) }
-									checked={ shipping }
-									onChange={ ( on ) => {
-										setShipping( on );
-										setAmount( null );
-									} }
-								/>
-							) }
-						<MoneyControl
-							label={ __( 'Amount to refund', 'orillacart' ) }
-							help={ __(
-								'Follows the items and shipping you chose, tax included. Change it to keep a fee, or refund an amount alone as a goodwill gesture.',
-								'orillacart'
-							) }
-							value={ value }
-							decimals={ decimals }
-							onChange={ setAmount }
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							label={ __(
-								'Reason (for the history)',
-								'orillacart'
-							) }
-							value={ reason }
-							onChange={ setReason }
-						/>
-						{ items && (
-							<CheckboxControl
-								label={ __(
-									'Put the refunded items back in stock',
-									'orillacart'
-								) }
-								checked={ restock }
-								onChange={ setRestock }
-							/>
-						) }
-						<RadioControl
-							label={ __(
-								'How the money goes back',
-								'orillacart'
-							) }
-							selected={ how }
-							options={ [
-								state.provider !== null
-									? {
-											value: 'provider',
-											label: sprintf(
-												/* translators: %s: payment method, such as PayPal */
-												__(
-													'Through %s',
-													'orillacart'
-												),
-												state.provider
-											),
-										}
-									: {
-											value: 'provider',
-											label: sprintf(
-												/* translators: %s: payment method */
-												__(
-													'I gave it back outside the shop, as %s cannot from here: only record it',
-													'orillacart'
-												),
-												order.payment_name ||
-													__(
-														'this payment method',
-														'orillacart'
-													)
-											),
-										},
-								...( state.provider !== null
-									? [
-											{
-												value: 'outside',
-												label: __(
-													'I gave it back outside the shop: only record it',
-													'orillacart'
-												),
-											},
-										]
-									: [] ),
-								{
-									value: 'store_credit',
-									label:
-										order.customer_id !== null
-											? __(
-													'As store credit, to spend in the shop',
-													'orillacart'
-												)
-											: sprintf(
-													/* translators: %s: email address */
-													__(
-														'As a gift card, sent to %s',
-														'orillacart'
-													),
-													order.email
-												),
-								},
-							] }
-							onChange={ ( choice ) =>
-								setHow( choice as typeof how )
-							}
-						/>
-						<Button
-							variant="primary"
-							isBusy={ busy }
-							disabled={
-								busy ||
-								! ( Number( value ) > 0 ) ||
-								Number( value ) > refundable
-							}
-							onClick={ () => {
-								const amountShown = money(
-									value,
-									order.currency
-								);
-								let question: string = sprintf(
+				{ refundable > 0 &&
+					state.paid &&
+					may( 'orillacart_refunds' ) && (
+						<>
+							<p>
+								{ sprintf(
 									/* translators: %s: amount */
-									__(
-										'Record that %s was given back outside the shop? No money moves from here; the order shows it refunded.',
-										'orillacart'
-									),
-									amountShown
-								);
-								if ( throughProvider ) {
-									question = sprintf(
-										/* translators: 1: amount, 2: payment method */
-										__(
-											'Give %1$s back to the customer through %2$s? The money leaves at once.',
-											'orillacart'
-										),
-										amountShown,
-										state.provider ?? ''
-									);
-								} else if ( how === 'store_credit' ) {
-									question = sprintf(
-										/* translators: 1: amount, 2: the customer's email */
-										__(
-											'Give %1$s back as a gift card or store credit for %2$s? It can be spent at once.',
-											'orillacart'
-										),
-										amountShown,
-										order.email
+									__( '%s is left to refund.', 'orillacart' ),
+									money( state.refundable, order.currency )
+								) }
+							</p>
+							{ byQuantity( order ).map(
+								( { line, position } ) => {
+									const left =
+										line.quantity - line.refunded_quantity;
+									if ( left <= 0 ) {
+										return null;
+									}
+									return (
+										<TextControl
+											__next40pxDefaultSize
+											key={ position }
+											type="number"
+											min={ 0 }
+											max={ left }
+											label={ sprintf(
+												/* translators: 1: product, 2: items left to refund */
+												__(
+													'%1$s: items to refund (of %2$d)',
+													'orillacart'
+												),
+												line.name,
+												left
+											) }
+											value={ String(
+												quantities[ position ] ?? 0
+											) }
+											onChange={ ( count ) => {
+												const changed = {
+													...quantities,
+													[ position ]: Math.max(
+														0,
+														Math.min(
+															left,
+															Math.floor(
+																Number(
+																	count
+																) || 0
+															)
+														)
+													),
+												};
+												// An item's deposit follows it; a charge set by hand stays as set.
+												setQuantities(
+													line.type === 'charge'
+														? changed
+														: withCharges(
+																order,
+																changed
+															)
+												);
+												setAmount( null );
+											} }
+										/>
 									);
 								}
-								confirm(
-									question,
-									submit,
-									__( 'Refund', 'orillacart' )
-								);
-							} }
-						>
-							{ throughProvider
-								? sprintf(
-										/* translators: 1: amount, 2: payment method */
-										__(
-											'Refund %1$s through %2$s',
-											'orillacart'
-										),
-										money( value, order.currency ),
-										state.provider ?? ''
-									)
-								: sprintf(
+							) }
+							{ order.shipping !== null &&
+								! order.shipping_refunded && (
+									<CheckboxControl
+										label={ sprintf(
+											/* translators: %s: shipping charge */
+											__(
+												'Refund the shipping (%s)',
+												'orillacart'
+											),
+											money(
+												decimal(
+													Number(
+														order.shipping_total
+													) +
+														Number(
+															order.shipping_tax
+														),
+													decimals
+												),
+												order.currency
+											)
+										) }
+										checked={ shipping }
+										onChange={ ( on ) => {
+											setShipping( on );
+											setAmount( null );
+										} }
+									/>
+								) }
+							<MoneyControl
+								label={ __( 'Amount to refund', 'orillacart' ) }
+								help={ __(
+									'Follows the items and shipping you chose, tax included. Change it to keep a fee, or refund an amount alone as a goodwill gesture.',
+									'orillacart'
+								) }
+								value={ value }
+								decimals={ decimals }
+								onChange={ setAmount }
+							/>
+							<TextControl
+								__next40pxDefaultSize
+								label={ __(
+									'Reason (for the history)',
+									'orillacart'
+								) }
+								value={ reason }
+								onChange={ setReason }
+							/>
+							{ items && (
+								<CheckboxControl
+									label={ __(
+										'Put the refunded items back in stock',
+										'orillacart'
+									) }
+									checked={ restock }
+									onChange={ setRestock }
+								/>
+							) }
+							<RadioControl
+								label={ __(
+									'How the money goes back',
+									'orillacart'
+								) }
+								selected={ how }
+								options={ [
+									state.provider !== null
+										? {
+												value: 'provider',
+												label: sprintf(
+													/* translators: %s: payment method, such as PayPal */
+													__(
+														'Through %s',
+														'orillacart'
+													),
+													state.provider
+												),
+											}
+										: {
+												value: 'provider',
+												label: sprintf(
+													/* translators: %s: payment method */
+													__(
+														'I gave it back outside the shop, as %s cannot from here: only record it',
+														'orillacart'
+													),
+													order.payment_name ||
+														__(
+															'this payment method',
+															'orillacart'
+														)
+												),
+											},
+									...( state.provider !== null
+										? [
+												{
+													value: 'outside',
+													label: __(
+														'I gave it back outside the shop: only record it',
+														'orillacart'
+													),
+												},
+											]
+										: [] ),
+									{
+										value: 'store_credit',
+										label:
+											order.customer_id !== null
+												? __(
+														'As store credit, to spend in the shop',
+														'orillacart'
+													)
+												: sprintf(
+														/* translators: %s: email address */
+														__(
+															'As a gift card, sent to %s',
+															'orillacart'
+														),
+														order.email
+													),
+									},
+								] }
+								onChange={ ( choice ) =>
+									setHow( choice as typeof how )
+								}
+							/>
+							<Button
+								variant="primary"
+								isBusy={ busy }
+								disabled={
+									busy ||
+									! ( Number( value ) > 0 ) ||
+									Number( value ) > refundable
+								}
+								onClick={ () => {
+									const amountShown = money(
+										value,
+										order.currency
+									);
+									let question: string = sprintf(
 										/* translators: %s: amount */
 										__(
-											'Record a refund of %s',
+											'Record that %s was given back outside the shop? No money moves from here; the order shows it refunded.',
 											'orillacart'
 										),
-										money( value, order.currency )
-									) }
-						</Button>
-					</>
-				) }
+										amountShown
+									);
+									if ( throughProvider ) {
+										question = sprintf(
+											/* translators: 1: amount, 2: payment method */
+											__(
+												'Give %1$s back to the customer through %2$s? The money leaves at once.',
+												'orillacart'
+											),
+											amountShown,
+											state.provider ?? ''
+										);
+									} else if ( how === 'store_credit' ) {
+										question = sprintf(
+											/* translators: 1: amount, 2: the customer's email */
+											__(
+												'Give %1$s back as a gift card or store credit for %2$s? It can be spent at once.',
+												'orillacart'
+											),
+											amountShown,
+											order.email
+										);
+									}
+									confirm(
+										question,
+										submit,
+										__( 'Refund', 'orillacart' )
+									);
+								} }
+							>
+								{ throughProvider
+									? sprintf(
+											/* translators: 1: amount, 2: payment method */
+											__(
+												'Refund %1$s through %2$s',
+												'orillacart'
+											),
+											money( value, order.currency ),
+											state.provider ?? ''
+										)
+									: sprintf(
+											/* translators: %s: amount */
+											__(
+												'Record a refund of %s',
+												'orillacart'
+											),
+											money( value, order.currency )
+										) }
+							</Button>
+						</>
+					) }
 			</CardBody>
 		</Card>
 	);

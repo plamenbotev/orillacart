@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** A shop in the EU against the EU's threshold of distance sales. */
-#[Route('/reports/eu-distance-sales', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/eu-distance-sales', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowEuSalesReportAction implements RequestHandlerInterface
 {
     public function __construct(

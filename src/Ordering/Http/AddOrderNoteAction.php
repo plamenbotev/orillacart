@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a note to an order's history and answers with the order. A note for the customer is also emailed to them. */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/orders/{id}/notes', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/notes', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class AddOrderNoteAction implements RequestHandlerInterface
 {
     public function __construct(

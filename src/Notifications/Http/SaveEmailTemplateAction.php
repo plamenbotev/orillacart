@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * then on.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/email-templates/{name}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['name' => '[a-z_-]+'])]
+#[Route('/email-templates/{name}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z_-]+'])]
 final readonly class SaveEmailTemplateAction implements RequestHandlerInterface
 {
     public function __construct(

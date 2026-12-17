@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Replaces the storefront's settings: product data for search engines, sharing tags, who may keep a wishlist, recently
  * viewed products, the data layer, filters, and the store notice shoppers read over the shop's pages.
  */
-#[Route('/storefront-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/storefront-settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 #[Tool(risk: Tool::PUBLISHING)]
 final readonly class UpdateStorefrontSettingsAction implements RequestHandlerInterface
 {

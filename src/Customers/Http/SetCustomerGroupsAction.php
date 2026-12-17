@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sets all the groups a customer is in, and answers with them; the groups' price rules follow. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/customers/{id}/groups', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/groups', methods: ['PUT'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class SetCustomerGroupsAction implements RequestHandlerInterface
 {
     public function __construct(

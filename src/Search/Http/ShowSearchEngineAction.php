@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Shows the search engine the shop uses, how far behind its index is, and products that failed to index; nothing
  * changes.
  */
-#[Route('/search-engine', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/search-engine', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class ShowSearchEngineAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Chooses which products the shop sells as gift cards, and for how many months a card stays valid. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/gift-cards/settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/gift-cards/settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateGiftCardSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

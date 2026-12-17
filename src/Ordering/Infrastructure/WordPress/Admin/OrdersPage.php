@@ -22,7 +22,7 @@ final readonly class OrdersPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_ORDERS;
     }
 
     public function script(): string

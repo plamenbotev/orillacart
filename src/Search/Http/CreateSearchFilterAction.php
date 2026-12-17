@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a filter shoppers see in the shop, over the product attributes with the names given. */
 #[Tool(unasked: 'storefront search setup')]
-#[Route('/search-filters', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/search-filters', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class CreateSearchFilterAction implements RequestHandlerInterface
 {
     public function __construct(

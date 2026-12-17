@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The extensions written in the script language, with where each stands; the files come with one extension. */
-#[Route('/extensions', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/extensions', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ListPackagesAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

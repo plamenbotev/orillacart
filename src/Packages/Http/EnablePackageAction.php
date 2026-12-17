@@ -23,7 +23,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
  */
 #[Tool(risk: Tool::OPENING)]
-#[Route('/extensions/{id}/enable', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/enable', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class EnablePackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private RequestMapper $input, private JsonResponder $responder, private Authorization $authorization) {}

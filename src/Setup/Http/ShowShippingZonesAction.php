@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The zones the shipping step prices, from where the answers so far say the shop sells. */
-#[Route('/setup/shipping-zones', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/setup/shipping-zones', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowShippingZonesAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -70,6 +70,7 @@ import { fetchGroups, type TaxGroup } from '../tax/api';
 import { useOtherLanguages } from '../shared/Translations';
 import { Badge, Columns, Page, Skeleton } from '../shared/ui';
 import { ExtensionFieldsSection } from '../shared/ExtensionFields';
+import { may } from '../shared/rights';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
 
@@ -208,7 +209,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 			actions={
 				<HeaderActions
 					order={ order }
-					unpaid={ unpaid }
+					unpaid={ unpaid && may( 'orillacart_refunds' ) }
 					onSaved={ done }
 					onDeleted={ onBack }
 					onError={ fail }
@@ -401,7 +402,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
  *
  * @param props
  * @param props.order     The order.
- * @param props.unpaid    Whether "Mark as paid" is offered.
+ * @param props.unpaid    Whether "Mark as paid" is offered: to who may handle money, for an unpaid order.
  * @param props.onSaved   Makes the handler of a saved order, given what to say.
  * @param props.onDeleted What to do once the order is gone.
  * @param props.onError   Receives a failed call.

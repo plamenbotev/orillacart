@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** One extension with its files, its settings as shown, what it needs, and the static check's findings. */
-#[Route('/extensions/{id}', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ShowPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

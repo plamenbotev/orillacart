@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Removes an extension with its files and settings. Export it first to keep a copy. */
 #[Tool(risk: Tool::DELETING)]
-#[Route('/extensions/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}', methods: ['DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class UninstallPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

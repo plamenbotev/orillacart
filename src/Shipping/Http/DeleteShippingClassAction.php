@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Removes a shipping class that no rate lists any more. */
-#[Route('/shipping-classes/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/shipping-classes/{id}', methods: ['DELETE'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class DeleteShippingClassAction implements RequestHandlerInterface
 {
     public function __construct(

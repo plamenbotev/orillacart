@@ -41,7 +41,7 @@ final readonly class DownloadExport
 
     public function orders(): void
     {
-        $this->authorize('orillacart_export_orders');
+        $this->authorize('orillacart_export_orders', Capability::VIEW_ORDERS);
         $parameters = wp_unslash($_GET);
         try {
             $query = $this->orderQuery(\is_array($parameters) ? $parameters : []);
@@ -58,7 +58,7 @@ final readonly class DownloadExport
     /** The products file, every product and variation: CSV only, as the import reads it. */
     public function products(): void
     {
-        $this->authorize('orillacart_export_products');
+        $this->authorize('orillacart_export_products', Capability::VIEW_CATALOG);
         LongExport::start();
         $this->products->export($this->file('products', csvOnly: true), LongExport::between(...));
         exit;
@@ -67,7 +67,7 @@ final readonly class DownloadExport
     /** The newsletter's subscribers: CSV or JSON. */
     public function subscribers(): void
     {
-        $this->authorize('orillacart_export_subscribers');
+        $this->authorize('orillacart_export_subscribers', Capability::CUSTOMERS);
         $this->subscribers->export($this->file('subscribers'));
         exit;
     }
@@ -99,11 +99,14 @@ final readonly class DownloadExport
         return $lines === [] ? $e->getMessage() : implode(' ', $lines);
     }
 
-    /** The address carries the nonce of its own action: one seen in a log downloads nothing else. */
-    private function authorize(string $action): void
+    /**
+     * The address carries the nonce of its own action: one seen in a log downloads nothing else. Each export asks
+     * for the right of what it hands out; the subscribers' addresses, for the right to change customers.
+     */
+    private function authorize(string $action, string $right): void
     {
         $nonce = $_GET['_wpnonce'] ?? '';
-        if (!current_user_can(Capability::MANAGE_SHOP) || !\is_string($nonce) || wp_verify_nonce($nonce, $action) === false) {
+        if (!current_user_can($right) || !\is_string($nonce) || wp_verify_nonce($nonce, $action) === false) {
             wp_die(esc_html__('You may not export the shop\'s data.', 'orillacart'), esc_html__('Export', 'orillacart'), ['response' => 403, 'back_link' => true]);
         }
     }

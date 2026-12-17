@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * A shipment the shop sent itself arrived, or came back.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/shipments/{id}/arrived', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/shipments/{id}/arrived', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShipmentArrivedAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -28,7 +28,7 @@ final readonly class ShopDashboardWidget
 
     public function __invoke(): void
     {
-        if (current_user_can(Capability::MANAGE_SHOP)) {
+        if (current_user_can(Capability::VIEW_REPORTS)) {
             wp_add_dashboard_widget('orillacart_shop', __('Shop', 'orillacart'), $this->render(...));
         }
     }

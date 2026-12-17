@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * converted prices from then on.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/currencies', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/currencies', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateCurrenciesAction implements RequestHandlerInterface
 {
     public function __construct(

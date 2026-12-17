@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reports the carts left at checkout over a period: how many and worth what, how many were reminded and ordered after
  * all, and the latest; nothing changes.
  */
-#[Route('/reports/carts', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/carts', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowCartsReportAction implements RequestHandlerInterface
 {
     public function __construct(

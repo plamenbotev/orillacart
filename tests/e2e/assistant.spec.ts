@@ -89,7 +89,11 @@ test.beforeAll( async ( { requestUtils } ) => {
 	} >( {
 		method: 'POST',
 		path: '/orillacart/v1/api-keys',
-		data: { name: 'E2E assistant', scope: 'read_write' },
+		data: {
+			name: 'E2E assistant',
+			scope: 'read_write',
+			role: 'orillacart_shop_manager',
+		},
 	} );
 	key = { id: made.api_key.id, secret: made.key };
 } );

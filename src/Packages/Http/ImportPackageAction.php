@@ -24,8 +24,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Tool(path: '/extensions/import', unasked: 'a new extension\'s files put in place as a draft; nothing runs until enabled, which asks, and an installed one is replaced only by replace_extension, which asks')]
 #[Tool(path: '/extensions/{id}/import', name: 'replace_extension', description: 'Replaces the files of the installed extension with this id by an exported extension\'s. It keeps running its old files until enabled again. Its secrets are forgotten unless keep_secrets=1 says the files are its own new version.', risk: Tool::CHANGES)]
-#[Route('/extensions/import', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
-#[Route('/extensions/{id}/import', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/import', methods: ['POST'], capability: Capability::EXTENSIONS)]
+#[Route('/extensions/{id}/import', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ImportPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private RequestMapper $input, private JsonResponder $responder) {}

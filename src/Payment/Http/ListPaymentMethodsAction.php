@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Lists the shop's payment methods, on or off, in checkout order, with their settings; nothing changes. */
-#[Route('/payment-methods', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/payment-methods', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ListPaymentMethodsAction implements RequestHandlerInterface
 {
     public function __construct(

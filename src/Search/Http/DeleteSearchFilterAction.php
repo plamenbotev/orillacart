@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Removes a filter from the shop's search. */
-#[Route('/search-filters/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/search-filters/{id}', methods: ['DELETE'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class DeleteSearchFilterAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -94,7 +94,7 @@ final readonly class RouteDocumentation
                 $documented[] = [
                     'method' => $method,
                     'path' => $route->path,
-                    'access' => self::access($route),
+                    'access' => self::access($route, $method),
                     'nonce' => $route->needsNonce($method),
                     'limit' => self::limit($route->guard),
                     'summary' => RouteInputs::summary($route->action),
@@ -179,19 +179,40 @@ final readonly class RouteDocumentation
         return $shapes;
     }
 
+    /** Who holds each of the shop's rights (design 78), as the reference says it. */
+    private const array RIGHTS = [
+        Capability::MANAGE_SHOP => 'full shop managers only',
+        Capability::STAFF => 'any of the shop\'s staff',
+        Capability::ORDERS => 'staff who may change orders (`orillacart_orders`)',
+        Capability::VIEW_ORDERS => 'staff who may see orders (`orillacart_view_orders`)',
+        Capability::REFUNDS => 'staff who may give money back (`orillacart_refunds`)',
+        Capability::CUSTOMERS => 'staff who may change customers (`orillacart_customers`)',
+        Capability::VIEW_CUSTOMERS => 'staff who may see customers (`orillacart_view_customers`)',
+        Capability::CATALOG => 'staff who may change the catalog (`orillacart_catalog`)',
+        Capability::VIEW_CATALOG => 'staff who may see the catalog (`orillacart_view_catalog`)',
+        Capability::MARKETING => 'staff who may change coupons, discounts and gift cards (`orillacart_marketing`)',
+        Capability::VIEW_MARKETING => 'staff who may see coupons, discounts and gift cards (`orillacart_view_marketing`)',
+        Capability::VIEW_REPORTS => 'staff who may see the reports (`orillacart_view_reports`)',
+        Capability::SETTINGS => 'staff who may change the settings (`orillacart_settings`)',
+        Capability::VIEW_SETTINGS => 'staff who may see the settings (`orillacart_view_settings`)',
+        Capability::EXTENSIONS => 'staff who may change extensions, keys and webhooks (`orillacart_extensions`)',
+        Capability::VIEW_EXTENSIONS => 'staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)',
+    ];
+
     private static function order(string $method): int
     {
         return (int) array_search($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true);
     }
 
-    private static function access(RouteDefinition $route): string
+    private static function access(RouteDefinition $route, string $method): string
     {
+        $capability = $route->capabilityFor($method);
+
         return match (true) {
             $route->signed => 'the payment provider, signed',
-            $route->capability === Route::PUBLIC => 'anyone',
-            $route->capability === Capability::MANAGE_SHOP => 'shop managers',
-            $route->capability === Capability::ACCOUNT => 'logged-in customers',
-            default => "users who can {$route->capability}",
+            $capability === Route::PUBLIC => 'anyone',
+            $capability === Capability::ACCOUNT => 'logged-in customers',
+            default => self::RIGHTS[$capability] ?? "users who can {$capability}",
         };
     }
 

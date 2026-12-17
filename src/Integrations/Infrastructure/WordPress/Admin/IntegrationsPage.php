@@ -22,7 +22,7 @@ final readonly class IntegrationsPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_EXTENSIONS;
     }
 
     public function script(): string

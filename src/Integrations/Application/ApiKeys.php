@@ -12,13 +12,16 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyRepository;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Users\ShopManagers;
+use OrillaCart\Shared\Users\StaffRoles;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
 
 /**
  * Keys for integrations to call the shop's API with: "oc_" and 40 random hex characters, of which only the
  * SHA-256 is kept, so the shop shows a key once, when it is made. A key acts as the shop manager who made it,
- * read only or not, until it is revoked.
+ * read only or not, held to the staff role it was given (design 78), until it is revoked.
  *
  * A key is its maker's: only they, or an administrator of the site, see it listed, choose what its assistant may
  * do, or revoke it. Another manager is told there is no such key, so as not to learn whose keys there are.
@@ -32,6 +35,8 @@ final readonly class ApiKeys
         private ApiKeyRepository $keys,
         private UserNames $users,
         private ClockInterface $clock,
+        private StaffRoles $roles,
+        private ShopManagers $staff,
     ) {}
 
     /**
@@ -52,11 +57,50 @@ final readonly class ApiKeys
      */
     public function create(CreateApiKey $command, int $userId): CreatedApiKeyView
     {
+        $this->giveable($command->role, $userId);
         $secret = self::PREFIX . bin2hex(random_bytes(20));
-        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now());
+        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $command->role);
         $this->keys->save($key);
 
         return new CreatedApiKeyView($secret, ApiKeyView::of($key, $this->users->names([$userId])[$userId] ?? ''));
+    }
+
+    /**
+     * The staff roles the user may hold a key to: those of the shop whose every right they hold themselves.
+     *
+     * @return list<array{slug: string, name: string, capabilities: list<string>}> the widest first
+     */
+    public function roles(int $userId): array
+    {
+        return array_values(array_filter($this->roles->all(), fn(array $role): bool => $this->within($role['capabilities'], $userId)));
+    }
+
+    /**
+     * Nobody gives a key a role they could not hold: it would be refused at every call, and say more than is so.
+     *
+     * @throws IntegrationRuleViolation
+     */
+    private function giveable(string $role, int $userId): void
+    {
+        $found = $this->roles->find($role);
+        if ($found === null) {
+            throw new IntegrationRuleViolation('Choose one of the shop\'s staff roles for the key.', 'orillacart_unknown_key_role');
+        }
+        if (!$this->within($found['capabilities'], $userId)) {
+            throw new IntegrationRuleViolation('The role "%s" holds rights you do not: a key gets no more than its maker.', 'orillacart_key_role_too_wide', values: [$found['name']]);
+        }
+    }
+
+    /** @param list<string> $capabilities */
+    private function within(array $capabilities, int $userId): bool
+    {
+        foreach ($capabilities as $capability) {
+            if (Capability::isStaff($capability) && !$this->staff->holds($userId, $capability)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -64,15 +108,18 @@ final readonly class ApiKeys
      * the scope they chose now, or a new one. Its secret is never shown; the client gets tokens instead.
      *
      * @return int the key's id
+     *
+     * @throws IntegrationRuleViolation for a role that is not the shop's, or more than the owner holds
      */
-    public function connect(string $client, string $name, int $userId, ApiKeyScope $scope): int
+    public function connect(string $client, string $name, int $userId, ApiKeyScope $scope, string $role): int
     {
+        $this->giveable($role, $userId);
         $key = $this->keys->ofClient($client, $userId);
         if ($key === null) {
             $secret = self::PREFIX . bin2hex(random_bytes(20));
-            $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now());
+            $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $role);
         }
-        $key->connect($client, $scope);
+        $key->connect($client, $scope, $role);
         $this->keys->save($key);
 
         return $key->id();
@@ -149,6 +196,6 @@ final readonly class ApiKeys
             $this->keys->save($key);
         }
 
-        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant());
+        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), false, $key->role());
     }
 }

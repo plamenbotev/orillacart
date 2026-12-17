@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop's email templates, which the shop has edited and when, and which a preview can show; nothing changes. */
-#[Route('/email-templates', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/email-templates', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ListEmailTemplatesAction implements RequestHandlerInterface
 {
     public function __construct(

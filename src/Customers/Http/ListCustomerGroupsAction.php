@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop's customer groups by name; nothing changes. */
-#[Route('/customer-groups', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customer-groups', methods: ['GET'], capability: Capability::STAFF)]
 final readonly class ListCustomerGroupsAction implements RequestHandlerInterface
 {
     public function __construct(

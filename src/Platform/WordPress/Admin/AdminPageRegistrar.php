@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Admin;
 
 use OrillaCart\Platform\WordPress\Registrar;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AdminPage;
 use OrillaCart\Shared\WordPress\MenuGroup;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -102,16 +103,19 @@ final class AdminPageRegistrar implements Registrar
 
         // The top-level entry opens the first page; WordPress repeats it as the first submenu item, under the
         // group's name.
-        add_menu_page(__('Shop', 'orillacart'), __('Shop', 'orillacart'), $first->capability(), self::MENU_SLUG, '', 'dashicons-cart', 56);
+        add_menu_page(__('Shop', 'orillacart'), __('Shop', 'orillacart'), Capability::STAFF, self::MENU_SLUG, '', 'dashicons-cart', 56);
 
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
-            foreach ($pages as $index => $page) {
+            // The group's entry is the first of its pages the user may open: a group whose first page asks for a
+            // right they lack still shows, by the page they have.
+            $entry = array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0];
+            foreach ($pages as $page) {
                 $render = static function () use ($page): void {
                     printf('<div class="wrap" id="%s"></div>', esc_attr(self::ELEMENT_PREFIX . $page->slug()));
                 };
-                // The group's entry is its first page; the rest are reached by the tabs, and hidden ones by links.
+                // The rest of a group is reached by the tabs, and hidden pages by links.
                 // They stay in the Shop submenu, unseen: WordPress opens the menu of the page it finds there.
-                $shown = $index === 0 && $group !== MenuGroup::Hidden;
+                $shown = $page === $entry && $group !== MenuGroup::Hidden;
                 $slug = $this->pageSlug($page);
                 $hook = add_submenu_page(self::MENU_SLUG, $page->title(), $shown ? $group->label() : $page->title(), $page->capability(), $slug, $render);
                 if (!$shown) {
@@ -152,7 +156,7 @@ final class AdminPageRegistrar implements Registrar
      * What the screen's frame shows (shared/ui/Page.tsx): the page, its group, and the group's tabs when it has
      * more than one page.
      *
-     * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>}
+     * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>, hosts: list<string>, rights: list<string>}
      */
     public function navigation(AdminPage $current): array
     {
@@ -169,7 +173,7 @@ final class AdminPageRegistrar implements Registrar
             }
         }
 
-        return ['page' => $current->slug(), 'group' => $current->group()->label(), 'tabs' => \count($tabs) > 1 ? $tabs : [], 'hosts' => self::hosts()];
+        return ['page' => $current->slug(), 'group' => $current->group()->label(), 'tabs' => \count($tabs) > 1 ? $tabs : [], 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...)))];
     }
 
     /**
@@ -195,7 +199,7 @@ final class AdminPageRegistrar implements Registrar
         }
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
             if ($group === $current->group()) {
-                return $this->pageSlug($pages[0]);
+                return $this->pageSlug(array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0]);
             }
         }
 

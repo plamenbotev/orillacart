@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * add to the price.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/forms', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/forms', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class CreateFormAction implements RequestHandlerInterface
 {
     public function __construct(

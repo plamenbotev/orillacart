@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The offices or lockers a service (?shipping_option=carrier:5:office) delivers the order to, for changing how
  * it ships.
  */
-#[Route('/orders/{id}/pickup-points', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/pickup-points', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShowOrderPickupPointsAction implements RequestHandlerInterface
 {
     public function __construct(

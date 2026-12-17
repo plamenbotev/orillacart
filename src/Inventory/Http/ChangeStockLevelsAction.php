@@ -25,7 +25,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * level as it is now.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/stock-levels', methods: ['PATCH'], capability: Capability::MANAGE_SHOP)]
+#[Route('/stock-levels', methods: ['PATCH'], capability: Capability::CATALOG)]
 final readonly class ChangeStockLevelsAction implements RequestHandlerInterface
 {
     public function __construct(

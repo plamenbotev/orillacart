@@ -4,75 +4,112 @@
 
 ## What the shop has
 
-The shop adds one role to WordPress: **Shop manager**. Know exactly what it is before planning around it.
+The shop divides its work into **rights**, and ships **roles** made of them. You give a person a role on
+WordPress's **Users** screen.
 
-| | Administrator | Shop manager | Customer |
-| --- | --- | --- | --- |
-| Everything under **Shop** and **Products** | yes | yes | no |
-| Pages, posts and media | yes | yes | no |
-| Plugins, themes, users, WordPress's settings | yes | **no** | no |
-| Raw HTML and scripts in pages | yes | **no** | no |
-| Their own account and orders | yes | yes | yes |
+| Role | May |
+| --- | --- |
+| **Shop manager** | Everything under **Shop** and **Products**. Also pages, posts and media, like an editor. |
+| **Order desk** | Take, edit, ship and cancel orders; record returns. Look at customers and at the catalog. |
+| **Order desk with refunds** | The same, and give money back: refunds, store credit, marking an order paid by hand. |
+| **Catalog editor** | Products, stock, price rules, attribute sets, filters, imports. Upload pictures. |
+| **Marketer** | Coupons, automatic discounts, gift cards. Look at the catalog and the reports. |
+| **Bookkeeper** | The reports, and looking at orders with their invoices and exports. Changes nothing. |
 
-So the line the shop draws is between **running the shop** and **running the site**. A shop manager can
-refund an order and change a price. They cannot install a plugin, make another administrator, or put a
-script on a page.
+An **Administrator** can do all of it, and runs the site besides: plugins, themes, users. No shop role can
+do those, and none but Shop manager can edit the site's pages.
 
-**Within the shop, the role is not divided.** There is no built-in role that may see orders and not refund
-them, or edit products and not see customers. Whoever is a shop manager can do all of the shop's work.
+The rights behind the roles, each with a way to look and a way to change:
+
+| Right | Covers |
+| --- | --- |
+| Orders | Orders, shipments, returns, invoices |
+| Refunds | Giving money back, store credit, marking paid by hand |
+| Customers | Customers, their addresses and notes; exporting and erasing them |
+| Catalog | Products, stock, price rules, attribute sets, filters, imports |
+| Marketing | Coupons, automatic discounts, gift cards |
+| Reports | Home's figures and the reports |
+| Settings | Every settings tab, payment methods and their keys, Status, background jobs |
+| Extensions | Extensions, API keys, webhooks, the assistant's setup |
+
+Three things to know:
+
+- **Whoever may change extensions can do everything.** An extension is code that runs in the shop. Give that
+  right only to people you would make a full manager. **System › Status** says how many people hold it.
+- **A few things take a full manager:** the change log, removing the test data, the sample data, and saving
+  or loading all the settings as one file. Each reaches across every right at once.
+- **Home shows figures,** so it opens for those who may see the reports. Others land on their own first
+  screen.
+
+A person sees only the menu items of their work. Where a screen shows something they may look at and not
+change, the shop refuses the change and says their role does not include it.
 
 ## The ways
 
 | Way | Gives | Limits |
 | --- | --- | --- |
-| **Shop manager for staff, Administrator for one or two people** | The site is safe from a staff account | No finer division within the shop |
-| **A read-only API key** for a tool or a person who only needs figures | Reading without any way to change | Through a tool or the API, not the admin screens |
-| **An assistant with a limited key** | A person works through an assistant that may use only some areas, and asks before what matters | Suits routine tasks, not browsing the admin |
-| **A general role-editing plugin** | Roles of your own | The shop's screens ask for one right, *manage the shop*. A role has it or not; such a plugin cannot split it. |
+| **A role for each person's work** | Each account can do its job and no more | The shipped roles are six; a different mix needs a role-editing plugin (below) |
+| **An API key held to a role** | A tool or an assistant that can do one job | Made by someone who may change extensions |
+| **A read-only key** | Reading without any way to change, within its role | Through a tool or the API, not the admin screens |
+| **A general role-editing plugin** | Roles of your own, made of the shop's rights | The rights are WordPress capabilities named `orillacart_…`; tick the ones the role needs |
 
 ## What we recommend
 
-**Give every person their own account, as Shop manager. Keep Administrator for the one or two people who
-maintain the site.** That is the division the shop enforces fully, and it removes the most dangerous
-mistakes: a staff account that can install code or create users.
+**Give every person their own account, with the narrowest role their work needs. Keep Shop manager and
+Administrator for the one or two people who run the shop and the site.**
 
-Then, for the finer lines the shop does not draw, use what it does have.
+Start from the shipped roles. Most shops need two or three: an order desk, a catalog editor, and a
+bookkeeper for whoever only reads the numbers.
 
-### Accountability in place of restriction
+### Keys and assistants get a role too
+
+When you make an API key, or connect an assistant, you choose **Within the role** for it. No role is chosen
+for you. The key can then do what that role allows **and** what you may do yourself, checked at every call:
+
+- a key never does more than the person who made it, and loses what they lose;
+- change the role later and its keys change with it, at their next call;
+- remove the role and its keys can do nothing.
+
+An assistant is shown only the tools of its key's role. An order-desk assistant is never offered "change the
+tax rates". A key is also never an administrator of the site, whoever made it: at most a Shop manager.
+
+So for a person who only answers "where is my order?" and books shipments: an account as **Order desk**, or
+an assistant whose key is held to **Order desk**, with every box under *Ask me first* ticked (Manual,
+Chapter 19; Solution 12).
+
+### Accountability as well as restriction
 
 With an account for each person, what the shop records carries a name or a reason:
 
 - **Stock › History** says who changed each count;
 - an order's **History** says what happened to it and when, and a note is its author's;
 - a change to store credit asks **why**, and keeps the answer;
-- the change log records what was changed through an assistant or a key, and by whose.
+- the change log (**System › Status › Changes**, for full managers) records every change, by whom, and for a
+  key its name and role.
 
 Shared logins destroy this. Never share one.
 
 ### For people who only need to know
 
-An accountant, an investor, a marketing agency: they need numbers, not the admin.
+An accountant, an investor, a marketing agency:
 
-- Send them the **Reports** as files, and the orders **Export** for the period (Manual, Chapters 5 and 11).
-- Or give their tool a **Read only** API key (Chapter 21).
+- give them an account as **Bookkeeper**; or
+- give their tool a **Read only** key held to **Bookkeeper** (Manual, Chapter 21); or
+- send them the **Reports** as files (Manual, Chapter 11).
 
-Neither can change anything.
-
-### For routine work
-
-A person who only answers "where is my order?" and books shipments can work through an assistant whose key
-may use only the *orders* area, with every box under *Ask me first* ticked (Chapter 19, Solution 12). They
-cannot reach prices, settings or customers' data beyond the order in front of them.
+None of these can change anything.
 
 ### For money
 
-Refunds through a payment provider can also be limited *at the provider*: a Stripe restricted key decides
-what the shop itself may do there. And store credit and gift cards always record a reason.
+Only **Order desk with refunds** and **Shop manager** give money back. Refunds through a payment provider
+can also be limited *at the provider*: a Stripe restricted key decides what the shop itself may do there.
+Store credit and gift cards always record a reason.
 
 ## Steps
 
-1. **Users › Add New User** for each person, role **Shop manager**. Their own email, their own password.
-2. Turn on two-factor login for administrators and shop managers, with a plugin for it. The shop's rights
+1. **Users › Add New User** for each person, with the role of their work. Their own email, their own
+   password.
+2. Turn on two-factor login for everyone who works in the shop, with a plugin for it. The shop's rights
    are only as good as the login.
 3. Check **Customers › Accounts and groups › Who is a customer**: staff roles are never customers, so nothing
    that acts on customers touches a staff account.

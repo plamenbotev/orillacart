@@ -109,7 +109,9 @@ Money, personal data and other people's code pass through this plugin.
   found three in one deny-list of HTML). This holds for HTML and CSS, file types and names, URL schemes,
   attributes, redirect targets, fields a request may set, and whatever is read from outside. Where the thing
   checked is passed on, pass on what was checked, written anew, not the bytes it was checked from.
-- Every route declares who may call it (`#[Route(…, capability: …)]`); a public write is rate-limited.
+- Every route declares who may call it (`#[Route(…, capability: …)]`); a public write is rate-limited. A staff
+  route names the right of its work (`Capability`, design 78), and `looking:` where it also shows: one that
+  names `MANAGE_SHOP` is a full manager's alone and is listed, with why, in `RouteRightsTest`.
 - Extension scripts and others' templates run sandboxed. New compiler output must be allowed by
   `GeneratedCodeGate`, and new template functions by the sandbox policy.
 - Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through

@@ -27,7 +27,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * updated_at out: its save then goes over whatever is there (the last save wins).
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/products/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/products/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class SaveProductAction implements RequestHandlerInterface
 {
     public function __construct(

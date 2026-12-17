@@ -6,6 +6,7 @@ namespace OrillaCart\Integrations\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Integrations\Application\Dto\AuthorizationRequest;
 use OrillaCart\Integrations\Application\OAuthServer;
+use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
@@ -41,7 +42,7 @@ final class OAuthConsent
 
     public function register(): void
     {
-        add_submenu_page('', __('Connect an app', 'orillacart'), '', Capability::MANAGE_SHOP, self::PAGE, $this->render(...));
+        add_submenu_page('', __('Connect an app', 'orillacart'), '', Capability::EXTENSIONS, self::PAGE, $this->render(...));
     }
 
     /** A screen outside the menu has no title of its own. */
@@ -57,7 +58,7 @@ final class OAuthConsent
      */
     public function check(): void
     {
-        if (!is_user_logged_in() || !current_user_can(Capability::MANAGE_SHOP) || ($_GET['page'] ?? null) !== self::PAGE) {
+        if (!is_user_logged_in() || !current_user_can(Capability::EXTENSIONS) || ($_GET['page'] ?? null) !== self::PAGE) {
             return;
         }
         $this->request = $this->checked(self::parameters(wp_unslash($_GET)));
@@ -119,6 +120,12 @@ final class OAuthConsent
         printf('<p><label><input type="radio" name="access" value="read"%s> %s</label></p>', checked(!$request->write, true, false), esc_html__('Only read: orders, products, customers, reports, settings', 'orillacart'));
         printf('<p><label><input type="radio" name="access" value="write"%s> %s</label></p>', checked($request->write, true, false), esc_html__('Read and change, as you could. It asks you first before money moves, something is deleted, customers hear of it, or the shop opens or closes.', 'orillacart'));
         echo '</fieldset>';
+        // No role is chosen for them: what the app may touch is theirs to say, each time.
+        printf('<p><label for="orillacart-connect-role">%s</label><br><select id="orillacart-connect-role" name="role" required><option value="">%s</option>', esc_html__('Within the role', 'orillacart'), esc_html__('— Choose —', 'orillacart'));
+        foreach ($this->server->roles((int) $user->ID) as $role) {
+            printf('<option value="%s">%s</option>', esc_attr($role['slug']), esc_html($role['name']));
+        }
+        printf('</select></p><p class="description">%s</p>', esc_html__('The app can do what this role allows and you may do yourself, no more. Give it the narrowest role its work needs.', 'orillacart'));
         printf('<p>%s</p>', esc_html__('You can change what it may do, or disconnect it, in Shop → Integrations.', 'orillacart'));
         printf(
             '<p><button type="submit" name="decision" value="approve" class="button button-primary">%s</button> <button type="submit" name="decision" value="deny" class="button">%s</button></p>',
@@ -132,7 +139,7 @@ final class OAuthConsent
     public function answer(): void
     {
         check_admin_referer(self::ACTION);
-        if (!current_user_can(Capability::MANAGE_SHOP)) {
+        if (!current_user_can(Capability::EXTENSIONS)) {
             wp_die(esc_html__('Only a shop manager can connect an app.', 'orillacart'), '', ['response' => 403]);
         }
         $request = $this->checked(self::parameters(wp_unslash($_POST)));
@@ -144,9 +151,15 @@ final class OAuthConsent
             wp_redirect($back);
             exit;
         }
-        $back = ($_POST['decision'] ?? null) === 'approve'
-            ? $this->server->approve($request, get_current_user_id(), ($_POST['access'] ?? null) === 'write')
-            : $this->server->deny($request);
+        $role = $_POST['role'] ?? null;
+        try {
+            $back = ($_POST['decision'] ?? null) === 'approve'
+                ? $this->server->approve($request, get_current_user_id(), ($_POST['access'] ?? null) === 'write', \is_string($role) ? sanitize_key($role) : '')
+                : $this->server->deny($request);
+        } catch (IntegrationRuleViolation $e) {
+            // No role, or one wider than theirs: nothing is connected.
+            wp_die(esc_html($e->getMessage()), '', ['response' => 400, 'back_link' => true]);
+        }
         wp_redirect($back);
         exit;
     }

@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * and take stock. Its coupons are priced again, and one that no longer applies is dropped.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/items', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/items', methods: ['PUT'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class EditOrderItemsAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -19,7 +19,7 @@ final readonly class OrdersInAdminBar
 
     public function __invoke(\WP_Admin_Bar $bar): void
     {
-        if (!current_user_can(Capability::MANAGE_SHOP)) {
+        if (!current_user_can(Capability::VIEW_ORDERS)) {
             return;
         }
         $counts = $this->toDo->counts();

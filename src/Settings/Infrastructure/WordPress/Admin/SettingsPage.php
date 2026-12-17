@@ -22,7 +22,7 @@ final readonly class SettingsPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_SETTINGS;
     }
 
     public function script(): string

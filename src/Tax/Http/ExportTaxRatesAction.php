@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * A tax group's rates as CSV, in WooCommerce's columns: {csv}, for the browser to save as a file.
  */
-#[Route('/tax/groups/{id}/rates/csv', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/tax/groups/{id}/rates/csv', methods: ['GET'], capability: Capability::VIEW_SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class ExportTaxRatesAction implements RequestHandlerInterface
 {
     public function __construct(

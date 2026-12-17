@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Renames a customer group. */
 #[Tool(unasked: 'a name')]
-#[Route('/customer-groups/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customer-groups/{id}', methods: ['PUT'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class RenameCustomerGroupAction implements RequestHandlerInterface
 {
     public function __construct(

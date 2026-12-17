@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * owner to choose from per key.
  */
 #[Tool(leftOut: 'The admin\'s own: what the owner chooses a key\'s tools from.')]
-#[Route('/assistant', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/assistant', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ShowAssistantAction implements RequestHandlerInterface
 {
     public function __construct(

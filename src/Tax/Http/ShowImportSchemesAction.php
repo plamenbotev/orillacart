@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The import schemes there are for low-value goods, and those the shop sells under. */
-#[Route('/tax/import-schemes', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/tax/import-schemes', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowImportSchemesAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Indexes every product again, in the background, and answers with how many are queued. */
 #[Tool(unasked: 'the search index built again')]
-#[Route('/search-engine/rebuild', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/search-engine/rebuild', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class RebuildSearchIndexAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Chooses which columns the products export holds, in this order; answers with every column, the chosen ones first. */
 #[Tool(unasked: 'columns of an export')]
-#[Route('/exports/products/columns', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/exports/products/columns', methods: ['PUT'], capability: Capability::CATALOG)]
 final readonly class ChooseProductColumnsAction implements RequestHandlerInterface
 {
     public function __construct(

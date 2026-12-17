@@ -17,8 +17,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The AI assistant that uses a key asks again before the tool named, or before every tool when none is: what it still runs unasked. */
 #[Tool(leftOut: 'API keys are managed by a shop manager logged in, never with a key.')]
-#[Route('/api-keys/{id}/assistant/allowances', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
-#[Route('/api-keys/{id}/assistant/allowances/{tool}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'tool' => '[a-z][a-z0-9_]{0,63}'])]
+#[Route('/api-keys/{id}/assistant/allowances', methods: ['DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+'])]
+#[Route('/api-keys/{id}/assistant/allowances/{tool}', methods: ['DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+', 'tool' => '[a-z][a-z0-9_]{0,63}'])]
 final readonly class EndKeyAllowanceAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** An extension as a file to keep or move: its id, name, version and files. Settings and permissions stay with the shop. */
-#[Route('/extensions/{id}/export', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/export', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ExportPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

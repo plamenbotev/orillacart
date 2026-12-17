@@ -40,10 +40,10 @@ abstract readonly class ProductTaxonomy implements TaxonomyDefinition
             'show_admin_column' => true,
             'rewrite' => ['slug' => $slug, 'with_front' => false, 'hierarchical' => $hierarchical],
             'capabilities' => [
-                'manage_terms' => Capability::MANAGE_SHOP,
-                'edit_terms' => Capability::MANAGE_SHOP,
-                'delete_terms' => Capability::MANAGE_SHOP,
-                'assign_terms' => Capability::MANAGE_SHOP,
+                'manage_terms' => Capability::CATALOG,
+                'edit_terms' => Capability::CATALOG,
+                'delete_terms' => Capability::CATALOG,
+                'assign_terms' => Capability::CATALOG,
             ],
         ];
     }

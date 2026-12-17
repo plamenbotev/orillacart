@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes a price rule's prices, dates and who and what it is for. Placed orders keep their prices. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/price-rules/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/price-rules/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UpdatePriceRuleAction implements RequestHandlerInterface
 {
     public function __construct(

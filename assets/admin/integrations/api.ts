@@ -6,6 +6,8 @@ export interface ApiKey {
 	user_id: number;
 	user: string;
 	scope: 'read' | 'read_write';
+	/** The staff role it is held to (design 78), by its name in WordPress. */
+	role: string;
 	prefix: string;
 	created_at: string;
 	last_used_at: string | null;
@@ -21,17 +23,33 @@ export function fetchApiKeys(): Promise< ApiKey[] > {
  * A new key; the answer holds the key itself, shown this once.
  *
  * @param name  What uses it.
- * @param scope What it may do.
+ * @param scope Whether it only reads.
+ * @param role  The staff role it is held to.
  */
 export function createApiKey(
 	name: string,
-	scope: ApiKey[ 'scope' ]
+	scope: ApiKey[ 'scope' ],
+	role: string
 ): Promise< { key: string; api_key: ApiKey } > {
 	return apiFetch( {
 		path: '/orillacart/v1/api-keys',
 		method: 'POST',
-		data: { name, scope },
+		data: { name, scope, role },
 	} );
+}
+
+/** One of the shop's staff roles, with the capabilities it holds. */
+export interface StaffRole {
+	slug: string;
+	name: string;
+	capabilities: string[];
+}
+
+/** The roles the manager may hold a key to: those whose every right they hold themselves. */
+export function fetchKeyRoles(): Promise< StaffRole[] > {
+	return apiFetch< { roles: StaffRole[] } >( {
+		path: '/orillacart/v1/api-keys/roles',
+	} ).then( ( answer ) => answer.roles );
 }
 
 export function revokeApiKey( id: number ): Promise< void > {

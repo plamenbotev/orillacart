@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Tries a shipping method's settings at the courier, as the form has them; nothing is saved. */
-#[Route('/shipping-methods/{method}/test', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['method' => '[a-z][a-z0-9_]{0,39}'], guard: 'settings_tests', changes: false)]
+#[Route('/shipping-methods/{method}/test', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['method' => '[a-z][a-z0-9_]{0,39}'], guard: 'settings_tests', changes: false)]
 final readonly class TestShippingMethodAction implements RequestHandlerInterface
 {
     public function __construct(

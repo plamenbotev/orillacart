@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop adds a coupon code, or an automatic discount that needs no code, with its amount and rules. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/coupons', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/coupons', methods: ['POST'], capability: Capability::MARKETING)]
 final readonly class CreateCouponAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a price of its own to an order on hold, with no product (gift wrapping, a rush fee); its taxes are worked out again. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/charges', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/charges', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class AddOrderChargeAction implements RequestHandlerInterface
 {
     public function __construct(

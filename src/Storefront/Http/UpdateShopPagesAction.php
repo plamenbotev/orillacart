@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * one.
  */
 #[Tool(risk: Tool::PUBLISHING)]
-#[Route('/shop-pages', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/shop-pages', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateShopPagesAction implements RequestHandlerInterface
 {
     public function __construct(

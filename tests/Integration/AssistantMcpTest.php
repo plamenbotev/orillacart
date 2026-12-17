@@ -83,7 +83,7 @@ final class AssistantMcpTest extends RestTestCase
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
         $logged = $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A);
-        self::assertSame(['route' => 'POST /tax/groups', 'via' => 'assistant', 'key_name' => 'Assistant'], $logged);
+        self::assertSame(['route' => 'POST /tax/groups', 'via' => 'assistant', 'key_name' => 'Assistant (Shop manager)'], $logged);
 
         $refused = $this->mcp('tools/call', ['name' => 'create_tax_group', 'arguments' => ['name' => '']]);
         self::assertTrue(self::at($refused, 'result', 'isError'));
@@ -92,6 +92,22 @@ final class AssistantMcpTest extends RestTestCase
         $shown = $this->mcp('tools/call', ['name' => 'show_tax_group', 'arguments' => ['id' => self::at($made, 'result', 'structuredContent', 'id')]]);
         self::assertFalse(self::at($shown, 'result', 'isError'));
         self::assertSame([], self::at($shown, 'result', 'structuredContent', 'rates'));
+    }
+
+    public function testAnAssistantIsShownAndRunsOnlyTheToolsOfItsKeysRole(): void
+    {
+        $this->connect('read_write', role: 'orillacart_order_desk');
+
+        $names = self::names(self::at($this->mcp('tools/list'), 'result', 'tools'));
+        self::assertContains('list_orders', $names);
+        self::assertContains('change_order_status', $names);
+        self::assertContains('list_customers', $names, 'an order desk looks at customers');
+        foreach (['create_tax_group', 'update_settings', 'refund_order', 'set_customer_groups', 'show_sales_report', 'install_package', 'remove_test_data', 'update_payment_method'] as $tool) {
+            self::assertNotContains($tool, $names, "{$tool} is not the order desk's");
+        }
+        // Asked for by name all the same, as an assistant told of the tool elsewhere would: it is not there to call.
+        $called = $this->mcp('tools/call', ['name' => 'update_settings', 'arguments' => ['currency' => 'USD']]);
+        self::assertArrayHasKey('error', $called, (string) wp_json_encode($called));
     }
 
     public function testTheSetupIsAToolPerStepThenThePlan(): void
@@ -159,7 +175,7 @@ final class AssistantMcpTest extends RestTestCase
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
         self::assertSame(
-            ['route' => 'CALL /assistant/e2e_stamp', 'via' => 'assistant', 'key_name' => 'Assistant'],
+            ['route' => 'CALL /assistant/e2e_stamp', 'via' => 'assistant', 'key_name' => 'Assistant (Shop manager)'],
             $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A),
         );
         delete_option('orillacart_e2e_stamp');
@@ -742,10 +758,10 @@ final class AssistantMcpTest extends RestTestCase
     /**
      * @param list<string>|null $ask the risks that wait for the owner's yes, when not all
      */
-    private function connect(string $scope, ?array $ask = null, string $answer = 'app'): void
+    private function connect(string $scope, ?array $ask = null, string $answer = 'app', string $role = 'orillacart_shop_manager'): void
     {
         $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => $scope], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => $scope, 'role' => $role], nonce: true));
         $key = self::textAt($made, 'key');
         // These tests ask in the app's window; the default, the shop's page, has tests of its own.
         $chosen = $this->request('PUT', '/api-keys/' . self::intOf(self::at($made, 'api_key', 'id')) . '/assistant', ['answer' => $answer] + ($ask === null ? [] : ['ask' => $ask]), nonce: true);

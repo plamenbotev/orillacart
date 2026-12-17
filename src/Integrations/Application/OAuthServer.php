@@ -195,12 +195,22 @@ final readonly class OAuthServer
     }
 
     /**
+     * The staff roles the owner may hold the app to.
+     *
+     * @return list<array{slug: string, name: string, capabilities: list<string>}>
+     */
+    public function roles(int $userId): array
+    {
+        return $this->keys->roles($userId);
+    }
+
+    /**
      * The owner said yes: the client's key (made, or given this scope again), and the address to send them back
      * to with a code.
      */
-    public function approve(AuthorizationRequest $request, int $userId, bool $write): string
+    public function approve(AuthorizationRequest $request, int $userId, bool $write, string $role): string
     {
-        $keyId = $this->keys->connect($request->client->id, $request->client->name, $userId, $write ? ApiKeyScope::ReadWrite : ApiKeyScope::Read);
+        $keyId = $this->keys->connect($request->client->id, $request->client->name, $userId, $write ? ApiKeyScope::ReadWrite : ApiKeyScope::Read, $role);
         $code = $this->codes->issue([
             'client' => $request->client->id,
             'redirect' => $request->redirectUri,
@@ -295,7 +305,7 @@ final readonly class OAuthServer
         }
         $key = $token->key();
 
-        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), true);
+        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), true, $key->role());
     }
 
     /**

@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop's stockrooms, by name; nothing changes. */
-#[Route('/stockrooms', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/stockrooms', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class ListStockroomsAction implements RequestHandlerInterface
 {
     public function __construct(

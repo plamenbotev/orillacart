@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * customers' emails carry them.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/invoice-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/invoice-settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateInvoiceSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

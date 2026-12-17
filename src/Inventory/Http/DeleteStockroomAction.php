@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Deletes a stockroom and the stock it holds; not while it is the only one holding some items, or owes items on
  * backorder.
  */
-#[Route('/stockrooms/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/stockrooms/{id}', methods: ['DELETE'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class DeleteStockroomAction implements RequestHandlerInterface
 {
     public function __construct(

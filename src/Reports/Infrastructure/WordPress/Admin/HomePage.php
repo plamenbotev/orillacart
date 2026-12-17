@@ -25,7 +25,7 @@ final readonly class HomePage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_REPORTS;
     }
 
     public function script(): string

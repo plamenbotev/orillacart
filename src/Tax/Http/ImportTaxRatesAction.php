@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * group, as it is then. Every row is checked first; one that cannot be is named and nothing is saved.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/tax/groups/{id}/rates/csv', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/tax/groups/{id}/rates/csv', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class ImportTaxRatesAction implements RequestHandlerInterface
 {
     public function __construct(

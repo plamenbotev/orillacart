@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** A page of the shop's customers, found by a search; nothing changes. */
-#[Route('/customers', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customers', methods: ['GET'], capability: Capability::VIEW_CUSTOMERS)]
 final readonly class ListCustomersAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Approves a return, telling the customer how to send the items.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/returns/{id}/approve', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/returns/{id}/approve', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ApproveReturnAction implements RequestHandlerInterface
 {
     public function __construct(

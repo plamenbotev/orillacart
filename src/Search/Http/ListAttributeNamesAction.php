@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Lists the attribute names products use, to build search filters from; nothing changes. */
-#[Route('/search-filters/attributes', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/search-filters/attributes', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class ListAttributeNamesAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -22,7 +22,7 @@ final readonly class StockroomsPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_CATALOG;
     }
 
     public function script(): string

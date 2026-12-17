@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any. */
-#[Route('/extensions/{id}/recordings', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/recordings', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ListPackageRecordingsAction implements RequestHandlerInterface
 {
     public function __construct(private PackageRecordings $recordings, private JsonResponder $responder) {}

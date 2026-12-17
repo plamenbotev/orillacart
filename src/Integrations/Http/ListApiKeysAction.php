@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 #[Tool(leftOut: 'API keys are made and revoked by a shop manager logged in, never with a key.')]
-#[Route('/api-keys', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/api-keys', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ListApiKeysAction implements RequestHandlerInterface
 {
     public function __construct(

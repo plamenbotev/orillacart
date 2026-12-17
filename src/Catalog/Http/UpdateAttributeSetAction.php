@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * variation uses.
  */
 #[Tool(unasked: 'catalog setup')]
-#[Route('/attribute-sets/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/attribute-sets/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UpdateAttributeSetAction implements RequestHandlerInterface
 {
     public function __construct(

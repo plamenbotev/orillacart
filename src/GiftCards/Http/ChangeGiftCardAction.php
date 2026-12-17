@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sets whether a gift card can pay, and until when; its balance does not change. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/gift-cards/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/gift-cards/{id}', methods: ['PUT'], capability: Capability::MARKETING, requirements: ['id' => '\d+'])]
 final readonly class ChangeGiftCardAction implements RequestHandlerInterface
 {
     public function __construct(

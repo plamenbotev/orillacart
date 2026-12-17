@@ -26,7 +26,7 @@ final readonly class WordPressAssistantRequests implements AssistantRequests
         }
         $key = $this->keys->key;
 
-        return new Caller($user, $key?->keyId, $key?->scope === ApiKeyScope::Read, AssistantChoices::fromArray($key?->assistant), $key?->name, array_keys(AssistantKeys::allowed($key?->assistant, time())));
+        return new Caller($user, $key?->keyId, $key?->scope === ApiKeyScope::Read, AssistantChoices::fromArray($key?->assistant), $this->keys->keyName(), array_keys(AssistantKeys::allowed($key?->assistant, time())));
     }
 
     /**

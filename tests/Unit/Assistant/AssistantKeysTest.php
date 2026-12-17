@@ -11,6 +11,8 @@ use OrillaCart\Integrations\Application\Dto\CreateApiKey;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Users\UserNames;
+use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
+use OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles;
 use OrillaCart\Tests\Unit\Integrations\InMemoryApiKeys;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -32,9 +34,9 @@ final class AssistantKeysTest extends TestCase
             {
                 return [1 => 'Ada', 2 => 'Bo'];
             }
-        }, $this->clock);
+        }, $this->clock, new FixedStaffRoles(), new FixedShopManagers([1, 2]));
         $this->keys = new AssistantKeys($this->apiKeys, $this->clock);
-        $this->key = $this->apiKeys->create(new CreateApiKey('Claude', 'read_write'), 1)->apiKey->id;
+        $this->key = $this->apiKeys->create(new CreateApiKey('Claude', 'read_write', FixedStaffRoles::MANAGER), 1)->apiKey->id;
     }
 
     public function testAToolLetRunUnaskedStaysUntilItRunsOut(): void

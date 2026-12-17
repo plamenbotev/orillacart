@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** A customer's store credit with every change of its balance; nothing changes. */
-#[Route('/customers/{id}/store-credit', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/store-credit', methods: ['GET'], capability: Capability::VIEW_CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class ShowStoreCreditAction implements RequestHandlerInterface
 {
     public function __construct(

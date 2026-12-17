@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * order. A shipment booked to the old address refuses the change.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/contact', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/contact', methods: ['PUT'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ChangeOrderContactAction implements RequestHandlerInterface
 {
     public function __construct(

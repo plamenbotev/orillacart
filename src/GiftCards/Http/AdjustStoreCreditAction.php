@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * credit and every change of its balance.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/customers/{id}/store-credit', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/store-credit', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'])]
 final readonly class AdjustStoreCreditAction implements RequestHandlerInterface
 {
     public function __construct(

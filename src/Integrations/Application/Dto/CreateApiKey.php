@@ -15,5 +15,9 @@ final readonly class CreateApiKey
         public string $name = '',
         #[Assert\Choice(choices: ['read', 'read_write'])]
         public string $scope = 'read',
+        /** The staff role the key is held to, by its name in WordPress: one the maker could hold. There is no default. */
+        #[Assert\NotBlank]
+        #[Assert\Length(max: 60)]
+        public string $role = '',
     ) {}
 }

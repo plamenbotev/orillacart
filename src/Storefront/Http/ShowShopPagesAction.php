@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shows which pages the shop, cart, checkout and account are on. */
-#[Route('/shop-pages', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/shop-pages', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowShopPagesAction implements RequestHandlerInterface
 {
     public function __construct(

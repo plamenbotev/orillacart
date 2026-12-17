@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Who the shop's emails come from, where the shop's own go, which are turned off, and when the reminders go; nothing
  * changes.
  */
-#[Route('/email-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/email-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowEmailSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

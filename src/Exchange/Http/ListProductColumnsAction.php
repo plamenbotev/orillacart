@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The columns a products export can hold: the chosen ones in their order, then the others; nothing changes. */
-#[Route('/exports/products/columns', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/exports/products/columns', methods: ['GET'], capability: Capability::VIEW_CATALOG)]
 final readonly class ListProductColumnsAction implements RequestHandlerInterface
 {
     public function __construct(

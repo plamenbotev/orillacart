@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes a webhook, or deletes it with what it delivered. */
 #[Tool(leftOut: 'Webhooks are managed by a shop manager logged in: their secrets sign what the shop sends.')]
-#[Route('/webhooks/{id}', methods: ['PUT', 'DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/webhooks/{id}', methods: ['PUT', 'DELETE'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+'])]
 final readonly class ChangeWebhookAction implements RequestHandlerInterface
 {
     public function __construct(

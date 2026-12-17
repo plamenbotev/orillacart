@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shows who may review products: no one, anyone, or only buyers. */
-#[Route('/review-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/review-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowReviewSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Chooses what the AI assistant that uses a key is offered, and which risks wait for the owner's yes. */
 #[Tool(leftOut: 'API keys are managed by a shop manager logged in, never with a key.')]
-#[Route('/api-keys/{id}/assistant', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/api-keys/{id}/assistant', methods: ['PUT'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+'])]
 final readonly class ChooseKeyAssistantAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** How many of a product, variation or option each stockroom holds; nothing changes. */
 #[Tool(area: 'Inventory')]
-#[Route('/stock/{kind}/{id}', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['kind' => 'product|variation|option', 'id' => '\d+'])]
+#[Route('/stock/{kind}/{id}', methods: ['GET'], capability: Capability::VIEW_CATALOG, requirements: ['kind' => 'product|variation|option', 'id' => '\d+'])]
 final readonly class ShowStockAction implements RequestHandlerInterface
 {
     public function __construct(

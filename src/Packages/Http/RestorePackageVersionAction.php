@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Puts an extension's files back as a kept version had them; that becomes the newest version. An enabled extension keeps running what it was enabled with until enabled again. */
 #[Tool(unasked: 'an extension\'s files put back as a kept version had them; an enabled one runs its old files until enabled again, which asks')]
-#[Route('/extensions/{id}/versions/{number}/restore', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*', 'number' => '\d+'])]
+#[Route('/extensions/{id}/versions/{number}/restore', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*', 'number' => '\d+'])]
 final readonly class RestorePackageVersionAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

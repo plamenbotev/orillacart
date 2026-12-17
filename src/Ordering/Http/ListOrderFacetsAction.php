@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The choices the orders list's filters offer: the ways orders shipped, their countries and currencies, and what
  * an order may have.
  */
-#[Route('/orders/facets', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/orders/facets', methods: ['GET'], capability: Capability::VIEW_ORDERS)]
 final readonly class ListOrderFacetsAction implements RequestHandlerInterface
 {
     public function __construct(

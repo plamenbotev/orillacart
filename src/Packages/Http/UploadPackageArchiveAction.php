@@ -26,8 +26,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Tool(path: '/extensions/upload', unasked: 'a new extension installed from a zip as a draft; nothing runs until enabled, which asks, and an installed one is replaced only through its own upload route, which asks')]
 #[Tool(path: '/extensions/{id}/upload', name: 'replace_extension_from_zip', risk: Tool::CHANGES)]
-#[Route('/extensions/upload', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
-#[Route('/extensions/{id}/upload', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/upload', methods: ['POST'], capability: Capability::EXTENSIONS)]
+#[Route('/extensions/{id}/upload', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class UploadPackageArchiveAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private JsonResponder $responder) {}

@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the
  * assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
  */
-#[Route('/extensions/{id}/files/{path}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*', 'path' => '.+'])]
+#[Route('/extensions/{id}/files/{path}', methods: ['PUT'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*', 'path' => '.+'])]
 #[Tool(unasked: 'one file of an extension, kept as a version; nothing runs until enabled, which asks')]
 final readonly class WritePackageFileAction implements RequestHandlerInterface
 {

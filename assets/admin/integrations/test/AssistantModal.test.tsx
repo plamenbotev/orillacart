@@ -13,6 +13,7 @@ const key: ApiKey = {
 	user_id: 1,
 	user: 'admin',
 	scope: 'read_write',
+	role: 'orillacart_shop_manager',
 	prefix: 'oc_12345678',
 	created_at: '2026-10-26T08:00:00+00:00',
 	last_used_at: null,

@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * web server setting the method needs.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/download-delivery', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/download-delivery', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class ChangeDownloadDeliveryAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Where download files are kept and whether the web server would hand them out by itself; ?fresh=1 tests again.
  */
-#[Route('/download-storage', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/download-storage', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowDownloadStorageAction implements RequestHandlerInterface
 {
     public function __construct(

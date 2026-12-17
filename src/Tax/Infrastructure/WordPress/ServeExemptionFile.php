@@ -22,7 +22,7 @@ final readonly class ServeExemptionFile
     public function serve(): void
     {
         $nonce = $_GET['_wpnonce'] ?? '';
-        if (!current_user_can(Capability::MANAGE_SHOP) || !\is_string($nonce) || wp_verify_nonce($nonce, 'orillacart_exemption_file') === false) {
+        if (!current_user_can(Capability::VIEW_CUSTOMERS) || !\is_string($nonce) || wp_verify_nonce($nonce, 'orillacart_exemption_file') === false) {
             wp_die(esc_html__('You may not see customers’ certificates.', 'orillacart'), esc_html__('File', 'orillacart'), ['response' => 403, 'back_link' => true]);
         }
         $customer = $_GET['customer'] ?? '';

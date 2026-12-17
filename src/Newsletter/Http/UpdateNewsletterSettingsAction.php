@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * list newly turned on gets everyone already signed up.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/newsletter-settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/newsletter-settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateNewsletterSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Makes the plan the owner saw, replacing only what they chose to; the settings from before are kept. */
 #[Tool(risk: Tool::OPENING)]
-#[Route('/setup/apply', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/setup/apply', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class ApplySetupAction implements RequestHandlerInterface
 {
     public function __construct(

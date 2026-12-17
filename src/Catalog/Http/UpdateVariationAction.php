@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes a product's variation: its options, price, sale, stock and measures. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/products/{id}/variations/{variation}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'variation' => '\d+'])]
+#[Route('/products/{id}/variations/{variation}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+', 'variation' => '\d+'])]
 final readonly class UpdateVariationAction implements RequestHandlerInterface
 {
     public function __construct(

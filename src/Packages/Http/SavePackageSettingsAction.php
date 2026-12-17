@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/extensions/{id}/settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/settings', methods: ['PUT'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class SavePackageSettingsAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private RequestMapper $input, private JsonResponder $responder) {}

@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes a rate of a tax group. */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/tax/groups/{id}/rates/{rate}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'rate' => '\d+'])]
+#[Route('/tax/groups/{id}/rates/{rate}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['id' => '\d+', 'rate' => '\d+'])]
 final readonly class UpdateTaxRateAction implements RequestHandlerInterface
 {
     public function __construct(

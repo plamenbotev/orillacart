@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The written guide to extension scripts, as Markdown, for whoever writes an extension; /script-reference is the generated list beside it. */
-#[Route('/script-guide', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/script-guide', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ShowScriptGuideAction implements RequestHandlerInterface
 {
     public function __construct(private ScriptGuide $guide, private JsonResponder $responder) {}

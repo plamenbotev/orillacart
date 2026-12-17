@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Tells the customer the order is ready at the shop's place they collect it from.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/orders/{id}/ready-for-pickup', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/ready-for-pickup', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ReadyForPickupAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -199,7 +199,7 @@ final class ProductList
     public function saveBulkEdit(array $updated, array $shared): void
     {
         $fields = $_REQUEST[self::BULK] ?? null;
-        if (!\is_array($fields) || ($shared['post_type'] ?? ProductPostType::NAME) !== ProductPostType::NAME || !current_user_can(Capability::MANAGE_SHOP)) {
+        if (!\is_array($fields) || ($shared['post_type'] ?? ProductPostType::NAME) !== ProductPostType::NAME || !current_user_can(Capability::CATALOG)) {
             return;
         }
         $fields = wp_unslash($fields);
@@ -267,7 +267,7 @@ final class ProductList
      */
     public function rowActions(array $actions, \WP_Post $post): array
     {
-        if ($post->post_type !== ProductPostType::NAME || !current_user_can(Capability::MANAGE_SHOP)) {
+        if ($post->post_type !== ProductPostType::NAME || !current_user_can(Capability::CATALOG)) {
             return $actions;
         }
         $url = wp_nonce_url(add_query_arg(['action' => 'orillacart_duplicate_product', 'product' => $post->ID], admin_url('admin-post.php')), 'orillacart_duplicate_' . $post->ID);
@@ -280,7 +280,7 @@ final class ProductList
     public function duplicate(): void
     {
         $id = isset($_GET['product']) && \is_string($_GET['product']) ? absint($_GET['product']) : 0;
-        if ($id === 0 || !current_user_can(Capability::MANAGE_SHOP) || !current_user_can('edit_post', $id)) {
+        if ($id === 0 || !current_user_can(Capability::CATALOG) || !current_user_can('edit_post', $id)) {
             wp_die(esc_html__('You may not copy this product.', 'orillacart'), '', ['response' => 403]);
         }
         check_admin_referer('orillacart_duplicate_' . $id);

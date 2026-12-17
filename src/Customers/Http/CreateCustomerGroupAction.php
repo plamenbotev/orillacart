@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop adds a customer group, which price rules can give its own prices. */
 #[Tool(unasked: 'customer setup')]
-#[Route('/customer-groups', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customer-groups', methods: ['POST'], capability: Capability::CUSTOMERS)]
 final readonly class CreateCustomerGroupAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -36,7 +36,7 @@ final readonly class ListProductChoicesAction implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         // Products' edit_others_posts and read_private_posts are both the shop capability (ProductPostType).
-        $unpublished = $this->authorization->isGranted(Capability::MANAGE_SHOP);
+        $unpublished = $this->authorization->isGranted(Capability::VIEW_CATALOG);
 
         return $this->responder->ok($this->choices->find($this->input->query($request, ProductChoiceQuery::class), !$unpublished));
     }

@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Whether the shop is ready to sell: what stops it, then what is advised. */
-#[Route('/setup/readiness', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/setup/readiness', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowReadinessAction implements RequestHandlerInterface
 {
     public function __construct(

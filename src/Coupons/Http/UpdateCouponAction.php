@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes a coupon's code, amount and rules; placed orders keep the code and amount they used. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/coupons/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/coupons/{id}', methods: ['PUT'], capability: Capability::MARKETING, requirements: ['id' => '\d+'])]
 final readonly class UpdateCouponAction implements RequestHandlerInterface
 {
     public function __construct(

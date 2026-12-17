@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the shop paid back itself. Stock can be put back, and the customer is emailed.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/refunds', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/refunds', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'])]
 final readonly class RefundOrderAction implements RequestHandlerInterface
 {
     public function __construct(

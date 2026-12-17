@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** A new code for a gift card, sent to whom it is for; the old one pays no more. */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/gift-cards/{id}/code', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/gift-cards/{id}/code', methods: ['POST'], capability: Capability::MARKETING, requirements: ['id' => '\d+'])]
 final readonly class NewGiftCardCodeAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Lists the tax groups by name, with their rates; nothing changes. */
-#[Route('/tax/groups', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/tax/groups', methods: ['GET'], capability: Capability::STAFF)]
 final readonly class ListTaxGroupsAction implements RequestHandlerInterface
 {
     public function __construct(

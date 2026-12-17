@@ -195,44 +195,51 @@ The visitor followed the emailed link and chose a password: the account is made 
 
 Shop › Integrations: whether shoppers' agents buy here (design 75), and where they find the shop.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /agent-commerce`
 
 Shop › Integrations: whether shoppers' agents buy here (design 75), and where they find the shop.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /api-keys
 
 ### `GET /api-keys`
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /api-keys`
 
 A new key, acting as the shop manager who makes it; the answer holds the key, shown this once.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): not empty; at most 100 characters
   - `scope` (string): one of read, read_write; default 'read'
+  - `role` (string): not empty; at most 60 characters
+
+### `GET /api-keys/roles`
+
+The staff roles the manager may hold a key to: the shop's, whose every right they hold themselves.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `DELETE /api-keys/{id}`
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /api-keys/{id}/assistant`
 
 What the owner chose for the AI assistant that uses a key: its areas and tools, how they are listed, what it asks first.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `PUT /api-keys/{id}/assistant`
 
 Chooses what the AI assistant that uses a key is offered, and which risks wait for the owner's yes.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `off_areas` (list<string>): at most 100 items; each at most 100 characters
   - `off` (list<string>): at most 1000 items
@@ -245,19 +252,19 @@ Chooses what the AI assistant that uses a key is offered, and which risks wait f
 
 The tools the owner let the AI assistant that uses a key run without asking, each until when, the soonest to run out first.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `DELETE /api-keys/{id}/assistant/allowances`
 
 The AI assistant that uses a key asks again before the tool named, or before every tool when none is: what it still runs unasked.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `DELETE /api-keys/{id}/assistant/allowances/{tool}`
 
 The AI assistant that uses a key asks again before the tool named, or before every tool when none is: what it still runs unasked.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /assistant
 
@@ -265,7 +272,7 @@ The AI assistant that uses a key asks again before the tool named, or before eve
 
 The AI assistant's endpoint and every tool there is, by area (the shop's areas, then each add-on's), for the owner to choose from per key.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ## /attribute-sets
 
@@ -273,13 +280,13 @@ The AI assistant's endpoint and every tool there is, by area (the shop's areas, 
 
 The shop's attribute sets by name, with their attributes and options; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `POST /attribute-sets`
 
 The shop adds an attribute set: a named list of attributes, with their options, that products can offer.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
@@ -289,13 +296,13 @@ The shop adds an attribute set: a named list of attributes, with their options, 
 
 One attribute set, with its attributes and options; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /attribute-sets/{id}`
 
 Replaces an attribute set's name, state and whole list of attributes; it is refused when it would remove an option a variation uses.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
@@ -305,7 +312,7 @@ Replaces an attribute set's name, state and whole list of attributes; it is refu
 
 Deletes an attribute set; it is refused while a product's variations use its options.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /back-in-stock
 
@@ -325,13 +332,13 @@ A visitor asks to hear when a sold-out item is back; answered alike whether or n
 
 Lists the carriers in checkout order, with their rates; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /carriers`
 
 Adds a carrier checkout offers: with its own rates, priced by an add-on's shipping method, or as pickup at the shop's places.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
@@ -352,13 +359,13 @@ Adds a carrier checkout offers: with its own rates, priced by an add-on's shippi
 
 Shows one carrier with its rates, method settings, pickup places and delivery days.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /carriers/{id}`
 
 Changes a carrier: its name, whether checkout offers it, its position, and its whole list of rates. A secret method setting left empty keeps the saved one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
@@ -379,7 +386,7 @@ Changes a carrier: its name, whether checkout offers it, its position, and its w
 
 Removes a carrier and its rates; placed orders keep its name.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /cart
 
@@ -466,7 +473,7 @@ The promotions the shopper's cart gets and what it still needs for others, a low
 
 The change log, newest first: ?area=payment-methods&user_id=1&page=2.
 
-- Who: shop managers
+- Who: full shop managers only
 - Query:
   - `area` (string|null): at most 64 characters
   - `user_id` (int|null): more than 0
@@ -544,7 +551,7 @@ The totals for the addresses and shipping the customer has chosen so far. Change
 
 The site's content languages, the default first; none when Polylang or WPML does not translate the site.
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ## /countries
 
@@ -564,7 +571,7 @@ Public: checkout and account forms list the countries before anyone logs in.
 
 A page of the shop's coupons, or of its automatic discounts, found by a search; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see coupons, discounts and gift cards (`orillacart_view_marketing`)
 - Query:
   - `search` (string|null): at most 100 characters
   - `page` (int): more than 0; default 1
@@ -575,7 +582,7 @@ A page of the shop's coupons, or of its automatic discounts, found by a search; 
 
 The shop adds a coupon code, or an automatic discount that needs no code, with its amount and rules.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 - Body (JSON):
   - `code` (string): required; at most 40 characters
   - `kind` (string): required; one of percent, order_amount, item_amount, free_shipping, buy_get, free_gift
@@ -615,13 +622,13 @@ The shop adds a coupon code, or an automatic discount that needs no code, with i
 
 One coupon with its amount and rules; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see coupons, discounts and gift cards (`orillacart_view_marketing`)
 
 ### `PUT /coupons/{id}`
 
 Changes a coupon's code, amount and rules; placed orders keep the code and amount they used.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 - Body (JSON):
   - `code` (string): required; at most 40 characters
   - `kind` (string): required; one of percent, order_amount, item_amount, free_shipping, buy_get, free_gift
@@ -661,7 +668,7 @@ Changes a coupon's code, amount and rules; placed orders keep the code and amoun
 
 Deletes a coupon; placed orders keep the code and amount they used.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 
 ## /currencies
 
@@ -669,13 +676,13 @@ Deletes a coupon; placed orders keep the code and amount they used.
 
 Shows the currencies shoppers may pay in besides the shop's own, with the shop's rates and rounding.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /currencies`
 
 Replaces the currencies shoppers may pay in besides the shop's own, with their rates and rounding. Shoppers pay the converted prices from then on.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `offered` (list<OfferedCurrencyView>): at most 20 items
 
@@ -685,13 +692,13 @@ Replaces the currencies shoppers may pay in besides the shop's own, with their r
 
 The shop's customer groups by name; nothing changes.
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ### `POST /customer-groups`
 
 The shop adds a customer group, which price rules can give its own prices.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
 
@@ -699,7 +706,7 @@ The shop adds a customer group, which price rules can give its own prices.
 
 Renames a customer group.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
 
@@ -707,7 +714,7 @@ Renames a customer group.
 
 Deletes a customer group: its customers leave it, and price rules for it no longer apply to anyone.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ## /customer-invitations
 
@@ -715,19 +722,19 @@ Deletes a customer group: its customers leave it, and price rules for it no long
 
 The customers the shop invited to make an account who have not yet, the newest first; kept a month after their link stopped working.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 
 ### `DELETE /customer-invitations/{id}`
 
 Withdraws an invitation: its link stops working.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ### `POST /customer-invitations/{id}/resend`
 
 Sends an invitation's link again, as a new one: once a day at most, or once the last stopped working (422 orillacart_invitation_recent).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ## /customer-settings
 
@@ -735,13 +742,13 @@ Sends an invitation's link again, as a new one: once a day at most, or once the 
 
 Whether customers can, must or cannot have accounts, and whether guests can order; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /customer-settings`
 
 Sets whether customers can, must or cannot have accounts, and whether guests can order.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `accounts` (string): required; one of optional, required, disabled
   - `guest_orders` (bool|null)
@@ -753,7 +760,7 @@ Sets whether customers can, must or cannot have accounts, and whether guests can
 
 A page of the shop's customers, found by a search; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 - Query:
   - `search` (string|null): at most 100 characters
   - `page` (int): more than 0; default 1
@@ -763,7 +770,7 @@ A page of the shop's customers, found by a search; nothing changes.
 
 The shop makes a customer's account itself: an email that has none, a name, a password or none (the customer sets theirs through the lost-password link), and the groups it joins. Nobody is emailed: send_customer_welcome tells the customer. On a network of sites the shop's staff invite the customer instead, whoever has the email: the link to make the account goes to it, and the answer is 202 with the invitation, the same for every email; the network's administrators, who see all its users, make the account, or add a user of another site to this one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `email` (string): required; not empty; an email; at most 200 characters
   - `first_name` (string): at most 200 characters
@@ -776,13 +783,13 @@ The shop makes a customer's account itself: an email that has none, a name, a pa
 
 One customer: their details, addresses, groups, orders and what they have spent; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 
 ### `POST /customers/{id}/addresses`
 
 The shop saves a new address in a customer's address book, or changes one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `address` (AddressData): required
   - `billing` (bool): default false
@@ -792,7 +799,7 @@ The shop saves a new address in a customer's address book, or changes one.
 
 The shop saves a new address in a customer's address book, or changes one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `address` (AddressData): required
   - `billing` (bool): default false
@@ -802,13 +809,13 @@ The shop saves a new address in a customer's address book, or changes one.
 
 Removes an address from a customer's address book, and answers with the customer as they are now.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ### `PUT /customers/{id}/groups`
 
 Sets all the groups a customer is in, and answers with them; the groups' price rules follow.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `group_ids` (list<int>): at most 100 items; each more than 0
 
@@ -816,13 +823,13 @@ Sets all the groups a customer is in, and answers with them; the groups' price r
 
 The shop's notes about a customer, newest first, with who wrote each; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 
 ### `POST /customers/{id}/notes`
 
 The shop notes something about a customer, for itself; the customer does not see it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `text` (string): required; not empty; at most 2000 characters
 
@@ -830,19 +837,19 @@ The shop notes something about a customer, for itself; the customer does not see
 
 Deletes one of the shop's notes about a customer.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ### `GET /customers/{id}/store-credit`
 
 A customer's store credit with every change of its balance; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 
 ### `POST /customers/{id}/store-credit`
 
 Adds to a customer's store credit, or takes off it with a minus amount, with a note for the record; answers with the credit and every change of its balance.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 - Body (JSON):
   - `amount` (string): required; matches `/^-?\d{1,11}(\.\d{1,4})?$/`
   - `note` (string): required; not empty; at most 255 characters
@@ -851,13 +858,13 @@ Adds to a customer's store credit, or takes off it with a minus amount, with a n
 
 A customer's exemptions from tax, newest first.
 
-- Who: shop managers
+- Who: staff who may see customers (`orillacart_view_customers`)
 
 ### `POST /customers/{id}/tax-exemptions`
 
 Records a customer's exemption from tax, from their certificate.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `reason` (string): required; one of resale, nonprofit, government, other
   - `certificate` (string): required; not empty; at most 64 characters
@@ -869,13 +876,13 @@ Records a customer's exemption from tax, from their certificate.
 
 Removes a customer's exemption; orders it covered keep it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ### `POST /customers/{id}/tax-exemptions/{exemption}/approve`
 
 The shop approves a certificate the customer sent, saying where it holds and until when: their orders into those places are no longer taxed. {regions: ["US-TX"], expires_on: "2027-12-31"|null}
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `regions` (list<string>): required; at least 1 items
   - `expires_on` (string|null): a date, Y-m-d
@@ -884,7 +891,7 @@ The shop approves a certificate the customer sent, saying where it holds and unt
 
 The shop refuses a certificate the customer sent, and tells them why.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
   - `reason` (string): required; not empty; at most 200 characters
 
@@ -892,7 +899,7 @@ The shop refuses a certificate the customer sent, and tells them why.
 
 Emails a customer the shop's welcome: that they have an account, where to log in, and the lost-password link for a password they were never given (an account the shop made with create_customer).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ## /download-delivery
 
@@ -900,13 +907,13 @@ Emails a customer the shop's welcome: that they have an account, where to log in
 
 How bought files are sent, by PHP or by the web server, and what the last test of it found; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /download-delivery`
 
 Tests a way of sending downloads and keeps it when it works. Answers 200 either way, with the outcome and the web server setting the method needs.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `method` (string): required; one of php, x_sendfile, x_accel_redirect
   - `internal_prefix` (string): at most 100 characters; matches `#^/?[A-Za-z0-9_/-]*/?$#`; default '/orillacart-files/'
@@ -917,13 +924,13 @@ Tests a way of sending downloads and keeps it when it works. Answers 200 either 
 
 Where download files are kept and whether the web server would hand them out by itself; ?fresh=1 tests again.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /download-storage/answer`
 
 Says whose a downloads folder the shop no longer knows as its own is, after the site was moved, restored or copied: adopt (it moved; the files are served from it again) or new (a copy; it starts an empty folder of its own and leaves the other alone). Answers with the folder as GET /download-storage shows it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `answer` (string): required; one of adopt, new
 
@@ -933,13 +940,13 @@ Says whose a downloads folder the shop no longer knows as its own is, after the 
 
 Who the shop's emails come from, where the shop's own go, which are turned off, and when the reminders go; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /email-settings`
 
 Changes who the shop's emails come from, where the shop's own go, which are turned off, and when the payment and cart reminders go, with which coupon.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `from_name` (string|null): at most 100 characters
   - `from_address` (string|null): an email
@@ -955,13 +962,13 @@ Changes who the shop's emails come from, where the shop's own go, which are turn
 
 The shop's email templates, which the shop has edited and when, and which a preview can show; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `GET /email-templates/{name}`
 
 One email template's source, as the shop edited it or from its file, with the file's own; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 - Query:
   - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
 
@@ -969,7 +976,7 @@ One email template's source, as the shop edited it or from its file, with the fi
 
 Replaces an email's template with the shop's own Twig, checked before it is saved; that email is written with it from then on.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `source` (string): required; not empty; at most 100000 characters
   - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
@@ -978,13 +985,13 @@ Replaces an email's template with the shop's own Twig, checked before it is save
 
 Goes back to the template's file; answers with it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `POST /email-templates/{name}/preview`
 
 The email a template makes, saved or as edited; a template that fails as it renders says why (422).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `source` (string|null): at most 100000 characters
   - `kind` (string|null): one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, order_refunded, customer_note, receipt_link, cart_reminder, back_in_stock, account_welcome, gift_card, new_order, order_attention, payment_failed, refund_made, low_stock, exemption_received, exemption_reviewed, exemption_expiring, account_confirm, account_exists
@@ -995,7 +1002,7 @@ The email a template makes, saved or as edited; a template that fails as it rend
 
 Sends the preview to whoever asks.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `source` (string|null): at most 100000 characters
   - `kind` (string|null): one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, order_refunded, customer_note, receipt_link, cart_reminder, back_in_stock, account_welcome, gift_card, new_order, order_attention, payment_failed, refund_made, low_stock, exemption_received, exemption_reviewed, exemption_expiring, account_confirm, account_exists
@@ -1008,13 +1015,13 @@ Sends the preview to whoever asks.
 
 The columns an orders export can hold: the chosen ones in their order, then the others; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `PUT /exports/orders/columns`
 
 Chooses which columns the orders export holds, in this order; answers with every column, the chosen ones first.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `columns` (list<string>): at least 1 items
 
@@ -1022,13 +1029,13 @@ Chooses which columns the orders export holds, in this order; answers with every
 
 The columns a products export can hold: the chosen ones in their order, then the others; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /exports/products/columns`
 
 Chooses which columns the products export holds, in this order; answers with every column, the chosen ones first.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `columns` (list<string>): at least 1 items
 
@@ -1038,13 +1045,13 @@ Chooses which columns the products export holds, in this order; answers with eve
 
 The extensions written in the script language, with where each stands; the files come with one extension.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /extensions`
 
 Installs a new extension as a draft: its id, name and files, or no files to write them one by one. It runs nothing until enabled.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `id` (string): required; matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `name` (string): required; not empty; at most 100 characters
@@ -1054,7 +1061,7 @@ Installs a new extension as a draft: its id, name and files, or no files to writ
 
 Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `id` (string): required; not empty
   - `name` (string): required; not empty
@@ -1067,31 +1074,31 @@ Puts an exported extension in place as a draft, when no extension has its id. PO
 
 Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}`
 
 One extension with its files, its settings as shown, what it needs, and the static check's findings.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `DELETE /extensions/{id}`
 
 Removes an extension with its files and settings. Export it first to keep a copy.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}/archive`
 
 An extension as a zip to keep, edit or install on another shop: its files, and an extension.json with its id, name, version and translations. The zip is base64, with its file name. Settings and permissions stay with the shop.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /extensions/{id}/capture`
 
 Records the extension's next runs as the shop makes them, for its debugger: `runs` of them (at most 20) within `minutes` (at most 60), only the handlers whose name starts with `what` when given (`cart_rule age`, `on order_paid`). The recordings hold what those runs saw, customers' data among it, and are kept a day.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `what` (string|null): at most 120 characters
   - `runs` (int): 1 to 20; default 5
@@ -1101,25 +1108,25 @@ Records the extension's next runs as the shop makes them, for its debugger: `run
 
 Ends a live capture of the extension's runs before its runs or minutes are used up.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `POST /extensions/{id}/check`
 
 Runs the static check over an extension's files: syntax, unknown names and functions, arities, permissions it uses but did not declare. Changes nothing.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}/data`
 
 The records an extension keeps (its objects), as JSON to keep before uninstalling it.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /extensions/{id}/debug`
 
 Debugs an extension: runs one of its tests (`test`, by name, over the saved files or with `files` sent laid over them: a path sent stands in for the saved one or is added, null removes one) with a recording, or opens a recording (`recording`, by id, from a debugged run or a live capture), and answers where it ended and how it got there: the outcome and message, the place and the stack, the variables at the last line, the last steps by file and line, and the calls to the shop with their answers. Changes nothing: a test's writes are rolled back.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `test` (string|null): 1 to 200 characters
   - `recording` (int|null): more than 0
@@ -1129,13 +1136,13 @@ Debugs an extension: runs one of its tests (`test`, by name, over the saved file
 
 Switches an extension off: its files, settings and data stay; nothing of it runs until enabled again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `POST /extensions/{id}/enable`
 
 Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `grant` (list<string>)
 
@@ -1143,13 +1150,13 @@ Switches an extension on with the permissions granted, which must cover what it 
 
 An extension as a file to keep or move: its id, name, version and files. Settings and permissions stay with the shop.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `PUT /extensions/{id}/files/{path}`
 
 Writes one file of an extension (a script ending in .ocs, or a template under templates/), making it when it is not there. An enabled extension keeps running its old files until it is enabled again; the answer's findings are the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `content` (string)
 
@@ -1157,19 +1164,19 @@ Writes one file of an extension (a script ending in .ocs, or a template under te
 
 Removes one file of an extension; the files before are kept as a version, and an enabled extension runs its old files until enabled again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}/files/{path}/original`
 
 The shop's own source of the template an extension's file overrides, for the diff beside the editor; `original` is null for a file that overrides nothing.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /extensions/{id}/import`
 
 Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `id` (string): required; not empty
   - `name` (string): required; not empty
@@ -1182,7 +1189,7 @@ Puts an exported extension in place as a draft, when no extension has its id. PO
 
 Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a route answering HTML) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `kind` (string): required; one of page, admin_page, slot, route
   - `name` (string): required; not empty; at most 200 characters
@@ -1194,25 +1201,25 @@ Renders one of an enabled extension's views as the shop would show it (a page, a
 
 The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `GET /extensions/{id}/recordings/{recording}`
 
 One recording of an extension's run, whole: the files it ran, every step with its line and variables, the calls to the shop with their answers, and where it failed.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `DELETE /extensions/{id}/recordings/{recording}`
 
 Removes one recording of an extension's run before its day is out.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `POST /extensions/{id}/run`
 
 The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted. Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks whenever the owner wants to be asked about any risk.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `function` (string): required; matches `/^[A-Za-z_][A-Za-z0-9_]*$/`
   - `arguments` (list<mixed>)
@@ -1222,13 +1229,13 @@ The console: runs one top-level function of an extension with the given argument
 
 The latest runs of an extension's handlers and console functions, newest first: what ran, how it ended, its message and the budget it used.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `PUT /extensions/{id}/settings`
 
 Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `settings` (array)
 
@@ -1236,7 +1243,7 @@ Saves the values of the settings an extension declares: those sent change, those
 
 Runs an extension's own tests, over its saved files or with `files` sent in the request laid over them (a path sent stands in for the saved one or is added, null removes one, the others stay); answers each test's outcome, message and place, the requests it made and the jobs it pushed. Changes nothing: what a test writes is rolled back, and with a read-only key every function that writes refuses. With `debug`, a test's name, that test is recorded for the debugger (design 71) and its result has the recording.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `files` (array|null)
   - `debug` (string|null): 1 to 200 characters
@@ -1245,13 +1252,13 @@ Runs an extension's own tests, over its saved files or with `files` sent in the 
 
 The words an extension shows people and their translations: each word with its key, its plural and context, where it stands in the extension, and its forms in each of the site's other languages; the languages with how many plural forms each has. Words come from the declarations (labels, names, help) and the scripts' and templates' __(), _x(), _n() and _nx() calls. On a site in one language there are no languages to translate into.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `PUT /extensions/{id}/translations`
 
 Saves translations of an extension's words, by the word's key (from its translations) and the locale: a plural's forms as a list, as many as the language has, a word without one as a string. The words and languages not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `translations` (array)
 
@@ -1259,19 +1266,19 @@ Saves translations of an extension's words, by the word's key (from its translat
 
 Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `GET /extensions/{id}/versions`
 
 The versions kept of an extension's files, newest first: one for every save, delete, import and restore, with a note of what changed and whether it is what the files are now.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /extensions/{id}/versions/{number}/restore`
 
 Puts an extension's files back as a kept version had them; that becomes the newest version. An enabled extension keeps running what it was enabled with until enabled again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /form-uploads
 
@@ -1287,13 +1294,13 @@ A shopper sends a file for a product's file field: multipart, with product_id, f
 
 The shop's forms of extra fields for product pages and checkout, in their order; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /forms`
 
 Makes a new form of extra fields that customers fill in on product pages or at checkout; a field or its choices can add to the price.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `placement` (string): one of product, checkout; default 'product'
@@ -1308,13 +1315,13 @@ Makes a new form of extra fields that customers fill in on product pages or at c
 
 One form with its settings and all its fields; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /forms/{id}`
 
 Changes a form's settings and replaces all its fields; a form stays where it was made, on product pages or at checkout.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `placement` (string): one of product, checkout; default 'product'
@@ -1329,7 +1336,7 @@ Changes a form's settings and replaces all its fields; a form stays where it was
 
 Deletes a form and its fields; customers no longer see it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /gift-cards
 
@@ -1337,7 +1344,7 @@ Deletes a form and its fields; customers no longer see it.
 
 A page of gift cards, newest first, searched by whom a card is for or the end of its code; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see coupons, discounts and gift cards (`orillacart_view_marketing`)
 - Query:
   - `search` (string): at most 100 characters
   - `page` (int): more than 0; default 1
@@ -1347,7 +1354,7 @@ A page of gift cards, newest first, searched by whom a card is for or the end of
 
 A new gift card; the answer holds its code, shown this once.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 - Body (JSON):
   - `amount` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
   - `expires_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
@@ -1359,13 +1366,13 @@ A new gift card; the answer holds its code, shown this once.
 
 Which products the shop sells as gift cards, and for how many months a card stays valid; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /gift-cards/settings`
 
 Chooses which products the shop sells as gift cards, and for how many months a card stays valid.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `product_ids` (list<int>): at most 100 items; each more than 0
   - `valid_months` (int|null): 1 to 120
@@ -1375,13 +1382,13 @@ Chooses which products the shop sells as gift cards, and for how many months a c
 
 One gift card with every change of its balance; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see coupons, discounts and gift cards (`orillacart_view_marketing`)
 
 ### `PUT /gift-cards/{id}`
 
 Sets whether a gift card can pay, and until when; its balance does not change.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 - Body (JSON):
   - `active` (bool): default true
   - `expires_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
@@ -1390,7 +1397,7 @@ Sets whether a gift card can pay, and until when; its balance does not change.
 
 Adds to a gift card's balance, or takes off it with a minus amount, with a note for the record; answers with the card and every change of its balance.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 - Body (JSON):
   - `amount` (string): required; matches `/^-?\d{1,11}(\.\d{1,4})?$/`
   - `note` (string): required; not empty; at most 255 characters
@@ -1399,7 +1406,7 @@ Adds to a gift card's balance, or takes off it with a minus amount, with a note 
 
 A new code for a gift card, sent to whom it is for; the old one pays no more.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change coupons, discounts and gift cards (`orillacart_marketing`); needs a nonce (not with an API key)
 
 ## /home
 
@@ -1407,7 +1414,7 @@ A new code for a gift card, sent to whom it is for; the old one pays no more.
 
 The Home screen in one answer: today's and the week's figures, what needs the shop manager, the latest orders, and what add-ons put there; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 
 ## /imports
 
@@ -1415,31 +1422,31 @@ The Home screen in one answer: today's and the week's figures, what needs the sh
 
 Reads a products file, a multipart upload with the file in the "file" field, ready to start.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ### `GET /imports/products/latest`
 
 The newest import, or null: the screen shows what came of it.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `GET /imports/products/{id}`
 
 How a product import stands: the file's columns it reads and ignores, how many rows are done, created, updated or failed, and the first errors; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `DELETE /imports/products/{id}`
 
 Forgets a product import that is not running, and its uploaded file; products it already imported stay.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ### `POST /imports/products/{id}/start`
 
 Starts importing an uploaded products file in the background; its rows create new products or change existing ones.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /invoice-settings
 
@@ -1447,13 +1454,13 @@ Starts importing an uploaded products file in the background; its rows create ne
 
 Who issues the shop's invoices, how their numbers read, and whether customers' emails carry them; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /invoice-settings`
 
 Changes who issues the shop's invoices, how their numbers read, whether they also go as e-invoices, and whether customers' emails carry them.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `legal_name` (string): at most 2000 characters
   - `address` (string): at most 2000 characters
@@ -1476,13 +1483,13 @@ Changes who issues the shop's invoices, how their numbers read, whether they als
 
 What background jobs wait and run, by lane and type, the workers, what failed, and what the jobs did lately; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `GET /jobs/failed`
 
 A page of background jobs that failed, of one type or all, with what each was about; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 - Query:
   - `type` (string|null): at most 80 characters
   - `page` (int): more than 0; default 1
@@ -1492,7 +1499,7 @@ A page of background jobs that failed, of one type or all, with what each was ab
 
 Deletes failed background jobs, chosen by id or all of them, without running them again; answers with how many.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `ids` (list<string>): at most 500 items
   - `all` (bool): default false
@@ -1501,7 +1508,7 @@ Deletes failed background jobs, chosen by id or all of them, without running the
 
 Runs failed background jobs again, chosen by id or all of them; answers with how many. Each does what it failed to do, such as sending an email.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `ids` (list<string>): at most 500 items
   - `all` (bool): default false
@@ -1510,7 +1517,7 @@ Runs failed background jobs again, chosen by id or all of them; answers with how
 
 Asks every running background worker to finish its batch and stop, so their supervisor starts them again; answers with what the jobs are doing.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /legal-settings
 
@@ -1518,13 +1525,13 @@ Asks every running background worker to finish its batch and stop, so their supe
 
 The shop's legal pages, and whether checkout asks to accept the terms and what its order button says.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /legal-settings`
 
 Sets the shop's legal pages, whether checkout asks to accept the terms, and what its last button says.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `terms` (int|null): more than 0
   - `withdrawal` (int|null): more than 0
@@ -1540,13 +1547,13 @@ Sets the shop's legal pages, whether checkout asks to accept the terms, and what
 
 The MCP endpoint keeps no stream open: a client that asks for one is told to POST (405).
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ### `POST /mcp`
 
 The shop's MCP server for AI assistants: one JSON-RPC message per POST, answered with JSON. Its tools are the shop managers' own, acting as the manager whose API key (or login) called; each tool's change is logged by the route it runs, so this call itself is not.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: any of the shop's staff; needs a nonce (not with an API key)
 
 ## /newsletter-settings
 
@@ -1554,13 +1561,13 @@ The shop's MCP server for AI assistants: one JSON-RPC message per POST, answered
 
 Whether the shop offers its newsletter, the words people agree to, the add-ons' mailing lists, and how many are signed up; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /newsletter-settings`
 
 Changes whether the shop offers its newsletter, the words people agree to, and the mailing lists sign-ups go to; a list newly turned on gets everyone already signed up.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `offered` (bool): default false
   - `consent` (string): not empty; at most 500 characters
@@ -1605,19 +1612,19 @@ The OAuth token endpoint: an authorization code and its PKCE verifier for tokens
 
 Whether visitors see "Opening soon" (GET); PUT opens the shop, DELETE shows "Opening soon" again.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /opening`
 
 Whether visitors see "Opening soon" (GET); PUT opens the shop, DELETE shows "Opening soon" again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `DELETE /opening`
 
 Whether visitors see "Opening soon" (GET); PUT opens the shop, DELETE shows "Opening soon" again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /orders
 
@@ -1625,7 +1632,7 @@ Whether visitors see "Opening soon" (GET); PUT opens the shop, DELETE shows "Ope
 
 Lists a page of orders, newest first, found by number, customer, product and more, and narrowed by status, date, payment, total and shipping.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 - Query:
   - `status` (string|null): matches `/^(pending_payment|on_hold|processing|shipped|completed|cancelled|failed|refunded)(,(pending_payment|on_hold|processing|shipped|completed|cancelled|failed|refunded)){0,7}$/`
   - `search` (string|null): at most 100 characters
@@ -1656,7 +1663,7 @@ Lists a page of orders, newest first, found by number, customer, product and mor
 
 The shop takes an order itself, as on the phone or in person: it is priced and takes stock as checkout does. A paid order is marked paid and starts processing; an unpaid one waits on hold. The customer is emailed only when the shop asks.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `email` (string): required; not empty; an email; at most 200 characters
   - `billing` (AddressData): required
@@ -1677,13 +1684,13 @@ The shop takes an order itself, as on the phone or in person: it is priced and t
 
 The choices the orders list's filters offer: the ways orders shipped, their countries and currencies, and what an order may have.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `POST /orders/quote`
 
 Prices an order the shop is taking, before it creates it. POST, since the items do not fit a query string.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `items` (list<EditedItem>)
   - `billing_country` (string|null): matches `/^[A-Z]{2}$/`
@@ -1703,31 +1710,31 @@ Prices an order the shop is taking, before it creates it. POST, since the items 
 
 Shows one order in full: its items, totals, customer, addresses, payment and shipping; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `DELETE /orders/{id}`
 
 Deletes a cancelled or failed order for good. A paid order stays, for the books.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `GET /orders/{id}/actions`
 
 Lists the actions add-ons offer for an order; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `POST /orders/{id}/actions/{action}`
 
 Runs an action an add-on offers for an order, and notes its answer in the order's history. What it does is up to the add-on, so the assistant asks whenever the owner wants to be asked about any risk.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `POST /orders/{id}/adjustments`
 
 Changes the price of an order on hold, or of one of its items; its taxes are worked out again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `amount` (string): required; matches `/^-?\d{1,11}(\.\d{1,4})?$/`; not equal to
   - `label` (string): required; not empty; at most 200 characters
@@ -1738,25 +1745,25 @@ Changes the price of an order on hold, or of one of its items; its taxes are wor
 
 Takes a change to the price off an order on hold; one for the whole order goes from every item.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `POST /orders/{id}/anonymise`
 
 The customer asked to be forgotten: the order keeps its sums for the books, without their details. By hand, only once the order is completed, cancelled, refunded or failed, or older than the shop keeps its history.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
 ### `DELETE /orders/{id}/attention`
 
 The shop looked at what the order needed attention for: the flag goes, the history says so.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `POST /orders/{id}/charges`
 
 Adds a price of its own to an order on hold, with no product (gift wrapping, a rush fee); its taxes are worked out again.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `label` (string): required; not empty; at most 100 characters
   - `amount` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`; not equal to
@@ -1768,13 +1775,13 @@ Adds a price of its own to an order on hold, with no product (gift wrapping, a r
 
 Takes a charge the shop added off an order on hold, by the line's place in the order; an add-on's stays.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `PUT /orders/{id}/contact`
 
 Corrects the customer's email, billing and shipping addresses and checkout answers on an order, and answers with the order. A shipment booked to the old address refuses the change.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `email` (string): required; not empty; an email; at most 200 characters
   - `billing` (AddressData): required
@@ -1785,7 +1792,7 @@ Corrects the customer's email, billing and shipping addresses and checkout answe
 
 Moves an order to a customer's account, or makes it a guest's order.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `customer_id` (int|null): more than 0
 
@@ -1793,7 +1800,7 @@ Moves an order to a customer's account, or makes it a guest's order.
 
 Changes how many downloads of a bought file are left and the last day it can be downloaded; the order's history notes it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `remaining` (int|null): 0 or more
   - `expires_at` (string|null): a date, Y-m-d
@@ -1802,7 +1809,7 @@ Changes how many downloads of a bought file are left and the last day it can be 
 
 Sends one of an order's emails again, such as when the customer lost it; answers whether the mail system took it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `kind` (string): required; one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, new_order, payment_failed
 
@@ -1810,13 +1817,13 @@ Sends one of an order's emails again, such as when the customer lost it; answers
 
 An order's invoices and credit notes, with the address of each one's printable page; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `PUT /orders/{id}/items`
 
 Changes the items of an order on hold, and how it ships: the old items' stock is put back, the new ones are priced and take stock. Its coupons are priced again, and one that no longer applies is dropped.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `items` (list<EditedItem>): required; at least 1 items
   - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
@@ -1826,7 +1833,7 @@ Changes the items of an order on hold, and how it ships: the old items' stock is
 
 Adds a note to an order's history and answers with the order. A note for the customer is also emailed to them.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `text` (string): required; not empty; at most 2000 characters
   - `for_customer` (bool): default false
@@ -1835,7 +1842,7 @@ Adds a note to an order's history and answers with the order. A note for the cus
 
 The shop says the money of an order came, apart from moving it along.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 - Body (JSON):
   - `note` (string): at most 2000 characters
 
@@ -1843,31 +1850,31 @@ The shop says the money of an order came, apart from moving it along.
 
 The customer collected the order from the shop's place: it is completed.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `GET /orders/{id}/pickup-points`
 
 The offices or lockers a service (?shipping_option=carrier:5:office) delivers the order to, for changing how it ships.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `POST /orders/{id}/ready-for-pickup`
 
 Tells the customer the order is ready at the shop's place they collect it from.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `GET /orders/{id}/refunds`
 
 Shows an order's refunds and what is left to refund, and through which provider; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `POST /orders/{id}/refunds`
 
 Gives money back for an order: through the provider that took the payment, as store credit, or as a record of money the shop paid back itself. Stock can be put back, and the customer is emailed.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 - Body (JSON):
   - `amount` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
   - `lines` (list<RefundLine>): at most 500 items
@@ -1881,7 +1888,7 @@ Gives money back for an order: through the provider that took the payment, as st
 
 Items of a refunded order came back: they go back in stock.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `lines` (list<RefundLine>): required; at least 1 items
 
@@ -1889,19 +1896,19 @@ Items of a refunded order came back: they go back in stock.
 
 An order's returns, and what may still go back.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `GET /orders/{id}/shipments`
 
 An order's shipments, and whether its carrier's courier books one.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `POST /orders/{id}/shipments`
 
 Books a shipment of an order's items with its carrier's courier, and notes it in the order's history. The customer is emailed the tracking.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `parcels` (int): 1 to 50; default 1
   - `items` (list<ShipItem>): at most 500 items
@@ -1910,7 +1917,7 @@ Books a shipment of an order's items with its carrier's courier, and notes it in
 
 Records a shipment the shop sent itself, with each parcel's tracking number.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `carrier` (string): required; not empty; at most 100 characters
   - `parcels` (list<SaveParcel>): required; 1 to 50 items
@@ -1920,13 +1927,13 @@ Records a shipment the shop sent itself, with each parcel's tracking number.
 
 The ways an order can ship to its address, for changing how it ships.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ### `PUT /orders/{id}/status`
 
 Moves an order to another status and answers with the order. Cancelling puts the stock back, completing an unpaid order records it as paid in full, and the customer is emailed as the shop's emails are set.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `status` (string): required; one of pending_payment, on_hold, processing, shipped, completed, cancelled, failed, refunded
   - `note` (string): at most 2000 characters
@@ -1937,13 +1944,13 @@ Moves an order to another status and answers with the order. Cancelling puts the
 
 Lists the shop's payment methods, on or off, in checkout order, with their settings; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /payment-methods/{gateway}`
 
 Sets up a payment method: its name, whether checkout offers it and where, its fee, texts and provider settings. A secret left empty keeps the saved one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default false
@@ -1961,7 +1968,7 @@ Sets up a payment method: its name, whether checkout offers it and where, its fe
 
 Tries a gateway's settings at the provider, as the form has them; nothing is saved.
 
-- Who: shop managers; needs a nonce (not with an API key); at most 20 every ten minutes from each address
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key); at most 20 every ten minutes from each address
 - Body (JSON):
   - `settings` (array)
 
@@ -1991,13 +1998,13 @@ Providers' notifications (webhooks). They carry no nonce: the gateway checks tha
 
 The shop's price rules by name, with their prices, dates and who and what they are for; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `POST /price-rules`
 
 The shop adds a price rule: its own prices for customer groups, by quantity or between dates, for the products, categories or brands it names. Placed orders keep their prices.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `tiers` (list<PriceTierData>): required; 1 to 20 items
@@ -2016,7 +2023,7 @@ The shop adds a price rule: its own prices for customer groups, by quantity or b
 
 Changes a price rule's prices, dates and who and what it is for. Placed orders keep their prices.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `tiers` (list<PriceTierData>): required; 1 to 20 items
@@ -2035,7 +2042,7 @@ Changes a price rule's prices, dates and who and what it is for. Placed orders k
 
 Deletes a price rule, so its prices no longer apply; placed orders keep theirs.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /problems
 
@@ -2043,13 +2050,13 @@ Deletes a price rule, so its prices no longer apply; placed orders keep theirs.
 
 The problems the shop logged, the latest first (?page=2), and clearing them (DELETE).
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `DELETE /problems`
 
 The problems the shop logged, the latest first (?page=2), and clearing them (DELETE).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /product-cards
 
@@ -2076,13 +2083,13 @@ Products for a picker: ?search=words finds them by name in any language, ?includ
 
 One product's shop details, with its attributes and variations; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /products/{id}`
 
 Saves a product's shop details all at once: price, sale, tax, stock, shipping, its own attributes and the attribute sets it offers. Variations are saved on their own. Send the updated_at the product was loaded with (null for one never saved): a product saved since is refused with 409 orillacart_product_changed, the product as it is now in data.product, and a save without it is refused the same way once the product was saved. The assistant may leave updated_at out: its save then goes over whatever is there (the last save wins).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
   - `type` (string): one of physical, virtual; default 'physical'
@@ -2122,13 +2129,13 @@ A bundle's price and stock with the customer's choices, for the product page whi
 
 Adds a file to a product's downloads: a multipart upload with the file in the "file" field.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ### `PUT /products/{id}/downloads/{file}`
 
 Renames one of a product's download files, as buyers see it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 200 characters
 
@@ -2136,7 +2143,7 @@ Renames one of a product's download files, as buyers see it.
 
 The product stops offering a download file; buyers who have it keep their downloads.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ### `GET /products/{id}/reviews`
 
@@ -2160,7 +2167,7 @@ A visitor reviews a product, as the shop's policy and the site's discussion sett
 
 Adds a variation to a product, one option of each attribute it differs in, with its own price, stock and measures.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `option_ids` (list<int>): required; at least 1 items; each more than 0
   - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
@@ -2179,7 +2186,7 @@ Adds a variation to a product, one option of each attribute it differs in, with 
 
 Changes a product's variation: its options, price, sale, stock and measures.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `option_ids` (list<int>): required; at least 1 items; each more than 0
   - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
@@ -2198,7 +2205,7 @@ Changes a product's variation: its options, price, sale, stock and measures.
 
 Removes a variation from a product, so it is no longer sold.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /receipts
 
@@ -2255,7 +2262,7 @@ The customer holding the order's receipt asks to send some of its items back.
 
 The fields the enabled extensions declare on products, orders or customers: one section per extension, with each field's kind, label, help, choices and whether it is required or read-only. The admin builds the "Extensions" section of the record's screen from it; a record's values are in its own view under extensions.<id>. Nothing changes.
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ## /refunds
 
@@ -2263,13 +2270,13 @@ The fields the enabled extensions declare on products, orders or customers: one 
 
 Gives up a refund the payment provider never confirmed, once the shop checked at the provider that no money went. The order does not change.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 
 ### `POST /refunds/{id}/retry`
 
 Asks the payment provider again to send a refund it did not answer, under the same id, so it is never sent twice.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 
 ## /reports
 
@@ -2277,7 +2284,7 @@ Asks the payment provider again to send a refund it did not answer, under the sa
 
 Reports the carts left at checkout over a period: how many and worth what, how many were reminded and ordered after all, and the latest; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2290,7 +2297,7 @@ Reports the carts left at checkout over a period: how many and worth what, how m
 
 Reports the categories that sold best over a period, against the period it is compared with; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2303,7 +2310,7 @@ Reports the categories that sold best over a period, against the period it is co
 
 Reports the coupons used most over a period, with the orders and discount of each, against the period it is compared with; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2316,7 +2323,7 @@ Reports the coupons used most over a period, with the orders and discount of eac
 
 Reports new and returning customers over a period, and those who spent the most; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2329,19 +2336,19 @@ Reports new and returning customers over a period, and those who spent the most;
 
 A shop in the EU against the EU's threshold of distance sales.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 
 ### `GET /reports/nexus`
 
 The shop's sales in each US state against its economic nexus thresholds.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 
 ### `GET /reports/products`
 
 Reports the products that sold best over a period, by what they brought or how many sold, against the period it is compared with; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2354,13 +2361,13 @@ Reports the products that sold best over a period, by what they brought or how m
 
 Counts every order again, in the background.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `GET /reports/sales`
 
 Reports the shop's sales over a period, by day, week or month, with totals by payment, country and shipping, against the period it is compared with; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2373,7 +2380,7 @@ Reports the shop's sales over a period, by day, week or month, with totals by pa
 
 Reports the tax of a period by place and rate, for filing returns: taxable and exempt sales, tax and refunds; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the reports (`orillacart_view_reports`)
 - Query:
   - `from` (string|null): a date, Y-m-d
   - `to` (string|null): a date, Y-m-d
@@ -2388,7 +2395,7 @@ Reports the tax of a period by place and rate, for filing returns: taxable and e
 
 Approves a return, telling the customer how to send the items.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `answer` (string): at most 2000 characters
 
@@ -2396,13 +2403,13 @@ Approves a return, telling the customer how to send the items.
 
 The returned items came back to the shop.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `POST /returns/{id}/refund`
 
 Gives the money back for the items that came back, and puts them back in stock.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 - Body (JSON):
   - `outside` (bool): default false
   - `restock` (bool): default true
@@ -2412,7 +2419,7 @@ Gives the money back for the items that came back, and puts them back in stock.
 
 Refuses a return, telling the customer why.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `answer` (string): at most 2000 characters
 
@@ -2422,13 +2429,13 @@ Refuses a return, telling the customer why.
 
 Shows who may review products: no one, anyone, or only buyers.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /review-settings`
 
 Sets who may review products: no one, anyone, or only buyers.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `policy` (string): one of off, anyone, buyers; default 'anyone'
 
@@ -2438,19 +2445,19 @@ Sets who may review products: no one, anyone, or only buyers.
 
 Whether the sample products are in the shop (GET), adds them (POST), or takes them away (DELETE).
 
-- Who: shop managers
+- Who: full shop managers only
 
 ### `POST /sample-data`
 
 Whether the sample products are in the shop (GET), adds them (POST), or takes them away (DELETE).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: full shop managers only; needs a nonce (not with an API key)
 
 ### `DELETE /sample-data`
 
 Whether the sample products are in the shop (GET), adds them (POST), or takes them away (DELETE).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: full shop managers only; needs a nonce (not with an API key)
 
 ## /script-guide
 
@@ -2458,7 +2465,7 @@ Whether the sample products are in the shop (GET), adds them (POST), or takes th
 
 The written guide to extension scripts, as Markdown, for whoever writes an extension; /script-reference is the generated list beside it.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ## /script-reference
 
@@ -2466,7 +2473,7 @@ The written guide to extension scripts, as Markdown, for whoever writes an exten
 
 The script language's reference for whoever writes an extension: every host function with what it takes and needs, the filters and the tests.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ## /script
 
@@ -2474,7 +2481,7 @@ The script language's reference for whoever writes an extension: every host func
 
 Runs the static check over script files sent in the request, saved nowhere: an editor's check as its user types. Answers each finding with its file, line and column.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /search-engine
 
@@ -2482,13 +2489,13 @@ Runs the static check over script files sent in the request, saved nowhere: an e
 
 Shows the search engine the shop uses, how far behind its index is, and products that failed to index; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /search-engine`
 
 Switches the search engine after checking OpenSearch answers; the view says what the check found. Pointing the shop at an OpenSearch server is the site administrator's (`manage_options`): its address may be anywhere on the server's network, and the shop sends it requests and reads the answers. A shop manager switches back to the database search, which keeps the administrator's connection (address, user, password) as it was.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `engine` (string): required; one of database, opensearch
   - `host` (string): at most 300 characters
@@ -2501,7 +2508,7 @@ Switches the search engine after checking OpenSearch answers; the view says what
 
 Indexes every product again, in the background, and answers with how many are queued.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /search-filters
 
@@ -2509,13 +2516,13 @@ Indexes every product again, in the background, and answers with how many are qu
 
 Lists the filters shoppers see in the shop, in their order; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `POST /search-filters`
 
 Adds a filter shoppers see in the shop, over the product attributes with the names given.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `label` (string): required; not empty; at most 100 characters
   - `key` (string): required; matches `/^[a-z0-9][a-z0-9_-]{0,39}$/`
@@ -2527,13 +2534,13 @@ Adds a filter shoppers see in the shop, over the product attributes with the nam
 
 Lists the attribute names products use, to build search filters from; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /search-filters/{id}`
 
 Changes a search filter's label, key, attributes or position.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `label` (string): required; not empty; at most 100 characters
   - `key` (string): required; matches `/^[a-z0-9][a-z0-9_-]{0,39}$/`
@@ -2545,7 +2552,7 @@ Changes a search filter's label, key, attributes or position.
 
 Removes a filter from the shop's search.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /session
 
@@ -2561,13 +2568,13 @@ A visitor's nonce for the storefront script: visitors' pages carry none, since a
 
 Shows the shop's settings: currency, units, address, where it sells, stock and order rules.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /settings`
 
 Replaces all the shop's settings in one go, so every field must be sent. It can make the shop a catalog without checkout, hide prices, or change where it sells.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `currency` (string): required; matches `/^[A-Z]{3}$/`
   - `fewer_decimals` (int|null): required; 0 or more
@@ -2599,13 +2606,13 @@ Replaces all the shop's settings in one go, so every field must be sent. It can 
 
 The shop's settings as a file (GET /settings-archive), and a file of them taken in (PUT), section by section.
 
-- Who: shop managers
+- Who: full shop managers only
 
 ### `PUT /settings-archive`
 
 The shop's settings as a file (GET /settings-archive), and a file of them taken in (PUT), section by section.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: full shop managers only; needs a nonce (not with an API key)
 
 ## /setup
 
@@ -2613,31 +2620,31 @@ The shop's settings as a file (GET /settings-archive), and a file of them taken 
 
 Whether the setup is finished (GET), and that it is (PUT), so the admin stops offering it.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /setup`
 
 Whether the setup is finished (GET), and that it is (PUT), so the admin stops offering it.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `GET /setup/answers`
 
 The setup's answers so far, by step: null for a step not answered yet.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /setup/answers/{step}`
 
 Keeps one step's answers, as its questions ask for them; nothing in the shop changes until the plan is applied.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `POST /setup/apply`
 
 Makes the plan the owner saw, replacing only what they chose to; the settings from before are kept.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `fingerprint` (string): required; matches `/^[0-9a-f]{64}$/`
   - `replace` (list<string>): at most 500 items; each at most 100 characters
@@ -2646,25 +2653,25 @@ Makes the plan the owner saw, replacing only what they chose to; the settings fr
 
 What the setup knows of a country: its money and units, how it taxes, what its law asks of a shop.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /setup/plan`
 
 What the answers would change, in words, with what there is already; nothing is saved.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `GET /setup/readiness`
 
 Whether the shop is ready to sell: what stops it, then what is advised.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `GET /setup/shipping-zones`
 
 The zones the shipping step prices, from where the answers so far say the shop sells.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ## /shipments
 
@@ -2672,7 +2679,7 @@ The zones the shipping step prices, from where the answers so far say the shop s
 
 A shipment the shop sent itself arrived, or came back.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `status` (string): one of delivered, returned; default 'delivered'
 
@@ -2680,13 +2687,13 @@ A shipment the shop sent itself arrived, or came back.
 
 Cancels a booked shipment with the courier, as before it picks the parcel up.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 
 ### `GET /shipments/{id}/label`
 
 A shipment's label, base64 in JSON, as the REST API speaks it; the admin screen saves or prints it.
 
-- Who: shop managers
+- Who: staff who may see orders (`orillacart_view_orders`)
 
 ## /shipping-classes
 
@@ -2694,13 +2701,13 @@ A shipment's label, base64 in JSON, as the REST API speaks it; the admin screen 
 
 Lists the shipping classes by name; nothing changes.
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ### `POST /shipping-classes`
 
 Adds a shipping class, which products are put in and rates can be limited to.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
 
@@ -2708,7 +2715,7 @@ Adds a shipping class, which products are put in and rates can be limited to.
 
 Renames a shipping class.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
 
@@ -2716,7 +2723,7 @@ Renames a shipping class.
 
 Removes a shipping class that no rate lists any more.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ## /shipping-methods
 
@@ -2724,13 +2731,13 @@ Removes a shipping class that no rate lists any more.
 
 The shipping methods add-ons registered, which a carrier can be priced with, with their settings.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /shipping-methods/{method}/test`
 
 Tries a shipping method's settings at the courier, as the form has them; nothing is saved.
 
-- Who: shop managers; needs a nonce (not with an API key); at most 20 every ten minutes from each address
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key); at most 20 every ten minutes from each address
 - Body (JSON):
   - `settings` (array)
   - `carrier_id` (int|null): more than 0
@@ -2741,13 +2748,13 @@ Tries a shipping method's settings at the courier, as the form has them; nothing
 
 Shows which pages the shop, cart, checkout and account are on.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /shop-pages`
 
 Sets which published pages the shop, cart, checkout and account are on; none for a page leaves that part without one.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `shop` (int|null): more than 0
   - `cart` (int|null): more than 0
@@ -2760,7 +2767,7 @@ Sets which published pages the shop, cart, checkout and account are on; none for
 
 Shows how the shop stands: its checks' findings, with what to do, and what it runs on; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ## /stock-history
 
@@ -2768,7 +2775,7 @@ Shows how the shop stands: its checks' findings, with what to do, and what it ru
 
 Every move of a stock level, newest first, with who made it and why, and the totals in and out; a product, stockroom, order, reason or time narrows it. Nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 - Query:
   - `product` (int|null): more than 0
   - `stockroom` (int|null): more than 0
@@ -2785,7 +2792,7 @@ Every move of a stock level, newest first, with who made it and why, and the tot
 
 Saves the cells of the stock sheet that changed, all or none. Each cell gives a quantity with the quantity it was loaded with (was, null when the stockroom had none), or a change to add (below zero to take). A level that moved since it was loaded, as a sale moves it, refuses the whole save with 409 orillacart_stock_changed, naming each such level as it is now.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `changes` (list<ChangeStockLevel>): required; 1 to 2000 items
 
@@ -2795,7 +2802,7 @@ Saves the cells of the stock sheet that changed, all or none. Each cell gives a 
 
 A page of the stock sheet, by stockroom: products and their variations, or attribute options, with their levels to count and correct; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 - Query:
   - `kind` (string): one of items, options; default 'items'
   - `stockroom` (int|null): more than 0
@@ -2811,13 +2818,13 @@ A page of the stock sheet, by stockroom: products and their variations, or attri
 
 How many of a product, variation or option each stockroom holds; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `PUT /stock/{kind}/{id}`
 
 Changes how many of a product, variation or option the stockrooms listed hold; the others keep their levels. Each level gives a quantity with the quantity it was loaded with (was, null when the stockroom had none; a quantity of null removes the level), or a change to add (below zero to take). A level that moved since it was loaded, as a sale moves it, refuses the save with 409 orillacart_stock_changed, naming each such level as it is now. When it comes back in stock, customers who asked are emailed.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `levels` (list<SetStockLevel>): required
 
@@ -2827,13 +2834,13 @@ Changes how many of a product, variation or option the stockrooms listed hold; t
 
 The shop's stockrooms, by name; nothing changes.
 
-- Who: shop managers
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `POST /stockrooms`
 
 Adds a stockroom, a place that holds stock, with its delivery times and when it warns of low stock.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `min_delivery_days` (int): 0 to 365; default 0
@@ -2847,7 +2854,7 @@ Adds a stockroom, a place that holds stock, with its delivery times and when it 
 
 Changes a stockroom's name, delivery times and low-stock warning, or turns it on or off. Turned off, its stock stops counting; turned on, it counts again and customers who asked to hear of an item back in stock are emailed.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `min_delivery_days` (int): 0 to 365; default 0
@@ -2861,7 +2868,7 @@ Changes a stockroom's name, delivery times and low-stock warning, or turns it on
 
 Deletes a stockroom and the stock it holds; not while it is the only one holding some items, or owes items on backorder.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 
 ## /storefront-settings
 
@@ -2869,13 +2876,13 @@ Deletes a stockroom and the stock it holds; not while it is the only one holding
 
 Shows the storefront's settings: product data for search engines, sharing tags, the wishlist, recently viewed products, the data layer, filters, and the store notice with its translations.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /storefront-settings`
 
 Replaces the storefront's settings: product data for search engines, sharing tags, who may keep a wishlist, recently viewed products, the data layer, filters, and the store notice shoppers read over the shop's pages.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `structured_data` (bool): default true
   - `sharing_tags` (string): one of auto, always, never; default 'auto'
@@ -2897,7 +2904,7 @@ Replaces the storefront's settings: product data for search engines, sharing tag
 
 Changes the EU's threshold of distance sales the shop measures against, alone: the tax settings then.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `threshold` (string): required; matches `/^\d{1,12}(\.\d{1,2})?$/`
 
@@ -2905,13 +2912,13 @@ Changes the EU's threshold of distance sales the shop measures against, alone: t
 
 Lists the tax groups by name, with their rates; nothing changes.
 
-- Who: shop managers
+- Who: any of the shop's staff
 
 ### `POST /tax/groups`
 
 Adds a tax group, which products and shipping are taxed by, with its tax service code.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
@@ -2920,13 +2927,13 @@ Adds a tax group, which products and shipping are taxed by, with its tax service
 
 Shows one tax group with its rates.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /tax/groups/{id}`
 
 Renames a tax group, or changes its tax service code.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
@@ -2935,19 +2942,19 @@ Renames a tax group, or changes its tax service code.
 
 Removes a tax group that is not the default and that no products or shipping use.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `POST /tax/groups/{id}/eu-standard-rates`
 
 Fills a tax group with the standard VAT rate of every EU country it has none for: the group, as it is then.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `POST /tax/groups/{id}/rates`
 
 Adds a rate to a tax group, for a country and, if given, a state, cities or postcodes.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `country` (string): required; matches `/^[A-Z]{2}$/`
   - `state` (string|null): required; matches `/^[A-Z0-9]{1,3}$/`
@@ -2964,13 +2971,13 @@ Adds a rate to a tax group, for a country and, if given, a state, cities or post
 
 A tax group's rates as CSV, in WooCommerce's columns: {csv}, for the browser to save as a file.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `POST /tax/groups/{id}/rates/csv`
 
 Adds the rates of a CSV file (WooCommerce's columns) to a tax group, or puts them in place of its rates: the group, as it is then. Every row is checked first; one that cannot be is named and nothing is saved.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `csv` (string): required; not empty; at most 2000000 characters
   - `replace` (bool): default false
@@ -2979,7 +2986,7 @@ Adds the rates of a CSV file (WooCommerce's columns) to a tax group, or puts the
 
 Changes a rate of a tax group.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `country` (string): required; matches `/^[A-Z]{2}$/`
   - `state` (string|null): required; matches `/^[A-Z0-9]{1,3}$/`
@@ -2996,19 +3003,19 @@ Changes a rate of a tax group.
 
 Removes a rate from a tax group.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
 ### `GET /tax/import-schemes`
 
 The import schemes there are for low-value goods, and those the shop sells under.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /tax/import-schemes`
 
 Replaces the import schemes the shop sells under: those as they are then.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `schemes` (array): at most 10 items
 
@@ -3016,13 +3023,13 @@ Replaces the import schemes the shop sells under: those as they are then.
 
 The economic nexus thresholds the shop goes by.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /tax/nexus-thresholds`
 
 Saves the economic nexus thresholds: for every US state, and for those whose own differ.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `everywhere` (SaveNexusThreshold): required
   - `states` (list<SaveNexusThreshold>): at most 60 items
@@ -3031,13 +3038,13 @@ Saves the economic nexus thresholds: for every US state, and for those whose own
 
 Shows how the shop taxes: by which address, whether prices include tax, the default group, a tax service, and how tax is shown.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `PUT /tax/settings`
 
 Replaces the tax settings: by which address the shop taxes, whether prices include tax, the default group, a tax service, and how tax is shown.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `basis` (string): required; one of shipping_address, billing_address, shop_address, eu_origin, eu_destination
   - `default_group_id` (int|null): required; more than 0
@@ -3061,13 +3068,13 @@ Replaces the tax settings: by which address the shop taxes, whether prices inclu
 
 How many test orders and test customers the shop has: those made to try it out, never emailed and not counted.
 
-- Who: shop managers
+- Who: staff who may see the settings (`orillacart_view_settings`)
 
 ### `DELETE /test-data`
 
 Removes every test order (an open one cancelled first, so its stock comes back) and every test customer's account; answers how many went. Sales and real customers are never touched.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: full shop managers only; needs a nonce (not with an API key)
 
 ## /translations
 
@@ -3075,7 +3082,7 @@ Removes every test order (an open one cancelled first, so its stock comes back) 
 
 The translations of some of a type's objects, by object id, field and locale; nothing changes.
 
-- Who: shop managers
+- Who: any of the shop's staff
 - Query:
   - `type` (string): not empty
   - `ids` (string): matches `/^\d+(,\d+)*$/`
@@ -3190,11 +3197,11 @@ UCP's REST binding (design 75): the catalogue's search and lookup, checkout sess
 
 The webhooks, and the topics they can listen to.
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /webhooks`
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): not empty; at most 100 characters
   - `url` (string): not empty; an address (URL); at most 500 characters
@@ -3206,7 +3213,7 @@ The webhooks, and the topics they can listen to.
 
 Changes a webhook, or deletes it with what it delivered.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): not empty; at most 100 characters
   - `url` (string): not empty; an address (URL); at most 500 characters
@@ -3218,7 +3225,7 @@ Changes a webhook, or deletes it with what it delivered.
 
 Changes a webhook, or deletes it with what it delivered.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): not empty; at most 100 characters
   - `url` (string): not empty; an address (URL); at most 500 characters
@@ -3230,19 +3237,19 @@ Changes a webhook, or deletes it with what it delivered.
 
 A webhook's test (POST …/ping: a webhook.ping event, sent by the background jobs), its new secret (POST …/secret), and the tries at delivering to it (GET …/deliveries, newest first).
 
-- Who: shop managers
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ### `POST /webhooks/{id}/ping`
 
 A webhook's test (POST …/ping: a webhook.ping event, sent by the background jobs), its new secret (POST …/secret), and the tries at delivering to it (GET …/deliveries, newest first).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ### `POST /webhooks/{id}/secret`
 
 A webhook's test (POST …/ping: a webhook.ping event, sent by the background jobs), its new secret (POST …/secret), and the tries at delivering to it (GET …/deliveries, newest first).
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /withdrawals
 
@@ -3280,7 +3287,7 @@ The withdrawal function, from the link emailed to the order's address: what of t
 
 Saves an extension's fields on a product, an order or a customer: the fields sent change, the others stay, null clears one. Each value is checked as the extension's own `fields.set` would be; a field the extension declared read-only is refused. Answers the extension's fields on the record afterwards.
 
-- Who: shop managers; needs a nonce (not with an API key)
+- Who: any of the shop's staff; needs a nonce (not with an API key)
 - Body (JSON):
   - `fields` (array)
 

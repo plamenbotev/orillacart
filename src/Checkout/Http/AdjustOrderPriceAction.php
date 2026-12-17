@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Changes the price of an order on hold, or of one of its items; its taxes are worked out again. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/adjustments', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/adjustments', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class AdjustOrderPriceAction implements RequestHandlerInterface
 {
     public function __construct(

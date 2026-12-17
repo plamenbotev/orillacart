@@ -17,7 +17,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 #[Tool(leftOut: 'Webhooks are managed by a shop manager logged in: their secrets sign what the shop sends.')]
-#[Route('/webhooks', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/webhooks', methods: ['POST'], capability: Capability::EXTENSIONS)]
 final readonly class CreateWebhookAction implements RequestHandlerInterface
 {
     public function __construct(

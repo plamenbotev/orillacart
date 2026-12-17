@@ -25,7 +25,7 @@ final readonly class ExchangePage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_CATALOG;
     }
 
     public function script(): string

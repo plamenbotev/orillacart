@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** A page of background jobs that failed, of one type or all, with what each was about; nothing changes. */
-#[Route('/jobs/failed', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/jobs/failed', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ListFailedJobsAction implements RequestHandlerInterface
 {
     public function __construct(

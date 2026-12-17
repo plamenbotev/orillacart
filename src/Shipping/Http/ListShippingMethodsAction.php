@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * The shipping methods add-ons registered, which a carrier can be priced with, with their settings.
  */
-#[Route('/shipping-methods', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/shipping-methods', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ListShippingMethodsAction implements RequestHandlerInterface
 {
     public function __construct(

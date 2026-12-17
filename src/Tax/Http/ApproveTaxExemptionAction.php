@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * places are no longer taxed. {regions: ["US-TX"], expires_on: "2027-12-31"|null}
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/customers/{id}/tax-exemptions/{exemption}/approve', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
+#[Route('/customers/{id}/tax-exemptions/{exemption}/approve', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+', 'exemption' => '\d+'])]
 final readonly class ApproveTaxExemptionAction implements RequestHandlerInterface
 {
     public function __construct(

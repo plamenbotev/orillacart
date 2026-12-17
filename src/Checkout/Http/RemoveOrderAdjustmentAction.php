@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Takes a change to the price off an order on hold; one for the whole order goes from every item. */
-#[Route('/orders/{id}/adjustments/{change}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'change' => '[0-9a-f]{16}'])]
+#[Route('/orders/{id}/adjustments/{change}', methods: ['DELETE'], capability: Capability::ORDERS, requirements: ['id' => '\d+', 'change' => '[0-9a-f]{16}'])]
 final readonly class RemoveOrderAdjustmentAction implements RequestHandlerInterface
 {
     public function __construct(

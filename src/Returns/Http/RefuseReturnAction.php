@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Refuses a return, telling the customer why.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/returns/{id}/refuse', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/returns/{id}/refuse', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class RefuseReturnAction implements RequestHandlerInterface
 {
     public function __construct(

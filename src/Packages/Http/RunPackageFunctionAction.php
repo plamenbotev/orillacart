@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks
  * whenever the owner wants to be asked about any risk.
  */
-#[Route('/extensions/{id}/run', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/run', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 #[Tool(risk: Tool::CODE)]
 final readonly class RunPackageFunctionAction implements RequestHandlerInterface
 {

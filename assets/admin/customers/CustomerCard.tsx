@@ -34,6 +34,7 @@ import { TaxExemptions } from './TaxExemptions';
 import { shopDateTime, shopDate } from '../shared/dates';
 import { Badge, Columns, Section } from '../shared/ui';
 import { ExtensionFieldsSection } from '../shared/ExtensionFields';
+import { may } from '../shared/rights';
 
 interface CustomerCardProps {
 	groups: CustomerGroup[];
@@ -176,16 +177,18 @@ function StoreCredit( {
 					'orillacart'
 				) }
 			</p>
-			<AdjustForm
-				onAdjust={ ( change ) =>
-					adjustStoreCredit( customer.id, change )
-						.then( setCredit )
-						.catch( ( failure: unknown ) => {
-							onError( failure );
-							throw failure;
-						} )
-				}
-			/>
+			{ may( 'orillacart_refunds' ) && (
+				<AdjustForm
+					onAdjust={ ( change ) =>
+						adjustStoreCredit( customer.id, change )
+							.then( setCredit )
+							.catch( ( failure: unknown ) => {
+								onError( failure );
+								throw failure;
+							} )
+					}
+				/>
+			) }
 			<BalanceEntries detail={ credit } />
 		</>
 	);

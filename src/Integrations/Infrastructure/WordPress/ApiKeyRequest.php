@@ -6,6 +6,7 @@ namespace OrillaCart\Integrations\Infrastructure\WordPress;
 
 use OrillaCart\Audit\Application\RequestApiKey;
 use OrillaCart\Integrations\Application\Dto\AuthenticatedKey;
+use OrillaCart\Shared\Users\StaffRoles;
 
 /**
  * The key the request authenticated with, if any: one per request, as WordPress handles one.
@@ -23,8 +24,16 @@ final class ApiKeyRequest implements RequestApiKey
      */
     public bool $deferred = false;
 
+    public function __construct(private readonly StaffRoles $roles) {}
+
+    /** The key's name with the role it is held to, as the change log keeps it: "Warehouse (Order desk)". */
     public function keyName(): ?string
     {
-        return $this->key?->name;
+        if ($this->key === null) {
+            return null;
+        }
+        $role = $this->roles->find($this->key->role)['name'] ?? null;
+
+        return $role === null ? $this->key->name : "{$this->key->name} ({$role})";
     }
 }

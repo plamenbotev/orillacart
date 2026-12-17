@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Installs a new extension as a draft: its id, name and files, or no files to write them one by one. It runs nothing until enabled. */
 #[Tool(unasked: 'a new extension as a draft; nothing runs until enabled, which asks')]
-#[Route('/extensions', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/extensions', methods: ['POST'], capability: Capability::EXTENSIONS)]
 final readonly class InstallPackageAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private RequestMapper $input, private JsonResponder $responder) {}

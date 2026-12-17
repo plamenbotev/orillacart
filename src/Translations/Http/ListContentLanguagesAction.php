@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The site's content languages, the default first; none when Polylang or WPML does not translate the site. */
-#[Route('/content-languages', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/content-languages', methods: ['GET'], capability: Capability::STAFF)]
 final readonly class ListContentLanguagesAction implements RequestHandlerInterface
 {
     public function __construct(

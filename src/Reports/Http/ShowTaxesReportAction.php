@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reports the tax of a period by place and rate, for filing returns: taxable and exempt sales, tax and refunds;
  * nothing changes.
  */
-#[Route('/reports/taxes', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/taxes', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowTaxesReportAction implements RequestHandlerInterface
 {
     public function __construct(

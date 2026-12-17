@@ -93,7 +93,7 @@ final readonly class RouteTools
                     !$readOnly && $risk !== null,
                     $readOnly || \in_array($method, ['PUT', 'DELETE'], true),
                     $risk,
-                    $route->capability,
+                    $route->capabilityFor($method),
                     $file && !$safe,
                     $whole === null ? null : (string) array_key_first($whole),
                     $risk === null && !$readOnly ? $tool?->unasked : null,

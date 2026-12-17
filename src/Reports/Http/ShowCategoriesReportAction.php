@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Reports the categories that sold best over a period, against the period it is compared with; nothing changes. */
-#[Route('/reports/categories', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/categories', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowCategoriesReportAction implements RequestHandlerInterface
 {
     public function __construct(

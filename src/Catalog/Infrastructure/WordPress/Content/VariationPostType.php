@@ -38,7 +38,7 @@ final readonly class VariationPostType implements PostTypeDefinition
             'capabilities' => array_fill_keys(
                 ['edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'publish_posts', 'read_private_posts',
                     'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts', 'create_posts'],
-                Capability::MANAGE_SHOP,
+                Capability::CATALOG,
             ),
         ];
     }

@@ -12,6 +12,8 @@ declare global {
 			tabs: { id: string; label: string; href: string }[];
 			/** The site's own hosts, which a screen may link to with a full address. */
 			hosts?: string[];
+			/** The shop's staff rights the user holds (shared/rights.ts). */
+			rights?: string[];
 		};
 	}
 }

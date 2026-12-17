@@ -31,8 +31,11 @@ can connect no other way.
 ### With a key
 
 A client or script that cannot log in, or a site that cannot offer it, connects with an API key. In Shop →
-Integrations, make one. A **read** key lets the assistant look at everything and change nothing; a **read and
-write** key lets it do what its manager can. A key is its maker's: a shop manager sees, chooses for and revokes
+Integrations, make one. Choose the staff role it works within (Order desk, Catalog editor, Bookkeeper… or Shop
+manager): no role is chosen for you, and a key without one is not made. The assistant can do what that role allows
+and what you may do yourself, checked at every call, and is shown only that role's tools; a key is never an
+administrator of the site, whoever made it. A **read** key changes nothing within its role; a **read and
+write** key may change what the role may. Connecting an app by logging in asks for the role on the same page. A key is its maker's: a shop manager sees, chooses for and revokes
 only their own keys, and an administrator all of them. Send it with each request:
 
 ```

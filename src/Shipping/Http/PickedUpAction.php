@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The customer collected the order from the shop's place: it is completed.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/orders/{id}/picked-up', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/picked-up', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class PickedUpAction implements RequestHandlerInterface
 {
     public function __construct(

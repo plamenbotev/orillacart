@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * A shipment's label, base64 in JSON, as the REST API speaks it; the admin screen saves or prints it.
  */
-#[Route('/shipments/{id}/label', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/shipments/{id}/label', methods: ['GET'], capability: Capability::VIEW_ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ShowShipmentLabelAction implements RequestHandlerInterface
 {
     public function __construct(

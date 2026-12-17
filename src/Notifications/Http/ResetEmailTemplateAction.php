@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Goes back to the template's file; answers with it. */
-#[Route('/email-templates/{name}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['name' => '[a-z_-]+'])]
+#[Route('/email-templates/{name}', methods: ['DELETE'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z_-]+'])]
 final readonly class ResetEmailTemplateAction implements RequestHandlerInterface
 {
     public function __construct(

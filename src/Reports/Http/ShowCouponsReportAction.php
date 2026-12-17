@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reports the coupons used most over a period, with the orders and discount of each, against the period it is compared
  * with; nothing changes.
  */
-#[Route('/reports/coupons', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/coupons', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowCouponsReportAction implements RequestHandlerInterface
 {
     public function __construct(

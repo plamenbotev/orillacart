@@ -19,9 +19,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * (POST …/secret), and the tries at delivering to it (GET …/deliveries, newest first).
  */
 #[Tool(leftOut: 'Webhooks are managed by a shop manager logged in: their secrets sign what the shop sends.')]
-#[Route('/webhooks/{id}/ping', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
-#[Route('/webhooks/{id}/secret', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
-#[Route('/webhooks/{id}/deliveries', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/webhooks/{id}/ping', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+'])]
+#[Route('/webhooks/{id}/secret', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '\d+'])]
+#[Route('/webhooks/{id}/deliveries', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '\d+'])]
 final readonly class WebhookActionsAction implements RequestHandlerInterface
 {
     public function __construct(

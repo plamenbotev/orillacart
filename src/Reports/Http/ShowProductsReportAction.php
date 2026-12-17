@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reports the products that sold best over a period, by what they brought or how many sold, against the period it is
  * compared with; nothing changes.
  */
-#[Route('/reports/products', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/products', methods: ['GET'], capability: Capability::VIEW_REPORTS)]
 final readonly class ShowProductsReportAction implements RequestHandlerInterface
 {
     public function __construct(

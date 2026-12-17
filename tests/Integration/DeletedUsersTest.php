@@ -29,7 +29,7 @@ final class DeletedUsersTest extends RestTestCase
         $user = wp_insert_user(['user_login' => 'orillacart_leaving', 'user_email' => 'leaving@example.com', 'user_pass' => wp_generate_password(), 'role' => 'administrator']);
         self::assertIsInt($user);
         wp_set_current_user($user);
-        self::assertSame(201, $this->request('POST', '/api-keys', ['name' => 'Accounting', 'scope' => 'read'], nonce: true)->get_status());
+        self::assertSame(201, $this->request('POST', '/api-keys', ['name' => 'Accounting', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true)->get_status());
         $wpdb = $this->wpdb();
         $now = gmdate('Y-m-d H:i:s');
         $wpdb->insert($wpdb->prefix . 'orillacart_newsletter_subscribers', ['email' => 'leaving@example.com', 'first_name' => 'Lee', 'last_name' => 'Ving', 'consent' => 'Yes, send me news.', 'source' => 'account', 'subscribed_at' => $now, 'customer_id' => $user]);

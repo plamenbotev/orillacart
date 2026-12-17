@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Tries a gateway's settings at the provider, as the form has them; nothing is saved. */
-#[Route('/payment-methods/{gateway}/test', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['gateway' => '[a-z][a-z0-9_]{0,39}'], guard: 'settings_tests', changes: false)]
+#[Route('/payment-methods/{gateway}/test', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['gateway' => '[a-z][a-z0-9_]{0,39}'], guard: 'settings_tests', changes: false)]
 final readonly class TestPaymentMethodAction implements RequestHandlerInterface
 {
     public function __construct(

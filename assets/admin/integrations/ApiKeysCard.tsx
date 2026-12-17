@@ -20,7 +20,9 @@ import {
 	type AssistantCatalogue,
 	createApiKey,
 	fetchApiKeys,
+	fetchKeyRoles,
 	revokeApiKey,
+	type StaffRole,
 } from './api';
 
 const SCOPES = [
@@ -34,8 +36,8 @@ interface Props {
 }
 
 /**
- * Keys integrations and AI assistants call the shop's API with, as the shop manager who made them. A new key
- * shows once.
+ * Keys integrations and AI assistants call the shop's API with, as the shop manager who made them, held to the
+ * staff role chosen for each. A new key shows once.
  *
  * @param props           The assistant's tools.
  * @param props.catalogue The endpoint and the tools by area.
@@ -45,6 +47,9 @@ export function ApiKeysCard( { catalogue }: Props ) {
 	const [ keys, setKeys ] = useState< ApiKey[] | null >( null );
 	const [ name, setName ] = useState( '' );
 	const [ scope, setScope ] = useState< ApiKey[ 'scope' ] >( 'read' );
+	const [ roles, setRoles ] = useState< StaffRole[] >( [] );
+	// No role is chosen for the manager: what a key may touch is theirs to say.
+	const [ role, setRole ] = useState( '' );
 	const [ made, setMade ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ confirmation, confirm ] = useConfirm();
@@ -53,6 +58,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 
 	useEffect( () => {
 		fetchApiKeys().then( setKeys ).catch( fail );
+		fetchKeyRoles().then( setRoles ).catch( fail );
 	}, [] );
 
 	return (
@@ -71,7 +77,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 			<CardBody>
 				<p>
 					{ __(
-						'An accounting app, a warehouse or a script calls the shop’s API (/wp-json/orillacart/v1) with a key, sent as “Authorization: Bearer <key>”. A key acts as the shop manager who made it.',
+						'An accounting app, a warehouse or a script calls the shop’s API (/wp-json/orillacart/v1) with a key, sent as “Authorization: Bearer <key>”. A key acts as the shop manager who made it, within the role you choose for it: it can do what the role allows and you may do yourself, no more.',
 						'orillacart'
 					) }
 				</p>
@@ -112,6 +118,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 								<th>{ __( 'Name', 'orillacart' ) }</th>
 								<th>{ __( 'Key', 'orillacart' ) }</th>
 								<th>{ __( 'May', 'orillacart' ) }</th>
+								<th>{ __( 'Role', 'orillacart' ) }</th>
 								<th>{ __( 'As', 'orillacart' ) }</th>
 								<th>{ __( 'Last used', 'orillacart' ) }</th>
 								<th>{ __( 'AI assistant', 'orillacart' ) }</th>
@@ -147,6 +154,15 @@ export function ApiKeysCard( { catalogue }: Props ) {
 											( option ) =>
 												option.value === key.scope
 										)?.label ?? key.scope }
+									</td>
+									<td>
+										{ roles.find(
+											( found ) => found.slug === key.role
+										)?.name ??
+											__(
+												'None: it can do nothing',
+												'orillacart'
+											) }
 									</td>
 									<td>{ key.user || `#${ key.user_id }` }</td>
 									<td>
@@ -195,7 +211,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					className="orillacart-api-keys__new"
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						createApiKey( name, scope )
+						createApiKey( name, scope, role )
 							.then( ( created ) => {
 								setMade( created.key );
 								setName( '' );
@@ -223,10 +239,30 @@ export function ApiKeysCard( { catalogue }: Props ) {
 							setScope( value as ApiKey[ 'scope' ] )
 						}
 					/>
+					<SelectControl
+						__next40pxDefaultSize
+						label={ __( 'Within the role', 'orillacart' ) }
+						help={ __(
+							'Give it the narrowest role its work needs.',
+							'orillacart'
+						) }
+						value={ role }
+						options={ [
+							{
+								label: __( '— Choose —', 'orillacart' ),
+								value: '',
+							},
+							...roles.map( ( found ) => ( {
+								label: found.name,
+								value: found.slug,
+							} ) ),
+						] }
+						onChange={ setRole }
+					/>
 					<Button
 						variant="secondary"
 						type="submit"
-						disabled={ name.trim() === '' }
+						disabled={ name.trim() === '' || role === '' }
 					>
 						{ __( 'Make the key', 'orillacart' ) }
 					</Button>

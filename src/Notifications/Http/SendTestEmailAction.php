@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sends the preview to whoever asks. */
 #[Tool(unasked: 'goes to the manager who asks, not to customers')]
-#[Route('/email-templates/{name}/test', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['name' => '[a-z_-]+'])]
+#[Route('/email-templates/{name}/test', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z_-]+'])]
 final readonly class SendTestEmailAction implements RequestHandlerInterface
 {
     public function __construct(

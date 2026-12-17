@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * service, and how tax is shown.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/tax/settings', methods: ['PUT'], capability: Capability::MANAGE_SHOP)]
+#[Route('/tax/settings', methods: ['PUT'], capability: Capability::SETTINGS)]
 final readonly class UpdateTaxSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

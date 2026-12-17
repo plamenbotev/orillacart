@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Counts every order again, in the background.
  */
 #[Tool(unasked: 'reports worked out again')]
-#[Route('/reports/rebuild', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/reports/rebuild', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class RebuildReportsAction implements RequestHandlerInterface
 {
     public function __construct(

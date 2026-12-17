@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Whether the shop offers its newsletter, the words people agree to, the add-ons' mailing lists, and how many are
  * signed up; nothing changes.
  */
-#[Route('/newsletter-settings', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/newsletter-settings', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowNewsletterSettingsAction implements RequestHandlerInterface
 {
     public function __construct(

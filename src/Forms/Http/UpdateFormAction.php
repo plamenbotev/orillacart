@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * checkout.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/forms/{id}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/forms/{id}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['id' => '\d+'])]
 final readonly class UpdateFormAction implements RequestHandlerInterface
 {
     public function __construct(

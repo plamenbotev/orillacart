@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Renames one of a product's download files, as buyers see it. */
 #[Tool(unasked: 'a name')]
-#[Route('/products/{id}/downloads/{file}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'file' => '\d+'])]
+#[Route('/products/{id}/downloads/{file}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+', 'file' => '\d+'])]
 final readonly class RenameDownloadAction implements RequestHandlerInterface
 {
     public function __construct(

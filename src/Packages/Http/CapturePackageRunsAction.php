@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * order_paid`). The recordings hold what those runs saw, customers' data among it, and are kept a day.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/extensions/{id}/capture', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/capture', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class CapturePackageRunsAction implements RequestHandlerInterface
 {
     public function __construct(private PackageRecordings $recordings, private RequestMapper $input, private JsonResponder $responder) {}

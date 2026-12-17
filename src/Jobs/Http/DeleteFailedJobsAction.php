@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Deletes failed background jobs, chosen by id or all of them, without running them again; answers with how many. */
 #[Tool(risk: Tool::DELETING)]
-#[Route('/jobs/failed/delete', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/jobs/failed/delete', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class DeleteFailedJobsAction implements RequestHandlerInterface
 {
     public function __construct(

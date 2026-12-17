@@ -26,7 +26,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * network's administrators, who see all its users, make the account, or add a user of another site to this one.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/customers', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/customers', methods: ['POST'], capability: Capability::CUSTOMERS)]
 final readonly class CreateCustomerAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Cancels a booked shipment with the courier, as before it picks the parcel up.
  */
 #[Tool(unasked: 'a booking cancelled with the courier before pickup; the customer is not told')]
-#[Route('/shipments/{id}/cancel', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/shipments/{id}/cancel', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class CancelShipmentAction implements RequestHandlerInterface
 {
     public function __construct(

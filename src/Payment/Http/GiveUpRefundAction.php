@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The order does not change.
  */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/refunds/{id}/give-up', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/refunds/{id}/give-up', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'])]
 final readonly class GiveUpRefundAction implements RequestHandlerInterface
 {
     public function __construct(

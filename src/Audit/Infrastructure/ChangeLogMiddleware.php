@@ -9,7 +9,6 @@ use OrillaCart\Audit\Application\RequestApiKey;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
-use OrillaCart\Shared\Security\Capability;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -43,7 +42,7 @@ final readonly class ChangeLogMiddleware implements MiddlewareInterface
         $response = $handler->handle($request);
         $route = $request->getAttribute(RouteDefinition::ATTRIBUTE);
         $method = $request->getMethod();
-        if (!$route instanceof RouteDefinition || $route->capability !== Capability::MANAGE_SHOP || $route->isSafe($method) || !$route->changes || $response->getStatusCode() >= 300) {
+        if (!$route instanceof RouteDefinition || !$route->isStaff() || $route->isSafe($method) || !$route->changes || $response->getStatusCode() >= 300) {
             return $response;
         }
         try {

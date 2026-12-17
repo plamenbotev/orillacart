@@ -35,7 +35,7 @@ final readonly class CallApprovalPage
 
     public function register(): void
     {
-        add_submenu_page('', __('The assistant asks', 'orillacart'), '', Capability::MANAGE_SHOP, self::PAGE, $this->render(...));
+        add_submenu_page('', __('The assistant asks', 'orillacart'), '', Capability::STAFF, self::PAGE, $this->render(...));
     }
 
     /** A screen outside the menu has no title of its own. */
@@ -123,7 +123,7 @@ final readonly class CallApprovalPage
     {
         check_admin_referer(self::ACTION);
         $approval = $this->approvals->byToken(self::token(wp_unslash($_POST)));
-        if ($approval === null || !current_user_can(Capability::MANAGE_SHOP) || $approval->userId !== get_current_user_id()) {
+        if ($approval === null || !current_user_can(Capability::STAFF) || $approval->userId !== get_current_user_id()) {
             wp_die(esc_html__('This request ran out, or is not yours to answer.', 'orillacart'), '', ['response' => 403]);
         }
         $decision = $_POST['decision'] ?? null;

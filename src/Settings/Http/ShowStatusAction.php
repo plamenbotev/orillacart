@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Shows how the shop stands: its checks' findings, with what to do, and what it runs on; nothing changes. */
-#[Route('/status', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/status', methods: ['GET'], capability: Capability::VIEW_SETTINGS)]
 final readonly class ShowStatusAction implements RequestHandlerInterface
 {
     public function __construct(

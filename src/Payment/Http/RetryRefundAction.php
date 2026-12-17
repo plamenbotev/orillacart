@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Asks the payment provider again to send a refund it did not answer, under the same id, so it is never sent twice. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/refunds/{id}/retry', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/refunds/{id}/retry', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'])]
 final readonly class RetryRefundAction implements RequestHandlerInterface
 {
     public function __construct(

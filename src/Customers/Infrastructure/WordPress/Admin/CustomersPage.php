@@ -22,7 +22,7 @@ final readonly class CustomersPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_CUSTOMERS;
     }
 
     public function script(): string

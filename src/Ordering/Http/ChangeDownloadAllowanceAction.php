@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * notes it.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/orders/{id}/downloads/{grant}', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'grant' => '\d+'])]
+#[Route('/orders/{id}/downloads/{grant}', methods: ['PUT'], capability: Capability::ORDERS, requirements: ['id' => '\d+', 'grant' => '\d+'])]
 final readonly class ChangeDownloadAllowanceAction implements RequestHandlerInterface
 {
     public function __construct(

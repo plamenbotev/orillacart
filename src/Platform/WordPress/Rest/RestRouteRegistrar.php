@@ -100,7 +100,7 @@ final readonly class RestRouteRegistrar implements Registrar
                 self::storefront($route) ? $request->get_header(RequestLanguage::HEADER) : null,
                 fn(): \WP_REST_Response => ($this->bridge)()->handle($route, $request),
             ),
-            'permission_callback' => fn(): true|\WP_Error => $this->permission($route),
+            'permission_callback' => fn(\WP_REST_Request $request): true|\WP_Error => $this->permission($route, $request->get_method()),
         ];
     }
 
@@ -110,10 +110,10 @@ final readonly class RestRouteRegistrar implements Registrar
         return \in_array($route->capability, [Route::PUBLIC, Capability::ACCOUNT], true);
     }
 
-    private function permission(RouteDefinition $route): true|\WP_Error
+    private function permission(RouteDefinition $route, string $method): true|\WP_Error
     {
         try {
-            $this->access->check($route);
+            $this->access->check($route, $method);
         } catch (HttpException $e) {
             return new \WP_Error($e->errorCode, $e->getMessage(), ['status' => $e->status]);
         }

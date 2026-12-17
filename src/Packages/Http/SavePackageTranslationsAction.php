@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.
  */
 #[Tool(unasked: 'translations of an extension\'s words, as the shop\'s own are saved with their objects')]
-#[Route('/extensions/{id}/translations', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/translations', methods: ['PUT'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class SavePackageTranslationsAction implements RequestHandlerInterface
 {
     public function __construct(private PackageTranslations $translations, private RequestMapper $input, private JsonResponder $responder) {}

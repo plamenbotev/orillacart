@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Adds a tax group, which products and shipping are taxed by, with its tax service code. */
 #[Tool(unasked: 'tax setup')]
-#[Route('/tax/groups', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/tax/groups', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class CreateTaxGroupAction implements RequestHandlerInterface
 {
     public function __construct(

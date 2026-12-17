@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * shop's places.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/carriers', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/carriers', methods: ['POST'], capability: Capability::SETTINGS)]
 final readonly class CreateCarrierAction implements RequestHandlerInterface
 {
     public function __construct(

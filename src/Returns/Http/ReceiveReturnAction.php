@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * The returned items came back to the shop.
  */
 #[Tool(unasked: 'notes that returned items came back; the customer is not told')]
-#[Route('/returns/{id}/receive', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/returns/{id}/receive', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class ReceiveReturnAction implements RequestHandlerInterface
 {
     public function __construct(

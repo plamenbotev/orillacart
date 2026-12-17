@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Deletes a coupon; placed orders keep the code and amount they used. */
-#[Route('/coupons/{id}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/coupons/{id}', methods: ['DELETE'], capability: Capability::MARKETING, requirements: ['id' => '\d+'])]
 final readonly class DeleteCouponAction implements RequestHandlerInterface
 {
     public function __construct(

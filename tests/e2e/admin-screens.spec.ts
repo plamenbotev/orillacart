@@ -358,6 +358,13 @@ test.describe( 'The admin', () => {
 			'page=orillacart-integrations'
 		);
 		await page.getByLabel( 'New key for' ).fill( 'E2E reader' );
+		// No role is chosen for the manager: the key is not made until one is.
+		await expect(
+			page.getByRole( 'button', { name: 'Make the key' } )
+		).toBeDisabled();
+		await page
+			.getByLabel( 'Within the role' )
+			.selectOption( { label: 'Shop manager' } );
 		await page.getByRole( 'button', { name: 'Make the key' } ).click();
 		const key =
 			( await page.locator( '.orillacart-api-key' ).textContent() ) ?? '';

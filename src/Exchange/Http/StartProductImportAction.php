@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Starts importing an uploaded products file in the background; its rows create new products or change existing ones.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/imports/products/{id}/start', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/imports/products/{id}/start', methods: ['POST'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class StartProductImportAction implements RequestHandlerInterface
 {
     public function __construct(

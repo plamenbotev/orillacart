@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Adds a file to a product's downloads: a multipart upload with the file in the "file" field.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/products/{id}/downloads', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/products/{id}/downloads', methods: ['POST'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UploadDownloadAction implements RequestHandlerInterface
 {
     public function __construct(

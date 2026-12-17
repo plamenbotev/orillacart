@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Moves an order to a customer's account, or makes it a guest's order. */
 #[Tool(risk: Tool::CUSTOMERS, area: 'Customers')]
-#[Route('/orders/{id}/customer', methods: ['PUT'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/customer', methods: ['PUT'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class AssignOrderAction implements RequestHandlerInterface
 {
     public function __construct(

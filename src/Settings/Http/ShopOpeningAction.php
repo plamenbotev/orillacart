@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Tool(method: 'GET', name: 'show_shop_opening', area: 'Storefront', description: 'Whether visitors see "Opening soon" instead of the shop; shop managers always see the real shop.')]
 #[Tool(method: 'PUT', name: 'open_shop', risk: Tool::OPENING, area: 'Storefront', description: 'Opens the shop to visitors: "Opening soon" goes and anyone can order.')]
 #[Tool(method: 'DELETE', name: 'show_opening_soon', risk: Tool::OPENING, area: 'Storefront', description: 'Shows visitors "Opening soon" again, so only shop managers can order until the shop opens.')]
-#[Route('/opening', methods: ['GET', 'PUT', 'DELETE'], capability: Capability::MANAGE_SHOP)]
+#[Route('/opening', methods: ['GET', 'PUT', 'DELETE'], capability: Capability::SETTINGS, looking: Capability::VIEW_SETTINGS)]
 final readonly class ShopOpeningAction implements RequestHandlerInterface
 {
     public function __construct(

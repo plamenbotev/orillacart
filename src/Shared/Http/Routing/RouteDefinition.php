@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Http\Routing;
 
+use OrillaCart\Shared\Security\Capability;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -44,6 +45,8 @@ final readonly class RouteDefinition
         public bool $changes = true,
         /** Whether a request made with an API key may call it; false: only a user logged in. */
         public bool $keys = true,
+        /** The right for the safe methods of a route that also changes; null: the capability, for every method. */
+        public ?string $looking = null,
     ) {
         if (!str_starts_with($path, '/')) {
             throw new \InvalidArgumentException(\sprintf('Route path "%s" of %s must start with "/".', $path, $action));
@@ -59,6 +62,9 @@ final readonly class RouteDefinition
         }
         if (trim($capability) === '') {
             throw new \InvalidArgumentException(\sprintf('Route %s of %s needs a capability or Route::PUBLIC.', $path, $action));
+        }
+        if ($looking !== null && (!Capability::isStaff($looking) || !Capability::isStaff($capability))) {
+            throw new \InvalidArgumentException(\sprintf('Route %s of %s names a right for looking, which only a staff route has.', $path, $action));
         }
         if (trim($nonce) === '') {
             throw new \InvalidArgumentException(\sprintf('Route %s of %s needs a nonce action.', $path, $action));
@@ -83,7 +89,7 @@ final readonly class RouteDefinition
      */
     public static function fromAttribute(string $action, Route $route, ?bool $keys = null): self
     {
-        return new self($action, $route->path, $route->methods, $route->capability, $route->nonce, $route->requirements, $route->signed, $route->guard, $route->changes, $route->keys ?? $keys ?? true);
+        return new self($action, $route->path, $route->methods, $route->capability, $route->nonce, $route->requirements, $route->signed, $route->guard, $route->changes, $route->keys ?? $keys ?? true, $route->looking);
     }
 
     /**
@@ -97,6 +103,18 @@ final readonly class RouteDefinition
         }
 
         return $route;
+    }
+
+    /** The right a request with this method needs. */
+    public function capabilityFor(string $method): string
+    {
+        return $this->looking !== null && $this->isSafe($method) ? $this->looking : $this->capability;
+    }
+
+    /** One of the shop's staff's: not public, not a customer's own. */
+    public function isStaff(): bool
+    {
+        return Capability::isStaff($this->capability);
     }
 
     public function isPublic(): bool
@@ -135,7 +153,7 @@ final readonly class RouteDefinition
     }
 
     /**
-     * @return array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool}
+     * @return array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string}
      */
     public function toArray(): array
     {
@@ -150,14 +168,15 @@ final readonly class RouteDefinition
             'guard' => $this->guard,
             'changes' => $this->changes,
             'keys' => $this->keys,
+            'looking' => $this->looking,
         ];
     }
 
     /**
-     * @param array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool} $data
+     * @param array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string} $data
      */
     public static function fromArray(array $data): self
     {
-        return new self($data['action'], $data['path'], $data['methods'], $data['capability'], $data['nonce'], $data['requirements'], $data['signed'], $data['guard'], $data['changes'], $data['keys']);
+        return new self($data['action'], $data['path'], $data['methods'], $data['capability'], $data['nonce'], $data['requirements'], $data['signed'], $data['guard'], $data['changes'], $data['keys'], $data['looking'] ?? null);
     }
 }

@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** What the setup knows of a country: its money and units, how it taxes, what its law asks of a shop. */
-#[Route('/setup/countries/{country}', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['country' => '[A-Z]{2}'])]
+#[Route('/setup/countries/{country}', methods: ['GET'], capability: Capability::VIEW_SETTINGS, requirements: ['country' => '[A-Z]{2}'])]
 final readonly class ShowCountryProfileAction implements RequestHandlerInterface
 {
     public function __construct(

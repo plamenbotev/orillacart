@@ -22,7 +22,7 @@ final readonly class CouponsPage implements AdminPage
 
     public function capability(): string
     {
-        return Capability::MANAGE_SHOP;
+        return Capability::VIEW_MARKETING;
     }
 
     public function script(): string

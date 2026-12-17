@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Adds a variation to a product, one option of each attribute it differs in, with its own price, stock and measures.
  */
 #[Tool(risk: Tool::CHANGES)]
-#[Route('/products/{id}/variations', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/products/{id}/variations', methods: ['POST'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class CreateVariationAction implements RequestHandlerInterface
 {
     public function __construct(

@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The webhooks, and the topics they can listen to. */
 #[Tool(leftOut: 'Webhooks are managed by a shop manager logged in: their secrets sign what the shop sends.')]
-#[Route('/webhooks', methods: ['GET'], capability: Capability::MANAGE_SHOP)]
+#[Route('/webhooks', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS)]
 final readonly class ListWebhooksAction implements RequestHandlerInterface
 {
     public function __construct(

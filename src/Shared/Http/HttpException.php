@@ -38,6 +38,12 @@ final class HttpException extends \RuntimeException
         return new self(403, 'orillacart_forbidden', 'You are not allowed to do this.');
     }
 
+    /** One of the shop's staff, whose role does not hold the right the route names. */
+    public static function missingRight(): self
+    {
+        return new self(403, 'orillacart_forbidden', 'Your role in the shop does not include this. Ask a shop manager if your work needs it.');
+    }
+
     public static function invalidNonce(): self
     {
         return new self(403, 'orillacart_invalid_nonce', 'The link you followed has expired. Reload the page and try again.');

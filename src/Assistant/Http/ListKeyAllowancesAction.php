@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The tools the owner let the AI assistant that uses a key run without asking, each until when, the soonest to run out first. */
 #[Tool(leftOut: 'API keys are managed by a shop manager logged in, never with a key.')]
-#[Route('/api-keys/{id}/assistant/allowances', methods: ['GET'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/api-keys/{id}/assistant/allowances', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '\d+'])]
 final readonly class ListKeyAllowancesAction implements RequestHandlerInterface
 {
     public function __construct(

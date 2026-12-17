@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** The shop notes something about a customer, for itself; the customer does not see it. */
 #[Tool(unasked: 'a note for the shop only')]
-#[Route('/customers/{id}/notes', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/customers/{id}/notes', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class AddCustomerNoteAction implements RequestHandlerInterface
 {
     public function __construct(

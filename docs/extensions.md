@@ -707,7 +707,9 @@ if ($registry->version() >= 15) {
   it, one any of the shop's tools has (its routes', WordPress's, the setup's, `find_tools`…), or one that is not
   lowercase letters, digits and underscores, is left out and logged, as is a schema that is not an object's.
 - **The description** is what the model reads first: say what the tool does and what it changes.
-- **The shop checks before `run()`**: the user's capability, the key's scope (a read-only key is offered only
+- **The shop checks before `run()`**: the user's capability and the key's role (`capability()` may name one of
+  the shop's rights, such as `orillacart_orders`, so that an order desk's assistant has the tool; with
+  `manage_orillacart` it is a full manager's alone), the key's scope (a read-only key is offered only
   tools whose `readOnly()` is true), and the owner's choices for the key. A tool with a `risk()` the owner wants
   to be asked about waits for their yes: `MONEY`, `DELETING`, `CUSTOMERS`, `OPENING`, `PUBLISHING` or `CHANGES`.
   A tool that does not only read and whose `risk()` is null is `CHANGES`: an add-on's change always waits for

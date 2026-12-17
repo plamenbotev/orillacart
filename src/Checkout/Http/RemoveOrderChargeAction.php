@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Takes a charge the shop added off an order on hold, by the line's place in the order; an add-on's stays. */
 #[Tool(risk: Tool::MONEY)]
-#[Route('/orders/{id}/charges/{line}', methods: ['DELETE'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+', 'line' => '\d+'])]
+#[Route('/orders/{id}/charges/{line}', methods: ['DELETE'], capability: Capability::ORDERS, requirements: ['id' => '\d+', 'line' => '\d+'])]
 final readonly class RemoveOrderChargeAction implements RequestHandlerInterface
 {
     public function __construct(

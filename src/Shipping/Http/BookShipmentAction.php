@@ -22,7 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * is emailed the tracking.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/orders/{id}/shipments', methods: ['POST'], capability: Capability::MANAGE_SHOP, requirements: ['id' => '\d+'])]
+#[Route('/orders/{id}/shipments', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class BookShipmentAction implements RequestHandlerInterface
 {
     public function __construct(

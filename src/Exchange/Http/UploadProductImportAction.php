@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Reads a products file, a multipart upload with the file in the "file" field, ready to start.
  */
 #[Tool(unasked: 'a file for an import, which start_product_import runs')]
-#[Route('/imports/products', methods: ['POST'], capability: Capability::MANAGE_SHOP)]
+#[Route('/imports/products', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class UploadProductImportAction implements RequestHandlerInterface
 {
     private const int MAX_SIZE = 50 * 1024 * 1024;
