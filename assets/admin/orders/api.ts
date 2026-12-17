@@ -774,6 +774,8 @@ export interface NewOrder {
 	pickup_point: string | null;
 	/** A business customer's VAT number, checked as checkout checks it, for the reverse charge. */
 	vat_number: string | null;
+	/** Made to try the shop out (design 62): never emailed, invoiced or counted. Set now or never. */
+	test: boolean;
 }
 
 /**

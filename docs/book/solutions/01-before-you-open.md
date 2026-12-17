@@ -21,7 +21,7 @@ Work through it with the shop still showing *Opening soon* (Manual, Chapter 1).
 ### The shop can sell
 
 - [ ] **Shop › Setup › Open** says *Nothing stops the shop from selling*, and you have read its *Advised* list.
-- [ ] **Shop › System › Status** shows nothing marked *Attention*.
+- [ ] **Shop › System › Status** shows nothing marked *Needs fixing*.
 
 ### Products
 

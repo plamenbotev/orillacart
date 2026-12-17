@@ -65,6 +65,9 @@ describe( 'StatusScreen', () => {
 			if ( path.startsWith( '/orillacart/v1/problems' ) ) {
 				return Promise.resolve( problems );
 			}
+			if ( path === '/orillacart/v1/test-data' ) {
+				return Promise.resolve( { orders: 0, customers: 0 } );
+			}
 			return Promise.resolve(
 				path.startsWith( '/orillacart/v1/change-log' )
 					? changes
@@ -96,6 +99,9 @@ describe( 'StatusScreen', () => {
 			if ( path === '/orillacart/v1/download-storage/answer' ) {
 				posted.push( options.data );
 				claim = null;
+			}
+			if ( path === '/orillacart/v1/test-data' ) {
+				return Promise.resolve( { orders: 0, customers: 0 } );
 			}
 			if ( path.startsWith( '/orillacart/v1/download-storage' ) ) {
 				return Promise.resolve( {
@@ -168,5 +174,56 @@ describe( 'StatusScreen', () => {
 				'PHP: 8.4.26',
 			].join( '\n' )
 		);
+	} );
+
+	it( 'counts the test data and removes it when asked', async () => {
+		let data = { orders: 2, customers: 1 };
+		const removed: string[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const path = String( options.path );
+			if ( path === '/orillacart/v1/test-data' ) {
+				if ( options.method === 'DELETE' ) {
+					removed.push( path );
+					const gone = data;
+					data = { orders: 0, customers: 0 };
+					return Promise.resolve( gone );
+				}
+				return Promise.resolve( data );
+			}
+			if ( path.startsWith( '/orillacart/v1/problems' ) ) {
+				return Promise.resolve( {
+					problems: [],
+					total: 0,
+					page: 1,
+					per_page: 50,
+				} );
+			}
+			if ( path.startsWith( '/orillacart/v1/change-log' ) ) {
+				return Promise.resolve( {
+					records: [],
+					total: 0,
+					page: 1,
+					pages: 1,
+					areas: [],
+				} );
+			}
+			return Promise.resolve( status );
+		} );
+
+		render( <StatusScreen /> );
+
+		await screen.findByText( '2 test orders and 1 test customer.' );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Remove the test data' } )
+		);
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Remove them' } )
+		);
+
+		await screen.findByText( 'The shop has no test data.' );
+		expect( removed ).toHaveLength( 1 );
+		expect(
+			screen.queryByRole( 'button', { name: 'Remove the test data' } )
+		).toBeNull();
 	} );
 } );

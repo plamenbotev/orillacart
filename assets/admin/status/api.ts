@@ -113,3 +113,22 @@ export function clearProblems(): Promise< void > {
 		parse: false,
 	} ).then( () => undefined );
 }
+
+/** The orders and customers made to try the shop out (design 62). */
+export interface TestData {
+	orders: number;
+	customers: number;
+}
+
+/** How many test orders and test customers the shop has. */
+export function fetchTestData(): Promise< TestData > {
+	return apiFetch< TestData >( { path: '/orillacart/v1/test-data' } );
+}
+
+/** Removes them all, open test orders cancelled first; answers how many went. */
+export function removeTestData(): Promise< TestData > {
+	return apiFetch< TestData >( {
+		path: '/orillacart/v1/test-data',
+		method: 'DELETE',
+	} );
+}

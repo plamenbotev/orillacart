@@ -13,6 +13,7 @@ import { type Check, fetchStatus, reportText, type Status } from './api';
 import { ChangeLogCard } from './ChangeLogCard';
 import { DownloadsFolderAnswer } from './DownloadsFolderAnswer';
 import { ProblemsCard } from './ProblemsCard';
+import { TestDataCard } from './TestDataCard';
 import { Page, Skeleton } from '../shared/ui';
 
 const LABELS: Record< Check[ 'status' ], string > = {
@@ -23,7 +24,8 @@ const LABELS: Record< Check[ 'status' ], string > = {
 
 /**
  * Shop → Status: the shop's checks (as Site Health and `wp orillacart doctor` run them), then what the shop,
- * WordPress and the server are, with a report to copy into a support request, and the changes shop managers made.
+ * WordPress and the server are, with a report to copy into a support request, the test data to remove, and the
+ * changes shop managers made.
  */
 export function StatusScreen() {
 	const [ status, setStatus ] = useState< Status | null >( null );
@@ -129,6 +131,7 @@ export function StatusScreen() {
 						</Card>
 					) ) }
 					<ProblemsCard />
+					<TestDataCard />
 					<ChangeLogCard />
 				</>
 			) }

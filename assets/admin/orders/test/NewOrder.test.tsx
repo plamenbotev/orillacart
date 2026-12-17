@@ -170,9 +170,71 @@ describe( 'NewOrder', () => {
 				email_customer: false,
 				pickup_point: null,
 				vat_number: null,
+				test: false,
 			},
 		} );
 		expect( onCreated ).toHaveBeenCalledWith( 12 );
+	} );
+
+	it( 'makes a test order when asked, which emails no one', async () => {
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
+				return Promise.resolve( {
+					customers: [],
+					total: 0,
+					page: 1,
+					pages: 1,
+				} );
+			}
+			if ( request.path.startsWith( '/orillacart/v1/product-choices' ) ) {
+				return Promise.resolve( [ { id: 10, name: 'Lamp' } ] );
+			}
+			if ( request.path === '/orillacart/v1/products/10' ) {
+				return Promise.resolve( {
+					id: 10,
+					name: 'Lamp',
+					offered: [],
+					variations: [],
+				} );
+			}
+			if ( request.path === '/orillacart/v1/orders/quote' ) {
+				return Promise.resolve( quote );
+			}
+			return Promise.resolve( { number: 13 } );
+		} );
+		const user = userEvent.setup();
+		render( <NewOrder onCreated={ jest.fn() } onBack={ jest.fn() } /> );
+
+		await user.type(
+			screen.getByLabelText( 'Email' ),
+			'trial@example.com'
+		);
+		await user.type( screen.getByLabelText( 'Add a product' ), 'Lam' );
+		await user.click(
+			await screen.findByRole( 'option', { name: 'Lamp' } )
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await user.click(
+			await screen.findByLabelText( 'Email the customer' )
+		);
+		await user.click( screen.getByLabelText( 'A test order' ) );
+
+		// A test order is never emailed, so the choice to email goes.
+		expect( screen.queryByLabelText( 'Email the customer' ) ).toBeNull();
+		await user.click(
+			screen.getByRole( 'button', { name: 'Create the order' } )
+		);
+
+		const created = mockedFetch.mock.calls.find(
+			( [ request ] ) =>
+				request.path === '/orillacart/v1/orders' &&
+				request.method === 'POST'
+		);
+		expect( created?.[ 0 ].data ).toMatchObject( {
+			test: true,
+			email_customer: false,
+		} );
 	} );
 
 	it( 'sends a business’s VAT number with the quote and the order, and says whether the reverse charge applies', async () => {

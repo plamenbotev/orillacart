@@ -1,0 +1,131 @@
+import {
+	Button,
+	Card,
+	CardBody,
+	CardHeader,
+	Notice,
+} from '@wordpress/components';
+import { useEffect, useState } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
+
+import { errorMessage } from '../shared/api';
+import { useConfirm } from '../shared/useConfirm';
+import { fetchTestData, removeTestData, type TestData } from './api';
+
+/**
+ * "2 test orders and 1 test customer.", naming only what there is.
+ * @param data
+ */
+function counted( data: TestData ): string {
+	const orders = () =>
+		sprintf(
+			/* translators: %d: how many */
+			_n( '%d test order', '%d test orders', data.orders, 'orillacart' ),
+			data.orders
+		);
+	const customers = () =>
+		sprintf(
+			/* translators: %d: how many */
+			_n(
+				'%d test customer',
+				'%d test customers',
+				data.customers,
+				'orillacart'
+			),
+			data.customers
+		);
+	if ( data.customers === 0 ) {
+		/* translators: %s: "2 test orders" */
+		return sprintf( __( '%s.', 'orillacart' ), orders() );
+	}
+	if ( data.orders === 0 ) {
+		/* translators: %s: "1 test customer" */
+		return sprintf( __( '%s.', 'orillacart' ), customers() );
+	}
+	return sprintf(
+		/* translators: 1: "2 test orders", 2: "1 test customer" */
+		__( '%1$s and %2$s.', 'orillacart' ),
+		orders(),
+		customers()
+	);
+}
+
+/**
+ * The orders and customers made to try the shop out (design 62): how many there are, and the one step that
+ * removes them all. Sales and real customers are not among them, so nothing here can remove one.
+ */
+export function TestDataCard() {
+	const [ data, setData ] = useState< TestData | null >( null );
+	const [ error, setError ] = useState< string | null >( null );
+	const [ removing, setRemoving ] = useState( false );
+	const [ confirmation, confirm ] = useConfirm();
+
+	useEffect( () => {
+		void fetchTestData()
+			.then( setData )
+			.catch( ( failure: unknown ) =>
+				setError( errorMessage( failure ) )
+			);
+	}, [] );
+
+	const remove = () => {
+		setRemoving( true );
+		void removeTestData()
+			.then( fetchTestData )
+			.then( setData )
+			.catch( ( failure: unknown ) =>
+				setError( errorMessage( failure ) )
+			)
+			.finally( () => setRemoving( false ) );
+	};
+
+	const some = data !== null && data.orders + data.customers > 0;
+
+	return (
+		<Card className="orillacart-card">
+			{ confirmation }
+			<CardHeader>
+				<h2>{ __( 'Test data', 'orillacart' ) }</h2>
+			</CardHeader>
+			<CardBody>
+				<p>
+					{ __(
+						'Orders and customers made to try the shop out. They send no email, take no invoice number and are left out of the reports. Tick “A test order” when you add an order to make one.',
+						'orillacart'
+					) }
+				</p>
+				{ error !== null && (
+					<Notice status="error" isDismissible={ false }>
+						{ error }
+					</Notice>
+				) }
+				{ data !== null && ! some && (
+					<p>{ __( 'The shop has no test data.', 'orillacart' ) }</p>
+				) }
+				{ data !== null && some && (
+					<>
+						<p>{ counted( data ) }</p>
+						<Button
+							variant="secondary"
+							isDestructive
+							isBusy={ removing }
+							disabled={ removing }
+							onClick={ () =>
+								confirm(
+									__(
+										'Remove every test order and test customer? Open test orders are cancelled first, so their stock comes back. Sales and real customers stay.',
+										'orillacart'
+									),
+									remove,
+									__( 'Remove them', 'orillacart' )
+								)
+							}
+						>
+							{ __( 'Remove the test data', 'orillacart' ) }
+						</Button>
+					</>
+				) }
+			</CardBody>
+		</Card>
+	);
+}

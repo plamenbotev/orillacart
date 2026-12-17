@@ -166,8 +166,15 @@ itself, which the books need. Chapter 8 covers a customer's right to be forgotte
 
 ## Test orders
 
-An order marked **Test** was made to try something out (Chapter 1). It sends no email, takes no invoice
-number, and is left out of the reports and the exports. Test orders are removed together, not one by one.
+An order marked **Test** was made to try something out. It sends no email, takes no invoice number, and is
+left out of the reports and the exports.
+
+To make one, tick **A test order** on the **Add order** screen. The choice to email the customer then goes,
+since a test order emails no one. The mark is set when the order is made and never later: a real order cannot
+become a test, and a test cannot become a sale. Every order of a test customer is a test order too.
+
+Test orders are removed together, not one by one: **Shop › System › Status › Test data** counts them and has
+**Remove the test data**. Open ones are cancelled first, so that their stock comes back.
 
 ## Good practice
 

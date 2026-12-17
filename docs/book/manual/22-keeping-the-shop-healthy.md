@@ -12,7 +12,7 @@ of three marks:
 | --- | --- |
 | **Good** | Nothing to do |
 | **Worth a look** | Not broken, but it will cost you if left |
-| **Attention** | Something is wrong now |
+| **Needs fixing** | Something is wrong now |
 
 Each check that is not good says what to do, and often links to the place. **Home** counts the ones that
 need you (Chapter 2).
@@ -33,6 +33,15 @@ Some of what it checks:
 | **The key of the shop's credentials** | Whether stored secrets are sealed with the current key |
 
 **Copy the report for support** copies the whole list as text, to send to whoever helps you.
+
+Below the checks, the same screen holds:
+
+- what the shop, WordPress and the server are;
+- **Problems**: what went wrong that you should hear of, each once, with how often; kept for a month;
+- **Test data**: how many test orders and test customers the shop has, and **Remove the test data**
+  (Chapter 6);
+- **Changes**: what shop managers changed in the shop's screens and through its API; kept for a year.
+  Passwords and keys are not kept in it.
 
 Look at this screen after installing, after moving to a new server, after every update, and whenever
 something feels wrong.

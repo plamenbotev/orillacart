@@ -108,7 +108,7 @@ Read only.
 
 ## Keeping it honest
 
-- **Read the change log weekly** at first (behind **Choose…**, under *Change log and problems*).
+- **Read the change log weekly** at first (**Shop › System › Status › Changes**).
 - **Ask for a plan before a large task**: *"Tell me what you would do, and do nothing yet."*
 - **Use test data** to try a routine before it runs on real orders (Solution 2).
 - **Revoke and reconnect** if you are ever unsure what a key may do. It takes a minute.

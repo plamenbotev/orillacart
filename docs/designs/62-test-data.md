@@ -30,6 +30,11 @@ the list. Extensions see `test` in the order map and decide for their own record
 one cancelled first so its stock comes back, then every test customer's account and what the shop kept of them.
 A sale cannot be removed this way. `GET /test-data` counts what there is.
 
+**In the admin (PLAN 1041, 2026-12-17).** The New order screen has "A test order", which sends `test: true` and
+takes away the choice to email the customer; Status has a Test data card that counts (`GET /test-data`) and,
+after asking, removes (`DELETE /test-data`). No screen makes a customer for the shop, so a test customer is
+still made through the assistant, the API or an extension's test; their orders are test orders wherever placed.
+
 ## Left out
 
 A shop-wide "hold all mail" switch for a staging copy of a live site: a separate feature. Marking an existing

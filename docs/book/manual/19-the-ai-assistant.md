@@ -15,7 +15,8 @@ Three facts make this safe enough to use on a real shop:
    tool runs the same request the admin's screen sends, with the same checks.
 2. **It asks before anything that matters.** You decide what "matters" means, below.
 3. **Everything it changes is recorded** in the change log, marked as done through the assistant, with the
-   name of the key it used. The log is behind **Choose…** beside the key, under *Change log and problems*.
+   name of the key it used. The log is under **Shop › System › Status › Changes**, and behind **Choose…**
+   beside the key.
 
 ## Connecting
 
@@ -112,7 +113,9 @@ is told to no webhook and no tax service, and is left out of the reports and the
 shows it with a **Test** badge.
 
 Ask the assistant to *show the test data* to count it, and to *remove the test data* when you are done. Open
-test orders are cancelled first, so their stock comes back. Sales and real customers are never touched.
+test orders are cancelled first, so their stock comes back. Sales and real customers are never touched. You
+can do both yourself under **Shop › System › Status › Test data**, and make a test order with the tick on
+the **Add order** screen (Chapter 6).
 
 ## Things to ask
 

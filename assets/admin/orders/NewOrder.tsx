@@ -50,6 +50,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 	const [ payment, setPayment ] = useState( '' );
 	const [ paid, setPaid ] = useState( false );
 	const [ emailCustomer, setEmailCustomer ] = useState( false );
+	const [ test, setTest ] = useState( false );
 	const [ pickupPoint, setPickupPoint ] = useState( '' );
 	const [ note, setNote ] = useState( '' );
 	const [ vatNumber, setVatNumber ] = useState( '' );
@@ -148,12 +149,14 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 			payment: payment === '' ? null : payment,
 			paid,
 			note,
-			email_customer: emailCustomer,
+			// A test order emails no one, whatever was ticked before.
+			email_customer: emailCustomer && ! test,
 			pickup_point:
 				( quote?.pickup_points.length ?? 0 ) > 0 && pickupPoint !== ''
 					? pickupPoint
 					: null,
 			vat_number: vat,
+			test,
 		} )
 			.then( ( order ) => onCreated( order.number ) )
 			.catch( ( reason: unknown ) => {
@@ -323,14 +326,28 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 							onChange={ setPaid }
 						/>
 						<CheckboxControl
-							label={ __( 'Email the customer', 'orillacart' ) }
+							label={ __( 'A test order', 'orillacart' ) }
 							help={ __(
-								'They get the order received or confirmed email, as after checkout. You can also send it later from the order.',
+								'To try the shop out: it sends no email, takes no invoice number and is left out of the reports. It cannot be made a real order later. Test orders are removed together, under System → Status.',
 								'orillacart'
 							) }
-							checked={ emailCustomer }
-							onChange={ setEmailCustomer }
+							checked={ test }
+							onChange={ setTest }
 						/>
+						{ ! test && (
+							<CheckboxControl
+								label={ __(
+									'Email the customer',
+									'orillacart'
+								) }
+								help={ __(
+									'They get the order received or confirmed email, as after checkout. You can also send it later from the order.',
+									'orillacart'
+								) }
+								checked={ emailCustomer }
+								onChange={ setEmailCustomer }
+							/>
+						) }
 						<TextareaControl
 							label={ __(
 								'Note from the customer',

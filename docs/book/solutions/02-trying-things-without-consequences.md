@@ -9,7 +9,7 @@ without emailing anyone, without using an invoice number, and without the trial 
 | --- | --- | --- |
 | **A copy of the site** (staging) | Anything risky: an update, a new theme, a large import | Must be made and kept; it is not the real shop, so some things differ |
 | **Real orders, cancelled afterwards** | Nothing, really | Each is counted until cancelled, emails the address it was placed with, and a paid one takes an invoice number for good |
-| **Test data on the real shop** | Everything about an *order*: prices, tax, shipping, discounts, an extension's rules | Made through the assistant today, not from the admin screens |
+| **Test data on the real shop** | Everything about an *order*: prices, tax, shipping, discounts, an extension's rules | The order is taken by you in the admin, not placed at the storefront's checkout |
 | **Test mode of the payment provider** | The payment itself | While it is on, nobody can pay for real: not for a shop that is open |
 
 **We recommend test data for everyday trials, a copy of the site for anything that changes the shop itself,
@@ -36,7 +36,15 @@ Every order of a test customer is a test order, from checkout too.
 
 ### Making it
 
-Connect an assistant (Manual, Chapter 19) and ask in words:
+**In the admin:** **Shop › Orders › Add order**, fill in the customer and the items as for any order you take
+yourself, and tick **A test order** before **Create the order**. Tick **Already paid** as well to see what a
+paid order does. The order is priced as checkout would price it: taxes, shipping, discounts, and the rules of
+your extensions.
+
+**Shop › System › Status › Test data** says how many test orders and test customers there are, and **Remove
+the test data** removes them all.
+
+**With an assistant** (Manual, Chapter 19), ask in words:
 
 - *"Make a test customer in Sofia."*
 - *"Place a test order for two Ceramic Mugs for that customer, shipped by courier, and show me the totals."*

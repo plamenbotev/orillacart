@@ -66,10 +66,11 @@ fill in an address and choose how to pay.
 Then open **Shop › Orders**. Your order is at the top. Open it and follow it through: mark it paid, ship it,
 complete it (Chapter 6). Look at the emails that arrived on the way (Chapter 16).
 
-> **An order you place to try the shop is a real order.** It is counted in the reports like any other. Cancel
-> it when you are done. Records that are *marked* as test data are different: they are never emailed,
-> invoiced or counted, and are removed together in one step. Today they are made by the shop's assistant
-> (Chapter 19), which you can ask for "a test order for two mugs".
+> **An order you place at checkout to try the shop is a real order.** It is counted in the reports like any
+> other, and once paid it takes an invoice number. To try things without that, make a **test order**: in
+> **Shop › Orders › Add order**, tick **A test order**. It sends no email, takes no invoice number and is left
+> out of the reports. When you are done, **Shop › System › Status › Test data** removes every test order in
+> one step. Use the checkout for the one real order that proves the whole path, and test orders for the rest.
 
 ## Opening
 

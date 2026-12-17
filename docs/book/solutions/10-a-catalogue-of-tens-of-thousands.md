@@ -104,7 +104,7 @@ Every extension that runs at checkout or on a listing runs for every shopper.
 ## Check it works
 
 - **System › Background jobs**: *longest wait* stays in seconds through your busiest hour.
-- **System › Status**: nothing marked *Attention*.
+- **System › Status**: nothing marked *Needs fixing*.
 - A category page and a search, timed logged out, at a busy time.
 - An import of a full supplier file, started in the afternoon: shoppers notice nothing.
 
