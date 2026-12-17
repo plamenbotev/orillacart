@@ -1,0 +1,92 @@
+# 17. Pages and legal
+
+**This chapter:** the pages the law asks a shop to show, how the shop helps you keep them true, and what
+checkout asks of the customer before an order.
+
+> Nothing here is legal advice. The shop gives you the places and keeps the facts up to date. What your pages
+> must say is a question for the law that applies to you, and for a lawyer.
+
+## The legal pages
+
+**Settings › Pages and legal › Legal pages** names the WordPress page for each:
+
+| Page | Says | The shop |
+| --- | --- | --- |
+| **Terms of sale** | The contract between you and the buyer | Checkout links them, and can ask for them to be accepted |
+| **Right of withdrawal** | How a consumer may cancel a purchase | Checkout links it below the order button. Required in the EU and the UK. |
+| **Withdraw from contract** | The page where a consumer actually withdraws | Every page links it at its foot. Required in the EU. |
+| **Shipping and payment** | Where you ship, what it costs, how customers pay | Kept up to date from your settings |
+| **Legal notice** | Who sells: name, address, registration, VAT number (*Impressum*) | Kept up to date from your settings |
+
+A draft can be chosen while it is being written. The **Open** step of the setup (Chapter 1) tells you which
+are still unpublished.
+
+The privacy policy is WordPress's own: WordPress's **Settings › Privacy**. The shop adds a suggested section to
+WordPress's policy guide saying what it keeps (Chapter 8).
+
+## Two kinds of pages
+
+The five pages are not alike, and the difference saves work.
+
+**Pages you write.** *Terms of sale* and *Right of withdrawal* are your words. The setup's **Legal** step
+offers to draft them, as drafts for you to check and publish. A draft is a starting point. Read every
+sentence against your own business before publishing.
+
+**Pages that write themselves.** *Shipping and payment* and *Legal notice* hold a block each, and the block
+prints what the shop knows:
+
+- The **Shipping and payment** block shows where the shop ships and what it costs, and the ways to pay, *as
+  the shop has them now*. Add a carrier or change a rate, and the page is already right.
+- The **Legal notice** block shows the seller's name, address, contacts, registration and VAT number, as the
+  invoices name them (Chapter 7).
+
+You may write around the blocks. What is inside them cannot drift away from what the shop actually does,
+which is the usual way a legal page becomes wrong.
+
+## Withdrawing from a contract
+
+EU law asks online shops to give consumers a way to withdraw from a purchase as easily as they made it. The
+**Withdraw from contract** block is that way: a consumer names their order and withdraws from all of it or
+from some items.
+
+Keep this page published and chosen in the settings. Every page of the site then links it at its foot.
+
+Withdrawal is the law's minimum for consumers. **Returns** (Chapter 6) are your own policy on top of it: how
+long you take goods back, and from whom.
+
+## At checkout
+
+**At checkout**, on the same screen:
+
+- **Checkout asks customers to accept the terms of sale.** A box the customer must tick, linked to the terms.
+- **The order button says**: *Place order*, *Buy now*, or *Order with obligation to pay*.
+
+The second is not a matter of taste. In the EU the button must say that ordering means paying. Choose **Buy
+now** or **Order with obligation to pay** if you sell to consumers there.
+
+## Prices and the law
+
+Three settings elsewhere exist because of consumer law:
+
+| Setting | Where | Why |
+| --- | --- | --- |
+| **Show the lowest price of the last 30 days on sales** | **Settings › General › Selling** | The EU's Omnibus directive asks it of shops that announce a price reduction |
+| **Text after prices**, such as *incl. VAT* | **Settings › Tax** | Consumers must see whether tax is included |
+| Verified buyers on reviews | **Settings › Storefront › Reviews** | Shops must say whether reviews come from real buyers |
+
+## Changes by the assistant
+
+If you let an AI assistant work on the shop (Chapter 19), it may draft and change these pages. Publishing one,
+changing a published one, or taking one down **asks you first**, under its own tick, and shows you the page
+and its text. A page your customers rely on does not change without a person reading it.
+
+## Good practice
+
+- **Publish all five before opening**, and the privacy policy.
+- **Use the blocks for facts.** Never type your shipping prices into a legal page by hand.
+- **Reread your terms when you change how you sell**: a new country, a new way to pay, returns, gift cards.
+- **Have a lawyer read the pages once.** It costs less than the first dispute.
+- **Keep the date of the last change on the terms**, and keep old versions. A customer's contract is the one
+  that was published when they ordered.
+
+Next: Chapter 18, *Several currencies and languages*.

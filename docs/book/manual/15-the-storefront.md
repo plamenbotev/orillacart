@@ -1,0 +1,175 @@
+# 15. The storefront
+
+**This chapter:** what shoppers see, and how you shape it: the shop's pages, its blocks, filters and search,
+reviews, wishlists, the store notice, and what the shop tells search engines.
+
+## Pages and blocks
+
+The storefront is made of ordinary WordPress pages that hold the shop's **blocks**. You arrange them in the
+editor you use for any page, and your theme decides how they look.
+
+The setup made four pages. **Settings › Pages and legal › Shop pages** says which page each part is on:
+
+| Page | Holds | Without it |
+| --- | --- | --- |
+| **Shop** | The **Products** block: the catalogue | Nothing is listed |
+| **Cart** | The **Cart** block | Products cannot be bought |
+| **Checkout** | The **Checkout** block. Receipts are shown there too. | Nobody can order |
+| **Account** | The **Customer account** block | Customers cannot log in |
+
+To move a part of the shop to another page, put its block there and choose that page here.
+
+## The blocks
+
+You do not need most of these on the first day: the setup's pages already hold the right ones. They are what
+you reach for when you want a page to be different.
+
+**The catalogue**
+
+| Block | Shows |
+| --- | --- |
+| **Products** | The shop: products with their prices, by category, with search |
+| **Product filters** | Brands, the shop's filters, price and stock, with how many products each choice leaves |
+| **Active filters** | The choices narrowing the list, each removable |
+| **Products sort**, **Products count**, **Products pagination** | Sorting, "Showing 13–24 of 57", and the page links. Place them anywhere on the page. |
+| **Product search** | A search box |
+| **Product categories**, **Product brands** | The categories as pictures, the brands as tiles or a list |
+| **Breadcrumbs** | The way to the page: Home › Shop › category › product |
+
+**One product**
+
+| Block | Shows |
+| --- | --- |
+| **Product card** | What each product in a list shows; the blocks inside it are yours to arrange |
+| **Single product** | One product anywhere, such as on a landing page |
+| **Product title**, **image**, **gallery**, **price**, **short description**, **SKU**, **stock**, **rating** | Each one thing about the product |
+| **Add to cart**, **Product button** | The way to buy: choices, quantity and button |
+| **Product specifications** | A table of its attributes, weight and size |
+| **Product reviews**, **Product downloads**, **Product share** | Reviews and the form to write one; the files a buyer gets; links to share |
+| **Delivery estimate** | By when it arrives, ordered now |
+| **Related products** | Products like this one, or its upsells |
+| **Recently viewed products** | What this shopper looked at lately |
+
+**Selling more**
+
+| Block | Shows |
+| --- | --- |
+| **Product promotions** | The promotions that apply to the product, in words: "Buy 2, get 1 free" |
+| **Promotion progress** | What the cart still needs for the shop's promotions, nearest first |
+| **Free shipping progress** | How much more the cart needs to ship free |
+| **Store notice** | A line over the shop's pages |
+| **Wishlist** | The products the shopper saved for later |
+
+**Buying, and the rest**
+
+| Block | Shows |
+| --- | --- |
+| **Mini cart** | The number of items in the cart, for the site's header |
+| **Cart**, **Checkout**, **Customer account** | The three pages above |
+| **Currency switcher** | Prices in another currency the shop offers (Chapter 18) |
+| **Shipping and payment**, **Legal notice**, **Withdraw from contract** | Pages the law asks for, kept up to date from your settings (Chapter 17) |
+| **Extension page** | A page that an extension brings (Chapter 21) |
+
+## Filters
+
+**Shop › Catalog › Filters and search** decides what shoppers can narrow the shop by.
+
+A **shop filter** covers one or more attributes: a filter *Size* that covers the attribute *Size* of every set
+that has one. **Add filter**, name it, choose the attributes it covers, and give it its place in the order.
+
+Three things the shop does by itself:
+
+- Each choice shows **how many products it leaves**, so a shopper never clicks into an empty list.
+- A filter shows only where the products in view have values for it. Lamps are not asked for a size.
+- With **Leave out a shop filter with a single value** (under **Settings › Storefront › Shoppers**), a filter
+  that would narrow nothing is not shown.
+
+Every category offers the shop's filters in their order, unless it chooses its own on its edit screen under
+**Products › Categories**.
+
+## Search
+
+On the same screen, **Search with** chooses what answers the search box:
+
+| Choice | For |
+| --- | --- |
+| **The shop's database (no setup)** | Most shops |
+| **OpenSearch (typos forgiven, for big catalogs)** | Large catalogues, with a search server of your own |
+
+The screen says how many products are waiting to be indexed. **Rebuild the index** starts it afresh; you
+should rarely need it.
+
+## Reviews
+
+**Settings › Storefront › Reviews**: who may review products.
+
+| Choice | Means |
+| --- | --- |
+| **Anyone may review; reviews from buyers are marked** | Open, with a *verified buyer* mark |
+| **Only customers who bought the product** | Verified buyers only |
+| **No reviews** | None |
+
+A verified buyer is a customer who bought the product, known by their account or by the link in their
+order's emails.
+
+Reviews are WordPress comments. WordPress's **Settings › Discussion** decides whether they wait for your
+approval, the **Comments** screen is where you approve and answer them, and a product's *Allow comments* box turns its
+reviews on or off.
+
+## What shoppers keep
+
+**Settings › Storefront › Shoppers**:
+
+- **Who may keep a wishlist**: everyone (a visitor's wishlist stays in their browser and joins their account
+  when they log in), customers with an account, or nobody.
+- **Show the products a shopper viewed lately**: under each product, and wherever the *Recently viewed
+  products* block is. Their browser keeps the list; the shop does not.
+
+## The store notice
+
+**Settings › Storefront › Store notice** is a line over the shop's pages: *Free delivery this week.*
+
+1. Tick **Show a notice over the shop's pages** and write the **Notice** (up to 300 characters).
+2. Optionally give it a **Link** (an address starting with `https://`, or with `/` for a page of this site)
+   and a **Link text**.
+3. **Shoppers may close it**: their browser remembers, until the notice changes.
+
+It appears wherever the **Store notice** block is. Add that block to the site's header once, in the Site
+Editor; from then on you only change the words here.
+
+## Search engines and sharing
+
+**Settings › Storefront › Search engines and sharing**:
+
+- **Describe products to search engines**: structured data with the price, stock, barcode, brand, stars and
+  reviews, which is what earns the rich results in Google and others. Leave it on.
+- **Link previews on social sites and in chat apps**: *Unless an SEO plugin adds them* (the safe choice),
+  *Always*, or *Never*.
+- **Send the shop's events to Google Tag Manager**: products viewed, added to the cart, checkouts begun and
+  orders placed, as Google Analytics 4 ecommerce events. The Tag Manager container itself comes from its own
+  plugin.
+
+## Selling without a checkout
+
+Under **Settings › General › Selling**:
+
+- **Catalog only: show products, take no orders.**
+- **Hide prices; shoppers ask for them.** A product can show its price anyway (Chapter 3).
+- **Minimum order**: the least the items must come to. The cart says how much more is needed.
+
+## The look
+
+How the shop looks is your theme's work. The shop's pages are made of blocks, so a block theme's Site Editor
+can rearrange the product page, the product card and the header as it does any other template.
+
+Developers can go further, replacing the shop's templates from a theme or an extension (Part III, Lesson 10).
+
+## Good practice
+
+- **Put the Mini cart and the Product search in the header**, on every page.
+- **Add "Free shipping progress" to the cart** when you offer free shipping from an amount.
+- **Keep the filters few and in the order shoppers think**: size before material.
+- **Answer reviews, the bad ones first.** The answer is read by everyone who comes after.
+- **Look at your shop on a phone** after every change to a page. Most of your shoppers are on one.
+
+Next: Chapter 16, *Emails and forms*.

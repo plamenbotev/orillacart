@@ -31,28 +31,28 @@ Chapters marked ✅ are written; the others are planned, in this order.
 
 | | Chapter | What it covers |
 | --- | --- | --- |
-| ⬜ | 1. A shop in an afternoon | Installing, the setup steps, test mode, the first product and the first test order |
-| ⬜ | 2. Home | What the first screen tells you each morning, and what it asks you to do |
-| ⬜ | 3. Products | Simple products and products with variations, prices, pictures, downloads, attribute sets |
-| ⬜ | 4. Stock | Stock levels, stockrooms, the stock sheet, what "in stock" means to a shopper |
-| ⬜ | 5. Import and export | Moving products, customers and orders in and out as files |
-| ⬜ | 6. Orders | The life of an order: placed, paid, shipped, completed; notes, refunds, returns |
-| ⬜ | 7. Invoices | Numbering, the PDF, credit notes, e-invoices |
-| ⬜ | 8. Customers | Customers, accounts and groups, balances, a person's data and their right to erase it |
-| ⬜ | 9. Coupons, discounts and price rules | Codes shoppers type, discounts that apply by themselves, prices by group or quantity |
-| ⬜ | 10. Gift cards | Selling them, paying with them, what is still owed on one |
-| ⬜ | 11. Reports | Sales, products, categories, customers, taxes, coupons: what each figure counts |
-| ⬜ | 12. Payments | Stripe, PayPal, offline ways of paying; what happens when a payment is late or disputed |
-| ⬜ | 13. Shipping | Zones, methods, rates by weight or total, free shipping, delivery estimates |
-| ⬜ | 14. Tax | Rates, groups, prices with or without tax, selling across borders |
-| ⬜ | 15. The storefront | The shop's pages, its blocks, filters and search, sorting, the theme |
-| ⬜ | 16. Emails and forms | What the shop sends and when; forms and what shoppers may upload |
-| ⬜ | 17. Pages and legal | Terms, withdrawal, the notices the law asks for |
-| ⬜ | 18. Several currencies and languages | Currencies and their rates; Polylang and WPML |
-| ⬜ | 19. The AI assistant | Connecting an assistant to the shop and deciding what it may do |
-| ⬜ | 20. Shoppers' AI agents | Letting a shopper's agent browse and prepare an order |
-| ⬜ | 21. Extensions and integrations | Installing, enabling, granting permissions, webhooks and keys |
-| ⬜ | 22. Keeping the shop healthy | Background jobs, Status, workers, a large catalogue, a network of sites |
+| ✅ | [1. A shop in an afternoon](manual/01-a-shop-in-an-afternoon.md) | Installing, the setup steps, test mode, the first product and the first test order |
+| ✅ | [2. Home](manual/02-home.md) | What the first screen tells you each morning, and what it asks you to do |
+| ✅ | [3. Products](manual/03-products.md) | Simple products and products with variations, prices, pictures, downloads, attribute sets |
+| ✅ | [4. Stock](manual/04-stock.md) | Stock levels, stockrooms, the stock sheet, what "in stock" means to a shopper |
+| ✅ | [5. Import and export](manual/05-import-and-export.md) | Changing many products with a file, taking orders out, moving the settings to another site |
+| ✅ | [6. Orders](manual/06-orders.md) | The life of an order: placed, paid, shipped, completed; notes, refunds, returns |
+| ✅ | [7. Invoices](manual/07-invoices.md) | Numbering, the PDF, credit notes, e-invoices |
+| ✅ | [8. Customers](manual/08-customers.md) | Customers, accounts and groups, balances, a person's data and their right to erase it |
+| ✅ | [9. Coupons, discounts and price rules](manual/09-coupons-discounts-and-price-rules.md) | Codes shoppers type, discounts that apply by themselves, prices by group or quantity |
+| ✅ | [10. Gift cards](manual/10-gift-cards.md) | Selling them, paying with them, what is still owed on one |
+| ✅ | [11. Reports](manual/11-reports.md) | Sales, products, categories, customers, taxes, coupons: what each figure counts |
+| ✅ | [12. Payments](manual/12-payments.md) | Stripe, PayPal, offline ways of paying; what happens when a payment is late or disputed |
+| ✅ | [13. Shipping](manual/13-shipping.md) | Zones, methods, rates by weight or total, free shipping, delivery estimates |
+| ✅ | [14. Tax](manual/14-tax.md) | Rates, groups, prices with or without tax, selling across borders |
+| ✅ | [15. The storefront](manual/15-the-storefront.md) | The shop's pages, its blocks, filters and search, sorting, the theme |
+| ✅ | [16. Emails and forms](manual/16-emails-and-forms.md) | What the shop sends and when; forms and what shoppers may upload |
+| ✅ | [17. Pages and legal](manual/17-pages-and-legal.md) | Terms, withdrawal, the notices the law asks for |
+| ✅ | [18. Several currencies and languages](manual/18-several-currencies-and-languages.md) | Currencies and their rates; Polylang and WPML |
+| ✅ | [19. The AI assistant](manual/19-the-ai-assistant.md) | Connecting an assistant to the shop and deciding what it may do |
+| ✅ | [20. Shoppers' AI agents](manual/20-shoppers-ai-agents.md) | Letting a shopper's agent browse and prepare an order |
+| ✅ | [21. Extensions and integrations](manual/21-extensions-and-integrations.md) | Installing, enabling, granting permissions, webhooks and keys |
+| ✅ | [22. Keeping the shop healthy](manual/22-keeping-the-shop-healthy.md) | Background jobs, Status, workers, a large catalogue, a network of sites |
 
 ### Part II. Solutions
 

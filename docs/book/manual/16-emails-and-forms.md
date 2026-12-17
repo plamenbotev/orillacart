@@ -1,0 +1,167 @@
+# 16. Emails and forms
+
+**This chapter:** the emails the shop sends, when, and how to change them; and forms, the questions you ask
+shoppers on a product or at checkout.
+
+## Who the emails come from
+
+**Settings › Emails › Sender**:
+
+| Field | Says |
+| --- | --- |
+| **From name** | Whom the customer sees as the sender |
+| **From address** | The address the emails come from |
+| **The shop's own emails go to** | Where news for you goes, such as a new order |
+
+Use a **From address** on your site's own domain. Mail servers distrust a shop at `example.com` that sends
+from an address somewhere else, and such emails land in spam. The **Open** step of the setup warns you about
+this, and **Send a test email** there shows whether mail leaves the site at all (Chapter 1).
+
+## The emails
+
+Each can be switched on or off under **Emails sent**.
+
+**To the customer, about an order**
+
+| Email | Sent when |
+| --- | --- |
+| **Order received (awaiting payment)** | An order is placed and waits for its money |
+| **Order confirmed** | It is paid |
+| **Items on backorder** | Part of it will come later |
+| **Shipment booked, with its tracking** | A parcel is booked with a carrier |
+| **Order shipped** | It is on its way |
+| **Ready to collect** | A pickup order is waiting |
+| **Order completed** | It is done |
+| **Reminder to pay** | An order on hold is still unpaid after the days you set |
+| **Order cancelled**, **Payment failed**, **Order refunded** | Each as it happens |
+| **Note to the customer** | You add a note to an order and tick *Email it to the customer* |
+| **New link to the order** | A guest's link to their order has expired and they ask for a new one |
+
+**To shoppers who asked**
+
+| Email | Sent when |
+| --- | --- |
+| **Cart reminder** | A cart was left at checkout, to those who ticked the box there |
+| **Back in stock** | An item they asked about is available again |
+| **Welcome to a new account** | An account is made |
+| **A gift card, to whom it is for** | A gift card is made or bought |
+
+**To the shop**
+
+| Email | Sent when |
+| --- | --- |
+| **New order** | An order is placed |
+| **An order needs attention** | Something about an order needs a person, such as a disputed payment |
+| **Payment failed**, **Refund made** | Each as it happens |
+| **Stock runs low** | Daily, listing the items |
+| **Tax exemption certificate to check** | A customer sent one |
+
+And to customers about their tax exemption certificate: approved or refused, and a month before it runs out.
+
+No email goes out about a test order, or to a test customer.
+
+### Two timings
+
+- **Remind to pay after (days)**: for orders on hold for a bank transfer or cheque. Not cash on delivery.
+- **Remind of a cart left at checkout after (hours)**: sent once, to customers who ticked the box at
+  checkout. From then the cart counts as abandoned, for the report (Chapter 11).
+
+**Coupon in the cart reminder** puts a code into that email, and its link puts the code into the cart. Used
+with care, it brings people back. Used always, it teaches them to leave the checkout and wait.
+
+## Sending an email again
+
+On an order, **Emails › Send again** sends any of its emails once more (Chapter 6). Use it after correcting an
+address, or when a customer says nothing arrived.
+
+## Changing what an email says
+
+Below the settings, **Templates** lists every email and every part the emails share (the address block, the
+list of items, the totals). **Edit** opens one.
+
+- What you see first is **the file's template**: the one that comes with the shop.
+- Saving keeps **your own** in its place. From then on a theme's file of the same name no longer applies.
+- **Send me a test** sends the email as it now reads to your own address.
+- **Reset to the file** deletes your own and uses the shop's again.
+
+In a shop with several languages, an email has a template **for every language**, and may have one of its own
+for a single language. Readers in a language without its own get the one for every language.
+
+Templates are written in Twig, the same template language extensions use (Part III, Lesson 10). They run in a
+sandbox: a template can print the values it is given and use the shop's filters such as `money` and
+`shop_date`, and nothing else.
+
+Change words freely. Before changing structure, send yourself a test, and look at it on a phone.
+
+## Forms
+
+A form is a set of questions for shoppers. **Settings › Forms** lists them; **Add form** makes one.
+
+There are two places a form can be asked, and they mean different things:
+
+| Asked on | The answers | For example |
+| --- | --- | --- |
+| **The product page** | go with the item bought, and can add to its price | An engraving, a name to print, a logo |
+| **Checkout** | go with the order | A purchase order number, a delivery note |
+
+A form stays where it is asked; you cannot move one from the product page to checkout later.
+
+### Setting up a form
+
+- **Name**: for you. Shoppers see the questions.
+- **For**: all products, some products, or products in some categories (their subcategories too). A checkout
+  form is asked when the cart holds one of those products.
+- For a checkout form, **where** it appears: with the billing address, with the shipping address (for orders
+  that ship), or with the order note.
+- **Order**: forms with lower numbers are asked first.
+
+### Questions
+
+**Add a question**, and choose its **Kind**:
+
+| Kind | Takes |
+| --- | --- |
+| **Text**, **Long text** | Words, up to **Most characters** |
+| **Number** | A number between **Lowest** and **Highest**; optionally whole numbers only |
+| **Date** | A day |
+| **Choice** | One of the **Choices**, shown as a drop-down list or as buttons |
+| **Tick box** | Yes or no. *Has to be ticked* makes it a consent. |
+| **File upload** | A file |
+
+Every question has its **Question** text, optional **Help shown under it** and **Placeholder**, and
+**Required**.
+
+Two things make forms more than a list of fields:
+
+- **Price added.** On a product form, a question, or a single choice of one, can add to the price of each
+  item when answered: *Engraving, +5.00*.
+- **Ask it** *always*, or **only when** another question is answered, optionally with certain answers. *Which
+  text?* is asked only when *Engraving* is ticked.
+
+### Files from shoppers
+
+For a **File upload** you choose the **files it takes** and the **largest file** (up to 20 MB).
+
+The shop treats what shoppers send with care, as the screen explains: pictures are written again as new
+files, and PDFs that run anything are refused. Only shop managers can download what shoppers send, from the
+order. **PDFs may hold links to web addresses** decides whether a PDF with a link is accepted; many CVs and
+brochures have links, and a link opens only when clicked.
+
+**Shop › System** checks that the shop can take the files its forms ask for.
+
+### Where the answers go
+
+Answers on a product appear with the item in the cart, on the order, in the emails and on the packing
+information. Answers at checkout appear on the order under *Other details*. Both can be exported with the
+orders (Chapter 5).
+
+## Good practice
+
+- **Send yourself every email once** before opening: place an order and walk it through.
+- **Keep the shop's own emails going to a mailbox someone reads.** *An order needs attention* is not sent for
+  fun.
+- **Ask only what you will use.** Every question at checkout costs orders.
+- **Prefer a choice to free text** where the answers are known. Choices can be counted, filtered and priced.
+- **Change email templates in small steps**, testing each.
+
+Next: Chapter 17, *Pages and legal*.

@@ -1,0 +1,146 @@
+# 14. Tax
+
+**This chapter:** how the shop works out tax: whose rate applies, tax groups and rates, prices with or without
+tax, business customers, and selling across borders.
+
+> The shop applies the rules you give it. It cannot tell you which rules apply to your business. Settle that
+> with a tax adviser, then set it up here.
+
+## The four questions
+
+Every tax setup answers four questions. **Settings › Tax** has one place for each.
+
+| Question | Where |
+| --- | --- |
+| Whose rate applies: the customer's place, or mine? | **Tax is based on** |
+| What kinds of goods do I sell? | **Tax groups** |
+| What is the rate for each kind, in each place? | The **rates** of each group |
+| Do my prices include the tax? | **Prices include tax** |
+
+## Whose rate applies
+
+**Tax is based on**:
+
+| Choice | Charges the rate of | Typical for |
+| --- | --- | --- |
+| **Customer's shipping address** | where the goods go | The United States; most shops that ship |
+| **Customer's billing address** | where the customer is | Digital goods |
+| **Shop's address** | your own place | A shop that sells only locally |
+| **Shop's address for EU customers, no tax outside the EU** | your country, for anyone in the EU | An EU shop below the EU's distance-selling threshold |
+| **EU customers' own country (OSS), no tax outside the EU** | each EU customer's country | An EU shop registered for the One-Stop-Shop |
+
+## Tax groups and rates
+
+A **tax group** is a kind of goods for tax: *Standard rate*, *Reduced rate*, *Zero rate*. Each product
+belongs to one (Chapter 3), and the **Default tax group** serves products and shipping rates that name none.
+Without a default, those are not taxed.
+
+Each group has its **rates**: a row for each place.
+
+| Column | Says |
+| --- | --- |
+| **Country**, **State**, **Postcodes** | Where the rate holds. *All states*, *all postcodes* for a whole country. |
+| **Rate** | The percentage |
+| **Name** | What the customer and the invoice call it: *VAT*, *ДДС*, *Sales tax* |
+| **Priority** | Which rate wins where several match |
+
+**Add rate** makes one. Two shortcuts save typing:
+
+- **Add the EU's standard rates** adds the standard rate of each EU country that has none yet. The screen
+  says as of when they were known. Check them against the EU's own list before relying on them.
+- **Rates as a CSV file**: **Import rates** and **Export rates**, in the columns WooCommerce uses, so a file
+  exported from WooCommerce imports as it is. Every row is checked before any is saved, and **Replace the
+  rates of** the group decides whether the file replaces or adds.
+
+The setup steps (Chapter 1) make the groups and rates of your own country for you.
+
+## Prices with or without tax
+
+**Prices include tax** says how you *enter* prices. Ticked, a price of 12.00 is what the customer pays, tax
+inside, as shops in the EU show them. Unticked, tax is added on top, as shops in the United States do.
+
+With prices that include tax, every customer pays them as entered, and the tax inside is their own
+country's. A customer who owes no tax, such as one abroad, pays the price less your own tax.
+
+How prices are *shown* is separate:
+
+| Setting | Options |
+| --- | --- |
+| **Prices in the shop** | As they are entered, with tax, or without tax |
+| **Prices in the cart and checkout** | The same three |
+| **Text after prices** | Such as *incl. VAT*. `{price_including_tax}` and `{price_excluding_tax}` stand for the two prices, so you can show both. |
+
+A trade shop enters prices without tax and shows them so; a consumer shop does the opposite. The totals and
+the tax lines are the same either way.
+
+## Shipping
+
+**Tax shipping like the items it carries.** Ticked, the price of shipping is shared out by what the items
+cost, and each share is taxed at those items' rates, as EU VAT asks: books and lamps shipped together are
+taxed partly at the books' rate. Unticked, shipping is taxed at its own tax group.
+
+## Business customers
+
+**Ask businesses for their VAT or tax number.** The number goes on the order and the invoice.
+
+For an EU shop it does more. A business **in another EU country than yours**, with a VAT number that the EU's
+VIES service confirms, buys without VAT and accounts for it itself: the *reverse charge*. When VIES cannot be
+asked, VAT is charged, which is the safe side.
+
+## Customers who are exempt
+
+**Customers send their tax exemption certificates.** Signed-in customers send a certificate (resale,
+nonprofit, government) with a copy of it, at checkout or in their account. You check it on the customer's
+page; once you approve it, their orders into the places it covers are not taxed. You can also record an
+exemption yourself (Chapter 8).
+
+## Rounding
+
+**Round the tax of each line.** Ticked, each item's tax is rounded to the cent and the rounded amounts are
+added up, as some accounting systems expect. Unticked, each rate is rounded once over the whole order, which
+is closer to the exact tax. The two can differ by a cent. Choose what your accounting software does.
+
+## Selling in the United States
+
+Three things are particular to the US:
+
+- **States that tax at the seller's address.** For sales within your own state, when it is one of these, tax
+  is charged at your shop's address instead of the customer's.
+- **Economic nexus.** A state may tax your sales into it once they cross its threshold in a year, even
+  without an office there. The **US economic nexus** table counts your sales into each state over the last
+  twelve months, this year and last year, against the threshold, and says where you stand. The thresholds are
+  yours to set, for every state and for single states.
+- **Tax codes.** A group, and a product, can carry the code a tax service uses for those goods.
+
+Reaching a threshold means registering with that state and starting to collect its tax. The table tells you
+when; the registering is yours.
+
+## Selling into the EU, the UK and others from outside
+
+**Import schemes for low-value goods.** Registered under a scheme such as the EU's Import One-Stop-Shop
+(IOSS), you charge the destination's VAT or GST at checkout on orders up to the scheme's limit, and your
+number goes on the invoice. Without a number, or over the limit, no tax is charged and the goods travel as
+an export, taxed at the border.
+
+Enter your number for each scheme you are registered under.
+
+## Checking your setup
+
+1. Put a product of each tax group into the cart.
+2. At checkout, try an address in your own place, one in another state or country you sell to, and one
+   abroad.
+3. Compare the tax lines with what you expect. **Tax by jurisdiction** on the order shows exactly which rate
+   was applied and why.
+4. After the first period, compare **Reports › Taxes** with your own books.
+
+## Good practice
+
+- **Ask an adviser before you sell across a border.** This chapter explains the switches, not the law.
+- **Keep the groups few.** Three is typical. A group for every product is a sign that rates are being used to
+  do something else.
+- **Recheck rates each January**, and whenever a country announces a change.
+- **Watch the nexus table quarterly** if you sell across US states.
+- **Never change "Prices include tax" on a running shop** without repricing. It changes what every customer
+  pays.
+
+Next: Chapter 15, *The storefront*.

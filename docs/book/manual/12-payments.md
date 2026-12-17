@@ -1,0 +1,135 @@
+# 12. Payments
+
+**This chapter:** the ways a customer can pay, how to set each up, how to go live safely, and what the shop
+does when a payment is late, fails or is disputed.
+
+## The methods
+
+**Settings › Payments** lists the payment methods, each with its status, the countries it serves, its
+fee and its place in the order.
+
+| Method | The customer | The order |
+| --- | --- | --- |
+| **Bank transfer** | gets your bank details and pays from their bank | waits *On hold* until you **Mark as paid** |
+| **Cheque** | sends a cheque | waits *On hold* likewise |
+| **Cash on delivery** | pays the courier | waits for the delivery |
+| **Card (Stripe)** | pays on Stripe's page | is marked paid by Stripe |
+| **PayPal** | pays at PayPal | is marked paid by PayPal |
+
+Extensions can add methods of their own, such as paying on account (Part II).
+
+The rule at the top of the screen says who sees what: **checkout offers the active methods that serve the
+customer's billing country, in their order.**
+
+## What every method has
+
+Open a method to set it up. All of them have:
+
+| Field | Says |
+| --- | --- |
+| **Active** | Whether checkout offers it |
+| **Name at checkout** | What the customer reads |
+| **Instructions at checkout** | Shown when the method is chosen, such as your bank details for a transfer |
+| **Note on the receipt** | Printed on the order's confirmation |
+| **Billing countries** | Country codes such as `BG`, separated by commas. Empty for every country. |
+| **Fee** | A **Fixed amount**, a **Percentage** of the items and shipping, or both. Leave both at 0 for none. |
+| **Name in the totals** | What the fee is called, such as *Cash on delivery fee* |
+| **Order** | Its place in the list at checkout, lowest first |
+
+The fee is what an order paid this way pays besides its items and shipping, and it is taxed at the default
+tax group. Before charging a fee for a way of paying, check that your country allows it; many do not for
+cards.
+
+Each method says whether **Checkout offers it** or **Checkout does not offer it**, with the reason: a missing
+key, for example. A method that is *Not ready* is never offered, however active.
+
+## Cards, through Stripe
+
+You need a Stripe account. Then:
+
+1. **Secret key**: from *Developers → API keys* in the Stripe dashboard. Either the secret key (`sk_…`), or
+   better, a restricted key (`rk_…`) that may write Checkout Sessions and Refunds and nothing else.
+2. **Test the keys** tells you at once whether Stripe accepts them.
+3. **Webhook signing secret** (`whsec_…`): in Stripe, add an endpoint at the **Webhook address** the screen
+   shows, with the events the screen lists, and paste the signing secret here.
+
+The customer pays on Stripe's own page and comes back to the shop. Card numbers never touch your site.
+
+### Why the webhook matters
+
+A customer pays, and closes the browser before coming back. Without the webhook, the shop never learns that
+the money arrived. With it, Stripe tells the shop directly, whatever the customer does next. The webhook is
+also how the shop hears of refunds made in the Stripe dashboard and of disputes.
+
+**Live payments need the webhook.** Do not skip it.
+
+### Test mode
+
+Tick **Test mode** and enter a test key (`sk_test_…`). Stripe then accepts its test card numbers and moves no
+money. Use it to try the whole path before opening.
+
+While test mode is on, the screen warns you: *customers cannot pay for real*. Going live means unticking it
+**and** entering the live key **and** the live webhook signing secret. They are three different values from
+the test ones.
+
+## PayPal
+
+1. **Client ID** and **Secret**: from your REST app at developer.paypal.com.
+2. **Sandbox**: PayPal's test mode, with sandbox credentials.
+3. **Webhook ID**: needed for live payments. Through it PayPal tells the shop of payments by customers who
+   closed the window before coming back, of reviews, of refunds made at PayPal, of reversals and of disputes.
+
+## Paying offline
+
+Bank transfer, cheque and cash on delivery need no provider. Put what the customer must know into
+**Instructions at checkout**: for a transfer, the account holder, the bank and the IBAN, and that they should
+quote the order number.
+
+Such orders wait *On hold*, holding their stock. Three settings under **Settings › General › Orders and
+returns** keep that under control:
+
+| Setting | Does |
+| --- | --- |
+| **Cancel unpaid orders after (days)** | Cancels orders on hold for a bank transfer or cheque. Their stock sells again and the customer is told. Cash on delivery waits. |
+| **Unpaid orders a shopper may have at once** | A shopper with this many unpaid orders waits for them to be paid or cancelled before ordering again |
+| **A guest ordering from where that many wait** | Is asked to confirm their email by a link, or is refused |
+
+The last two exist because an unpaid order holds stock. Without a limit, one person could empty your shelves
+by placing orders they never pay for.
+
+## When a payment does not go as planned
+
+| What happened | The shop |
+| --- | --- |
+| The customer's card is refused | marks the order **Failed** and sends the *Payment failed* email. The customer can pay again from their order's page. |
+| The customer never finished paying | the order stays *Pending payment*; when the provider says the attempt has expired, it fails |
+| A bank transfer does not arrive | the order stays *On hold*; send the *Reminder to pay*, and it is cancelled after the days you set |
+| The amount paid is not the order's amount | the order **needs attention** and is not treated as paid until you have looked |
+| The customer disputes the payment with their bank (a chargeback) | the order **needs attention** and the shop is emailed. Answer the dispute at the provider, within their deadline. |
+| A refund is made at the provider, not in the shop | the shop hears of it through the webhook and records it on the order |
+
+Orders that need attention are one press away: **Shop › Orders › Needs attention**, and **Home** counts them.
+
+If a disputed order bought gift cards, the shop warns you that the cards still spend while the money may go
+back, so that you can disable them until the dispute is settled.
+
+## Going live: a checklist
+
+1. Live key entered, **Test mode** unticked.
+2. Live webhook signing secret (Stripe) or webhook ID (PayPal) entered.
+3. **Shop › System** shows the provider as good.
+4. One real order placed with a real card for a small amount, paid, seen as *Processing*, and refunded
+   through the order. The refund arrives.
+5. Close the browser halfway through a second payment, right after paying. The order still becomes
+   *Processing*. That proves the webhook.
+
+## Good practice
+
+- **Use a restricted Stripe key.** If it ever leaks, it can do little.
+- **Never share keys by email or chat.** The shop keeps them sealed and never shows them again in full.
+- **Offer at least one way to pay that needs no card.** Some customers have none, and some businesses pay
+  only by transfer.
+- **Put the method most of your customers use first.**
+- **Read "Needs attention" every day.** A dispute has a deadline, and it is the provider's, not yours.
+
+Next: Chapter 13, *Shipping*.

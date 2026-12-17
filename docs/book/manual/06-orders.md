@@ -1,0 +1,183 @@
+# 6. Orders
+
+**This chapter:** the life of an order from the moment it is placed until it is completed, and everything
+that can happen on the way: a late payment, a change, a shipment, a refund, a return.
+
+## The list
+
+**Shop › Orders** lists every order, newest first: number, when it was placed, customer, status, whether it
+needs your attention, total, and how it is paid.
+
+Above the list are **quick views**, one press each:
+
+| View | Shows |
+| --- | --- |
+| **All** | Everything |
+| **Needs attention** | Orders where something went wrong or waits for a decision |
+| **On hold** | Placed, waiting for their money |
+| **To ship** | Paid, waiting for you |
+| **Today** | Placed today |
+
+The search box finds an order by its number, a name, an email, a phone number, an address, a SKU, a tracking
+number, an invoice number or a coupon.
+
+**Add filter** narrows further: by status, payment method, whether it is paid or shipped, shipping method,
+country, the day it was placed, the total, the delivery day, currency, who placed it, and what it contains
+(such as a coupon, an open return, items on backorder). **View options** chooses the columns.
+
+The address of the page keeps your filters. Bookmark a filtered list, or send its link to a colleague, and it
+opens the same way.
+
+## The statuses
+
+| Status | Means | What moves it on |
+| --- | --- | --- |
+| **Pending payment** | The customer is at the payment provider right now | The provider's answer |
+| **On hold** | Placed, not paid: a bank transfer, a cheque, an account | **Mark as paid**, or the provider |
+| **Processing** | Paid. Yours to pack and send. | Recording a shipment |
+| **Shipped** | On its way, or **Ready to collect** | **Change status** to completed |
+| **Completed** | Done | |
+| **Cancelled** | Will not happen. Its stock is back. | |
+| **Refunded** | The money went back | |
+| **Failed** | The payment did not go through | The customer tries again |
+
+Most orders walk this path without you touching the status: paying moves them to *Processing*, a shipment to
+*Shipped*. **Change status** is for the steps that only you know about, and it offers only the moves that make
+sense from where the order stands. You may add a **Note for the history**.
+
+## One order
+
+Opening an order shows it on one screen. From the top:
+
+**The heading** says where it stands: *Order #165 — On hold*, when it was placed, how it is paid, and whether
+it is paid. The buttons beside it are the usual next steps.
+
+**The items and the sum**: each line, then subtotal, shipping, fees, tax and total. **Tax by jurisdiction**
+opens the detail an accountant asks for.
+
+**Items**, **Charges** and **Price changes**: while an order waits for its payment, it can still change.
+
+- **Items**: change a quantity or a unit price, remove a line, **Add a product**, choose another way to ship,
+  then **Save the items**. Taxes, shipping and stock follow.
+- **Charges**: a price with no product behind it, such as gift wrapping or a rush fee. You say what the
+  customer sees, how much each, how many, and how it is taxed.
+- **Price changes**: lower or raise the price, on the whole order or on one line. A negative amount lowers
+  it. You give the words the customer sees and, separately, the reason for your own records.
+
+The customer is not emailed about these changes. If they should know, send them the *Order received* email
+again (see *Emails* below). Once an order is paid its items are settled; from then on money moves by refund.
+
+**Shipments**: see the next section.
+
+**History**: everything that happened to the order, with the time. **Add a note** writes into it; tick
+**Email it to the customer** to send the note as well.
+
+**Customer**: email, billing and shipping address, and what the customer answered at checkout under *Other
+details*. All can be corrected and saved.
+
+**Account**: whose account the order is in. You can move a guest's order into a customer's account, or make
+an order a guest's.
+
+**Emails**: **Send again** sends any of the order's emails once more.
+
+**Extensions**: what installed extensions keep about this order, each under its own name.
+
+## Taking an order yourself
+
+**Add order** is for the order that arrives by phone, by email or at the counter. Choose the customer's
+**Account** (or leave it empty for a guest and type the email), fill in the address, add the products, and
+press **Create the order**. Choosing an account fills in its email and addresses.
+
+A business customer's **VAT number** goes here too, for the reverse charge within the EU.
+
+The history of such an order says *Taken by the shop*, and the list can filter by who placed an order.
+
+## Payment
+
+- **Mark as paid** records that the money arrived: for a bank transfer, when you see it on the statement.
+- An order paid by card or PayPal is marked by the provider; you do nothing.
+- An unpaid order can be reminded: send the **Reminder to pay** email again from *Emails*.
+- The shop can cancel orders that stay unpaid: **Settings › General › Cancel unpaid orders after (days)**.
+
+Chapter 12 covers payments, including what happens when one is disputed.
+
+## Shipping an order
+
+Under **Shipments**, **Send** lists what is still to go, with how many of each are left.
+
+- **With a carrier connected to the shop**, **Book with …** books the parcel with the carrier, and the
+  tracking number comes back by itself. **Print the label**, **Follow it** and **Cancel the shipment** are on
+  the shipment afterwards.
+- **By hand**, open **Record a shipment you sent**: who it was **Sent with**, the **tracking number** and
+  **tracking link** of each parcel. **Add a parcel** when one order leaves in several boxes.
+- **For an order the customer collects**, **Tell the customer it is ready** and, later, **Collected**.
+
+You do not have to send everything at once. Send what you have; the order stays open for the rest, and each
+shipment emails the customer its own tracking.
+
+## Refunds
+
+A paid order has a **Refunds** section. A refund is built from what you are giving back:
+
+1. For each line, how many **items to refund**.
+2. Whether to **refund the shipping**.
+3. The **Amount to refund** follows what you chose, tax included. Change it to keep a fee, or type an amount
+   alone to refund as a goodwill gesture.
+4. A **Reason (for the history)**.
+5. **Put the refunded items back in stock**, if they are sellable.
+6. **How the money goes back**:
+
+| Choice | Does |
+| --- | --- |
+| **Through** the provider (Stripe, PayPal) | Sends the money back the way it came. It leaves at once. |
+| **I gave it back outside the shop: only record it** | Moves no money. For cash, or a transfer you made yourself. |
+| **As store credit, to spend in the shop** | Adds to the customer's balance (Chapter 8) |
+| **As a gift card** | Sends a gift card to the customer's email (Chapter 10) |
+
+The shop asks once more before money moves, naming the amount and the way.
+
+A refund through a provider can take time. Until the provider confirms, the refund shows as *waiting for the
+provider*. If it fails, **Try again**, or **Give up (it did not go through)** and refund another way. The
+section always says how much *is left to refund*.
+
+An order refunded in part is marked **Partly refunded**; refunded in full, its status becomes **Refunded**.
+
+## Returns
+
+If you take returns (**Settings › General › Customers may return items within (days)**; empty means you take
+none), a customer asks from their order's page, within that many days of shipping. The request appears on the
+order under **Returns**, and the order *needs attention*.
+
+| Step | You |
+| --- | --- |
+| **Asked for** | write an **Answer for the customer** and **Approve** or **Refuse**. To approve, say where and how to send the items. To refuse, say why. |
+| **Approved: on its way back** | wait for the parcel, then press **The items came back** |
+| **Came back** | **Give the money back**: the way the customer paid, as store credit, as a gift card, or only recorded. **Put the items back in stock** unless they came back broken. |
+| **Refunded** | nothing more |
+
+What happens to an item that was free because of a deal, when part of the deal is returned, is a shop setting
+with four answers: **Settings › General › Returns from a deal that gave free items**. The screen explains each
+with an example.
+
+## A person's data
+
+**More › Erase the customer's details** removes the personal details from one order and keeps the order
+itself, which the books need. Chapter 8 covers a customer's right to be forgotten as a whole.
+
+## Test orders
+
+An order marked **Test** was made to try something out (Chapter 1). It sends no email, takes no invoice
+number, and is left out of the reports and the exports. Test orders are removed together, not one by one.
+
+## Good practice
+
+- **Work from the quick views**, not from the whole list: *Needs attention*, then *To ship*.
+- **Write a note when you do something unusual.** The history is what the colleague on the next shift reads.
+- **Prefer a refund through the provider.** "Only record it" is for money that really went another way; used
+  carelessly, it leaves a customer waiting for money the shop believes it has returned.
+- **Offer store credit, do not impose it.** In many countries a customer who returns goods is owed their
+  money.
+- **Do not edit a paid order's prices by cancelling and re-entering it.** Refund the difference, or add a
+  charge on a new order.
+
+Next: Chapter 7, *Invoices*.
