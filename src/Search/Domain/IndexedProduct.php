@@ -20,8 +20,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'search_listing', columns: ['original', 'menu_order', 'title'])]
 #[ORM\Index(name: 'search_locale_listing', columns: ['locale', 'menu_order', 'title'])]
 #[ORM\Index(name: 'search_published', columns: ['published_at'])]
-#[ORM\Index(name: 'search_by_price', columns: ['original', 'price_min', 'title'])]
-#[ORM\Index(name: 'search_by_price_max', columns: ['original', 'price_max', 'title'])]
+#[ORM\Index(name: 'search_cheapest', columns: ['original', 'unpriced', 'price_min', 'title'])]
+#[ORM\Index(name: 'search_dearest', columns: ['original', 'unpriced', 'price_down', 'title'])]
 #[ORM\Index(name: 'search_by_name', columns: ['original', 'title'])]
 class IndexedProduct
 {
@@ -44,6 +44,12 @@ class IndexedProduct
         private ?string $priceMin,
         #[ORM\Column(type: 'decimal', precision: 12, scale: 4, nullable: true)]
         private ?string $priceMax,
+        /** That it has no price: such products come last in a sort by price, either way. */
+        #[ORM\Column(options: ['default' => false])]
+        private bool $unpriced,
+        /** Its highest price turned round (-price_max), which a sort from the dearest reads upwards. */
+        #[ORM\Column(type: 'decimal', precision: 12, scale: 4, nullable: true)]
+        private ?string $priceDown,
         #[ORM\Column]
         private bool $inStock,
         #[ORM\Column]

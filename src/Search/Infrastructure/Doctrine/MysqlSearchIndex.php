@@ -47,6 +47,8 @@ final readonly class MysqlSearchIndex implements SearchIndex
                     mb_strcut($words->text, 0, self::MAX_TEXT_BYTES),
                     $priceMin,
                     $priceMax,
+                    (int) ($priceMin === null),
+                    self::turnedRound($priceMax),
                     (int) $document->inStock(),
                     (int) $document->featured,
                     (int) $document->onSale,
@@ -62,12 +64,22 @@ final readonly class MysqlSearchIndex implements SearchIndex
         // The batch's rows go in a few statements, in one transaction.
         $this->tables->connection()->transactional(function (Connection $connection) use ($documents, $products, $variants, $values): void {
             $this->delete($connection, array_map(static fn(SearchDocument $document): int => $document->productId, $documents));
-            $this->insert($connection, $this->tables->documents(), ['product_id', 'locale', 'original', 'title', 'text', 'price_min', 'price_max', 'in_stock', 'featured', 'on_sale', 'menu_order', 'published_at'], $products);
+            $this->insert($connection, $this->tables->documents(), ['product_id', 'locale', 'original', 'title', 'text', 'price_min', 'price_max', 'unpriced', 'price_down', 'in_stock', 'featured', 'on_sale', 'menu_order', 'published_at'], $products);
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
             $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels', 'price', 'in_stock'], $values);
         });
         // Once the rows are there: recorded before them, a listing made in between was kept as the new index's.
         IndexChanges::record();
+    }
+
+    /** A price as the sort from the dearest reads it: "12.50" is "-12.50". */
+    private static function turnedRound(?string $price): ?string
+    {
+        if ($price === null) {
+            return null;
+        }
+
+        return str_starts_with($price, '-') ? substr($price, 1) : '-' . $price;
     }
 
     public function productIds(): array

@@ -66,7 +66,7 @@ The MySQL engine keeps it in three tables:
 
 | table | rows |
 |---|---|
-| `search_documents` | one per indexed product: title, text, price_min/max, in_stock, featured, on_sale, menu_order, published_at; FULLTEXT on title and on title+text |
+| `search_documents` | one per indexed product: title, text, price_min/max, unpriced (it has no price), price_down (the highest price turned round), in_stock, featured, on_sale, menu_order, published_at; FULLTEXT on title and on title+text |
 | `search_variants` | one per variant: price, in_stock |
 | `search_values` | product, variant, facet, value, label. Facets: `category`, `brand`, `tag`, `sku` (the product's, kept once without a variant) and `attr:<attribute name>` (a variant's; an option of the whole product is kept with each of its variants) |
 
@@ -77,7 +77,16 @@ value, (product, facet, value) asks a product for a term or a SKU. A search star
 fewest values; a filter's count starts from that filter's own values; the documents are joined only for what they
 alone hold (words, the featured and on sale marks, the products a language has). The products whose SKU starts
 with the words are looked up once for a search: none or a few (to 200) are named by id, so the words' own index
-finds the documents; more are asked of each document, as before. `bin/load-test`'s figures are in
+finds the documents; more are asked of each document, as before.
+
+Since PLAN 1037 the sorts by price read their page from an index each: (original, unpriced, price_min, title)
+for the cheapest first, (original, unpriced, price_down, title) for the dearest, both with what has no price
+last and one price by name. The price range of a listing with an option chosen is read from that option's
+values. And a search that looked up the products of two options or more answers them (`SearchResult::$found`),
+so the page of a listing whose counts are known (the Products block beside the filters, or a listing kept for a
+minute) is given them instead of finding them again. The filters' own counts were measured against wider
+indexes and byte-compared keys and gained nothing from either: each reads the values it counts, which is what
+they cost. `bin/load-test`'s figures are in
 [workers.md](../workers.md#under-load).
 
 Text search splits the query into words. Words of three letters or more that are not InnoDB stopwords are

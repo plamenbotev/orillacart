@@ -44,7 +44,8 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         $asked = $text === '' ? null : new SearchedWords($text, FullTextQuery::parse($text), $this->productsOfSku($text));
 
         $params = new SqlParams();
-        $found = $this->productsFound($query);
+        // Found by the search that counted these choices, or now.
+        $found = $query->found !== null ? array_map(intval(...), $query->found) : $this->productsFound($query);
         $where = [...$this->documentConditions($query, $asked, $params), ...$this->termConditions($query, 'd.product_id', $params, null), ...$this->ofVariants($query, 'd.product_id', $params, $found)];
         $where = implode(' AND ', $where);
         $documents = $this->tables->documents();
@@ -59,7 +60,7 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
         $ids = array_map(static fn(mixed $id): int => (int) self::scalar($id), $rows);
 
         if (!$query->facets) {
-            return new SearchResult($ids, $total);
+            return new SearchResult($ids, $total, found: $found);
         }
 
         $facets = [
@@ -70,7 +71,7 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
             $facets[] = $this->optionFacet($filter, $query, $asked);
         }
 
-        return new SearchResult($ids, $total, $facets, $this->priceRange($query, $asked));
+        return new SearchResult($ids, $total, $facets, $this->priceRange($query, $asked), $found);
     }
 
     /**
@@ -117,14 +118,19 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
+     * The lowest and the highest price among the variants that match, whatever prices are asked for. Where an option
+     * is chosen they are read with its values (each holds its variant's price, PLAN 1032), from the fewest; asked
+     * of every variant, "has it that option?" read them all (PLAN 1037).
+     *
      * @return array{string, string}|null
      */
     private function priceRange(SearchQuery $query, ?SearchedWords $asked): ?array
     {
         $params = new SqlParams();
-        $where = ['v.price IS NOT NULL', ...$this->variantConditions($query, 'v', $params, self::PRICE), ...$this->optionConditions($query, 'v.variant_id', $params, self::PRICE), ...$this->termConditions($query, 'v.product_id', $params, self::PRICE)];
+        [$from, $where] = $this->variantsMatching($query, $params, self::PRICE);
+        $where = ['a.price IS NOT NULL', ...$where, ...$this->termConditions($query, 'a.product_id', $params, self::PRICE)];
         $row = $this->tables->connection()->fetchAssociative(
-            'SELECT MIN(v.price) AS low, MAX(v.price) AS high FROM ' . $this->withDocuments("{$this->tables->variants()} v", 'v.product_id', $where, $query, $asked, $params),
+            'SELECT MIN(a.price) AS low, MAX(a.price) AS high FROM ' . $this->withDocuments($from, 'a.product_id', $where, $query, $asked, $params),
             $params->values(),
         );
         $low = $row['low'] ?? null;
@@ -290,10 +296,26 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
 
     /**
      * The products with a variant that meets every condition on variants together, as a query of their ids (a
-     * product may come more than once); null where nothing is asked of variants. The values of each chosen filter
-     * are joined by the variant, so the database starts from the filter whose chosen values are the fewest rows.
+     * product may come more than once); null where nothing is asked of variants.
      */
     private function productsOfVariants(SearchQuery $query, SqlParams $params): ?string
+    {
+        [$from, $where] = $this->variantsMatching($query, $params, null);
+
+        return $where === [] ? null : "SELECT a.product_id FROM {$from} WHERE " . implode(' AND ', $where);
+    }
+
+    /**
+     * The variants `a` that meet every condition on variants together: what to read them from, and the conditions
+     * (none where nothing is asked of them). With an option chosen they are its values, joined by the variant to
+     * the values of each other chosen one, so the database starts from the option whose chosen values are the
+     * fewest rows; without, the variants themselves.
+     *
+     * @param string|null $except self::PRICE to leave the prices asked for out
+     *
+     * @return array{string, list<string>}
+     */
+    private function variantsMatching(SearchQuery $query, SqlParams $params, ?string $except): array
     {
         $first = null;
         $joins = '';
@@ -309,12 +331,14 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
             $alias = 'o' . $index;
             $joins .= \sprintf(' JOIN %s %s ON %2$s.variant_id = a.variant_id AND %s', $this->tables->values(), $alias, $this->chosen($filter, $alias, $params));
         }
-        $own = $this->variantConditions($query, 'a', $params, null);
+        $own = $this->variantConditions($query, 'a', $params, $except);
         if ($first === null) {
-            return $own === [] ? null : "SELECT a.product_id FROM {$this->tables->variants()} a WHERE " . implode(' AND ', $own);
+            return ["{$this->tables->variants()} a", $own];
         }
+        $values = "{$this->tables->values()} a{$joins}";
 
-        return "SELECT a.product_id FROM {$this->tables->values()} a{$joins} WHERE " . implode(' AND ', [$this->chosen($first, 'a', $params), ...$own]);
+        // In brackets where it is a join: the documents are joined to all of it.
+        return [$joins === '' ? $values : "({$values})", [$this->chosen($first, 'a', $params), ...$own]];
     }
 
     /**
@@ -443,8 +467,11 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
             SearchSort::Newest => 'd.published_at DESC, d.product_id DESC',
             SearchSort::Name => 'd.title ASC, d.product_id ASC',
             // Products whose price shoppers ask for come last either way.
-            SearchSort::PriceAscending => 'd.price_min IS NULL, d.price_min ASC, d.title ASC, d.product_id ASC',
-            SearchSort::PriceDescending => 'd.price_max IS NULL, d.price_max DESC, d.title ASC, d.product_id ASC',
+            // Each as an index keeps them (search_cheapest, search_dearest), so a page is read in its order: the
+            // document says that it has no price, and holds its highest price turned round, as both a "price IS
+            // NULL" and a price downwards before a name upwards made the database sort every product (PLAN 1037).
+            SearchSort::PriceAscending => 'd.unpriced ASC, d.price_min ASC, d.title ASC, d.product_id ASC',
+            SearchSort::PriceDescending => 'd.unpriced ASC, d.price_down ASC, d.title ASC, d.product_id ASC',
         };
     }
 

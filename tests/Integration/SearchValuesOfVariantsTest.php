@@ -12,6 +12,7 @@ use OrillaCart\Platform\PluginContext;
 use OrillaCart\Search\Application\Dto\OptionFilter;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Search\Application\Dto\SearchResult;
+use OrillaCart\Search\Application\Dto\SearchSort;
 use OrillaCart\Search\Application\ShopSearch;
 
 /**
@@ -155,6 +156,89 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         self::assertLessThan(4 * self::OTHERS, $read);
     }
 
+    public function testASortByPriceReadsItsPageFromAnIndexAndWhatHasNoPriceComesLast(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $documents = "{$wpdb->prefix}orillacart_search_documents";
+        self::assertSame([['0', '-30.0000']], $wpdb->get_results("SELECT unpriced, price_down FROM {$documents} WHERE product_id = {$this->coat}", ARRAY_N), 'the index keeps what the sorts read');
+        $this->shirts();
+        // A product whose price shoppers ask for.
+        $ask = self::FIRST_OTHER - 1;
+        $wpdb->query("INSERT INTO {$documents} (product_id, title, text, price_min, price_max, unpriced, price_down, in_stock, featured, on_sale, menu_order, published_at, locale, original) VALUES ({$ask}, 'Ask', '', NULL, NULL, 1, NULL, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1)");
+        $wpdb->get_results("ANALYZE TABLE {$documents}");
+        $shirt = static fn(int $n): int => self::FIRST_OTHER + $n;
+
+        $before = $this->rowsRead();
+        $cheapest = $this->search([], sort: SearchSort::PriceAscending, count: false)->ids;
+        $dearest = $this->search([], sort: SearchSort::PriceDescending, count: false)->ids;
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame([$shirt(0), $shirt(1), $shirt(2)], \array_slice($cheapest, 0, 3), 'at one price, by name');
+        self::assertSame([$this->coat, $this->posts[1], $shirt(0)], \array_slice($dearest, 0, 3));
+        // Two pages of twelve, each read from its index in the order asked for. Before, every product was read and
+        // sorted for each: 6 000 rows here.
+        self::assertLessThan(200, $read);
+
+        $all = self::OTHERS + 3;
+        self::assertSame([$shirt(self::OTHERS - 1), $this->posts[1], $this->coat, $ask], $this->search([], sort: SearchSort::PriceAscending, count: false, offset: $all - 4)->ids);
+        self::assertSame($ask, $this->search([], sort: SearchSort::PriceDescending, count: false, offset: $all - 1)->ids[0] ?? null, 'last the other way too');
+    }
+
+    public function testThePriceRangeOfAChosenOptionReadsThatOptionsVariants(): void
+    {
+        $this->shirts();
+        $before = $this->rowsRead();
+        // Wool is the coat's alone. The counts come with the range: the materials' own reads its 3 000 values.
+        $found = $this->search(['Material' => ['Wool']], rangeOnly: true);
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame(['30', '30'], $found->priceRange);
+        // The wool variants' prices are read with their values. Before, each of the 3 000 variants was read and
+        // asked for its wool: 6 000 rows more.
+        self::assertLessThan(self::OTHERS + self::OTHERS / 2, $read);
+    }
+
+    public function testAPageAfterTheCountsIsToldTheProductsTheyFound(): void
+    {
+        $this->shirts();
+        // M and cotton are the 3 000 shirts': found by matching the two options' values, variant by variant.
+        $counted = $this->search(['Size' => ['M'], 'Material' => ['Cotton']], facets: true);
+        self::assertSame(self::OTHERS, $counted->total);
+        self::assertNotNull($counted->found);
+        self::assertCount(self::OTHERS, $counted->found);
+
+        $before = $this->rowsRead();
+        $page = $this->search(['Size' => ['M'], 'Material' => ['Cotton']], count: false, found: $counted->found);
+        $read = $this->rowsRead() - $before;
+
+        self::assertSame($counted->ids, $page->ids);
+        // The page of a listing whose counts are known (the Products block beside the filters, a listing kept for a
+        // minute) is named the products instead of finding them again: 6 000 rows here.
+        self::assertLessThan(self::OTHERS, $read);
+        // One option, or none, finds its products in an index as before: nothing to hand on.
+        self::assertNull($this->search(['Size' => ['M'], 'Material' => []])->found);
+    }
+
+    public function testTheUpgradeKeepsWhatTheSortsByPriceRead(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $documents = "{$wpdb->prefix}orillacart_search_documents";
+        // As the index before kept them.
+        $wpdb->query("UPDATE {$documents} SET unpriced = 0, price_down = NULL");
+
+        foreach ([1, 2] as $run) {
+            self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261217110000'"), "run {$run}");
+            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            self::assertInstanceOf(DatabaseMigrator::class, $migrator);
+            $migrator->migrate();
+        }
+
+        self::assertSame([['0', '-30.0000'], ['0', '-15.0000']], $wpdb->get_results("SELECT unpriced, price_down FROM {$documents} ORDER BY price_down", ARRAY_N));
+        self::assertSame([$this->coat, $this->posts[1]], $this->search([], sort: SearchSort::PriceDescending)->ids);
+    }
+
     public function testTheUpgradeGivesTheValuesTheirVariantsPriceAndStock(): void
     {
         global $wpdb;
@@ -182,7 +266,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         $digits = '(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
         $numbers = "(SELECT a.n + b.n * 10 + c.n * 100 + d.n * 1000 AS n FROM {$digits} a, {$digits} b, {$digits} c, {$digits} d) numbers WHERE numbers.n < " . self::OTHERS;
         $id = self::FIRST_OTHER . ' + numbers.n';
-        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_documents (product_id, title, text, price_min, price_max, in_stock, featured, on_sale, menu_order, published_at, locale, original) SELECT {$id}, CONCAT('Shirt ', numbers.n), '', 10, 10, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1 FROM {$numbers}");
+        $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_documents (product_id, title, text, price_min, price_max, unpriced, price_down, in_stock, featured, on_sale, menu_order, published_at, locale, original) SELECT {$id}, CONCAT('Shirt ', LPAD(numbers.n, 4, '0')), '', 10, 10, 0, -10, 1, 0, 0, 0, '2026-01-01 00:00:00', '', 1 FROM {$numbers}");
         $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_variants (variant_id, product_id, price, in_stock) SELECT {$id}, {$id}, 10, 1 FROM {$numbers}");
         foreach (['attr:material' => 'cotton', 'attr:size' => 'm'] as $facet => $value) {
             $wpdb->query("INSERT INTO {$wpdb->prefix}orillacart_search_values (product_id, variant_id, facet, value, label, price, in_stock) SELECT {$id}, {$id}, '{$facet}', '{$value}', '{$value}', 10, 1 FROM {$numbers}");
@@ -195,8 +279,9 @@ final class SearchValuesOfVariantsTest extends RestTestCase
 
     /**
      * @param array<string, list<string>> $options the values chosen of each attribute, none to count it only
+     * @param list<int>|null              $found   the products an earlier search of the same choices found
      */
-    private function search(array $options, bool $inStockOnly = false, ?string $priceMin = null, ?string $priceMax = null, bool $facets = false): SearchResult
+    private function search(array $options, bool $inStockOnly = false, ?string $priceMin = null, ?string $priceMax = null, bool $facets = false, SearchSort $sort = SearchSort::Order, bool $count = true, int $offset = 0, ?array $found = null, bool $rangeOnly = false): SearchResult
     {
         $search = self::kernel()->container()->get(ShopSearch::class);
         self::assertInstanceOf(ShopSearch::class, $search);
@@ -206,7 +291,12 @@ final class SearchValuesOfVariantsTest extends RestTestCase
             priceMin: $priceMin,
             priceMax: $priceMax,
             inStockOnly: $inStockOnly,
-            facets: $facets,
+            sort: $sort,
+            offset: $offset,
+            limit: $rangeOnly ? 0 : 12,
+            facets: $facets || $rangeOnly,
+            count: $count && !$rangeOnly,
+            found: $found,
         ));
     }
 

@@ -41,11 +41,12 @@ final readonly class ShopListing
     /** The highest page number a listing takes. */
     public const int MAX_PAGE = 10000;
     /** Results shared by the requests of a site with a persistent object cache; this request's without one, where a transient shares those of the listings every visitor meets. */
-    private const string CACHE_GROUP = 'orillacart_listing';
+    /** A number with what is kept: a result kept by an earlier version is not read as this one's. */
+    private const string CACHE_GROUP = 'orillacart_listing_2';
     /** How long a listing's total and counts are reused: the index's generation ends it sooner. */
     private const int RESULTS_FOR = 60;
     /** The transient of a listing's total and counts on a site without a persistent object cache, before its key. */
-    private const string KEPT = 'orillacart_listing_';
+    private const string KEPT = 'orillacart_listing_2_';
 
     public function __construct(
         private ShopSearch $search,
@@ -130,7 +131,7 @@ final readonly class ShopListing
             $known = \is_array($transient) && ($transient['generation'] ?? null) === $generation ? $transient : null;
         }
         if (\is_array($known) && ($known['result'] ?? null) instanceof SearchResult && (($known['facets'] ?? null) === true || !$facets)) {
-            $ids = $limit < 1 ? [] : $this->search->search($query->pageOnly())->ids;
+            $ids = $limit < 1 ? [] : $this->search->search($query->pageOnly($known['result']->found))->ids;
 
             return $facets ? new SearchResult($ids, $known['result']->total, $known['result']->facets, $known['result']->priceRange) : new SearchResult($ids, $known['result']->total);
         }

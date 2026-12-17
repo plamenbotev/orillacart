@@ -30,6 +30,8 @@ final readonly class SearchQuery
      * @param bool               $untranslated also products without a translation into it, by their own words
      * @param bool               $count       count the matches in all; false for a page whose total is known already,
      *                                        which then comes back as 0
+     * @param list<int>|null     $found       the products an earlier search of the same choices found (SearchResult::$found),
+     *                                        for its page: they are not looked up again
      */
     public function __construct(
         public ?string $text = null,
@@ -49,6 +51,7 @@ final readonly class SearchQuery
         public ?string $locale = null,
         public bool $untranslated = true,
         public bool $count = true,
+        public ?array $found = null,
     ) {}
 
     /** Within what a search takes: its first MAX_WORDS words up to MAX_TEXT_LENGTH characters, its first MAX_BRANDS brands. */
@@ -78,7 +81,7 @@ final readonly class SearchQuery
     /** What the matches depend on: the query without its order, page or counts. */
     public function matching(): self
     {
-        return clone($this, ['sort' => SearchSort::Order, 'offset' => 0, 'limit' => 0, 'facets' => false, 'count' => true]);
+        return clone($this, ['sort' => SearchSort::Order, 'offset' => 0, 'limit' => 0, 'facets' => false, 'count' => true, 'found' => null]);
     }
 
     /**
@@ -92,9 +95,14 @@ final readonly class SearchQuery
             && array_all($this->options, static fn(OptionFilter $option): bool => $option->values === []);
     }
 
-    /** Its page of products only, the total and the filters' counts known already. */
-    public function pageOnly(): self
+    /**
+     * Its page of products only, the total and the filters' counts known already, and the products the search
+     * that made them found.
+     *
+     * @param list<int>|null $found
+     */
+    public function pageOnly(?array $found = null): self
     {
-        return clone($this, ['facets' => false, 'count' => false]);
+        return clone($this, ['facets' => false, 'count' => false, 'found' => $found]);
     }
 }
