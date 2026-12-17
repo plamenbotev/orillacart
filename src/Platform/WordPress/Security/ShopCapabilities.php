@@ -45,6 +45,29 @@ final readonly class ShopCapabilities implements LifecycleListener
         return [self::SHOP_MANAGER, ...array_keys(self::NARROWER)];
     }
 
+    /**
+     * What a narrower role holds as shipped: its capabilities, the shop's rights in effect among them; null for a
+     * role the shop does not ship, and for Shop manager, which is not made of rights.
+     *
+     * @return array<string, true>|null
+     */
+    public static function asShipped(string $slug): ?array
+    {
+        $shipped = self::NARROWER[$slug] ?? null;
+
+        return $shipped === null ? null : array_fill_keys(['read', ...$shipped['wordpress'], ...Capability::held($shipped['rights'])], true);
+    }
+
+    /**
+     * What of WordPress a narrower role may carry to a key held to it: reading, and what the shop ships it with.
+     *
+     * @return list<string>
+     */
+    public static function beside(string $slug): array
+    {
+        return ['read', ...(self::NARROWER[$slug]['wordpress'] ?? [])];
+    }
+
     public function activate(): void
     {
         $administrator = get_role('administrator');
@@ -69,7 +92,7 @@ final readonly class ShopCapabilities implements LifecycleListener
             if (get_role($slug) !== null) {
                 continue;
             }
-            add_role($slug, $shipped['name'], array_fill_keys(['read', ...$shipped['wordpress'], ...Capability::held($shipped['rights'])], true));
+            add_role($slug, $shipped['name'], self::asShipped($slug) ?? ['read' => true]);
         }
     }
 
@@ -88,7 +111,8 @@ final readonly class ShopCapabilities implements LifecycleListener
                 $role->remove_cap($capability);
             }
         }
-        foreach (self::shipped() as $slug) {
+        // The shop's own: those it ships, and those the owner made on Staff roles.
+        foreach ([...self::shipped(), ...WordPressStaffRoles::made()] as $slug) {
             remove_role($slug);
         }
     }

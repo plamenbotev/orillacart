@@ -60,7 +60,7 @@ final class ScriptedRoutes implements DynamicRoutes
                     match ($who) {
                         'public' => Route::PUBLIC,
                         'account' => Capability::ACCOUNT,
-                        default => Capability::MANAGE_SHOP,
+                        default => self::rightOf($declaration),
                     },
                     'wp_rest',
                     self::requirements($path),
@@ -110,6 +110,37 @@ final class ScriptedRoutes implements DynamicRoutes
         }
 
         return $routes;
+    }
+
+    /**
+     * The right a route, screen or tool of the staff needs (`right: view_orders`, design 78): the one it names by
+     * its word, and everything (a full manager) when it names none or one the shop does not have.
+     *
+     * @param array{props: array<string, mixed>, ...} $declaration
+     */
+    public static function rightOf(array $declaration): string
+    {
+        $right = $declaration['props']['right'] ?? null;
+        $right = \is_array($right) ? ($right['$spec'] ?? null) : $right;
+
+        return (\is_string($right) ? Capability::named($right) : null) ?? Capability::MANAGE_SHOP;
+    }
+
+    /**
+     * Who calls, as a script is told: `manager` is a full manager, `rights` the words of the rights they hold.
+     *
+     * @param callable(string): bool $holds whether the caller holds a capability
+     *
+     * @return array{id: ?int, logged_in: bool, manager: bool, rights: list<string>}
+     */
+    public static function user(?int $userId, callable $holds): array
+    {
+        return [
+            'id' => $userId,
+            'logged_in' => $userId !== null,
+            'manager' => $holds(Capability::MANAGE_SHOP),
+            'rights' => array_values(array_filter(Capability::words(), static fn(string $word): bool => $holds((string) Capability::named($word)))),
+        ];
     }
 
     /**

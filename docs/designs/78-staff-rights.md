@@ -1,8 +1,7 @@
 # 78 · Staff rights, for people and for their keys
 
-Status: built in part (2026-12-17). PLAN items 1042 (this page), 1043–1045, 1048 and 1049 done; 1046 in part;
-1047 and 1050 open. Where the owner said "the most secure approach", the stricter reading was built: see
-"As built" at the end.
+Status: built (2026-12-17). PLAN items 1042 (this page) and 1043–1050 done. Where the owner said "the most
+secure approach", the stricter reading was built: see "As built" at the end.
 
 Everything in the shop's admin asks for one right, `manage_orillacart`: 281 routes, every screen. Whoever may
 ship an order may also refund it, change prices, read every customer and install code. An API key, and so an
@@ -118,7 +117,16 @@ Where this page left a choice, the stricter one was taken (the owner's word, 202
 - **An extension's fields on a record** are changed by whoever may change that kind of record.
 - **A refusal tells staff it is their role**; a customer is told only that it is not allowed.
 
-Open: the screens hide the money actions and the test-data removal from those without the right, and every
-other refused action answers with the plain message (1046, in part); the Staff roles screen (1047), so until
-then a different mix of rights is made with a role-editing plugin from the `orillacart_…` capabilities; and
-add-ons naming a right (1050), which until then are full managers' alone.
+- **A screen says when its user may only look** (1046): the page is told, from the right its changes need, and
+  shows "Your role lets you look at this screen, not change it." The orders list and an order then offer no
+  changing action; elsewhere a refused action answers with the plain message. The server decides either way.
+- **Staff roles are a full manager's, logged in** (1047): Settings › Advanced › Staff roles changes the narrower
+  roles and makes the owner's own (slug `orillacart_role_<8 hex>`, known by that shape). A role is made of the
+  shop's rights by an allow-list: nothing of WordPress, not everything, not being staff alone. No key can call
+  these routes' tools (they are left out of the assistant). A role someone has is not removed; a shipped role
+  is never removed, and can be put back as shipped. Shop manager is not listed and cannot be narrowed.
+- **A key gets of a narrower role only the shop's rights and reading** (and uploading, for the catalog
+  editor): whatever a role editor adds to such a role later does not reach a key held to it.
+- **Add-ons name a right by its word** (1050, script language 4): `right: view_orders` on a `route`, an
+  `admin_page` and an `assistant_tool`. None named, or a word the shop does not have, is a full manager's. A
+  right on a `who: public` or `who: account` route is a finding. `request.user.rights` lists the caller's.

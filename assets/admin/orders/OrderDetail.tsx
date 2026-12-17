@@ -207,13 +207,15 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 			back={ back }
 			sticky
 			actions={
-				<HeaderActions
-					order={ order }
-					unpaid={ unpaid && may( 'orillacart_refunds' ) }
-					onSaved={ done }
-					onDeleted={ onBack }
-					onError={ fail }
-				/>
+				may( 'orillacart_orders' ) && (
+					<HeaderActions
+						order={ order }
+						unpaid={ unpaid && may( 'orillacart_refunds' ) }
+						onSaved={ done }
+						onDeleted={ onBack }
+						onError={ fail }
+					/>
+				)
 			}
 		>
 			{ leaving }

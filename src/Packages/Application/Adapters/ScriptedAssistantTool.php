@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Application\Adapters;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
+use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
 
@@ -86,7 +87,7 @@ final class ScriptedAssistantTool extends ScriptedProvider implements AssistantT
 
     public function capability(): string
     {
-        return 'manage_orillacart';
+        return ScriptedRoutes::rightOf($this->declaration);
     }
 
     public function readOnly(): bool

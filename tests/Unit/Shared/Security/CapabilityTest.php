@@ -38,6 +38,27 @@ final class CapabilityTest extends TestCase
         self::assertNotContains(Capability::MANAGE_SHOP, Capability::held([Capability::EXTENSIONS]));
     }
 
+    public function testEachWayOfLookingKnowsItsWayOfChanging(): void
+    {
+        self::assertSame(Capability::ORDERS, Capability::changing(Capability::VIEW_ORDERS));
+        self::assertSame(Capability::SETTINGS, Capability::changing(Capability::VIEW_SETTINGS));
+        self::assertNull(Capability::changing(Capability::VIEW_REPORTS), 'the reports have nothing to change');
+        self::assertNull(Capability::changing(Capability::STAFF));
+        self::assertNull(Capability::changing('edit_posts'));
+    }
+
+    public function testARightHasAWordAddOnsNameItBy(): void
+    {
+        self::assertSame(Capability::ORDERS, Capability::named('orders'));
+        self::assertSame(Capability::VIEW_REPORTS, Capability::named('view_reports'));
+        self::assertSame('orders', Capability::word(Capability::ORDERS));
+        self::assertCount(\count(Capability::rights()), Capability::words());
+        // An allow-list: neither everything, nor being staff, nor anything of WordPress has a word.
+        foreach (['manage_orillacart', 'staff', 'manage_options', 'read', '', 'Orders', 'orillacart_orders'] as $word) {
+            self::assertNull(Capability::named($word), $word);
+        }
+    }
+
     public function testWordPressCapabilitiesGiveNothingOfTheShop(): void
     {
         self::assertSame([], Capability::held(['manage_options', 'edit_posts', 'read']));

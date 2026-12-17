@@ -37,6 +37,10 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'settings inside a cart rule' => ["cart_rule \"x\" {\n  settings { a: text }\n  fn check(c) { return [] }\n}", '"settings" cannot be declared inside cart_rule'];
         yield 'a job pushed that is not declared' => ['fn f() { jobs.push("remind", {}) }', 'The extension declares no job "remind"'];
         yield 'an object used that is not declared' => ['fn f() { return objects.ticket.find(1) }', 'The extension declares no object "ticket"'];
+        yield 'a right there is not' => ['route GET "/x" { right: order } fn(request) { }', 'The shop has no right "order": did you mean "orders"?'];
+        yield 'a right that is no word' => ['admin_page "/x" { title: "X", template: "x.html.twig", right: 5 } fn(request) { }', 'right names one of the shop\'s rights'];
+        yield 'everything as a right' => ['assistant_tool "x" { right: manage_orillacart; fn run(input, call) { return {} } }', 'The shop has no right "manage_orillacart"'];
+        yield 'a right on a route for visitors' => ['route GET "/x" { who: public, right: orders } fn(request) { }', 'A right is for a route of the staff: leave out who, or the right'];
         yield 'a home with nothing to show' => ['home "x" { }', 'home x needs "fn tiles()", "fn needs_you()" or both'];
     }
 

@@ -18,6 +18,8 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -78,7 +80,7 @@ final class ReadingToolsTest extends TestCase
         $service = new PackageService($packages, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger());
         $routes = new ScriptedRoutes($service);
         $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger()));
-        $source = new ScriptedRouteToolSource($routes, $handler);
+        $source = new ScriptedRouteToolSource($routes, $handler, new FakeAuthorization(true, [Capability::MANAGE_SHOP], 1));
         $tool = $source->tools()[0];
         self::assertSame([true, null], [$tool->readOnly, $tool->risk], 'listed as reading: nobody is asked');
 

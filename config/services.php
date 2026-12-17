@@ -370,6 +370,7 @@ use OrillaCart\Shared\Security\Secrets;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\StaffRoles;
+use OrillaCart\Shared\Users\StaffRoleStore;
 use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Shared\View\EditedTemplates;
 use OrillaCart\Shared\View\TemplateEditing;
@@ -590,6 +591,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(UserNames::class, WordPressUserNames::class);
     $services->alias(ShopManagers::class, WordPressShopManagers::class);
     $services->alias(StaffRoles::class, WordPressStaffRoles::class);
+    $services->alias(StaffRoleStore::class, WordPressStaffRoles::class);
     $services->alias(BackInStockRequests::class, DoctrineBackInStockRequests::class);
     $services->alias(CarrierRepository::class, DoctrineCarrierRepository::class);
     $services->alias(ShippingClassRepository::class, DoctrineShippingClassRepository::class);

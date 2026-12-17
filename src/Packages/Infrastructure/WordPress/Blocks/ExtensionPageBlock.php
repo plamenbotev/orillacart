@@ -102,6 +102,6 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         }
         $userId = get_current_user_id();
 
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ['id' => $userId > 0 ? $userId : null, 'logged_in' => $userId > 0, 'manager' => current_user_can('manage_orillacart')]];
+        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ScriptedRoutes::user($userId > 0 ? $userId : null, current_user_can(...))];
     }
 }

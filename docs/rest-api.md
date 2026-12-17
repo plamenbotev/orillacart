@@ -2761,6 +2761,38 @@ Sets which published pages the shop, cart, checkout and account are on; none for
   - `checkout` (int|null): more than 0
   - `account` (int|null): more than 0
 
+## /staff-roles
+
+### `GET /staff-roles`
+
+The shop's staff roles and the rights each holds (design 78): GET lists them with the rights there are; POST makes a role of the owner's; PUT changes a role's name and rights; DELETE removes one the owner made, once nobody has it; POST …/restore puts a shipped role back as shipped. A full manager's, logged in: who may do what in the shop is not for a key to say.
+
+- Who: full shop managers only
+
+### `POST /staff-roles`
+
+The shop's staff roles and the rights each holds (design 78): GET lists them with the rights there are; POST makes a role of the owner's; PUT changes a role's name and rights; DELETE removes one the owner made, once nobody has it; POST …/restore puts a shipped role back as shipped. A full manager's, logged in: who may do what in the shop is not for a key to say.
+
+- Who: full shop managers only; needs a nonce (not with an API key)
+
+### `PUT /staff-roles/{slug}`
+
+The shop's staff roles and the rights each holds (design 78): GET lists them with the rights there are; POST makes a role of the owner's; PUT changes a role's name and rights; DELETE removes one the owner made, once nobody has it; POST …/restore puts a shipped role back as shipped. A full manager's, logged in: who may do what in the shop is not for a key to say.
+
+- Who: full shop managers only; needs a nonce (not with an API key)
+
+### `DELETE /staff-roles/{slug}`
+
+The shop's staff roles and the rights each holds (design 78): GET lists them with the rights there are; POST makes a role of the owner's; PUT changes a role's name and rights; DELETE removes one the owner made, once nobody has it; POST …/restore puts a shipped role back as shipped. A full manager's, logged in: who may do what in the shop is not for a key to say.
+
+- Who: full shop managers only; needs a nonce (not with an API key)
+
+### `POST /staff-roles/{slug}/restore`
+
+The shop's staff roles and the rights each holds (design 78): GET lists them with the rights there are; POST makes a role of the owner's; PUT changes a role's name and rights; DELETE removes one the owner made, once nobody has it; POST …/restore puts a shipped role back as shipped. A full manager's, logged in: who may do what in the shop is not for a key to say.
+
+- Who: full shop managers only; needs a nonce (not with an API key)
+
 ## /status
 
 ### `GET /status`

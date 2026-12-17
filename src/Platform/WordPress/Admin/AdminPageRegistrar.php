@@ -156,7 +156,7 @@ final class AdminPageRegistrar implements Registrar
      * What the screen's frame shows (shared/ui/Page.tsx): the page, its group, and the group's tabs when it has
      * more than one page.
      *
-     * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>, hosts: list<string>, rights: list<string>}
+     * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>, hosts: list<string>, rights: list<string>, read_only: bool}
      */
     public function navigation(AdminPage $current): array
     {
@@ -173,7 +173,10 @@ final class AdminPageRegistrar implements Registrar
             }
         }
 
-        return ['page' => $current->slug(), 'group' => $current->group()->label(), 'tabs' => \count($tabs) > 1 ? $tabs : [], 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...)))];
+        // The screen says so when its user may look and not change: what it still offers would be refused.
+        $changing = Capability::changing($current->capability());
+
+        return ['page' => $current->slug(), 'group' => $current->group()->label(), 'tabs' => \count($tabs) > 1 ? $tabs : [], 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...))), 'read_only' => $changing !== null && !current_user_can($changing)];
     }
 
     /**

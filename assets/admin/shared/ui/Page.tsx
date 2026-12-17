@@ -1,4 +1,5 @@
 import { Notice } from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
 
 import { Toasts } from './toasts';
@@ -14,6 +15,8 @@ declare global {
 			hosts?: string[];
 			/** The shop's staff rights the user holds (shared/rights.ts). */
 			rights?: string[];
+			/** The user's role may look at this screen, not change it. */
+			read_only?: boolean;
 		};
 	}
 }
@@ -182,6 +185,14 @@ export function Page( {
 						)
 					) }
 				</nav>
+			) }
+			{ window.orillacartAdmin?.read_only === true && (
+				<Notice status="info" isDismissible={ false }>
+					{ __(
+						'Your role lets you look at this screen, not change it.',
+						'orillacart'
+					) }
+				</Notice>
 			) }
 			{ error !== null && (
 				<Notice

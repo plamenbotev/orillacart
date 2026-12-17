@@ -812,7 +812,13 @@ route that changes something: 1 200 per caller in 10 minutes for all the extensi
 or `limit: none`; signed-in callers are not counted, and a public read only from the moment it spends: the first
 call that writes, mails, calls out or pushes a job counts the visitor, and one over the limit answers 429 with
 `Retry-After`; "Budgets and failures" in `docs/extension-scripts.md`),
-and the change log. `who` is `public`, `account` (a logged-in customer) or `manager` (the default). A manager route is also one of the
+and the change log. `who` is `public`, `account` (a logged-in customer) or `manager` (the default). A manager
+route is a full shop manager's, or with `right:` the staff's who hold that right: `right: view_orders` (the
+words are `orders`, `refunds`, `customers`, `catalog`, `marketing`, `settings`, `extensions`, each but `refunds`
+with a `view_` form, and `view_reports`; changing includes looking; a word the shop does not have is a finding,
+and leaves the route a full manager's). `request.user.rights` lists the caller's rights, and
+`request.user.manager` is true for a full manager only. An `admin_page` and an `assistant_tool` take `right:`
+the same way. A manager route is also one of the
 assistant's tools, `x_<extension>_<method>_<path>` (`x_payfast_post_refunds`), unless it says `tool: false`; `tool:
 "name"` names it, `title`, `description`, `input` (a JSON schema of the body) and `risk` describe it, and without
 `input` the tool takes `params`, `query` and `body` maps. The handler gets the request map a REST call would give
@@ -866,7 +872,8 @@ that is "Extension page" among the blocks, with the extension and the path chose
 existing page. A page made this way is a WordPress page: its URL is its slug, its title and visibility are the
 page's, and it can be linked from the storefront's navigation like any other.
 
-An `admin_page` is a screen of the extension's own in the **Shop** menu of wp-admin, for the shop manager:
+An `admin_page` is a screen of the extension's own in the **Shop** menu of wp-admin, for the full shop manager,
+or with `right:` for the staff who hold that right (as a route's, above):
 
 ```
 object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date }, index: [state, due] }

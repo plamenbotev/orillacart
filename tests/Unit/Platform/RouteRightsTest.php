@@ -22,6 +22,11 @@ final class RouteRightsTest extends TestCase
         'DELETE /sample-data' => 'removes them',
         'GET /settings-archive' => 'every setting of the shop in one file',
         'PUT /settings-archive' => 'replaces every setting',
+        'GET /staff-roles' => 'who may do what in the shop, with the four below',
+        'POST /staff-roles' => 'makes a role',
+        'PUT /staff-roles/{slug}' => 'changes what a role may do',
+        'DELETE /staff-roles/{slug}' => 'removes a role',
+        'POST /staff-roles/{slug}/restore' => 'puts a shipped role back',
     ];
 
     public function testOnlyTheListedRoutesAreAFullManagersAlone(): void

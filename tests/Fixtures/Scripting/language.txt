@@ -1,6 +1,7 @@
-version 3
+version 4
 declaration admin_page = named
 declaration admin_page handler = given 1
+declaration admin_page option right
 declaration admin_page option template
 declaration admin_page option title
 declaration admin_page requires handler
@@ -9,6 +10,7 @@ declaration assistant_tool fn run = given 2
 declaration assistant_tool option description
 declaration assistant_tool option input
 declaration assistant_tool option read_only
+declaration assistant_tool option right
 declaration assistant_tool option risk
 declaration assistant_tool option title
 declaration assistant_tool requires fn run
@@ -119,6 +121,7 @@ declaration route option cache
 declaration route option description
 declaration route option input
 declaration route option limit
+declaration route option right
 declaration route option risk
 declaration route option title
 declaration route option tool

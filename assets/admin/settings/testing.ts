@@ -78,6 +78,28 @@ export const storefront = {
 	notice_translations: [],
 };
 
+/** The narrower roles as GET /staff-roles lists them: one shipped, one the owner's. */
+export const staffRoles = [
+	{
+		slug: 'orillacart_order_desk',
+		name: 'Order desk',
+		rights: [
+			'orillacart_orders',
+			'orillacart_view_orders',
+			'orillacart_view_customers',
+		],
+		shipped: true,
+		holders: 2,
+	},
+	{
+		slug: 'orillacart_role_0a1b2c3d',
+		name: 'Returns clerk',
+		rights: [ 'orillacart_view_orders', 'orillacart_refunds' ],
+		shipped: false,
+		holders: 0,
+	},
+];
+
 export const TWO_LANGUAGES = [
 	{ code: 'en', locale: 'en_US', name: 'English', default: true },
 	{ code: 'de', locale: 'de_DE', name: 'Deutsch', default: false },
@@ -107,6 +129,9 @@ export function serve(
 		}
 		if ( path.endsWith( '/content-languages' ) ) {
 			return Promise.resolve( languages );
+		}
+		if ( path === '/orillacart/v1/staff-roles' && method !== 'POST' ) {
+			return Promise.resolve( { roles: staffRoles, rights: [] } );
 		}
 		if ( path === '/orillacart/v1/download-delivery' ) {
 			return Promise.resolve(

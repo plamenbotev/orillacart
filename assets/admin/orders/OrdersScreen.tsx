@@ -4,7 +4,12 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { DataViews, type Field, type View } from '@wordpress/dataviews';
+import {
+	type Action,
+	DataViews,
+	type Field,
+	type View,
+} from '@wordpress/dataviews';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -42,6 +47,7 @@ import {
 	notify,
 } from '../shared/ui';
 import { shopDay, when } from '../shared/dates';
+import { may } from '../shared/rights';
 
 type Payments = { value: string; label: string }[];
 
@@ -458,12 +464,14 @@ export function OrdersScreen() {
 			title={ __( 'Orders', 'orillacart' ) }
 			actions={
 				<>
-					<Button
-						variant="primary"
-						onClick={ () => setCreating( true ) }
-					>
-						{ __( 'Add order', 'orillacart' ) }
-					</Button>
+					{ may( 'orillacart_orders' ) && (
+						<Button
+							variant="primary"
+							onClick={ () => setCreating( true ) }
+						>
+							{ __( 'Add order', 'orillacart' ) }
+						</Button>
+					) }
 					<Button
 						variant="secondary"
 						onClick={ () => setExporting( true ) }
@@ -531,71 +539,81 @@ export function OrdersScreen() {
 				) }
 				onClickItem={ ( item ) => setSelected( item.number ) }
 				isItemClickable={ () => true }
-				actions={ [
-					{
-						id: 'open',
-						label: __( 'Open', 'orillacart' ),
-						isPrimary: true,
-						callback: ( [ item ] ) => {
-							if ( item !== undefined ) {
-								setSelected( item.number );
-							}
+				actions={ (
+					[
+						{
+							id: 'open',
+							label: __( 'Open', 'orillacart' ),
+							isPrimary: true,
+							callback: ( [ item ] ) => {
+								if ( item !== undefined ) {
+									setSelected( item.number );
+								}
+							},
 						},
-					},
-					{
-						id: 'status',
-						label: __( 'Change status', 'orillacart' ),
-						supportsBulk: true,
-						modalHeader: __( 'Change the status', 'orillacart' ),
-						RenderModal: ( { items, closeModal } ) => (
-							<ChangeStatus
-								orders={ items }
-								onDone={ ( failure, changed ) => {
-									closeModal?.();
-									if ( failure !== null ) {
-										setError( failure );
-									}
-									if ( changed > 0 ) {
-										notify(
-											sprintf(
-												/* translators: %d: how many orders */
-												_n(
-													'The status of %d order was changed.',
-													'The status of %d orders was changed.',
-													changed,
-													'orillacart'
-												),
-												changed
-											)
-										);
-									}
-									load();
-								} }
-							/>
-						),
-					},
-					{
-						id: 'delete',
-						label: __( 'Delete', 'orillacart' ),
-						supportsBulk: true,
-						isEligible: ( item ) =>
-							! item.paid &&
-							[ 'cancelled', 'failed' ].includes( item.status ),
-						modalHeader: __( 'Delete orders', 'orillacart' ),
-						RenderModal: ( { items, closeModal } ) => (
-							<DeleteOrders
-								orders={ items }
-								onDone={ ( failure ) => {
-									closeModal?.();
-									if ( failure !== null ) {
-										setError( failure );
-									}
-									load();
-								} }
-							/>
-						),
-					},
-				] }
+						{
+							id: 'status',
+							label: __( 'Change status', 'orillacart' ),
+							supportsBulk: true,
+							modalHeader: __(
+								'Change the status',
+								'orillacart'
+							),
+							RenderModal: ( { items, closeModal } ) => (
+								<ChangeStatus
+									orders={ items }
+									onDone={ ( failure, changed ) => {
+										closeModal?.();
+										if ( failure !== null ) {
+											setError( failure );
+										}
+										if ( changed > 0 ) {
+											notify(
+												sprintf(
+													/* translators: %d: how many orders */
+													_n(
+														'The status of %d order was changed.',
+														'The status of %d orders was changed.',
+														changed,
+														'orillacart'
+													),
+													changed
+												)
+											);
+										}
+										load();
+									} }
+								/>
+							),
+						},
+						{
+							id: 'delete',
+							label: __( 'Delete', 'orillacart' ),
+							supportsBulk: true,
+							isEligible: ( item ) =>
+								! item.paid &&
+								[ 'cancelled', 'failed' ].includes(
+									item.status
+								),
+							modalHeader: __( 'Delete orders', 'orillacart' ),
+							RenderModal: ( { items, closeModal } ) => (
+								<DeleteOrders
+									orders={ items }
+									onDone={ ( failure ) => {
+										closeModal?.();
+										if ( failure !== null ) {
+											setError( failure );
+										}
+										load();
+									} }
+								/>
+							),
+						},
+					] as Action< OrderSummary >[]
+				 ).filter(
+					( action ) =>
+						action.id === 'open' || may( 'orillacart_orders' )
+				) }
 				empty={
 					<EmptyState
 						title={ __( 'No orders found.', 'orillacart' ) }

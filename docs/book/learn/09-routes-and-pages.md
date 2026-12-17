@@ -112,7 +112,7 @@ When you want to choose the status yourself, answer with one of these instead of
 | --- | --- |
 | `public` | anyone, signed in or not |
 | `account` | a customer who is signed in |
-| `manager` | the shop's staff. **This is what you get when you write nothing.** |
+| `manager` | a full shop manager, or the staff who hold the right you name (below). **This is what you get when you write nothing.** |
 
 A route is closed unless you open it. Add one for the staff:
 
@@ -128,6 +128,22 @@ Call it without being signed in, and the handler never runs. The shop answers 40
 ```json
 { "code": "orillacart_unauthorized", "message": "You need to log in to do this.", "data": { "status": 401 } }
 ```
+
+A shop gives its staff roles: an order desk, a catalog editor, a bookkeeper. A manager route is for a full shop
+manager alone until you say which staff it is for, by naming the right its work needs:
+
+```
+route GET "/served" { right: view_settings } fn(request) {
+  return { you_may: request.user.rights }
+}
+```
+
+The rights are `orders`, `refunds`, `customers`, `catalog`, `marketing`, `settings` and `extensions`, each
+(but `refunds`) with a `view_` form for looking without changing, and `view_reports`. Whoever may change may
+look. Name the narrowest one that fits: a route that reads names a `view_` right. An `admin_page` and an
+`assistant_tool` take `right:` the same way, so a screen appears in the menu of the staff it is for, and an
+assistant held to a role is offered the tools of that role. `request.user.rights` lists what the caller
+holds, and `request.user.manager` is true for a full manager only.
 
 Three rules of thumb:
 

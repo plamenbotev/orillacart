@@ -118,6 +118,16 @@ For a large catalogue, or when shoppers' typos should be forgiven, switch **Sear
 checked the link, which frees the shop during long downloads. Choose the way your server supports and press
 **Test and use**: a way is kept only after a test file went through it.
 
+### 5. Staff roles
+
+**Settings › Advanced › Staff roles** lists what each role may do in the shop, and is shown to full shop
+managers only. **Change** opens a role: its name, and for each area of work (orders, refunds, customers,
+catalog, marketing, reports, settings, extensions and keys) whether the role may look, look and change, or
+neither. **Add a role** makes one of your own. A role you made can be removed once nobody has it; a role the
+shop ships can be **put back as shipped**. What you change applies at once to everyone who has the role and
+to every API key and assistant held to it. Shop manager is not listed: it may do everything. Solution 11 says
+how to choose.
+
 ### 5. Old history
 
 **Settings › General › Keep history for (days)** deletes stock movements, past prices and the record of

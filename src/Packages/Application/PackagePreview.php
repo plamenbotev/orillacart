@@ -151,6 +151,6 @@ final readonly class PackagePreview
      */
     private static function request(string $path, array $query, ?array $body): array
     {
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => $body, 'raw' => '', 'headers' => [], 'user' => ['id' => null, 'logged_in' => true, 'manager' => true]];
+        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => $body, 'raw' => '', 'headers' => [], 'user' => ['id' => null] + ScriptedRoutes::user(0, static fn(string $capability): bool => true)];
     }
 }

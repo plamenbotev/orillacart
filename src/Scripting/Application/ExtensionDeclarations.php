@@ -18,6 +18,7 @@ use OrillaCart\Scripting\Domain\Ast\Program;
 use OrillaCart\Scripting\Domain\Ast\Spec;
 use OrillaCart\Scripting\Domain\Ast\Str;
 use OrillaCart\Scripting\Domain\Language;
+use OrillaCart\Shared\Security\Capability;
 
 /**
  * What an extension's declarations may say, checked as the package compiles (the rules ScriptReference describes):
@@ -51,14 +52,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'order_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
-        'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk'], 'functions' => ['run' => 2], 'required' => ['run']],
+        'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
         'product_block' => ['name' => true, 'props' => ['title', 'description', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
         'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'assets', 'inner', 'editor'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
-        'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache'], 'handler' => 1, 'handler_required' => true],
+        'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title'], 'handler' => 1, 'handler_required' => true],
-        'admin_page' => ['name' => true, 'props' => ['title', 'template'], 'handler' => 1, 'handler_required' => true],
+        'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right'], 'handler' => 1, 'handler_required' => true],
         'slot' => ['name' => true, 'props' => ['template'], 'handler' => 1],
         'template_data' => ['name' => true, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'object' => ['name' => true, 'props' => ['fields', 'index']],
@@ -254,6 +255,22 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 $findings[] = self::finding($written, \sprintf('language is the version of the script language the extension was written for, a whole number: language: %d', Language::VERSION));
             } elseif ($version > Language::VERSION) {
                 $findings[] = self::finding($written, \sprintf('The extension was written for version %d of the script language and this shop reads version %d: update OrillaCart to run it', $version, Language::VERSION));
+            }
+        }
+        if (isset($declaration->props['right']) && \in_array('right', $rules['props'], true)) {
+            // Design 78: the right is named by its word, from the shop's own list. What names none is a full manager's.
+            $written = $declaration->props['right'];
+            $right = $written instanceof Spec ? $written->name : ($written instanceof Str ? $written->value : null);
+            if ($right === null) {
+                $findings[] = self::finding($written, \sprintf('right names one of the shop\'s rights: right: view_orders (%s)', implode(', ', Capability::words())));
+            } elseif (Capability::named($right) === null) {
+                $near = self::nearest($right, Capability::words());
+                $findings[] = self::finding($written, \sprintf('The shop has no right "%s"%s', $right, $near === null ? ': it has ' . implode(', ', Capability::words()) : \sprintf(': did you mean "%s"?', $near)));
+            }
+            $who = $declaration->props['who'] ?? null;
+            $who = $who instanceof Spec ? $who->name : ($who instanceof Str ? $who->value : null);
+            if (\in_array($who, ['public', 'account'], true)) {
+                $findings[] = self::finding($written, 'A right is for a route of the staff: leave out who, or the right');
             }
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['needs'])) {

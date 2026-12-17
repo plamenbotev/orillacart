@@ -115,6 +115,32 @@ describe( 'The design system', () => {
 		delete window.orillacartAdmin;
 	} );
 
+	it( 'says so when the user’s role may look at the screen and not change it', () => {
+		window.orillacartAdmin = {
+			page: 'orders',
+			group: 'Orders',
+			tabs: [],
+			read_only: true,
+		};
+		const { unmount } = render( <Page title="Orders" /> );
+
+		expect(
+			screen.getByText(
+				'Your role lets you look at this screen, not change it.',
+				NOTICE
+			)
+		).toBeVisible();
+		unmount();
+		delete window.orillacartAdmin;
+		render( <Page title="Orders" /> );
+		expect(
+			screen.queryByText(
+				'Your role lets you look at this screen, not change it.',
+				NOTICE
+			)
+		).toBeNull();
+	} );
+
 	it( 'keeps a badge beside a heading out of its name', () => {
 		render(
 			<Section

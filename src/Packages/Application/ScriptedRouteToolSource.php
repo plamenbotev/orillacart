@@ -10,7 +10,7 @@ use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Shared\Http\Routing\Tool;
-use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Http\Security\Authorization;
 
 /**
  * An extension's manager routes as the assistant's tools: `route POST "/refunds" { who: manager }` of the
@@ -25,7 +25,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
     /** The area of the add-ons' own tools: what they offer is theirs, read-only or not. */
     public const string AREA = 'Extensions';
 
-    public function __construct(private ScriptedRoutes $routes, private ScriptedRouteHandler $handler) {}
+    public function __construct(private ScriptedRoutes $routes, private ScriptedRouteHandler $handler, private Authorization $authorization) {}
 
     public function tools(): array
     {
@@ -51,7 +51,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
                 \in_array($method, ['GET', 'PUT', 'DELETE'], true),
                 \is_string($risk) && \in_array($risk, Tool::RISKS, true) ? $risk : ($method === 'DELETE' ? Tool::DELETING : null),
                 self::AREA,
-                Capability::MANAGE_SHOP,
+                ScriptedRoutes::rightOf($declaration),
                 true,
             );
         }
@@ -92,7 +92,8 @@ final readonly class ScriptedRouteToolSource implements ToolSource
             'query' => $structured && \is_array($arguments['query'] ?? null) ? $arguments['query'] : [],
             'body' => $structured ? ($arguments['body'] ?? null) : array_diff_key($arguments, $params),
             'headers' => [],
-            'user' => ['id' => $caller->userId, 'logged_in' => true, 'manager' => true],
+            // Who the tool is run for: a key held to a role is told that role's rights, as its maker's screen would be.
+            'user' => ScriptedRoutes::user($caller->userId, $this->authorization->isGranted(...)),
         ];
         $answer = $this->handler->handle($method, ScriptedRoutes::PREFIX . $slug . ($path === '/' ? '' : $path), $request, onlyReads: $method === 'GET');
 

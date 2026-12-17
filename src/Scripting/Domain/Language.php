@@ -25,6 +25,8 @@ final class Language
      * it they were erased, `personal_data fn(person)` asks it what it keeps of them for the export.
      * 3: orders that AI agents prepared (PLAN 693): `on agent_checkout_completed` when a buyer places one, and the
      * order map's `source`.
+     * 4: staff rights (PLAN 1050): `right:` on a route, an admin_page and an assistant_tool names the right its
+     * caller needs, and the request's `user.rights` lists the rights the caller holds.
      */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 }

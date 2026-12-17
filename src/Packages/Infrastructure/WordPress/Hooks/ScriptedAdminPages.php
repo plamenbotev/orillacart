@@ -8,10 +8,10 @@ use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTemplates;
+use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
 use Psr\Log\LoggerInterface;
@@ -52,7 +52,7 @@ final class ScriptedAdminPages
         foreach ($this->pages() as [$loaded, $declaration, $path, $title]) {
             $slug = self::slug($loaded->slug, $path);
             // WordPress prints a menu's title as HTML: the extension's is text.
-            $hook = add_submenu_page(self::MENU, $title, esc_html($title), Capability::MANAGE_SHOP, $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
+            $hook = add_submenu_page(self::MENU, $title, esc_html($title), ScriptedRoutes::rightOf($declaration), $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
             if (\is_string($hook)) {
                 $this->screens[$hook] = true;
             }
@@ -144,7 +144,7 @@ final class ScriptedAdminPages
         }
         $userId = get_current_user_id();
 
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ['id' => $userId > 0 ? $userId : null, 'logged_in' => $userId > 0, 'manager' => true]];
+        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ScriptedRoutes::user($userId > 0 ? $userId : null, current_user_can(...))];
     }
 
     /** Where in the Shop submenu the System entry is, so the extensions' screens go before it; null to go last. */

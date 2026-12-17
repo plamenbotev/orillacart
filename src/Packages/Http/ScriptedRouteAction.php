@@ -14,7 +14,6 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
-use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateRenderer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -144,7 +143,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
             // The body as sent, byte for byte: what a webhook's signature is of.
             'raw' => $raw,
             'headers' => $headers,
-            'user' => ['id' => $userId, 'logged_in' => $userId !== null, 'manager' => $this->authorization->isGranted(Capability::MANAGE_SHOP)],
+            'user' => ScriptedRoutes::user($userId, $this->authorization->isGranted(...)),
         ];
     }
 }

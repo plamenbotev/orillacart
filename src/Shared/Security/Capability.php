@@ -15,6 +15,7 @@ final class Capability
 {
     /** Everything in the shop's admin: every right below. Administrators get it on activation. */
     public const string MANAGE_SHOP = 'manage_orillacart';
+    private const string PREFIX = 'orillacart_';
 
     /** Works in this shop: sees the Shop menu. Whoever holds any right below holds it. */
     public const string STAFF = 'orillacart_staff';
@@ -69,6 +70,29 @@ final class Capability
         return [self::MANAGE_SHOP, self::STAFF, ...self::rights()];
     }
 
+    /**
+     * The right an add-on names by a word (`right: view_orders`), or null: an allow-list of the rights a role is
+     * made of, so neither everything, nor being staff, nor anything of WordPress can be named.
+     */
+    public static function named(string $word): ?string
+    {
+        $right = self::PREFIX . $word;
+
+        return \in_array($right, self::rights(), true) ? $right : null;
+    }
+
+    /** The word an add-on names the right by. */
+    public static function word(string $right): string
+    {
+        return substr($right, \strlen(self::PREFIX));
+    }
+
+    /** @return list<string> the words of the rights, in their order */
+    public static function words(): array
+    {
+        return array_map(self::word(...), self::rights());
+    }
+
     /** @return list<string> the rights a role is made of, each way of changing before its way of looking */
     public static function rights(): array
     {
@@ -81,6 +105,19 @@ final class Capability
             self::SETTINGS, self::VIEW_SETTINGS,
             self::EXTENSIONS, self::VIEW_EXTENSIONS,
         ];
+    }
+
+    /** The right to change what this right looks at; null where there is nothing to change, or it is no such right. */
+    public static function changing(string $looking): ?string
+    {
+        foreach (self::GIVES as $changing => $given) {
+            // Refunds give looking at orders too, but an order is changed with the orders' right.
+            if ($changing !== self::REFUNDS && \in_array($looking, $given, true)) {
+                return $changing;
+            }
+        }
+
+        return null;
     }
 
     /** Whether the capability is one of the shop's staff rights: not a customer's, not WordPress's. */
