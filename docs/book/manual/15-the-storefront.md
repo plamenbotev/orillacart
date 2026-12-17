@@ -113,8 +113,8 @@ A verified buyer is a customer who bought the product, known by their account or
 order's emails.
 
 Reviews are WordPress comments. WordPress's **Settings › Discussion** decides whether they wait for your
-approval, the **Comments** screen is where you approve and answer them, and a product's *Allow comments* box turns its
-reviews on or off.
+approval, the **Comments** screen is where you approve and answer them, and a product's *Allow comments* box
+turns its reviews on or off.
 
 ## What shoppers keep
 

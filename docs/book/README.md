@@ -25,7 +25,7 @@ The book has three parts. Read the one you need; none assumes the others.
 
 ## Contents
 
-Chapters marked ✅ are written; the others are planned, in this order.
+Every chapter is written.
 
 ### Part I. Running your shop
 
@@ -60,18 +60,18 @@ Each solution states the need, the ways to meet it, the one we recommend and why
 
 | | Solution | The need |
 | --- | --- | --- |
-| ⬜ | 1. Before you open | A checklist: payments tried, taxes right, emails read, legal pages in place |
-| ⬜ | 2. Trying things without consequences | Test customers and test orders that never mail, invoice or count |
-| ⬜ | 3. Free shipping from an amount | And telling the shopper how far they are from it |
-| ⬜ | 4. Selling downloads | Files, licences, how long a link lasts |
-| ⬜ | 5. Trade customers | A group with its own prices, tax treatment and ways of paying |
-| ⬜ | 6. A sale | Sale prices, a discount for a week, showing the earlier price as the law asks |
-| ⬜ | 7. Selling in the EU | VAT by country, VAT numbers, the withdrawal right, e-invoices |
-| ⬜ | 8. A courier the shop does not know | Rates and labels through an extension |
-| ⬜ | 9. A loyalty programme | Points for orders, spent at checkout, as an extension |
-| ⬜ | 10. A catalogue of tens of thousands | What to switch on, and what it costs |
-| ⬜ | 11. Staff with limited rights | Who may see orders, change prices, refund |
-| ⬜ | 12. Letting an assistant do the routine | What to allow unasked, what to keep for yourself |
+| ✅ | [1. Before you open](solutions/01-before-you-open.md) | A checklist: payments tried, taxes right, emails read, legal pages in place |
+| ✅ | [2. Trying things without consequences](solutions/02-trying-things-without-consequences.md) | Test customers and test orders that never mail, invoice or count |
+| ✅ | [3. Free shipping from an amount](solutions/03-free-shipping-from-an-amount.md) | And telling the shopper how far they are from it |
+| ✅ | [4. Selling downloads](solutions/04-selling-downloads.md) | Files, how long a link lasts, and what a licence key takes |
+| ✅ | [5. Trade customers](solutions/05-trade-customers.md) | A group with its own prices, tax treatment and ways of paying |
+| ✅ | [6. A sale](solutions/06-a-sale.md) | Sale prices, a discount for a week, showing the earlier price as the law asks |
+| ✅ | [7. Selling in the EU](solutions/07-selling-in-the-eu.md) | VAT by country, VAT numbers, the withdrawal right, e-invoices |
+| ✅ | [8. A courier the shop does not know](solutions/08-a-courier-the-shop-does-not-know.md) | Rates and labels through an extension |
+| ✅ | [9. A loyalty programme](solutions/09-a-loyalty-programme.md) | Points for orders, spent at checkout, as an extension |
+| ✅ | [10. A catalogue of tens of thousands](solutions/10-a-catalogue-of-tens-of-thousands.md) | What to switch on, and what it costs |
+| ✅ | [11. Staff with limited rights](solutions/11-staff-with-limited-rights.md) | What the shop manager role is, and what to do where it does not divide |
+| ✅ | [12. Letting an assistant do the routine](solutions/12-letting-an-assistant-do-the-routine.md) | What to allow unasked, what to keep for yourself |
 
 ### Part III. Learning OrillaScript
 
