@@ -91,9 +91,9 @@ A course of short lessons. Each builds something that works, ends with exercises
 | ✅ | [10. Templates and slots](learn/10-templates-and-slots.md) | Put your own HTML into the shop's pages, safely |
 | ✅ | [11. Records and fields](learn/11-records-and-fields.md) | Keep data of your own, and add fields to products, orders and customers |
 | ✅ | [12. Events and background work](learn/12-events-and-background-work.md) | React when an order is paid; do slow work later |
-| ⬜ | 13. Calling other services | HTTP, credentials, what to do when the other side is down |
-| ⬜ | 14. Reading the shop | Orders, products and customers from a script |
-| ⬜ | 15. Other languages | Words an extension shows, translated |
-| ⬜ | 16. Testing and debugging | Tests with pretend services, recordings, stepping through a run |
-| ⬜ | 17. Releasing | Permissions, versions, export, installing on another shop |
-| ⬜ | 18. A whole project | A courier integration from nothing to enabled |
+| ✅ | [13. Calling other services](learn/13-calling-other-services.md) | HTTP, credentials, what to do when the other side is down |
+| ✅ | [14. Reading the shop](learn/14-reading-the-shop.md) | Orders, products and customers from a script |
+| ✅ | [15. Other languages](learn/15-other-languages.md) | Words an extension shows, translated |
+| ✅ | [16. Testing and debugging](learn/16-testing-and-debugging.md) | Tests with pretend services, recordings, stepping through a run |
+| ✅ | [17. Releasing](learn/17-releasing.md) | Permissions, versions, export, installing on another shop |
+| ✅ | [18. A whole project](learn/18-a-whole-project.md) | A courier integration from nothing to enabled |
