@@ -333,6 +333,7 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertCount(1, $css, 'published once, under a hashed name');
         self::assertMatchesRegularExpression('#/note-[0-9a-f]{12}\.css$#', $css[0]);
         self::assertSame('.note { color: red }', file_get_contents($css[0]));
+        self::assertSame(str_contains($printed, '<script'), str_contains($printed, '<link'), 'PLAN 1040: where the script is printed, so is the stylesheet');
         if (str_contains($printed, '<link')) {
             self::assertStringContainsString('<link rel="stylesheet" href="' . $uploads['baseurl'] . '/orillacart/extensions/pages/' . basename($css[0]) . '">', $printed);
         }

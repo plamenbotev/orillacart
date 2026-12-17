@@ -195,6 +195,23 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         self::assertSame('', ScriptFreeHtml::clean('<script src="https://shop.example/x.js" defer></script>', 'other'), 'another extension cannot print it');
     }
 
+    public function testAStylesheetStaysOnlyAsTheLinkAssetPrintedForTheExtension(): void
+    {
+        $link = '<link rel="stylesheet" href="https://shop.example/sheet.css">';
+        self::assertSame('<b>b</b>', ScriptFreeHtml::clean($link . '<b>b</b>', 'clean'), 'a link asset() did not print goes');
+        ScriptFreeHtml::allowStyle('https://shop.example/sheet.css', 'clean');
+        self::assertSame($link . '<b>b</b>', ScriptFreeHtml::clean($link . '<b>b</b>', 'clean'), 'PLAN 1040: the stylesheet asset() printed reaches the page');
+        self::assertSame($link, ScriptFreeHtml::clean(ScriptFreeHtml::clean($link, 'clean'), 'clean'), 'cleaned again, the same');
+        self::assertSame('', ScriptFreeHtml::clean($link, 'other'), 'another extension cannot print it');
+        self::assertSame('', ScriptFreeHtml::clean($link), 'nor can a piece that is no one\'s');
+        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://shop.example/sheet.css" onload="alert(1)">', 'clean'), 'the link as asset() writes it, nothing added');
+        self::assertSame('', ScriptFreeHtml::clean('<link rel="preload" href="https://shop.example/sheet.css">', 'clean'));
+        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://elsewhere.example/sheet.css">', 'clean'));
+        self::assertSame('', ScriptFreeHtml::clean('<script src="https://shop.example/sheet.css" defer></script>', 'clean'), 'a stylesheet\'s address runs no script');
+        ScriptFreeHtml::allow('https://shop.example/y.js', 'clean');
+        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://shop.example/y.js">', 'clean'), 'and a script\'s address styles nothing');
+    }
+
     public function testABlocksHtmlIsBalancedAndCallsNoShortcode(): void
     {
         // kses alone left the stray </div> to close the shop's container, the link open over what follows, and the

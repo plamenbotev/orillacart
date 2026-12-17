@@ -26,14 +26,15 @@ final class ExtensionAssetsExtension extends AbstractExtension
         ];
     }
 
-    /** The file's tag; a script's address is one ScriptFreeHtml lets run, the one kind of script that may (design 73). */
+    /** The file's tag; a script's address is one ScriptFreeHtml lets run, the one kind of script that may (design 73), and a stylesheet's the one link it keeps. */
     private function tag(string $extension, string $name): string
     {
         $tag = $this->assets->tag($extension, $name);
-        if ($tag !== '' && str_ends_with($name, '.js')) {
+        if ($tag !== '' && (str_ends_with($name, '.js') || str_ends_with($name, '.css'))) {
             $url = $this->assets->url($extension, $name);
             if ($url !== null) {
-                ScriptFreeHtml::allow($url, $extension);
+                // The cleaning keeps a script or a stylesheet only by the address printed here (PLAN 1040).
+                str_ends_with($name, '.js') ? ScriptFreeHtml::allow($url, $extension) : ScriptFreeHtml::allowStyle($url, $extension);
             }
         }
 

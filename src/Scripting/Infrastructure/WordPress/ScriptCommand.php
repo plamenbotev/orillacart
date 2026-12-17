@@ -6,6 +6,7 @@ namespace OrillaCart\Scripting\Infrastructure\WordPress;
 
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
+use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Catchable;
 use OrillaCart\Scripting\Domain\Ops;
@@ -15,11 +16,11 @@ use OrillaCart\Shared\WordPress\CliCommand;
  * `wp orillacart script check <file>`: the static check's findings. `wp orillacart script run <file> <function>
  * [--input=<json>]`: compiles the file, runs one of its top-level functions with the JSON's items as arguments,
  * and prints what it returned and what the run used. `wp orillacart script test <file> [--grant=<permissions>]`:
- * runs the file's own `test` declarations. `wp orillacart script functions`: the host's catalogue.
+ * runs the file's own `test` declarations, each undone after it as on the Extensions screen. `wp orillacart script functions`: the host's catalogue.
  */
 final readonly class ScriptCommand implements CliCommand
 {
-    public function __construct(private Scripts $scripts, private ScriptTests $tests) {}
+    public function __construct(private Scripts $scripts, private ScriptTests $tests, private TestIsolation $isolation) {}
 
     public static function name(): string
     {
@@ -91,7 +92,7 @@ final readonly class ScriptCommand implements CliCommand
         $source = $this->read($args[0] ?? '');
         $permissions = array_values(array_filter(explode(',', $options['grant'] ?? ''), static fn(string $permission): bool => $permission !== ''));
         try {
-            $results = $this->tests->run($source, 'cli', new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions));
+            $results = $this->results($source, $permissions);
         } catch (\InvalidArgumentException $e) {
             \WP_CLI::error($e->getMessage());
         }
@@ -113,6 +114,18 @@ final readonly class ScriptCommand implements CliCommand
             \WP_CLI::error(\sprintf('%d of %d tests failed.', $failed, \count($results)));
         }
         \WP_CLI::success(\sprintf('%d test%s passed.', \count($results), \count($results) === 1 ? '' : 's'));
+    }
+
+    /**
+     * The file's tests, run with the permissions given; what each made in the shop is undone after it.
+     *
+     * @param list<string> $permissions
+     *
+     * @return list<\OrillaCart\Scripting\Application\Dto\TestResult>
+     */
+    public function results(string $source, array $permissions): array
+    {
+        return $this->tests->run($source, 'cli', new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions), $this->isolation->forARun());
     }
 
     /**

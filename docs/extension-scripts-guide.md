@@ -511,7 +511,7 @@ shipping_method "post" {
   name: "The Post"
   fn quote(shipment, settings) {
     if shipment.country != "BG" { return [] }
-    let price = shipment.weight > 2 ? money("8.90") : money("4.90")
+    let price = num(shipment.weight) > 2 ? money("8.90") : money("4.90")
     return [
       shipping.rate("standard", "Standard post", price, 3),
       shipping.rate("office", "To a post office", price - money("1"), 3, true),
@@ -529,7 +529,7 @@ shipping_method "post" {
 
 | Handler                              | Receives                                                                                                                                                                                                          | Answers                                                                                                                             |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `quote(shipment, settings)`          | `shipment`: country, state, postcode, items[{quantity, weight, length, width, height, name}], subtotal, currency, weight_unit, dimension_unit, weight (the total)                                                 | a list of `shipping.rate(code, name, price, delivery_days?, to_pickup_point?)`; `[]` when the method does not serve the destination |
+| `quote(shipment, settings)`          | `shipment`: country, state, postcode, items[{quantity, weight, length, width, height, name}], subtotal, currency, weight_unit, dimension_unit, weight (the total). Weights and sizes are decimal text (`"3.5"`, null when a product has none): `num()` makes a number of one | a list of `shipping.rate(code, name, price, delivery_days?, to_pickup_point?)`; `[]` when the method does not serve the destination |
 | `is_ready(settings)`                 | the settings                                                                                                                                                                                                      | whether the method may be offered; without it, filled required settings suffice                                                     |
 | `pickup_points(query, settings)`     | `query`: service, country, postcode, city                                                                                                                                                                         | a list of `shipping.pickup_point(id, name, address, hours?)`                                                                        |
 | `create_shipment(request, settings)` | `request`: reference, service (the rate's code), recipient_name, phone, email, street, city, postcode, country, state, pickup_point_id, contents (a shipment as above), cash_on_delivery, declared_value, parcels | `shipping.booked(number, tracking_url?, parcels?)`                                                                                  |
@@ -974,7 +974,7 @@ nest at most 32 deep; `range` and `..` make at most 10 000 numbers, `number_form
 
 ```
 slot "product_after_details" { template: "note.html.twig" } fn(context) {
-  let days = fields.get("product", context.arguments[0].id, "lead_time")
+  let days = fields.get("product", context.arguments[0], "lead_time")
   return { days: days }
 }
 
@@ -1026,10 +1026,11 @@ template_data "storefront/product.html.twig" fn(context) {
   - **Elements**: text, headings, lists, tables, links, images, pictures, audio and video, details, and fields
     (`input`, `select`, `textarea`, `button`, `label`); `<svg>` with the elements of a picture that only draws.
     A `<script>` stays only as data (`application/json`, `application/ld+json`, as `json_data()` prints) or as
-    one `asset()` printed for this extension. Taken out with what they hold: other scripts, frames, objects and
+    one `asset()` printed for this extension, and a `<link>` only as the stylesheet `asset()` printed for it.
+    Taken out with what they hold: other scripts, frames, objects and
     embeds, `<template>`, `<noscript>`, `<title>`, MathML and `<foreignObject>`. Any other element goes and
     what it holds stays: a `<form>` (the page's own forms are the shop's; a screen or a page sends through its
-    routes), `<base>`, `<meta>`, `<link>`, `<dialog>`.
+    routes), `<base>`, `<meta>`, any other `<link>`, `<dialog>`.
   - **Attributes**: `id`, `class`, `title`, `lang`, `dir`, `hidden`, `role`, `tabindex`, `style`, `aria-…`,
     microdata (`itemprop`, `itemscope`, `itemtype`), and each element's own (`href`, `src`, `alt`, a field's
     `name` and `value`…). Not `on…`, `form`, `formaction`, `ping`, `srcdoc`, `popover` or anything else unknown.
@@ -1608,7 +1609,7 @@ fn posted() {
   API key. Its pull and push commands move an extension's files between a folder named after the id and the
   site; enabling stays in the admin.
 - **From the command line.** `wp orillacart script check file.ocs` and `wp orillacart script run file.ocs
-function arg…` compile and run a file against a site without installing it; `wp orillacart script functions`
+function --input='["a", 2]'` (the arguments as a JSON list) compile and run a file against a site without installing it; `wp orillacart script functions`
   lists the host functions the site offers.
 - **Agents.** The assistant's `extension_*` tools install, write, check, run, enable and export extensions with
   the same rules, and the MCP resource `orillacart://extensions/reference` is the catalogue.
