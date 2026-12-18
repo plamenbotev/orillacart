@@ -59,6 +59,9 @@ export function TestDataCard() {
 	const [ data, setData ] = useState< TestData | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ removing, setRemoving ] = useState( false );
+	const [ held, setHeld ] = useState< NonNullable< TestData[ 'held' ] > >(
+		[]
+	);
 	const [ confirmation, confirm ] = useConfirm();
 
 	useEffect( () => {
@@ -72,7 +75,10 @@ export function TestDataCard() {
 	const remove = () => {
 		setRemoving( true );
 		void removeTestData()
-			.then( fetchTestData )
+			.then( ( removed ) => {
+				setHeld( removed.held ?? [] );
+				return fetchTestData();
+			} )
 			.then( setData )
 			.catch( ( failure: unknown ) =>
 				setError( errorMessage( failure ) )
@@ -98,6 +104,28 @@ export function TestDataCard() {
 				{ error !== null && (
 					<Notice status="error" isDismissible={ false }>
 						{ error }
+					</Notice>
+				) }
+				{ held.length > 0 && (
+					<Notice status="warning" isDismissible={ false }>
+						<p>
+							{ __(
+								'These test orders stayed. Settle them, then remove the test data again:',
+								'orillacart'
+							) }
+						</p>
+						<ul>
+							{ held.map( ( order ) => (
+								<li key={ order.number }>
+									{ sprintf(
+										/* translators: 1: order number, 2: why it stayed */
+										__( '#%1$d: %2$s', 'orillacart' ),
+										order.number,
+										order.reason
+									) }
+								</li>
+							) ) }
+						</ul>
 					</Notice>
 				) }
 				{ data !== null && ! some && (

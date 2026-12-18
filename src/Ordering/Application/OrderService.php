@@ -661,6 +661,12 @@ final readonly class OrderService
      */
     public function removeTest(int $id): void
     {
+        // One transaction: an order another area keeps (a refund on its way, credit spent since) is not left cancelled.
+        $this->transactions->run(fn() => $this->removeTestNow($id));
+    }
+
+    private function removeTestNow(int $id): void
+    {
         $order = $this->changes->get($id);
         if (!$order->isTest()) {
             throw new OrderRuleViolation('Order #%d is a sale, not a test order: it stays.', 'orillacart_order_not_test', values: [$id]);
@@ -681,9 +687,9 @@ final readonly class OrderService
      *
      * @return list<int>
      */
-    public function testOrders(int $limit = 200): array
+    public function testOrders(int $limit = 200, int $offset = 0): array
     {
-        [$orders] = $this->orders->search(new OrderSearch(test: true), 0, $limit);
+        [$orders] = $this->orders->search(new OrderSearch(test: true), $offset, $limit);
 
         return array_map(static fn(Order $order): int => $order->id(), $orders);
     }

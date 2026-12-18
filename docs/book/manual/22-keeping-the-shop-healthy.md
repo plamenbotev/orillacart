@@ -79,7 +79,8 @@ list by **Type** to deal with one kind at a time.
 
 A job is tried several times before it counts as failed, with a longer wait each time. A refused email, for
 example, is tried again after 1, 4, 16 and 64 minutes. So a short outage heals by itself, and what reaches
-**Failed** really needs you.
+**Failed** really needs you. An email that went out but could not be marked as sent is failed straight away
+rather than sent twice: ask the customer whether it arrived before you send it again.
 
 ## When the shop grows
 

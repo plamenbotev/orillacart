@@ -47,4 +47,10 @@ final readonly class DoctrineRefundRepository implements RefundRepository
         $this->entityManager->persist($refund);
         $this->entityManager->flush();
     }
+
+    public function remove(Refund $refund): void
+    {
+        $this->entityManager->remove($refund);
+        $this->entityManager->flush();
+    }
 }

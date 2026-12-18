@@ -436,6 +436,15 @@ wp --url=http://localhost/second/ option update orillacart_version 1.0.0 > /dev/
 wp site option delete orillacart_network_upgrade > /dev/null
 wp eval '' > /dev/null
 walked || fail "OrillaCart Network's walk did not upgrade the second site on a main site without the shop"
+# A shop deleted from such a network goes with its site; a site without one, and the shop beside it, are left alone.
+fourth="$(wp site create --slug=fourth --porcelain)"
+wp --url=http://localhost/fourth/ plugin activate orillacart > /dev/null
+grep -qx "wp_${fourth}_orillacart_migrations" <<< "$(site_tables "${fourth}\\_")" || fail "activating on the fourth site did not set it up"
+wp site delete "$fourth" --yes > /dev/null
+[ -z "$(site_tables "${fourth}\\_")" ] || fail "a deleted site's tables were left with the shop on some sites only"
+plain="$(wp site create --slug=plain --porcelain)"
+wp site delete "$plain" --yes > /dev/null
+grep -qx 'wp_2_orillacart_countries' <<< "$(site_tables '2\_')" || fail "deleting another site took the second site's shop"
 wp --url=http://localhost/second/ plugin deactivate orillacart > /dev/null
 wp plugin deactivate orillacart/network --network > /dev/null
 wp plugin activate orillacart --network > /dev/null

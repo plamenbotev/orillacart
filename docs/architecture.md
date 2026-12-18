@@ -20,7 +20,9 @@ API join the parts. Why each part is as it is lives in [the designs](designs/); 
 
 ## Layers
 
-Each module has the same four folders. [deptrac.yaml](../deptrac.yaml) holds the rules, and CI runs Deptrac
+A module is built of up to four layers, each a folder of its own, made when the module has something for it:
+most have all four, the assistant has no Domain and the script language no Http. `Shared`, `Platform` and
+`Extension` are built otherwise (below). [deptrac.yaml](../deptrac.yaml) holds the rules, and CI runs Deptrac
 without its cache:
 
 ```
@@ -31,8 +33,8 @@ without its cache:
 ```
 
 - **Domain**: entities and value objects (`Cart`, `AgentCheckout`), repository interfaces, domain events
-  (`CartOrdered`, `CartClaimed`). Only Doctrine's mapping attributes and the shared domain types: no WordPress, no
-  container, no HTTP.
+  (`CartOrdered`, `CartClaimed`). Only Doctrine's mapping attributes and collections, and the shared domain
+  types: no WordPress, no container, no HTTP.
 - **Application**: the use cases (`CartService`, `CheckoutService`, `AgentCheckouts`) and their DTOs, and an
   interface for each thing they need from outside (`CheckoutPrefills`, `AgentEndpoints`, `RateLimiter`). They may
   call other modules' Application services; never WordPress.
@@ -45,8 +47,9 @@ without its cache:
 A module reaches WordPress only through an interface its Application layer declared, so most of the shop is
 tested without WordPress, with in-memory fakes (`tests/Fixtures`).
 
-`Shared` is split the same way: `SharedDomain` (money, identifiers, the shared exceptions) and `SharedKernel`
-(HTTP, security, routing). `Platform` is the one place that sees every layer. Type aliases that cross modules
+`Shared` is split in two: `SharedDomain` (money, identifiers, the shared exceptions) and `SharedKernel` (HTTP,
+security, routing). `Platform` is the one place that sees every layer. `Extension` is the API add-ons are given:
+interfaces and value types only, in folders by subject, not by layer. Type aliases that cross modules
 (`@phpstan-import-type`) belong to the `TypeAliases` layer.
 
 ## Modules among themselves

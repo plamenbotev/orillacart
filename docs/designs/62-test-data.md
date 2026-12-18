@@ -21,14 +21,19 @@ set when the record is made and never later, so a sale never becomes test data. 
 a test order (the shop's own copy too) and every email to a test customer, whatever the address.
 
 **A test order is not a sale.** It takes no invoice or credit note, so the series has no gaps when it goes; it
-issues no gift card (the card would be spendable money); webhooks and the tax service hear nothing of it; the
+issues no gift card (the card would be spendable money), and is not refunded as store credit or a gift card for
+the same reason: the refund dialog does not offer it, and the server refuses it (`orillacart_refund_test_credit`,
+review OC-004); a refund given back outside the shop is still recorded; webhooks and the tax service hear nothing of it; the
 reports keep no facts of it, lifetime values leave it out, and an export leaves it out unless it asks
 (`test=yes`). The orders list and the order and customer screens show a "Test" badge, and `test=yes|no` filters
 the list. Extensions see `test` in the order map and decide for their own records.
 
 **One call removes it.** `DELETE /test-data` (`remove_test_data`, asks first) removes every test order, an open
 one cancelled first so its stock comes back, then every test customer's account and what the shop kept of them.
-A sale cannot be removed this way. `GET /test-data` counts what there is.
+A test order goes with its refunds, and takes back credit it gave before OC-004 forbade that. One that has to stay
+is told back in `held`, with why, and is not left cancelled: a refund still on its way at the provider, or credit
+the customer has spent since, which the shop settles with them by hand. Its test customer stays with it, and the
+rest still goes (review OC-005). A sale cannot be removed this way. `GET /test-data` counts what there is.
 
 **In the admin (PLAN 1041, 2026-12-17).** The New order screen has "A test order", which sends `test: true` and
 takes away the choice to email the customer; Status has a Test data card that counts (`GET /test-data`) and,

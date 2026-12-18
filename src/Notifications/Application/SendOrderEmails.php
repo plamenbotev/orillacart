@@ -19,7 +19,9 @@ use Psr\Log\LoggerInterface;
  * Sends the order emails queued by OrderEmails. A mail the mail system refused is tried again after 1, 4, 16 and
  * 64 minutes, then failed for the shop to look at; one whose template fails is failed at once. Each job is
  * reported as its mail went out and marked sent, and anything that goes wrong stays with its job: a job run again
- * (its worker stopped, or the batch was retried) never sends a mail twice.
+ * (its worker stopped, or the batch was retried) after its mark was saved never sends a mail twice. A mail the mail
+ * system took whose mark then failed is failed for the shop to look at, not tried again: it may have arrived. Only
+ * a worker stopped between the two is left to try again, the one case a mail can go twice.
  */
 final readonly class SendOrderEmails implements JobHandler
 {
@@ -84,9 +86,9 @@ final readonly class SendOrderEmails implements JobHandler
                 return JobOutcome::done();
             }
             $this->emails->send($order, $kind, \is_int($job->payload['note'] ?? null) ? $job->payload['note'] : null, self::refund($job->payload['refund'] ?? null));
-            $this->sent->remember(new SentEmail($mark, $this->clock->now()));
         } catch (OrderNotFound) {
             // Deleted since: nobody to write to about it.
+            return JobOutcome::done();
         } catch (EmailNotWritten $e) {
             return JobOutcome::fail($e->getMessage());
         } catch (EmailNotSent $e) {
@@ -96,6 +98,15 @@ final readonly class SendOrderEmails implements JobHandler
             $this->logger->error('The {kind} email of order {order} failed: {message}', ['kind' => $kind->value, 'order' => $order, 'message' => $e->getMessage(), 'exception' => $e]);
 
             return JobOutcome::retry($e->getMessage());
+        }
+        // The mail system took it: from here it is never sent again. Marking it sent failing is told to the shop as
+        // a failed job, not tried again, so a customer never gets it twice (review OC-001).
+        try {
+            $this->sent->remember(new SentEmail($mark, $this->clock->now()));
+        } catch (\Throwable $e) {
+            $this->logger->error('The {kind} email of order {order} went out, but marking it sent failed: {message}', ['kind' => $kind->value, 'order' => $order, 'message' => $e->getMessage(), 'exception' => $e]);
+
+            return JobOutcome::fail('The email went to the mail system, but marking it sent failed, so it is not sent again: it may have reached the customer. Check with them before sending it by hand.');
         }
 
         return JobOutcome::done();

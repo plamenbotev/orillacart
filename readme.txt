@@ -33,7 +33,7 @@ on. On a large shop, run `wp orillacart migrate` right after updating instead, s
 work. If the update fails, the admin screens say why and offer to try again; `wp orillacart migrate` does too.
 On a network, each shop upgrades on its own first request, and the network goes through the quiet ones in the
 background; the network admin shows how far it is. When the shop is on for some sites only, activate the bundled
-"OrillaCart Network" plugin for the network to follow it there. `wp orillacart migrate --network` upgrades every shop at once.
+"OrillaCart Network" plugin for the network to follow it there; it also removes a shop's tables when its site is deleted. `wp orillacart migrate --network` upgrades every shop at once.
 
 = Does the shop issue invoices? =
 

@@ -118,6 +118,8 @@ export function clearProblems(): Promise< void > {
 export interface TestData {
 	orders: number;
 	customers: number;
+	/** After a removal: test orders that stayed, each with why (a refund on its way, credit spent since). */
+	held?: { number: number; reason: string }[];
 }
 
 /** How many test orders and test customers the shop has. */
@@ -125,7 +127,7 @@ export function fetchTestData(): Promise< TestData > {
 	return apiFetch< TestData >( { path: '/orillacart/v1/test-data' } );
 }
 
-/** Removes them all, open test orders cancelled first; answers how many went. */
+/** Removes them all, open test orders cancelled first; answers how many went, and which stayed and why. */
 export function removeTestData(): Promise< TestData > {
 	return apiFetch< TestData >( {
 		path: '/orillacart/v1/test-data',

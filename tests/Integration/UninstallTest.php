@@ -9,6 +9,8 @@ use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Files\LocalPrivateFiles;
+use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
+use OrillaCart\Platform\WordPress\Security\WordPressStaffRoles;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
 use OrillaCart\Shared\Files\StorageCheck;
 use OrillaCart\Shared\Security\Capability;
@@ -49,6 +51,38 @@ final class UninstallTest extends TestCase
         $admin = get_role('administrator');
         self::assertInstanceOf(\WP_Role::class, $admin);
         self::assertFalse($admin->has_cap(Capability::MANAGE_SHOP), 'and its capabilities');
+    }
+
+    /** Review OC-009: kept data keeps the staff roles as the owner left them, and their staff keep them. */
+    public function testDeletingThePluginKeepsTheStaffRolesTheOwnerMade(): void
+    {
+        $roles = new WordPressStaffRoles();
+        $desk = ShopCapabilities::ORDER_DESK;
+        $made = $roles->add('Stockroom', [Capability::VIEW_ORDERS, Capability::CATALOG]);
+        $roles->change($desk, 'Front desk', [Capability::VIEW_ORDERS]);
+        $clerk = wp_insert_user(['user_login' => 'clerk' . bin2hex(random_bytes(3)), 'user_pass' => wp_generate_password(), 'role' => $made]);
+        self::assertIsInt($clerk);
+        try {
+            $this->lifecycle->uninstall();
+            self::assertNull(get_role($made), 'the roles go with the plugin');
+            self::assertNull(get_role($desk));
+
+            $this->lifecycle->activate();
+            $back = wp_roles()->get_role($made);
+            self::assertInstanceOf(\WP_Role::class, $back, 'the owner\'s role is made again');
+            self::assertSame('Stockroom', wp_roles()->role_names[$made] ?? null);
+            self::assertTrue($back->has_cap(Capability::CATALOG));
+            self::assertFalse($back->has_cap(Capability::MANAGE_SHOP));
+            self::assertSame('Front desk', wp_roles()->role_names[$desk] ?? null, 'the shipped role as the owner left it');
+            self::assertFalse(wp_roles()->get_role($desk)?->has_cap(Capability::ORDERS));
+            self::assertTrue(new \WP_User($clerk)->has_cap(Capability::CATALOG), 'the clerk keeps their role');
+            self::assertFalse(get_option(ShopCapabilities::KEPT_OPTION), 'nothing kept once made again');
+        } finally {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($clerk);
+            remove_role($made);
+            $roles->restore($desk);
+        }
     }
 
     public function testTheDownloadsFolderLosesOnlyWhatThePluginWrote(): void

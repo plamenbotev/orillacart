@@ -105,6 +105,7 @@ js_group() {
         return
     fi
     step 'Known vulnerabilities in the packages the scripts ship' npm audit --omit=dev
+    step 'File names that differ only in letter case' bin/case-collisions
     step 'Types (tsc)' npm run --silent typecheck
     step 'Scripts (ESLint, with the rules that need types)' npm run --silent lint:js
     step 'Styles (stylelint)' npm run --silent lint:css

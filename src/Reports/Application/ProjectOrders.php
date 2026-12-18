@@ -177,15 +177,15 @@ final readonly class ProjectOrders implements KeepsFailures
             ), $order->discounts),
             // Refunds of an order that counts, each on its own day: the money given back with its tax, and the
             // items' share of it before tax, which is what net sales lose.
-            array_map(static fn(RefundView $refund): GivenRefund => new GivenRefund(
+            array_map(static fn(RefundView $refund, Money $share): GivenRefund => new GivenRefund(
                 $refund->id,
                 $order->number,
                 $refundDay($refund),
                 $refund->currency,
                 $refund->amount,
                 $refund->tax,
-                (string) self::itemsShare($order, $refund),
-            ), $refunds),
+                (string) $share,
+            ), $refunds, self::itemsShares($order, $refunds, Money::of($gross)->subtract(Money::of($discount)))),
             [...self::collected($order, $day, $counted), ...self::refundedTaxes($order, $refunds, $refundDay)],
         );
     }
@@ -276,6 +276,28 @@ final readonly class ProjectOrders implements KeepsFailures
         $net = Money::of($line->total)->subtract(Money::of($line->discount));
 
         return $pricesIncludeTax ? $net->subtract(Money::of($line->tax)) : $net;
+    }
+
+    /**
+     * Each refund's share of the items before tax, in the refunds' order. Each is worked out on its own, to four
+     * decimals; once the refunds give back the whole order, the last takes exactly what is left of the items, so a
+     * fully refunded order nets to nothing however it was given back in parts (review OC-006).
+     *
+     * @param list<RefundView> $refunds
+     *
+     * @return list<Money>
+     */
+    private static function itemsShares(OrderView $order, array $refunds, Money $items): array
+    {
+        $shares = array_map(static fn(RefundView $refund): Money => self::itemsShare($order, $refund), $refunds);
+        $given = array_reduce($refunds, static fn(Money $sum, RefundView $refund): Money => $sum->add(Money::of($refund->amount)), Money::zero());
+        $last = array_key_last($shares);
+        if ($last !== null && $given->compare(Money::of($order->total)) >= 0) {
+            $before = array_reduce(\array_slice($shares, 0, $last), static fn(Money $sum, Money $share): Money => $sum->add($share), Money::zero());
+            $shares[$last] = $items->subtract($before);
+        }
+
+        return $shares;
     }
 
     /** The items' share of a refund before tax: what it gave back of them, less the tax in it. */

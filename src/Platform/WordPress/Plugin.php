@@ -24,6 +24,9 @@ final class Plugin
     /** The kernel boot() made: the one WordPress' hooks and REST routes run on in this process. */
     private static ?Kernel $booted = null;
 
+    /** Whether the network's hooks are on in this process (followTheNetwork). */
+    private static bool $following = false;
+
     /**
      * The kernel the plugin booted in this process, if it did. For what runs many requests in one process (the
      * integration tests put the database back between classes, and have it forget the entities it loaded).
@@ -132,10 +135,16 @@ final class Plugin
 
     /**
      * A site added to a network where the plugin is on for every site is set up like the others; a deleted
-     * site's shop goes with it, its tables (WordPress drops only its own) and its download files.
+     * site's shop goes with it, its tables (WordPress drops only its own) and its download files. Hooked once,
+     * by the shop or by OrillaCart Network (NetworkControl): with the shop on only some sites, the main site runs
+     * just the network plugin, and a site deleted there kept its shop's tables (review OC-008).
      */
-    private static function followTheNetwork(PluginContext $context): void
+    public static function followTheNetwork(PluginContext $context): void
     {
+        if (self::$following) {
+            return;
+        }
+        self::$following = true;
         add_action('wp_initialize_site', static function (\WP_Site $site) use ($context): void {
             if (!\function_exists('is_plugin_active_for_network')) {
                 require_once ABSPATH . 'wp-admin/includes/plugin.php';

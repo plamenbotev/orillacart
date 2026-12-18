@@ -283,7 +283,9 @@ product, variation, SKU, name, quantity and unit price) and returns refusals:
 `CartRefusal::line($line->id, 'At most 3 to an order.')` or `CartRefusal::cart('…')`, worded for the customer.
 
 - Adding an item, or raising its quantity, is refused with the message when a refusal names that line. A line
-  being added has the id 0.
+  being added has the id 0. The rule sees the cart as it would be after the change, priced as the cart prices
+  it: prices by quantity count every line of the product, the changed one in its new quantity, and a line's
+  unit price includes what its form's answers add.
 - The cart shows every refusal, and cannot be checked out until the customer changes it; checkout refuses the
   order too.
 - A rule that throws is logged and left out. One the shop cannot do without (an age check, a licence, an export

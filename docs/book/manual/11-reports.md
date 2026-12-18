@@ -56,6 +56,9 @@ again** rebuilds them in the background.
 | **Average order** | What customers paid, divided by the number of orders |
 | **Items sold** | Pieces in those orders |
 
+An order refunded in full nets to nothing however the refund was given, at once or in parts: the last part takes
+back exactly what is left of its items.
+
 *Net sales* and *Total sales* answer different questions. Judge products, categories and campaigns by net
 sales. Reconcile with your bank by total sales.
 

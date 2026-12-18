@@ -130,7 +130,13 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
     /** @return list<string> the roles the owner made here: an allow-list by shape, only slugs this class writes */
     public static function made(): array
     {
-        return array_values(array_filter(array_map(strval(...), array_keys(wp_roles()->role_names)), static fn(string $slug): bool => preg_match('/^' . self::PREFIX . '[a-f0-9]{8}$/', $slug) === 1));
+        return array_values(array_filter(array_map(strval(...), array_keys(wp_roles()->role_names)), self::isMade(...)));
+    }
+
+    /** Whether the slug is of the shape this class gives the roles the owner makes. */
+    public static function isMade(string $slug): bool
+    {
+        return preg_match('/^' . self::PREFIX . '[a-f0-9]{8}$/', $slug) === 1;
     }
 
     /** @return list<string> */

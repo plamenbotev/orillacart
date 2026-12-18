@@ -55,4 +55,10 @@ final class InMemoryRefundRepository implements RefundRepository
         }
         $this->refunds[$refund->id()] = $refund;
     }
+
+    public function remove(Refund $refund): void
+    {
+        $this->transactions?->written('A refund');
+        unset($this->refunds[$refund->id()]);
+    }
 }

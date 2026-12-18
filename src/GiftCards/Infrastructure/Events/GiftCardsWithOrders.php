@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\GiftCards\Infrastructure\Events;
 
+use OrillaCart\GiftCards\Application\CardsOfDeletedOrders;
 use OrillaCart\GiftCards\Application\GiftCardPayments;
 use OrillaCart\GiftCards\Application\GiftCardSales;
 use OrillaCart\Ordering\Application\OrderPayments;
+use OrillaCart\Ordering\Domain\Event\OrderDeleting;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Ordering\Domain\Event\OrderRefunded;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
@@ -17,6 +19,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 /**
  * An order that is cancelled or fails gives its gift cards and store credit back what they paid; one opened
  * again takes it again, and what the cards no longer have is left to pay the customer's way. A paid order makes the gift cards it bought.
+ * A deleted order takes back what it put on cards (CardsOfDeletedOrders).
  */
 final readonly class GiftCardsWithOrders
 {
@@ -24,7 +27,14 @@ final readonly class GiftCardsWithOrders
         private GiftCardPayments $payments,
         private GiftCardSales $sales,
         private OrderPayments $orderPayments,
+        private CardsOfDeletedOrders $deleted,
     ) {}
+
+    #[AsEventListener]
+    public function deleting(OrderDeleting $event): void
+    {
+        $this->deleted->takeBack($event->orderId);
+    }
 
     #[AsEventListener]
     public function statusChanged(OrderStatusChanged $event): void

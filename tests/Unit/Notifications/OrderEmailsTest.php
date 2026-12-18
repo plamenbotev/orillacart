@@ -251,6 +251,58 @@ final class OrderEmailsTest extends TestCase
         self::assertCount($sent + 1, $this->shop->mail->emails);
     }
 
+    /** Review OC-001: a mail the mail system took is not sent again when marking it sent fails; the shop is told. */
+    public function testAMailThatWentOutIsNotSentAgainWhenItsMarkFails(): void
+    {
+        $order = $this->place('bank_transfer');
+        $sent = \count($this->shop->mail->emails);
+        $marks = new class implements \OrillaCart\Notifications\Domain\SentEmails {
+            public bool $fails = true;
+
+            /** @var array<string, true> */
+            private array $marks = [];
+
+            public function wasSent(string $job): bool
+            {
+                return isset($this->marks[$job]);
+            }
+
+            public function remember(\OrillaCart\Notifications\Domain\SentEmail $sent): void
+            {
+                if ($this->fails) {
+                    throw new \RuntimeException('The database went away');
+                }
+                $this->marks[$sent->job()] = true;
+            }
+
+            public function forgetBefore(\DateTimeImmutable $before): int
+            {
+                return 0;
+            }
+        };
+        $handler = new SendOrderEmails($this->shop->emails, $marks, $this->shop->clock, $this->shop->logger);
+        $job = new QueuedJob('marked', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
+
+        $handler->handle([$job], ($progress = new RecordedProgress())->progress);
+        self::assertCount($sent + 1, $this->shop->mail->emails, 'it went out once');
+        self::assertArrayHasKey('marked', $progress->outcomes);
+        $outcome = $progress->outcomes['marked'];
+        self::assertFalse($outcome->isDone() || $outcome->isRetry() || $outcome->isRescheduled(), 'failed, for the shop to look at, not tried again');
+        self::assertStringContainsString('it may have reached the customer', $outcome->error);
+
+        // The mail system refusing it is still tried again, and once taken and marked it goes no more.
+        $marks->fails = false;
+        $this->shop->mail->accepts = false;
+        $again = new QueuedJob('refused', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
+        $handler->handle([$again], ($progress = new RecordedProgress())->progress);
+        self::assertArrayHasKey('refused', $progress->outcomes);
+        self::assertTrue($progress->outcomes['refused']->isRetry());
+        $this->shop->mail->accepts = true;
+        $handler->handle([$again], RecordedProgress::none());
+        $handler->handle([$again], RecordedProgress::none());
+        self::assertCount($sent + 2, $this->shop->mail->emails);
+    }
+
     public function testAnEmailThatBreaksStaysWithItsJobAndTheOthersGoOutOnce(): void
     {
         $order = $this->place('bank_transfer');

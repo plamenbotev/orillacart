@@ -74,6 +74,8 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
   union names every case.
 - No file, export or package that nothing uses (Knip).
 - Format with `npx wp-scripts format`, not with Prettier alone.
+- No two files whose names differ only in letter case, nor two scripts that differ so without their extension
+  (`bin/case-collisions`): on macOS and Windows one hides the other, and an import reaches the wrong one.
 
 **Tests**
 

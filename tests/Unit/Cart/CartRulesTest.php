@@ -65,6 +65,80 @@ final class CartRulesTest extends TestCase
         };
     }
 
+    /**
+     * Review OC-003: a cart rule asked about a change sees the price the cart will have after it: prices by
+     * quantity count every line of the product, and a line costs what its form's answers add.
+     *
+     * @return iterable<string, array{string, string, bool, string}>
+     */
+    public static function changes(): iterable
+    {
+        foreach (['change', 'add'] as $operation) {
+            yield "{$operation}, one line of three" => [$operation, 'single', true, '90'];
+            yield "{$operation}, three over two lines" => [$operation, 'split', true, '90'];
+            yield "{$operation}, three with 15 more each" => [$operation, 'extra', false, '105'];
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('changes')]
+    public function testARuleSeesThePriceTheCartWillHave(string $operation, string $case, bool $made, string $seen): void
+    {
+        $shop = new TestShop();
+        $shop->content->add(20, 'Ring');
+        $shop->content->terms[20] = ['categories' => [4], 'brands' => []];
+        $shop->products->save(20, new SaveProduct('100', 'virtual'));
+        $form = $shop->forms->create(new \OrillaCart\Forms\Application\Dto\SaveForm('Name', scope: 'categories', categoryIds: [4], fields: [new \OrillaCart\Forms\Application\Dto\SaveFormField('Name', key: 'name', price: $case === 'extra' ? '15' : null)]))->id;
+        $shop->priceRules->create(new \OrillaCart\Catalog\Application\Dto\SavePriceRule('Three', [new \OrillaCart\Catalog\Application\Dto\PriceTierData(3, 'percent', '10')], productIds: [20]));
+        $first = $shop->carts->add(new CartOwner(null), new AddToCart(20, personalisation: ["f{$form}_name" => 'A']));
+        $owner = new CartOwner($first->newToken);
+        if ($case === 'split') {
+            $shop->carts->add($owner, new AddToCart(20, personalisation: ["f{$form}_name" => 'B']));
+        }
+        // Two or more at over 95 each are refused.
+        $rule = new class implements CartRule {
+            /** @var list<string> */
+            public array $seen = [];
+
+            public function id(): string
+            {
+                return 'price_limit';
+            }
+
+            public function check(CheckedCart $cart): array
+            {
+                foreach ($cart->lines as $line) {
+                    if ($line->quantity >= 2) {
+                        $this->seen[] = $line->unitPrice;
+                        if ((float) $line->unitPrice > 95) {
+                            return [CartRefusal::line($line->id, 'Over 95 each')];
+                        }
+                    }
+                }
+
+                return [];
+            }
+        };
+        $shop->extensions->cartRules[] = $rule;
+        $quantity = $case === 'split' ? 2 : 3;
+
+        try {
+            $operation === 'change'
+                ? $shop->carts->changeQuantity($owner, $first->cart->lines[0]->id, new ChangeQuantity($quantity))
+                : $shop->carts->add($owner, new AddToCart(20, quantity: $quantity - 1, personalisation: ["f{$form}_name" => 'A']));
+            self::assertTrue($made, 'a change the cart then refuses was made');
+        } catch (CartRuleViolation $e) {
+            self::assertFalse($made, 'a change the cart allows was refused: ' . $e->getMessage());
+            self::assertSame(1, $shop->carts->cart($owner)->cart->lines[0]->quantity, 'the refused change was not saved');
+        }
+        self::assertSame($seen, $rule->seen[0]);
+        if ($made) {
+            $rule->seen = [];
+            $view = $shop->carts->cart($owner)->cart;
+            self::assertTrue($view->orderable);
+            self::assertSame([$seen], $rule->seen, 'the same price once the cart has changed');
+        }
+    }
+
     public function testARefusedAdditionOrRaiseIsNotMade(): void
     {
         $owner = $this->owner(new AddToCart(10, quantity: 3));

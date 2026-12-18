@@ -65,7 +65,9 @@ called, and the extensions register from a list kept beside the options, their r
 ## Failures
 
 A job that throws is tried again after a wait that grows with each attempt; its batch is run again job by job, so
-only the bad job waits. An email the mail server refused is tried again after 1, 4, 16 and 64 minutes. After its
+only the bad job waits. An email the mail server refused is tried again after 1, 4, 16 and 64 minutes. One the mail
+server took, whose mark as sent then failed to save, is failed at once and not sent again: it may have arrived,
+and its error says to check with the customer before sending it by hand. After its
 last attempt (five for the search index and emails) it is **failed**: kept with its error
 for thirty days, until the shop retries or deletes it.
 
@@ -166,7 +168,8 @@ with a button to try them again. `wp orillacart migrate --network` upgrades ever
 
 The main site runs this when the shop is on for the whole network. When the shop is on for some sites only, activate
 the bundled **OrillaCart Network** plugin for the network: it runs only the network's side of updates on the main
-site, not the shop. Without it, a worker for the network, WP-CLI and each shop's own visitors still bring them up to
+site, not the shop. It also removes a shop's tables when its site is deleted, which the main site cannot do
+without the shop. Without it, a worker for the network, WP-CLI and each shop's own visitors still bring them up to
 date, and the shops' admin screens remind super admins of it.
 
 ## Under load

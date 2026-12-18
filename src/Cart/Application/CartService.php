@@ -17,6 +17,7 @@ use OrillaCart\Cart\Domain\CartLine;
 use OrillaCart\Cart\Domain\CartLineNotFound;
 use OrillaCart\Cart\Domain\CartRepository;
 use OrillaCart\Cart\Domain\CartRuleViolation;
+use OrillaCart\Cart\Domain\ChargeLine;
 use OrillaCart\Cart\Domain\Event\CartChanged;
 use OrillaCart\Cart\Domain\Event\CartClaimed;
 use OrillaCart\Cart\Domain\Event\CartItemAdded;
@@ -25,6 +26,7 @@ use OrillaCart\Cart\Domain\Event\CartItemRemoved;
 use OrillaCart\Cart\Domain\Event\CartOrdered;
 use OrillaCart\Cart\Domain\Event\LeftCartOrdered;
 use OrillaCart\Cart\Domain\GivenItem;
+use OrillaCart\Cart\Domain\GivenLine;
 use OrillaCart\Cart\Domain\ProductLine;
 use OrillaCart\Catalog\Application\Dto\ItemQuote;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
@@ -178,7 +180,7 @@ final readonly class CartService
             }
             $quantity = ($existing?->quantity() ?? 0) + $command->quantity;
             self::checkStock($quote, $quantity);
-            $this->checkRules($cart, $owner->customerId, $existing, $quantity, $command->productId, $command->optionIds, $command->bundleChoices);
+            $this->checkRules($cart, $owner->customerId, $existing, $quantity, $command->productId, $command->optionIds, $command->bundleChoices, (string) FieldAnswers::price($answers));
             if ($cart === null) {
                 $newToken = self::token();
                 $cart = new Cart($newToken, $owner->customerId, $this->clock->now());
@@ -218,7 +220,7 @@ final readonly class CartService
             } else {
                 if ($command->quantity > $previous) {
                     self::checkStock($this->quotes->quote(new QuoteRequest($line->productId(), $line->optionIds(), bundleChoices: $line->bundleChoices())), $command->quantity);
-                    $this->checkRules($cart, $cart->customerId(), $line, $command->quantity, $line->productId(), $line->optionIds(), $line->bundleChoices());
+                    $this->checkRules($cart, $cart->customerId(), $line, $command->quantity, $line->productId(), $line->optionIds(), $line->bundleChoices(), (string) FieldAnswers::price($this->views->answersOf($line) ?? []));
                 }
                 $cart->changeQuantity($lineId, $command->quantity, $this->clock->now());
                 $this->keepAddOns($cart);
@@ -734,33 +736,38 @@ final readonly class CartService
     }
 
     /**
-     * Refuses a change an add-on's cart rule refuses: the cart as it would be, with the target line (or a new one)
-     * at the quantity.
+     * Asks the add-ons' cart rules about the cart as it would be after the change, priced as the cart prices it
+     * (CartViews::view): prices by quantity count every line of the product bought, the changed one in its new
+     * quantity, and each line costs what its form's answers add. Review OC-003: a rule saw another price before
+     * the change than after it.
      *
      * @param list<int> $optionIds
      * @param list<int> $bundleChoices
+     * @param string    $extra         what the changed line's answers add to its price
      *
      * @throws CartRuleViolation
      */
-    private function checkRules(?Cart $cart, ?int $customerId, ?CartLine $target, int $quantity, int $productId, array $optionIds, array $bundleChoices): void
+    private function checkRules(?Cart $cart, ?int $customerId, ?CartLine $target, int $quantity, int $productId, array $optionIds, array $bundleChoices, string $extra): void
     {
         if ($this->extensions->cartRules() === []) {
             return;
         }
         $customerId = $cart?->customerId() ?? $customerId;
+        $others = array_filter($cart?->lines() ?? [], static fn(CartLine $line): bool => $line !== $target && !$line instanceof ChargeLine);
+        $ofProduct = [$productId => $quantity];
+        foreach ($others as $line) {
+            $ofProduct[$line->productId()] = ($ofProduct[$line->productId()] ?? 0) + ($line instanceof GivenLine ? 0 : $line->quantity());
+        }
         $checked = [];
-        foreach ($cart?->lines() ?? [] as $line) {
-            if ($line === $target) {
-                continue;
-            }
+        foreach ($others as $line) {
             try {
-                $checked[] = CartViews::checkedLine($line, $this->quotes->quote(new QuoteRequest($line->productId(), $line->optionIds(), $line->quantity(), $customerId, $line->bundleChoices())));
+                $checked[] = CartViews::checkedLine($line, $this->quotes->quote(new QuoteRequest($line->productId(), $line->optionIds(), max(1, $ofProduct[$line->productId()]), $customerId, $line->bundleChoices(), (string) FieldAnswers::price($this->views->answersOf($line) ?? []))));
             } catch (NotFound|RuleViolation) {
                 // A line no longer for sale is the cart's to show, not this change's.
             }
         }
         $key = $target === null ? 0 : CartViews::lineKey($target);
-        $quote = $this->quotes->quote(new QuoteRequest($productId, $optionIds, $quantity, $customerId, $bundleChoices));
+        $quote = $this->quotes->quote(new QuoteRequest($productId, $optionIds, max(1, $ofProduct[$productId]), $customerId, $bundleChoices, $extra));
         $checked[] = new CheckedLine($key, $quote->productId, $quote->variationId, $quote->sku, $quote->name, $quantity, $quote->unitPrice);
         [$refusedLines, , $closed] = $this->views->refusals(new CheckedCart($customerId, $checked, $this->settings->current()->currency));
         $message = $refusedLines[$key] ?? ($closed ? self::UNCHECKED : null);

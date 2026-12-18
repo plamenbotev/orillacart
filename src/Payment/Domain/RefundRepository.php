@@ -21,4 +21,7 @@ interface RefundRepository
     public function accepted(int $limit): array;
 
     public function save(Refund $refund): void;
+
+    /** Only with its order, when a test order goes (design 62): a sale's refunds are the books'. */
+    public function remove(Refund $refund): void;
 }

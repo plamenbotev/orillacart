@@ -22,8 +22,10 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Ordering\Application\TestData;
+use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
@@ -179,6 +181,59 @@ final class ManualOrdersTest extends TestCase
         } catch (\OrillaCart\Ordering\Domain\OrderRuleViolation $e) {
             self::assertSame('orillacart_order_not_test', $e->errorCode);
         }
+    }
+
+    /** Review OC-004: a test order gives nothing to spend, as it issues no gift card (design 62). */
+    public function testATestOrderIsNotRefundedAsStoreCredit(): void
+    {
+        $customerId = $this->shop->accounts->register('grace@example.com', 'secret12', 'Grace', 'Hopper');
+        $test = $this->shop->manualOrders->create(new CreateOrder('grace@example.com', self::address('BG'), [new EditedItem(20, 1)], customerId: $customerId, paid: true, test: true), 7);
+
+        try {
+            $this->shop->refunds->refund($test->number, new MakeRefund('4', storeCredit: true), 7);
+            self::fail('a test order gave store credit');
+        } catch (PaymentRuleViolation $e) {
+            self::assertSame('orillacart_refund_test_credit', $e->errorCode);
+        }
+        self::assertSame('0', $this->shop->giftCards->storeCredit($customerId)->card->balance);
+        self::assertSame([], $this->shop->refundRecords->ofOrder($test->number), 'nothing was recorded');
+
+        $this->shop->refunds->refund($test->number, new MakeRefund('4', outside: true), 7);
+        self::assertCount(1, $this->shop->refundRecords->ofOrder($test->number), 'given back outside the shop, it is recorded');
+        self::assertSame('0', $this->shop->giftCards->storeCredit($customerId)->card->balance);
+    }
+
+    /** Review OC-005: a refunded test order goes with its refunds; credit it gave is taken back, or it stays. */
+    public function testATestOrderWithRefundsIsRemovedOrToldBack(): void
+    {
+        $grace = $this->shop->accounts->register('grace@example.com', 'secret12', 'Grace', 'Hopper');
+        $ada = $this->shop->customers->create(new \OrillaCart\Customers\Application\Dto\CreateCustomer('ada@shop.dev', 'Ada', 'Lovelace', test: true))->id;
+        $paid = fn(int $customer, string $email): int => $this->shop->manualOrders->create(new CreateOrder($email, self::address('BG'), [new EditedItem(20, 1)], customerId: $customer, paid: true, test: true), 7)->number;
+        $outside = $paid($grace, 'grace@example.com');
+        $this->shop->refunds->refund($outside, new MakeRefund('4', outside: true), 7);
+        // Credit as the shop gave it before OC-004: once unspent, once spent since.
+        $kept = $paid($grace, 'grace@example.com');
+        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit($kept, $grace, 'grace@example.com', 'Grace', Money::of('4'), 'EUR', 7));
+        $spent = $paid($ada, 'ada@shop.dev');
+        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit($spent, $ada, 'ada@shop.dev', 'Ada', Money::of('4'), 'EUR', 7));
+        $card = $this->shop->giftCardRecords->storeCreditOf($ada);
+        self::assertNotNull($card);
+        $card->spend(Money::of('3'));
+        $this->shop->giftCardRecords->save($card);
+
+        $removed = new TestData($this->shop->orders, $this->shop->accounts, $this->shop->customers)->remove();
+
+        self::assertSame([2, 0], [$removed->orders, $removed->customers], 'Ada, a test customer, stays with her order');
+        self::assertSame([$spent], array_map(static fn($held): int => $held->number, $removed->held));
+        self::assertStringContainsString('was spent since', (string) $removed->held[0]->reason);
+        self::assertSame([], $this->shop->refundRecords->ofOrder($outside), 'the refund went with its order');
+        self::assertSame('0', $this->shop->giftCards->storeCredit($grace)->card->balance, 'the credit nothing paid for was taken back');
+        self::assertSame('1', $this->shop->giftCards->storeCredit($ada)->card->balance);
+        self::assertSame([$spent], $this->shop->orders->testOrders());
+        self::assertNotSame('cancelled', $this->shop->orders->order($spent)->status, 'the order that stays is not left cancelled');
+
+        $again = new TestData($this->shop->orders, $this->shop->accounts, $this->shop->customers)->remove();
+        self::assertSame([0, 0], [$again->orders, $again->customers]);
     }
 
     public function testATestCustomersOrdersAreTestOrders(): void

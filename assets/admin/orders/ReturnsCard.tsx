@@ -213,23 +213,28 @@ function ReturnRow( {
 									'orillacart'
 								),
 							},
-							{
-								value: 'store_credit',
-								label:
-									order.customer_id !== null
-										? __(
-												'As store credit, to spend in the shop',
-												'orillacart'
-											)
-										: sprintf(
-												/* translators: %s: email address */
-												__(
-													'As a gift card, sent to %s',
-													'orillacart'
-												),
-												order.email
-											),
-							},
+							// A test order gives no money to spend in the shop (design 62).
+							...( order.test
+								? []
+								: [
+										{
+											value: 'store_credit',
+											label:
+												order.customer_id !== null
+													? __(
+															'As store credit, to spend in the shop',
+															'orillacart'
+														)
+													: sprintf(
+															/* translators: %s: email address */
+															__(
+																'As a gift card, sent to %s',
+																'orillacart'
+															),
+															order.email
+														),
+										},
+									] ),
 						] }
 						onChange={ ( choice ) =>
 							setHow( choice as typeof how )

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Upgrades;
 
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Translations;
 
 /**
@@ -35,6 +36,8 @@ final class NetworkControl
         }
         self::$pluginFile = $pluginFile;
         self::$version = $version;
+        // A site deleted on a network where the main site runs only this plugin still takes its shop with it.
+        Plugin::followTheNetwork(new PluginContext($pluginFile, $version));
         if (!is_main_site()) {
             // A shop's super admins learn how to follow the network's upgrade when nothing shows it.
             add_action('admin_notices', static fn() => self::hint());

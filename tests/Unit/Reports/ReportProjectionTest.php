@@ -30,6 +30,7 @@ use OrillaCart\Reports\Infrastructure\Events\CountChangedOrders;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Settings\Domain\SettingsChanged;
+use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
@@ -111,6 +112,31 @@ final class ReportProjectionTest extends TestCase
         $this->shop->jobs->jobs->push(ProjectOrders::TYPE, [], (string) $order->number);
 
         self::assertSame([['9.6', '1.6', '8']], array_map(static fn($refund): array => [$refund->amount, $refund->tax, $refund->items], $this->store->facts[$order->number]->refunds), 'the money with its tax, and the items\' share before it');
+    }
+
+    /** Review OC-006: an order given back whole, in parts, nets to nothing; each part's share is to four decimals. */
+    public function testAnOrderRefundedWholeInPartsTakesBackExactlyItsItems(): void
+    {
+        $vat = $this->shop->taxGroups->create(new SaveTaxGroup('Standard'))->id;
+        $this->shop->taxGroups->addRate($vat, new SaveTaxRate('BG', null, '20', 'VAT'));
+        $this->shop->taxSettings->save(new TaxSettings(TaxBasis::BillingAddress, $vat));
+        $this->shop->products->save(20, new SaveProduct('9.95', 'virtual'));
+        $this->shop->coupons->create(new \OrillaCart\Coupons\Application\Dto\SaveCoupon('', 'percent', '10', '10 % off', automatic: true));
+        $order = $this->place(6);
+        $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
+        $facts = $this->store->facts[$order->number]->order;
+        $items = Money::of($facts->gross)->subtract(Money::of($facts->discount));
+        self::assertSame('53.73', (string) $items);
+        $total = Money::of($order->total);
+        $part = Money::of('10.75');
+        for ($i = 0; $i < 5; ++$i) {
+            $this->shop->refunds->refund($order->number, new MakeRefund((string) $part, [new RefundLine(0, 1)]), 7);
+        }
+        $this->shop->refunds->refund($order->number, new MakeRefund((string) $total->subtract($part->times(5)), [new RefundLine(0, 1)]), 7);
+
+        $shares = array_map(static fn($refund): string => $refund->items, $this->store->facts[$order->number]->refunds);
+        self::assertCount(6, $shares);
+        self::assertSame('53.73', (string) array_reduce($shares, static fn(Money $sum, string $share): Money => $sum->add(Money::of($share)), Money::zero()), 'the items, and not a ten-thousandth more or less');
     }
 
     public function testPricesWithTaxGiveItUpFromTheGrossAndTheDiscountsAlike(): void

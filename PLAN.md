@@ -1507,6 +1507,28 @@ For a session that starts with none of this one's context.
   output: `Platform\Twig\ScriptFreeHtml`, `TemplateBudgetVisitor`. Extension host:
   `Packages\Infrastructure\WordPress\ShopFunctions`, `Packages\Application\ReadingRuns`, `ScriptRunner`.
 
+## An outside review of the code (2026-12-18)
+
+An independent review of `6f17c323` named twelve findings (OC-001–OC-012). Each was checked on `55dd020c` and
+reproduced or confirmed in the code before it was fixed; the owner decided the open choices on 2026-12-19: a test
+order's refund goes with it, a mail that went out is never sent twice, kept data keeps the staff roles, and MySQL
+does not join CI.
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 1051 | P1 | OC-004: a test order refunded as store credit gave the customer real money to spend (a guest, a gift card by email). It is refused now (`orillacart_refund_test_credit`), and the refund dialogs do not offer it; a refund given back outside the shop is still recorded | |
+| ✅ | 1052 | P1 | OC-005: removing the test data failed with an error 500 when a test order had a refund, the refund's link to its order refusing the delete. A test order now goes with its refunds and takes back credit it gave; one that must stay (a refund on its way at the provider, credit spent since) is told back with why, not left cancelled, and the rest still goes | |
+| ✅ | 1053 | P2 | OC-010: `shared/ExtensionFields.tsx` beside `shared/extensionFields.ts`: built on macOS or Windows, the product editor lost its price field. The data module is `extensionFieldsApi.ts`, and `bin/case-collisions` (in `bin/check`) refuses names that differ only in case | |
+| ✅ | 1054 | P2 | OC-007: on MySQL 8.4 telling a customer's first order read every order of theirs (3 000 for a customer with 3 000, where MariaDB read one). The subquery's ORDER BY names the index's columns from the first. CI stays on MariaDB, as the owner chose | |
+| ✅ | 1055 | P2 | OC-003: an add-on's cart rule saw another price when a quantity changed than the cart showed after it (prices by quantity counted only the changed line, and a form's added price was left out). It sees the cart as it will be | |
+| ✅ | 1056 | P2 | OC-006: an order refunded in full, in parts, left a ten-thousandth in net sales (−0.01 € shown). The last refund takes exactly what is left of the items | |
+| ✅ | 1057 | P2 | OC-001: an email the mail system took whose "sent" mark then failed to save was sent again a minute later. It is failed for the shop to look at instead, saying it may have arrived | |
+| ✅ | 1058 | P2 | OC-008: with the shop on some sites of a network only, deleting a site left its shop's tables, the main site not running the shop's hook. OrillaCart Network hooks it too; the release smoke test deletes such a site | |
+| ✅ | 1059 | P2 | OC-009: deleting the plugin with the shop's data kept lost the staff roles the owner made and their changes to the shipped ones, so staff came back with no role. Kept with the data and made again on activation, of the allow-list only | |
+| ✅ | 1060 | P3 | OC-011: a test of add-on registration left the test add-on holding a registry that answers "not read", failing the next orders test. It puts it back | |
+| ✅ | 1061 | P3 | OC-012: on a test site that does not send its log to a file, the held-mail tests printed the log line and were risky. They send it to a file of their own and check it says why | |
+| ✅ | 1062 | P3 | OC-002: docs/architecture.md said every module has the four layer folders; some do not, and the domain may use Doctrine's collections | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

@@ -95,6 +95,10 @@ final readonly class Refunds
         // finds the first one pending and is refused, rather than both reaching the provider.
         [$refund, $payment, $credit] = $this->orders->whileLocked($orderId, function () use ($orderId, $command, $userId, $recorded): array {
             $order = $this->orders->order($orderId);
+            if ($command->storeCredit && $order->test) {
+                // Design 62: a test order issues nothing the customer could spend, as it issues no gift card.
+                throw new PaymentRuleViolation('Order #%d is a test order: it gives no store credit or gift card. Record the refund as given back outside the shop.', 'orillacart_refund_test_credit', values: [$orderId]);
+            }
             $this->orderRefunds->checkRefund($orderId, $command->forOrder());
             foreach ($this->refunds->ofOrder($orderId) as $earlier) {
                 if ($earlier->status() === RefundStatus::Pending) {

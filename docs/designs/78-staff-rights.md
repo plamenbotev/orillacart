@@ -52,6 +52,12 @@ looking or changing, and "Add a role". Which staff the shop has is the shop's po
 a list in the code. Shipped roles can be changed and put back as shipped. Only a full manager opens this
 screen, and nobody gives a role a right they do not hold themselves.
 
+**The roles are kept with the shop's data.** Deleting the plugin removes the roles from WordPress. When the shop
+keeps its data (Settings › Advanced), the narrower roles as the owner left them and the roles they made are kept
+in the option `orillacart_kept_staff_roles` and made again on the next activation, so staff find their roles as
+they were. Only the shop's own slugs are made again, each with nothing but reading, what it is shipped with of
+WordPress and the shop's rights. When the shop removes its data, nothing is kept.
+
 **The screens follow the rights.** A menu item shows when its screen's "looking" right is held. On a screen,
 what the user may not do is not offered: no Refund button without `refunds`. The server decides; the screen
 only avoids offering what would be refused. A refusal says which right is missing, in plain words.

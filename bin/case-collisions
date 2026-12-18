@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fails on two files whose paths differ only in letter case, or whose imports would: ExtensionFields.tsx beside
+# extensionFields.ts. On a disk that ignores case (macOS, Windows) one hides the other, and an import without its
+# extension reaches the wrong file while every check on Linux passes (review OC-010).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+files="$(git ls-files -co --exclude-standard)"
+whole="$(printf '%s\n' "$files" | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
+imported="$(printf '%s\n' "$files" | grep -E '\.(tsx?|jsx?|cjs|mjs)$' | sed -E 's/\.(tsx?|jsx?|cjs|mjs)$//' | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
+clashes="$(printf '%s\n%s\n' "$whole" "$imported" | sed '/^$/d' | sort -u)"
+if [ -n "$clashes" ]; then
+    echo 'These names differ only in letter case (an import without its extension cannot tell them apart); rename one:' >&2
+    while IFS= read -r clash; do
+        printf '%s\n' "$files" | awk -v want="$clash" '{ low = tolower($0); sub(/\.(tsx?|jsx?|cjs|mjs)$/, "", low); if (low == want || tolower($0) == want) print "  " $0 }' >&2
+    done <<< "$clashes"
+    exit 1
+fi

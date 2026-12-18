@@ -15,7 +15,7 @@ import {
 	type FieldSection,
 	type FieldSpec,
 	type RecordKind,
-} from './extensionFields';
+} from './extensionFieldsApi';
 import { Section, useSave } from './ui';
 import './extension-fields.css';
 

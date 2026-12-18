@@ -298,14 +298,16 @@ final readonly class DbalReportQueries implements ReportQueries
     /**
      * 1 for an order that is its customer's first paid one, else 0. The first is the one the
      * (customer_key, counted, placed_at) index starts the customer's paid orders with: one entry of it is read for
-     * an order, whichever of the customer's many it is, and no order's row.
+     * an order, whichever of the customer's many it is, and no order's row. The ORDER BY names the index's columns
+     * from the first: MySQL 8.4 otherwise read every entry of the customer for each order (3 000 for one with
+     * 3 000 orders, review OC-007), where MariaDB read one.
      */
     private function isFirst(string $alias): string
     {
         return "(CASE WHEN {$alias}.order_id = (
                     SELECT earliest.order_id FROM {$this->tables->orders()} earliest
                     WHERE earliest.customer_key = {$alias}.customer_key AND earliest.counted = 1
-                    ORDER BY earliest.placed_at, earliest.order_id LIMIT 1
+                    ORDER BY earliest.customer_key, earliest.counted, earliest.placed_at, earliest.order_id LIMIT 1
                 ) THEN 1 ELSE 0 END)";
     }
 
