@@ -50,7 +50,7 @@ final class EmailTemplateEditorTest extends TestCase
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->low = $low = new LowStockAlerts(new LowStock($this->shop->productRecords, new StockItemNames($this->shop->productRecords, $this->shop->content), $this->shop->stock, $this->shop->stockrooms, $this->shop->settingsService), new InMemoryAlertedStock(), $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
-        $this->editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations);
+        $this->editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions);
     }
 
     public function testEveryEmailFileIsListedWithTheEmailItShowsIn(): void
@@ -114,7 +114,7 @@ final class EmailTemplateEditorTest extends TestCase
         $service = $this->shop->translationService;
         $service->active = true;
         $this->shop->packageSources->append(new EmailTemplatePackages($this->shop->emailTemplateRecords, $this->shop->templateEditing, $this->shop->clock));
-        $editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $this->low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->translationPackages);
+        $editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $this->low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions, $this->shop->translationPackages);
         $id = EmailTemplatePackages::id('emails/order-shipped.html.twig');
         $key = "email_template:{$id}:source";
 

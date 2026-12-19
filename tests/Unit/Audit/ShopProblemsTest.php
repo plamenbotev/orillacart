@@ -13,6 +13,7 @@ use OrillaCart\Audit\Infrastructure\Privacy\ForgetErasedPeople;
 use OrillaCart\Shared\Security\LoggedText;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Shared\Users\UserNames;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -48,7 +49,7 @@ final class ShopProblemsTest extends TestCase
             new LoggedProblem('c', 'warning', 'About nobody', 1, $now, $now),
         ]);
         $records = self::createStub(ChangeRecordRepository::class);
-        $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now)), new ShopProblems($problems, new MockClock($now), $signatures));
+        $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now), new ImmediateTransactions()), new ShopProblems($problems, new MockClock($now), $signatures));
 
         $eraser->erasedFromOrder(12, 'jane@example.com');
         self::assertSame(['b', 'c'], $problems->fingerprints());

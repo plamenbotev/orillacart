@@ -212,6 +212,18 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
 - **What changes together and what is read again** (PLAN 732–733): a change to a cart or an order runs in a
   transaction (the in-memory repositories fail a test that writes outside one), on the aggregate read again under
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
+- **Every change in a transaction** (design 79, PLAN 1064–1067): Doctrine's `onFlush` listener
+  (`FlushInTransaction`) holds a `Contract` that a save runs inside `Transactions::run()`. A contract is a rule of
+  the code: it throws in tests and with `WP_DEBUG`, and is logged on a live shop (`Contract::configure()` in
+  `Plugin::boot()`); PHP's `assert()` is not used for it, since production servers switch it off. An integration
+  test that writes by itself does so through `RestTestCase::saved()`. A save that fails closes Doctrine's entity
+  manager; `ReopenedEntityManager` opens it again at the next transaction (`FailedFlushTest`), so one refused
+  row does not break the rest of a worker's batch. The in-memory stores refuse a second row with a unique key, as
+  the database does (`MappedKeys::refuseDuplicate()` reads the mapping; `StrictFakesTest` finds a store that does
+  not ask it). Two containers on WordPress's one database handle (a site's each, on a network) nest: a
+  transaction begun where another is open is a savepoint in it, never a START TRANSACTION that would commit the
+  other half done (`WordPressConnection`). The integration tests run in a shop whose zone is Europe/Sofia, so a date written in UTC where the
+  shop's zone was meant shows.
 - **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.
   `Transactions::runRetrying()` runs the outermost work once more, then refuses with "the shop is very busy"
   (`Contention`). Between the error and the rollback the driver (`StrictMysqli\LostTransaction`) lets nothing

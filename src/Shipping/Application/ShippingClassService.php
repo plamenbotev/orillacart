@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Shipping\Application;
 
 use OrillaCart\Catalog\Application\ShippingClasses;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Application\Dto\SaveShippingClass;
 use OrillaCart\Shipping\Application\Dto\ShippingClassView;
 use OrillaCart\Shipping\Domain\CarrierRepository;
@@ -24,6 +25,7 @@ final readonly class ShippingClassService implements ShippingClasses
         private ShippingClassRepository $classes,
         private CarrierRepository $carriers,
         private EventDispatcherInterface $events,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -49,9 +51,13 @@ final readonly class ShippingClassService implements ShippingClasses
      */
     public function create(SaveShippingClass $command): ShippingClassView
     {
-        $this->requireFreeName($command->name, null);
-        $class = new ShippingClass($command->name);
-        $this->classes->save($class);
+        $class = $this->transactions->run(function () use ($command): ShippingClass {
+            $this->requireFreeName($command->name, null);
+            $class = new ShippingClass($command->name);
+            $this->classes->save($class);
+
+            return $class;
+        });
 
         return ShippingClassView::fromClass($class);
     }
@@ -62,10 +68,14 @@ final readonly class ShippingClassService implements ShippingClasses
      */
     public function rename(int $id, SaveShippingClass $command): ShippingClassView
     {
-        $class = $this->get($id);
-        $this->requireFreeName($command->name, $id);
-        $class->rename($command->name);
-        $this->classes->save($class);
+        $class = $this->transactions->run(function () use ($id, $command): ShippingClass {
+            $class = $this->get($id);
+            $this->requireFreeName($command->name, $id);
+            $class->rename($command->name);
+            $this->classes->save($class);
+
+            return $class;
+        });
 
         return ShippingClassView::fromClass($class);
     }
@@ -78,6 +88,19 @@ final readonly class ShippingClassService implements ShippingClasses
      * @throws ShippingRuleViolation
      */
     public function delete(int $id): void
+    {
+        // The class goes and its products leave it (ShippingClassDeleted) together, or neither.
+        $this->transactions->run(function () use ($id): void {
+            $this->remove($id);
+            $this->events->dispatch(new ShippingClassDeleted($id));
+        });
+    }
+
+    /**
+     * @throws ShippingClassNotFound
+     * @throws ShippingRuleViolation
+     */
+    private function remove(int $id): void
     {
         $class = $this->get($id);
         foreach ($this->carriers->all() as $carrier) {
@@ -92,7 +115,6 @@ final readonly class ShippingClassService implements ShippingClasses
             }
         }
         $this->classes->remove($class);
-        $this->events->dispatch(new ShippingClassDeleted($id));
     }
 
     private function get(int $id): ShippingClass

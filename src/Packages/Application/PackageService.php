@@ -44,12 +44,15 @@ use OrillaCart\Scripting\Domain\Parser;
 use OrillaCart\Scripting\Domain\SyntaxError;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 /**
  * Extensions written in the script language: installing, writing their files, checking, enabling with granted
  * permissions, disabling, uninstalling, their settings, the console, and what happens when one keeps failing.
+ * Each change is saved in one transaction. What follows it outside the database (the files served on the web, the
+ * translation plugin told) waits until it is saved, and a script's run is never inside one: it may call other sites.
  */
 final readonly class PackageService implements StoppedExtensions
 {
@@ -58,6 +61,7 @@ final readonly class PackageService implements StoppedExtensions
         private Scripts $scripts,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private Transactions $transactions,
         private ?ObjectStore $objects = null,
         private ?PackageVersions $versions = null,
         private ?RunLog $runs = null,
@@ -93,6 +97,15 @@ final readonly class PackageService implements StoppedExtensions
 
     public function install(InstallPackage $command): PackageView
     {
+        $package = $this->transactions->run(fn(): Package => $this->installed($command));
+        $this->translations?->changed($package);
+
+        return $this->view($package, $this->compile($package));
+    }
+
+    /** The new extension saved with its first version; inside the caller's transaction. */
+    private function installed(InstallPackage $command): Package
+    {
         if ($this->packages->find($command->id) !== null) {
             throw new PackageRuleViolation('There is an extension "%s" already.', 'orillacart_extension_exists', values: [$command->id]);
         }
@@ -103,21 +116,26 @@ final readonly class PackageService implements StoppedExtensions
         $this->describeFrom($package, $this->compile($package));
         $this->packages->save($package);
         $this->versions?->keep($package, 'Installed', $this->clock->now());
-        $this->translations?->changed($package);
 
-        return $this->view($package, $this->compile($package));
+        return $package;
     }
 
     public function writeFile(string $slug, string $path, string $content): PackageView
     {
-        $package = $this->get($slug);
-        $before = $package->file($path)?->content();
-        $saved = $package->write($path, $content, $this->clock->now(), $this->originalHash($path));
-        $compiled = $this->compile($package);
-        $this->describeFrom($package, $compiled);
-        $this->packages->save($package);
-        if ($before !== $content) {
-            $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now());
+        [$package, $compiled, $saved, $changed] = $this->transactions->run(function () use ($slug, $path, $content): array {
+            $package = $this->get($slug);
+            $before = $package->file($path)?->content();
+            $saved = $package->write($path, $content, $this->clock->now(), $this->originalHash($path));
+            $compiled = $this->compile($package);
+            $this->describeFrom($package, $compiled);
+            $this->packages->save($package);
+            if ($before !== $content) {
+                $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now());
+            }
+
+            return [$package, $compiled, $saved, $before !== $content];
+        });
+        if ($changed) {
             $this->translations?->changed($package);
         }
 
@@ -127,13 +145,17 @@ final readonly class PackageService implements StoppedExtensions
 
     public function deleteFile(string $slug, string $path): PackageView
     {
-        $package = $this->get($slug);
-        $package->removeFile($path, $this->clock->now());
-        // As a saved file does: what the files left declare (name, version) is the extension's from now.
-        $compiled = $this->compile($package);
-        $this->describeFrom($package, $compiled);
-        $this->packages->save($package);
-        $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now());
+        [$package, $compiled] = $this->transactions->run(function () use ($slug, $path): array {
+            $package = $this->get($slug);
+            $package->removeFile($path, $this->clock->now());
+            // As a saved file does: what the files left declare (name, version) is the extension's from now.
+            $compiled = $this->compile($package);
+            $this->describeFrom($package, $compiled);
+            $this->packages->save($package);
+            $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now());
+
+            return [$package, $compiled];
+        });
         $this->translations?->changed($package);
 
         return $this->view($package, $compiled, []);
@@ -169,16 +191,19 @@ final readonly class PackageService implements StoppedExtensions
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
         $manifest = $this->manifest($package);
-        $package->enable($manifest->needs(), $command->grant, $this->clock->now());
-        $this->describeFrom($package, $compiled);
-        $this->packages->save($package);
-        // What is served follows what runs: its files are written now, and a file the new files no longer have, a
-        // script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the answer (PLAN 996).
+        $this->transactions->run(function () use ($package, $manifest, $command, $compiled, $slug): void {
+            $package->enable($manifest->needs(), $command->grant, $this->clock->now());
+            $this->describeFrom($package, $compiled);
+            $this->packages->save($package);
+            // An index the version adds covers the records made before it.
+            foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
+                $this->objects?->reindex($slug, $type, $fields);
+            }
+        });
+        // What is served follows what runs: its files are written once it is saved, and a file the new files no
+        // longer have, a script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the
+        // answer (PLAN 996).
         $filesNotRight = $this->assets?->publish($slug);
-        // An index the version adds covers the records made before it.
-        foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
-            $this->objects?->reindex($slug, $type, $fields);
-        }
         $this->logger->info('The extension "{extension}" was enabled with the permissions {granted}.', ['extension' => $slug, 'granted' => $package->granted() === [] ? 'none' : implode(', ', $package->granted())]);
 
         return $this->view($package, $compiled, [], $filesNotRight);
@@ -186,9 +211,13 @@ final readonly class PackageService implements StoppedExtensions
 
     public function disable(string $slug): PackageView
     {
-        $package = $this->get($slug);
-        $package->disable($this->clock->now());
-        $this->packages->save($package);
+        $package = $this->transactions->run(function () use ($slug): Package {
+            $package = $this->get($slug);
+            $package->disable($this->clock->now());
+            $this->packages->save($package);
+
+            return $package;
+        });
         $filesNotRight = $this->assets?->publish($slug);
 
         return $this->view($package, $this->compile($package), [], $filesNotRight);
@@ -197,16 +226,18 @@ final readonly class PackageService implements StoppedExtensions
     /** Removes the extension, its files and its records; its compiled class is left to the cache's next clearing. */
     public function uninstall(string $slug): void
     {
-        $package = $this->get($slug);
-        $this->objects?->forgetExtension($slug);
-        $this->runs?->forgetExtension($slug);
-        $this->recordings?->forgetExtension($slug);
-        $this->versions?->forget($package);
-        $this->translations?->forget($package);
-        $this->cache?->forgetExtension($slug);
-        // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
-        $this->jobs?->forgetWith(ExtensionJobHandler::TYPE, 'extension', $slug);
-        $this->packages->remove($package);
+        $this->transactions->run(function () use ($slug): void {
+            $package = $this->get($slug);
+            $this->objects?->forgetExtension($slug);
+            $this->runs?->forgetExtension($slug);
+            $this->recordings?->forgetExtension($slug);
+            $this->versions?->forget($package);
+            $this->translations?->forget($package);
+            $this->cache?->forgetExtension($slug);
+            // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
+            $this->jobs?->forgetWith(ExtensionJobHandler::TYPE, 'extension', $slug);
+            $this->packages->remove($package);
+        });
         // Gone from the database first: its files then go, whatever request publishes after.
         $this->assets?->publish($slug);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
@@ -241,15 +272,19 @@ final readonly class PackageService implements StoppedExtensions
      */
     private function savedSettings(string $slug, array $settings, bool $keepSecrets): PackageView
     {
-        $package = $this->get($slug);
-        [$fields, $running] = $this->settingFields($package) ?? [[], []];
-        $values = SettingValues::accept($fields, $package->settings(), $settings, $package->name(), $keepSecrets);
-        $missing = SettingValues::missing($running, $values);
-        if ($missing !== null) {
-            throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
-        }
-        $package->changeSettings($values, $this->clock->now());
-        $this->packages->save($package);
+        $package = $this->transactions->run(function () use ($slug, $settings, $keepSecrets): Package {
+            $package = $this->get($slug);
+            [$fields, $running] = $this->settingFields($package) ?? [[], []];
+            $values = SettingValues::accept($fields, $package->settings(), $settings, $package->name(), $keepSecrets);
+            $missing = SettingValues::missing($running, $values);
+            if ($missing !== null) {
+                throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
+            }
+            $package->changeSettings($values, $this->clock->now());
+            $this->packages->save($package);
+
+            return $package;
+        });
 
         return $this->view($package, $this->compile($package), []);
     }
@@ -292,15 +327,24 @@ final readonly class PackageService implements StoppedExtensions
         }
         $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
         $stack = $outcome !== ExtensionRun::OK && $context instanceof \OrillaCart\Scripting\Application\Context ? $context->stack() : [];
-        $this->runs?->record($slug, $what, $outcome, $message === null || $outcome !== ExtensionRun::ERROR && $outcome !== ExtensionRun::STOPPED ? $message : Debugging::located($message, $scripts, $stack), $this->used($script), $this->clock->now());
-        $recording = null;
-        if ($recorder !== null) {
+        // The run is over: what it did is recorded in a transaction of its own, the run itself in none, since a
+        // script may call other sites.
+        $recording = $this->transactions->run(function () use ($slug, $what, $outcome, $message, $scripts, $stack, $script, $recorder): ?array {
+            $this->runs?->record($slug, $what, $outcome, $message === null || $outcome !== ExtensionRun::ERROR && $outcome !== ExtensionRun::STOPPED ? $message : Debugging::located($message, $scripts, $stack), $this->used($script), $this->clock->now());
+            if ($recorder === null) {
+                return null;
+            }
             if ($message !== null && $outcome !== ExtensionRun::OK) {
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
             $recording = Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack);
             $saved = new ExtensionRecording($slug, ExtensionRecording::CONSOLE, $what, $outcome, $message === null ? null : $recorder->clean($message), $recording, $this->clock->now());
             $this->recordings?->save($saved);
+
+            return [$saved, $recording];
+        });
+        if ($recording !== null) {
+            [$saved, $recording] = $recording;
             $recording = ['id' => $saved->id() === 0 ? null : $saved->id()] + $recording;
         }
 
@@ -330,18 +374,27 @@ final readonly class PackageService implements StoppedExtensions
      */
     public function import(PackageExport $export, bool $replace = false, bool $keepSecrets = false): PackageView
     {
+        // A new extension, or the files replaced, with the translations given: all of it saved, or none.
+        $package = $this->transactions->run(fn(): Package => $this->imported($export, $replace, $keepSecrets));
+        $this->translations?->changed($package);
+
+        return $this->view($package, $this->compile($package));
+    }
+
+    /** What import() saves; inside its transaction. */
+    private function imported(PackageExport $export, bool $replace, bool $keepSecrets): Package
+    {
         $package = $this->packages->find($export->id);
         if ($package !== null && !$replace) {
             throw new PackageAlreadyInstalled($export->id, $package->name());
         }
         if ($package === null) {
-            $installed = $this->install(new InstallPackage($export->id, $export->name, $export->files));
-            $package = $this->packages->find($export->id);
-            if ($package !== null && $this->translations !== null && $export->translations !== []) {
-                $this->translations->import($package, $export->translations);
+            $package = $this->installed(new InstallPackage($export->id, $export->name, $export->files));
+            if ($export->translations !== []) {
+                $this->translations?->import($package, $export->translations);
             }
 
-            return $installed;
+            return $package;
         }
         $now = $this->clock->now();
         $before = $this->settingFields($package) ?? [[], []];
@@ -364,9 +417,8 @@ final readonly class PackageService implements StoppedExtensions
         $this->packages->save($package);
         $this->versions?->keep($package, 'Imported', $now);
         $this->translations?->import($package, $export->translations);
-        $this->translations?->changed($package);
 
-        return $this->view($package, $compiled);
+        return $package;
     }
 
     /**
@@ -542,8 +594,12 @@ final readonly class PackageService implements StoppedExtensions
 
             return;
         }
-        $stopped = $package->failed($problem, $this->clock->now());
-        $this->packages->save($package);
+        $stopped = $this->transactions->run(function () use ($package, $problem): bool {
+            $stopped = $package->failed($problem, $this->clock->now());
+            $this->packages->save($package);
+
+            return $stopped;
+        });
         if ($stopped) {
             $this->assets?->publish($slug);
             $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
@@ -556,21 +612,25 @@ final readonly class PackageService implements StoppedExtensions
     {
         $package = $this->packages->find($slug);
         if ($package !== null && $package->failures() > 0) {
-            $package->succeeded();
-            $this->packages->save($package);
+            $this->transactions->run(function () use ($package): void {
+                $package->succeeded();
+                $this->packages->save($package);
+            });
         }
     }
 
     /** Whether an extension's schedule is due now; the run is recorded when it is. */
     public function scheduleDue(string $slug, string $key, int $seconds, \DateTimeImmutable $now): bool
     {
-        $package = $this->packages->find($slug);
-        if ($package === null || !$package->scheduleDue($key, $seconds, $now)) {
-            return false;
-        }
-        $this->packages->save($package);
+        return $this->transactions->run(function () use ($slug, $key, $seconds, $now): bool {
+            $package = $this->packages->find($slug);
+            if ($package === null || !$package->scheduleDue($key, $seconds, $now)) {
+                return false;
+            }
+            $this->packages->save($package);
 
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -772,21 +832,25 @@ final readonly class PackageService implements StoppedExtensions
     /** Puts the files back as a version had them, and keeps that as the newest version. */
     public function restore(string $slug, int $number): PackageView
     {
-        $package = $this->get($slug);
-        $version = $this->versions?->find($package, $number) ?? throw new PackageRuleViolation('The extension has no version %d.', 'orillacart_extension_version_not_found', values: [$number]);
-        $now = $this->clock->now();
-        foreach ($package->files() as $file) {
-            if (!isset($version->files()[$file->path()])) {
-                $package->removeFile($file->path(), $now);
+        [$package, $compiled] = $this->transactions->run(function () use ($slug, $number): array {
+            $package = $this->get($slug);
+            $version = $this->versions?->find($package, $number) ?? throw new PackageRuleViolation('The extension has no version %d.', 'orillacart_extension_version_not_found', values: [$number]);
+            $now = $this->clock->now();
+            foreach ($package->files() as $file) {
+                if (!isset($version->files()[$file->path()])) {
+                    $package->removeFile($file->path(), $now);
+                }
             }
-        }
-        foreach ($version->files() as $path => $content) {
-            $package->write($path, $content, $now, $this->originalHash($path));
-        }
-        $compiled = $this->compile($package);
-        $this->describeFrom($package, $compiled);
-        $this->packages->save($package);
-        $this->versions->keep($package, \sprintf('Restored version %d', $number), $now);
+            foreach ($version->files() as $path => $content) {
+                $package->write($path, $content, $now, $this->originalHash($path));
+            }
+            $compiled = $this->compile($package);
+            $this->describeFrom($package, $compiled);
+            $this->packages->save($package);
+            $this->versions->keep($package, \sprintf('Restored version %d', $number), $now);
+
+            return [$package, $compiled];
+        });
         $this->translations?->changed($package);
 
         return $this->view($package, $compiled);

@@ -98,7 +98,7 @@ final class CheckoutServiceTest extends TestCase
         self::assertSame('https://shop.test/?orillacart_order=' . $this->shop->receipts->issue($placed->number), $placed->receiptUrl);
         self::assertSame(1, $this->shop->stock->stock(StockItemRef::product(10))->available);
         self::assertSame(0, $this->shop->carts->cart($owner)->cart->items);
-        self::assertSame(3, $this->shop->transactions->outermost - $before, 'stock and order were saved together, then the order was put on hold, then the cart was emptied');
+        self::assertSame(4, $this->shop->transactions->outermost - $before, 'stock and order were saved together, then the payment was kept (outside, as a provider may be asked), then the cart was emptied, then the order was put on hold');
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['Cash on delivery', 'Have the cash ready.', 'Courier – Bulgaria', 'ada@example.com'], [$order->paymentName, $order->paymentNote, $order->shipping, $order->email]);

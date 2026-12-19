@@ -183,7 +183,7 @@ final class OrderAdministrationTest extends TestCase
         $this->shop->orders->cancel($order->number);
         $payment = new Payment($order->number, 'paypal', Money::of('8'), 'EUR', $this->shop->clock->now());
         $payment->refer('PAYPAL-1');
-        $this->shop->paymentRecords->save($payment);
+        $this->shop->transactions->run(fn() => $this->shop->paymentRecords->save($payment));
         $consignment = Consignment::booked($order->number, 1, 'Speedy', 'standard', 'SP1', null, $this->shop->clock->now(), [0 => 1]);
         $this->shop->consignmentRecords->save($consignment);
 

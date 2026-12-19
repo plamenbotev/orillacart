@@ -10,6 +10,7 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Shared\Users\UserNames;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
 use OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +33,7 @@ final class ApiKeysTest extends TestCase
             {
                 return [1 => 'Ada'];
             }
-        }, $this->clock, $this->roles = new FixedStaffRoles(), $this->staff = new FixedShopManagers([1, 2]));
+        }, $this->clock, $this->roles = new FixedStaffRoles(), $this->staff = new FixedShopManagers([1, 2]), new ImmediateTransactions());
     }
 
     public function testAKeyIsHeldToAStaffRoleItsMakerNames(): void

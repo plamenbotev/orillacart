@@ -18,6 +18,7 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -25,7 +26,8 @@ use Psr\Log\LoggerInterface;
 /**
  * Runs one handler of an enabled extension for the shop: a fresh instance with the extension's grant and the
  * budget, the failures counted (ten in a row stop the extension), and what went wrong turned into one
- * HandlerFailed the adapters map to what their contract expects.
+ * HandlerFailed the adapters map to what their contract expects. The run is in no transaction of its own (a script
+ * may call other sites); what it did is recorded after it, in one.
  */
 final readonly class ScriptRunner
 {
@@ -33,6 +35,7 @@ final readonly class ScriptRunner
         private Scripts $scripts,
         private PackageService $packages,
         private LoggerInterface $logger,
+        private Transactions $transactions,
         private ?RunLog $log = null,
         private ?ClockInterface $clock = null,
         private ?ReadOnlyRequest $readOnly = null,
@@ -125,15 +128,16 @@ final readonly class ScriptRunner
         $now = $this->clock?->now() ?? new \DateTimeImmutable();
         // An error says where it happened; a refusal or "unavailable" is an answer, said as the script said it.
         $located = $message !== null && \in_array($outcome, [ExtensionRun::ERROR, ExtensionRun::STOPPED], true) ? Debugging::located($message, $scripts, $stack) : $message;
-        $this->log?->record($loaded->slug, $what, $outcome, $located, $used, $now);
-        if ($recorder !== null && $this->recordings !== null) {
+        $this->transactions->run(fn() => $this->log?->record($loaded->slug, $what, $outcome, $located, $used, $now));
+        $recordings = $this->recordings;
+        if ($recorder !== null && $recordings !== null) {
             if ($message !== null && $outcome !== ExtensionRun::OK) {
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
             try {
-                $this->recordings->save(new ExtensionRecording($loaded->slug, ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now));
+                $this->transactions->run(fn() => $recordings->save(new ExtensionRecording($loaded->slug, ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now)));
             } catch (\Throwable $e) {
-                // A recording is the developer's; the shop's run goes on without it.
+                // A recording is the developer's; the shop's run goes on without it, and keeps its log line.
                 $this->logger->warning('The capture of "{extension}" could not be saved: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage()]);
             }
         }

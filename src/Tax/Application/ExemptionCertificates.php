@@ -13,6 +13,7 @@ use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\AccountTaxExemptionView;
 use OrillaCart\Tax\Application\Dto\ApproveTaxExemption;
 use OrillaCart\Tax\Application\Dto\SendTaxExemption;
@@ -46,6 +47,7 @@ final readonly class ExemptionCertificates
         private UploadInspector $inspector,
         private ExemptionMail $mail,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {}
 
     public function accepts(): bool
@@ -118,7 +120,15 @@ final readonly class ExemptionCertificates
             $stored = $this->files->store($clean, $name);
             $clean = null;
             $exemption->sentByCustomer($stored->key, $name, $type);
-            $this->exemptions->save($exemption);
+            try {
+                $this->transactions->run(fn() => $this->exemptions->save($exemption));
+            } catch (\Throwable $e) {
+                // Not kept: its copy goes too.
+                $this->files->delete($stored->key);
+
+                throw $e;
+            }
+            // Mailed once it is kept, outside the transaction.
             $view = TaxExemptionView::fromExemption($exemption);
             $this->mail->received($view, trim("{$customer->firstName} {$customer->lastName}"), $customer->email);
 
@@ -181,8 +191,9 @@ final readonly class ExemptionCertificates
     public function remove(int $customerId, int $exemptionId): void
     {
         $exemption = $this->exemption($customerId, $exemptionId);
+        $this->transactions->run(fn() => $this->exemptions->remove($exemption));
+        // Its copy goes once the exemption is gone: a removal that failed keeps both.
         $this->forgetFile($exemption);
-        $this->exemptions->remove($exemption);
     }
 
     /** The copies of a customer's certificates go with their account. */
@@ -210,7 +221,7 @@ final readonly class ExemptionCertificates
                 ++$told;
             }
             $exemption->reminded($today);
-            $this->exemptions->save($exemption);
+            $this->transactions->run(fn() => $this->exemptions->save($exemption));
         }
 
         return $told;
@@ -218,7 +229,8 @@ final readonly class ExemptionCertificates
 
     private function reviewed(TaxExemption $exemption): TaxExemptionView
     {
-        $this->exemptions->save($exemption);
+        // Kept first, then mailed, outside the transaction.
+        $this->transactions->run(fn() => $this->exemptions->save($exemption));
         $view = TaxExemptionView::fromExemption($exemption);
         $customer = $this->accounts->find($exemption->customerId());
         if ($customer !== null) {

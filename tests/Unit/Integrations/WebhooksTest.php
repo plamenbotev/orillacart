@@ -63,8 +63,8 @@ final class WebhooksTest extends TestCase
             }
         };
         $this->managers = new FixedShopManagers([7, 8]);
-        $this->jobs->with(new DeliverWebhook($this->repository, new WebhookPayloads($this->shop->orders, $this->shop->products, $normalizer), $this->sender, $this->shop->clock, $this->managers, $this->shop->logger));
-        $this->webhooks = new Webhooks($this->repository, $topics, $this->jobs->jobs, $this->shop->clock, new FixedUserNames([7 => 'Mara', 8 => 'Ivo']), $this->managers, $this->shop->logger);
+        $this->jobs->with(new DeliverWebhook($this->repository, new WebhookPayloads($this->shop->orders, $this->shop->products, $normalizer), $this->sender, $this->shop->clock, $this->managers, $this->shop->logger, $this->shop->transactions));
+        $this->webhooks = new Webhooks($this->repository, $topics, $this->jobs->jobs, $this->shop->clock, new FixedUserNames([7 => 'Mara', 8 => 'Ivo']), $this->managers, $this->shop->logger, $this->shop->transactions);
     }
 
     public function testAnEventGoesToTheWebhooksThatListenSignedWithTheirSecret(): void

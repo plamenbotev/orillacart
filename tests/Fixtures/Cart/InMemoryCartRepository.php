@@ -8,6 +8,7 @@ use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartLine;
 use OrillaCart\Cart\Domain\CartRepository;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryCartRepository implements CartRepository
 {
@@ -77,6 +78,7 @@ final class InMemoryCartRepository implements CartRepository
     public function save(Cart $cart): void
     {
         $this->transactions?->written('A cart');
+        MappedKeys::refuseDuplicate($cart, $this->carts);
         $id = new \ReflectionProperty(Cart::class, 'id');
         if ($id->getValue($cart) === null) {
             $id->setValue($cart, $this->nextCartId++);

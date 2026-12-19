@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Coupons;
 use OrillaCart\Coupons\Domain\Coupon;
 use OrillaCart\Coupons\Domain\CouponRepository;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryCouponRepository implements CouponRepository
 {
@@ -60,6 +61,7 @@ final class InMemoryCouponRepository implements CouponRepository
 
     public function save(Coupon $coupon): void
     {
+        MappedKeys::refuseDuplicate($coupon, $this->coupons);
         $id = new \ReflectionProperty(Coupon::class, 'id');
         if ($id->getValue($coupon) === null) {
             $id->setValue($coupon, $this->nextId++);

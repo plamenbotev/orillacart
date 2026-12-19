@@ -18,6 +18,7 @@ use OrillaCart\Inventory\Domain\Stockroom;
 use OrillaCart\Inventory\Domain\StockroomDetails;
 use OrillaCart\Inventory\Domain\StockroomNotFound;
 use OrillaCart\Inventory\Domain\StockroomRepository;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -29,6 +30,7 @@ final readonly class StockroomService
         private StockroomRepository $stockrooms,
         private StockLevelRepository $levels,
         private EventDispatcherInterface $events,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -42,7 +44,7 @@ final readonly class StockroomService
     public function create(SaveStockroom $command): StockroomView
     {
         $stockroom = new Stockroom(self::details($command));
-        $this->stockrooms->save($stockroom);
+        $this->transactions->run(fn() => $this->stockrooms->save($stockroom));
 
         return StockroomView::fromStockroom($stockroom);
     }
@@ -52,12 +54,15 @@ final readonly class StockroomService
      */
     public function update(int $id, SaveStockroom $command): StockroomView
     {
-        $stockroom = $this->get($id);
-        $wasActive = $stockroom->isActive();
-        $held = $wasActive === $command->active ? [] : $this->levels->stockOf($this->itemsIn($id));
-        $before = self::availableExcept($held, null);
-        $stockroom->change(self::details($command));
-        $this->stockrooms->save($stockroom);
+        [$stockroom, $held, $before] = $this->transactions->run(function () use ($id, $command): array {
+            $stockroom = $this->get($id);
+            $held = $stockroom->isActive() === $command->active ? [] : $this->levels->stockOf($this->itemsIn($id));
+            $before = self::availableExcept($held, null);
+            $stockroom->change(self::details($command));
+            $this->stockrooms->save($stockroom);
+
+            return [$stockroom, $held, $before];
+        });
         // Turned on or off: what it holds counts or stops counting, and can be owed or not.
         $this->announce($before, self::availableExcept($held, null));
         if ($held !== []) {
@@ -77,19 +82,24 @@ final readonly class StockroomService
      */
     public function delete(int $id): void
     {
-        $stockroom = $this->get($id);
-        $only = $this->levels->itemsOnlyIn($id);
-        if ($only > 0) {
-            throw new InventoryRuleViolation('%1$s is the only stockroom holding %2$d item(s), which would then sell without limit. Turn it off instead, or count them in another stockroom first.', 'orillacart_stockroom_in_use', values: [$stockroom->details()->name, $only]);
-        }
-        $owed = \count($this->levels->itemsOwed($id));
-        if ($owed > 0) {
-            throw new InventoryRuleViolation('%1$s owes %2$d item(s) on backorder: deleting it would sell what those customers wait for to others. Receive them, or count what it owes in another stockroom, first.', 'orillacart_stockroom_owes', values: [$stockroom->details()->name, $owed]);
-        }
-        $held = $this->levels->stockOf($this->itemsIn($id));
-        $before = self::availableExcept($held, null);
-        $after = self::availableExcept($held, $id);
-        $this->stockrooms->remove($stockroom);
+        // Checked and deleted in one transaction: what it holds is what was checked.
+        [$held, $before, $after] = $this->transactions->run(function () use ($id): array {
+            $stockroom = $this->get($id);
+            $only = $this->levels->itemsOnlyIn($id);
+            if ($only > 0) {
+                throw new InventoryRuleViolation('%1$s is the only stockroom holding %2$d item(s), which would then sell without limit. Turn it off instead, or count them in another stockroom first.', 'orillacart_stockroom_in_use', values: [$stockroom->details()->name, $only]);
+            }
+            $owed = \count($this->levels->itemsOwed($id));
+            if ($owed > 0) {
+                throw new InventoryRuleViolation('%1$s owes %2$d item(s) on backorder: deleting it would sell what those customers wait for to others. Receive them, or count what it owes in another stockroom, first.', 'orillacart_stockroom_owes', values: [$stockroom->details()->name, $owed]);
+            }
+            $held = $this->levels->stockOf($this->itemsIn($id));
+            $before = self::availableExcept($held, null);
+            $after = self::availableExcept($held, $id);
+            $this->stockrooms->remove($stockroom);
+
+            return [$held, $before, $after];
+        });
         $this->announce($before, $after);
         if ($held !== []) {
             $this->events->dispatch(new StockroomItemsChanged(array_map(static fn(Stock $stock): string => (string) $stock->item, $held)));

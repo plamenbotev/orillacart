@@ -9,6 +9,7 @@ use OrillaCart\Audit\Application\Dto\ChangeLogQuery;
 use OrillaCart\Audit\Application\Dto\ChangeRecordView;
 use OrillaCart\Audit\Domain\ChangeRecord;
 use OrillaCart\Audit\Domain\ChangeRecordRepository;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\SecretKeys;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
@@ -28,6 +29,7 @@ final readonly class ChangeLog
         private ChangeRecordRepository $records,
         private UserNames $users,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -44,7 +46,10 @@ final readonly class ChangeLog
         }
         $name = $userId === null ? '' : ($this->users->names([$userId])[$userId] ?? '');
         $area = explode('/', trim($route, '/'))[0] ?? '';
-        $this->records->save(new ChangeRecord($userId, mb_substr($name, 0, 100), mb_substr($area, 0, 64), mb_substr("{$method} {$route}", 0, 200), mb_substr($path, 0, 255), $values, $this->clock->now(), $via, $keyName === null ? null : mb_substr($keyName, 0, 100)));
+        $record = new ChangeRecord($userId, mb_substr($name, 0, 100), mb_substr($area, 0, 64), mb_substr("{$method} {$route}", 0, 200), mb_substr($path, 0, 255), $values, $this->clock->now(), $via, $keyName === null ? null : mb_substr($keyName, 0, 100));
+        $this->transactions->run(function () use ($record): void {
+            $this->records->save($record);
+        });
     }
 
     public function page(ChangeLogQuery $query): ChangeLogPageView

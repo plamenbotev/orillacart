@@ -9,6 +9,7 @@ use OrillaCart\Shared\Domain\PostcodePattern;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\TextEncoding;
 use OrillaCart\Shared\Files\CsvFile;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\ImportTaxRates;
 use OrillaCart\Tax\Application\Dto\TaxGroupView;
 use OrillaCart\Tax\Domain\Event\TaxRatesChanged;
@@ -40,6 +41,7 @@ final readonly class TaxRatesCsv
         private TaxGroupRepository $groups,
         private GeographyService $geography,
         private EventDispatcherInterface $events,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -84,8 +86,23 @@ final readonly class TaxRatesCsv
      */
     public function import(int $groupId, ImportTaxRates $command): TaxGroupView
     {
-        $group = $this->groups->find($groupId) ?? throw new TaxGroupNotFound($groupId);
         $rates = $this->read($command->csv);
+        // The rates removed and added together, checked against the group as it is saved, or none of them.
+        $group = $this->transactions->run(fn(): TaxGroup => $this->replaceRates($groupId, $command, $rates));
+        $this->events->dispatch(new TaxRatesChanged($groupId));
+
+        return TaxGroupView::fromGroup($group);
+    }
+
+    /**
+     * @param list<array{int, TaxRateDetails}> $rates
+     *
+     * @throws TaxGroupNotFound
+     * @throws RuleViolation
+     */
+    private function replaceRates(int $groupId, ImportTaxRates $command, array $rates): TaxGroup
+    {
+        $group = $this->groups->find($groupId) ?? throw new TaxGroupNotFound($groupId);
         if (!$command->replace && \count($group->rates()) + \count($rates) > TaxGroup::MAX_RATES) {
             throw new RuleViolation('A tax group holds up to %d rates; this file would take it past that.', 'orillacart_too_many_tax_rates', values: [TaxGroup::MAX_RATES]);
         }
@@ -99,11 +116,9 @@ final readonly class TaxRatesCsv
         foreach ($rates as [, $details]) {
             $group->addRate($details);
         }
-        // One save: the rates removed and added together, or none of them.
         $this->groups->save($group);
-        $this->events->dispatch(new TaxRatesChanged($groupId));
 
-        return TaxGroupView::fromGroup($group);
+        return $group;
     }
 
     /**

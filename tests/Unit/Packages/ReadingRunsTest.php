@@ -20,6 +20,7 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -96,8 +97,8 @@ final class ReadingRunsTest extends TestCase
             public function remove(Package $package): void {}
         };
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $service = new PackageService($repo, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger());
-        $runner = new ScriptRunner($scripts, $service, new NullLogger());
+        $service = new PackageService($repo, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions());
+        $runner = new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions());
         $loaded = array_values($service->loaded())[0];
         $tool = null;
         foreach ($loaded->manifest->all() as $declared) {

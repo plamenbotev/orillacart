@@ -25,6 +25,17 @@ final class WordPressConnection implements Connection
     /** A shop table of the site, as the drop-in parses it out of a statement to choose the server; never run. */
     private const string ROUTING_TABLE = 'orillacart_orders';
 
+    /**
+     * How deep the shop's transactions are on each handle. Two of these connections can share one handle: a
+     * container per site on a network whose sites share a server, or a test's own container beside the plugin's.
+     * MySQL's START TRANSACTION commits what is open on the handle, so the second one beginning there kept the
+     * first one's work half done, where it was meant to be kept whole or rolled back (design 79). A connection that
+     * begins where another's transaction is open begins a savepoint in it instead, and ends that.
+     *
+     * @var \WeakMap<\mysqli, int>|null
+     */
+    private static ?\WeakMap $depth = null;
+
     private ?MysqliConnection $connection = null;
     private ?\mysqli $for = null;
 
@@ -61,17 +72,61 @@ final class WordPressConnection implements Connection
 
     public function beginTransaction(): void
     {
-        $this->current()->beginTransaction();
+        $connection = $this->current();
+        $handle = $connection->getNativeConnection();
+        $depths = self::depths();
+        $depth = $depths[$handle] ?? 0;
+        if ($depth === 0) {
+            $connection->beginTransaction();
+        } else {
+            $connection->exec('SAVEPOINT ' . self::savepoint($depth));
+        }
+        $depths[$handle] = $depth + 1;
     }
 
     public function commit(): void
     {
-        $this->current()->commit();
+        $this->ended(static fn(MysqliConnection $connection) => $connection->commit(), 'RELEASE SAVEPOINT');
     }
 
     public function rollBack(): void
     {
-        $this->current()->rollBack();
+        $this->ended(static fn(MysqliConnection $connection) => $connection->rollBack(), 'ROLLBACK TO SAVEPOINT');
+    }
+
+    /** @param \Closure(MysqliConnection): void $outermost */
+    private function ended(\Closure $outermost, string $inner): void
+    {
+        $connection = $this->current();
+        $handle = $connection->getNativeConnection();
+        $depths = self::depths();
+        $depth = $depths[$handle] ?? 1;
+        try {
+            if ($depth <= 1) {
+                $outermost($connection);
+            } else {
+                $connection->exec($inner . ' ' . self::savepoint($depth - 1));
+            }
+        } finally {
+            // Ended either way: a commit that failed has ended the transaction on the server as well.
+            if ($depth <= 1) {
+                unset($depths[$handle]);
+            } else {
+                $depths[$handle] = $depth - 1;
+            }
+        }
+    }
+
+    /** @return \WeakMap<\mysqli, int> */
+    private static function depths(): \WeakMap
+    {
+        return self::$depth ??= new \WeakMap();
+    }
+
+    /** Not Doctrine's own names (DOCTRINE_n), which each connection counts for itself. */
+    private static function savepoint(int $depth): string
+    {
+        return 'ORILLACART_HANDLE_' . $depth;
     }
 
     public function getServerVersion(): string

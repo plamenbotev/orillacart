@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T23:20:49+00:00\n"
+"POT-Creation-Date: 2026-12-19T16:47:21+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -972,7 +972,7 @@ msgid "Loading…"
 msgstr ""
 
 #. translators: %s: the product's name
-#: src/Catalog/Infrastructure/WordPress/WordPressProductContent.php:156
+#: src/Catalog/Infrastructure/WordPress/WordPressProductContent.php:160
 #, php-format
 msgid "%s (copy)"
 msgstr ""
@@ -2416,23 +2416,23 @@ msgstr ""
 msgid "the server’s own"
 msgstr ""
 
-#: src/Platform/WordPress/Plugin.php:98
+#: src/Platform/WordPress/Plugin.php:108
 msgid "OrillaCart could not update its database."
 msgstr ""
 
-#: src/Platform/WordPress/Plugin.php:99
+#: src/Platform/WordPress/Plugin.php:109
 msgid "The shop may not work until it does. The error:"
 msgstr ""
 
-#: src/Platform/WordPress/Plugin.php:101
+#: src/Platform/WordPress/Plugin.php:111
 msgid "Run wp orillacart migrate, or"
 msgstr ""
 
-#: src/Platform/WordPress/Plugin.php:103
+#: src/Platform/WordPress/Plugin.php:113
 msgid "try again now"
 msgstr ""
 
-#: src/Platform/WordPress/Plugin.php:110
+#: src/Platform/WordPress/Plugin.php:120
 #: src/Platform/WordPress/Upgrades/NetworkControl.php:133
 #: src/Settings/Infrastructure/WordPress/Hooks/SetupNotice.php:41
 msgid "You may not do this."

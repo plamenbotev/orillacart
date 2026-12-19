@@ -93,8 +93,9 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 - **Two writers:** an entity changed after it is made carries `#[ORM\Version]`, one that is only added is
   `readOnly`; a statement past the entities moves the version. A limit shared by buyers is a conditional update
   or a unique key, never a count read before the change.
-- **The fakes are as strict as the real thing.** An in-memory store extends `InMemoryEntities` (it reads the
-  mapping's keys and version); a port with a real and a fake implementation has one contract test run on both.
+- **The fakes are as strict as the real thing.** An in-memory store of an entity with a unique key calls
+  `MappedKeys::refuseDuplicate()` (it reads the mapping); a port with a real and a fake implementation has one
+  contract test run on both.
 - **A view names the right it needs** (`#[Shows]`); the route's right is not enough.
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
   output; a host limit is not catchable by the script.

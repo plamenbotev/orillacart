@@ -10,7 +10,6 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
 use Doctrine\ORM\ORMSetup;
@@ -41,7 +40,7 @@ final readonly class EntityManagerFactory
         private ?LoggerInterface $logger = null,
     ) {}
 
-    public function create(): EntityManagerInterface
+    public function create(): ReopenedEntityManager
     {
         $entityDirectories = glob($this->context->path(self::ENTITY_DIRECTORIES), GLOB_ONLYDIR);
 
@@ -76,8 +75,9 @@ final readonly class EntityManagerFactory
         $events = new EventManager();
         $events->addEventListener(Events::loadClassMetadata, new TablePrefixListener($this->database->tablePrefix));
         $events->addEventListener(ToolEvents::postGenerateSchema, new ReferencesListener($this->database->tablePrefix));
+        $events->addEventListener(Events::onFlush, new FlushInTransaction());
 
-        return new EntityManager($connection, $config, $events);
+        return new ReopenedEntityManager(new EntityManager($connection, $config, $events));
     }
 
     /**

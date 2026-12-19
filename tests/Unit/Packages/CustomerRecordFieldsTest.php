@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\ExtensionFields;
 use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -39,6 +40,6 @@ final class CustomerRecordFieldsTest extends TestCase
 
         $this->expectException(CustomerNotFound::class);
 
-        new ExtensionFields($packages, $store, $accounts)->save('customer', $id, 'loyalty', ['tier' => 'gold']);
+        new ExtensionFields($packages, $store, $accounts, new ImmediateTransactions())->save('customer', $id, 'loyalty', ['tier' => 'gold']);
     }
 }

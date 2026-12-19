@@ -9,8 +9,17 @@ $wpLoad = getenv('ORILLACART_WP_LOAD');
 if (is_string($wpLoad) && $wpLoad !== '') {
     // An add-on, as another plugin registers it: hooked before WordPress loads (as WordPress's own test suite
     // hooks its filters), since the shop reads the registry by wp_loaded to register the add-ons' product blocks.
-    $GLOBALS['wp_filter'] = ['orillacart_extensions' => [10 => [['function' => OrillaCart\Tests\Fixtures\Extension\TestAddOn::register(...), 'accepted_args' => 1]]]];
+    $GLOBALS['wp_filter'] = [
+        'orillacart_extensions' => [10 => [['function' => OrillaCart\Tests\Fixtures\Extension\TestAddOn::register(...), 'accepted_args' => 1]]],
+        // The shop is not in UTC, as most are not (design 79, PLAN 1069): a date read or compared in the server's
+        // zone instead of the shop's is then off by hours, and a test shows it. Sofia is two or three hours ahead,
+        // and changes its clock in the year.
+        'pre_option_timezone_string' => [10 => [['function' => static fn(): string => 'Europe/Sofia', 'accepted_args' => 1]]],
+    ];
     // A shop request runs WordPress's front controller; keys are honoured there only.
     $_SERVER['SCRIPT_FILENAME'] = dirname($wpLoad) . '/index.php';
     require $wpLoad;
 }
+
+// Every test holds the code to its contracts, whatever the site's WP_DEBUG (design 79).
+OrillaCart\Shared\Domain\Contract::configure(true);

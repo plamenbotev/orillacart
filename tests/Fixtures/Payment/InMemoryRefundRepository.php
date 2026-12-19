@@ -8,6 +8,7 @@ use OrillaCart\Payment\Domain\Refund;
 use OrillaCart\Payment\Domain\RefundRepository;
 use OrillaCart\Payment\Domain\RefundStatus;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryRefundRepository implements RefundRepository
 {
@@ -49,6 +50,7 @@ final class InMemoryRefundRepository implements RefundRepository
 
     public function save(Refund $refund): void
     {
+        MappedKeys::refuseDuplicate($refund, $this->refunds);
         $id = new \ReflectionProperty(Refund::class, 'id');
         if ($id->getValue($refund) === null) {
             $id->setValue($refund, $this->nextId++);

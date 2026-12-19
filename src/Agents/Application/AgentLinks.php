@@ -241,14 +241,16 @@ final readonly class AgentLinks implements LinkedAssistants
         $token = \is_string($form['token'] ?? null) ? $form['token'] : '';
         $clientId = \is_string($form['client_id'] ?? null) ? $form['client_id'] : '';
         $hash = hash('sha256', $token);
-        $link = match (true) {
-            preg_match(self::ACCESS, $token) === 1 => $this->links->withAccessHash($hash),
-            preg_match(self::REFRESH, $token) === 1 => $this->transactions->run(fn(): ?AgentLink => $this->links->forRefresh($hash)),
-            default => null,
-        };
-        if ($link !== null && $link->clientId() === $clientId) {
-            $this->links->remove($link);
-        }
+        $this->transactions->run(function () use ($token, $hash, $clientId): void {
+            $link = match (true) {
+                preg_match(self::ACCESS, $token) === 1 => $this->links->withAccessHash($hash),
+                preg_match(self::REFRESH, $token) === 1 => $this->links->forRefresh($hash),
+                default => null,
+            };
+            if ($link !== null && $link->clientId() === $clientId) {
+                $this->links->remove($link);
+            }
+        });
     }
 
     /**
@@ -266,7 +268,9 @@ final readonly class AgentLinks implements LinkedAssistants
             return null;
         }
         if ($link->used($now, self::USED_EVERY)) {
-            $this->links->save($link);
+            $this->transactions->run(function () use ($link): void {
+                $this->links->save($link);
+            });
         }
 
         return new LinkedBuyer($link->id(), $link->customerId(), $link->platform(), $link->scopes());
@@ -291,13 +295,15 @@ final readonly class AgentLinks implements LinkedAssistants
     /** The customer unlinks one of their platforms. */
     public function unlink(int $customerId, int $linkId): bool
     {
-        $link = $this->links->find($linkId);
-        if ($link === null || $link->customerId() !== $customerId) {
-            return false;
-        }
-        $this->links->remove($link);
+        return $this->transactions->run(function () use ($customerId, $linkId): bool {
+            $link = $this->links->find($linkId);
+            if ($link === null || $link->customerId() !== $customerId) {
+                return false;
+            }
+            $this->links->remove($link);
 
-        return true;
+            return true;
+        });
     }
 
     /** Ends every link of an account: its password changed, or it is gone. */
@@ -330,10 +336,13 @@ final readonly class AgentLinks implements LinkedAssistants
         $spent = $grant === null && $code !== '' ? $this->codes->spent($code) : null;
         if ($spent !== null) {
             // The code came back after it was used: someone else has it, so the link it made ends too.
-            $made = $this->links->forPair($spent['customer'], $spent['client']);
-            if ($made !== null) {
-                $this->links->remove($made);
-            }
+            // Kept although the request is refused below: it is what the refusal is for.
+            $this->transactions->run(function () use ($spent): void {
+                $made = $this->links->forPair($spent['customer'], $spent['client']);
+                if ($made !== null) {
+                    $this->links->remove($made);
+                }
+            });
         }
         if ($grant === null || $grant['client'] !== $clientId) {
             throw new OAuthError('invalid_grant', 'The code is not one the shop gave this platform, or it ran out or was used.');
@@ -349,21 +358,26 @@ final readonly class AgentLinks implements LinkedAssistants
         if (!$this->linkable($grant['customer'])) {
             throw new OAuthError('invalid_grant', 'This account cannot be linked.');
         }
-        // Allowed again for more, the link keeps what it had (incremental authorization).
-        $had = $this->links->forPair($grant['customer'], $clientId)?->scopes() ?? [];
-        $scopes = array_values(array_intersect(self::SCOPES, [...$had, ...$grant['scopes']]));
         [$access, $refresh, $now] = [self::secret('ual_'), self::secret('url_'), $this->clock->now()];
-        $this->links->grant(
-            $grant['customer'],
-            $clientId,
-            (string) $this->platformOf($clientId),
-            $scopes,
-            hash('sha256', $access),
-            $now->modify('+' . self::ACCESS_SECONDS . ' seconds'),
-            hash('sha256', $refresh),
-            $now->modify('+' . self::REFRESH_SECONDS . ' seconds'),
-            $now,
-        );
+        $platform = (string) $this->platformOf($clientId);
+        $scopes = $this->transactions->run(function () use ($grant, $clientId, $platform, $access, $refresh, $now): array {
+            // Allowed again for more, the link keeps what it had (incremental authorization).
+            $had = $this->links->forPair($grant['customer'], $clientId)?->scopes() ?? [];
+            $scopes = array_values(array_intersect(self::SCOPES, [...$had, ...$grant['scopes']]));
+            $this->links->grant(
+                $grant['customer'],
+                $clientId,
+                $platform,
+                $scopes,
+                hash('sha256', $access),
+                $now->modify('+' . self::ACCESS_SECONDS . ' seconds'),
+                hash('sha256', $refresh),
+                $now->modify('+' . self::REFRESH_SECONDS . ' seconds'),
+                $now,
+            );
+
+            return $scopes;
+        });
 
         return self::answer($access, $refresh, $scopes);
     }

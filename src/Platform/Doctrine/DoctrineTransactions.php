@@ -16,7 +16,10 @@ use OrillaCart\Shared\Persistence\Transactions;
  * other work runs in a savepoint. Unlike EntityManager::wrapInTransaction(), a failure does not close the entity
  * manager: an expected refusal, such as stock running out at checkout, leaves the request able to go on. When the
  * outermost transaction rolls back, the entity manager forgets what it had loaded, since those copies may hold
- * changes the database never got. Work deferred to AfterCommit runs once the outermost transaction commits.
+ * changes the database never got. A failed flush is different: Doctrine closes its entity manager then, and the
+ * manager is opened again once the outermost transaction has ended (ReopenedEntityManager, PLAN 1065), so the retry
+ * after a deadlock and the work after it run on one that works. Work deferred to AfterCommit runs once the
+ * outermost transaction commits.
  */
 final readonly class DoctrineTransactions implements Transactions
 {
@@ -58,6 +61,10 @@ final readonly class DoctrineTransactions implements Transactions
     public function run(callable $work): mixed
     {
         $connection = $this->entityManager->getConnection();
+        if (!$connection->isTransactionActive()) {
+            // New work: a failure before it may have closed the entity manager (PLAN 1065).
+            $this->reopenIfClosed();
+        }
         $connection->beginTransaction();
         $this->afterCommit->begin();
         try {
@@ -71,7 +78,9 @@ final readonly class DoctrineTransactions implements Transactions
                 $connection->rollBack();
             }
             if ($connection->getTransactionNestingLevel() === 0) {
+                // What was loaded is not what the database holds now; a failed flush also closed the manager.
                 $this->entityManager->clear();
+                $this->reopenIfClosed();
             }
 
             throw $e;
@@ -79,5 +88,12 @@ final readonly class DoctrineTransactions implements Transactions
         $this->afterCommit->commit();
 
         return $result;
+    }
+
+    private function reopenIfClosed(): void
+    {
+        if ($this->entityManager instanceof ReopenedEntityManager) {
+            $this->entityManager->reopenIfClosed();
+        }
     }
 }

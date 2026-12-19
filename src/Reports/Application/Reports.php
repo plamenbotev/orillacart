@@ -224,7 +224,6 @@ final readonly class Reports
         };
         $interval = $query->interval === null ? Interval::suiting($period) : Interval::from($query->interval);
         $currency = $this->settings->current()->currency;
-        $waiting = $this->jobs->waiting(ProjectOrders::TYPE);
 
         return [
             new ReportFrame(
@@ -236,7 +235,7 @@ final readonly class Reports
                 $currency,
                 array_values(array_diff($this->queries->currencies($period), [$currency])),
                 // Orders not counted yet, those whose counting failed included: the report is short of them.
-                $waiting->due + $waiting->running + $this->jobs->failedCount(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
+                $this->jobs->unfinished(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
             ),
             $period,
             $previous,

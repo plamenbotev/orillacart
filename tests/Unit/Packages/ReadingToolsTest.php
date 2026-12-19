@@ -20,6 +20,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -77,9 +78,9 @@ final class ReadingToolsTest extends TestCase
             public function remove(Package $package): void {}
         };
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $service = new PackageService($packages, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger());
+        $service = new PackageService($packages, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions());
         $routes = new ScriptedRoutes($service);
-        $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger()));
+        $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions()));
         $source = new ScriptedRouteToolSource($routes, $handler, new FakeAuthorization(true, [Capability::MANAGE_SHOP], 1));
         $tool = $source->tools()[0];
         self::assertSame([true, null], [$tool->readOnly, $tool->risk], 'listed as reading: nobody is asked');

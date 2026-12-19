@@ -28,6 +28,7 @@ use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -44,6 +45,7 @@ final readonly class ScriptedRegistrant implements Registrant
         private ScriptRunner $runner,
         private HtmlCleaner $cleaner,
         private LoggerInterface $logger,
+        private Transactions $transactions,
         private ?ExtensionFields $fields = null,
         private ?ObjectStore $store = null,
         private ?ExtensionAssets $assets = null,
@@ -123,7 +125,7 @@ final readonly class ScriptedRegistrant implements Registrant
             }
             foreach ($section->fields as $field) {
                 if ($field->column) {
-                    $columns[] = [$owner, new ScriptedFieldColumn($owner, $section, $field, $this->store)];
+                    $columns[] = [$owner, new ScriptedFieldColumn($owner, $section, $field, $this->store, $this->transactions)];
                 }
             }
         }

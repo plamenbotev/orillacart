@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Newsletter;
 
 use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemorySubscribers implements SubscriberRepository
 {
@@ -39,6 +40,7 @@ final class InMemorySubscribers implements SubscriberRepository
 
     public function save(Subscriber $subscriber): void
     {
+        MappedKeys::refuseDuplicate($subscriber, $this->subscribers);
         $id = new \ReflectionProperty(Subscriber::class, 'id');
         if ($id->getValue($subscriber) === null) {
             $id->setValue($subscriber, $this->nextId++);

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryPendingAccounts implements PendingAccountRepository
 {
@@ -51,6 +52,7 @@ final class InMemoryPendingAccounts implements PendingAccountRepository
 
     public function save(PendingAccount $account): void
     {
+        MappedKeys::refuseDuplicate($account, $this->accounts);
         if (!\in_array($account, $this->accounts, true)) {
             $this->accounts[] = $account;
             // An id, as the database gives one.

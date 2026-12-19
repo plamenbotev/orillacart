@@ -12,6 +12,7 @@ use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Security\SecretKeys;
 use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\Audit\InMemoryChangeRecords;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -25,7 +26,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [1 => 'Ada'];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'));
+        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
         // The gateway's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('client_id', 'Client ID'), new Setting('client_secret', 'Secret', Setting::SECRET), new Setting('webhook_id', 'Webhook ID'), new Setting('api_key', 'Key')], [], [], 'PayPal');
 
@@ -49,7 +50,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'));
+        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
         // The extension's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('merchant_pin', 'PIN', Setting::SECRET), new Setting('signing_salt', 'Salt', Setting::SECRET), new Setting('shop_id', 'Shop', Setting::TEXT)], [], [], 'ERP');
 
@@ -67,7 +68,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'));
+        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
 
         $log->record(1, 'PUT', '/extensions/{id}/settings', '/extensions/erp/settings', ['note' => 'kept', 'settings' => ['access_code' => '1234', 'empty' => '', 'off' => false]]);
 
@@ -82,7 +83,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock())->record(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]);
+        }, new MockClock(), new ImmediateTransactions())->record(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]);
 
         self::assertSame(['_' => 'Too long to keep.'], $records->records[0]->values());
         self::assertSame('', $records->records[0]->userName());
@@ -96,7 +97,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock());
+        }, new MockClock(), new ImmediateTransactions());
         $log->record(1, 'PUT', '/orders/{id}/contact', '/orders/12/contact', ['billing' => ['first_name' => 'Ada']]);
         $log->record(1, 'PUT', '/orders/{id}/contact', '/orders/123/contact', ['billing' => ['first_name' => 'Grace']]);
         $log->record(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'Ada@Example.com']);
@@ -121,7 +122,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock());
+        }, new MockClock(), new ImmediateTransactions());
         $log->record(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'john@gmail.com']);
         $log->record(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'N@gmail.com']);
 
@@ -137,7 +138,7 @@ final class ChangeLogTest extends TestCase
             {
                 return [];
             }
-        }, new MockClock());
+        }, new MockClock(), new ImmediateTransactions());
         $log->record(1, 'POST', '/orders/{id}/notes', '/orders/7/notes', ['text' => 'Customer asked to write to Ada@Example.com instead.']);
         $log->record(1, 'POST', '/orders/{id}/notes', '/orders/8/notes', ['text' => 'Sent to <ada@example.com>, twice']);
         $log->record(1, 'POST', '/orders/{id}/notes', '/orders/9/notes', ['text' => 'Sent to lada@example.com and ada@example.community']);

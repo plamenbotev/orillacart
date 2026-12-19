@@ -52,10 +52,13 @@ final class ExtensionErasureNoticeTest extends RestTestCase
 
     public function testAnExtensionGivesAndForgetsWhatOnlyItKnowsOfAPerson(): void
     {
-        $store = self::kernel()->container()->get(ObjectStore::class);
+        $container = self::kernel()->container();
+        $store = $container->get(ObjectStore::class);
         self::assertInstanceOf(ObjectStore::class, $store);
-        $theirs = $store->create('callers', 'caller', ['key' => 'ann at example.com', 'phone' => '555 0100'], ['key']);
-        $others = $store->create('callers', 'caller', ['key' => 'bo at example.com', 'phone' => '555 0199'], ['key']);
+        [$theirs, $others] = self::saved($container, static fn(): array => [
+            $store->create('callers', 'caller', ['key' => 'ann at example.com', 'phone' => '555 0100'], ['key']),
+            $store->create('callers', 'caller', ['key' => 'bo at example.com', 'phone' => '555 0199'], ['key']),
+        ]);
         self::assertIsInt($theirs['id']);
         self::assertIsInt($others['id']);
 
@@ -132,4 +135,5 @@ final class ExtensionErasureNoticeTest extends RestTestCase
 
         return $tool['callback'];
     }
+
 }

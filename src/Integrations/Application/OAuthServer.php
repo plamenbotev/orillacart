@@ -134,15 +134,23 @@ final readonly class OAuthServer
             throw new OAuthError('invalid_client_metadata', 'The shop takes public clients only: token_endpoint_auth_method "none", with PKCE.');
         }
         $name = \is_string($request['client_name'] ?? null) && trim($request['client_name']) !== '' ? $request['client_name'] : (string) (parse_url($redirects[0], \PHP_URL_HOST) ?? 'An app');
-        $waiting = $this->clients->countUnconnected();
-        if ($waiting >= self::MOST_UNCONNECTED) {
-            $forgotten = $this->clients->removeOldestUnconnected($waiting - self::MOST_UNCONNECTED + 1, $this->clock->now()->modify('-' . self::UNCONNECTED_GRACE_SECONDS . ' seconds'));
-            if ($waiting - $forgotten >= self::MOST_UNCONNECTED) {
-                throw new OAuthError('slow_down', 'Too many apps registered in the last minutes; try again shortly.', 429);
+        // A refusal is returned, not thrown, so the old clients the transaction forgot stay forgotten.
+        $client = $this->transactions->run(function () use ($name, $redirects): OAuthClient|OAuthError {
+            $waiting = $this->clients->countUnconnected();
+            if ($waiting >= self::MOST_UNCONNECTED) {
+                $forgotten = $this->clients->removeOldestUnconnected($waiting - self::MOST_UNCONNECTED + 1, $this->clock->now()->modify('-' . self::UNCONNECTED_GRACE_SECONDS . ' seconds'));
+                if ($waiting - $forgotten >= self::MOST_UNCONNECTED) {
+                    return new OAuthError('slow_down', 'Too many apps registered in the last minutes; try again shortly.', 429);
+                }
             }
+            $client = new OAuthClient('ocl_' . bin2hex(random_bytes(16)), $name, $redirects, $this->clock->now());
+            $this->clients->save($client);
+
+            return $client;
+        });
+        if ($client instanceof OAuthError) {
+            throw $client;
         }
-        $client = new OAuthClient('ocl_' . bin2hex(random_bytes(16)), $name, $redirects, $this->clock->now());
-        $this->clients->save($client);
 
         return [
             'client_id' => $client->id(),
@@ -316,7 +324,7 @@ final readonly class OAuthServer
      */
     public function forgetUnconnectedClients(): int
     {
-        return $this->clients->removeUnconnected($this->clock->now()->modify('-' . self::UNCONNECTED_CLIENT_SECONDS . ' seconds'));
+        return $this->transactions->run(fn(): int => $this->clients->removeUnconnected($this->clock->now()->modify('-' . self::UNCONNECTED_CLIENT_SECONDS . ' seconds')));
     }
 
     /** A client the shop knows: one that registered, or one its metadata document describes. */
@@ -356,8 +364,11 @@ final readonly class OAuthServer
         $grant = $code === '' ? null : $this->codes->redeem($code);
         $spent = $grant === null && $code !== '' ? $this->codes->spent($code) : null;
         if ($spent !== null && \is_int($spent['key'] ?? null) && \is_string($spent['client'] ?? null)) {
-            // The code came back after it was used: someone else has it, so what it gave ends too.
-            $this->tokens->removeFor($spent['key'], $spent['client']);
+            // The code came back after it was used: someone else has it, so what it gave ends too, kept although
+            // the request is refused below.
+            $this->transactions->run(function () use ($spent): void {
+                $this->tokens->removeFor($spent['key'], $spent['client']);
+            });
         }
         if ($grant === null || ($grant['client'] ?? null) !== $clientId) {
             throw new OAuthError('invalid_grant', 'The code is not one the shop gave this app, or it ran out or was used.');
@@ -376,8 +387,10 @@ final readonly class OAuthServer
             throw new OAuthError('invalid_grant', 'The owner revoked this connection.');
         }
         [$access, $refresh, $now] = [self::secret(self::ACCESS_PREFIX), self::secret(self::REFRESH_PREFIX), $this->clock->now()];
-        $this->tokens->removeExpired($now);
-        $this->tokens->save(new OAuthToken($key, $clientId, hash('sha256', $access), $now->modify('+' . self::ACCESS_SECONDS . ' seconds'), hash('sha256', $refresh), $now->modify('+' . self::REFRESH_SECONDS . ' seconds')));
+        $this->transactions->run(function () use ($key, $clientId, $access, $refresh, $now): void {
+            $this->tokens->removeExpired($now);
+            $this->tokens->save(new OAuthToken($key, $clientId, hash('sha256', $access), $now->modify('+' . self::ACCESS_SECONDS . ' seconds'), hash('sha256', $refresh), $now->modify('+' . self::REFRESH_SECONDS . ' seconds')));
+        });
 
         return self::answer($access, $refresh, $key->scope());
     }

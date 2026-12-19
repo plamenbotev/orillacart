@@ -17,6 +17,7 @@ use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -32,6 +33,7 @@ final readonly class Payments
         private PaymentUrls $urls,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -45,7 +47,8 @@ final readonly class Payments
         $this->closeOpen($command->orderId);
 
         $payment = new Payment($command->orderId, $command->gateway, Money::of($command->amount), $command->currency, $this->clock->now(), PaymentAccount::of($gateway, new Settings($method->settings())));
-        $this->payments->save($payment);
+        // Kept before the provider is asked, and what it answered kept after: never a transaction open while it is.
+        $this->keep($payment);
 
         try {
             $start = $gateway->start(new PaymentSession(
@@ -64,14 +67,14 @@ final readonly class Payments
             ), new Settings($method->settings()));
         } catch (ProviderUnavailable $e) {
             $payment->fail(null, $this->clock->now());
-            $this->payments->save($payment);
+            $this->keep($payment);
 
             throw new PaymentProviderUnavailable($e->provider, $e->getMessage(), $e);
         } catch (\Throwable $e) {
             // An add-on's gateway that broke: to the customer, as a provider that is not there.
             $this->logger->error('Payment method {gateway} failed to start the payment of order {order}: {message}', ['gateway' => $gateway->id(), 'order' => $command->orderId, 'message' => $e->getMessage(), 'exception' => $e]);
             $payment->fail(null, $this->clock->now());
-            $this->payments->save($payment);
+            $this->keep($payment);
 
             throw new PaymentProviderUnavailable($method->name(), $e->getMessage(), $e);
         }
@@ -80,13 +83,13 @@ final readonly class Payments
             // The customer's browser goes where it says: never a script, never in the clear.
             $this->logger->error('Payment method {gateway} sent the payment of order {order} to an address that is not https: {url}', ['gateway' => $gateway->id(), 'order' => $command->orderId, 'url' => (string) (parse_url($start->redirectUrl, \PHP_URL_SCHEME) ?? '') . '://' . (string) (parse_url($start->redirectUrl, \PHP_URL_HOST) ?? '')]);
             $payment->fail(null, $this->clock->now());
-            $this->payments->save($payment);
+            $this->keep($payment);
 
             throw new PaymentProviderUnavailable($method->name(), 'The payment method gave an address that is not https.');
         }
         if ($start->reference !== null) {
             $payment->refer($start->reference);
-            $this->payments->save($payment);
+            $this->keep($payment);
         }
 
         return new PaymentStartView($payment->id(), $start->redirectUrl);
@@ -126,8 +129,14 @@ final readonly class Payments
                 throw new PaymentRuleViolation('The payment started before for this order may have gone through. Look at the order in a few minutes: if it still waits for payment, pay it then.', 'orillacart_earlier_payment_open');
             }
             $open->cancel($this->clock->now());
-            $this->payments->save($open);
+            $this->keep($open);
         }
+    }
+
+    /** Saves the payment in a transaction of its own, between calls to its provider. */
+    private function keep(Payment $payment): void
+    {
+        $this->transactions->run(fn() => $this->payments->save($payment));
     }
 
     /**

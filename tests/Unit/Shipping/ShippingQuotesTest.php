@@ -65,12 +65,12 @@ final class ShippingQuotesTest extends TestCase
         $this->method = new TestShipMethod();
         $methods = new ShippingMethods(new FixedExtensions(methods: [$this->method]));
         $texts = new ShippingTexts(new ContentTranslations($translations = new InMemoryTranslations()->add(new CarrierTranslations(), new RateTranslations()), $translations, new FakeContentLanguages([]), new FakeLanguages()));
-        $this->carriers = new CarrierService($records, $geography, new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), $geography, new RecordingDispatcher()), $classes, $methods, $texts, new ImmediateTransactions(), FakeTranslationService::none());
+        $this->carriers = new CarrierService($records, $geography, new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), $geography, new RecordingDispatcher(), new ImmediateTransactions()), $classes, $methods, $texts, new ImmediateTransactions(), FakeTranslationService::none());
         $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography);
         $this->logger = new MemoryLogger();
         $this->quotes = new ShippingQuotes($records, $classes, $methods, $settings, $this->cache = new MemoryRateCache(), $this->logger, $texts);
         $this->events = new RecordingDispatcher();
-        $this->classes = new ShippingClassService($classes, $records, $this->events);
+        $this->classes = new ShippingClassService($classes, $records, $this->events, new ImmediateTransactions());
     }
 
     public function testRangesIncludeBothEnds(): void

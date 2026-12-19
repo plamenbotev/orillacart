@@ -103,10 +103,19 @@ final readonly class Jobs
         return $this->queue->pending($type);
     }
 
-    /** What of the type waits: due, running, scheduled ahead. */
+    /** What of the type waits: due, running, waiting to be tried again, scheduled ahead. */
     public function waiting(string $type): WaitingJobs
     {
         return $this->queue->waitingOfType($type, $this->clock->now());
+    }
+
+    /**
+     * The type's work not done yet: due, running, waiting to be tried again, or failed for good (until the shop
+     * retries or forgets it). Jobs scheduled ahead on purpose are not counted. Ask this, not a sum of your own.
+     */
+    public function unfinished(string $type): int
+    {
+        return $this->waiting($type)->unfinished() + $this->failedCount($type);
     }
 
     /** How many of the type's jobs failed and wait to be retried. */

@@ -74,21 +74,30 @@ statement on a versioned table that does not move its version. The in-memory sto
 - **Every change runs in a transaction.** The in-memory stores already refuse a write outside one; Doctrine does
   too now: a flush with no transaction open is a contract failure. So a refusal found halfway rolls everything
   back, and "refused, so nothing changed" becomes true.
-- **The in-memory transactions roll back** what was written in them when the work throws, as the database does.
+- **Whole or nothing is tested on the database.** The in-memory stores hold the entities themselves, which the
+  work changes in place, so they cannot roll a change back as the database does; a refusal found halfway is
+  tested in the integration tests, where the flush contract above holds every change to a transaction.
 - **A failed flush no longer poisons the request.** Doctrine closes its entity manager after a failed flush; the
   container's entity manager is now one that is opened again (`ReopenedEntityManager`): the retry, the next job of
   a worker and the next request in the same process each get an open one.
+- **One transaction a database handle.** Doctrine shares WordPress's connection, and two of the shop's
+  containers can share that handle (one per site on a network whose sites share a server). MySQL's START
+  TRANSACTION commits what is open on the handle, so the second container's transaction committed the first's
+  work half done. The driver counts transactions per handle, and one begun where another is open is a savepoint
+  in it (`WordPressConnection`).
 - **A request says what it means.** No "an empty list means everything", no create that quietly overwrites:
   "all" is said by leaving the field out, and a create refuses what exists.
 
-**Checked:** the contract in the flush listener; the in-memory transactions; a test of the retry after a
-failed flush.
+**Checked:** the contract in the flush listener (`FlushInTransaction`); the in-memory stores' own check of a
+write outside a transaction; a test of the work after a failed flush (`FailedFlushTest`); a test of two containers on one handle
+(`OneTransactionPerHandleTest`).
 
 ### 5. The fakes are as strict as the real thing
 
-- **The in-memory stores share one base** (`InMemoryEntities`) that reads each entity's Doctrine mapping: its
-  unique keys, its version, its `readOnly`. A second row with one key, a stale copy or a changed read-only row
-  fails the unit test as it fails MySQL.
+- **The in-memory stores read each entity's Doctrine mapping** (`MappedKeys`): a second row with one unique key
+  fails the unit test as it fails MySQL. `StrictFakesTest` fails for a store of such an entity that does not
+  check. (A stale copy cannot happen in memory, where every reader holds the same object: two writers are tested
+  as two processes, `AtOnce`.)
 - **A port with both a real and a fake implementation has one contract test**, run against the fake in the unit
   tests and against the real one in the integration tests (the search index, the job queue, the gateways'
   answers, the clock). `PortContractsTest` lists them and fails for a fake whose port has none.
@@ -155,8 +164,8 @@ production builds.
 
 ## Build order
 
-1. The checks and the contracts: `Contract`, the PHPStan rules, the flush listener, `InMemoryEntities` with
-   rollback, `PortContractsTest`, the Sofia zone, `ReopenedEntityManager` (fixes 1, 8).
+1. The checks and the contracts: `Contract`, the PHPStan rules, the flush listener, `MappedKeys` in the
+   in-memory stores, `PortContractsTest`, the Sofia zone, `ReopenedEntityManager` (fixes 1, 8).
 2. Versions and shared limits (fixes 15, 34, 43, 6).
 3. Mail through the queue, outbound requests outside transactions (fixes 38).
 4. One pricing request (fixes 4, 11, 13, 14) and the other single owners (3, 7, 9, 10, 35, 36, 37).

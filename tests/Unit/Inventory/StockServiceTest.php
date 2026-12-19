@@ -17,6 +17,7 @@ use OrillaCart\Inventory\Domain\Event\StockChanged;
 use OrillaCart\Inventory\Domain\Event\StockroomItemsChanged;
 use OrillaCart\Inventory\Domain\InsufficientStock;
 use OrillaCart\Inventory\Domain\InventoryRuleViolation;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockLevelRepository;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockroomRepository;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
@@ -36,7 +37,7 @@ final class StockServiceTest extends TestCase
         $stockrooms = new InMemoryStockroomRepository($levels->removeStockroom(...));
         $this->events = new RecordingDispatcher();
         $this->stock = new StockService($levels, $stockrooms, $this->events);
-        $this->stockrooms = new StockroomService($stockrooms, $levels, $this->events);
+        $this->stockrooms = new StockroomService($stockrooms, $levels, $this->events, new ImmediateTransactions());
         $this->sofia = $this->stockrooms->create(new SaveStockroom('Sofia', 1, 2))->id;
         $this->berlin = $this->stockrooms->create(new SaveStockroom('Berlin', 3, 7))->id;
     }
@@ -285,6 +286,20 @@ final class StockServiceTest extends TestCase
         $this->stock->giveBack($taken);
 
         self::assertSame([[$this->sofia, 2], [$this->berlin, 2]], array_map(static fn($level): array => [$level->stockroomId, $level->quantity], $this->stock->stock($mug)->levels));
+    }
+
+    /** F8, PLAN 1080: two lines of one item back to a removed level made it twice, which the database refuses. */
+    public function testTwoPartsOfOneItemGoBackToOneNewLevel(): void
+    {
+        $mug = StockItemRef::product(5);
+        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->berlin, 5)]));
+        $first = $this->stock->take([$mug], 1);
+        $second = $this->stock->take([$mug], 1);
+        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 0)]));
+
+        $this->stock->giveBack([...$first, ...$second]);
+
+        self::assertSame([[$this->sofia, 0], [$this->berlin, 2]], array_map(static fn($level): array => [$level->stockroomId, $level->quantity], $this->stock->stock($mug)->levels));
     }
 
     public function testStockOfADeletedStockroomIsNotPutBack(): void

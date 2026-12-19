@@ -15,6 +15,7 @@ use OrillaCart\Catalog\Domain\PriceRuleRepository;
 use OrillaCart\Catalog\Domain\PriceTier;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -28,6 +29,7 @@ final readonly class PriceRules
         private EventDispatcherInterface $events,
         private ProductTranslations $translations,
         private ProductContent $content,
+        private Transactions $transactions,
     ) {}
 
     private function view(PriceRule $rule): PriceRuleView
@@ -47,7 +49,7 @@ final readonly class PriceRules
     public function create(SavePriceRule $command): PriceRuleView
     {
         $rule = new PriceRule(...$this->arguments($command));
-        $this->rules->save($rule);
+        $this->transactions->run(fn() => $this->rules->save($rule));
         $this->events->dispatch(new PriceRulesChanged([$rule->scope()]));
 
         return $this->view($rule);
@@ -59,10 +61,14 @@ final readonly class PriceRules
      */
     public function update(int $id, SavePriceRule $command): PriceRuleView
     {
-        $rule = $this->get($id);
-        $before = $rule->scope();
-        $rule->change(...$this->arguments($command));
-        $this->rules->save($rule);
+        [$rule, $before] = $this->transactions->run(function () use ($id, $command): array {
+            $rule = $this->get($id);
+            $before = $rule->scope();
+            $rule->change(...$this->arguments($command));
+            $this->rules->save($rule);
+
+            return [$rule, $before];
+        });
         $this->events->dispatch(new PriceRulesChanged([$before, $rule->scope()]));
 
         return $this->view($rule);
@@ -73,8 +79,12 @@ final readonly class PriceRules
      */
     public function delete(int $id): void
     {
-        $rule = $this->get($id);
-        $this->rules->delete($rule);
+        $rule = $this->transactions->run(function () use ($id): PriceRule {
+            $rule = $this->get($id);
+            $this->rules->delete($rule);
+
+            return $rule;
+        });
         $this->events->dispatch(new PriceRulesChanged([$rule->scope()]));
     }
 

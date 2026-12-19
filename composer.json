@@ -63,7 +63,9 @@
     "prefer-stable": true,
     "require-dev": {
         "deptrac/deptrac": "^4.7",
+        "doctrine/persistence": "^4.1",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "nikic/php-parser": "^5.6",
         "opis/json-schema": "^2.6",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.3",

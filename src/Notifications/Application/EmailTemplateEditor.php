@@ -20,6 +20,7 @@ use OrillaCart\Notifications\Domain\EmailTemplateRepository;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\View\TemplateEditing;
 use OrillaCart\Shared\View\TemplateRejected;
 use OrillaCart\Translations\Application\ContentTranslations;
@@ -51,6 +52,7 @@ final readonly class EmailTemplateEditor
         private Site $site,
         private ClockInterface $clock,
         private ContentTranslations $languages,
+        private Transactions $transactions,
         private ?TranslationPackages $packages = null,
     ) {}
 
@@ -119,13 +121,15 @@ final readonly class EmailTemplateEditor
         $file = $this->file($name);
         $locale = $this->locale($command->locale);
         $this->editing->check($file, $command->source);
-        $template = $this->templates->find($file, $locale);
-        if ($template === null) {
-            $template = new EmailTemplate($file, $locale, $command->source, $this->clock->now(), $userId);
-        } else {
-            $template->change($command->source, $this->clock->now(), $userId);
-        }
-        $this->templates->save($template);
+        $this->transactions->run(function () use ($file, $locale, $command, $userId): void {
+            $template = $this->templates->find($file, $locale);
+            if ($template === null) {
+                $template = new EmailTemplate($file, $locale, $command->source, $this->clock->now(), $userId);
+            } else {
+                $template->change($command->source, $this->clock->now(), $userId);
+            }
+            $this->templates->save($template);
+        });
         // The translators get the template for every language, and a language's the shop wrote.
         $this->packages?->changed(EmailTemplatePackages::KIND, EmailTemplatePackages::id($file));
 
@@ -143,13 +147,18 @@ final readonly class EmailTemplateEditor
     {
         $file = $this->file($name);
         $locale = $this->locale($query->locale, $file);
-        $removed = false;
-        foreach ($this->templates->all() as $template) {
-            if ($template->name() === $file && ($locale === EmailTemplate::EVERY_LANGUAGE || $template->locale() === $locale)) {
-                $this->templates->remove($template);
-                $removed = true;
+        // A template and its languages' go together, or none of them.
+        $removed = $this->transactions->run(function () use ($file, $locale): bool {
+            $removed = false;
+            foreach ($this->templates->all() as $template) {
+                if ($template->name() === $file && ($locale === EmailTemplate::EVERY_LANGUAGE || $template->locale() === $locale)) {
+                    $this->templates->remove($template);
+                    $removed = true;
+                }
             }
-        }
+
+            return $removed;
+        });
         if ($removed) {
             // Back to the plugin's file: nothing of the shop's for the translators; a language's: the rest stays.
             $this->packages?->changed(EmailTemplatePackages::KIND, EmailTemplatePackages::id($file));

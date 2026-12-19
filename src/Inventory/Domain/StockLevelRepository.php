@@ -62,9 +62,6 @@ interface StockLevelRepository
 
     public function remove(StockLevel $level): void;
 
-    /** Saves changes to levels loaded by stockOf(). */
-    public function flush(): void;
-
     /**
      * @param list<StockItem> $items
      */

@@ -30,8 +30,12 @@ final readonly class WordPressProductContent implements ProductContent
 
     public function name(int $productId): string
     {
-        // Plain text: the title filters add HTML entities, and templates and emails escape names themselves.
-        return $this->exists($productId) ? wp_strip_all_tags(html_entity_decode(get_the_title($productId), ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+        // The name as stored, never as shown: get_the_title() adds "Private: " or "Protected: " outside the admin
+        // (REST, jobs, WP-CLI), and an export or a new variation's name kept it (F40). Plain text: templates and
+        // emails escape names themselves.
+        $title = $this->exists($productId) ? get_post_field('post_title', $productId, 'raw') : '';
+
+        return wp_strip_all_tags(html_entity_decode(\is_string($title) ? $title : '', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     public function idsNamed(string $words, int $limit, bool $publishedOnly = false): array

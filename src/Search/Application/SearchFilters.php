@@ -116,26 +116,30 @@ final readonly class SearchFilters
      */
     public function choose(int $categoryId, ?array $filterIds): void
     {
-        // One choice for the category in every language: its translations' give way to this one.
-        foreach ($this->categoryTranslations->of($categoryId) as $id) {
-            if ($id !== $categoryId) {
-                $this->categories->remove($id);
+        $translations = $this->categoryTranslations->of($categoryId);
+        // The translations' choices go and this one is kept together, or nothing changes.
+        $this->transactions->run(function () use ($categoryId, $filterIds, $translations): void {
+            // One choice for the category in every language: its translations' give way to this one.
+            foreach ($translations as $id) {
+                if ($id !== $categoryId) {
+                    $this->categories->remove($id);
+                }
             }
-        }
-        if ($filterIds === null) {
-            $this->categories->remove($categoryId);
+            if ($filterIds === null) {
+                $this->categories->remove($categoryId);
 
-            return;
-        }
-        $known = array_map(static fn(SearchFilter $filter): int => $filter->id(), $this->filters->all());
-        $filterIds = array_values(array_filter($filterIds, static fn(int $id): bool => \in_array($id, $known, true)));
-        $chosen = $this->categories->ofCategories([$categoryId])[$categoryId] ?? null;
-        if ($chosen === null) {
-            $chosen = new CategoryFilters($categoryId, $filterIds);
-        } else {
-            $chosen->choose($filterIds);
-        }
-        $this->categories->save($chosen);
+                return;
+            }
+            $known = array_map(static fn(SearchFilter $filter): int => $filter->id(), $this->filters->all());
+            $filterIds = array_values(array_filter($filterIds, static fn(int $id): bool => \in_array($id, $known, true)));
+            $chosen = $this->categories->ofCategories([$categoryId])[$categoryId] ?? null;
+            if ($chosen === null) {
+                $chosen = new CategoryFilters($categoryId, $filterIds);
+            } else {
+                $chosen->choose($filterIds);
+            }
+            $this->categories->save($chosen);
+        });
     }
 
     /**

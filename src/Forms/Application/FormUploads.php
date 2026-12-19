@@ -18,6 +18,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -63,6 +64,7 @@ final readonly class FormUploads
         private ClockInterface $clock,
         private SettingsService $settings,
         private ProductTranslations $translations,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -122,7 +124,16 @@ final readonly class FormUploads
             $clean = null;
             $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
             $upload = new FormUpload($token, $stored->key, $name, $type, $size, $this->clock->now(), $sender);
-            $this->uploads->save($upload);
+            try {
+                $this->transactions->run(function () use ($upload): void {
+                    $this->uploads->save($upload);
+                });
+            } catch (\Throwable $e) {
+                // Not kept, so nothing names the file: it goes too.
+                $this->files->delete($stored->key);
+
+                throw $e;
+            }
 
             return new SentUpload($token, $upload->filename(), $type, $size);
         } finally {
@@ -142,13 +153,15 @@ final readonly class FormUploads
      */
     public function take(int $orderId, array $uploadIds): void
     {
-        foreach (array_unique($uploadIds) as $id) {
-            $upload = $this->uploads->find($id);
-            if ($upload !== null && $upload->orderId() === null) {
-                $upload->takenBy($orderId);
-                $this->uploads->save($upload);
+        $this->transactions->run(function () use ($orderId, $uploadIds): void {
+            foreach (array_unique($uploadIds) as $id) {
+                $upload = $this->uploads->find($id);
+                if ($upload !== null && $upload->orderId() === null) {
+                    $upload->takenBy($orderId);
+                    $this->uploads->save($upload);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -158,13 +171,15 @@ final readonly class FormUploads
      */
     public function hold(array $uploadIds): void
     {
-        foreach (array_unique($uploadIds) as $id) {
-            $upload = $this->uploads->find($id);
-            if ($upload !== null && $upload->orderId() === null) {
-                $upload->hold($this->clock->now());
-                $this->uploads->save($upload);
+        $this->transactions->run(function () use ($uploadIds): void {
+            foreach (array_unique($uploadIds) as $id) {
+                $upload = $this->uploads->find($id);
+                if ($upload !== null && $upload->orderId() === null) {
+                    $upload->hold($this->clock->now());
+                    $this->uploads->save($upload);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -175,13 +190,15 @@ final readonly class FormUploads
      */
     public function holdNamed(array $tokenHashes): void
     {
-        foreach (array_unique($tokenHashes) as $hash) {
-            $upload = $this->uploads->withTokenHash($hash);
-            if ($upload !== null && $upload->orderId() === null) {
-                $upload->hold($this->clock->now());
-                $this->uploads->save($upload);
+        $this->transactions->run(function () use ($tokenHashes): void {
+            foreach (array_unique($tokenHashes) as $hash) {
+                $upload = $this->uploads->withTokenHash($hash);
+                if ($upload !== null && $upload->orderId() === null) {
+                    $upload->hold($this->clock->now());
+                    $this->uploads->save($upload);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -192,13 +209,15 @@ final readonly class FormUploads
      */
     public function giveBack(int $orderId, array $tokenHashes): void
     {
-        foreach (array_unique($tokenHashes) as $hash) {
-            $upload = $this->uploads->withTokenHash($hash);
-            if ($upload !== null && $upload->orderId() === $orderId) {
-                $upload->givenBack($this->clock->now());
-                $this->uploads->save($upload);
+        $this->transactions->run(function () use ($orderId, $tokenHashes): void {
+            foreach (array_unique($tokenHashes) as $hash) {
+                $upload = $this->uploads->withTokenHash($hash);
+                if ($upload !== null && $upload->orderId() === $orderId) {
+                    $upload->givenBack($this->clock->now());
+                    $this->uploads->save($upload);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -256,8 +275,11 @@ final readonly class FormUploads
 
     private function delete(FormUpload $upload): void
     {
+        // The file goes once nothing names it.
+        $this->transactions->run(function () use ($upload): void {
+            $this->uploads->remove($upload);
+        });
         $this->files->delete($upload->storageKey());
-        $this->uploads->remove($upload);
     }
 
     /**

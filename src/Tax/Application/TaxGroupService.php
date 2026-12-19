@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Application\TaxGroups;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Shared\Domain\PostcodePattern;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Application\Dto\TaxGroupView;
@@ -18,6 +19,7 @@ use OrillaCart\Tax\Domain\Profile\TaxProfiles;
 use OrillaCart\Tax\Domain\TaxGroup;
 use OrillaCart\Tax\Domain\TaxGroupNotFound;
 use OrillaCart\Tax\Domain\TaxGroupRepository;
+use OrillaCart\Tax\Domain\TaxRate;
 use OrillaCart\Tax\Domain\TaxRateDetails;
 use OrillaCart\Tax\Domain\TaxRateNotFound;
 use OrillaCart\Tax\Domain\TaxSettingsRepository;
@@ -33,6 +35,7 @@ final readonly class TaxGroupService implements TaxGroups
         private TaxSettingsRepository $settings,
         private GeographyService $geography,
         private EventDispatcherInterface $events,
+        private Transactions $transactions,
         private ?TaxGroupUses $uses = null,
     ) {}
 
@@ -61,7 +64,7 @@ final readonly class TaxGroupService implements TaxGroups
     {
         $group = new TaxGroup($command->name);
         $group->changeTaxCode($command->taxCode);
-        $this->groups->save($group);
+        $this->transactions->run(fn() => $this->groups->save($group));
 
         return TaxGroupView::fromGroup($group);
     }
@@ -71,10 +74,14 @@ final readonly class TaxGroupService implements TaxGroups
      */
     public function rename(int $id, SaveTaxGroup $command): TaxGroupView
     {
-        $group = $this->get($id);
-        $group->rename($command->name);
-        $group->changeTaxCode($command->taxCode);
-        $this->groups->save($group);
+        $group = $this->transactions->run(function () use ($id, $command): TaxGroup {
+            $group = $this->get($id);
+            $group->rename($command->name);
+            $group->changeTaxCode($command->taxCode);
+            $this->groups->save($group);
+
+            return $group;
+        });
 
         return TaxGroupView::fromGroup($group);
     }
@@ -84,6 +91,17 @@ final readonly class TaxGroupService implements TaxGroups
      * @throws RuleViolation   for the shop's default group, or one products or shipping use
      */
     public function delete(int $id): void
+    {
+        // Checked and removed in one transaction.
+        $this->transactions->run(fn() => $this->remove($id));
+        $this->events->dispatch(new TaxRatesChanged($id));
+    }
+
+    /**
+     * @throws TaxGroupNotFound
+     * @throws RuleViolation
+     */
+    private function remove(int $id): void
     {
         $group = $this->get($id);
         if ($this->settings->load()->defaultGroupId === $id) {
@@ -102,7 +120,6 @@ final readonly class TaxGroupService implements TaxGroups
             );
         }
         $this->groups->remove($group);
-        $this->events->dispatch(new TaxRatesChanged($id));
     }
 
     /**
@@ -111,9 +128,13 @@ final readonly class TaxGroupService implements TaxGroups
      */
     public function addRate(int $groupId, SaveTaxRate $command): TaxRateView
     {
-        $group = $this->get($groupId);
-        $rate = $group->addRate($this->details($command));
-        $this->groups->save($group);
+        $rate = $this->transactions->run(function () use ($groupId, $command): TaxRate {
+            $group = $this->get($groupId);
+            $rate = $group->addRate($this->details($command));
+            $this->groups->save($group);
+
+            return $rate;
+        });
         $this->events->dispatch(new TaxRatesChanged($groupId));
 
         return TaxRateView::fromRate($rate);
@@ -128,6 +149,17 @@ final readonly class TaxGroupService implements TaxGroups
      * @throws TaxGroupNotFound
      */
     public function addEuStandardRates(int $groupId): int
+    {
+        $added = $this->transactions->run(fn(): int => $this->addEu($groupId));
+        if ($added > 0) {
+            $this->events->dispatch(new TaxRatesChanged($groupId));
+        }
+
+        return $added;
+    }
+
+    /** @throws TaxGroupNotFound */
+    private function addEu(int $groupId): int
     {
         $group = $this->get($groupId);
         $covered = [];
@@ -148,7 +180,6 @@ final readonly class TaxGroupService implements TaxGroups
         }
         if ($added > 0) {
             $this->groups->save($group);
-            $this->events->dispatch(new TaxRatesChanged($groupId));
         }
 
         return $added;
@@ -161,9 +192,13 @@ final readonly class TaxGroupService implements TaxGroups
      */
     public function changeRate(int $groupId, int $rateId, SaveTaxRate $command): TaxRateView
     {
-        $group = $this->get($groupId);
-        $rate = $group->changeRate($rateId, $this->details($command));
-        $this->groups->save($group);
+        $rate = $this->transactions->run(function () use ($groupId, $rateId, $command): TaxRate {
+            $group = $this->get($groupId);
+            $rate = $group->changeRate($rateId, $this->details($command));
+            $this->groups->save($group);
+
+            return $rate;
+        });
         $this->events->dispatch(new TaxRatesChanged($groupId));
 
         return TaxRateView::fromRate($rate);
@@ -175,9 +210,11 @@ final readonly class TaxGroupService implements TaxGroups
      */
     public function removeRate(int $groupId, int $rateId): void
     {
-        $group = $this->get($groupId);
-        $group->removeRate($rateId);
-        $this->groups->save($group);
+        $this->transactions->run(function () use ($groupId, $rateId): void {
+            $group = $this->get($groupId);
+            $group->removeRate($rateId);
+            $this->groups->save($group);
+        });
         $this->events->dispatch(new TaxRatesChanged($groupId));
     }
 

@@ -8,6 +8,7 @@ use OrillaCart\Packages\Domain\ExtensionRecording;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -26,6 +27,7 @@ final readonly class PackageRecordings
         private Captures $captures,
         private ClockInterface $clock,
         private PackageTests $tests,
+        private Transactions $transactions,
     ) {}
 
     /** @return array{recordings: list<array<string, mixed>>, capture: array{what: ?string, left: int, until: string}|null} */
@@ -51,7 +53,8 @@ final readonly class PackageRecordings
 
     public function delete(string $slug, int $id): void
     {
-        $this->recordings->delete($this->recording($slug, $id));
+        $recording = $this->recording($slug, $id);
+        $this->transactions->run(fn() => $this->recordings->delete($recording));
     }
 
     /** @return array{what: ?string, left: int, until: string}|null */

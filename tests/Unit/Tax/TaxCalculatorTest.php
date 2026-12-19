@@ -27,6 +27,7 @@ use OrillaCart\Tax\Application\TaxGroupService;
 use OrillaCart\Tax\Application\TaxSettingsService;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
@@ -54,7 +55,7 @@ final class TaxCalculatorTest extends TestCase
         $geography = new GeographyService(new InMemoryCountryRepository());
         $shop = new InMemorySettingsRepository(new StoreSettings(StoreSettings::defaults()->currency, 2, StoreSettings::defaults()->weightUnit, StoreSettings::defaults()->dimensionUnit, 'BG'));
 
-        $this->service = $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher());
+        $this->service = $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), new ImmediateTransactions());
         $this->standard = $service->create(new SaveTaxGroup('Standard'))->id;
         $this->reduced = $service->create(new SaveTaxGroup('Reduced'))->id;
         $service->addRate($this->standard, new SaveTaxRate('BG', null, '20', 'VAT'));
@@ -73,7 +74,7 @@ final class TaxCalculatorTest extends TestCase
         $geography = new GeographyService(new InMemoryCountryRepository());
         $defaults = StoreSettings::defaults();
         $shop = new InMemorySettingsRepository(new StoreSettings($defaults->currency, 2, $defaults->weightUnit, $defaults->dimensionUnit, 'US', shopState: 'TX', shopPostcode: '78701'));
-        $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher());
+        $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), new ImmediateTransactions());
         $group = $service->create(new SaveTaxGroup('Standard'))->id;
         $service->addRate($group, new SaveTaxRate('US', 'TX', '6.25', 'Texas'));
         $service->addRate($group, new SaveTaxRate('US', 'TX', '2', 'Austin', postcodes: ['787*'], code: 'TX-2227013'));

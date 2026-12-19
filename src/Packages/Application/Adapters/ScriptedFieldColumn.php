@@ -12,6 +12,7 @@ use OrillaCart\Packages\Application\Dto\FieldSection;
 use OrillaCart\Packages\Application\Dto\FieldSpec;
 use OrillaCart\Packages\Application\ExtensionFields;
 use OrillaCart\Packages\Application\ObjectStore;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * A field an extension declares on products or orders as a column of the export, `x_<extension>_<field>`, named
@@ -28,6 +29,7 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         private FieldSection $section,
         private FieldSpec $field,
         private ObjectStore $store,
+        private Transactions $transactions,
     ) {}
 
     public function id(): string
@@ -70,6 +72,9 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         if ($item->variationId !== null) {
             return;
         }
-        $this->store->setField($this->section->extension, $this->owner, $item->productId, $this->field->name, ExtensionFields::parse($this->section, $this->field, $value));
+        $parsed = ExtensionFields::parse($this->section, $this->field, $value);
+        // An import saves its row in a transaction already; this one is a savepoint in it, and keeps a caller that
+        // has none from saving outside one.
+        $this->transactions->run(fn() => $this->store->setField($this->section->extension, $this->owner, $item->productId, $this->field->name, $parsed));
     }
 }

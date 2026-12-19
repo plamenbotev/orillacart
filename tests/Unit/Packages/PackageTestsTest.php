@@ -20,6 +20,7 @@ use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
@@ -198,7 +199,7 @@ final class PackageTestsTest extends TestCase
         $definitions = new ObjectDefinitions(new \ReflectionClass(PackageService::class)->newInstanceWithoutConstructor());
         $readOnly = $this->readOnly;
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts), $objects, $definitions, new readonly class ($readOnly) implements ReadOnlyRequest {
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts), $objects, $definitions, new ImmediateTransactions(), new readonly class ($readOnly) implements ReadOnlyRequest {
             public function __construct(private bool $readOnly) {}
 
             public function readOnly(): bool

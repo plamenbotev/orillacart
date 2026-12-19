@@ -31,6 +31,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -54,6 +55,7 @@ final readonly class CustomerService
         private CustomerNoteRepository $notes,
         private Newsletter $newsletter,
         private PersonalDataErasers $erasers,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -65,34 +67,36 @@ final readonly class CustomerService
      */
     public function erase(string $email): bool
     {
-        // An account asked for and not made holds the email and names too.
-        $pending = $this->pending->findByEmail($email);
-        if ($pending !== null) {
-            $this->pending->remove($pending);
-        }
-        $id = $this->accounts->idOf($email);
-        $record = $id === null ? null : $this->accounts->find($id);
-        if ($id === null || $record === null) {
-            return $pending !== null;
-        }
-        $groupIds = $this->groups->groupIdsOf($id);
-        $noted = $this->notes->ofCustomer($id) !== [];
-        $wished = $this->accounts->wishlist($id) !== [];
-        $this->accounts->saveAddresses($id, new AddressBook());
-        $this->accounts->saveWishlist($id, []);
-        $this->accounts->saveCartReminders($id, true);
-        $this->notes->removeOfCustomer($id);
-        foreach ($groupIds as $groupId) {
-            $group = $this->groups->find($groupId);
-            if ($group !== null) {
-                $group->remove($id);
-                $this->groups->save($group);
+        return $this->transactions->run(function () use ($email): bool {
+            // An account asked for and not made holds the email and names too.
+            $pending = $this->pending->findByEmail($email);
+            if ($pending !== null) {
+                $this->pending->remove($pending);
             }
-        }
-        $this->erasers->erasedCustomer($id);
-        $this->events->dispatch(new CustomerErased($id));
+            $id = $this->accounts->idOf($email);
+            $record = $id === null ? null : $this->accounts->find($id);
+            if ($id === null || $record === null) {
+                return $pending !== null;
+            }
+            $groupIds = $this->groups->groupIdsOf($id);
+            $noted = $this->notes->ofCustomer($id) !== [];
+            $wished = $this->accounts->wishlist($id) !== [];
+            $this->accounts->saveAddresses($id, new AddressBook());
+            $this->accounts->saveWishlist($id, []);
+            $this->accounts->saveCartReminders($id, true);
+            $this->notes->removeOfCustomer($id);
+            foreach ($groupIds as $groupId) {
+                $group = $this->groups->find($groupId);
+                if ($group !== null) {
+                    $group->remove($id);
+                    $this->groups->save($group);
+                }
+            }
+            $this->erasers->erasedCustomer($id);
+            $this->events->dispatch(new CustomerErased($id));
 
-        return $record->addresses->addresses !== [] || $groupIds !== [] || $noted || $wished;
+            return $record->addresses->addresses !== [] || $groupIds !== [] || $noted || $wished;
+        });
     }
 
     /** An account the email asked for and has not confirmed: the names given, for the person's export. */
@@ -115,15 +119,17 @@ final readonly class CustomerService
      */
     public function forget(int $customerId): void
     {
-        $this->notes->removeOfCustomer($customerId);
-        foreach ($this->groups->groupIdsOf($customerId) as $groupId) {
-            $group = $this->groups->find($groupId);
-            if ($group !== null) {
-                $group->remove($customerId);
-                $this->groups->save($group);
+        $this->transactions->run(function () use ($customerId): void {
+            $this->notes->removeOfCustomer($customerId);
+            foreach ($this->groups->groupIdsOf($customerId) as $groupId) {
+                $group = $this->groups->find($groupId);
+                if ($group !== null) {
+                    $group->remove($customerId);
+                    $this->groups->save($group);
+                }
             }
-        }
-        $this->events->dispatch(new CustomerDeleted($customerId));
+            $this->events->dispatch(new CustomerDeleted($customerId));
+        });
     }
 
     public function settings(): CustomerSettingsView
@@ -310,18 +316,23 @@ final readonly class CustomerService
 
             return;
         }
-        $earlier = $this->pending->findByEmail($command->email);
-        $orderIds = [...($earlier?->orderIds() ?? []), ...($orderId === null ? [] : [$orderId])];
-        if ($earlier !== null) {
-            $this->pending->remove($earlier);
-        }
-        [$account, $token] = PendingAccount::start($command->email, $command->firstName, $command->lastName, $orderIds, $this->clock->now());
-        $inviter = $earlier?->inviter();
-        if ($earlier !== null && $inviter !== null) {
-            // The customer the shop invited signs up themselves: the shop's groups still come with the account.
-            $account->invitedBy($inviter, $earlier->groupIds());
-        }
-        $this->pending->save($account);
+        // The account asked for is kept before its link goes: the mail is sent once nothing can take it back.
+        [$account, $token] = $this->transactions->run(function () use ($command, $orderId): array {
+            $earlier = $this->pending->findByEmail($command->email);
+            $orderIds = [...($earlier?->orderIds() ?? []), ...($orderId === null ? [] : [$orderId])];
+            if ($earlier !== null) {
+                $this->pending->remove($earlier);
+            }
+            [$account, $token] = PendingAccount::start($command->email, $command->firstName, $command->lastName, $orderIds, $this->clock->now());
+            $inviter = $earlier?->inviter();
+            if ($earlier !== null && $inviter !== null) {
+                // The customer the shop invited signs up themselves: the shop's groups still come with the account.
+                $account->invitedBy($inviter, $earlier->groupIds());
+            }
+            $this->pending->save($account);
+
+            return [$account, $token];
+        });
         $this->accountMail->confirm($account->email(), $account->firstName(), $this->links->confirmUrl($token), $account->expiresAt(), $this->settings->load()->guestOrders);
     }
 
@@ -396,20 +407,28 @@ final readonly class CustomerService
             throw new RuleViolation('The shop does not make accounts.', 'orillacart_accounts_disabled');
         }
         $now = $this->clock->now();
-        $pending = $this->pending->findByEmail($email);
-        if ($pending !== null && !$pending->isExpired($now)) {
-            $pending->invitedBy($by, $command->groupIds);
-            $pending->named($command->firstName, $command->lastName);
-            $this->pending->save($pending);
+        [$account, $token] = $this->transactions->run(function () use ($email, $command, $by, $now): array {
+            $pending = $this->pending->findByEmail($email);
+            if ($pending !== null && !$pending->isExpired($now)) {
+                $pending->invitedBy($by, $command->groupIds);
+                $pending->named($command->firstName, $command->lastName);
+                $this->pending->save($pending);
 
-            return $this->invitationView($pending);
+                return [$pending, null];
+            }
+            if ($pending !== null) {
+                $this->pending->remove($pending);
+            }
+            [$account, $token] = PendingAccount::start($email, $command->firstName, $command->lastName, $pending?->orderIds() ?? [], $now);
+            $account->invitedBy($by, $command->groupIds);
+            $this->pending->save($account);
+
+            return [$account, $token];
+        });
+        if ($token === null) {
+            // The link sent is still good: the invitation took the new names and groups, and no other goes.
+            return $this->invitationView($account);
         }
-        if ($pending !== null) {
-            $this->pending->remove($pending);
-        }
-        [$account, $token] = PendingAccount::start($email, $command->firstName, $command->lastName, $pending?->orderIds() ?? [], $now);
-        $account->invitedBy($by, $command->groupIds);
-        $this->pending->save($account);
         $this->accountMail->confirm($account->email(), $account->firstName(), $this->links->confirmUrl($token), $account->expiresAt(), $this->settings->load()->guestOrders, true);
 
         return $this->invitationView($account);
@@ -444,7 +463,9 @@ final readonly class CustomerService
             throw new RuleViolation('The invitation went less than a day ago and its link still works.', 'orillacart_invitation_recent');
         }
         $token = $invitation->renew($now);
-        $this->pending->save($invitation);
+        $this->transactions->run(function () use ($invitation): void {
+            $this->pending->save($invitation);
+        });
         $this->accountMail->confirm($invitation->email(), $invitation->firstName(), $this->links->confirmUrl($token), $invitation->expiresAt(), $this->settings->load()->guestOrders, true);
 
         return $this->invitationView($invitation);
@@ -457,7 +478,9 @@ final readonly class CustomerService
      */
     public function withdrawInvitation(int $id): void
     {
-        $this->pending->remove($this->invitation($id));
+        $this->transactions->run(function () use ($id): void {
+            $this->pending->remove($this->invitation($id));
+        });
     }
 
     /** @throws InvitationNotFound */
@@ -499,6 +522,31 @@ final readonly class CustomerService
 
     public function confirmAccount(ConfirmAccount $command): CustomerView
     {
+        // The account, its orders and groups, and the link used up are one change; the browser is logged in and
+        // the welcome mail sent once it is kept.
+        [$account, $id, $joined] = $this->transactions->run(fn(): array => $this->confirmed($command));
+        if ($id === null) {
+            throw new RuleViolation('This email has an account: log in instead.', 'orillacart_account_exists');
+        }
+        // A new account is logged in; one that joined from elsewhere on the network logs in as it always does,
+        // with its own password and whatever else the network asks (two factors), not on an emailed link alone.
+        if (!$joined) {
+            $this->accounts->logIn($id);
+        }
+        $this->accountMail->welcome($account->email(), $account->firstName(), $this->links->accountUrl());
+
+        return $this->account($id);
+    }
+
+    /**
+     * @return array{PendingAccount, int|null, bool} the account asked for, the customer made of it (null for an
+     *                                               email that has an account already: the link is used up all the
+     *                                               same), and whether they joined from elsewhere on the network
+     *
+     * @throws RuleViolation
+     */
+    private function confirmed(ConfirmAccount $command): array
+    {
         $account = $this->pending->findByToken($command->token);
         if ($account === null || $account->isExpired($this->clock->now())) {
             throw new RuleViolation('This link does not work any more. Sign up again for a new one.', 'orillacart_invalid_link');
@@ -506,7 +554,7 @@ final readonly class CustomerService
         if ($this->accounts->isRegistered($account->email())) {
             $this->pending->remove($account);
 
-            throw new RuleViolation('This email has an account: log in instead.', 'orillacart_account_exists');
+            return [$account, null, false];
         }
         // On a network, a customer of another of its shops: the email proved it is theirs, so they become this
         // shop's customer too, their password and details as they are; the one typed here is not theirs to change.
@@ -546,20 +594,16 @@ final readonly class CustomerService
             }
         }
         $this->pending->remove($account);
-        // A new account is logged in; one that joined from elsewhere on the network logs in as it always does,
-        // with its own password and whatever else the network asks (two factors), not on an emailed link alone.
-        if (!$joined) {
-            $this->accounts->logIn($id);
-        }
-        $this->accountMail->welcome($account->email(), $account->firstName(), $this->links->accountUrl());
 
-        return $this->account($id);
+        return [$account, $id, $joined];
     }
 
     /** Forgets the accounts asked for whose links stopped working, daily. */
     public function forgetUnconfirmed(): void
     {
-        $this->pending->removeExpired($this->clock->now());
+        $this->transactions->run(function (): void {
+            $this->pending->removeExpired($this->clock->now());
+        });
     }
 
     /**
@@ -571,12 +615,14 @@ final readonly class CustomerService
     public function chooseEmails(int $id, ChooseEmails $command): CustomerView
     {
         $record = $this->accounts->find($id) ?? throw new CustomerNotFound($id);
-        $this->accounts->saveCartReminders($id, $command->cartReminders);
-        if ($command->newsletter === true && $this->newsletter->offer() !== null) {
-            $this->newsletter->subscribe($record->email, $record->firstName, $record->lastName, SignUpSource::Account, $id);
-        } elseif ($command->newsletter === false) {
-            $this->newsletter->unsubscribe($record->email);
-        }
+        $this->transactions->run(function () use ($id, $command, $record): void {
+            $this->accounts->saveCartReminders($id, $command->cartReminders);
+            if ($command->newsletter === true && $this->newsletter->offer() !== null) {
+                $this->newsletter->subscribe($record->email, $record->firstName, $record->lastName, SignUpSource::Account, $id);
+            } elseif ($command->newsletter === false) {
+                $this->newsletter->unsubscribe($record->email);
+            }
+        });
 
         return $this->account($id);
     }

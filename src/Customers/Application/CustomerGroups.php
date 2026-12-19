@@ -12,6 +12,7 @@ use OrillaCart\Customers\Domain\CustomerGroupNotFound;
 use OrillaCart\Customers\Domain\CustomerGroupRepository;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Customers\Domain\CustomerRuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * The customer groups the shop manages, and who is in them; price rules give groups their own prices.
@@ -21,6 +22,7 @@ final readonly class CustomerGroups
     public function __construct(
         private CustomerGroupRepository $groups,
         private Accounts $accounts,
+        private Transactions $transactions,
     ) {}
 
     /** @return list<CustomerGroupView> by name */
@@ -36,11 +38,13 @@ final readonly class CustomerGroups
      */
     public function create(SaveCustomerGroup $command): CustomerGroupView
     {
-        $this->requireFreeName($command->name, null);
-        $group = new CustomerGroup($command->name);
-        $this->groups->save($group);
+        return $this->transactions->run(function () use ($command): CustomerGroupView {
+            $this->requireFreeName($command->name, null);
+            $group = new CustomerGroup($command->name);
+            $this->groups->save($group);
 
-        return new CustomerGroupView($group->id(), $group->name(), 0);
+            return new CustomerGroupView($group->id(), $group->name(), 0);
+        });
     }
 
     /**
@@ -49,12 +53,14 @@ final readonly class CustomerGroups
      */
     public function rename(int $id, SaveCustomerGroup $command): CustomerGroupView
     {
-        $group = $this->get($id);
-        $this->requireFreeName($command->name, $id);
-        $group->rename($command->name);
-        $this->groups->save($group);
+        return $this->transactions->run(function () use ($id, $command): CustomerGroupView {
+            $group = $this->get($id);
+            $this->requireFreeName($command->name, $id);
+            $group->rename($command->name);
+            $this->groups->save($group);
 
-        return new CustomerGroupView($group->id(), $group->name(), \count($group->customerIds()));
+            return new CustomerGroupView($group->id(), $group->name(), \count($group->customerIds()));
+        });
     }
 
     /**
@@ -64,7 +70,9 @@ final readonly class CustomerGroups
      */
     public function delete(int $id): void
     {
-        $this->groups->delete($this->get($id));
+        $this->transactions->run(function () use ($id): void {
+            $this->groups->delete($this->get($id));
+        });
     }
 
     /** @return list<int> */
@@ -85,18 +93,22 @@ final readonly class CustomerGroups
             throw new CustomerNotFound($customerId);
         }
         $wanted = array_values(array_unique($command->groupIds));
-        foreach ($wanted as $id) {
-            $this->get($id);
-        }
-        foreach ($this->groups->all() as $group) {
-            $in = \in_array($group->id(), $wanted, true);
-            if ($in !== $group->contains($customerId)) {
-                $in ? $group->add($customerId) : $group->remove($customerId);
-                $this->groups->save($group);
-            }
-        }
 
-        return $this->groups->groupIdsOf($customerId);
+        // A customer leaves some groups and joins others in one change: all of it is kept, or none.
+        return $this->transactions->run(function () use ($customerId, $wanted): array {
+            foreach ($wanted as $id) {
+                $this->get($id);
+            }
+            foreach ($this->groups->all() as $group) {
+                $in = \in_array($group->id(), $wanted, true);
+                if ($in !== $group->contains($customerId)) {
+                    $in ? $group->add($customerId) : $group->remove($customerId);
+                    $this->groups->save($group);
+                }
+            }
+
+            return $this->groups->groupIdsOf($customerId);
+        });
     }
 
     private function get(int $id): CustomerGroup

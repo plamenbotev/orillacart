@@ -132,7 +132,7 @@ final readonly class ProductImports
         }
         $stored = $this->files->store($path, $filename);
         $import = new ProductImport($stored->key, $filename, $header, $rows, $this->dataStart($stored->key), $userId, $this->clock->now());
-        $this->imports->save($import);
+        $this->transactions->run(fn() => $this->imports->save($import));
 
         return $this->view($import);
     }
@@ -143,10 +143,15 @@ final readonly class ProductImports
      */
     public function start(int $id): ImportView
     {
-        $import = $this->get($id);
-        $import->start();
-        $this->imports->save($import);
-        $this->jobs->push(ImportProducts::TYPE, ['import' => $id], "import:{$id}");
+        // Started and queued together: never an import running with no job to go on with it.
+        $import = $this->transactions->run(function () use ($id): ProductImport {
+            $import = $this->get($id);
+            $import->start();
+            $this->imports->save($import);
+            $this->jobs->push(ImportProducts::TYPE, ['import' => $id], "import:{$id}");
+
+            return $import;
+        });
 
         return $this->view($import);
     }
@@ -240,7 +245,8 @@ final readonly class ProductImports
     private function logged(ProductImport $import): void
     {
         try {
-            $this->changeLog?->record($import->userId(), 'POST', '/imports/products/{id}', "/imports/products/{$import->id()}", [
+            // In a transaction of its own: one that fails takes nothing of the import with it.
+            $this->transactions->run(fn() => $this->changeLog?->record($import->userId(), 'POST', '/imports/products/{id}', "/imports/products/{$import->id()}", [
                 'file' => $import->filename(),
                 'status' => $import->status()->value,
                 'rows' => $import->done(),
@@ -248,7 +254,7 @@ final readonly class ProductImports
                 'updated' => $import->updated(),
                 'failed' => $import->failed(),
                 'errors' => \array_slice($import->errors(), 0, self::LOGGED_ERRORS),
-            ]);
+            ]));
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record products import {import}: {message}', ['import' => $import->id(), 'message' => $e->getMessage()]);
         }
@@ -283,8 +289,8 @@ final readonly class ProductImports
         if ($import->isRunning() && !$this->stalled($import)) {
             throw new ExchangeRuleViolation('The import is running; it ends by itself.', 'orillacart_import_running');
         }
+        $this->transactions->run(fn() => $this->imports->remove($import));
         $this->files->delete($import->fileKey());
-        $this->imports->remove($import);
     }
 
     /**

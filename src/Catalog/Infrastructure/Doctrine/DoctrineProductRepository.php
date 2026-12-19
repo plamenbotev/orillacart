@@ -359,18 +359,18 @@ final readonly class DoctrineProductRepository implements ProductRepository
 
     public function mark(int $productId, string $mark): bool
     {
-        $marked = new MarkedProduct($productId, $mark);
+        // Checked as the entity checks it, before the mark is written in its place.
+        new MarkedProduct($productId, $mark);
         if ($this->entityManager->find(Product::class, $productId) === null) {
             return false;
         }
-        if (!$this->isMarked($productId, $mark)) {
-            try {
-                $this->entityManager->persist($marked);
-                $this->entityManager->flush();
-            } catch (UniqueConstraintViolationException) {
-                // Marked by another request meanwhile: it is marked.
-            }
-        }
+        // One statement, kept whole by the database: marked by another request meanwhile, it stays marked. A flush
+        // would need a transaction, and its failure on the duplicate would close the entity manager.
+        $table = $this->entityManager->getClassMetadata(MarkedProduct::class)->getTableName();
+        $this->entityManager->getConnection()->executeStatement(
+            "INSERT INTO {$table} (product_id, mark) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id",
+            [$productId, $mark],
+        );
 
         return true;
     }

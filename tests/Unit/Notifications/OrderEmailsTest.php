@@ -229,7 +229,7 @@ final class OrderEmailsTest extends TestCase
         self::assertSame('on_hold', $order->status);
         self::assertSame([], $this->shop->mail->emails);
         $waiting = $this->shop->jobs->jobs->waiting(SendOrderEmails::TYPE);
-        self::assertSame([0, 2], [$waiting->due, $waiting->later], 'both wait a minute');
+        self::assertSame([0, 2, 0], [$waiting->due, $waiting->retrying, $waiting->later], 'both wait a minute to be tried again');
 
         $this->shop->mail->accepts = true;
         $this->shop->clock->sleep(60);
@@ -280,7 +280,7 @@ final class OrderEmailsTest extends TestCase
                 return 0;
             }
         };
-        $handler = new SendOrderEmails($this->shop->emails, $marks, $this->shop->clock, $this->shop->logger);
+        $handler = new SendOrderEmails($this->shop->emails, $marks, $this->shop->clock, $this->shop->logger, $this->shop->transactions);
         $job = new QueuedJob('marked', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
 
         $handler->handle([$job], ($progress = new RecordedProgress())->progress);

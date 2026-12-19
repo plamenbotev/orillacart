@@ -8,6 +8,7 @@ use OrillaCart\Invoicing\Domain\Invoice;
 use OrillaCart\Invoicing\Domain\InvoiceCounter;
 use OrillaCart\Invoicing\Domain\InvoiceRepository;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryInvoices implements InvoiceRepository
 {
@@ -56,6 +57,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function save(Invoice $invoice): void
     {
+        MappedKeys::refuseDuplicate($invoice, $this->invoices);
         $id = new \ReflectionProperty(Invoice::class, 'id');
         if ($id->getValue($invoice) === null) {
             $id->setValue($invoice, $this->nextId++);

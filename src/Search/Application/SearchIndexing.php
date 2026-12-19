@@ -99,6 +99,6 @@ final readonly class SearchIndexing
             $failed[(int) $job->uniqueKey] = $job->error;
         }
 
-        return new QueueStatus($waiting->due + $waiting->running, $waiting->later, $failed, $waiting->nextAt === null ? null : new \DateTimeImmutable($waiting->nextAt));
+        return new QueueStatus($waiting->unfinished(), $waiting->later, $failed, $waiting->nextAt === null ? null : new \DateTimeImmutable($waiting->nextAt));
     }
 }

@@ -12,6 +12,7 @@ use OrillaCart\Packages\Domain\PackageRuleViolation;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * The fields the enabled extensions declare on the shop's products, orders and customers (`fields on product {
@@ -24,7 +25,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
     /** The REST path's plural and the owner kind it names. */
     public const array KINDS = ['products' => 'product', 'orders' => 'order', 'customers' => 'customer'];
 
-    public function __construct(private PackageService $packages, private ObjectStore $store, private Accounts $accounts) {}
+    public function __construct(private PackageService $packages, private ObjectStore $store, private Accounts $accounts, private Transactions $transactions) {}
 
     /**
      * What the enabled extensions declare on one of the shop's kinds, one section per extension that declares
@@ -129,9 +130,12 @@ final readonly class ExtensionFields implements ExtensionFieldValues
                 throw new PackageRuleViolation($e->getMessage(), 'orillacart_invalid_extension_field', $e);
             }
         }
-        foreach ($checked as $name => $value) {
-            $this->store->setField($extension, $owner, $id, $name, $value);
-        }
+        // Every field checked first, then all of them saved, or none.
+        $this->transactions->run(function () use ($checked, $extension, $owner, $id): void {
+            foreach ($checked as $name => $value) {
+                $this->store->setField($extension, $owner, $id, $name, $value);
+            }
+        });
 
         return $this->of($owner, $id)[$extension] ?? [];
     }

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\CustomerGroup;
 use OrillaCart\Customers\Domain\CustomerGroupRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
 {
@@ -67,6 +68,7 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
 
     public function save(CustomerGroup $group): void
     {
+        MappedKeys::refuseDuplicate($group, $this->groups);
         $id = new \ReflectionProperty(CustomerGroup::class, 'id');
         if ($id->getValue($group) === null) {
             $id->setValue($group, $this->nextId++);

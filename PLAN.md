@@ -1538,23 +1538,23 @@ each with the findings it closes. "F" numbers are the review's.
 | | # | | Item | Commit |
 |---|---|---|---|---|
 | ✅ | 1063 | P1 | Design 79, and the rules agents keep to it in AGENTS.md | |
-| ⬜ | 1064 | P1 | Contracts in the code: a rule of the code broken throws in tests and with WP_DEBUG and is logged in production (PHP's assert() is off on servers) | |
-| ⬜ | 1065 | P1 | A failed save closed Doctrine for the rest of the request or worker, so the retry after a deadlock and every later job failed (F1). The entity manager is opened again | |
-| ⬜ | 1066 | P1 | Every change runs in a transaction: a save with none open is a broken contract, and the tests' transactions roll back what they wrote, as the database does | |
-| ⬜ | 1067 | P1 | The tests' stores refused nothing the database refuses: they share one base that reads each entity's keys, version and read-only mark (F8's blind spot) | |
+| ✅ | 1064 | P1 | Contracts in the code: a rule of the code broken throws in tests and with WP_DEBUG and is logged in production (PHP's assert() is off on servers) | |
+| ✅ | 1065 | P1 | A failed save closed Doctrine for the rest of the request or worker, so the retry after a deadlock and every later job failed (F1). The entity manager is opened again | |
+| ✅ | 1066 | P1 | Every change runs in a transaction: a save with none open is a broken contract, and the tests' transactions roll back what they wrote, as the database does | |
+| ✅ | 1067 | P1 | The tests' stores refused nothing the database refuses: each store of an entity with a unique key refuses a second one, read from the mapping (`MappedKeys`), and a test finds a store that does not (F8's blind spot) | |
 | ⬜ | 1068 | P2 | A port with a real and a fake side has one contract test run on both; a test lists the ports and fails for a fake without one | |
-| ⬜ | 1069 | P2 | The integration tests run in a shop in Europe/Sofia, so a mistake that assumes UTC shows | |
+| ✅ | 1069 | P2 | The integration tests run in a shop in Europe/Sofia, so a mistake that assumes UTC shows | |
 | ⬜ | 1070 | P1 | Two writers silently undid each other (F34, F43): every entity changed after it is made carries a version; a stale save is tried again or answered "changed meanwhile" | |
 | ⬜ | 1071 | P2 | A delivery slot's daily limit could be overbooked by two orders at once (F15): shared limits are a conditional update the database holds | |
 | ⬜ | 1072 | P1 | A gift card's codes were mailed before the order was saved, so a rollback left codes that work for nothing (F38): mail inside a transaction is queued with it | |
-| ⬜ | 1073 | P2 | Outbound requests refuse to run inside a transaction | |
+| ⬜ | 1073 | P2 | Outbound requests refuse to run inside a transaction. Known: booking a courier is asked inside the order's lock (on purpose, against booking twice: reserve, book outside, record), and an agent's checkout prices through extension hooks inside its transaction | |
 | ⬜ | 1074 | P2 | Code: a public method takes at most 6 parameters, 3 optional (PHPStan rule); calls reserved to one owner are refused elsewhere; copied blocks are refused (jscpd) | |
 | ⬜ | 1075 | P1 | An order was priced again in five places, each forgetting something: an edit raised the tax (F4), turned free gifts into bought items (F11), and paying again was refused as "prices changed" (F13, F14). One pricing request for an order | |
 | ⬜ | 1076 | P1 | Refunding a customer's second, duplicate payment refunded the order itself (F3): a payment on a paid order is surplus, and giving it back leaves the order as it is | |
 | ⬜ | 1077 | P2 | A provider's "still working on it" was read as a refusal, so a refund that went through was marked failed (F6); one gateway method let an error escape that another handled (F10). Each gateway sorts its answers in one place | |
 | ⬜ | 1078 | P2 | A refund tried again after a day could be paid twice (F7): a pending refund is looked up at the provider before it is sent again, and checked hourly | |
 | ⬜ | 1079 | P2 | Removing test data kept the stock of paid test orders (F9): the order says which stock it holds, whatever it is paid | |
-| ⬜ | 1080 | P2 | Cancelling an order with two lines of one product, back to a stockroom no longer stocked, failed every time (F8) | |
+| ✅ | 1080 | P2 | Cancelling an order with two lines of one product, back to a stockroom no longer stocked, failed every time (F8) | |
 | ⬜ | 1081 | P3 | Fifty payments or refunds that cannot be checked stopped the hourly check of all newer ones (F35) | |
 | ⬜ | 1082 | P3 | A withdrawal's confirmation left a charge (a deposit) without a name (F36) | |
 | ⬜ | 1083 | P3 | A late payment could give a first-order coupon twice (F37): one check of who the customer is for every coupon rule | |
@@ -1565,17 +1565,17 @@ each with the findings it closes. "F" numbers are the review's.
 | ⬜ | 1088 | P2 | Changing an extension record could undo an increment made at the same moment (F43) | |
 | ⬜ | 1089 | P3 | A script's settings.set did the admin's whole save each call, and failed while another required setting was empty (F44) | |
 | ⬜ | 1090 | P3 | An extension zip with a stray docs/assets file was refused whole (F45) | |
-| ⬜ | 1091 | P2 | An agent's invalid cart update emptied the buyer's cart before refusing (F27) | |
+| ✅ | 1091 | P2 | An agent's invalid cart update emptied the buyer's cart before refusing (F27) | |
 | ⬜ | 1092 | P3 | Anyone could fill the owner's list of agent errors (F47) | |
 | ⬜ | 1093 | P3 | An agent's signature was not tied to this shop's address (F48) | |
 | ⬜ | 1094 | P2 | A long question answered in the app and on the approval page could run a change twice (F49) | |
 | ⬜ | 1095 | P2 | Import read a price of 1,299 as 1.299 (F12): amounts are read in known formats only | |
 | ⬜ | 1096 | P1 | Opening a very deep shop page switched OpenSearch off for everyone (F16): a refused query is not an outage, and deep pages are read from the database | |
-| ⬜ | 1097 | P2 | The search index was marked ready, and reports said nothing was missing, while work waited to be retried (F17, F41): one count of the queue's work not yet done | |
+| ✅ | 1097 | P2 | The search index was marked ready, and reports said nothing was missing, while work waited to be retried (F17, F41): one count of the queue's work not yet done | |
 | ⬜ | 1098 | P1 | On a large WPML shop the translation sync could never finish (F18): it works a page at a time and pulls only what was translated | |
 | ⬜ | 1099 | P2 | An extension's refused product change, and a refused import row, had already written part of it (F19): a row is read whole before anything is written | |
 | ⬜ | 1100 | P3 | OpenSearch listings could be kept stale for a minute after a change (F39) | |
-| ⬜ | 1101 | P2 | Exports and new variation names carried "Private: " (F40): names are read as stored | |
+| ✅ | 1101 | P2 | Exports and new variation names carried "Private: " (F40): names are read as stored | |
 | ⬜ | 1102 | P3 | A tag with "\|" split in two on import, and "&" was exported as "&amp;" (F42) | |
 | ⬜ | 1103 | P1 | Extension fields emptied after a save, and saving them then erased them (F5): admin screens load and save through one data layer, and a record has one shape | |
 | ⬜ | 1104 | P2 | Forms lost typed work: the code editor, a new order, stock counts typed during a save, a gift card adjustment (F29, F56, F53, F54): one form hook with the leave guard | |
@@ -1591,7 +1591,10 @@ each with the findings it closes. "F" numbers are the review's.
 | ⬜ | 1114 | P2 | Unsubscribing while a mailing list was off never reached it (F25) | |
 | ⬜ | 1115 | P3 | Saving the account form signed up again a newsletter sign-up not yet confirmed (F50) | |
 | ⬜ | 1116 | P3 | "Resend email" said sent when nothing was (F51) | |
-| ⬜ | 1117 | P3 | bin/check changed did not run the tests that read docs/ (F57) | |
+| ✅ | 1117 | P3 | bin/check changed did not run the tests that read docs/ (F57) | |
+| ✅ | 1119 | P1 | Two of the shop's containers on one database handle (one per site on a network, or a test's beside the plugin's): the second beginning a transaction committed the first's half done. It begins a savepoint in it instead | |
+| ⬜ | 1120 | P3 | Marking a product and marking an order for an add-on are the same code twice: one owner | |
+| ⬜ | 1121 | P2 | The test stores of tax, shipping, stockrooms, imports, search filters and gift cards do not yet fail a write made outside a transaction, as the others do | |
 | ⬜ | 1118 | P1 | A fresh review for the four causes of design 79 | |
 
 ## Deliberately not carried over

@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Domain\PriceHistoryRepository;
 use OrillaCart\Catalog\Domain\PricePoint;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -23,6 +24,7 @@ final readonly class PriceHistory
     public function __construct(
         private PriceHistoryRepository $points,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {}
 
     /** Deletes the prices older than the shop keeps its history (a setting), each item's current one kept; how many went. */
@@ -48,16 +50,18 @@ final readonly class PriceHistory
         if ($prices === []) {
             return;
         }
-        $latest = $this->points->latest(array_keys($prices));
-        $now = $this->clock->now();
-        $changed = [];
-        foreach ($prices as $item => $price) {
-            if (!isset($latest[$item]) || !$latest[$item]->price()->equals($price)) {
-                $changed[] = new PricePoint($item, $price, $now);
+        // Compared with the latest and saved together, in one transaction: one write for the batch, not one per price.
+        $this->transactions->run(function () use ($prices): void {
+            $latest = $this->points->latest(array_keys($prices));
+            $now = $this->clock->now();
+            $changed = [];
+            foreach ($prices as $item => $price) {
+                if (!isset($latest[$item]) || !$latest[$item]->price()->equals($price)) {
+                    $changed[] = new PricePoint($item, $price, $now);
+                }
             }
-        }
-        // Saved together: one write for the batch, not one per price.
-        $this->points->add($changed);
+            $this->points->add($changed);
+        });
     }
 
     /**

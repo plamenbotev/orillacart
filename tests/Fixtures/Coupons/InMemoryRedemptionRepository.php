@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Coupons;
 use OrillaCart\Coupons\Domain\CouponRedemption;
 use OrillaCart\Coupons\Domain\RedemptionRepository;
 use OrillaCart\Shared\Domain\EmailAddress;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryRedemptionRepository implements RedemptionRepository
 {
@@ -52,6 +53,7 @@ final class InMemoryRedemptionRepository implements RedemptionRepository
 
     public function save(CouponRedemption $redemption): void
     {
+        MappedKeys::refuseDuplicate($redemption, $this->redemptions);
         if (!\in_array($redemption, $this->redemptions, true)) {
             $this->redemptions[] = $redemption;
         }

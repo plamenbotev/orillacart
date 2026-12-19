@@ -10,6 +10,7 @@ use OrillaCart\GiftCards\Domain\GiftCardEntry;
 use OrillaCart\GiftCards\Domain\GiftCardKind;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryGiftCards implements GiftCardRepository
 {
@@ -76,6 +77,7 @@ final class InMemoryGiftCards implements GiftCardRepository
 
     public function save(GiftCard $card): void
     {
+        MappedKeys::refuseDuplicate($card, $this->cards);
         $id = new \ReflectionProperty(GiftCard::class, 'id');
         if ($id->getValue($card) === null && $card->kind() === GiftCardKind::StoreCredit) {
             $this->concurrently();

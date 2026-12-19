@@ -197,11 +197,16 @@ final readonly class PaymentOutcomes
         if ($eventId !== null && $this->handled->wasHandled($gatewayId, $eventId)) {
             return;
         }
-        $this->act($gatewayId, $gateway, $this->confirmed($gatewayId, $gateway, $outcome));
-        // Only once acted on: an event that broke on the way is handled when the provider sends it again.
-        if ($eventId !== null) {
-            $this->handled->remember(new NotifiedEvent($gatewayId, $eventId, $this->clock->now()));
-        }
+        // Asked at the provider before the transaction: none is open while it answers.
+        $confirmed = $this->confirmed($gatewayId, $gateway, $outcome);
+        // Acted on and remembered in one transaction: an event that broke on the way is handled when the provider
+        // sends it again, and two copies at once act once (the second is refused as remembered already).
+        $this->transactions->run(function () use ($gatewayId, $gateway, $confirmed, $eventId): void {
+            $this->act($gatewayId, $gateway, $confirmed);
+            if ($eventId !== null) {
+                $this->handled->remember(new NotifiedEvent($gatewayId, $eventId, $this->clock->now()));
+            }
+        });
     }
 
     /**
@@ -276,7 +281,8 @@ final readonly class PaymentOutcomes
                 continue;
             }
             $payment->checked($now);
-            $this->payments->save($payment);
+            // Kept before its provider is asked, in a transaction of its own: none is open while it answers.
+            $this->transactions->run(fn() => $this->payments->save($payment));
             // Made in another account or mode (PayPal's sandbox, say) than the settings point at now: asking there
             // would read it as unknown and cancel its order.
             if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {

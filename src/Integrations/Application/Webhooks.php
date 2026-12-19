@@ -11,6 +11,7 @@ use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Integrations\Domain\Webhook;
 use OrillaCart\Integrations\Domain\WebhookRepository;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\UserNames;
@@ -32,6 +33,7 @@ final readonly class Webhooks
         private UserNames $users,
         private ShopManagers $managers,
         private LoggerInterface $logger,
+        private Transactions $transactions,
     ) {}
 
     /** @return list<WebhookView> by name */
@@ -54,11 +56,13 @@ final readonly class Webhooks
      */
     public function create(SaveWebhook $command, ?int $by): WebhookView
     {
-        $this->knownTopics($command->topics);
-        $webhook = new Webhook($command->name, $command->url, $command->topics, $command->active, self::secret(), $this->clock->now(), $by, $command->failureLimit);
-        $this->webhooks->save($webhook);
+        return $this->transactions->run(function () use ($command, $by): WebhookView {
+            $this->knownTopics($command->topics);
+            $webhook = new Webhook($command->name, $command->url, $command->topics, $command->active, self::secret(), $this->clock->now(), $by, $command->failureLimit);
+            $this->webhooks->save($webhook);
 
-        return $this->view($webhook, withSecret: true);
+            return $this->view($webhook, withSecret: true);
+        });
     }
 
     /**
@@ -66,27 +70,33 @@ final readonly class Webhooks
      */
     public function update(int $id, SaveWebhook $command, ?int $by): WebhookView
     {
-        $webhook = $this->get($id);
-        $this->knownTopics($command->topics);
-        $webhook->change($command->name, $command->url, $command->topics, $command->active, $by, $command->failureLimit);
-        $this->webhooks->save($webhook);
+        return $this->transactions->run(function () use ($id, $command, $by): WebhookView {
+            $webhook = $this->get($id);
+            $this->knownTopics($command->topics);
+            $webhook->change($command->name, $command->url, $command->topics, $command->active, $by, $command->failureLimit);
+            $this->webhooks->save($webhook);
 
-        return $this->view($webhook);
+            return $this->view($webhook);
+        });
     }
 
     /** A new secret: the receiver checks signatures with it from now on. It is shown this once. */
     public function newSecret(int $id): WebhookView
     {
-        $webhook = $this->get($id);
-        $webhook->newSecret(self::secret());
-        $this->webhooks->save($webhook);
+        return $this->transactions->run(function () use ($id): WebhookView {
+            $webhook = $this->get($id);
+            $webhook->newSecret(self::secret());
+            $this->webhooks->save($webhook);
 
-        return $this->view($webhook, withSecret: true);
+            return $this->view($webhook, withSecret: true);
+        });
     }
 
     public function delete(int $id): void
     {
-        $this->webhooks->remove($this->get($id));
+        $this->transactions->run(function () use ($id): void {
+            $this->webhooks->remove($this->get($id));
+        });
     }
 
     /** Sends the webhook a test (webhook.ping), whatever its topics. */
@@ -126,17 +136,19 @@ final readonly class Webhooks
      */
     public function ownerChanged(int $userId, bool $leaving = false): int
     {
-        if (!$leaving && $this->managers->holds($userId, Capability::EXTENSIONS)) {
-            return 0;
-        }
-        $off = 0;
-        foreach ($this->webhooks->all() as $webhook) {
-            if ($webhook->ownerId() === $userId && $this->switchOff($webhook)) {
-                ++$off;
+        return $this->transactions->run(function () use ($userId, $leaving): int {
+            if (!$leaving && $this->managers->holds($userId, Capability::EXTENSIONS)) {
+                return 0;
             }
-        }
+            $off = 0;
+            foreach ($this->webhooks->all() as $webhook) {
+                if ($webhook->ownerId() === $userId && $this->switchOff($webhook)) {
+                    ++$off;
+                }
+            }
 
-        return $off;
+            return $off;
+        });
     }
 
     /** @return bool whether it was switched off now */

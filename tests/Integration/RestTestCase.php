@@ -11,7 +11,9 @@ use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
+use OrillaCart\Shared\Persistence\Transactions;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 
 /**
  * Calls the plugin's routes through the real WordPress REST server, as a visitor or as a user of a role.
@@ -122,6 +124,25 @@ abstract class RestTestCase extends TestCase
         while ($runner->work(['mail'], 100, 'test')->count() > 0);
 
         return $this->mails;
+    }
+
+    /**
+     * Runs a test's own writes as the code runs its own: in a transaction (design 79), so a save outside one is
+     * still a broken contract. The container is the one the writing services came from: each kernel() is a new one,
+     * with a connection of its own, and a transaction on another connection would not hold their writes.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    protected static function saved(ContainerInterface $container, callable $work): mixed
+    {
+        $transactions = $container->get(Transactions::class);
+        self::assertInstanceOf(Transactions::class, $transactions);
+
+        return $transactions->run($work);
     }
 
     protected static function kernel(): Kernel

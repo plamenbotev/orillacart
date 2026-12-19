@@ -10,6 +10,7 @@ use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Exchange\Application\ProductRows;
 use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Packages\Application\PackageTests;
+use OrillaCart\Platform\WordPress\Plugin;
 
 /**
  * An extension's tests that run on any shop: they make the customers, products and orders they need, in the
@@ -172,7 +173,10 @@ final class PortableExtensionTestsTest extends RestTestCase
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
         $this->install(['main.ocs' => $this->probe()]);
-        $container = self::kernel()->container();
+        // The plugin's own container: WordPress's hooks the probe sets off run in it, and a transaction of a
+        // container of the test's own beside it could not hold their writes.
+        $container = Plugin::booted()?->container();
+        self::assertNotNull($container);
         $tests = $container->get(PackageTests::class);
         self::assertInstanceOf(PackageTests::class, $tests);
         // The connection the tests' own transactions are begun on, so that they nest in this one.

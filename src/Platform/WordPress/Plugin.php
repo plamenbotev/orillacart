@@ -11,6 +11,9 @@ use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkControl;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
 use OrillaCart\Platform\WordPress\Upgrades\SiteUpgrades;
+use OrillaCart\Shared\Domain\Contract;
+use OrillaCart\Shared\Domain\ContractBroken;
+use Psr\Log\LoggerInterface;
 
 /**
  * Connects the plugin to WordPress: the only place that registers the lifecycle hooks.
@@ -40,6 +43,13 @@ final class Plugin
     {
         $context = new PluginContext($pluginFile, $version);
         $kernel = self::$booted = new Kernel($context);
+        // A rule of the code broken (design 79): a mistake to fix when debugging, reported on a live shop.
+        Contract::configure(\defined('WP_DEBUG') && WP_DEBUG, static function (ContractBroken $broken) use ($kernel): void {
+            $logger = $kernel->container()->get(LoggerInterface::class);
+            if ($logger instanceof LoggerInterface) {
+                $logger->error('A rule of the code was broken: {rule} Tell the plugin\'s makers; the shop went on.', ['rule' => $broken->getMessage(), 'exception' => $broken]);
+            }
+        });
 
         // Network-wide on a multisite, every site gets the shop: each has its own tables, pages and roles.
         register_activation_hook(

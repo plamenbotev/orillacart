@@ -90,7 +90,7 @@ final class RefundTaxTest extends TestCase
         $payment = new Payment($order, 'paypal', Money::of('5'), 'EUR', $this->shop->clock->now());
         $payment->refer('PAYPAL-1');
         $payment->complete('CAPTURE-PAYPAL-1', $this->shop->clock->now());
-        $this->shop->paymentRecords->save($payment);
+        $this->shop->transactions->run(fn() => $this->shop->paymentRecords->save($payment));
 
         try {
             $this->shop->refunds->refund($order, new MakeRefund('10'), 7);

@@ -17,6 +17,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 
 /**
@@ -39,6 +40,7 @@ final readonly class PackageTests
         private ScriptTests $tests,
         private ObjectStore $objects,
         private ObjectDefinitions $definitions,
+        private Transactions $transactions,
         private ?ReadOnlyRequest $readOnly = null,
         private ?RolledBackCaches $caches = null,
         private ?Recordings $recordings = null,
@@ -132,7 +134,9 @@ final readonly class PackageTests
             return null;
         }
         $saved = new ExtensionRecording($slug, ExtensionRecording::TEST, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, $recording, $this->clock?->now() ?? new \DateTimeImmutable());
-        $this->recordings->save($saved);
+        $recordings = $this->recordings;
+        // After the test's own rolled-back transaction: the recording is kept in one of its own.
+        $this->transactions->run(fn() => $recordings->save($saved));
 
         return $saved->id();
     }

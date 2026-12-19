@@ -198,11 +198,10 @@ final class StartUpTest extends RestTestCase
         $repository = new \ReflectionProperty(PackageService::class, 'packages')->getValue($packages);
         self::assertInstanceOf(DoctrinePackageRepository::class, $repository);
         $entityManager = new \ReflectionProperty(DoctrinePackageRepository::class, 'entityManager')->getValue($repository);
-        // The container's stand-in for the database layer says whether anything has started it.
-        if (!\is_object($entityManager) || !method_exists($entityManager, 'isLazyObjectInitialized')) {
-            self::fail('The database layer is not made on first use.');
-        }
+        // The container's stand-in for the database layer, one of PHP's lazy objects, says whether anything has
+        // started it. One the container made at once, not lazily, counts as started.
+        self::assertIsObject($entityManager);
 
-        return $entityManager->isLazyObjectInitialized() === true;
+        return !new \ReflectionClass($entityManager)->isUninitializedLazyObject($entityManager);
     }
 }

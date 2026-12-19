@@ -272,12 +272,17 @@ final readonly class Consignments
      */
     public function arrived(int $id, ShipmentArrived $command, ?int $userId): ConsignmentView
     {
-        $consignment = $this->get($id);
-        $status = ConsignmentStatus::from($command->status);
-        $consignment->arrived($status, $this->clock->now());
-        $this->consignments->save($consignment);
-        $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf($status === ConsignmentStatus::Delivered ? 'Shipment %s arrived.' : 'Shipment %s came back.', $consignment->number())), $userId);
-        $this->orderFollows($consignment, $status);
+        // The shipment, the order's note and the order following it together, or none of them.
+        $consignment = $this->transactions->run(function () use ($id, $command, $userId): Consignment {
+            $consignment = $this->get($id);
+            $status = ConsignmentStatus::from($command->status);
+            $consignment->arrived($status, $this->clock->now());
+            $this->consignments->save($consignment);
+            $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf($status === ConsignmentStatus::Delivered ? 'Shipment %s arrived.' : 'Shipment %s came back.', $consignment->number())), $userId);
+            $this->orderFollows($consignment, $status);
+
+            return $consignment;
+        });
 
         return ConsignmentView::fromConsignment($consignment, self::names($this->orders->order($consignment->orderId())));
     }
@@ -339,9 +344,12 @@ final readonly class Consignments
         } catch (\Throwable $e) {
             throw $this->broken('cancelling', $e);
         }
-        $consignment->cancel($this->clock->now());
-        $this->consignments->save($consignment);
-        $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf('Shipment %s cancelled.', $consignment->number())), $userId);
+        // The courier is asked outside the transaction; the shipment and the order's note are kept together.
+        $this->transactions->run(function () use ($consignment, $userId): void {
+            $consignment->cancel($this->clock->now());
+            $this->consignments->save($consignment);
+            $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf('Shipment %s cancelled.', $consignment->number())), $userId);
+        });
 
         return ConsignmentView::fromConsignment($consignment);
     }
@@ -389,8 +397,11 @@ final readonly class Consignments
         if (!$consignment->track($status, $tracking->description, $this->clock->now())) {
             return false;
         }
-        $this->consignments->save($consignment);
-        $this->orderFollows($consignment, $status);
+        // The courier was asked outside the transaction; the shipment and the order following it are kept together.
+        $this->transactions->run(function () use ($consignment, $status): void {
+            $this->consignments->save($consignment);
+            $this->orderFollows($consignment, $status);
+        });
 
         return true;
     }

@@ -228,8 +228,11 @@ final readonly class ProductService
         $files = $product->downloads();
         $variationIds = array_map(static fn(Variation $variation): int => $variation->id(), $product->variations());
         [$attributeIds, $optionIds] = AttributeTexts::ids($product->ownAttributes());
-        $this->products->remove($product);
-        $this->texts->forget($attributeIds, $optionIds);
+        // The details and their names' translations together, or neither; the variations' posts are WordPress's.
+        $this->transactions->run(function () use ($product, $attributeIds, $optionIds): void {
+            $this->products->remove($product);
+            $this->texts->forget($attributeIds, $optionIds);
+        });
         $this->packages->removed(ProductAttributePackages::KIND, $id);
         foreach ($variationIds as $variationId) {
             $this->content->deleteVariation($variationId);

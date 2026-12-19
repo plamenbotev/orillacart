@@ -319,6 +319,16 @@ final readonly class DbalJobQueue implements JobQueue
     private function waiting(string $by, \DateTimeImmutable $now, ?string $only = null): array
     {
         $moment = $now->format(self::MOMENT);
+        // Those ahead that failed before (a retry sets last_error, a reschedule clears it): a range of the index
+        // over what is scheduled ahead, usually few, then their rows.
+        $retrying = [];
+        foreach ($this->tables->connection()->fetchAllAssociative(
+            "SELECT {$by} AS name, COUNT(*) AS n FROM {$this->tables->jobs()}
+             WHERE " . ($only === null ? '' : "{$by} = ? AND ") . "available_at > ? AND (locked_until IS NULL OR locked_until <= ?) AND last_error IS NOT NULL GROUP BY {$by}",
+            [...($only === null ? [] : [$only]), $moment, $moment],
+        ) as $row) {
+            $retrying[\is_string($row['name']) ? $row['name'] : ''] = self::int($row['n']);
+        }
         $rows = $this->tables->connection()->fetchAllAssociative(
             "SELECT {$by} AS name,
                     SUM(available_at <= ? AND (locked_until IS NULL OR locked_until <= ?)) AS due,
@@ -331,12 +341,14 @@ final readonly class DbalJobQueue implements JobQueue
         );
         $waiting = [];
         foreach ($rows as $row) {
-            $waiting[\is_string($row['name']) ? $row['name'] : ''] = new WaitingJobs(
+            $name = \is_string($row['name']) ? $row['name'] : '';
+            $waiting[$name] = new WaitingJobs(
                 self::int($row['due']),
                 self::int($row['running']),
-                self::int($row['later']),
+                self::int($row['later']) - ($retrying[$name] ?? 0),
                 self::moment($row['next_at']),
                 self::moment($row['oldest_at']),
+                $retrying[$name] ?? 0,
             );
         }
 

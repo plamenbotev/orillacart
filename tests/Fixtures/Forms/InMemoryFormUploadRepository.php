@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Forms;
 
 use OrillaCart\Forms\Domain\FormUpload;
 use OrillaCart\Forms\Domain\FormUploadRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryFormUploadRepository implements FormUploadRepository
 {
@@ -69,6 +70,7 @@ final class InMemoryFormUploadRepository implements FormUploadRepository
 
     public function save(FormUpload $upload): void
     {
+        MappedKeys::refuseDuplicate($upload, $this->uploads);
         $id = new \ReflectionProperty(FormUpload::class, 'id');
         if ($id->getValue($upload) === null) {
             $id->setValue($upload, $this->next++);

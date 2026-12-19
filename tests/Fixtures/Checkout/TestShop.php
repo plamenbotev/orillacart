@@ -489,8 +489,8 @@ final class TestShop
         $carrierRecords = new InMemoryCarrierRepository();
         $ids = new CatalogIds();
         $this->productRecords = $productRecords = new InMemoryProductRepository($ids);
-        $this->taxGroups = new TaxGroupService($taxGroupRecords, $this->taxSettings, $geography, $this->events, new TaggedTaxGroupUses([new ProductTaxGroups($productRecords), new ShippingTaxGroups($carrierRecords), new OrderChargeTaxGroups($this->orderRecords)]));
-        $this->taxRatesCsv = new TaxRatesCsv($taxGroupRecords, $geography, $this->events);
+        $this->taxGroups = new TaxGroupService($taxGroupRecords, $this->taxSettings, $geography, $this->events, $this->transactions, new TaggedTaxGroupUses([new ProductTaxGroups($productRecords), new ShippingTaxGroups($carrierRecords), new OrderChargeTaxGroups($this->orderRecords)]));
+        $this->taxRatesCsv = new TaxRatesCsv($taxGroupRecords, $geography, $this->events, $this->transactions);
         $this->accounts = new InMemoryAccounts();
         $this->taxExemptions = new TaxExemptions(new InMemoryTaxExemptionRepository(), $this->accounts, $this->clock, new SofiaCalendar());
         $this->taxCalculator = $taxes = new TaxCalculator($taxGroupRecords, $this->taxSettings, $settings, $geography, $this->taxExemptions);
@@ -521,7 +521,7 @@ final class TestShop
         $this->shopForms = new ShopForms($this->formRecords, $this->fieldAnswers, $formTexts);
         $this->carriers = new CarrierService($carrierRecords, $geography, $this->taxGroups, $classRecords, $shippingMethodList, $this->shippingTexts, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new CarrierPackages($carrierRecords));
-        $this->shippingClasses = new ShippingClassService($classRecords, $carrierRecords, $this->events);
+        $this->shippingClasses = new ShippingClassService($classRecords, $carrierRecords, $this->events, $this->transactions);
 
         $this->events->addListener(ShippingClassDeleted::class, new ForgetDeletedShippingClass($productRecords)(...));
         $this->attributeNames = new AttributeNames($this->contentTranslations);
@@ -533,15 +533,15 @@ final class TestShop
         $this->events->addListener(SettingsChanged::class, new ConvertRateMeasures($this->carriers)(...));
         $stockroomRecords = new InMemoryStockroomRepository();
         $levelRecords = new InMemoryStockLevelRepository();
-        $this->stockrooms = new StockroomService($stockroomRecords, $levelRecords, $this->events);
+        $this->stockrooms = new StockroomService($stockroomRecords, $levelRecords, $this->events, $this->transactions);
         $this->stock = new StockService($levelRecords, $stockroomRecords, $this->events, $this->stockMovements = new InMemoryStockMovements(), $this->clock);
         $this->priceRuleRecords = new InMemoryPriceRuleRepository();
         $this->customerGroupRecords = new InMemoryCustomerGroupRepository();
         $prices = new PriceResolver($this->priceRuleRecords, new GroupsOfShoppers($this->customerGroupRecords), $this->clock, $extensions, $settings, $this->logger, $this->failures = new ExtensionFailures());
-        $this->priceRules = new PriceRules($this->priceRuleRecords, $this->events, $this->productTranslations, $this->content);
+        $this->priceRules = new PriceRules($this->priceRuleRecords, $this->events, $this->productTranslations, $this->content, $this->transactions);
         $quotes = new ProductQuotes($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $this->productTranslations, $this->attributeNames);
         $this->quotes = $quotes;
-        $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory(), $this->clock);
+        $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory(), $this->clock, $this->transactions);
         $this->catalog = new ShopCatalog($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $quotes, $this->priceHistory, $this->productTranslations, $this->attributeNames);
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
         $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger);
@@ -551,7 +551,7 @@ final class TestShop
         $gateways = new Gateways($extensions);
         $this->paymentMethods = new PaymentMethodService($methodRecords, $gateways, $settings, $urls, $this->contentTranslations, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new PaymentMethodPackages($methodRecords));
-        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger);
+        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions);
 
         $this->cartRecords = new InMemoryCartRepository($this->transactions);
         $this->abandonedCartRecords = new InMemoryAbandonedCartRepository($this->cartRecords);
@@ -559,7 +559,7 @@ final class TestShop
         $this->chosenCurrency = new ChosenCurrency();
         $this->currencies = new Currencies($this->currencySettings, $settings, $this->chosenCurrency);
         $this->files = new TemporaryPrivateFiles();
-        $this->uploads = new FormUploads($this->shopForms, $this->content, new SafeUploadInspector(), $this->files, $this->uploadRecords, $this->clock, $settings, $this->productTranslations);
+        $this->uploads = new FormUploads($this->shopForms, $this->content, new SafeUploadInspector(), $this->files, $this->uploadRecords, $this->clock, $settings, $this->productTranslations, $this->transactions);
         $this->carts = new CartService($this->cartRecords, $this->abandonedCartRecords, $quotes, $this->clock, $settings, $extensions, $this->events, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->uploads, $this->productTranslations, new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures()), $this->transactions);
         $this->abandonedCarts = new AbandonedCarts($this->cartRecords, $this->abandonedCartRecords, $this->carts, $settings, $this->clock, $this->transactions);
         $this->receipts = new ReceiptLinks($this->signatures, $this->clock);
@@ -585,19 +585,19 @@ final class TestShop
         $this->customerSettings = new InMemoryCustomerSettingsRepository();
         $this->pendingAccounts = new InMemoryPendingAccounts();
         $this->accountMail = new RecordingAccountMail();
-        $this->newsletter = new Newsletter($this->subscribers = new InMemorySubscribers(), $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages);
+        $this->newsletter = new Newsletter($this->subscribers = new InMemorySubscribers(), $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages, $this->transactions);
         $this->jobs->with(new SyncSubscriber($this->newsletter, $this->logger));
         $this->orderCustomers = new OrderCustomers($this->orders, $this->accounts, $settings);
-        $this->customers = new CustomerService($this->accounts, $this->customerSettings, $this->orderCustomers, $this->customerGroupRecords, $this->events, $this->pendingAccounts, $this->accountMail, $this->accountMail, $this->clock, $this->customerNoteRecords = new InMemoryCustomerNotes(), $this->newsletter, $this->erasers);
-        $this->customerNotes = new CustomerNotes($this->customerNoteRecords, $this->accounts, new FixedUserNames(), $this->clock);
+        $this->customers = new CustomerService($this->accounts, $this->customerSettings, $this->orderCustomers, $this->customerGroupRecords, $this->events, $this->pendingAccounts, $this->accountMail, $this->accountMail, $this->clock, $this->customerNoteRecords = new InMemoryCustomerNotes(), $this->newsletter, $this->erasers, $this->transactions);
+        $this->customerNotes = new CustomerNotes($this->customerNoteRecords, $this->accounts, new FixedUserNames(), $this->clock, $this->transactions);
         $this->events->addListener(CustomerDeleted::class, new ForgetDeletedCustomers($this->orders)(...));
         $this->events->addListener(OrderPlaced::class, new KeepOrderUploads($this->uploads, $this->orders)->placed(...));
         $forgetCarts = new ForgetDeletedCarts($this->cartRecords, $this->abandonedCarts, $this->uploads);
         $this->events->addListener(CustomerDeleted::class, $forgetCarts(...));
         $this->events->addListener(CustomerErased::class, $forgetCarts->erased(...));
         $this->events->addListener(PersonErased::class, $forgetCarts->personErased(...));
-        $this->personalData = new PersonalData($this->orderCustomers, $this->customers, $this->customerNotes, $this->newsletter, $this->accounts, $this->catalog, $this->erasers, sources: new TaggedPersonalDataSources([new AbandonedCartPersonalData($this->abandonedCartRecords), new GiftCardPersonalData($this->giftCardRecords)]));
-        $this->customerGroups = new CustomerGroups($this->customerGroupRecords, $this->accounts);
+        $this->personalData = new PersonalData($this->orderCustomers, $this->customers, $this->customerNotes, $this->newsletter, $this->accounts, $this->catalog, $this->erasers, $this->transactions, sources: new TaggedPersonalDataSources([new AbandonedCartPersonalData($this->abandonedCartRecords), new GiftCardPersonalData($this->giftCardRecords)]));
+        $this->customerGroups = new CustomerGroups($this->customerGroupRecords, $this->accounts, $this->transactions);
         $this->shippingQuotes = $shippingQuotes = new ShippingQuotes($carrierRecords, $classRecords, $shippingMethodList, $settings, $this->rateCache, $this->logger, $this->shippingTexts);
         $this->couponRecords = new InMemoryCouponRepository($this->transactions);
         $this->redemptions = new InMemoryRedemptionRepository();
@@ -709,7 +709,7 @@ final class TestShop
         $this->events->addListener(WithdrawalDeclared::class, new AcknowledgeWithdrawal(new WithdrawalEmails($this->writer, $this->mail, $this->logger))->declared(...));
         $this->cartReminders = new CartReminders($this->abandonedCarts, new FakeCartLinks(), $this->coupons, $this->emailSettings, $settings, $this->writer, $this->mail, $this->jobs->jobs, $this->clock);
         $this->jobs->with(new SendCartReminder($this->cartReminders));
-        $this->jobs->with(new SendOrderEmails($this->emails, $this->sentEmails, $this->clock, $this->logger), new TrackConsignments($this->consignments), new GiveBackLatePayments($this->refunds));
+        $this->jobs->with(new SendOrderEmails($this->emails, $this->sentEmails, $this->clock, $this->logger, $this->transactions), new TrackConsignments($this->consignments), new GiveBackLatePayments($this->refunds));
         $emailing = new EmailAboutOrders($this->emails);
         $this->events->addListener(OrderStatusChanged::class, $emailing->statusChanged(...));
         $this->events->addListener(OrderNoteAdded::class, $emailing->noteAdded(...));

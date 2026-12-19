@@ -12,6 +12,7 @@ use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -34,6 +35,7 @@ final readonly class SendOrderEmails implements JobHandler
         private SentEmails $sent,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private Transactions $transactions,
     ) {}
 
     public static function type(): string
@@ -102,7 +104,10 @@ final readonly class SendOrderEmails implements JobHandler
         // The mail system took it: from here it is never sent again. Marking it sent failing is told to the shop as
         // a failed job, not tried again, so a customer never gets it twice (review OC-001).
         try {
-            $this->sent->remember(new SentEmail($mark, $this->clock->now()));
+            // Its own transaction, after the mail went: none is held open while the mail server answers.
+            $this->transactions->run(function () use ($mark): void {
+                $this->sent->remember(new SentEmail($mark, $this->clock->now()));
+            });
         } catch (\Throwable $e) {
             $this->logger->error('The {kind} email of order {order} went out, but marking it sent failed: {message}', ['kind' => $kind->value, 'order' => $order, 'message' => $e->getMessage(), 'exception' => $e]);
 
@@ -117,7 +122,7 @@ final readonly class SendOrderEmails implements JobHandler
      */
     public function forgetSent(): int
     {
-        return $this->sent->forgetBefore($this->clock->now()->sub(new \DateInterval(self::REMEMBER_FOR)));
+        return $this->transactions->run(fn(): int => $this->sent->forgetBefore($this->clock->now()->sub(new \DateInterval(self::REMEMBER_FOR))));
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

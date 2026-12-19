@@ -18,6 +18,7 @@ use OrillaCart\Tax\Domain\TaxGroupNotFound;
 use OrillaCart\Tax\Domain\TaxRateNotFound;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Tax\InMemoryTaxGroupRepository;
 use OrillaCart\Tests\Fixtures\Tax\InMemoryTaxSettingsRepository;
@@ -35,7 +36,7 @@ final class TaxGroupServiceTest extends TestCase
         $this->groups = new InMemoryTaxGroupRepository();
         $this->settings = new InMemoryTaxSettingsRepository();
         $this->events = new RecordingDispatcher();
-        $this->service = new TaxGroupService($this->groups, $this->settings, new GeographyService(new InMemoryCountryRepository()), $this->events);
+        $this->service = new TaxGroupService($this->groups, $this->settings, new GeographyService(new InMemoryCountryRepository()), $this->events, new ImmediateTransactions());
     }
 
     public function testGroupsAreCreatedRenamedAndListedByName(): void

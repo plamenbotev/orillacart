@@ -14,6 +14,7 @@ use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
 use OrillaCart\Catalog\Domain\Variation;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryProductRepository implements ProductRepository
 {
@@ -305,6 +306,7 @@ final class InMemoryProductRepository implements ProductRepository
 
     public function save(Product $product): void
     {
+        MappedKeys::refuseDuplicate($product, $this->products);
         $this->ids->attributes($product->ownAttributes());
         foreach ($product->downloads() as $file) {
             $this->ids->download($file);

@@ -18,6 +18,7 @@ use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -40,6 +41,7 @@ final readonly class Newsletter
         private Jobs $jobs,
         private ClockInterface $clock,
         private Languages $languages,
+        private Transactions $transactions,
     ) {}
 
     public function settings(): NewsletterSettingsView
@@ -62,19 +64,21 @@ final readonly class Newsletter
      */
     public function updateSettings(UpdateNewsletterSettings $command): NewsletterSettingsView
     {
-        $known = array_map(static fn(MailingList $list): string => $list->id(), $this->extensions->mailingLists());
-        $unknown = array_diff($command->lists, $known);
-        if ($unknown !== []) {
-            throw new NewsletterRuleViolation('No add-on brings the mailing list %s.', 'orillacart_unknown_mailing_list', values: [implode(', ', $unknown)]);
-        }
-        $before = $this->settings->load();
-        $lists = array_values(array_unique($command->lists));
-        $this->settings->save(new NewsletterSettings($command->offered, trim($command->consent), $lists, $command->confirmNew));
-        foreach (array_diff($lists, $before->lists) as $list) {
-            $this->sendEveryone($list);
-        }
+        return $this->transactions->run(function () use ($command): NewsletterSettingsView {
+            $known = array_map(static fn(MailingList $list): string => $list->id(), $this->extensions->mailingLists());
+            $unknown = array_diff($command->lists, $known);
+            if ($unknown !== []) {
+                throw new NewsletterRuleViolation('No add-on brings the mailing list %s.', 'orillacart_unknown_mailing_list', values: [implode(', ', $unknown)]);
+            }
+            $before = $this->settings->load();
+            $lists = array_values(array_unique($command->lists));
+            $this->settings->save(new NewsletterSettings($command->offered, trim($command->consent), $lists, $command->confirmNew));
+            foreach (array_diff($lists, $before->lists) as $list) {
+                $this->sendEveryone($list);
+            }
 
-        return $this->settings();
+            return $this->settings();
+        });
     }
 
     /** The words of the box to tick, when the shop offers the newsletter; null when it does not. */
@@ -107,22 +111,24 @@ final readonly class Newsletter
      */
     public function subscribe(string $email, string $firstName, string $lastName, SignUpSource $source, ?int $customerId = null): void
     {
-        $consent = $this->offer() ?? throw new NewsletterRuleViolation('The shop has no newsletter to sign up for.', 'orillacart_no_newsletter');
-        $confirm = $this->settings->load()->confirmNew;
-        $subscriber = $this->subscribers->findByEmail($email);
-        if ($subscriber === null) {
-            $subscriber = new Subscriber($email, $firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm);
-        } elseif (!$subscriber->subscribe($firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm)) {
-            return;
-        }
-        $this->subscribers->save($subscriber);
-        if ($subscriber->isPending()) {
-            // Asked in the language they signed up in, by a job in the mail lane, as the shop's other emails.
-            $this->jobs->push(self::CONFIRM_JOB, ['email' => $subscriber->email(), 'locale' => $this->languages->current()], "confirm:{$subscriber->email()}");
+        $this->transactions->run(function () use ($email, $firstName, $lastName, $source, $customerId): void {
+            $consent = $this->offer() ?? throw new NewsletterRuleViolation('The shop has no newsletter to sign up for.', 'orillacart_no_newsletter');
+            $confirm = $this->settings->load()->confirmNew;
+            $subscriber = $this->subscribers->findByEmail($email);
+            if ($subscriber === null) {
+                $subscriber = new Subscriber($email, $firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm);
+            } elseif (!$subscriber->subscribe($firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm)) {
+                return;
+            }
+            $this->subscribers->save($subscriber);
+            if ($subscriber->isPending()) {
+                // Asked in the language they signed up in, by a job in the mail lane, as the shop's other emails.
+                $this->jobs->push(self::CONFIRM_JOB, ['email' => $subscriber->email(), 'locale' => $this->languages->current()], "confirm:{$subscriber->email()}");
 
-            return;
-        }
-        $this->sync($subscriber->email());
+                return;
+            }
+            $this->sync($subscriber->email());
+        });
     }
 
     /**
@@ -133,14 +139,16 @@ final readonly class Newsletter
      */
     public function confirm(string $email): bool
     {
-        $subscriber = $this->subscribers->findByEmail($email);
-        if ($subscriber === null || !$subscriber->confirm($this->clock->now())) {
-            return false;
-        }
-        $this->subscribers->save($subscriber);
-        $this->sync($subscriber->email());
+        return $this->transactions->run(function () use ($email): bool {
+            $subscriber = $this->subscribers->findByEmail($email);
+            if ($subscriber === null || !$subscriber->confirm($this->clock->now())) {
+                return false;
+            }
+            $this->subscribers->save($subscriber);
+            $this->sync($subscriber->email());
 
-        return true;
+            return true;
+        });
     }
 
     /** Whether the email signed up and has yet to confirm it. */
@@ -151,11 +159,13 @@ final readonly class Newsletter
 
     public function unsubscribe(string $email): void
     {
-        $subscriber = $this->subscribers->findByEmail($email);
-        if ($subscriber !== null && $subscriber->unsubscribe($this->clock->now())) {
-            $this->subscribers->save($subscriber);
-            $this->sync($subscriber->email());
-        }
+        $this->transactions->run(function () use ($email): void {
+            $subscriber = $this->subscribers->findByEmail($email);
+            if ($subscriber !== null && $subscriber->unsubscribe($this->clock->now())) {
+                $this->subscribers->save($subscriber);
+                $this->sync($subscriber->email());
+            }
+        });
     }
 
     /**
@@ -166,16 +176,18 @@ final readonly class Newsletter
      */
     public function erase(string $email): bool
     {
-        $subscriber = $this->subscribers->findByEmail($email);
-        if ($subscriber === null) {
-            return false;
-        }
-        $this->subscribers->remove($subscriber);
-        foreach ($this->extensions->mailingLists() as $list) {
-            $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list->id(), 'email' => $subscriber->email(), 'forget' => true], "forget:{$list->id()}:{$subscriber->email()}");
-        }
+        return $this->transactions->run(function () use ($email): bool {
+            $subscriber = $this->subscribers->findByEmail($email);
+            if ($subscriber === null) {
+                return false;
+            }
+            $this->subscribers->remove($subscriber);
+            foreach ($this->extensions->mailingLists() as $list) {
+                $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list->id(), 'email' => $subscriber->email(), 'forget' => true], "forget:{$list->id()}:{$subscriber->email()}");
+            }
 
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -196,25 +208,27 @@ final readonly class Newsletter
      */
     public function changeEmail(string $from, string $to): void
     {
-        $subscriber = $this->subscribers->findByEmail($from);
-        if ($subscriber === null || Subscriber::normalize($from) === Subscriber::normalize($to)) {
-            return;
-        }
-        $existing = $this->subscribers->findByEmail($to);
-        if ($existing !== null) {
-            $this->subscribers->remove($subscriber);
-            $this->sync(Subscriber::normalize($from));
+        $this->transactions->run(function () use ($from, $to): void {
+            $subscriber = $this->subscribers->findByEmail($from);
+            if ($subscriber === null || Subscriber::normalize($from) === Subscriber::normalize($to)) {
+                return;
+            }
+            $existing = $this->subscribers->findByEmail($to);
+            if ($existing !== null) {
+                $this->subscribers->remove($subscriber);
+                $this->sync(Subscriber::normalize($from));
 
-            return;
-        }
-        $subscriber->moveTo($to);
-        $this->subscribers->save($subscriber);
-        $this->sync(Subscriber::normalize($from));
-        // Asked also by a shop that no longer offers the newsletter: those on it stay on it, and one nobody asks
-        // would wait for good.
-        if ($subscriber->isPending()) {
-            $this->jobs->push(self::CONFIRM_JOB, ['email' => $subscriber->email(), 'locale' => $this->languages->current()], "confirm:{$subscriber->email()}");
-        }
+                return;
+            }
+            $subscriber->moveTo($to);
+            $this->subscribers->save($subscriber);
+            $this->sync(Subscriber::normalize($from));
+            // Asked also by a shop that no longer offers the newsletter: those on it stay on it, and one nobody asks
+            // would wait for good.
+            if ($subscriber->isPending()) {
+                $this->jobs->push(self::CONFIRM_JOB, ['email' => $subscriber->email(), 'locale' => $this->languages->current()], "confirm:{$subscriber->email()}");
+            }
+        });
     }
 
     /**

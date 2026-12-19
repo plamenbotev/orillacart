@@ -13,6 +13,7 @@ use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use PHPUnit\Framework\TestCase;
@@ -118,7 +119,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
             public function save(Package $package): void {}
 
             public function remove(Package $package): void {}
-        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), callers: $caller, limits: $limits);
+        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: $limits);
     }
 
     public function caller(): ?string

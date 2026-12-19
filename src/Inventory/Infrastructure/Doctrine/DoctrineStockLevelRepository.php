@@ -108,11 +108,6 @@ final readonly class DoctrineStockLevelRepository implements StockLevelRepositor
         $this->entityManager->remove($level);
     }
 
-    public function flush(): void
-    {
-        $this->entityManager->flush();
-    }
-
     public function removeItems(array $items): void
     {
         if ($items === []) {

@@ -6,6 +6,7 @@ namespace OrillaCart\Assistant\Application;
 
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Integrations\Application\ApiKeys;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -21,7 +22,7 @@ final readonly class AssistantKeys
     /** At most this many tools are let run unasked at once; the soonest to run out make room. */
     private const int MOST_ALLOWED = 50;
 
-    public function __construct(private ApiKeys $keys, private ClockInterface $clock) {}
+    public function __construct(private ApiKeys $keys, private ClockInterface $clock, private Transactions $transactions) {}
 
     /** The choices for a key the user may manage: their own, or any for an administrator. */
     public function choices(int $keyId, int $userId, bool $administrator): AssistantChoices
@@ -32,10 +33,12 @@ final readonly class AssistantKeys
     /** Chooses for a key the user may manage: their own, or any for an administrator. The tools let run unasked stay. */
     public function choose(int $keyId, AssistantChoices $choices, int $userId, bool $administrator): AssistantChoices
     {
-        $allowed = self::allowed($this->keys->assistant($keyId, $userId, $administrator), $this->now());
-        $this->keys->chooseForAssistant($keyId, $choices->toArray() + [self::ALLOWED => $allowed], $userId, $administrator);
+        return $this->transactions->run(function () use ($keyId, $choices, $userId, $administrator): AssistantChoices {
+            $allowed = self::allowed($this->keys->assistant($keyId, $userId, $administrator), $this->now());
+            $this->keys->chooseForAssistant($keyId, $choices->toArray() + [self::ALLOWED => $allowed], $userId, $administrator);
 
-        return $this->choices($keyId, $userId, $administrator);
+            return $this->choices($keyId, $userId, $administrator);
+        });
     }
 
     /**
@@ -44,12 +47,14 @@ final readonly class AssistantKeys
      */
     public function allow(int $keyId, int $userId, string $tool, int $until): void
     {
-        $stored = $this->keys->assistant($keyId, $userId, false) ?? [];
-        $allowed = self::allowed($stored, $this->now());
-        $allowed[$tool] = $until;
-        arsort($allowed);
-        $stored[self::ALLOWED] = \array_slice($allowed, 0, self::MOST_ALLOWED, true);
-        $this->keys->chooseForAssistant($keyId, $stored, $userId, false);
+        $this->transactions->run(function () use ($keyId, $userId, $tool, $until): void {
+            $stored = $this->keys->assistant($keyId, $userId, false) ?? [];
+            $allowed = self::allowed($stored, $this->now());
+            $allowed[$tool] = $until;
+            arsort($allowed);
+            $stored[self::ALLOWED] = \array_slice($allowed, 0, self::MOST_ALLOWED, true);
+            $this->keys->chooseForAssistant($keyId, $stored, $userId, false);
+        });
     }
 
     /**
@@ -72,12 +77,14 @@ final readonly class AssistantKeys
      */
     public function ask(int $keyId, ?string $tool, int $userId, bool $administrator): array
     {
-        $stored = $this->keys->assistant($keyId, $userId, $administrator) ?? [];
-        $allowed = $tool === null ? [] : array_diff_key(self::allowed($stored, $this->now()), [$tool => true]);
-        $stored[self::ALLOWED] = $allowed;
-        $this->keys->chooseForAssistant($keyId, $stored, $userId, $administrator);
+        return $this->transactions->run(function () use ($keyId, $tool, $userId, $administrator): array {
+            $stored = $this->keys->assistant($keyId, $userId, $administrator) ?? [];
+            $allowed = $tool === null ? [] : array_diff_key(self::allowed($stored, $this->now()), [$tool => true]);
+            $stored[self::ALLOWED] = $allowed;
+            $this->keys->chooseForAssistant($keyId, $stored, $userId, $administrator);
 
-        return $this->allowances($keyId, $userId, $administrator);
+            return $this->allowances($keyId, $userId, $administrator);
+        });
     }
 
     /**

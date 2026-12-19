@@ -551,15 +551,20 @@ final readonly class CartService
         return null;
     }
 
-    /** The order was saved from the cart, in the transaction that locked it; its payment is about to start. */
+    /**
+     * The order was saved from the cart, in the transaction that locked it; its payment is about to start. The mark
+     * and what follows the cart (CartOrdered) are kept in that transaction, or in one of their own.
+     */
     public function placing(int $cartId, int $orderId): void
     {
-        $cart = $this->carts->find($cartId);
-        if ($cart !== null) {
-            $cart->placing($orderId, $this->clock->now());
-            $this->carts->save($cart);
-            $this->events->dispatch(new CartOrdered($cartId, $orderId));
-        }
+        $this->transactions->run(function () use ($cartId, $orderId): void {
+            $cart = $this->carts->find($cartId);
+            if ($cart !== null) {
+                $cart->placing($orderId, $this->clock->now());
+                $this->carts->save($cart);
+                $this->events->dispatch(new CartOrdered($cartId, $orderId));
+            }
+        });
     }
 
     /** The order's payment could not start: the customer has the cart as it was, the files its lines name too. */

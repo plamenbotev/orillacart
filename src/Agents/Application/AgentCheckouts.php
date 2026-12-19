@@ -34,6 +34,7 @@ use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -71,6 +72,7 @@ final readonly class AgentCheckouts
         private EventDispatcherInterface $events,
         private AgentActivityLog $activity,
         private CustomerService $customers,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -83,27 +85,31 @@ final readonly class AgentCheckouts
     public function create(array $checkout, string $agent, ?LinkedBuyer $linked = null): array
     {
         if (\array_key_exists('cart_id', $checkout)) {
-            return $this->fromCart($checkout, $linked);
+            return $this->transactions->run(fn(): array => $this->fromCart($checkout, $linked));
         }
         $lines = self::lineItems($checkout);
-        $context = $this->context($checkout, []);
-        $this->priceFor($context ?? []);
-        [$token, $messages] = $this->fill(null, $lines);
-        $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
-        if ($token === null || $cartId === null) {
-            return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
-        }
-        $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $agent, $this->clock->now());
-        if ($linked !== null) {
-            $session->linkedTo($linked->linkId, $linked->customerId);
-        }
-        [$buyer, $address, $option] = self::details($checkout, ...$this->known($session));
-        $session->set($buyer, $address, $option, $this->clock->now());
-        $session->hinted($context, self::attribution($checkout), $this->clock->now());
-        $this->sessions->save($session);
-        $this->counted($session, AgentActivityDay::STARTED);
 
-        return $this->answer($session, $messages);
+        // The cart, the session and what the agent is shown of it are kept together, or none of them.
+        return $this->transactions->run(function () use ($checkout, $agent, $linked, $lines): array {
+            $context = $this->context($checkout, []);
+            $this->priceFor($context ?? []);
+            [$token, $messages] = $this->fill(null, $lines);
+            $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
+            if ($token === null || $cartId === null) {
+                return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+            }
+            $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $agent, $this->clock->now());
+            if ($linked !== null) {
+                $session->linkedTo($linked->linkId, $linked->customerId);
+            }
+            [$buyer, $address, $option] = self::details($checkout, ...$this->known($session));
+            $session->set($buyer, $address, $option, $this->clock->now());
+            $session->hinted($context, self::attribution($checkout), $this->clock->now());
+            $this->sessions->save($session);
+            $this->counted($session, AgentActivityDay::STARTED);
+
+            return $this->answer($session, $messages);
+        });
     }
 
     /**
@@ -146,29 +152,34 @@ final readonly class AgentCheckouts
     public function createCart(array $cart, string $agent, ?LinkedBuyer $linked = null): array
     {
         $lines = self::lineItems($cart);
-        $context = $this->context($cart, []);
-        $this->priceFor($context ?? []);
-        [$token, $messages] = $this->fill(null, $lines);
-        $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
-        if ($token === null || $cartId === null) {
-            return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
-        }
-        $session = AgentCheckout::cart($cartId, $token, $agent, $this->clock->now());
-        if ($linked !== null) {
-            $session->linkedTo($linked->linkId, $linked->customerId);
-        }
-        $session->hinted($context, self::attribution($cart), $this->clock->now());
-        $this->sessions->save($session);
 
-        return $this->cartAnswer($session, $messages);
+        return $this->transactions->run(function () use ($cart, $agent, $linked, $lines): array {
+            $context = $this->context($cart, []);
+            $this->priceFor($context ?? []);
+            [$token, $messages] = $this->fill(null, $lines);
+            $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
+            if ($token === null || $cartId === null) {
+                return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+            }
+            $session = AgentCheckout::cart($cartId, $token, $agent, $this->clock->now());
+            if ($linked !== null) {
+                $session->linkedTo($linked->linkId, $linked->customerId);
+            }
+            $session->hinted($context, self::attribution($cart), $this->clock->now());
+            $this->sessions->save($session);
+
+            return $this->cartAnswer($session, $messages);
+        });
     }
 
-    /** @return Answer */
+    /** @return Answer reading a cart keeps what the agent was shown of it, so it is a change too */
     public function getCart(string $id, ?LinkedBuyer $linked = null): array
     {
-        $session = $this->cartSession($id, $linked);
+        return $this->transactions->run(function () use ($id, $linked): array {
+            $session = $this->cartSession($id, $linked);
 
-        return $session === null ? $this->noCart() : $this->cartAnswer($session);
+            return $session === null ? $this->noCart() : $this->cartAnswer($session);
+        });
     }
 
     /**
@@ -182,22 +193,24 @@ final readonly class AgentCheckouts
      */
     public function updateCart(string $id, array $cart, ?LinkedBuyer $linked = null): array
     {
-        $session = $this->cartSession($id, $linked);
-        if ($session === null) {
-            return $this->noCart();
-        }
-        $lines = self::lineItems($cart);
-        $context = $this->context($cart, $session->context());
-        $this->priceFor($context ?? $session->context());
-        // Only while the cart is still the agent's: a buyer who logged in with it has it now.
-        if ($session->isClaimed() || !$this->carts->clearVisitors($session->cartToken())) {
-            return $this->cartAnswer($session, [self::message('error', 'checkout_closed', 'The buyer has this cart in their account at the shop: it changes there.', 'requires_buyer_input')]);
-        }
-        [, $messages] = $this->fill($session->cartToken(), $lines);
-        $session->hinted($context, self::attribution($cart), $this->clock->now());
-        $this->sessions->save($session);
+        return $this->transactions->run(function () use ($id, $cart, $linked): array {
+            $session = $this->cartSession($id, $linked);
+            if ($session === null) {
+                return $this->noCart();
+            }
+            $lines = self::lineItems($cart);
+            $context = $this->context($cart, $session->context());
+            $this->priceFor($context ?? $session->context());
+            // Only while the cart is still the agent's: a buyer who logged in with it has it now.
+            if ($session->isClaimed() || !$this->carts->clearVisitors($session->cartToken())) {
+                return $this->cartAnswer($session, [self::message('error', 'checkout_closed', 'The buyer has this cart in their account at the shop: it changes there.', 'requires_buyer_input')]);
+            }
+            [, $messages] = $this->fill($session->cartToken(), $lines);
+            $session->hinted($context, self::attribution($cart), $this->clock->now());
+            $this->sessions->save($session);
 
-        return $this->cartAnswer($session, $messages);
+            return $this->cartAnswer($session, $messages);
+        });
     }
 
     /**
@@ -207,18 +220,20 @@ final readonly class AgentCheckouts
      */
     public function cancelCart(string $id, ?LinkedBuyer $linked = null): array
     {
-        $session = $this->cartSession($id, $linked);
-        if ($session === null) {
-            return $this->noCart();
-        }
-        $answer = $this->cartAnswer($session);
-        $session->cancel($this->clock->now());
-        if (!$session->isClaimed()) {
-            $this->carts->clearVisitors($session->cartToken());
-        }
-        $this->sessions->save($session);
+        return $this->transactions->run(function () use ($id, $linked): array {
+            $session = $this->cartSession($id, $linked);
+            if ($session === null) {
+                return $this->noCart();
+            }
+            $answer = $this->cartAnswer($session);
+            $session->cancel($this->clock->now());
+            if (!$session->isClaimed()) {
+                $this->carts->clearVisitors($session->cartToken());
+            }
+            $this->sessions->save($session);
 
-        return $answer;
+            return $answer;
+        });
     }
 
     /** The session a cart's id names, while there is a cart: not once it was ordered, cancelled or ran out. */
@@ -262,10 +277,10 @@ final readonly class AgentCheckouts
         ];
     }
 
-    /** @return Answer */
+    /** @return Answer reading a session keeps its status and what the agent was shown, so it is a change too */
     public function get(string $id, ?LinkedBuyer $linked = null): array
     {
-        return $this->answer($this->find($id, $linked));
+        return $this->transactions->run(fn(): array => $this->answer($this->find($id, $linked)));
     }
 
     /**
@@ -288,29 +303,35 @@ final readonly class AgentCheckouts
      */
     public function update(string $id, array $checkout, ?LinkedBuyer $linked = null): array
     {
-        $session = $this->find($id, $linked);
-        if ($session->isFinal() || $session->status($this->clock->now()) === AgentCheckout::CANCELED) {
-            return $this->answer($session, [self::message('error', 'checkout_closed', 'The checkout session is ' . $session->status($this->clock->now()) . '.', 'unrecoverable')]);
-        }
-        if ($session->isClaimed()) {
-            return $this->answer($session, [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
-        }
-        $messages = [];
-        $context = $this->context($checkout, $session->context());
-        $this->priceFor($context ?? $session->context());
-        if (\array_key_exists('line_items', $checkout)) {
-            // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
-            if (!$this->carts->clearVisitors($session->cartToken())) {
+        // The new lines are checked before the old ones go: a request that is refused leaves the cart as it was.
+        $lines = \array_key_exists('line_items', $checkout) ? self::lineItems($checkout) : null;
+
+        // Emptying the cart, filling it again and the session are one change: kept whole, or not at all.
+        return $this->transactions->run(function () use ($id, $checkout, $linked, $lines): array {
+            $session = $this->find($id, $linked);
+            if ($session->isFinal() || $session->status($this->clock->now()) === AgentCheckout::CANCELED) {
+                return $this->answer($session, [self::message('error', 'checkout_closed', 'The checkout session is ' . $session->status($this->clock->now()) . '.', 'unrecoverable')]);
+            }
+            if ($session->isClaimed()) {
                 return $this->answer($session, [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
             }
-            [, $messages] = $this->fill($session->cartToken(), self::lineItems($checkout));
-        }
-        [$buyer, $address, $option] = self::details($checkout, $session->buyer(), $session->address(), $session->shippingOption());
-        $session->set($buyer, $address, $option, $this->clock->now());
-        $session->hinted($context, self::attribution($checkout), $this->clock->now());
-        $this->sessions->save($session);
+            $messages = [];
+            $context = $this->context($checkout, $session->context());
+            $this->priceFor($context ?? $session->context());
+            if ($lines !== null) {
+                // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
+                if (!$this->carts->clearVisitors($session->cartToken())) {
+                    return $this->answer($session, [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
+                }
+                [, $messages] = $this->fill($session->cartToken(), $lines);
+            }
+            [$buyer, $address, $option] = self::details($checkout, $session->buyer(), $session->address(), $session->shippingOption());
+            $session->set($buyer, $address, $option, $this->clock->now());
+            $session->hinted($context, self::attribution($checkout), $this->clock->now());
+            $this->sessions->save($session);
 
-        return $this->answer($session, $messages);
+            return $this->answer($session, $messages);
+        });
     }
 
     /**
@@ -321,24 +342,26 @@ final readonly class AgentCheckouts
      */
     public function complete(string $id, ?LinkedBuyer $linked = null): array
     {
-        return $this->answer($this->find($id, $linked));
+        return $this->transactions->run(fn(): array => $this->answer($this->find($id, $linked)));
     }
 
     /** @return Answer */
     public function cancel(string $id, ?LinkedBuyer $linked = null): array
     {
-        $session = $this->find($id, $linked);
-        if (!$session->isFinal() && $session->status($this->clock->now()) !== AgentCheckout::CANCELED) {
-            $session->cancel($this->clock->now());
-            if (!$session->isClaimed()) {
-                // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs, also when
-                // they took it at this very moment (PLAN 1010).
-                $this->carts->clearVisitors($session->cartToken());
+        return $this->transactions->run(function () use ($id, $linked): array {
+            $session = $this->find($id, $linked);
+            if (!$session->isFinal() && $session->status($this->clock->now()) !== AgentCheckout::CANCELED) {
+                $session->cancel($this->clock->now());
+                if (!$session->isClaimed()) {
+                    // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs, also
+                    // when they took it at this very moment (PLAN 1010).
+                    $this->carts->clearVisitors($session->cartToken());
+                }
+                $this->sessions->save($session);
             }
-            $this->sessions->save($session);
-        }
 
-        return $this->answer($session);
+            return $this->answer($session);
+        });
     }
 
     /**
@@ -355,11 +378,13 @@ final readonly class AgentCheckouts
     /** The buyer opened the session's link and has its cart: counted once for the session. */
     public function handed(string $id): void
     {
-        $session = $this->sessions->find($id);
-        if ($session !== null && $session->handed($this->clock->now())) {
-            $this->sessions->save($session);
-            $this->counted($session, AgentActivityDay::HANDED);
-        }
+        $this->transactions->run(function () use ($id): void {
+            $session = $this->sessions->find($id);
+            if ($session !== null && $session->handed($this->clock->now())) {
+                $this->sessions->save($session);
+                $this->counted($session, AgentActivityDay::HANDED);
+            }
+        });
     }
 
     /** @param AgentActivityDay::STARTED|AgentActivityDay::HANDED|AgentActivityDay::COMPLETED $what */
@@ -423,10 +448,12 @@ final readonly class AgentCheckouts
     public function forgetOld(): int
     {
         $before = $this->clock->now()->sub(new \DateInterval('P1D'));
-        foreach ($this->sessions->orderedBefore($before, 500) as $session) {
-            $session->keepForItsOrder($this->clock->now());
-            $this->sessions->save($session);
-        }
+        $this->transactions->run(function () use ($before): void {
+            foreach ($this->sessions->orderedBefore($before, 500) as $session) {
+                $session->keepForItsOrder($this->clock->now());
+                $this->sessions->save($session);
+            }
+        });
 
         $this->activity->forgetBefore($this->clock->now()->modify('-400 days'));
 
@@ -445,36 +472,48 @@ final readonly class AgentCheckouts
      */
     public function claimed(int $fromCartId, int $intoCartId): void
     {
-        $session = $this->sessions->forCart($fromCartId);
-        if ($session !== null && !$session->isFinal() && !$session->isClaimed()) {
-            $session->claim($intoCartId, $this->clock->now());
-            $this->sessions->save($session);
-        }
+        $this->transactions->run(function () use ($fromCartId, $intoCartId): void {
+            $session = $this->sessions->forCart($fromCartId);
+            if ($session !== null && !$session->isFinal() && !$session->isClaimed()) {
+                $session->claim($intoCartId, $this->clock->now());
+                $this->sessions->save($session);
+            }
+        });
     }
 
     /** The order the buyer placed from a session's cart (CartOrdered). */
     public function ordered(int $cartId, int $orderId): void
     {
-        $session = $this->sessions->forCart($cartId);
-        if ($session !== null && !$session->isFinal()) {
+        $platform = $this->transactions->run(function () use ($cartId, $orderId): ?string {
+            $session = $this->sessions->forCart($cartId);
+            if ($session === null || $session->isFinal()) {
+                return null;
+            }
             $session->ordered($orderId, $this->clock->now());
             $this->sessions->save($session);
             $this->counted($session, AgentActivityDay::COMPLETED);
             // The order says which platform prepared it (PLAN 669): the host of the agent's profile.
             $platform = parse_url($session->agent(), \PHP_URL_HOST);
-            if (\is_string($platform) && $platform !== '') {
-                try {
-                    $this->orders->cameFrom($orderId, OrderSource::AGENT, $platform);
-                    if ($session->attribution() !== []) {
-                        // What the agent says brought the buyer (PLAN 1016), as it sent it: the shop's to read, not proven.
-                        $this->orders->note($orderId, 'The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.', false);
-                    }
-                    $this->events->dispatch(new AgentCheckoutCompleted($orderId, $platform));
-                } catch (\InvalidArgumentException|OrderNotFound) {
-                    // A host not written as a name (an address in brackets), or no such order to write it on: the
-                    // sale is not lost for it, and the session is the order's all the same.
-                }
+            if (!\is_string($platform) || $platform === '') {
+                return null;
             }
+            try {
+                $this->orders->cameFrom($orderId, OrderSource::AGENT, $platform);
+                if ($session->attribution() !== []) {
+                    // What the agent says brought the buyer (PLAN 1016), as it sent it: the shop's to read, not proven.
+                    $this->orders->note($orderId, 'The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.', false);
+                }
+            } catch (\InvalidArgumentException|OrderNotFound) {
+                // A host not written as a name (an address in brackets), or no such order to write it on: the sale
+                // is not lost for it, and the session is the order's all the same.
+                return null;
+            }
+
+            return $platform;
+        });
+        if ($platform !== null) {
+            // Told once the session is the order's: what listens may tell the agent's platform.
+            $this->events->dispatch(new AgentCheckoutCompleted($orderId, $platform));
         }
     }
 

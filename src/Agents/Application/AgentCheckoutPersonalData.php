@@ -7,6 +7,7 @@ namespace OrillaCart\Agents\Application;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Customers\Application\PersonalDataSource;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -17,7 +18,7 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class AgentCheckoutPersonalData implements PersonalDataSource
 {
-    public function __construct(private AgentCheckoutRepository $sessions, private ClockInterface $clock) {}
+    public function __construct(private AgentCheckoutRepository $sessions, private ClockInterface $clock, private Transactions $transactions) {}
 
     public function personalData(string $email, ?int $customerId): array
     {
@@ -59,10 +60,12 @@ final readonly class AgentCheckoutPersonalData implements PersonalDataSource
     /** @param list<AgentCheckout> $sessions */
     private function forget(array $sessions): void
     {
-        foreach ($sessions as $session) {
-            $session->forgetBuyer($this->clock->now());
-            $this->sessions->save($session);
-        }
+        $this->transactions->run(function () use ($sessions): void {
+            foreach ($sessions as $session) {
+                $session->forgetBuyer($this->clock->now());
+                $this->sessions->save($session);
+            }
+        });
     }
 
     /** @return list<AgentCheckout> the sessions whose buyer has the email */

@@ -135,6 +135,19 @@ final class IndexProductsTest extends TestCase
         self::assertFalse($this->engine->load()->ready, 'shoppers would miss product 11');
     }
 
+    /** F17, PLAN 1097: a product waiting to be tried again was not counted, and shoppers searched without it. */
+    public function testOpenSearchWaitsWhileAProductWaitsToBeTriedAgain(): void
+    {
+        $this->texts->broken = 11;
+        $this->jobs->runner->work([], 10, 'test');
+        self::assertSame(1, $this->jobs->jobs->waiting(IndexProducts::TYPE)->retrying);
+
+        // Another product changes while 11 waits: its batch is the last one due, but not the last one left.
+        $this->jobs->jobs->pushMany(IndexProducts::TYPE, [['key' => '10', 'payload' => []]]);
+        $this->jobs->runner->work([], 10, 'test');
+        self::assertFalse($this->engine->load()->ready, 'product 11 waits to be tried again');
+    }
+
     public function testRebuildingRemovesTheDocumentsOfProductsNoLongerInTheCatalog(): void
     {
         $this->jobs->runner->work([], 10, 'test');

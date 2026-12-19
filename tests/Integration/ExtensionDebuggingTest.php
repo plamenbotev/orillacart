@@ -183,12 +183,15 @@ final class ExtensionDebuggingTest extends RestTestCase
         }
         self::assertSame(3, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
         // A record that refers to nobody and holds the email as a text, and a value kept by a key with it.
-        $store = self::kernel()->container()->get(\OrillaCart\Packages\Application\ObjectStore::class);
+        $container = self::kernel()->container();
+        $store = $container->get(\OrillaCart\Packages\Application\ObjectStore::class);
         self::assertInstanceOf(\OrillaCart\Packages\Application\ObjectStore::class, $store);
         // The cache keeps nothing of its own: this one reads what the shop's wrote.
         $cache = new \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache();
-        $theirs = $store->create('dbg', 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []);
-        $others = $store->create('dbg', 'lead', ['email' => 'xerased.person@example.com'], []);
+        [$theirs, $others] = self::saved($container, static fn(): array => [
+            $store->create('dbg', 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []),
+            $store->create('dbg', 'lead', ['email' => 'xerased.person@example.com'], []),
+        ]);
         $cache->put('dbg', 'last-lead', ['to' => 'ERASED.PERSON@example.com'], 600);
         $cache->put('dbg', 'other-lead', ['to' => 'xerased.person@example.com'], 600);
         $cache->put('dbg', 'points:erased.person@example.com', 420, 600);
@@ -224,7 +227,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertNull($cache->get('dbg', 'last-lead'));
         self::assertNull($cache->get('dbg', 'points:erased.person@example.com'), 'a value kept under the email as its key');
         self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
-        $store->delete('dbg', 'lead', $others['id']);
+        self::saved($container, static fn(): bool => $store->delete('dbg', 'lead', $others['id']));
         $cache->forget('dbg', 'other-lead');
         self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
         // An uninstall takes the extension's own jobs, not one of another's that names it in what it carries.
@@ -297,4 +300,5 @@ final class ExtensionDebuggingTest extends RestTestCase
         /** @var list<array<string, mixed>> */
         return array_values($rows);
     }
+
 }

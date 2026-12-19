@@ -10,6 +10,7 @@ use OrillaCart\Customers\Domain\CustomerNote;
 use OrillaCart\Customers\Domain\CustomerNoteRepository;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Customers\Domain\CustomerRuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
 
@@ -23,6 +24,7 @@ final readonly class CustomerNotes
         private Accounts $accounts,
         private UserNames $users,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -46,7 +48,9 @@ final readonly class CustomerNotes
             throw new CustomerNotFound($customerId);
         }
         $note = new CustomerNote($customerId, $command->text, $userId, $this->clock->now());
-        $this->notes->save($note);
+        $this->transactions->run(function () use ($note): void {
+            $this->notes->save($note);
+        });
 
         return CustomerNoteView::fromNote($note, $userId === null ? null : $this->users->names([$userId])[$userId] ?? null);
     }
@@ -56,10 +60,12 @@ final readonly class CustomerNotes
      */
     public function remove(int $customerId, int $noteId): void
     {
-        $note = $this->notes->find($noteId);
-        if ($note === null || $note->customerId() !== $customerId) {
-            throw new CustomerRuleViolation('There is no such note about the customer.', 'orillacart_unknown_note');
-        }
-        $this->notes->remove($note);
+        $this->transactions->run(function () use ($customerId, $noteId): void {
+            $note = $this->notes->find($noteId);
+            if ($note === null || $note->customerId() !== $customerId) {
+                throw new CustomerRuleViolation('There is no such note about the customer.', 'orillacart_unknown_note');
+            }
+            $this->notes->remove($note);
+        });
     }
 }

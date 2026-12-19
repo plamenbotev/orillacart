@@ -70,7 +70,7 @@ final class ProductImportsTest extends TestCase
             {
                 return [7 => 'Ada'];
             }
-        }, $this->shop->clock));
+        }, $this->shop->clock, $this->shop->transactions));
         $this->shop->jobs->with(new ImportProducts($this->imports, $this->shop->clock));
         $barcodes = &$this->barcodes;
         $this->shop->extensions->productColumns[] = new class ($barcodes) implements ImportsProductColumn {

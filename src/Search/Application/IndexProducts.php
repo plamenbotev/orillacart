@@ -68,9 +68,10 @@ final readonly class IndexProducts implements JobHandler
             $at = $documents[(int) $job->uniqueKey]?->priceChangesAt;
             $progress->done($job, $at === null ? null : JobOutcome::reschedule($at));
         }
-        // This batch was the last of the index: nothing else due, running with another worker, or failed.
-        $waiting = $this->jobs->waiting(self::TYPE);
-        if ($waiting->due === 0 && $waiting->running === 0 && $this->jobs->failed(self::TYPE, 1) === []) {
+        // This batch was the last of the index: nothing else due, running with another worker, waiting to be tried
+        // again, or failed (F17: a batch waiting to be tried again was not counted, and the index was taken as
+        // built without its products).
+        if ($this->jobs->unfinished(self::TYPE) === 0) {
             $this->markBuilt();
         }
 

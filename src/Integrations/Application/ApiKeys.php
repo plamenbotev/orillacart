@@ -12,6 +12,7 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyRepository;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\StaffRoles;
@@ -37,6 +38,7 @@ final readonly class ApiKeys
         private ClockInterface $clock,
         private StaffRoles $roles,
         private ShopManagers $staff,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -60,7 +62,9 @@ final readonly class ApiKeys
         $this->giveable($command->role, $userId);
         $secret = self::PREFIX . bin2hex(random_bytes(20));
         $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $command->role);
-        $this->keys->save($key);
+        $this->transactions->run(function () use ($key): void {
+            $this->keys->save($key);
+        });
 
         return new CreatedApiKeyView($secret, ApiKeyView::of($key, $this->users->names([$userId])[$userId] ?? ''));
     }
@@ -113,16 +117,18 @@ final readonly class ApiKeys
      */
     public function connect(string $client, string $name, int $userId, ApiKeyScope $scope, string $role): int
     {
-        $this->giveable($role, $userId);
-        $key = $this->keys->ofClient($client, $userId);
-        if ($key === null) {
-            $secret = self::PREFIX . bin2hex(random_bytes(20));
-            $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $role);
-        }
-        $key->connect($client, $scope, $role);
-        $this->keys->save($key);
+        return $this->transactions->run(function () use ($client, $name, $userId, $scope, $role): int {
+            $this->giveable($role, $userId);
+            $key = $this->keys->ofClient($client, $userId);
+            if ($key === null) {
+                $secret = self::PREFIX . bin2hex(random_bytes(20));
+                $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $role);
+            }
+            $key->connect($client, $scope, $role);
+            $this->keys->save($key);
 
-        return $key->id();
+            return $key->id();
+        });
     }
 
     /**
@@ -130,17 +136,21 @@ final readonly class ApiKeys
      */
     public function revoke(int $id, int $userId, bool $administrator): void
     {
-        $this->keys->remove($this->managed($id, $userId, $administrator));
+        $this->transactions->run(function () use ($id, $userId, $administrator): void {
+            $this->keys->remove($this->managed($id, $userId, $administrator));
+        });
     }
 
     /** A deleted user's keys stop working and go: their OAuth tokens with them. */
     public function revokeOfUser(int $userId): void
     {
-        foreach ($this->keys->all() as $key) {
-            if ($key->userId() === $userId) {
-                $this->keys->remove($key);
+        $this->transactions->run(function () use ($userId): void {
+            foreach ($this->keys->all() as $key) {
+                if ($key->userId() === $userId) {
+                    $this->keys->remove($key);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -162,9 +172,11 @@ final readonly class ApiKeys
      */
     public function chooseForAssistant(int $id, array $choices, int $userId, bool $administrator): void
     {
-        $key = $this->managed($id, $userId, $administrator);
-        $key->chooseForAssistant($choices);
-        $this->keys->save($key);
+        $this->transactions->run(function () use ($id, $choices, $userId, $administrator): void {
+            $key = $this->managed($id, $userId, $administrator);
+            $key->chooseForAssistant($choices);
+            $this->keys->save($key);
+        });
     }
 
     /**
@@ -193,7 +205,9 @@ final readonly class ApiKeys
             return null;
         }
         if ($key->use($this->clock->now())) {
-            $this->keys->save($key);
+            $this->transactions->run(function () use ($key): void {
+                $this->keys->save($key);
+            });
         }
 
         return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), false, $key->role());

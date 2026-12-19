@@ -257,6 +257,7 @@ use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\MigrationsFactory;
+use OrillaCart\Platform\Doctrine\ReopenedEntityManager;
 use OrillaCart\Platform\Health\HealthStatusReport;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
@@ -707,7 +708,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(JobSites::class, NetworkJobSites::class);
     $services->alias(\OrillaCart\Shared\WordPress\OtherShops::class, \OrillaCart\Platform\WordPress\NetworkShops::class);
 
-    $services->alias(Transactions::class, DoctrineTransactions::class);
+    // Public: integration tests run their own writes through it, as the code does (design 79).
+    $services->alias(Transactions::class, DoctrineTransactions::class)->public();
     // Public for the integration tests, which forget what earlier tests loaded as a new request would.
     $services->alias(LoadedEntities::class, DoctrineLoadedEntities::class)->public();
     $services->alias(AfterResponse::class, ShutdownWork::class);
@@ -730,9 +732,11 @@ return static function (ContainerConfigurator $container): void {
     // Database
     $services->set(DatabaseConfig::class)
         ->factory([DatabaseConfig::class, 'fromWordPress']);
-    $services->set(EntityManagerInterface::class)
+    // Opened again after a failed flush closed it (PLAN 1065).
+    $services->set(ReopenedEntityManager::class)
         ->factory([service(EntityManagerFactory::class), 'create'])
         ->lazy();
+    $services->alias(EntityManagerInterface::class, ReopenedEntityManager::class);
     $services->set(DependencyFactory::class)
         ->factory([service(MigrationsFactory::class), 'create']);
 
@@ -762,7 +766,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Psr\EventDispatcher\EventDispatcherInterface::class, 'event_dispatcher');
 
     // Logging (PSR-3): debug.log, and the problems the shop manager reads (Shop → Status)
-    $services->alias(LoggerInterface::class, ShopLogger::class);
+    // Public for Plugin::boot(), which reports a broken contract of the code there on a live shop (Contract).
+    $services->alias(LoggerInterface::class, ShopLogger::class)->public();
 
     // Storefront templates
     $services->set(Environment::class)

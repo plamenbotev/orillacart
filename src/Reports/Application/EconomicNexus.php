@@ -108,7 +108,6 @@ final readonly class EconomicNexus
         // What may be owed and is not collected first, then by what was sold.
         usort($states, static fn(array $a, array $b): int => [$b['crossed'] && !$b['collecting'], $b['crossed'], Money::of($b['last_twelve_months']['sales'])->compare(Money::of($a['last_twelve_months']['sales']))]
             <=> [$a['crossed'] && !$a['collecting'], $a['crossed'], 0]);
-        $waiting = $this->jobs->waiting(ProjectOrders::TYPE);
 
         return new NexusReport(
             $currency,
@@ -118,7 +117,7 @@ final readonly class EconomicNexus
             $states,
             $this->taxServices->active() !== null,
             // Orders not counted yet, those whose counting failed included: the figures are short of them.
-            $waiting->due + $waiting->running + $this->jobs->failedCount(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
+            $this->jobs->unfinished(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
         );
     }
 

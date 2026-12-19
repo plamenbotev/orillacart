@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Notifications;
 
 use OrillaCart\Notifications\Domain\BackInStockRequest;
 use OrillaCart\Notifications\Domain\BackInStockRequests;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryBackInStockRequests implements BackInStockRequests
 {
@@ -29,6 +30,7 @@ final class InMemoryBackInStockRequests implements BackInStockRequests
 
     public function save(BackInStockRequest $request): void
     {
+        MappedKeys::refuseDuplicate($request, $this->requests);
         if (\in_array($request, $this->requests, true)) {
             return;
         }

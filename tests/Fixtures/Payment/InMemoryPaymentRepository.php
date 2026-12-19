@@ -8,6 +8,7 @@ use OrillaCart\Payment\Domain\Payment;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentStatus;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryPaymentRepository implements PaymentRepository
 {
@@ -60,6 +61,8 @@ final class InMemoryPaymentRepository implements PaymentRepository
 
     public function save(Payment $payment): void
     {
+        $this->transactions?->written('A payment');
+        MappedKeys::refuseDuplicate($payment, $this->payments);
         $id = new \ReflectionProperty(Payment::class, 'id');
         if ($id->getValue($payment) === null) {
             $id->setValue($payment, $this->nextId++);
@@ -69,6 +72,7 @@ final class InMemoryPaymentRepository implements PaymentRepository
 
     public function remove(Payment $payment): void
     {
+        $this->transactions?->written('A payment');
         unset($this->payments[$payment->id()]);
     }
 }

@@ -442,8 +442,11 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertInstanceOf(OrderPayments::class, $orders);
         self::assertInstanceOf(ObjectStore::class, $store);
         $orders->markPaid($placed['number'], 'txn_erased_' . $placed['number']);
-        $record = $store->create('privacy-test', 'note', ['order' => ['$ref' => 'order', 'id' => $placed['number']], 'text' => 'Ada asked for gift wrap'], []);
-        $store->setField('privacy-test', 'order', $placed['number'], 'gift_for', 'Grace');
+        $record = self::saved($container, static function () use ($store, $placed): array {
+            $store->setField('privacy-test', 'order', $placed['number'], 'gift_for', 'Grace');
+
+            return $store->create('privacy-test', 'note', ['order' => ['$ref' => 'order', 'id' => $placed['number']], 'text' => 'Ada asked for gift wrap'], []);
+        });
         $this->actAs('administrator');
         self::assertSame([$placed['number']], array_column($this->rows($this->data($this->request('GET', '/orders?search=txn_erased_' . $placed['number']))['orders']), 'number'), 'found by its transaction id');
 
@@ -1025,4 +1028,5 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
         }
     }
+
 }

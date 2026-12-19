@@ -110,15 +110,20 @@ final readonly class AttributeSetService
      */
     public function delete(int $id): void
     {
-        $set = $this->get($id);
-        if ($this->products->isSetUsedByVariations($set)) {
-            throw new CatalogRuleViolation('Product variations use options of "%s"; change or remove them first.', 'orillacart_attribute_set_in_use', values: [$set->name()]);
-        }
-        $optionIds = array_merge(...array_map(static fn(Attribute $attribute): array => $attribute->savedOptionIds(), [...$set->ownAttributes()]));
-        $users = $this->products->idsUsingSet($id);
-        [$attributeIds, $translatedOptions] = AttributeTexts::ids($set->ownAttributes());
-        $this->sets->remove($set);
-        $this->texts->forget($attributeIds, $translatedOptions);
+        // Checked and removed with its names' translations in one transaction: all of it, or none.
+        [$optionIds, $users] = $this->transactions->run(function () use ($id): array {
+            $set = $this->get($id);
+            if ($this->products->isSetUsedByVariations($set)) {
+                throw new CatalogRuleViolation('Product variations use options of "%s"; change or remove them first.', 'orillacart_attribute_set_in_use', values: [$set->name()]);
+            }
+            $optionIds = array_merge(...array_map(static fn(Attribute $attribute): array => $attribute->savedOptionIds(), [...$set->ownAttributes()]));
+            $users = $this->products->idsUsingSet($id);
+            [$attributeIds, $translatedOptions] = AttributeTexts::ids($set->ownAttributes());
+            $this->sets->remove($set);
+            $this->texts->forget($attributeIds, $translatedOptions);
+
+            return [$optionIds, $users];
+        });
         $this->packages->removed(AttributePackages::KIND, $id);
         if ($optionIds !== []) {
             $this->events->dispatch(new CatalogItemsRemoved(optionIds: array_values($optionIds)));

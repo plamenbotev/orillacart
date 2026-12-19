@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Customers\Domain\Event\PersonErased;
 use OrillaCart\Newsletter\Application\Newsletter;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -29,6 +30,7 @@ final readonly class PersonalData
         private Accounts $accounts,
         private ShopCatalog $catalog,
         private PersonalDataErasers $erasers,
+        private Transactions $transactions,
         private ?EventDispatcherInterface $events = null,
         private ?PersonalDataSources $sources = null,
     ) {}
@@ -78,24 +80,27 @@ final readonly class PersonalData
      */
     public function erase(string $email, int $page): array
     {
-        $customerId = $this->customers->customerIdOf($email);
-        $removed = false;
-        if ($page === 1) {
-            $account = $this->customers->erase($email);
-            $removed = $this->newsletter->erase($email) || $account;
-        }
-        if ($page === 1) {
-            $this->erasers->erasedPerson($email);
-            $this->events?->dispatch(new PersonErased($email));
-        }
-        $orders = $this->orders->erasePage($email, $customerId, self::PER_PAGE);
+        // Each page is erased whole or not at all: asked again, it starts from what is still there.
+        return $this->transactions->run(function () use ($email, $page): array {
+            $customerId = $this->customers->customerIdOf($email);
+            $removed = false;
+            if ($page === 1) {
+                $account = $this->customers->erase($email);
+                $removed = $this->newsletter->erase($email) || $account;
+            }
+            if ($page === 1) {
+                $this->erasers->erasedPerson($email);
+                $this->events?->dispatch(new PersonErased($email));
+            }
+            $orders = $this->orders->erasePage($email, $customerId, self::PER_PAGE);
 
-        return [
-            'removed' => $removed || $orders > 0,
-            'retained' => $orders > 0,
-            'messages' => $orders === 0 ? [] : [\sprintf('%d orders were kept for the books, with the customer\'s details erased.', $orders)],
-            'done' => $orders < self::PER_PAGE,
-        ];
+            return [
+                'removed' => $removed || $orders > 0,
+                'retained' => $orders > 0,
+                'messages' => $orders === 0 ? [] : [\sprintf('%d orders were kept for the books, with the customer\'s details erased.', $orders)],
+                'done' => $orders < self::PER_PAGE,
+            ];
+        });
     }
 
 }

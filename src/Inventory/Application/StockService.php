@@ -298,17 +298,28 @@ final readonly class StockService
         if ($refs === [] || $active === []) {
             return;
         }
-        $stocks = array_values(array_filter($this->levels->stockOf(array_map(static fn(StockItemRef $ref): StockItem => $ref->toItem(), $refs)), static fn(Stock $stock): bool => !$stock->isLimited()));
-        if ($stocks === []) {
-            return;
-        }
         usort($active, static fn(Stockroom $a, Stockroom $b): int => [$a->maxDeliveryDays(), $a->id()] <=> [$b->maxDeliveryDays(), $b->id()]);
-        $before = self::availableOf($stocks);
-        foreach ($stocks as $stock) {
-            $this->levels->add(new StockLevel($active[0], $stock->item, 0));
+        // Locked in one order, as lock() does, and in its transaction: two saves of one product start its count once.
+        $items = [];
+        foreach ($refs as $ref) {
+            $item = $ref->toItem();
+            $items[(string) $item] = $item;
         }
-        $this->levels->flush();
-        $this->announce($before, self::availableOf($this->levels->stockOf(array_map(static fn(Stock $stock): StockItem => $stock->item, $stocks))));
+        ksort($items);
+        $before = [];
+        $started = $this->levels->lockedStockOf(array_values($items), function (array $stocks) use ($active, &$before): array {
+            /** @var list<Stock> $stocks */
+            $stocks = array_values(array_filter($stocks, static fn(Stock $stock): bool => !$stock->isLimited()));
+            $before = self::availableOf($stocks);
+            foreach ($stocks as $stock) {
+                $this->levels->add(new StockLevel($active[0], $stock->item, 0));
+            }
+
+            return array_map(static fn(Stock $stock): StockItem => $stock->item, $stocks);
+        });
+        if ($started !== []) {
+            $this->announce($before, self::availableOf($this->levels->stockOf($started)));
+        }
     }
 
     /**
@@ -547,12 +558,18 @@ final readonly class StockService
             foreach ($stocks as $stock) {
                 $byItem[(string) $stock->item] = $stock;
             }
+            // Levels made here, by item and stockroom: two parts of one item (two lines of one product) go back to
+            // one new level, never two, which the database refuses (F8).
+            $made = [];
             foreach ($taken as $part) {
                 $stock = $byItem[$part->item];
-                if (!$stock->putBack($part->stockroomId, $part->quantity)) {
+                $key = $part->item . '@' . $part->stockroomId;
+                if (isset($made[$key])) {
+                    $made[$key]->putBack($part->quantity);
+                } elseif (!$stock->putBack($part->stockroomId, $part->quantity)) {
                     $stockroom = $this->stockrooms->find($part->stockroomId);
                     if ($stockroom !== null) {
-                        $this->levels->add(new StockLevel($stockroom, $stock->item, $part->quantity));
+                        $this->levels->add($made[$key] = new StockLevel($stockroom, $stock->item, $part->quantity));
                     }
                 }
             }

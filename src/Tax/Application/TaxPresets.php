@@ -8,6 +8,7 @@ use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\PresetGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
@@ -38,6 +39,7 @@ final readonly class TaxPresets
         private TaxSettingsService $settings,
         private GeographyService $geography,
         private Translations $translations,
+        private Transactions $transactions,
     ) {}
 
     public function preset(TaxSetup $setup): TaxPreset
@@ -120,15 +122,18 @@ final readonly class TaxPresets
      */
     public function applyGroup(PresetGroup $preset): TaxGroupView
     {
-        $group = $this->group($preset->kind) ?? $this->groups->create(new SaveTaxGroup($this->groupName($preset->kind)));
-        foreach ($group->rates as $rate) {
-            $this->groups->removeRate($group->id, $rate->id);
-        }
-        foreach ($preset->rates as $rate) {
-            $this->groups->addRate($group->id, $rate);
-        }
+        // The group with all of the preset's rates in place of its own, or as it was.
+        return $this->transactions->run(function () use ($preset): TaxGroupView {
+            $group = $this->group($preset->kind) ?? $this->groups->create(new SaveTaxGroup($this->groupName($preset->kind)));
+            foreach ($group->rates as $rate) {
+                $this->groups->removeRate($group->id, $rate->id);
+            }
+            foreach ($preset->rates as $rate) {
+                $this->groups->addRate($group->id, $rate);
+            }
 
-        return $this->groups->group($group->id);
+            return $this->groups->group($group->id);
+        });
     }
 
     /**

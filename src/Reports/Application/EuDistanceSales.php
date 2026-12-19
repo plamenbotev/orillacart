@@ -92,7 +92,6 @@ final readonly class EuDistanceSales
         // Those it has no rate for first, then by this year's sales.
         usort($countries, static fn(array $a, array $b): int => [$a['collecting'], Money::of($b['this_year'])->compare(Money::of($a['this_year']))] <=> [$b['collecting'], 0]);
         $threshold = Money::of($tax->euThreshold);
-        $waiting = $this->jobs->waiting(ProjectOrders::TYPE);
 
         return new EuSalesReport(
             true,
@@ -105,7 +104,7 @@ final readonly class EuDistanceSales
             \in_array($tax->basis, [TaxBasis::EuOrigin->value, TaxBasis::ShopAddress->value], true),
             $converted,
             // Orders not counted yet, those whose counting failed included: the figures are short of them.
-            $waiting->due + $waiting->running + $this->jobs->failedCount(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
+            $this->jobs->unfinished(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
         );
     }
 }

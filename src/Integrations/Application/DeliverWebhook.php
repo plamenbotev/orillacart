@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
 use Psr\Clock\ClockInterface;
@@ -36,6 +37,7 @@ final readonly class DeliverWebhook implements JobHandler
         private ClockInterface $clock,
         private ShopManagers $managers,
         private LoggerInterface $logger,
+        private Transactions $transactions,
     ) {}
 
     public static function type(): string
@@ -89,7 +91,9 @@ final readonly class DeliverWebhook implements JobHandler
         $owner = $webhook->ownerId();
         if ($topic !== WebhookTopics::PING && ($owner === null || !$this->managers->holds($owner, Capability::EXTENSIONS))) {
             if ($webhook->ownerLeft($this->clock->now())) {
-                $this->webhooks->save($webhook);
+                $this->transactions->run(function () use ($webhook): void {
+                    $this->webhooks->save($webhook);
+                });
                 $this->logger->warning('Webhook "{name}" (#{id}) was switched off: the shop manager it was saved by no longer manages the shop. A manager who switches it on again answers for it.', ['name' => $webhook->name(), 'id' => $webhook->id()]);
             }
 
@@ -113,19 +117,25 @@ final readonly class DeliverWebhook implements JobHandler
             'X-OrillaCart-Attempt' => (string) $job->attempts,
             'X-OrillaCart-Signature' => 't=' . $time . ',v1=' . hash_hmac('sha256', $time . '.' . $body, $webhook->secret()),
         ]);
-        $this->webhooks->record(new WebhookDelivery($webhook->id(), $event, $topic, $job->attempts, $response->status, $response->error, $response->milliseconds, $this->clock->now()));
-        if (!$response->succeeded()) {
+        // What the receiver answered is kept once it answered: no transaction waits on the request.
+        $this->transactions->run(function () use ($webhook, $event, $topic, $job, $response): void {
+            $this->webhooks->record(new WebhookDelivery($webhook->id(), $event, $topic, $job->attempts, $response->status, $response->error, $response->milliseconds, $this->clock->now()));
             // A test is no event: it does not count for or against the webhook.
-            if ($topic !== WebhookTopics::PING && $job->attempts >= $this->maxAttempts()) {
-                $this->failedForGood($webhook);
+            if ($topic === WebhookTopics::PING) {
+                return;
             }
-
+            if (!$response->succeeded()) {
+                if ($job->attempts >= $this->maxAttempts()) {
+                    $this->failedForGood($webhook);
+                }
+            } elseif ($webhook->failedInARow() > 0) {
+                $webhook->delivered();
+                $this->webhooks->save($webhook);
+            }
+        });
+        if (!$response->succeeded()) {
             // The job keeps this: the server, not the address, whose path or query may hold the receiver's key.
             return JobOutcome::retry(\sprintf('%s answered %s', self::server($webhook->url()), $response->status ?? $response->error));
-        }
-        if ($topic !== WebhookTopics::PING && $webhook->failedInARow() > 0) {
-            $webhook->delivered();
-            $this->webhooks->save($webhook);
         }
 
         return JobOutcome::done();

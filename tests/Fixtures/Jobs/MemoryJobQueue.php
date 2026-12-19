@@ -258,11 +258,13 @@ final class MemoryJobQueue implements JobQueue
         $counts = [];
         foreach ($this->jobs as $job) {
             $name = $by === 'queue' ? $job['queue'] : $job['type'];
-            $count = $counts[$name] ?? ['due' => 0, 'running' => 0, 'later' => 0, 'next' => null];
+            $count = $counts[$name] ?? ['due' => 0, 'running' => 0, 'later' => 0, 'retrying' => 0, 'next' => null];
             if ($job['lockedUntil'] !== null && $job['lockedUntil'] > $now) {
                 ++$count['running'];
             } elseif ($job['at'] <= $now) {
                 ++$count['due'];
+            } elseif ($job['error'] !== null) {
+                ++$count['retrying'];
             } else {
                 ++$count['later'];
                 $count['next'] = $count['next'] === null ? $job['at'] : min($count['next'], $job['at']);
@@ -270,6 +272,6 @@ final class MemoryJobQueue implements JobQueue
             $counts[$name] = $count;
         }
 
-        return array_map(static fn(array $count): WaitingJobs => new WaitingJobs($count['due'], $count['running'], $count['later'], $count['next']?->format(\DATE_ATOM)), $counts);
+        return array_map(static fn(array $count): WaitingJobs => new WaitingJobs($count['due'], $count['running'], $count['later'], $count['next']?->format(\DATE_ATOM), retrying: $count['retrying']), $counts);
     }
 }

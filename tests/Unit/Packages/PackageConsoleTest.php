@@ -15,6 +15,7 @@ use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -150,6 +151,6 @@ final class PackageConsoleTest extends TestCase
             public function save(Package $package): void {}
 
             public function remove(Package $package): void {}
-        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-10 12:00:00'), new NullLogger());
+        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-10 12:00:00'), new NullLogger(), new ImmediateTransactions());
     }
 }

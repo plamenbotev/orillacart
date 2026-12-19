@@ -9,6 +9,7 @@ use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockLevel;
 use OrillaCart\Inventory\Domain\StockLevelRepository;
 use OrillaCart\Inventory\Domain\Stockroom;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryStockLevelRepository implements StockLevelRepository
 {
@@ -80,6 +81,7 @@ final class InMemoryStockLevelRepository implements StockLevelRepository
 
     public function add(StockLevel $level): void
     {
+        MappedKeys::refuseDuplicate($level, $this->levels);
         $this->levels[] = $level;
     }
 
@@ -87,8 +89,6 @@ final class InMemoryStockLevelRepository implements StockLevelRepository
     {
         $this->levels = array_values(array_filter($this->levels, static fn(StockLevel $other): bool => $other !== $level));
     }
-
-    public function flush(): void {}
 
     public function removeItems(array $items): void
     {
