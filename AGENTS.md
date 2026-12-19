@@ -77,9 +77,38 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 - No two files whose names differ only in letter case, nor two scripts that differ so without their extension
   (`bin/case-collisions`): on macOS and Windows one hides the other, and an import reaches the wrong one.
 
+**Safe to change** ([design 79](docs/designs/79-safe-by-construction.md))
+
+Most bugs found in this code were a rule written out again, or a safeguard one place forgot. So:
+
+- **One owner for each rule.** Before writing a decision (a price, a refusal, which stock an order holds, what a
+  provider's error means, how a list cell is written), find its owner and call it; if two places decide it, make
+  one call the other in the same change. A fix goes to the owner, never to the copy where the bug showed.
+- **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
+  them optional (a PHPStan rule); more is a request object with named constructors.
+- **Nothing leaves inside a transaction.** Mail sent in one is queued with it; an outbound request in one is a
+  broken contract. Ask a provider before the transaction that records its answer, or after it.
+- **Every change runs in a transaction, and is checked before it starts.** Parse and refuse first, then change.
+  A request says what it means: "all" is a field left out, never an empty list; a create refuses what exists.
+- **Two writers:** an entity changed after it is made carries `#[ORM\Version]`, one that is only added is
+  `readOnly`; a statement past the entities moves the version. A limit shared by buyers is a conditional update
+  or a unique key, never a count read before the change.
+- **The fakes are as strict as the real thing.** An in-memory store extends `InMemoryEntities` (it reads the
+  mapping's keys and version); a port with a real and a fake implementation has one contract test run on both.
+- **A view names the right it needs** (`#[Shows]`); the route's right is not enough.
+- **Bound before you build.** A host function of the script language checks the room left before it makes its
+  output; a host limit is not catchable by the script.
+- **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock.
+- **Contracts and invariants.** Data that must hold (money, stock) is an invariant that always throws. A rule
+  of the code is `Contract::holds()`: it throws in tests and with `WP_DEBUG`, and logs in production. Do not
+  use PHP's `assert()` for either: production servers switch it off.
+- **Admin scripts** load and save through TanStack Query and `useForm`; pickers keep ids; amounts are
+  `MoneyControl`. **Storefront** forms send through `send()`.
+
 **Tests**
 
-- A fix comes with the test that failed before it. Unit tests use the fakes in `tests/Fixtures`; a class that
+- A fix comes with the test that failed before it, and a look for the same mistake elsewhere: the copy that
+  was not fixed is the next bug. Unit tests use the fakes in `tests/Fixtures`; a class that
   two tests share has its own file.
 - Integration tests leave the database as they found it and pass in any order.
 - What two requests at once must not do (place a cart's order twice, sell a piece twice, open a second payment) is

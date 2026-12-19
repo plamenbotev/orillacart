@@ -1,0 +1,166 @@
+# 79 · Safe by construction: one owner for each rule, safeguards that cannot be skipped
+
+Status: approved (2026-12-19), being built. PLAN items 1063 onwards.
+
+A review of `a83002ac` found 57 problems. A second set of reviewers checked each against the code: 56 hold.
+Most of them have one of four causes, and each cause has been fixed before, one case at a time:
+
+1. **A rule is written out again instead of called.** An order's price is rebuilt by hand in five places from a
+   function with 18 optional inputs; each fix reached one copy (the history shows three). The same with the
+   queue's "is there work left" count (six places, four wrong), the zip's file filter against the package's own
+   path rule, uninstall against install, the payment gateway's errors in `close()` against `check()`.
+2. **A safeguard exists, but each place must remember it.** Sending after the commit (`OnceKept`), locks, the
+   script budget checked before the output is built, rights checked for the data a route returns; on the admin
+   screens the latest answer winning (`useLatest`), the leave guard, the money field.
+3. **The fakes are kinder than the real thing.** The entity manager in the tests cannot close, the in-memory
+   stores take two rows with one key, the gateways never answer 409, no test runs with a shop zone other than
+   UTC or under a small memory limit. The unit tests stayed green on exactly what production does.
+4. **A change is made before the request is checked**, and the error is taken to mean nothing changed.
+
+This design removes the causes, not the cases. Where a mistake can be made impossible (by a type, the database,
+or one entry point), it is; where it cannot, a check refuses it; what neither can catch is named for review.
+
+## Decisions
+
+The owner asked for the strongest, enterprise-grade choice in each case (2026-12-19).
+
+### 1. One owner for each decision, reached through a typed request
+
+A decision the shop makes in more than one place (an order's price, a coupon's refusal, which stock an order
+holds, what a provider's error means) lives in one method, and callers cannot build its input themselves.
+
+- **Pricing** takes one `PricingRequest`, made only by its named constructors: `forCart()`, `forOrder()` (from
+  the order as kept, with its kept prices, changes, charges, answers, gift and add-on lines and the import
+  decision it was made on) and `forManual()`. Editing an order and paying again both price with
+  `PricingRequest::forOrder($order)->with(...)`. The goods' reverse charge is decided inside pricing, once.
+- **Gateways** translate a provider's answer in one place each, into one of three: refused (final), not now
+  (try again, keep it pending) and still in flight (the same key is being worked on: keep it pending).
+- **Coupons** have one `Coupon::customerRefusal()` for every rule about who the customer is.
+- **Orders** say which stock they hold (`Order::stockHeld()`), whatever their status or payment.
+
+**Checked:** a PHPStan rule refuses a public method in `Application` or `Domain` with more than 6 parameters or
+more than 3 optional ones. A wide list of optional inputs is how a forgotten one compiled.
+
+### 2. Nothing leaves the shop while a transaction is open
+
+A mail, a webhook or a call to a mailing list made inside a transaction cannot be taken back when it rolls back.
+
+- **Mail goes through the queue.** `Mailer::send()` called inside a transaction does not send: it pushes a mail
+  job in the same transaction, so the mail is kept or dropped with the data it is about. Outside a transaction
+  it sends at once, as now. The queue's table is in the shop's database, so this is one commit.
+- **Outbound requests** (`OutboundRequests`) refuse to run inside a transaction: a payment provider is asked
+  before the transaction that records its answer, or after it, never in it.
+
+**Checked:** a contract (decision 9) in `OutboundRequests`; the in-memory transactions of the unit tests keep
+the same rule, and so does a test of `Mailer`.
+
+### 3. Two writers cannot overwrite each other; the database holds shared limits
+
+- **Every entity that is changed after it is made carries a version** (`#[ORM\Version]`). Doctrine refuses to
+  save a copy someone else changed in the meantime (`OptimisticLockException`). `Transactions::runRetrying()`
+  takes that as the database giving way and runs the work again on fresh data; elsewhere the caller is answered
+  409, "it was changed meanwhile: look again". An entity that is only ever added is marked `readOnly`.
+- **A statement that goes past the entities** (`increment`, bulk updates) adds one to the version too.
+- **A limit shared by several buyers** (a delivery slot's orders a day) is one row changed by a conditional
+  update (`… SET booked = booked + 1 WHERE booked < limit`): when no row changed, it is full. Two rows that must
+  not exist are a unique key.
+
+**Checked:** `FreshEntitiesTest` fails for an entity that is neither versioned nor `readOnly`, and for a
+statement on a versioned table that does not move its version. The in-memory stores read the same mapping
+(decision 5), so they refuse a stale copy and a second row with one key, as MySQL does.
+
+### 4. A change is whole or not at all
+
+- **Every change runs in a transaction.** The in-memory stores already refuse a write outside one; Doctrine does
+  too now: a flush with no transaction open is a contract failure. So a refusal found halfway rolls everything
+  back, and "refused, so nothing changed" becomes true.
+- **The in-memory transactions roll back** what was written in them when the work throws, as the database does.
+- **A failed flush no longer poisons the request.** Doctrine closes its entity manager after a failed flush; the
+  container's entity manager is now one that is opened again (`ReopenedEntityManager`): the retry, the next job of
+  a worker and the next request in the same process each get an open one.
+- **A request says what it means.** No "an empty list means everything", no create that quietly overwrites:
+  "all" is said by leaving the field out, and a create refuses what exists.
+
+**Checked:** the contract in the flush listener; the in-memory transactions; a test of the retry after a
+failed flush.
+
+### 5. The fakes are as strict as the real thing
+
+- **The in-memory stores share one base** (`InMemoryEntities`) that reads each entity's Doctrine mapping: its
+  unique keys, its version, its `readOnly`. A second row with one key, a stale copy or a changed read-only row
+  fails the unit test as it fails MySQL.
+- **A port with both a real and a fake implementation has one contract test**, run against the fake in the unit
+  tests and against the real one in the integration tests (the search index, the job queue, the gateways'
+  answers, the clock). `PortContractsTest` lists them and fails for a fake whose port has none.
+- **The integration tests run in a shop whose zone is not UTC** (Europe/Sofia), and the tests of the script host
+  functions run under a small memory limit.
+
+### 6. Rights and limits are decided by what is returned, not by the route
+
+- **A view names the right it needs** (`#[Shows(Capability::VIEW_ORDERS)]` on `OrderView`). The responder refuses
+  to send a view to a caller without that right, whichever route made it. A route that previews an order under
+  Settings can no longer leak one.
+- **Script host functions build their output through the budget** (`Context::room()` before, never only after).
+  A limit the host enforces is an error a script cannot catch.
+- **One rule for time**: text without a zone is read in the shop's zone; moments are stored and compared in UTC;
+  dates are made only through the clock.
+- **What the caller only says is never trusted as who they are or what they signed**: the shop's own address is
+  the signed authority, and stored errors are keyed on proven callers only.
+
+**Checked:** `ShownViewsTest` fails for a view without `#[Shows]`; disallowed calls (decision 8); one test that
+gives every host function the largest input the budget allows, in a process with a 128 MB limit, and expects a
+budget error, never a crash.
+
+### 7. Admin screens and the storefront share one way to load, save and send
+
+- **Server data on the admin screens goes through TanStack Query** (`@tanstack/react-query`): only the latest
+  answer for a key is shown, a save updates the record everywhere it is shown, and a record is one shape whether
+  it came from a read or a save (one presenter per record kind on the server).
+- **Forms use one `useForm` hook**: the draft, the saved copy, the leave guard and the busy flag in one; a save
+  keeps what was typed while it ran.
+- **Pickers keep ids**, never names. **Amounts** are `MoneyControl`.
+- **The storefront sends through one `send(form, …)`**: locks the form, drops a stale answer, opens it again
+  after the browser's Back.
+
+**Checked:** ESLint rules: no `apiFetch` outside the data modules, no `.then(setX)` on a request, no amount in a
+plain `TextControl`.
+
+### 8. Calls that belong to one owner are refused elsewhere
+
+`spaze/phpstan-disallowed-calls` (already in use for hooks) refuses, outside the one class that owns each:
+`get_the_title()` (the stored name is read raw), `set_role()`, `wp_mail()`, `date_default_timezone_get()`,
+`new \DateTimeImmutable()` with a string, `json_decode()` without its flags, `http_build_query()`. And
+`jscpd` in `bin/check` refuses copied blocks of PHP and TypeScript.
+
+### 9. Contracts in the code
+
+PHP's `assert()` is switched off on production servers and cannot be switched on from the code, so the shop
+does not rely on it. Two kinds of check instead:
+
+- **An invariant** of the shop's data (a refund never above what is left, a stock level never below zero where
+  it may not be) throws always, in production too, with a domain error.
+- **A contract** of the code (no mail sent inside a transaction, no flush outside one, an entity manager open
+  when used) is `Contract::holds($condition, $message)`: in the tests and with `WP_DEBUG` it throws
+  (`ContractBroken`); in production it logs the failure with its trace and carries on, so a shop is never
+  stopped by a programming mistake it could live with, and the mistake is still seen.
+
+The admin scripts have `invariant()` for the same purpose: it throws in development builds and logs in
+production builds.
+
+## What this makes impossible, what it only catches
+
+| Impossible | Caught by a check | Still for review |
+| --- | --- | --- |
+| A forgotten pricing input; mail for data that was rolled back; one writer silently undoing another; a second row with one key; half a change kept; an order leaked through another area's route; a stale answer shown; a script catching a host limit | A fake that drifts from its port; a broken round trip (export → import, install → uninstall, reprice unchanged); a call reserved to its owner; a copied block | The same rule written twice in other words |
+
+## Build order
+
+1. The checks and the contracts: `Contract`, the PHPStan rules, the flush listener, `InMemoryEntities` with
+   rollback, `PortContractsTest`, the Sofia zone, `ReopenedEntityManager` (fixes 1, 8).
+2. Versions and shared limits (fixes 15, 34, 43, 6).
+3. Mail through the queue, outbound requests outside transactions (fixes 38).
+4. One pricing request (fixes 4, 11, 13, 14) and the other single owners (3, 7, 9, 10, 35, 36, 37).
+5. Views name their right, script budgets, time, callers' claims (20–23, 26, 27, 44, 47–49).
+6. Import and export round trips, search, jobs (12, 16–19, 39–42, 45).
+7. Admin and storefront on the shared layer (2, 5, 28–33, 52–56).
+8. The rest (24, 25, 50, 51, 57), then a fresh review for the four causes above.
