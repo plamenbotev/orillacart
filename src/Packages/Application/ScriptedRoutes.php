@@ -44,6 +44,12 @@ final class ScriptedRoutes implements DynamicRoutes
 
     public function __construct(private readonly PackageService $packages) {}
 
+    /** Whether the extension a route is of is stopped now: asked of its row, not of the list it was registered from. */
+    public function stopped(string $slug): bool
+    {
+        return $this->packages->isStopped($slug);
+    }
+
     public function routes(): array
     {
         // Read anew each time the REST routes register: an extension enabled since is in, one uninstalled is out.

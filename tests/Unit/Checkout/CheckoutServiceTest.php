@@ -89,7 +89,9 @@ final class CheckoutServiceTest extends TestCase
     public function testCashOnDeliveryPutsTheOrderOnHoldTakesTheStockAndEmptiesTheCart(): void
     {
         $owner = $this->cart([10, 2], [20, 1]);
-        // Counted from the checkout on: setting up the shop saves products in transactions too.
+        // Counted from the checkout on: setting up the shop saves products in transactions too. The jobs it
+        // pushes run after it, in transactions of their own, so they wait here.
+        $this->shop->jobs->immediate = false;
         $before = $this->shop->transactions->outermost;
 
         $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
@@ -172,6 +174,7 @@ final class CheckoutServiceTest extends TestCase
     public function testAFreeOrderNeedsNoPaymentAndGoesStraightToProcessing(): void
     {
         $owner = $this->cart([30, 1]);
+        $this->shop->jobs->immediate = false;
         $before = $this->shop->transactions->outermost;
         $placed = $this->shop->checkout->placeOrder($owner, $this->order(null, rate: null));
 

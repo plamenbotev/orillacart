@@ -178,13 +178,14 @@ final class SecondAuditTest extends TestCase
     public function testAQueryReadsWhatItMayFilterOn(): void
     {
         $declared = ['sku' => ['text', []], 'points' => ['number', []]];
-        $query = ObjectDefinitions::query(['where' => ['sku in' => ['a', 'b'], 'points' => null, 'created_at >=' => '2026-01-01'], 'order_by' => '-points', 'limit' => 10], $declared, ['sku', 'points']);
-        self::assertSame([['sku', 'in', ['a', 'b'], 'text'], ['points', '=', null, 'number'], ['created_at', '>=', '2026-01-01', 'moment']], $query->where);
+        $query = ObjectDefinitions::query(['where' => ['sku in' => ['a', 'b'], 'points' => null, 'created_at >=' => '2026-01-01'], 'order_by' => '-points', 'limit' => 10], $declared, ['sku', 'points'], self::now());
+        // A moment without a zone is the shop's, compared in UTC (PLAN 1087): midnight in Sofia is 22:00 the day before.
+        self::assertSame([['sku', 'in', ['a', 'b'], 'text'], ['points', '=', null, 'number'], ['created_at', '>=', '2025-12-31T22:00:00+00:00', 'moment']], $query->where);
         self::assertSame(['points', true, 10], [$query->orderBy, $query->descending, $query->limit]);
 
         $next = ObjectDefinitions::nextCursor('points', [7, 12]);
-        self::assertSame([7, 12], ObjectDefinitions::query(['order_by' => 'points', 'after' => $next], $declared, ['sku', 'points'])->cursor);
-        self::assertSame([12], ObjectDefinitions::query(['after' => 12], $declared, ['sku'])->cursor);
+        self::assertSame([7, 12], ObjectDefinitions::query(['order_by' => 'points', 'after' => $next], $declared, ['sku', 'points'], self::now())->cursor);
+        self::assertSame([12], ObjectDefinitions::query(['after' => 12], $declared, ['sku'], self::now())->cursor);
     }
 
     /**
@@ -209,7 +210,13 @@ final class SecondAuditTest extends TestCase
     {
         $this->expectException(ScriptError::class);
         $this->expectExceptionMessage($message);
-        ObjectDefinitions::query($map, ['sku' => ['text', []], 'note' => ['text', []]], ['sku']);
+        ObjectDefinitions::query($map, ['sku' => ['text', []], 'note' => ['text', []]], ['sku'], self::now());
+    }
+
+    /** The shop's clock, in a zone that is not UTC. */
+    private static function now(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('2026-12-19 12:00:00', new \DateTimeZone('Europe/Sofia'));
     }
 
     public function testAStripeWebhookIsVerified(): void

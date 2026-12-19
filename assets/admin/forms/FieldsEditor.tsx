@@ -10,6 +10,7 @@ import {
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { MoneyControl } from '../shared/MoneyControl';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import {
 	FILE_TYPES,
@@ -474,8 +475,7 @@ function FieldForm( {
 				</fieldset>
 			) }
 			{ priced && field.kind !== 'choice' && (
-				<TextControl
-					__next40pxDefaultSize
+				<MoneyControl
 					label={ __(
 						'Price added to each item when answered',
 						'orillacart'
@@ -668,8 +668,7 @@ function ChoicesEditor( {
 							}
 						/>
 						{ priced && (
-							<TextControl
-								__next40pxDefaultSize
+							<MoneyControl
 								label={ __( 'Price added', 'orillacart' ) }
 								value={ choice.price ?? '' }
 								onChange={ ( price ) =>

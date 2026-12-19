@@ -52,8 +52,8 @@ the test data** removes them all.
 - *"Show me the test data."*
 - *"Remove the test data."*
 
-Removing cancels open test orders first, so that their stock comes back, then removes them and the test
-customers. Sales and real customers are never touched.
+Removing gives back the stock each test order still holds, paid or not, cancelling those still open, then
+removes them and the test customers. Sales and real customers are never touched.
 
 ### An extra guard
 

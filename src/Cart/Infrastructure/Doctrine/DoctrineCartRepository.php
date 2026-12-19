@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartRepository;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineCartRepository implements CartRepository
@@ -16,13 +16,7 @@ final readonly class DoctrineCartRepository implements CartRepository
 
     public function find(int $id, bool $lock = false): ?Cart
     {
-        $cart = $this->entityManager->find(Cart::class, $id);
-        if ($cart !== null && $lock) {
-            // Read again under the lock: a copy loaded earlier in the request may be older than the row.
-            $this->entityManager->refresh($cart, LockMode::PESSIMISTIC_WRITE);
-        }
-
-        return $cart;
+        return $lock ? LockedReads::find($this->entityManager, Cart::class, $id) : $this->entityManager->find(Cart::class, $id);
     }
 
     public function findByToken(#[\SensitiveParameter] string $token): ?Cart
@@ -42,7 +36,7 @@ final readonly class DoctrineCartRepository implements CartRepository
 
     public function takeUnowned(int $cartId, int $customerId): bool
     {
-        $taken = $this->entityManager->createQuery('UPDATE ' . Cart::class . ' c SET c.customerId = :customer WHERE c.id = :id AND c.customerId IS NULL')
+        $taken = $this->entityManager->createQuery('UPDATE ' . Cart::class . ' c SET c.version = c.version + 1, c.customerId = :customer WHERE c.id = :id AND c.customerId IS NULL')
             ->setParameter('customer', $customerId)
             ->setParameter('id', $cartId)
             ->execute();

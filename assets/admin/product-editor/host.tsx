@@ -3,7 +3,6 @@
  * plugin, or a site that turned the block editor off for products). The forms ask it for the post, its meta and
  * when the post is saved, and work the same in both.
  */
-import apiFetch from '@wordpress/api-fetch';
 import { dispatch, useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import {
@@ -16,6 +15,7 @@ import {
 import { store as noticesStore } from '@wordpress/notices';
 
 import { errorMessage } from '../shared/api';
+import { fetchPostMeta, savePostMeta } from './postMeta';
 
 export type Meta = Record< string, unknown >;
 
@@ -119,11 +119,9 @@ class ClassicPost {
 		);
 		this.postId = id > 0 ? id : null;
 		if ( this.postId !== null ) {
-			apiFetch< { meta?: Meta } >( {
-				path: `/wp/v2/orillacart_product/${ this.postId }?context=edit&_fields=meta`,
-			} )
-				.then( ( post ) => {
-					this.meta = post.meta ?? {};
+			fetchPostMeta( this.postId )
+				.then( ( meta ) => {
+					this.meta = meta ?? {};
 					this.changed();
 				} )
 				.catch( ( error: unknown ) =>
@@ -206,12 +204,8 @@ class ClassicPost {
 				this.postId !== null &&
 				Object.keys( this.edits ).length > 0
 			) {
-				const saved = await apiFetch< { meta?: Meta } >( {
-					path: `/wp/v2/orillacart_product/${ this.postId }?context=edit&_fields=meta`,
-					method: 'POST',
-					data: { meta: this.edits },
-				} );
-				this.meta = saved.meta ?? this.snapshot;
+				const saved = await savePostMeta( this.postId, this.edits );
+				this.meta = saved ?? this.snapshot;
 				this.edits = {};
 			}
 			for ( const save of this.saves ) {

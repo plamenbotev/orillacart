@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Fixtures\Jobs;
+
+use OrillaCart\Jobs\Application\Dto\NewJob;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\FailedJobs;
+use OrillaCart\Jobs\Application\JobQueue;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What every queue of jobs does, MySQL's and the tests' alike (design 79, PLAN 1068): workers take different jobs,
+ * a job pushed again while it ran runs again, a held job stays taken, a dead worker's jobs are taken over, and a
+ * job given up waits among the failed ones until the shop retries it.
+ */
+abstract class JobQueueContract extends TestCase
+{
+    protected \DateTimeImmutable $now;
+    protected \DateTimeImmutable $lockedUntil;
+
+    abstract protected function queue(): JobQueue;
+
+    abstract protected function failed(): FailedJobs;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->now = new \DateTimeImmutable('2030-01-01 12:00:00');
+        $this->lockedUntil = $this->now->modify('+5 minutes');
+    }
+
+    public function testWorkersTakeDifferentJobsAndAJobPushedWhileRunningRunsAgain(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1'), $this->job('2')], $this->now);
+
+        $first = $queue->claim(['test'], 1, 'one', $this->now, $this->lockedUntil);
+        $second = $queue->claim(['test'], 10, 'two', $this->now, $this->lockedUntil);
+        self::assertSame(['1'], self::keys($first));
+        self::assertSame(['2'], self::keys($second), 'the first one is taken');
+        self::assertSame([], $queue->claim(['test'], 10, 'three', $this->now, $this->lockedUntil));
+        self::assertSame([], $queue->claim(['other'], 10, 'three', $this->now->modify('+1 hour'), $this->lockedUntil), 'another lane');
+
+        $queue->push([$this->job('1')], $this->now);
+        $queue->complete($first);
+        $again = $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil);
+        self::assertSame([['1', 2]], array_map(static fn(QueuedJob $job): array => [$job->uniqueKey, $job->version], $again), 'it changed while it ran');
+        $queue->complete($again);
+        $queue->reschedule($second[0], $this->now->modify('+1 day'));
+
+        $waiting = $queue->waitingByQueue($this->now)['test'];
+        self::assertSame([0, 0, 1], [$waiting->due, $waiting->running, $waiting->later], 'one waits for its sale');
+        self::assertSame(1, $queue->pending('test.job'));
+    }
+
+    public function testWhatWaitsOfOneTypeIsCountedAsTheOverviewCountsIt(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1'), $this->job('2'), $this->job('3')], $this->now);
+        $claimed = $queue->claim(['test'], 1, 'one', $this->now, $this->lockedUntil);
+        $queue->reschedule($queue->claim(['test'], 1, 'two', $this->now, $this->lockedUntil)[0], $this->now->modify('+1 day'));
+
+        $waiting = $queue->waitingOfType('test.job', $this->now);
+        self::assertSame([1, 1, 1], [$waiting->due, $waiting->running, $waiting->later]);
+        self::assertEquals($queue->waitingByType($this->now)['test.job'], $waiting, 'as the overview counts it');
+        $none = $queue->waitingOfType('test.none', $this->now);
+        self::assertSame([0, 0, 0], [$none->due, $none->running, $none->later]);
+        self::assertCount(1, $claimed);
+    }
+
+    public function testAKeyPushedAgainTakesTheNewPayloadAndAHeldJobStaysTaken(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1', ['price' => '10'])], $this->now);
+        $queue->push([$this->job('1', ['price' => '12'])], $this->now);
+
+        $claimed = $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil);
+        self::assertSame([['price' => '12']], array_map(static fn(QueuedJob $job): array => $job->payload, $claimed));
+
+        $queue->hold($claimed, $this->lockedUntil->modify('+1 hour'));
+        self::assertSame([], $queue->claim(['test'], 10, 'two', $this->lockedUntil, $this->lockedUntil->modify('+5 minutes')), 'its worker holds it longer');
+    }
+
+    public function testJobsWithoutAKeyAreEachKeptAndAStaleLockIsTakenOver(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job(null), $this->job(null)], $this->now);
+        self::assertCount(2, $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil));
+
+        $taken = $queue->claim(['test'], 10, 'two', $this->lockedUntil, $this->lockedUntil->modify('+5 minutes'));
+        self::assertSame([2, 2], array_map(static fn(QueuedJob $job): int => $job->attempts, $taken), 'its worker died: each used an attempt');
+    }
+
+    public function testAPendingJobIsCancelledByItsKeyAndAPersonErasedTakesTheirsAlong(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1'), $this->job('2', ['to' => 'Ada@Example.com']), $this->job('3', ['to' => 'grace@example.com'])], $this->now);
+
+        self::assertTrue($queue->cancel('test.job', '1', $this->now));
+        self::assertFalse($queue->cancel('test.job', '1', $this->now), 'gone');
+        self::assertSame(1, $queue->forgetMentioning('test.job', 'ada@example.com'), 'the address whole, in any case');
+        self::assertSame(['3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
+    }
+
+    public function testAJobAddedUnlessQueuedLeavesTheOneThereAsItIs(): void
+    {
+        $queue = $this->queue();
+        self::assertTrue($queue->add($this->job('1', ['after' => 0]), $this->now));
+        $queue->push([$this->job('1', ['after' => 100])], $this->now);
+        self::assertFalse($queue->add($this->job('1', []), $this->now), 'one waits with the key');
+
+        $claimed = $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil);
+        self::assertSame([[['after' => 100], 2]], array_map(static fn(QueuedJob $job): array => [$job->payload, $job->version], $claimed), 'its page and version kept');
+        self::assertFalse($queue->add($this->job('1', []), $this->now), 'nor while it runs');
+        $queue->complete($claimed);
+        self::assertTrue($queue->add($this->job('1', []), $this->now), 'once it is done');
+    }
+
+
+    public function testAFailedJobWaitsUntilTheShopRetriesIt(): void
+    {
+        $queue = $this->queue();
+        $failed = $this->failed();
+        $queue->push([$this->job('7', ['order' => 7])], $this->now);
+        $job = $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)[0];
+        $queue->retry($job, 'Timeout', $this->now->modify('+1 minute'));
+        self::assertSame([], $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil), 'not yet');
+
+        $job = $queue->claim(['test'], 10, 'one', $this->now->modify('+1 minute'), $this->lockedUntil)[0];
+        self::assertSame(2, $job->attempts);
+        $queue->fail($job, 'Still timing out', $this->now);
+        self::assertSame(0, $queue->pending('test.job'));
+
+        $list = $failed->list('test.job', 10);
+        self::assertSame([['7', ['order' => 7], 'Still timing out', 2]], array_map(static fn($job): array => [$job->uniqueKey, $job->payload, $job->error, $job->attempts], $list));
+
+        self::assertSame(1, $failed->retry([$list[0]->id], $this->now));
+        self::assertSame(0, $failed->count('test.job'));
+        $again = $queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil);
+        self::assertSame([[['order' => 7], 1]], array_map(static fn(QueuedJob $job): array => [$job->payload, $job->attempts], $again), 'with fresh attempts');
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function job(?string $key, array $payload = []): NewJob
+    {
+        return new NewJob('test', 'test.job', $payload, $key, $this->now);
+    }
+
+    /**
+     * @param list<QueuedJob> $jobs
+     *
+     * @return list<?string>
+     */
+    private static function keys(array $jobs): array
+    {
+        return array_map(static fn(QueuedJob $job): ?string => $job->uniqueKey, $jobs);
+    }
+}

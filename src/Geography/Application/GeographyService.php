@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Geography\Application;
 
+use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\Dto\CountryView;
 use OrillaCart\Geography\Application\Dto\LocationView;
 use OrillaCart\Geography\Application\Dto\StateView;
@@ -48,18 +49,20 @@ final readonly class GeographyService
      *
      * @return list<string>
      */
-    public function addressLines(string $firstName, string $lastName, string $street, string $city, string $postcode, string $country, ?string $state, ?string $format = null): array
+    public function addressLines(AddressData $address, ?string $format = null): array
     {
+        $country = $address->country;
+        $state = $address->state;
         $found = $country === '' ? null : $this->countries->find($country);
         $region = $state === null || $state === '' ? null : $found?->state($state);
 
         return AddressFormat::lines($format ?? AddressFormat::of($country), [
-            'name' => trim("{$firstName} {$lastName}"),
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'street' => $street,
-            'city' => $city,
-            'postcode' => $postcode,
+            'name' => trim("{$address->firstName} {$address->lastName}"),
+            'first_name' => $address->firstName,
+            'last_name' => $address->lastName,
+            'street' => $address->street,
+            'city' => $address->city,
+            'postcode' => $address->postcode,
             'state' => $region === null ? (string) $state : $region->name,
             'state_code' => (string) $state,
             'country' => $found === null ? $country : $found->name,

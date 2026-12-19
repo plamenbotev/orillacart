@@ -1,5 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 
+import { geographyKeys } from '../shared/geography';
+
 export interface TaxRate {
 	id: number;
 	country: string;
@@ -78,6 +80,18 @@ export type TaxSettingsInput = Omit<
 >;
 
 const BASE = '/orillacart/v1/tax';
+
+/** The keys of the tax screen's data in the page's cache (shared/query). */
+export const taxKeys = {
+	groups: [ 'tax', 'groups' ] as const,
+	settings: [ 'tax', 'settings' ] as const,
+	euSales: [ 'tax', 'eu-sales' ] as const,
+	importSchemes: [ 'tax', 'import-schemes' ] as const,
+	nexusThresholds: [ 'tax', 'nexus-thresholds' ] as const,
+	nexusReport: [ 'tax', 'nexus-report' ] as const,
+	countries: geographyKeys.countries,
+	states: geographyKeys.states,
+};
 
 export function fetchGroups(): Promise< TaxGroup[] > {
 	return apiFetch< TaxGroup[] >( { path: `${ BASE }/groups` } );

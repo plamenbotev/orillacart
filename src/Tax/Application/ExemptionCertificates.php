@@ -9,8 +9,10 @@ use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Forms\Domain\CleanText;
 use OrillaCart\Forms\Domain\FormRuleViolation;
 use OrillaCart\Forms\Domain\UploadInspector;
+use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Files\PrivateFiles;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -48,6 +50,7 @@ final readonly class ExemptionCertificates
         private ExemptionMail $mail,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private ShopCalendar $calendar,
     ) {}
 
     public function accepts(): bool
@@ -88,7 +91,7 @@ final readonly class ExemptionCertificates
                 ExemptionReason::from($command->reason),
                 $command->certificate,
                 array_values(array_unique(array_map(strtoupper(...), $command->regions))),
-                $command->expiresOn === null ? null : new \DateTimeImmutable($command->expiresOn),
+                $command->expiresOn === null ? null : ShopTime::day($command->expiresOn, $this->calendar->timezone()),
                 '',
                 $this->clock->now(),
             );
@@ -153,7 +156,7 @@ final readonly class ExemptionCertificates
             // Empty holds everywhere, EU VAT included: the shop says so for a certificate a customer sent.
             throw new RuleViolation('Say where the certificate holds, such as US-TX.', 'orillacart_invalid_exemption');
         }
-        $exemption->approve($this->clock->now(), $regions, $command->expiresOn === null ? null : new \DateTimeImmutable($command->expiresOn), true);
+        $exemption->approve($this->clock->now(), $regions, $command->expiresOn === null ? null : ShopTime::day($command->expiresOn, $this->calendar->timezone()), true);
 
         return $this->reviewed($exemption);
     }
@@ -199,10 +202,12 @@ final readonly class ExemptionCertificates
     /** The copies of a customer's certificates go with their account. */
     public function forgetCustomer(int $customerId): void
     {
-        foreach ($this->exemptions->ofCustomer($customerId) as $exemption) {
+        $exemptions = $this->exemptions->ofCustomer($customerId);
+        $this->transactions->run(fn() => $this->exemptions->removeOfCustomer($customerId));
+        // The copies once the exemptions are gone, as remove() does: a removal that failed keeps both.
+        foreach ($exemptions as $exemption) {
             $this->forgetFile($exemption);
         }
-        $this->exemptions->removeOfCustomer($customerId);
     }
 
     /**

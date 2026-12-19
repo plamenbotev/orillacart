@@ -1,11 +1,11 @@
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { useServer } from '../shared/query';
 import { AgentsCard } from './AgentsCard';
 import { ApiKeysCard } from './ApiKeysCard';
 import { AssistantCard } from './AssistantCard';
-import { type AssistantCatalogue, fetchAssistantCatalogue } from './api';
+import { fetchAssistantCatalogue, integrationKeys } from './api';
 import { WebhooksCard } from './WebhooksCard';
 import { Page } from '../shared/ui';
 
@@ -14,16 +14,12 @@ import { Page } from '../shared/ui';
  * agents that buy, webhooks it calls.
  */
 export function IntegrationsScreen() {
-	const [ catalogue, setCatalogue ] = useState< AssistantCatalogue | null >(
-		null
+	const read = useServer(
+		integrationKeys.catalogue,
+		fetchAssistantCatalogue
 	);
-	const [ error, setError ] = useState< string | null >( null );
-
-	useEffect( () => {
-		fetchAssistantCatalogue()
-			.then( setCatalogue )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) );
-	}, [] );
+	const catalogue = read.data ?? null;
+	const error = read.error === null ? null : errorMessage( read.error );
 
 	return (
 		<Page title={ __( 'Integrations', 'orillacart' ) }>

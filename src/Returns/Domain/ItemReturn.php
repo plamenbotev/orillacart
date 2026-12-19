@@ -21,6 +21,11 @@ class ItemReturn
     public const int MAX_COMMENT_LENGTH = 1000;
     public const int MAX_ANSWER_LENGTH = 2000;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

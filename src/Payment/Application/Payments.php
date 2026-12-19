@@ -124,13 +124,40 @@ final readonly class Payments
                 $closed = $gateway->close($reference, $settings);
             } catch (ProviderUnavailable $e) {
                 throw new PaymentProviderUnavailable($e->provider, $e->getMessage(), $e);
+            } catch (\Throwable $e) {
+                // An add-on's gateway that broke: whether the payment can still be made is not known.
+                $this->logger->error('Payment method {gateway} failed to close payment {payment} of order {order}: {message}', ['gateway' => $open->gateway(), 'payment' => $open->id(), 'order' => $orderId, 'message' => $e->getMessage(), 'exception' => $e]);
+
+                throw new PaymentProviderUnavailable($this->methods->findByGateway($open->gateway())?->name() ?? $gateway->defaultName(), $e->getMessage(), $e);
             }
-            if (!$closed) {
+            if (!$closed || !$this->cancelled($open->id())) {
                 throw new PaymentRuleViolation('The payment started before for this order may have gone through. Look at the order in a few minutes: if it still waits for payment, pay it then.', 'orillacart_earlier_payment_open');
             }
-            $open->cancel($this->clock->now());
-            $this->keep($open);
         }
+    }
+
+    /**
+     * Cancels a payment its provider closed, read again under its lock (F34): the copy read before the provider was
+     * asked may be older than the row, as when the customer's return completed it meanwhile.
+     *
+     * @return bool false when it was paid meanwhile, so another must not start; true when it is cancelled, or ended
+     *              unpaid before
+     */
+    private function cancelled(int $paymentId): bool
+    {
+        return $this->transactions->run(function () use ($paymentId): bool {
+            $payment = $this->payments->find($paymentId, true);
+            if ($payment === null || $payment->endedUnpaid()) {
+                return true;
+            }
+            if ($payment->isSettled() || $payment->isHeld()) {
+                return false;
+            }
+            $payment->cancel($this->clock->now());
+            $this->payments->save($payment);
+
+            return true;
+        });
     }
 
     /** Saves the payment in a transaction of its own, between calls to its provider. */

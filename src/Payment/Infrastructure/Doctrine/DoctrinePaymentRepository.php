@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use OrillaCart\Payment\Domain\Payment;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentStatus;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrinePaymentRepository implements PaymentRepository
 {
@@ -17,13 +17,7 @@ final readonly class DoctrinePaymentRepository implements PaymentRepository
 
     public function find(int $id, bool $lock = false): ?Payment
     {
-        $payment = $this->entityManager->find(Payment::class, $id);
-        if ($payment !== null && $lock) {
-            // Read again under the lock: a copy loaded earlier in the request may be older than the row.
-            $this->entityManager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
-        }
-
-        return $payment;
+        return $lock ? LockedReads::find($this->entityManager, Payment::class, $id) : $this->entityManager->find(Payment::class, $id);
     }
 
     public function findByReference(string $gateway, string $reference): ?Payment

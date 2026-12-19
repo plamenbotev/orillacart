@@ -72,11 +72,12 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
 
     public function leaveCartStage(AgentCheckout $session, \DateTimeImmutable $now): bool
     {
-        $changed = $this->entityManager->createQuery('UPDATE ' . AgentCheckout::class . ' c SET c.cart = false WHERE c.id = :id AND c.cart = true')
+        $changed = $this->entityManager->createQuery('UPDATE ' . AgentCheckout::class . ' c SET c.version = c.version + 1, c.cart = false WHERE c.id = :id AND c.cart = true')
             ->setParameter('id', $session->id())->execute();
+        // The statement went past the session this request holds, and moved its version: read it again, or its
+        // own save would be refused as a change made meanwhile (design 79).
+        $this->entityManager->refresh($session);
         if ($changed !== 1) {
-            $this->entityManager->refresh($session);
-
             return false;
         }
         $session->leftCartStage($now);

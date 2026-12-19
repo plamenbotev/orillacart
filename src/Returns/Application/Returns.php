@@ -40,6 +40,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\FreeItemsOnReturn;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 use Psr\Clock\ClockInterface;
@@ -126,7 +127,7 @@ final readonly class Returns
         }
         foreach ($items as $line => $quantity) {
             if ($quantity > ($left[$line] ?? 0)) {
-                throw new ReturnRuleViolation('%1$d of "%2$s" can go back.', 'orillacart_invalid_return_items', values: [$left[$line] ?? 0, self::lineAt($order, $line)->name ?? (string) ($line + 1)]);
+                throw new ReturnRuleViolation('%1$d of "%2$s" can go back.', 'orillacart_invalid_return_items', values: [$left[$line] ?? 0, $order->lineAt($line)->name ?? (string) ($line + 1)]);
             }
         }
         ksort($items);
@@ -156,7 +157,7 @@ final readonly class Returns
         $order = $this->ordered($command->number, $command->email);
         $lines = [];
         foreach ($this->withdrawableItems($order) as $line => $quantity) {
-            $lines[] = ['line' => $line, 'name' => self::lineAt($order, $line)->name ?? '', 'quantity' => $quantity];
+            $lines[] = ['line' => $line, 'name' => $order->lineAt($line)->name ?? '', 'quantity' => $quantity];
         }
 
         return new WithdrawableOrderView($order->number, $order->placedAt, $lines);
@@ -172,23 +173,27 @@ final readonly class Returns
      */
     public function withdraw(DeclareWithdrawal $command): WithdrawalView
     {
+        // "All" is the items left out, never an empty list: a list emptied by mistake withdraws from nothing.
+        if ($command->items === []) {
+            throw new ReturnRuleViolation('Choose at least one item to withdraw from, or leave the items out to withdraw from the whole order.', 'orillacart_no_withdrawal_items');
+        }
         $order = $this->ordered($command->number, $command->email);
 
         return $this->orders->whileLocked($order->number, function () use ($command, $order): WithdrawalView {
             $order = $this->orders->inCustomerWords($order->number);
             $left = $this->withdrawableItems($order);
             $items = [];
-            foreach ($command->items as $item) {
+            foreach ($command->items ?? [] as $item) {
                 \assert($item instanceof ReturnItem);
                 $items[$item->line] = ($items[$item->line] ?? 0) + $item->quantity;
             }
             foreach ($items as $line => $quantity) {
                 if ($quantity > ($left[$line] ?? 0)) {
-                    throw new ReturnRuleViolation('%1$d of "%2$s" are left to withdraw from.', 'orillacart_invalid_return_items', values: [$left[$line] ?? 0, self::lineAt($order, $line)->name ?? (string) ($line + 1)]);
+                    throw new ReturnRuleViolation('%1$d of "%2$s" are left to withdraw from.', 'orillacart_invalid_return_items', values: [$left[$line] ?? 0, $order->lineAt($line)->name ?? (string) ($line + 1)]);
                 }
             }
-            // None chosen: the whole contract.
-            $items = $items === [] ? $left : array_filter($items, static fn(int $quantity): bool => $quantity > 0);
+            // The items left out: the whole contract.
+            $items = $command->items === null ? $left : array_filter($items, static fn(int $quantity): bool => $quantity > 0);
             if ($items === []) {
                 throw new ReturnRuleViolation('Nothing of this order is left to withdraw from.', 'orillacart_nothing_to_withdraw');
             }
@@ -202,7 +207,7 @@ final readonly class Returns
             $this->orders->needsAttention($order->number, \sprintf('The customer withdrew from %s (declared by %s on %s).', self::listed($this->orders->order($order->number), $items), $name, $now->format('Y-m-d H:i T')));
             $listed = [];
             foreach ($items as $line => $quantity) {
-                $listed[] = ['name' => self::lineAt($order, $line)->name ?? '', 'quantity' => $quantity];
+                $listed[] = ['name' => $order->lineAt($line)->name ?? '', 'quantity' => $quantity];
             }
             // The acknowledgement goes out from a job, not from inside the order's lock: a slow mail server holds
             // no order up, and the mail goes only once the withdrawal is saved.
@@ -414,7 +419,7 @@ final readonly class Returns
         foreach ($refunding as $return) {
             $refund = $refunds[$return->refundId() ?? 0] ?? null;
             if ($refund?->status === 'done') {
-                $return->refunded($refund->settledAt === null ? $this->clock->now() : new \DateTimeImmutable($refund->settledAt));
+                $return->refunded($refund->settledAt === null ? $this->clock->now() : ShopTime::kept($refund->settledAt));
                 $this->returns->save($return);
             } elseif ($refund === null || $refund->status === 'failed') {
                 $return->refundFailed();
@@ -433,7 +438,7 @@ final readonly class Returns
         return new OrderReturnsView(
             $this->accepting($order) && $left !== [],
             $until?->format('Y-m-d'),
-            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, self::lineAt($order, $line)->name ?? '', $quantity), array_keys($left), $left),
+            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, $order->lineAt($line)->name ?? '', $quantity), array_keys($left), $left),
             array_map(fn(ItemReturn $return): ReturnView => $this->returnView($order, $return), $this->returns->forOrder($order->number)),
         );
     }
@@ -446,7 +451,7 @@ final readonly class Returns
             return null;
         }
 
-        return new \DateTimeImmutable($order->fulfilledAt)->modify("+{$days} days");
+        return ShopTime::kept($order->fulfilledAt)->modify("+{$days} days");
     }
 
     private function accepting(OrderView $order): bool
@@ -489,7 +494,7 @@ final readonly class Returns
         return new ReturnView(
             $return->id(),
             $return->status()->value,
-            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, self::lineAt($order, $line)->name ?? '', $quantity), array_keys($items), $items),
+            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, $order->lineAt($line)->name ?? '', $quantity), array_keys($items), $items),
             $return->reason()->value,
             $return->reason()->label(),
             $return->comment(),
@@ -500,12 +505,6 @@ final readonly class Returns
             $return->receivedAt()?->format(\DATE_ATOM),
             $return->refundedAt()?->format(\DATE_ATOM),
         );
-    }
-
-    /** The order's item or charge at the place, as refunds name them: the items first, at their places, then the charges. */
-    public static function lineAt(OrderView $order, int $position): ?OrderLineView
-    {
-        return $order->lines[$position] ?? array_find($order->charges, static fn(OrderLineView $line): bool => $line->type === 'charge' && $line->position === $position);
     }
 
     /**
@@ -556,7 +555,7 @@ final readonly class Returns
      */
     private static function listed(OrderView $order, array $items): string
     {
-        return implode(', ', array_map(static fn(int $line, int $quantity): string => \sprintf('%d × %s', $quantity, self::lineAt($order, $line)->name ?? (string) ($line + 1)), array_keys($items), $items));
+        return implode(', ', array_map(static fn(int $line, int $quantity): string => \sprintf('%d × %s', $quantity, $order->lineAt($line)->name ?? (string) ($line + 1)), array_keys($items), $items));
     }
 
     private function get(int $id): ItemReturn

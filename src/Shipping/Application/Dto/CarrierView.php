@@ -6,8 +6,10 @@ namespace OrillaCart\Shipping\Application\Dto;
 
 use OrillaCart\Extension\Setting;
 use OrillaCart\Shared\Extension\SettingValues;
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Shipping\Domain\Carrier;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CarrierView
 {
     /**

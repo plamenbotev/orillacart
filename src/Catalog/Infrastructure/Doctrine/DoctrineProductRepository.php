@@ -361,33 +361,23 @@ final readonly class DoctrineProductRepository implements ProductRepository
     {
         // Checked as the entity checks it, before the mark is written in its place.
         new MarkedProduct($productId, $mark);
-        if ($this->entityManager->find(Product::class, $productId) === null) {
-            return false;
-        }
-        // One statement, kept whole by the database: marked by another request meanwhile, it stays marked. A flush
-        // would need a transaction, and its failure on the duplicate would close the entity manager.
-        $table = $this->entityManager->getClassMetadata(MarkedProduct::class)->getTableName();
-        $this->entityManager->getConnection()->executeStatement(
-            "INSERT INTO {$table} (product_id, mark) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id",
-            [$productId, $mark],
-        );
 
-        return true;
+        return $this->marks()->mark($productId, $mark);
     }
 
     public function unmark(int $productId, string $mark): void
     {
-        $this->entityManager->createQueryBuilder()->delete(MarkedProduct::class, 'm')
-            ->where('m.productId = :product AND m.mark = :mark')
-            ->setParameter('product', $productId)
-            ->setParameter('mark', $mark)
-            ->getQuery()
-            ->execute();
+        $this->marks()->unmark($productId, $mark);
     }
 
     public function isMarked(int $productId, string $mark): bool
     {
-        return $this->entityManager->getRepository(MarkedProduct::class)->count(['productId' => $productId, 'mark' => $mark]) > 0;
+        return $this->marks()->isMarked($productId, $mark);
+    }
+
+    private function marks(): MarkRows
+    {
+        return new MarkRows($this->entityManager, Product::class, MarkedProduct::class, 'productId');
     }
 
     public function stockedItems(): array

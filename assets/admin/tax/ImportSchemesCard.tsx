@@ -6,18 +6,36 @@ import {
 	CheckboxControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+
 import { __, sprintf } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
-import { useBusy } from '../shared/useBusy';
+import { MoneyControl } from '../shared/MoneyControl';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	fetchImportSchemes,
 	saveImportSchemes,
 	type ImportRegistration,
 	type ImportSchemes,
+	taxKeys,
 } from './api';
 import { Skeleton } from '../shared/ui';
+
+/**
+ * The registrations as the form holds them, by scheme.
+ *
+ * @param schemes The schemes as the shop has them; null while they load.
+ */
+const registrationsOf = (
+	schemes: ImportSchemes | null
+): Record< string, ImportRegistration > =>
+	Object.fromEntries(
+		( schemes?.schemes ?? [] ).map( ( registration ) => [
+			registration.scheme,
+			registration,
+		] )
+	);
 
 /**
  * The import schemes the shop sells low-value goods under: with its number there, it charges their VAT or GST at
@@ -33,32 +51,12 @@ export function ImportSchemesCard( {
 	onSaved: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ schemes, setSchemes ] = useState< ImportSchemes | null >( null );
-	const [ draft, setDraft ] = useState<
-		Record< string, ImportRegistration >
-	>( {} );
-	const [ busy, run ] = useBusy();
-	// Loaded once: the screen's handler is a new function on each render.
-	const failed = useRef( onError );
-	failed.current = onError;
-
-	const show = ( loaded: ImportSchemes ) => {
-		setSchemes( loaded );
-		setDraft(
-			Object.fromEntries(
-				loaded.schemes.map( ( registration ) => [
-					registration.scheme,
-					registration,
-				] )
-			)
-		);
-	};
-
-	useEffect( () => {
-		fetchImportSchemes()
-			.then( show )
-			.catch( ( error: unknown ) => failed.current( error ) );
-	}, [] );
+	const schemes =
+		useServer( taxKeys.importSchemes, fetchImportSchemes, { onError } )
+			.data ?? null;
+	const form = useForm( registrationsOf( schemes ), { onError } );
+	const draft = form.draft;
+	const busy = form.busy;
 
 	if ( schemes === null ) {
 		return (
@@ -71,7 +69,7 @@ export function ImportSchemesCard( {
 	}
 
 	const put = ( registration: ImportRegistration ) =>
-		setDraft( { ...draft, [ registration.scheme ]: registration } );
+		form.edit( registration.scheme, registration );
 
 	return (
 		<Card className="orillacart-card">
@@ -137,7 +135,7 @@ export function ImportSchemesCard( {
 															_removed,
 														...rest
 													} = draft;
-													setDraft( rest );
+													form.set( rest );
 												}
 											} }
 										/>
@@ -173,20 +171,18 @@ export function ImportSchemesCard( {
 									</td>
 									<td>
 										{ registration !== undefined && (
-											<TextControl
-												__next40pxDefaultSize
+											<MoneyControl
 												label={ __(
 													'Limit',
 													'orillacart'
 												) }
 												hideLabelFromVision
 												help={ legal }
-												inputMode="decimal"
 												value={ registration.limit }
 												onChange={ ( limit ) =>
 													put( {
 														...registration,
-														limit: limit.trim(),
+														limit,
 													} )
 												}
 											/>
@@ -202,12 +198,18 @@ export function ImportSchemesCard( {
 					isBusy={ busy }
 					disabled={ busy }
 					onClick={ () =>
-						run( () =>
-							saveImportSchemes( Object.values( draft ) )
-								.then( show )
-								.then( onSaved )
-								.catch( onError )
-						)
+						void form
+							.save(
+								( sent ) =>
+									saveImportSchemes( Object.values( sent ) ),
+								{ form: ( saved ) => registrationsOf( saved ) }
+							)
+							.then( ( saved ) => {
+								if ( saved !== undefined ) {
+									remember( taxKeys.importSchemes, saved );
+									onSaved();
+								}
+							} )
 					}
 				>
 					{ __( 'Save schemes', 'orillacart' ) }

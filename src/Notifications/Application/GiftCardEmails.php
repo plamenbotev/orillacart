@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application;
 
+use OrillaCart\GiftCards\Application\Dto\GiftCardLetter;
 use OrillaCart\GiftCards\Application\GiftCardMail;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
@@ -24,19 +25,19 @@ final readonly class GiftCardEmails implements GiftCardMail
         private LoggerInterface $logger,
     ) {}
 
-    public function send(string $to, #[\SensitiveParameter] string $code, string $amount, string $currency, ?string $expiresOn, string $recipientName, string $message, ?string $locale = null): bool
+    public function send(GiftCardLetter $letter): bool
     {
         if (!$this->settings->load()->sends(EmailKind::GiftCard)) {
             return false;
         }
         try {
-            $email = $this->writer->write(EmailKind::GiftCard->template(), EmailKind::GiftCard->value, $to, $locale, ['card' => [
-                'code' => $code,
-                'amount' => $amount,
-                'currency' => $currency,
-                'expires_at' => $expiresOn,
-                'recipient_name' => $recipientName,
-                'message' => $message,
+            $email = $this->writer->write(EmailKind::GiftCard->template(), EmailKind::GiftCard->value, $letter->to, $letter->locale, ['card' => [
+                'code' => $letter->code,
+                'amount' => $letter->amount,
+                'currency' => $letter->currency,
+                'expires_at' => $letter->expiresOn,
+                'recipient_name' => $letter->recipientName,
+                'message' => $letter->message,
                 'shop_url' => $this->site->url(),
             ]]);
         } catch (EmailNotWritten $e) {

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Inventory\Application\Dto;
 
 use OrillaCart\Inventory\Domain\StockMovement;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * One move of a stock level, as the stock history shows it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class MovementView
 {
     public function __construct(

@@ -8,10 +8,12 @@ use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
+use OrillaCart\Checkout\Application\Dto\CouponCode;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\EditOrderItems;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Extension\Shipping\Tracking;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
@@ -32,6 +34,7 @@ use OrillaCart\Shipping\Application\Dto\ShippedItemView;
 use OrillaCart\Shipping\Application\Dto\TestShippingSettings;
 use OrillaCart\Shipping\Application\ShippingMethods;
 use OrillaCart\Shipping\Application\TrackConsignments;
+use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
@@ -102,6 +105,26 @@ final class ConsignmentsTest extends TestCase
         self::assertNull($this->shop->editing->edit($placed->number, new EditOrderItems([new EditedItem(10, 2)], $this->option('express')), 7)->pickupPointId, 'to the door again');
     }
 
+    /**
+     * Design 79: an edit asks the courier before its transaction, and prices in it from the answers, even when the
+     * courier's answers are kept nowhere. Its own use of a code at its limit does not count against it.
+     */
+    public function testAnEditAsksTheCourierOnceOutsideItsTransactionWhateverTheCacheKeeps(): void
+    {
+        $this->shop->coupons->create(new SaveCoupon('ONCE', 'percent', '10', usageLimit: 1));
+        $owner = $this->cart();
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ONCE'));
+        $placed = $this->shop->checkout->placeOrder($owner, $this->order('office', 'bank_transfer', 'SOF-1'));
+        $this->shop->rateCache->forgets = true;
+        $this->shop->rateCache->rows = [];
+        $asked = $this->courier->quotes;
+
+        $edited = $this->shop->editing->edit($placed->number, new EditOrderItems([new EditedItem(10, 2)], $this->option('office')), 7);
+
+        self::assertSame(1, $this->courier->quotes - $asked, 'asked once, before the transaction: in it the order is priced from that answer');
+        self::assertSame(['SOF-1', ['ONCE']], [$edited->pickupPointId, array_map(static fn($discount): string => $discount->code, $edited->discounts)], 'the code the order used last is still its own');
+    }
+
     public function testTheShopBooksTheShipmentPrintsItsLabelAndCanCancelItBeforeThePickUp(): void
     {
         $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('office', 'cash_on_delivery', 'SOF-1'));
@@ -163,6 +186,31 @@ final class ConsignmentsTest extends TestCase
             self::assertSame(['orillacart_courier_failed', 'The shipping method failed: An add-on bug.'], [$e->errorCode, $e->getMessage()]);
         }
         self::assertTrue($this->shop->consignments->forOrder($placed->number)->bookable, 'nothing was booked');
+    }
+
+    /**
+     * PLAN 1073: the courier is asked between two transactions. A booking whose answer never came (the request was
+     * cut off) holds its items until the shop lets it go, which it may once the courier had time to answer.
+     */
+    public function testABookingTheCourierNeverAnsweredHoldsItsItemsUntilTheShopLetsItGo(): void
+    {
+        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+        $cutOff = Consignment::booking($placed->number, $this->carrier, 'Speedy', TestShipMethod::ID, $this->shop->clock->now(), [0 => 2]);
+        $this->shop->transactions->run(fn() => $this->shop->consignmentRecords->save($cutOff));
+        self::assertFalse($this->shop->consignments->forOrder($placed->number)->bookable, 'its items are held');
+
+        try {
+            $this->shop->consignments->cancel($cutOff->id(), 7);
+            self::fail('let go while the courier may still answer');
+        } catch (ShippingRuleViolation $e) {
+            self::assertSame('orillacart_shipment_being_booked', $e->errorCode);
+        }
+        $this->shop->clock->modify('+11 minutes');
+        $this->shop->consignments->cancel($cutOff->id(), 7);
+
+        self::assertTrue($this->shop->consignments->forOrder($placed->number)->bookable);
+        self::assertSame([], $this->courier->booked, 'the courier was asked nothing: there was no number to cancel');
+        self::assertStringContainsString('check with the courier', implode(' ', array_map(static fn($note): string => $note->text, $this->shop->orders->order($placed->number)->notes)));
     }
 
     public function testTrackingFollowsTheShipmentAndADeliveryCompletesTheShippedOrder(): void

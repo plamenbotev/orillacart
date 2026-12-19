@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * One move of an item's level in a stockroom: by how much, why, for which order or by whom, and the level it
  * left. Kept when the stockroom goes, by its name then; the shop's stock history and reports read them.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'stock_movements')]
 #[ORM\Index(name: 'movement_item', columns: ['item_kind', 'item_id', 'moved_at'])]
 #[ORM\Index(name: 'movement_stockroom', columns: ['stockroom_id', 'moved_at'])]

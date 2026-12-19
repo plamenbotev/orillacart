@@ -20,6 +20,10 @@ namespace OrillaCart\Shared\WordPress;
  * name and called under another. The guard also compares the host curl was given with the one it checked. The pin holds for curl alone, connecting itself: the request is refused when WordPress would send it
  * another way (no curl) or through a proxy (WP_PROXY_HOST), which resolves the name itself. A request started here
  * whose guard argument another plugin's filter took away is refused too, not sent unguarded.
+ *
+ * No request is sent inside a database transaction (design 79): a provider asked there keeps the transaction's rows
+ * locked while it answers, and its answer is lost if the transaction rolls back. Ask before the transaction that
+ * records the answer, or after it; RequestsOutsideTransactions holds that rule for every request of the site.
  */
 final class OutboundRequests
 {

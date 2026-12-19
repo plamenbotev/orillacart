@@ -8,11 +8,13 @@ import {
 	FlexItem,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { fetchCustomers, type Customer } from '../customers/api';
 import { toLocal } from '../shared/dates';
+import { useSearch, useServer } from '../shared/query';
+import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
 import {
 	assignOrder,
 	bookShipment,
@@ -25,6 +27,7 @@ import {
 	readyForPickup,
 	sendShipment,
 	shipmentArrived,
+	orderKeys,
 	type Order,
 	type OrderShipments,
 	type Shipment,
@@ -48,21 +51,20 @@ interface CardProps {
  */
 export function AccountCard( { order, onSaved, onError }: CardProps ) {
 	const [ search, setSearch ] = useState( '' );
-	const [ found, setFound ] = useState< Customer[] >( [] );
+	// Only the answer for the words typed last shows.
+	const found: Customer[] =
+		useSearch(
+			orderKeys.customerSearch,
+			search,
+			( words ) =>
+				fetchCustomers( {
+					search: words || undefined,
+					page: 1,
+					per_page: 20,
+				} ),
+			{ delay: 250 }
+		).data?.customers ?? [];
 	const [ chosen, setChosen ] = useState< number | null >( null );
-
-	useEffect( () => {
-		const timer = window.setTimeout( () => {
-			fetchCustomers( {
-				search: search || undefined,
-				page: 1,
-				per_page: 20,
-			} )
-				.then( ( page ) => setFound( page.customers ) )
-				.catch( () => setFound( [] ) );
-		}, 250 );
-		return () => window.clearTimeout( timer );
-	}, [ search ] );
 
 	return (
 		<Card className="orillacart-card">
@@ -180,6 +182,17 @@ function DownloadRow( {
 			? ''
 			: toLocal( download.expires_at ).slice( 0, 10 )
 	);
+	useUnsavedChanges(
+		differs(
+			[ remaining, until ],
+			[
+				download.remaining === null ? '' : String( download.remaining ),
+				download.expires_at === null
+					? ''
+					: toLocal( download.expires_at ).slice( 0, 10 ),
+			]
+		)
+	);
 
 	return (
 		<Flex align="flex-end" wrap>
@@ -243,6 +256,7 @@ function DownloadRow( {
 }
 
 const SHIPMENT_STATUS: Record< string, string > = {
+	booking: __( 'Being booked', 'orillacart' ),
 	booked: __( 'Booked', 'orillacart' ),
 	on_the_way: __( 'On the way', 'orillacart' ),
 	delivered: __( 'Delivered', 'orillacart' ),
@@ -269,12 +283,14 @@ export function ShipmentsCard( {
 	onError: ( error: unknown ) => void;
 	onChanged?: () => void;
 } ) {
-	const [ state, setState ] = useState< OrderShipments | null >( null );
+	// One of the order's parts: read again whenever the order is saved.
+	const shipments = useServer< OrderShipments >(
+		orderKeys.part( order.number, 'shipments' ),
+		() => fetchShipments( order.number ),
+		{ onError }
+	);
+	const state = shipments.data ?? null;
 	const [ busy, setBusy ] = useState( false );
-	const load = () =>
-		fetchShipments( order.number ).then( setState ).catch( onError );
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	useEffect( () => void load(), [ order.number ] );
 
 	if ( state === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -289,10 +305,10 @@ export function ShipmentsCard( {
 	const run = ( work: Promise< unknown > ) => {
 		setBusy( true );
 		return work
-			.then( () => {
-				onChanged?.();
-				return load();
-			} )
+			.then( () =>
+				// Reading the order again reads its shipments too.
+				onChanged === undefined ? shipments.reload() : onChanged()
+			)
 			.catch( onError )
 			.finally( () => setBusy( false ) );
 	};
@@ -418,22 +434,25 @@ function ShipmentRow( {
 							) }
 				</small>
 			</FlexItem>
-			{ ! shipment.sent_by_shop && shipment.status !== 'cancelled' && (
-				<FlexItem>
-					<Button
-						variant="secondary"
-						disabled={ busy }
-						onClick={ () =>
-							fetchLabel( shipment.id )
-								.then( openLabel )
-								.catch( onError )
-						}
-					>
-						{ __( 'Print the label', 'orillacart' ) }
-					</Button>
-				</FlexItem>
-			) }
-			{ shipment.status === 'booked' && (
+			{ ! shipment.sent_by_shop &&
+				shipment.status !== 'cancelled' &&
+				shipment.status !== 'booking' && (
+					<FlexItem>
+						<Button
+							variant="secondary"
+							disabled={ busy }
+							onClick={ () =>
+								fetchLabel( shipment.id )
+									.then( openLabel )
+									.catch( onError )
+							}
+						>
+							{ __( 'Print the label', 'orillacart' ) }
+						</Button>
+					</FlexItem>
+				) }
+			{ ( shipment.status === 'booked' ||
+				shipment.status === 'booking' ) && (
 				<FlexItem>
 					<Button
 						variant="tertiary"
@@ -509,6 +528,9 @@ function NewShipment( {
 	const [ tracking, setTracking ] = useState<
 		{ number: string; url: string }[]
 	>( [ { number: '', url: '' } ] );
+	// What was typed and not sent: the card opens anew (its key) once a shipment took some of what is left.
+	const [ opened ] = useState( () => [ quantities, carrier, tracking ] );
+	useUnsavedChanges( differs( [ quantities, carrier, tracking ], opened ) );
 	const items: ShipItems = state.left
 		.map( ( item ) => ( {
 			line: item.line,

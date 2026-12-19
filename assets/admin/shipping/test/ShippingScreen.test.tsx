@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ShippingScreen } from '../ShippingScreen';
-import { lastWrite } from '../../shared/testing';
+import { lastWrite, fill } from '../../shared/testing';
 import { forgetContentLanguages } from '../../shared/Translations';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -98,7 +98,7 @@ describe( 'ShippingScreen', () => {
 
 	it( 'saves a carrier with its rates, regions and limits', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The list first; the carrier's form opens from it.
@@ -111,16 +111,18 @@ describe( 'ShippingScreen', () => {
 			throw new Error( 'No regions field.' );
 		}
 		await user.clear( shipsTo );
-		await user.type( shipsTo, 'bg, us-ca' );
+		await fill( user, shipsTo, 'bg, us-ca' );
 		await user.click(
 			screen.getAllByLabelText( 'Every item' )[ 0 ] as HTMLElement
 		);
 		await user.click( screen.getByLabelText( 'Bulky' ) );
-		await user.type(
+		await fill(
+			user,
 			screen.getAllByLabelText( 'Postcodes' )[ 0 ] as HTMLElement,
 			'1000-1999, SW1*'
 		);
-		await user.type(
+		await fill(
+			user,
 			screen.getAllByLabelText( 'Except to' )[ 0 ] as HTMLElement,
 			'us-hi'
 		);
@@ -159,7 +161,7 @@ describe( 'ShippingScreen', () => {
 			{ code: 'en', locale: 'en_US', name: 'English', default: true },
 			{ code: 'de', locale: 'de_DE', name: 'Deutsch', default: false },
 		] );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The list first; the carrier's form opens from it.
@@ -170,8 +172,9 @@ describe( 'ShippingScreen', () => {
 		const name = (
 			await screen.findAllByLabelText( 'Name in Deutsch' )
 		)[ 0 ];
-		await user.type( name as HTMLElement, 'Kurier' );
-		await user.type(
+		await fill( user, name as HTMLElement, 'Kurier' );
+		await fill(
+			user,
 			screen.getAllByLabelText(
 				'Rate name in Deutsch'
 			)[ 0 ] as HTMLElement,
@@ -192,7 +195,7 @@ describe( 'ShippingScreen', () => {
 
 	it( 'prices a carrier with an add-on’s shipping method', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The list first; the carrier's form opens from it.
@@ -205,7 +208,7 @@ describe( 'ShippingScreen', () => {
 			'test_ship'
 		);
 		expect( screen.queryByLabelText( 'Rate name' ) ).toBeNull();
-		await user.type( screen.getByLabelText( 'Account' ), 'A-1' );
+		await fill( user, screen.getByLabelText( 'Account' ), 'A-1' );
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save Courier' } )
 		);
@@ -223,7 +226,7 @@ describe( 'ShippingScreen', () => {
 
 	it( 'makes a carrier the shop’s own pickup at its places', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The list first; the carrier's form opens from it.
@@ -236,9 +239,14 @@ describe( 'ShippingScreen', () => {
 			'__pickup'
 		);
 		expect( screen.queryByLabelText( 'Rate name' ) ).toBeNull();
-		await user.type( screen.getByLabelText( 'Place name' ), 'Sofia shop' );
-		await user.type( screen.getByLabelText( 'Address' ), '1 Vitosha Blvd' );
-		await user.type(
+		await fill( user, screen.getByLabelText( 'Place name' ), 'Sofia shop' );
+		await fill(
+			user,
+			screen.getByLabelText( 'Address' ),
+			'1 Vitosha Blvd'
+		);
+		await fill(
+			user,
 			screen.getByLabelText( 'Opening hours' ),
 			'Mon–Fri 9–18'
 		);
@@ -272,7 +280,7 @@ describe( 'ShippingScreen', () => {
 
 	it( 'lets customers choose the day of delivery, in time slots', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The list first; the carrier's form opens from it.
@@ -286,14 +294,19 @@ describe( 'ShippingScreen', () => {
 			)[ 0 ] as HTMLElement
 		);
 		await user.click( screen.getByLabelText( 'Saturday' ) );
-		await user.type(
+		await fill(
+			user,
 			screen.getByLabelText( 'Closed on' ),
 			'2026-12-25, 2027-01-01'
 		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Add a time slot' } )
 		);
-		await user.type( screen.getByLabelText( 'Slot 1: orders a day' ), '5' );
+		await fill(
+			user,
+			screen.getByLabelText( 'Slot 1: orders a day' ),
+			'5'
+		);
 		await user.click(
 			screen.getByLabelText( 'The customer must choose a day' )
 		);
@@ -318,10 +331,11 @@ describe( 'ShippingScreen', () => {
 
 	it( 'adds a shipping class', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
-		await user.type(
+		await fill(
+			user,
 			await screen.findByLabelText( 'New class' ),
 			'Fragile'
 		);
@@ -337,7 +351,7 @@ describe( 'ShippingScreen', () => {
 
 	it( 'adds a carrier with a new rate', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShippingScreen /> );
 
 		// The header's button opens the form for a new carrier.
@@ -350,11 +364,11 @@ describe( 'ShippingScreen', () => {
 		if ( name === undefined ) {
 			throw new Error( 'No name field.' );
 		}
-		await user.type( name, 'Post' );
+		await fill( user, name, 'Post' );
 		const add = screen.getAllByRole( 'button', { name: 'Add a rate' } );
 		await user.click( add[ add.length - 1 ] as HTMLElement );
 		// One form at a time: the new carrier's rate is the only one.
-		await user.type( screen.getByLabelText( 'Rate name' ), 'Anywhere' );
+		await fill( user, screen.getByLabelText( 'Rate name' ), 'Anywhere' );
 		await user.click(
 			screen.getByRole( 'button', { name: 'Add carrier' } )
 		);

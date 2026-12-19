@@ -103,21 +103,21 @@ final class HostRulesTest extends TestCase
     #[DataProvider('booleans')]
     public function testABooleanFieldReadsWhatAFormSends(mixed $given, bool $kept): void
     {
-        self::assertSame(['on' => $kept], ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => $given], false));
+        self::assertSame(['on' => $kept], ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => $given], false, new \DateTimeImmutable()));
     }
 
     public function testABooleanFieldRefusesOtherText(): void
     {
         $this->expectException(ScriptError::class);
         $this->expectExceptionMessage('The field "on" takes true or false, not "maybe".');
-        ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => 'maybe'], false);
+        ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => 'maybe'], false, new \DateTimeImmutable());
     }
 
     public function testABooleanFieldRefusesAList(): void
     {
         $this->expectException(ScriptError::class);
         $this->expectExceptionMessage('The field "on" takes true or false, not a list.');
-        ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => [1]], false);
+        ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => [1]], false, new \DateTimeImmutable());
     }
 
     /** @return list<\OrillaCart\Scripting\Application\Dto\TestResult> */

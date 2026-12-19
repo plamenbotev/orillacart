@@ -28,6 +28,9 @@ use Psr\Clock\ClockInterface;
  * says who sent the request and not what was sent, so the request is taken as an unsigned one is: served unless
  * the owner, or what is asked for, wants a signature of the whole.
  *
+ * A signature of the whole request that holds is taken once (UsedSignatures), until it would expire anyway: a copy of the request sent
+ * again, by whoever saw it on the way, is refused, so an agent signs every request anew, a retry too.
+ *
  * A request without signatures is taken as before unless the owner asks for signatures from every agent.
  */
 final readonly class AgentSignatures
@@ -35,11 +38,16 @@ final readonly class AgentSignatures
     /** The tag of a signature made the Web Bot Auth way. */
     private const string WEB_BOT_AUTH = 'web-bot-auth';
     private const int DAY = 86400;
+    /** How long a signature that names no end holds after it was made. */
+    private const int FRESH = 300;
+    /** How far ahead of the shop's clock the signer's may be. */
+    private const int SKEW = 60;
 
     public function __construct(
         private PlatformProfiles $profiles,
         private AgentCommerceSwitch $switch,
         private ClockInterface $clock,
+        private UsedSignatures $used,
     ) {}
 
     /**
@@ -85,8 +93,9 @@ final readonly class AgentSignatures
                 continue;
             }
             $asked = $asked || !$whole;
-            if ($claimed->expires() !== null && $claimed->expires() <= $now) {
-                $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' has expired.';
+            $stale = self::stale($claimed, $now);
+            if ($stale !== null) {
+                $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' ' . $stale;
 
                 continue;
             }
@@ -103,6 +112,13 @@ final readonly class AgentSignatures
             }
             if (!self::holds($claimed, $message, $key)) {
                 $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' is not the one its key makes of this request.';
+
+                continue;
+            }
+            // A signature of the whole request is taken once: a copy of the request sent again, by whoever saw it
+            // on the way, is not the agent's. One that names only the sender gives nothing an unsigned request lacks.
+            if ($whole && !$this->used->claim($claimed->signature, self::until($claimed))) {
+                $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' was sent already: sign every request anew, a retry too.';
 
                 continue;
             }
@@ -126,6 +142,33 @@ final readonly class AgentSignatures
         if ($must || $this->switch->signaturesRequired()) {
             throw new UcpError(401, 'signature_missing', 'Your Web Bot Auth signature covers only part of the request, and ' . ($must ? 'this is answered' : 'this shop answers') . ' only to a signature of the whole of it: cover ' . implode(', ', $needed) . '.');
         }
+    }
+
+    /**
+     * Why a signature is too old or too new to hold, or null when its time holds: it says when it was made (created),
+     * not after now (with a minute for clocks that differ), and it ends when it says (expires), a day after it was
+     * made at most; one that says no end holds for five minutes. So a signature someone copied off the wire cannot be
+     * sent again for long.
+     */
+    private static function stale(ClaimedSignature $claimed, int $now): ?string
+    {
+        $created = $claimed->created();
+        $expires = $claimed->expires();
+
+        return match (true) {
+            $created === null => 'says not when it was made: sign it with created.',
+            $created > $now + self::SKEW => 'was made later than now: check the signer\'s clock.',
+            $expires !== null && $expires <= $now => 'has expired.',
+            $expires !== null && $expires - $created > self::DAY => 'lasts more than a day: let expires be at most a day after created.',
+            $expires === null && $now - $created > self::FRESH => 'is more than five minutes old: sign each request as it is sent, or say when it ends with expires.',
+            default => null,
+        };
+    }
+
+    /** When a signature whose time holds stops holding: its expires, or five minutes after it was made. */
+    private static function until(ClaimedSignature $claimed): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('@' . ($claimed->expires() ?? ((int) $claimed->created() + self::FRESH)));
     }
 
     /**

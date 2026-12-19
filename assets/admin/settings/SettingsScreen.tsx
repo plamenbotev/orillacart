@@ -18,6 +18,7 @@ import {
 } from '../shared/api';
 import { fetchCountries, type Country } from '../shared/geography';
 import { LocationFields } from '../shared/LocationFields';
+import { MoneyControl } from '../shared/MoneyControl';
 import { CurrenciesSection } from './CurrenciesSection';
 import { SettingsFileSection } from './SettingsFileSection';
 import {
@@ -448,9 +449,7 @@ export function SettingsScreen() {
 							/>
 						</Field>
 						<Field size="s">
-							<TextControl
-								__next40pxDefaultSize
-								inputMode="decimal"
+							<MoneyControl
 								label={ __( 'Minimum order', 'orillacart' ) }
 								help={
 									fieldError( 'minimum_order' ) ??
@@ -463,9 +462,7 @@ export function SettingsScreen() {
 								onChange={ ( value ) =>
 									update(
 										'minimum_order',
-										value.trim() === ''
-											? null
-											: value.trim()
+										value === '' ? null : value
 									)
 								}
 							/>

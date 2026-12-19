@@ -272,7 +272,8 @@ final class Context
 
     /**
      * What to do before the run first spends what is counted by the hour or changes something: an HTTP call, an
-     * email, a job, a write. A public route's anonymous visitor is counted there; over its limit the call fails.
+     * email, a job, a write. A public route's anonymous visitor is counted there; over its limit it throws
+     * LimitReached, which stops the run: the script cannot catch it and go on spending.
      *
      * @param \Closure(): void $spending
      */
@@ -496,6 +497,19 @@ final class Context
     }
 
     /**
+     * Stops the run before a host function makes so many bytes: more than the run has room for (design 79). Asked
+     * with what the output will take before it is built, or with what it took so far while it is built, never
+     * only after it was: PHP ends the whole request when it runs out of memory, where no budget is counted.
+     */
+    public function makes(int $bytes): void
+    {
+        $room = $this->room();
+        if ($bytes > $room) {
+            throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+        }
+    }
+
+    /**
      * Calls a host function by its dotted name as the script wrote it.
      *
      * @param list<mixed> $args
@@ -509,9 +523,10 @@ final class Context
         [$function, $captured] = $resolved;
         $this->allow($function);
         if ($this->spending !== null && ($function->writes === true || \in_array($function->counts, [HostFunction::HTTP, HostFunction::EMAIL, HostFunction::JOB], true))) {
-            $spending = $this->spending;
+            // Let go of only once it let the run spend: one that refused (LimitReached, which no `try` catches) is
+            // asked again at the next call that spends, never skipped.
+            ($this->spending)();
             $this->spending = null;
-            $spending();
         }
         $this->count($function);
         $this->step();

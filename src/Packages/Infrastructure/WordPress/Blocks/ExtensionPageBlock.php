@@ -10,8 +10,8 @@ use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -65,7 +65,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                             $caller = $userId > 0 ? 'user:' . $userId : CallerKeys::network('ip:' . ClientAddress::of($_SERVER));
                             $wait = $this->limits->hit(ScriptedRoutes::GUARD_PUBLIC, 'ext:' . $slug . '|' . $caller);
                             if ($wait !== null) {
-                                throw new ScriptFailure(ScriptFailure::UNAVAILABLE, 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
+                                throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
                             }
                         };
                         $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], $spending);

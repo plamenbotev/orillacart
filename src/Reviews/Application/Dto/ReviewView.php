@@ -6,7 +6,9 @@ namespace OrillaCart\Reviews\Application\Dto;
 
 use OrillaCart\Reviews\Domain\Review;
 use OrillaCart\Reviews\Domain\ReviewReply;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ReviewView
 {
     /**

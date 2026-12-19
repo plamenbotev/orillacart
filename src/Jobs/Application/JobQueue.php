@@ -26,6 +26,12 @@ interface JobQueue
     public function push(array $jobs, \DateTimeImmutable $now): void;
 
     /**
+     * Adds the keyed job unless its type has one with the key, pending or running; whether it was added. The one
+     * there keeps its payload, version and time.
+     */
+    public function add(NewJob $job, \DateTimeImmutable $now): bool;
+
+    /**
      * Removes the pending job of the type with this unique key, unless it is running now; whether one was removed.
      */
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool;

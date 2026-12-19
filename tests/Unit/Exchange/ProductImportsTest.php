@@ -57,6 +57,7 @@ final class ProductImportsTest extends TestCase
         $this->plovdiv = $this->shop->stockrooms->create(new SaveStockroom('Plovdiv'))->id;
         $this->posts = new InMemoryProductPosts($this->shop->content);
         $this->records = new InMemoryProductImports();
+        $this->records->transactions = $this->shop->transactions;
         $columns = new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger);
         $calendar = new class implements ShopCalendar {
             public function timezone(): \DateTimeZone
@@ -64,7 +65,7 @@ final class ProductImportsTest extends TestCase
                 return new \DateTimeZone('Europe/Sofia');
             }
         };
-        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar);
+        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions);
         $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
@@ -209,6 +210,38 @@ final class ProductImportsTest extends TestCase
         self::assertSame('5', $this->shop->products->product(10)->price, 'the SKU found the product whatever its letter case, as the database does');
     }
 
+    public function testAmountsAreReadInTheWaysTheyAreWrittenAndAnAmbiguousOneIsRefused(): void
+    {
+        $done = $this->imported("sku,name,price,weight\nA,One,1299,\"1,5\"\nB,Two,\"19,90\",\nC,Three,1.299,\nD,Four,\"1,299\",\nE,Five,\"1.299,00\",\nF,Six,1 299,\nG,Seven,3,\"2,500\"\n");
+
+        $price = fn(string $sku): ?string => ($found = $this->shop->productRecords->withSku($sku)) === null ? null : $this->shop->products->product($found[0])->price;
+        self::assertSame(['1299', '19.9', '1.299'], [$price('A'), $price('B'), $price('C')], 'a whole number, a decimal comma, a decimal point');
+        self::assertSame([
+            'Row 5: price: "1,299" could be a whole number with a thousands separator or a number with a decimal comma. Write it without the separator, such as 1299, or with a decimal point, such as 1.299.',
+            'Row 6: price: "1.299,00" is not an amount such as 19.90.',
+            'Row 7: price: "1 299" is not an amount such as 19.90.',
+            'Row 8: weight: "2,500" could be a whole number with a thousands separator or a number with a decimal comma. Write it without the separator, such as 1299, or with a decimal point, such as 1.299.',
+        ], $done->errors, 'read as 1.299 before (PLAN 1095)');
+    }
+
+    public function testARowsWritesAreOneTransactionWhoeverImportsIt(): void
+    {
+        $this->shop->content->add(10, 'Lamp');
+        $this->shop->products->save(10, new SaveProduct('30', sku: 'LAMP'));
+        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger), new class implements ShopCalendar {
+            public function timezone(): \DateTimeZone
+            {
+                return new \DateTimeZone('UTC');
+            }
+        }, $this->shop->transactions);
+        $before = $this->shop->transactions->outermost;
+
+        $rows->import(['id' => '10', 'price' => '31', 'status' => 'draft', "stock_{$this->sofia}" => '3']);
+
+        self::assertSame(1, $this->shop->transactions->outermost - $before, 'the price, the post and the stock in one: a refusal of the last takes back the first (PLAN 1099)');
+        self::assertSame('31', $this->shop->products->product(10)->price);
+    }
+
     public function testRowsAreNumberedByTheFilesLinesAndMalformedOnesRefused(): void
     {
         $done = $this->imported("sku,price\n\n\nX,1,extra\n\"Y\nZ\",nope\nW,1,2,3\n");
@@ -271,7 +304,7 @@ final class ProductImportsTest extends TestCase
         $import = $this->records->find($id);
         self::assertNotNull($import);
         $import->start();
-        $this->records->save($import);
+        $this->shop->transactions->run(fn() => $this->records->save($import));
     }
 
     private function imported(string $csv): ImportView

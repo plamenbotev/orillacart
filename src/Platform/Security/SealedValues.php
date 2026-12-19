@@ -93,6 +93,7 @@ final readonly class SealedValues
             return [0, 0];
         }
         $identifier = $metadata->getIdentifierColumnNames();
+        $version = $metadata->isVersioned && $metadata->versionField !== null ? $metadata->getColumnName($metadata->versionField) : null;
         $quoted = array_map($connection->quoteIdentifier(...), [...$identifier, ...array_keys($columns)]);
         $stale = 0;
         $unreadable = 0;
@@ -114,7 +115,20 @@ final readonly class SealedValues
                 ++$stale;
                 if ($write) {
                     $again = $this->secrets->seal($plain);
-                    $connection->update($table, [$column => $type === SealedJsonType::NAME ? json_encode(['sealed' => $again], \JSON_THROW_ON_ERROR) : $again], array_intersect_key($row, array_flip($identifier)));
+                    $value = $type === SealedJsonType::NAME ? json_encode(['sealed' => $again], \JSON_THROW_ON_ERROR) : $again;
+                    $where = array_intersect_key($row, array_flip($identifier));
+                    if ($version === null) {
+                        $connection->update($table, [$column => $value], $where);
+                    } else {
+                        // A versioned row's version moves too (design 79): a save of a copy read before is refused.
+                        $connection->executeStatement(\sprintf(
+                            'UPDATE %1$s SET %2$s = ?, %3$s = %3$s + 1 WHERE %4$s',
+                            $connection->quoteIdentifier($table),
+                            $connection->quoteIdentifier($column),
+                            $connection->quoteIdentifier($version),
+                            implode(' AND ', array_map(static fn(string $key): string => $connection->quoteIdentifier($key) . ' = ?', array_keys($where))),
+                        ), [$value, ...array_values($where)]);
+                    }
                 }
             }
         }

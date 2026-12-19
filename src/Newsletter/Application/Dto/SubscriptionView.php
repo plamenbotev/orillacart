@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Newsletter\Application\Dto;
 
 use OrillaCart\Newsletter\Domain\Subscriber;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
 /** Someone's sign-up for the newsletter: since when, where, and what they agreed to. */
+#[Shows(Capability::VIEW_CUSTOMERS)]
 final readonly class SubscriptionView
 {
     public function __construct(

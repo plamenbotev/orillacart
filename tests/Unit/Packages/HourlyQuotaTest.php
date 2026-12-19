@@ -12,14 +12,14 @@ use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use PHPUnit\Framework\TestCase;
 
 /** An extension's mail and HTTP calls are capped per hour across its runs; a run's host time counts against it. */
 final class HourlyQuotaTest extends TestCase
 {
-    public function testTheCapIsCountedPerExtensionAndFailsAsUnavailable(): void
+    public function testTheCapIsCountedPerExtensionAndStopsTheRun(): void
     {
         $limiter = new class implements RateLimiter {
             /** @var array<string, int> */
@@ -43,8 +43,9 @@ final class HourlyQuotaTest extends TestCase
         try {
             $quota->take($mailer, HourlyQuota::EMAILS, 'emails');
             self::fail('over the cap');
-        } catch (ScriptFailure $e) {
-            self::assertSame(ScriptFailure::UNAVAILABLE, $e->kind);
+        } catch (LimitReached $e) {
+            // A limit of the host's: the script cannot catch it (PLAN 1085).
+            self::assertNotContains(\OrillaCart\Scripting\Domain\Catchable::class, class_implements($e));
             self::assertSame('The extension made its emails for this hour; try again in 10 minutes', $e->getMessage());
             self::assertSame(['retry_after' => 600], $e->data);
         }

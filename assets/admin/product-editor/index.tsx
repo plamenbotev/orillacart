@@ -14,6 +14,7 @@ import {
 } from './host';
 import { IdentifiersFields, LinkedProductsFields } from './LinkedProductsPanel';
 import { ProductPanels } from './ProductPanels';
+import { ServerData } from '../shared/query';
 
 // Loaded on a product's edit screen, the block editor's or the classic one (EditorPanelRegistrar). The product's
 // data is a wide box below the post in both (ProductDataBoxes); the small panels sit in the block editor's sidebar,
@@ -44,7 +45,11 @@ function mount( id: string, host: EditorHost, content: ReactNode ) {
 	if ( element !== null && element.dataset.mounted !== '1' ) {
 		element.dataset.mounted = '1';
 		createRoot( element ).render(
-			<EditorHostProvider value={ host }>{ content }</EditorHostProvider>
+			<ServerData>
+				<EditorHostProvider value={ host }>
+					{ content }
+				</EditorHostProvider>
+			</ServerData>
 		);
 	}
 }

@@ -22,6 +22,17 @@ export interface Status {
 	sections: Section[];
 }
 
+/** The keys of the status screen's data in the page's cache (shared/query). */
+export const statusKeys = {
+	status: [ 'status' ] as const,
+	changeLog: ( area: string, page: number ) =>
+		[ 'status', 'change-log', area, page ] as const,
+	problems: ( page: number ) => [ 'status', 'problems', page ] as const,
+	allProblems: [ 'status', 'problems' ] as const,
+	testData: [ 'status', 'test-data' ] as const,
+	downloadStorage: [ 'download-storage' ] as const,
+};
+
 export function fetchStatus(): Promise< Status > {
 	return apiFetch< Status >( { path: '/orillacart/v1/status' } );
 }

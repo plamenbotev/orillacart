@@ -7,7 +7,7 @@ namespace OrillaCart\Packages\Domain;
 use Doctrine\ORM\Mapping as ORM;
 
 /** One run of an extension's handler or console function: what ran, how it ended and what it used. */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'extension_runs')]
 #[ORM\Index(name: 'extension_run_recent', columns: ['extension', 'id'])]
 #[ORM\Index(name: 'extension_run_at', columns: ['ran_at'])]

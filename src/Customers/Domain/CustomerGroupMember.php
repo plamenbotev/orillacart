@@ -6,7 +6,7 @@ namespace OrillaCart\Customers\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'customer_group_members')]
 #[ORM\UniqueConstraint(name: 'customer_group_member', columns: ['group_id', 'customer_id'])]
 #[ORM\Index(name: 'customer_groups_of', columns: ['customer_id'])]

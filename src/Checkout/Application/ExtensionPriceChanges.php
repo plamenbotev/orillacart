@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Extension\Pricing\AdjustedLine;
@@ -35,16 +36,16 @@ final readonly class ExtensionPriceChanges
      * add-ons' order adjusters make now. One for the whole order is spread over the items by what they cost after
      * the coupons, rounded to the currency so they add up to it.
      *
-     * @param list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}> $changes
+     * @param PricingRequest   $request the changes given, and who orders what, as the adjusters see it
      * @param list<PricedLine> $lines
-     * @param array<string, string> $fields
      *
      * @return array<int, list<AdjustmentView>>
      *
      * @throws CheckoutRuleViolation for a change to a line the order does not have, or an adjuster that failed closed
      */
-    public function of(array $changes, array $lines, int $decimals, string $currency, ?int $customerId, ?string $email, ?int $orderId, array $fields = []): array
+    public function of(PricingRequest $request, array $lines, string $currency, int $decimals): array
     {
+        $changes = $request->changes;
         if ($lines === []) {
             return [];
         }
@@ -53,10 +54,10 @@ final readonly class ExtensionPriceChanges
             $query = new AdjustmentQuery(
                 array_map(static fn(int $index, array $line): AdjustedLine => new AdjustedLine($index, $line['quote']->productId, $line['quote']->variationId, $line['quote']->name, $line['quantity'], (string) $nets[$index]), array_keys($lines), $lines),
                 $currency,
-                $customerId,
-                $email,
-                $orderId,
-                $fields,
+                $request->customerId,
+                $request->email,
+                $request->orderId,
+                $request->fields,
             );
             try {
                 $made = $adjuster->adjust($query);

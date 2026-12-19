@@ -26,8 +26,10 @@ use OrillaCart\Notifications\Domain\EmailTemplateNotFound;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shared\I18n\Language;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateRejected;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\Notifications\InMemoryAlertedStock;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +44,7 @@ final class EmailTemplateEditorTest extends TestCase
     private TestShop $shop;
     private EmailTemplateEditor $editor;
     private LowStockAlerts $low;
+    private FakeAuthorization $authorization;
 
     protected function setUp(): void
     {
@@ -49,8 +52,9 @@ final class EmailTemplateEditorTest extends TestCase
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
+        $this->authorization = new FakeAuthorization(true, [Capability::SETTINGS, Capability::VIEW_ORDERS], 7);
         $this->low = $low = new LowStockAlerts(new LowStock($this->shop->productRecords, new StockItemNames($this->shop->productRecords, $this->shop->content), $this->shop->stock, $this->shop->stockrooms, $this->shop->settingsService), new InMemoryAlertedStock(), $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
-        $this->editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions);
+        $this->editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions, $this->authorization);
     }
 
     public function testEveryEmailFileIsListedWithTheEmailItShowsIn(): void
@@ -114,7 +118,7 @@ final class EmailTemplateEditorTest extends TestCase
         $service = $this->shop->translationService;
         $service->active = true;
         $this->shop->packageSources->append(new EmailTemplatePackages($this->shop->emailTemplateRecords, $this->shop->templateEditing, $this->shop->clock));
-        $editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $this->low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions, $this->shop->translationPackages);
+        $editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $this->low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions, $this->authorization, $this->shop->translationPackages);
         $id = EmailTemplatePackages::id('emails/order-shipped.html.twig');
         $key = "email_template:{$id}:source";
 
@@ -250,6 +254,27 @@ final class EmailTemplateEditorTest extends TestCase
         self::assertTrue($sent->sent);
         self::assertSame('manager@shop.test', $sent->to);
         self::assertStringStartsWith('manager@shop.test: Test: [Lamp Shop] We received your order', $this->lastMail());
+    }
+
+    public function testOrderEmailsAreForThoseWhoMayLookAtOrders(): void
+    {
+        $order = $this->place();
+        $this->authorization->capabilities = [Capability::SETTINGS];
+        $mails = \count($this->shop->mail->emails);
+
+        foreach ([fn(): object => $this->editor->preview('order-received', new PreviewEmail(order: $order->number)), fn(): object => $this->editor->sendTest('order-received', new PreviewEmail(order: $order->number), 7), fn(): object => $this->editor->preview('layout', new PreviewEmail())] as $asked) {
+            try {
+                $asked();
+                self::fail('the editor\'s right is not the orders\' right');
+            } catch (EmailRuleViolation $e) {
+                self::assertSame('orillacart_order_email_right', $e->errorCode);
+            }
+        }
+        self::assertCount($mails, $this->shop->mail->emails, 'no order went out by mail either');
+        self::assertNull($this->editor->preview('account-welcome', new PreviewEmail())->order, 'an email of no order still shows');
+
+        $this->authorization->capabilities[] = Capability::VIEW_ORDERS;
+        self::assertSame($order->number, $this->editor->preview('order-received', new PreviewEmail(order: $order->number))->order, 'the preview names the order it shows, for the answer to need the orders\' right');
     }
 
     private function place(): PlacedOrderView

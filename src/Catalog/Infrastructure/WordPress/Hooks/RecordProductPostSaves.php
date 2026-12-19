@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Shared\WordPress\AsHook;
 use Psr\Log\LoggerInterface;
@@ -96,7 +97,7 @@ final readonly class RecordProductPostSaves
     {
         try {
             $user = get_current_user_id();
-            $this->log->record($user > 0 ? $user : null, $method, $route, $path, self::shortened($values));
+            $this->log->record(RecordedChange::by($user > 0 ? $user : null, $method, $route, $path, self::shortened($values)));
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record {route}: {message}', ['route' => "{$method} {$route}", 'message' => $e->getMessage()]);
         }

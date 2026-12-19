@@ -78,6 +78,21 @@ final class ReturnsTest extends TestCase
         self::assertSame([['line' => 0, 'name' => 'Lamp', 'quantity' => 1]], $this->shop->returns->withdrawable(new FindWithdrawableOrder($this->order, 'ada@example.com'))->lines, 'the other one is left');
     }
 
+    public function testAnEmptyListOfItemsIsRefusedAndOnlyItemsLeftOutMeanTheWholeOrder(): void
+    {
+        try {
+            $this->shop->returns->withdraw(new DeclareWithdrawal($this->order, 'ada@example.com', 'Ada Lovelace', 'ada@example.com', []));
+            self::fail('An empty list withdrew from the whole order.');
+        } catch (ReturnRuleViolation $e) {
+            self::assertSame('orillacart_no_withdrawal_items', $e->errorCode);
+        }
+        self::assertSame([], $this->shop->returns->forOrder($this->order)->returns, 'nothing was withdrawn');
+
+        $withdrawn = $this->shop->returns->withdraw(new DeclareWithdrawal($this->order, 'ada@example.com', 'Ada Lovelace', 'ada@example.com', null));
+
+        self::assertSame([['name' => 'Lamp', 'quantity' => 2]], $withdrawn->items, 'items left out: the whole contract');
+    }
+
     public function testAnOrderIsFoundOnlyWithItsOwnEmail(): void
     {
         $this->expectException(WithdrawalOrderNotFound::class);

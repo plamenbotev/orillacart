@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * currency they were paid in. Kept as orders are saved, so the screen reads a short list instead of every order;
  * a value stays when its last order goes, and then simply finds none.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'order_facets')]
 class OrderFacet
 {

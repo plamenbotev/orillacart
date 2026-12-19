@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A way checkout can offer to ship a parcel, priced for it before tax: a rate of the shop's rate table, a
  * service a carrier's shipping method quoted, or one of the shop's places to collect the order.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ShippingOptionView
 {
     /** "rate:12" for a rate, "carrier:5:express" for a service carrier 5's method quoted, "pickup:7:sofia" for a place of carrier 7's pickup. */

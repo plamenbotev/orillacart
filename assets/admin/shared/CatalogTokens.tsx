@@ -1,64 +1,71 @@
 import { FormTokenField } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
-import apiFetch from '@wordpress/api-fetch';
-import { addQueryArgs } from '@wordpress/url';
+import { useState } from '@wordpress/element';
+
+import { fetchProducts, type Named } from './catalogChoices';
+import { useSearch, useServer } from './query';
+
+export { fetchTerms, type Named } from './catalogChoices';
 
 /*
- * Fields that pick products, categories or brands by name, for rules that apply to some of the catalog
- * (coupons, price rules).
+ * Fields that pick products, categories or brands, for rules that apply to some of the catalog (coupons, price
+ * rules). A field keeps ids: a token's text is only how it is shown, made unique, so two categories with one name
+ * stay two, and an id whose name is not known yet stays as "#id".
  */
-
-export interface Named {
-	id: number;
-	name: string;
-}
-
-const decoded = ( html: string ): string => {
-	const decode = document.createElement( 'textarea' );
-	decode.innerHTML = html;
-	return decode.value;
-};
 
 /**
- * The terms of a product taxonomy, by name.
+ * Each item's token text, unique: its name, with its id beside it when another item has the same name.
  *
- * @param taxonomy "orillacart_category" or "orillacart_brand".
+ * @param items The items whose names are known.
+ * @param ids   The ids chosen, known or not.
+ * @return The text of each id.
  */
-export async function fetchTerms( taxonomy: string ): Promise< Named[] > {
-	// Every term, past the API's 100 a page: apiFetch reads each page for per_page=-1.
-	const terms = await apiFetch< { id: number; name: string }[] >( {
-		path: `/wp/v2/${ taxonomy }?per_page=-1&_fields=id,name&orderby=name`,
-	} );
-	return terms.map( ( term ) => ( {
-		id: term.id,
-		name: decoded( term.name ),
-	} ) );
-}
-
-/**
- * Products by name or by id, at most 20 found: each product once, by its own id, found by its name in any of the
- * site's languages and named in the admin's (GET /orillacart/v1/product-choices).
- *
- * @param query A name to search, or the ids to name.
- */
-export async function fetchProducts(
-	query: { search: string } | { include: number[] }
-): Promise< Named[] > {
-	if ( 'include' in query && query.include.length === 0 ) {
-		return [];
+function tokenTexts( items: Named[], ids: number[] ): Map< number, string > {
+	const named = new Map< number, string >();
+	for ( const item of items ) {
+		named.set( item.id, item.name );
 	}
-	const products = await apiFetch< Named[] >( {
-		path: addQueryArgs(
-			'/orillacart/v1/product-choices',
-			'search' in query
-				? { search: query.search }
-				: { include: query.include.join( ',' ) }
-		),
-	} );
-	return products.map( ( product ) => ( {
-		id: product.id,
-		name: product.name || `#${ product.id }`,
-	} ) );
+	const uses = new Map< string, number >();
+	named.forEach( ( name ) =>
+		uses.set( name, ( uses.get( name ) ?? 0 ) + 1 )
+	);
+	const texts = new Map< number, string >();
+	named.forEach( ( name, id ) =>
+		texts.set(
+			id,
+			( uses.get( name ) ?? 0 ) > 1 ? `${ name } (#${ id })` : name
+		)
+	);
+	for ( const id of ids ) {
+		if ( ! texts.has( id ) ) {
+			texts.set( id, `#${ id }` );
+		}
+	}
+	return texts;
+}
+
+/**
+ * The ids of the tokens the field has after a change: a token is known by its text, and a text no id has (typed
+ * and not chosen) is left out.
+ *
+ * @param tokens The field's tokens.
+ * @param texts  Each id's text (tokenTexts()).
+ */
+function idsOf(
+	tokens: ( string | { value: string } )[],
+	texts: Map< number, string >
+): number[] {
+	const byText = new Map< string, number >();
+	texts.forEach( ( text, id ) => byText.set( text, id ) );
+	const ids: number[] = [];
+	for ( const token of tokens ) {
+		const id = byText.get(
+			typeof token === 'string' ? token : token.value
+		);
+		if ( id !== undefined && ! ids.includes( id ) ) {
+			ids.push( id );
+		}
+	}
+	return ids;
 }
 
 export function TermTokens( {
@@ -75,35 +82,21 @@ export function TermTokens( {
 	ids: number[];
 	onChange: ( ids: number[] ) => void;
 } ) {
-	const name = ( id: number ) =>
-		terms.find( ( term ) => term.id === id )?.name ?? `#${ id }`;
+	const texts = tokenTexts( terms, ids );
 	return (
 		<FormTokenField
 			__next40pxDefaultSize
 			label={ label }
-			value={ ids.map( name ) }
-			suggestions={ terms.map( ( term ) => term.name ) }
+			value={ ids.map( ( id ) => texts.get( id ) ?? `#${ id }` ) }
+			suggestions={ terms.map( ( term ) => texts.get( term.id ) ?? '' ) }
 			__experimentalExpandOnFocus
 			help={ help }
-			onChange={ ( tokens ) =>
-				onChange(
-					tokens
-						.map( ( token ) => {
-							const text =
-								typeof token === 'string' ? token : token.value;
-							return (
-								terms.find( ( term ) => term.name === text )
-									?.id ??
-								ids.find( ( id ) => name( id ) === text ) ??
-								0
-							);
-						} )
-						.filter( ( id ) => id > 0 )
-				)
-			}
+			onChange={ ( tokens ) => onChange( idsOf( tokens, texts ) ) }
 		/>
 	);
 }
+
+const NONE: Named[] = [];
 
 export function ProductTokens( {
 	label,
@@ -118,49 +111,47 @@ export function ProductTokens( {
 	onChange: ( ids: number[] ) => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ known, setKnown ] = useState< Named[] >( [] );
-	const [ found, setFound ] = useState< Named[] >( [] );
+	// The names of the ids the field had when it opened; picked ones join from the search.
+	const [ opened ] = useState( ids );
+	const known =
+		useServer(
+			[ 'product-choices', 'named', opened ],
+			() => fetchProducts( { include: opened } ),
+			{ onError }
+		).data ?? NONE;
+	const [ words, setWords ] = useState( '' );
+	const found = useSearch(
+		[ 'product-choices', 'search' ],
+		words.trim(),
+		( search ) => fetchProducts( { search } ),
+		{ enabled: words.trim().length >= 2, onError }
+	);
+	const results = words.trim().length >= 2 ? ( found.data ?? NONE ) : NONE;
+	const [ picked, setPicked ] = useState< Named[] >( [] );
 
-	useEffect( () => {
-		fetchProducts( { include: ids } ).then( setKnown ).catch( onError );
-		// Only the ids the coupon had when the form opened; picked ones join from the search.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-
-	const all = [ ...known, ...found ];
-	const name = ( id: number ) =>
-		all.find( ( product ) => product.id === id )?.name ?? `#${ id }`;
+	const all = [ ...known, ...picked, ...results ];
+	const texts = tokenTexts( all, ids );
 	return (
 		<>
 			<FormTokenField
 				__next40pxDefaultSize
 				label={ label }
-				value={ ids.map( name ) }
-				suggestions={ found.map( ( product ) => product.name ) }
-				onInputChange={ ( search ) => {
-					if ( search.trim().length >= 2 ) {
-						fetchProducts( { search } )
-							.then( setFound )
-							.catch( onError );
-					}
-				} }
+				value={ ids.map( ( id ) => texts.get( id ) ?? `#${ id }` ) }
+				suggestions={ results.map(
+					( product ) => texts.get( product.id ) ?? ''
+				) }
+				onInputChange={ setWords }
 				onChange={ ( tokens ) => {
-					setKnown( all );
-					onChange(
-						tokens
-							.map( ( token ) => {
-								const text =
-									typeof token === 'string'
-										? token
-										: token.value;
-								return (
-									all.find(
-										( product ) => product.name === text
-									)?.id ?? 0
-								);
-							} )
-							.filter( ( id ) => id > 0 )
-					);
+					const next = idsOf( tokens, texts );
+					setPicked( ( now ) => [
+						...now,
+						...results.filter(
+							( product ) =>
+								next.includes( product.id ) &&
+								! now.some( ( kept ) => kept.id === product.id )
+						),
+					] );
+					onChange( next );
 				} }
 			/>
 			{ help !== undefined && (

@@ -11,10 +11,12 @@ use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductType;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A product's commerce details as the product editor shows them.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ProductView
 {
     /**

@@ -1,5 +1,5 @@
 import { Button, Notice } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -8,6 +8,8 @@ import {
 	fetchDownloadStorage,
 } from '../catalog/api';
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
+import { statusKeys } from './api';
 
 /**
  * The question the downloads check asks after the site was moved, restored or copied: whose is the folder of
@@ -22,24 +24,22 @@ export function DownloadsFolderAnswer( {
 }: {
 	onAnswer: () => void;
 } ) {
-	const [ storage, setStorage ] = useState< DownloadStorage | null >( null );
+	const read = useServer( statusKeys.downloadStorage, fetchDownloadStorage );
+	const storage = read.data ?? null;
 	const [ busy, setBusy ] = useState( false );
-	const [ error, setError ] = useState< string | null >( null );
-
-	useEffect( () => {
-		fetchDownloadStorage()
-			.then( setStorage )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const [ failed, setError ] = useState< string | null >( null );
+	const error =
+		failed ?? ( read.error === null ? null : errorMessage( read.error ) );
 
 	const answer = ( choice: 'adopt' | 'new' ) => {
 		setBusy( true );
 		setError( null );
 		answerDownloadStorage( choice )
 			.then( ( answered ) => {
-				setStorage( answered );
+				remember< DownloadStorage >(
+					statusKeys.downloadStorage,
+					answered
+				);
 				onAnswer();
 			} )
 			.catch( ( failure: unknown ) =>

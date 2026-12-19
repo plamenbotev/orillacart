@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Exchange\Application;
 
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ColumnView;
@@ -246,7 +247,7 @@ final readonly class ProductImports
     {
         try {
             // In a transaction of its own: one that fails takes nothing of the import with it.
-            $this->transactions->run(fn() => $this->changeLog?->record($import->userId(), 'POST', '/imports/products/{id}', "/imports/products/{$import->id()}", [
+            $this->transactions->run(fn() => $this->changeLog?->record(RecordedChange::by($import->userId(), 'POST', '/imports/products/{id}', "/imports/products/{$import->id()}", [
                 'file' => $import->filename(),
                 'status' => $import->status()->value,
                 'rows' => $import->done(),
@@ -254,7 +255,7 @@ final readonly class ProductImports
                 'updated' => $import->updated(),
                 'failed' => $import->failed(),
                 'errors' => \array_slice($import->errors(), 0, self::LOGGED_ERRORS),
-            ]));
+            ])));
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record products import {import}: {message}', ['import' => $import->id(), 'message' => $e->getMessage()]);
         }

@@ -75,7 +75,7 @@ describe( 'ImportCard', () => {
 				],
 			} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		const { container } = render( <ImportCard interval={ 10 } /> );
 
 		const input = container.querySelector(
@@ -101,7 +101,9 @@ describe( 'ImportCard', () => {
 
 		expect(
 			await screen.findByText(
-				'products.csv is imported: 0 added, 1 updated, 1 refused.'
+				'products.csv is imported: 0 added, 1 updated, 1 refused.',
+				// The notice, not what it says to screen readers.
+				{ selector: '.components-notice__content' }
 			)
 		).toBeVisible();
 		expect(
@@ -132,7 +134,7 @@ describe( 'ImportCard', () => {
 			}
 			return Promise.resolve( null );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ImportCard interval={ 10 } /> );
 
 		await user.click(

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Domain;
 
+use OrillaCart\Shared\Domain\IssuedTokens;
+
 interface AgentLinkRepository
 {
     public function find(int $id): ?AgentLink;
@@ -21,7 +23,7 @@ interface AgentLinkRepository
      *
      * @param list<string> $scopes
      */
-    public function grant(int $customerId, string $clientId, string $platform, array $scopes, string $accessHash, \DateTimeImmutable $accessExpiresAt, string $refreshHash, \DateTimeImmutable $refreshExpiresAt, \DateTimeImmutable $now): void;
+    public function grant(int $customerId, string $clientId, string $platform, array $scopes, IssuedTokens $tokens, \DateTimeImmutable $now): void;
 
     /** @return list<AgentLink> newest first */
     public function ofCustomer(int $customerId): array;

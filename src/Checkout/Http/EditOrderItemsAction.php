@@ -6,6 +6,7 @@ namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Checkout\Application\Dto\EditOrderItems;
 use OrillaCart\Checkout\Application\OrderEditing;
+use OrillaCart\Ordering\Http\OrderPresenter;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -30,10 +31,11 @@ final readonly class EditOrderItemsAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->editing->edit(PathParameter::id($request), $this->input->body($request, EditOrderItems::class), $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->editing->edit(PathParameter::id($request), $this->input->body($request, EditOrderItems::class), $this->authorization->userId())));
     }
 }

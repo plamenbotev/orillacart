@@ -18,6 +18,8 @@ parameters:
         - tests/Fixtures/Checkout/record-legacy-checkout.php
         # Core wpdb's shape for unit tests without WordPress; phpstan knows the real class from its stubs.
         - tests/Fixtures/Database/wpdb.php
+        # What the tests of our own PHPStan rules analyse: each breaks the rule it is for.
+        - tests/Fixtures/PHPStan
     tmpDir: var/phpstan
     scanFiles:
         - tools/phpstan/polylang.stub.php
@@ -41,8 +43,41 @@ parameters:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
                 - tests/*
+        -
+            function: 'get_the_title()'
+            message: 'it adds "Private: " or "Protected: " outside wp-admin: read the stored name (get_post_field(''post_title'', $id, ''raw'')); only a page shown to visitors uses it (design 79)'
+            allowIn:
+                - src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php
+                - src/Settings/Infrastructure/WordPress/OptionLegalSettingsRepository.php
+                # A test reads what a visitor would see.
+                - tests/*
+        -
+            function: 'wp_mail()'
+            message: 'mail goes through the Mailer, which queues it inside a transaction and keeps test orders quiet (design 79)'
+            allowIn:
+                - src/Notifications/Infrastructure/WordPress/WordPressMailer.php
+        -
+            function:
+                - 'date_default_timezone_get()'
+                - 'date_default_timezone_set()'
+            message: 'PHP''s default zone is UTC under WordPress, never the shop''s: take the zone from ShopCalendar or the clock (design 79, "Time")'
+    disallowedMethodCalls:
+        -
+            method: 'WP_User::set_role()'
+            message: 'it takes every other role the person has: add or remove the shop''s own role (design 79)'
+            # A test sets up the user it acts as.
+            allowIn:
+                - tests/*
 
 services:
+    # Design 79: a public method of Application or Domain takes at most 6 parameters, 3 optional; a date made from
+    # text names its zone.
+    -
+        class: OrillaCart\Tools\PHPStan\NarrowMethodsRule
+        tags: [phpstan.rules.rule]
+    -
+        class: OrillaCart\Tools\PHPStan\ZonedDatesRule
+        tags: [phpstan.rules.rule]
     -
         class: OrillaCart\Tools\PHPStan\CalledFromOutside
         tags:

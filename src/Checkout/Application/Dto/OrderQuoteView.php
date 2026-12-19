@@ -6,12 +6,14 @@ namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Shipping\Application\Dto\PickupPointView;
 
 /**
  * An order the shop is taking, priced: its lines, the ways it can ship (the chosen one, or the first, counted in
  * the totals) and be paid.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class OrderQuoteView
 {
     /**

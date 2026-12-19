@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * (the buyer opened the agent's link and took the cart) and completed (the buyer placed the order). Sessions that
  * became no order are forgotten a day after they end, so the counts are kept apart from them. No buyer is in it.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'agent_activity')]
 class AgentActivityDay
 {

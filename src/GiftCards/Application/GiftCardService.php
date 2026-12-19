@@ -9,6 +9,7 @@ use OrillaCart\GiftCards\Application\Dto\AdjustBalance;
 use OrillaCart\GiftCards\Application\Dto\ChangeGiftCard;
 use OrillaCart\GiftCards\Application\Dto\GiftCardDetailView;
 use OrillaCart\GiftCards\Application\Dto\GiftCardEntryView;
+use OrillaCart\GiftCards\Application\Dto\GiftCardLetter;
 use OrillaCart\GiftCards\Application\Dto\GiftCardPage;
 use OrillaCart\GiftCards\Application\Dto\GiftCardQuery;
 use OrillaCart\GiftCards\Application\Dto\GiftCardSettingsView;
@@ -19,10 +20,12 @@ use OrillaCart\GiftCards\Domain\GiftCard;
 use OrillaCart\GiftCards\Domain\GiftCardCode;
 use OrillaCart\GiftCards\Domain\GiftCardEntry;
 use OrillaCart\GiftCards\Domain\GiftCardNotFound;
+use OrillaCart\GiftCards\Domain\GiftCardRecipient;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
 use OrillaCart\GiftCards\Domain\GiftCardRuleViolation;
 use OrillaCart\GiftCards\Domain\GiftCardSettings;
 use OrillaCart\GiftCards\Domain\GiftCardSettingsRepository;
+use OrillaCart\Payment\Application\Dto\CreditRefund;
 use OrillaCart\Payment\Application\Dto\StoreCreditGiven;
 use OrillaCart\Payment\Application\StoreCredit;
 use OrillaCart\Settings\Application\SettingsService;
@@ -76,7 +79,7 @@ final readonly class GiftCardService implements StoreCredit
         $now = $this->clock->now();
         $code = GiftCardCode::generate();
         $expires = $command->expiresAt === null || $command->expiresAt === '' ? $this->settings->load()->expiry($now) : $this->day($command->expiresAt);
-        $card = GiftCard::issue($code, Money::of($command->amount), $this->shop->current()->currency, $now, $expires, $command->recipientName, $command->recipientEmail, $command->message);
+        $card = GiftCard::issue($code, Money::of($command->amount), $this->shop->current()->currency, $now, $expires, new GiftCardRecipient($command->recipientName, $command->recipientEmail, $command->message));
         $this->transactions->run(function () use ($card, $now, $userId): void {
             $this->cards->save($card);
             $this->cards->add(new GiftCardEntry($card->id(), $card->initial(), 'Made by the shop', $now, null, $userId));
@@ -114,7 +117,7 @@ final readonly class GiftCardService implements StoreCredit
     {
         $card = $this->get($id);
         $card->change($command->active, $command->expiresAt === null || $command->expiresAt === '' ? null : $this->day($command->expiresAt));
-        $this->cards->save($card);
+        $this->transactions->run(fn() => $this->cards->save($card));
 
         return GiftCardView::of($card);
     }
@@ -165,28 +168,28 @@ final readonly class GiftCardService implements StoreCredit
      * guest a new gift card, to send them once the refund is saved. Run it in the transaction that records the
      * refund. Neither expires: it is the customer's money, not a gift.
      */
-    public function refundAsCredit(int $orderId, ?int $customerId, string $email, string $name, Money $amount, string $currency, ?int $userId, ?string $locale = null): StoreCreditGiven
+    public function refundAsCredit(CreditRefund $refund): StoreCreditGiven
     {
         $now = $this->clock->now();
-        $note = \sprintf('Refund of order #%d', $orderId);
-        if ($customerId !== null) {
-            $card = $this->cards->storeCreditFor($customerId, $currency, $now);
-            if ($card->currency() !== $currency) {
+        $note = \sprintf('Refund of order #%d', $refund->orderId);
+        if ($refund->customerId !== null) {
+            $card = $this->cards->storeCreditFor($refund->customerId, $refund->currency, $now);
+            if ($card->currency() !== $refund->currency) {
                 // Store credit is kept in one currency: a refund in another would count its amount as that one's.
-                throw new GiftCardRuleViolation('The customer\'s store credit is in %1$s; a refund in %2$s cannot be added to it. Refund it another way.', 'orillacart_store_credit_currency', values: [$card->currency(), $currency]);
+                throw new GiftCardRuleViolation('The customer\'s store credit is in %1$s; a refund in %2$s cannot be added to it. Refund it another way.', 'orillacart_store_credit_currency', values: [$card->currency(), $refund->currency]);
             }
-            $card->credit($amount);
+            $card->credit($refund->amount);
             $this->cards->save($card);
-            $this->cards->add(new GiftCardEntry($card->id(), $amount, $note, $now, $orderId, $userId));
+            $this->cards->add(new GiftCardEntry($card->id(), $refund->amount, $note, $now, $refund->orderId, $refund->userId));
 
             return new StoreCreditGiven('as store credit');
         }
         $code = GiftCardCode::generate();
-        $card = GiftCard::issue($code, $amount, $currency, $now, null, $name, $email);
+        $card = GiftCard::issue($code, $refund->amount, $refund->currency, $now, null, new GiftCardRecipient($refund->name, $refund->email));
         $this->cards->save($card);
-        $this->cards->add(new GiftCardEntry($card->id(), $amount, $note, $now, $orderId, $userId));
+        $this->cards->add(new GiftCardEntry($card->id(), $refund->amount, $note, $now, $refund->orderId, $refund->userId));
 
-        return new StoreCreditGiven(\sprintf('as gift card ····%s, sent to %s', $card->codeEnd(), $email), fn(): bool => $this->send($card, $code, $locale));
+        return new StoreCreditGiven(\sprintf('as gift card ····%s, sent to %s', $card->codeEnd(), $refund->email), fn(): bool => $this->send($card, $code, $refund->locale));
     }
 
     /**
@@ -248,7 +251,7 @@ final readonly class GiftCardService implements StoreCredit
     /** @param string|null $locale the reader's language; null for the site's */
     private function send(GiftCard $card, GiftCardCode $code, ?string $locale = null): bool
     {
-        return $card->recipientEmail() !== '' && $this->mail->send($card->recipientEmail(), (string) $code, (string) $card->balance(), $card->currency(), $card->expiresAt()?->format('Y-m-d'), $card->recipientName(), $card->message(), $locale);
+        return $card->recipientEmail() !== '' && $this->mail->send(GiftCardLetter::ofBalance($card, $code, $locale));
     }
 
     private function detail(GiftCard $card): GiftCardDetailView

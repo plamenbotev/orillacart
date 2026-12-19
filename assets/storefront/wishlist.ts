@@ -9,6 +9,7 @@ import { api } from './api';
 import { showCards } from './cards';
 import { storedIds, storeIds } from './storage';
 import { showMessage } from './dom';
+import { send } from './send';
 
 const KEY = 'orillacart_wishlist';
 const MOST = 100;
@@ -149,9 +150,13 @@ function bindButton(
 			return;
 		}
 		const on = button.getAttribute( 'aria-pressed' ) !== 'true';
-		button.disabled = true;
-		const ids = await change( productId, on, saved() );
-		button.disabled = false;
+		const sent = await send( button, async () => ( {
+			ids: await change( productId, on, saved() ),
+		} ) );
+		if ( sent === null ) {
+			return;
+		}
+		const { ids } = sent;
 		if ( ids === null ) {
 			showMessage(
 				scope,
@@ -203,10 +208,11 @@ async function fillList(
 			remove.className = 'orillacart-wishlist__remove';
 			remove.textContent = __( 'Remove', 'orillacart' );
 			remove.addEventListener( 'click', async () => {
-				remove.disabled = true;
-				const ids = await change( productId, false, saved );
+				const sent = await send( remove, async () => ( {
+					ids: await change( productId, false, saved ),
+				} ) );
+				const ids = sent?.ids ?? null;
 				if ( ids === null ) {
-					remove.disabled = false;
 					return;
 				}
 				saved = ids;

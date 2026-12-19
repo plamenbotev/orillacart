@@ -9,8 +9,9 @@ use OrillaCart\Checkout\Application\Dto\CheckoutFeeView;
 use OrillaCart\Checkout\Application\Dto\CheckoutLineView;
 use OrillaCart\Checkout\Application\Dto\CheckoutTaxView;
 use OrillaCart\Checkout\Application\Dto\CreateOrder;
-use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\OrderQuoteView;
+use OrillaCart\Checkout\Application\Dto\OutsideAnswers;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Application\Dto\QuoteOrder;
 use OrillaCart\Checkout\Domain\BilledTax;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
@@ -23,6 +24,7 @@ use OrillaCart\Ordering\Application\Dto\NewOrder;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Ordering\Domain\WhoIsTold;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
@@ -30,7 +32,6 @@ use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Extension\ExtensionFailures;
 use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Tax\Application\Dto\ReverseCharge;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
 use OrillaCart\Tax\Application\VatNumbers;
 
@@ -60,28 +61,6 @@ final readonly class ManualOrders
     ) {}
 
     /**
-     * The order priced as checkout prices it, with the reverse charge it decides for the VAT number: services by
-     * where the business is, goods by where they go (VatNumbers::forGoodsTo()).
-     *
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: ?string}> $items
-     * @param array<string, string|bool|int> $fields the answers to the checkout's questions, for the add-ons' order adjusters
-     *
-     * @return array{Priced, ReverseCharge}
-     */
-    private function priced(array $items, ?TaxAddress $shipping, ?TaxAddress $billing, ?string $shippingOption, ?int $customerId, ?string $email, ?string $payment, ?string $vatNumber, array $fields = []): array
-    {
-        $reverse = $this->vatNumbers->reverseCharge($billing?->country, $vatNumber);
-        $price = fn(?bool $goods): array => $this->pricing->price($items, $shipping, $billing, $shippingOption, $shipping?->postcode, [], $customerId, $email, reverseCharge: $reverse->applies, payment: $payment, reverseChargeGoods: $goods, fields: CheckoutService::fieldsAsText($fields));
-        $priced = $price(null);
-        $goods = $this->vatNumbers->forGoodsTo($reverse, $this->pricing->goodsTo($priced, $shipping));
-        if ($goods !== $reverse) {
-            $priced = $price($goods->applies);
-        }
-
-        return [$priced, OrderPricing::underReverseCharge($reverse, $goods, $priced)];
-    }
-
-    /**
      * @throws NotFound              for a customer who is not one of the shop's
      * @throws CheckoutRuleViolation for items not sold or not available in that quantity
      */
@@ -93,7 +72,9 @@ final readonly class ManualOrders
         }
         $shipping = $query->shippingCountry === null ? null : new TaxAddress($query->shippingCountry, $query->shippingState, $query->shippingPostcode);
         $billing = $query->billingCountry === null ? $shipping : new TaxAddress($query->billingCountry, $query->billingState, $query->billingPostcode);
-        [$priced, $reverse] = $this->priced(self::items($query->items), $shipping ?? $billing, $billing, $query->shippingOption, $query->customerId, $query->email, $query->payment, $query->vatNumber, $query->fields);
+        // Priced as checkout prices it: services under the VAT number's reverse charge, goods as pricing decides.
+        $priced = $this->pricing->price(PricingRequest::forManual($query->items, $query->customerId, $query->email)->to($shipping ?? $billing, $billing)->shippedBy($query->shippingOption)->paidBy($query->payment)->answering(CheckoutService::fieldsAsText($query->fields))->underReverseCharge($this->vatNumbers->reverseCharge($billing?->country, $query->vatNumber)));
+        $reverse = $priced['reverse_charge'];
         $bill = $priced['bill'];
         $currency = $this->settings->current()->currency;
 
@@ -149,20 +130,27 @@ final readonly class ManualOrders
             throw new CheckoutRuleViolation('The shop does not offer this payment method for the billing country.', 'orillacart_payment_required');
         }
 
-        $failed = $this->failures->mark();
-        // In the site's language, which the order has for its emails, whichever the admin's is (design 51).
-        $order = $this->languages->in(null, fn(): OrderView => $this->transactions->run(function () use ($command, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test): OrderView {
-            [$priced, $reverse] = $this->priced(
-                self::items($command->items),
+        // Priced as checkout prices it: services under the VAT number's reverse charge, goods as pricing decides. The
+        // VAT register, the courier and the tax service are asked before the transaction, never in it (design 79):
+        // priced here first, refused before anything changes, and priced in it again from their answers.
+        $answers = OutsideAnswers::gathering();
+        $request = PricingRequest::forManual($command->items, $command->customerId, $command->email)
+            ->to(
                 new TaxAddress($shippingAddress->country, $shippingAddress->state, $shippingAddress->postcode, $shippingAddress->city, $shippingAddress->street),
                 new TaxAddress($billingAddress->country, $billingAddress->state, $billingAddress->postcode, $billingAddress->city, $billingAddress->street),
-                $command->shippingOption,
-                $command->customerId,
-                $command->email,
-                $command->payment,
-                $command->vatNumber,
-                $command->fields,
-            );
+            )
+            ->shippedBy($command->shippingOption)
+            ->paidBy($command->payment)
+            ->answering(CheckoutService::fieldsAsText($command->fields))
+            ->underReverseCharge($this->vatNumbers->reverseCharge($billingAddress->country, $command->vatNumber))
+            ->answeredBy($answers);
+        $this->pricing->pickupPoint($this->pricing->price($request), $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
+        $answers->seal();
+        $failed = $this->failures->mark();
+        // In the site's language, which the order has for its emails, whichever the admin's is (design 51).
+        $order = $this->languages->in(null, fn(): OrderView => $this->transactions->run(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test): OrderView {
+            $priced = $this->pricing->price($request);
+            $reverse = $priced['reverse_charge'];
             if ($this->failures->closedSince($failed)) {
                 throw new CheckoutRuleViolation('Some prices cannot be worked out right now: an add-on that sets them failed. Try again in a moment.', 'orillacart_prices_unavailable');
             }
@@ -208,9 +196,9 @@ final readonly class ManualOrders
                 $this->orders->note($order->number, $failure, false);
             }
             if ($command->paid || Money::of($order->total)->isZero()) {
-                $this->payments->markPaid($order->number, null, 'Paid when the shop took the order.', tellCustomer: $command->emailCustomer, tellShop: false);
+                $this->payments->markPaid($order->number, null, 'Paid when the shop took the order.', told: WhoIsTold::customerIf($command->emailCustomer));
             } else {
-                $this->payments->hold($order->number, 'Waiting for the payment.', tellCustomer: $command->emailCustomer, tellShop: false);
+                $this->payments->hold($order->number, 'Waiting for the payment.', told: WhoIsTold::customerIf($command->emailCustomer));
             }
 
             return $order;
@@ -219,13 +207,4 @@ final readonly class ManualOrders
         return $this->orders->order($order->number);
     }
 
-    /**
-     * @param list<EditedItem> $items
-     *
-     * @return list<array{product_id: int, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: ?string}>
-     */
-    private static function items(array $items): array
-    {
-        return array_map(static fn(EditedItem $item): array => ['product_id' => $item->productId, 'option_ids' => $item->optionIds, 'bundle_choices' => $item->bundleChoices, 'quantity' => $item->quantity, 'unit_price' => $item->unitPrice], $items);
-    }
 }

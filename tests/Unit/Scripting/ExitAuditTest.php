@@ -257,13 +257,13 @@ final class ExitAuditTest extends TestCase
     {
         foreach (['notamap', ['where' => 'x'], ['limit' => '10abc']] as $query) {
             try {
-                ObjectDefinitions::query($query, [], []);
+                ObjectDefinitions::query($query, [], [], new \DateTimeImmutable());
                 self::fail('Taken as a query: ' . json_encode($query));
             } catch (ScriptError $e) {
                 self::assertNotSame('', $e->getMessage());
             }
         }
-        self::assertSame(50, ObjectDefinitions::query(null, [], [])->limit);
+        self::assertSame(50, ObjectDefinitions::query(null, [], [], new \DateTimeImmutable())->limit);
     }
 
     public function testTheScriptsClockIsInTheShopsTimezone(): void
@@ -292,6 +292,6 @@ final class ExitAuditTest extends TestCase
 
     private static function load(string $source, Budget $budget = new Budget()): CompiledScript
     {
-        return self::scripts()->load($source . "\n", 'exit_' . substr(md5($source), 0, 12), $budget);
+        return self::scripts()->load($source . "\n", 'exit_' . substr(md5($source), 0, 12), \OrillaCart\Scripting\Application\Dto\RunSetup::within($budget));
     }
 }

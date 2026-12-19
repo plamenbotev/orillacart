@@ -6,12 +6,15 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 
 use OrillaCart\Shipping\Domain\ShippingClass;
 use OrillaCart\Shipping\Domain\ShippingClassRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
  * Keeps shipping classes in memory and numbers them on save, as the database does.
  */
 final class InMemoryShippingClassRepository implements ShippingClassRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, ShippingClass> */
     private array $classes = [];
     private int $nextId = 1;
@@ -42,6 +45,7 @@ final class InMemoryShippingClassRepository implements ShippingClassRepository
 
     public function save(ShippingClass $class): void
     {
+        $this->written('A shipping class');
         $id = new \ReflectionProperty(ShippingClass::class, 'id');
         if ($id->getValue($class) === null) {
             $id->setValue($class, $this->nextId++);
@@ -51,6 +55,7 @@ final class InMemoryShippingClassRepository implements ShippingClassRepository
 
     public function remove(ShippingClass $class): void
     {
+        $this->written('A shipping class');
         unset($this->classes[$class->id()]);
     }
 }

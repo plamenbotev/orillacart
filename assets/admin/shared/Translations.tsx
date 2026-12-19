@@ -1,65 +1,43 @@
-import apiFetch from '@wordpress/api-fetch';
 import { TextControl, TextareaControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useMemo } from '@wordpress/element';
 import { sprintf, __ } from '@wordpress/i18n';
 
-/** A language of the site's content, as Polylang or WPML names it. */
-export interface ContentLanguage {
-	code: string;
-	locale: string;
-	name: string;
-	/** The fields' own values are in it. */
-	default: boolean;
-}
+import {
+	fetchContentLanguages,
+	type ContentLanguage,
+} from './contentLanguages';
+import { queryClient, useServer } from './query';
+
+export type { ContentLanguage } from './contentLanguages';
 
 /** A field's value in the site's other languages, by locale. */
 export type FieldTranslations = Record< string, string >;
 
-let languages: Promise< ContentLanguage[] > | null = null;
-
-/**
- * Whether the server's answer is a language, as /content-languages lists them.
- *
- * @param value One entry of the answer.
- */
-const isLanguage = ( value: unknown ): value is ContentLanguage =>
-	typeof value === 'object' &&
-	value !== null &&
-	typeof ( value as ContentLanguage ).locale === 'string' &&
-	typeof ( value as ContentLanguage ).name === 'string' &&
-	typeof ( value as ContentLanguage ).default === 'boolean';
+const LANGUAGES = [ 'content-languages' ];
+const NONE: ContentLanguage[] = [];
 
 /** Forgets the languages read, for tests. */
 export function forgetContentLanguages() {
-	languages = null;
+	queryClient.removeQueries( { queryKey: LANGUAGES } );
 }
 
 /**
- * The site's languages other than the default, read once per page; none on a site in one language.
+ * The site's languages other than the default, read once for the page's cache; none on a site in one language, and none
+ * when they could not be read.
  *
  * @return The languages to translate into.
  */
 export function useOtherLanguages(): ContentLanguage[] {
-	const [ others, setOthers ] = useState< ContentLanguage[] >( [] );
-	useEffect( () => {
-		let current = true;
-		languages ??= apiFetch< unknown >( {
-			path: '/orillacart/v1/content-languages',
-		} )
-			.then( ( answer ) =>
-				Array.isArray( answer ) ? answer.filter( isLanguage ) : []
-			)
-			.catch( () => [] );
-		void languages.then( ( all ) => {
-			if ( current ) {
-				setOthers( all.filter( ( language ) => ! language.default ) );
-			}
-		} );
-		return () => {
-			current = false;
-		};
-	}, [] );
-	return others;
+	const all = useServer( LANGUAGES, fetchContentLanguages, {
+		once: true,
+	} ).data;
+	return useMemo(
+		() =>
+			all === undefined
+				? NONE
+				: all.filter( ( language ) => ! language.default ),
+		[ all ]
+	);
 }
 
 interface Props {

@@ -7,6 +7,7 @@ namespace OrillaCart\Payment\Application\Stripe;
 use OrillaCart\Extension\Payment\ChecksPayments;
 use OrillaCart\Extension\Payment\ChecksRefunds;
 use OrillaCart\Extension\Payment\ClosesPayments;
+use OrillaCart\Extension\Payment\FindsRefunds;
 use OrillaCart\Extension\Payment\HandlesReturns;
 use OrillaCart\Extension\Payment\InvalidNotification;
 use OrillaCart\Extension\Payment\NamesAccounts;
@@ -24,6 +25,7 @@ use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\TestsSettings;
+use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
@@ -35,7 +37,7 @@ use Psr\Clock\ClockInterface;
  * debits); it tells of refunds made in Stripe's dashboard, and of disputes. Refunds go back to the payment
  * intent. Built on the extension API, as an add-on's gateway would be.
  */
-final readonly class StripeGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings, ClosesPayments
+final readonly class StripeGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, FindsRefunds, TestsSettings, ClosesPayments
 {
     public const string ID = 'stripe';
 
@@ -163,23 +165,24 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         try {
             if ($return->cancelled) {
                 try {
-                    $this->api->request(self::key($settings), 'POST', '/v1/checkout/sessions/' . rawurlencode($reference) . '/expire');
+                    $this->call(fn(): array => $this->api->request(self::key($settings), 'POST', '/v1/checkout/sessions/' . rawurlencode($reference) . '/expire'));
 
                     return PaymentOutcome::cancelled($reference);
                 } catch (StripeRefused) {
                     // Paid or closed already: it is told below as it stands.
                 }
             }
+            $session = $this->knownSession($reference, $settings);
 
-            return self::outcome($this->session($reference, $settings));
-        } catch (PaymentProviderUnavailable|StripeRefused) {
+            return $session === null ? PaymentOutcome::cancelled($reference) : self::outcome($session);
+        } catch (ProviderUnavailable) {
             return PaymentOutcome::pending($reference);
         }
     }
 
     /**
      * Stripe takes the money itself: the session is expired there. One Stripe will not expire is closed only when
-     * it ran out already; paid, or complete with a bank debit on its way, it is not.
+     * it ran out already, or Stripe has no such session; paid, or complete with a bank debit on its way, it is not.
      */
     public function close(string $reference, Settings $settings): bool
     {
@@ -188,21 +191,17 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
 
             return true;
         } catch (StripeRefused) {
-            return self::text($this->call(fn(): array => $this->session($reference, $settings)), 'status') === 'expired';
+            $session = $this->knownSession($reference, $settings);
+
+            return $session === null || self::text($session, 'status') === 'expired';
         }
     }
 
     public function check(string $reference, ?string $transactionId, Settings $settings): PaymentOutcome
     {
-        try {
-            return self::outcome($this->call(fn(): array => $this->session($reference, $settings)));
-        } catch (StripeRefused $e) {
-            if ($e->stripeCode === 'resource_missing') {
-                return PaymentOutcome::cancelled($reference);
-            }
+        $session = $this->knownSession($reference, $settings);
 
-            throw new ProviderUnavailable('Stripe', $e->getMessage(), $e);
-        }
+        return $session === null ? PaymentOutcome::cancelled($reference) : self::outcome($session);
     }
 
     public function refund(RefundRequest $request, Settings $settings): RefundResult
@@ -233,6 +232,27 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         }
 
         return self::refundResult($refund);
+    }
+
+    /** Among the payment's refunds at Stripe, the one whose metadata carries the shop's id for it. */
+    public function findRefund(RefundRequest $request, Settings $settings): ?RefundResult
+    {
+        if ($request->transactionId === null || $request->transactionId === '') {
+            return null;
+        }
+        try {
+            $list = $this->call(fn(): array => $this->api->request(self::key($settings), 'GET', '/v1/refunds', ['payment_intent' => $request->transactionId, 'limit' => 100]));
+        } catch (StripeRefused $e) {
+            throw new ProviderUnavailable('Stripe', $e->getMessage(), $e);
+        }
+        foreach (\is_array($list['data'] ?? null) ? $list['data'] : [] as $refund) {
+            $metadata = \is_array($refund) && \is_array($refund['metadata'] ?? null) ? $refund['metadata'] : [];
+            if (\is_array($refund) && self::text($metadata, 'orillacart_refund') === $request->id) {
+                return self::refundResult($refund);
+            }
+        }
+
+        return null;
     }
 
     public function checkRefund(string $reference, Settings $settings): RefundResult
@@ -493,7 +513,30 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
     }
 
     /**
-     * Runs a call to Stripe, reporting its absence as the extension API does.
+     * The session as Stripe tells of it; null when Stripe has none by that id (it was removed, or is another
+     * account's), which nothing can be paid through here. Every way of asking about a session reads it so.
+     *
+     * @return array<mixed>|null
+     *
+     * @throws ProviderUnavailable
+     */
+    private function knownSession(string $reference, Settings $settings): ?array
+    {
+        try {
+            return $this->call(fn(): array => $this->session($reference, $settings));
+        } catch (StripeRefused $e) {
+            if ($e->stripeCode === 'resource_missing') {
+                return null;
+            }
+
+            throw new ProviderUnavailable('Stripe', $e->getMessage(), $e);
+        }
+    }
+
+    /**
+     * Runs a call to Stripe: the one place its answers are sorted (ProviderAnswer). Stripe away, busy, or still
+     * working on the same idempotency key is ProviderUnavailable, and what was asked waits to be asked again; a
+     * refusal stays a StripeRefused, for the caller to say what it means for what it asked.
      *
      * @template T
      *
@@ -502,7 +545,7 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
      * @return T
      *
      * @throws ProviderUnavailable
-     * @throws StripeRefused
+     * @throws StripeRefused only for a refusal
      */
     private function call(\Closure $call): mixed
     {
@@ -510,6 +553,13 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
             return $call();
         } catch (PaymentProviderUnavailable $e) {
             throw new ProviderUnavailable('Stripe', $e->detail, $e);
+        } catch (StripeRefused $e) {
+            $answer = ProviderAnswer::of($e->status, $e->stripeCode);
+            if ($answer === ProviderAnswer::Refused) {
+                throw $e;
+            }
+
+            throw new ProviderUnavailable('Stripe', $answer->why('Stripe') . ' ' . $e->getMessage(), $e);
         }
     }
 

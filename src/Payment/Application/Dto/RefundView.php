@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application\Dto;
 
 use OrillaCart\Payment\Domain\Refund;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class RefundView
 {
     /**

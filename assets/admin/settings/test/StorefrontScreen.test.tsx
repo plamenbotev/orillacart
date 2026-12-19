@@ -30,7 +30,7 @@ describe( 'StorefrontScreen', () => {
 
 	it( 'saves who may review with the button, and nothing else when nothing else changed', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StorefrontScreen /> );
 
 		await user.click(
@@ -59,7 +59,7 @@ describe( 'StorefrontScreen', () => {
 
 	it( 'lists untranslated products as the owner chooses, on a site in several languages', async () => {
 		serve( mockedFetch, TWO_LANGUAGES );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StorefrontScreen /> );
 
 		await user.click(
@@ -99,7 +99,7 @@ describe( 'StorefrontScreen', () => {
 
 	it( 'saves the store notice in each language, with the other settings as they are', async () => {
 		serve( mockedFetch, TWO_LANGUAGES );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StorefrontScreen /> );
 
 		await user.click(

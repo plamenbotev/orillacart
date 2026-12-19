@@ -15,6 +15,7 @@ use OrillaCart\Extension\Customer\NewCustomer;
 use OrillaCart\Extension\Order\OrderAddress;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Validation\CommandChecks;
 
 /** Customers as the extension API shows them to add-ons (design 61), made and found by them (API 27). */
@@ -102,7 +103,7 @@ final readonly class CustomerSummaries implements Customers
             $customer->email,
             $customer->firstName,
             $customer->lastName,
-            new \DateTimeImmutable($customer->registeredAt),
+            ShopTime::kept($customer->registeredAt),
             $billing === null ? null : self::address($billing),
             $shipping === null ? null : self::address($shipping),
             $customer->groupIds,

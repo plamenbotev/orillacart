@@ -7,11 +7,13 @@ namespace OrillaCart\Ordering\Application\Dto;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * One change the shop or an add-on made to an order's price, once however many lines it was spread over: its
  * total, and the item it is for, or none for the whole order.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class PriceChangeView
 {
     public function __construct(

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
 use OrillaCart\Coupons\Domain\Coupon;
 use OrillaCart\Coupons\Domain\CouponRepository;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineCouponRepository implements CouponRepository
 {
@@ -33,16 +33,13 @@ final readonly class DoctrineCouponRepository implements CouponRepository
         if ($codes === []) {
             return [];
         }
-        $result = $this->entityManager->createQuery('SELECT c FROM ' . Coupon::class . ' c WHERE c.code IN (:codes) ORDER BY c.id')
-            ->setParameter('codes', $codes)
-            ->getResult();
+        $query = $this->entityManager->createQuery('SELECT c FROM ' . Coupon::class . ' c WHERE c.code IN (:codes) ORDER BY c.id')
+            ->setParameter('codes', $codes);
+        // Locked, SELECT … FOR UPDATE: the counts as they are now, held until the transaction ends.
+        $result = $lock ? LockedReads::all($this->entityManager, Coupon::class, $query) : $query->getResult();
         $found = [];
         foreach (\is_array($result) ? $result : [] as $coupon) {
             if ($coupon instanceof Coupon) {
-                if ($lock) {
-                    // SELECT … FOR UPDATE, in id order: the counts as they are now, held until the transaction ends.
-                    $this->entityManager->refresh($coupon, LockMode::PESSIMISTIC_WRITE);
-                }
                 $found[$coupon->code()] = $coupon;
             }
         }

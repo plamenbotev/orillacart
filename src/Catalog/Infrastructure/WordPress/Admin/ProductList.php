@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Infrastructure\WordPress\Admin;
 
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
+use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\BulkEdits;
 use OrillaCart\Catalog\Application\Dto\BulkEdit;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
+use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\ProductService;
 use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -142,11 +145,14 @@ final class ProductList
         if (!wp_doing_ajax() || ($_POST['action'] ?? null) !== 'inline-save' || !\is_string($price) || !current_user_can('edit_post', $postId)) {
             return;
         }
-        $price = trim(str_replace(',', '.', $price));
-        if ($price === '') {
+        if (trim($price) === '') {
             return;
         }
-        if (preg_match('/^\d{1,13}(\.\d{1,4})?$/', $price) !== 1) {
+        if (AmountText::ambiguous($price)) {
+            wp_die(esc_html__('The price was not saved: a comma before three digits could be a thousands separator or a decimal comma. Write the price without the separator, such as 1299, or with a decimal point, such as 1.299.', 'orillacart'));
+        }
+        $price = AmountText::read($price);
+        if ($price === null || preg_match(SaveProduct::AMOUNT, $price) !== 1) {
             wp_die(esc_html__('The price was not saved: use a number such as 19.90.', 'orillacart'));
         }
         try {
@@ -203,12 +209,14 @@ final class ProductList
             return;
         }
         $fields = wp_unslash($fields);
-        $text = static fn(string $name): string => \is_array($fields) && \is_string($fields[$name] ?? null) ? trim(str_replace(',', '.', $fields[$name])) : '';
+        $text = static fn(string $name): string => \is_array($fields) && \is_string($fields[$name] ?? null) ? trim($fields[$name]) : '';
+        // An amount written in a way it is not read in (AmountText) goes on as it is, for the edit to refuse.
+        $amount = static fn(string $name): string => AmountText::read($text($name)) ?? $text($name);
         $edit = new BulkEdit(
             $text('price') === '' ? null : $text('price'),
-            $text('price_by'),
+            $amount('price_by'),
             $text('sale') === '' ? null : $text('sale'),
-            $text('sale_by'),
+            $amount('sale_by'),
             $text('stock') === '' ? null : $text('stock'),
             ctype_digit($text('stockroom')) ? (int) $text('stockroom') : null,
             preg_match('/^-?\d{1,9}$/', $text('stock_by')) === 1 ? (int) $text('stock_by') : 0,
@@ -303,7 +311,7 @@ final class ProductList
     private function logChange(string $method, string $route, string $path, array $values): void
     {
         try {
-            $this->changeLog->record(get_current_user_id(), $method, $route, $path, $values);
+            $this->changeLog->record(RecordedChange::by(get_current_user_id(), $method, $route, $path, $values));
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record {route}: {message}', ['route' => "{$method} {$route}", 'message' => $e->getMessage()]);
         }

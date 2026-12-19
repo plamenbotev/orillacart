@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\AgentSignatures;
 use OrillaCart\Agents\Application\PlatformProfiles;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
+use OrillaCart\Tests\Fixtures\Agents\InMemoryUsedSignatures;
 use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -28,10 +29,12 @@ final class AgentSignaturesTest extends TestCase
     private int $readAnew = 0;
     private bool $required = false;
     private SigningAgent $agent;
+    private InMemoryUsedSignatures $used;
 
     protected function setUp(): void
     {
-        $this->agent = new SigningAgent();
+        $this->agent = self::agent();
+        $this->used = new InMemoryUsedSignatures(new MockClock('2026-12-15 10:00:00'));
         $this->kept = $this->published = [$this->agent->jwk()];
     }
 
@@ -115,7 +118,7 @@ final class AgentSignaturesTest extends TestCase
         self::assertSame([401, 'signature_invalid'], $this->refusal($this->request(['Signature-Agent' => 'sig1="https://someone-else.example/"'] + $signed)), 'naming another sender');
         self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 600, $now - 1))), 'expired');
         self::assertSame([400, 'digest_mismatch'], $this->refusal($this->request($this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 7 * 86400))), 'good for longer than a day: passed over, and nothing else signs the body');
-        self::assertSame([401, 'key_not_found'], $this->refusal($this->request(new SigningAgent('nobody')->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300))), 'a key the profile does not publish');
+        self::assertSame([401, 'key_not_found'], $this->refusal($this->request(self::agent('nobody')->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300))), 'a key the profile does not publish');
     }
 
     public function testAWebBotAuthSignatureOfTheWholeRequestCountsAsAnyOther(): void
@@ -123,7 +126,7 @@ final class AgentSignaturesTest extends TestCase
         $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
         $this->required = true;
         foreach (['P-256', 'Ed25519'] as $curve) {
-            $agent = new SigningAgent('platform-' . $curve, $curve);
+            $agent = self::agent('platform-' . $curve, $curve);
             $this->kept = $this->published = [$agent->jwk()];
             $signed = $agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300, true);
 
@@ -140,9 +143,49 @@ final class AgentSignaturesTest extends TestCase
         $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, parameters: ';created=' . ($now - 5) . ';expires=' . ($now + 60))), self::PROFILE);
     }
 
+    /** PLAN 1093: a signature says when it was made, and holds a while: one copied off the wire is soon no good. */
+    public function testASignatureSaysWhenItWasMadeAndHoldsAFewMinutesUnlessItSaysWhenItEnds(): void
+    {
+        $now = self::now();
+        $sign = fn(string $parameters): SignedMessage => $this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, parameters: $parameters));
+
+        $this->agent->undated = true;
+        self::assertSame([401, 'signature_invalid'], $this->refusal($sign('')), 'no created');
+        $this->agent->undated = false;
+        self::assertNull($this->refusal($sign(';created=' . ($now - 290))));
+        self::assertSame([401, 'signature_invalid'], $this->refusal($sign(';created=' . ($now - 310))), 'older than five minutes, with no end said');
+        self::assertNull($this->refusal($sign(';created=' . ($now - 3600) . ';expires=' . ($now + 60))), 'an end it says holds');
+        self::assertSame([401, 'signature_invalid'], $this->refusal($sign(';created=' . ($now - 5) . ';expires=' . ($now + 2 * 86400))), 'but not for more than a day');
+        self::assertSame([401, 'signature_invalid'], $this->refusal($sign(';created=' . ($now + 600))), 'made later than now');
+    }
+
+    /** @param 'P-256'|'P-384'|'Ed25519' $curve */
+    private static function agent(string $keyId = 'platform-2026', string $curve = 'P-256'): SigningAgent
+    {
+        $agent = new SigningAgent($keyId, $curve);
+        $agent->at = self::now();
+
+        return $agent;
+    }
+
+    private static function now(): int
+    {
+        return new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
+    }
+
+    public function testASignedRequestSentAgainIsRefusedAndOneSignedAnewIsTaken(): void
+    {
+        $signed = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $this->signatures()->check($this->request($signed), self::PROFILE);
+
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($signed)), 'a copy of the request, by whoever saw it on the way, is not the agent\'s');
+        $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
+        self::assertCount(2, $this->used->kept, 'each kept until it would expire, by the digest of its bytes');
+    }
+
     public function testAKeyTheProfileGotSinceIsFoundByReadingItAnew(): void
     {
-        $rotated = new SigningAgent('platform-2027');
+        $rotated = self::agent('platform-2027');
         $this->published[] = $rotated->jwk();
 
         $this->signatures()->check($this->request($rotated->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
@@ -152,11 +195,11 @@ final class AgentSignaturesTest extends TestCase
 
     public function testAKeyTheProfileDoesNotPublishIsRefused(): void
     {
-        $stranger = new SigningAgent('nobody');
+        $stranger = self::agent('nobody');
         self::assertSame([401, 'key_not_found'], $this->refusal($this->request($stranger->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY))));
 
         // Another's key under the agent's key id: found, and not the one that signed.
-        $forger = new SigningAgent($this->agent->keyId);
+        $forger = self::agent($this->agent->keyId);
         self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($forger->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY))));
     }
 
@@ -170,7 +213,7 @@ final class AgentSignaturesTest extends TestCase
     public function testOneGoodSignatureAmongOthersIsEnough(): void
     {
         $good = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
-        $stranger = new SigningAgent('nobody')->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $stranger = self::agent('nobody')->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
         $both = [
             'Signature-Input' => str_replace('sig1=', 'other=', $stranger['Signature-Input']) . ', ' . $good['Signature-Input'],
             'Signature' => str_replace('sig1=', 'other=', $stranger['Signature']) . ', ' . $good['Signature'],
@@ -245,7 +288,7 @@ final class AgentSignaturesTest extends TestCase
             public function choosePlatforms(string $which, array $hosts): void {}
         };
 
-        return new AgentSignatures($profiles, $switch, new MockClock('2026-12-15 10:00:00'));
+        return new AgentSignatures($profiles, $switch, new MockClock('2026-12-15 10:00:00'), $this->used);
     }
 
     /** @return list<array<string, mixed>> */

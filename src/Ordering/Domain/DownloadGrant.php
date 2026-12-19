@@ -21,6 +21,11 @@ class DownloadGrant
     /** Resumes of one counted download: enough for a connection that keeps breaking, not a second copy a day. */
     public const int RESUMES = 10;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

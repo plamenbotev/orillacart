@@ -62,6 +62,7 @@ abstract class CompiledScript
         // A long walk through a value (comparing, copying) asks this run now and then whether it may go on.
         $was = Ops::watched($this->c->watch(...));
         $held = Ops::held($this->c->holding(...));
+        $left = Ops::timed($this->c->secondsLeft(...));
         $this->c->handed(...$args);
         try {
             // What the shop hands a handler (a session, an order) says its amounts' currency.
@@ -69,6 +70,7 @@ abstract class CompiledScript
         } finally {
             Ops::watched($was);
             Ops::held($held);
+            Ops::timed($left);
         }
     }
 }

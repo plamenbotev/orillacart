@@ -4,7 +4,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
@@ -12,8 +12,11 @@ import {
 	changeDownloadDelivery,
 	type DeliveryMethod,
 	type DownloadDelivery,
+	downloadDeliveryKey,
 	fetchDownloadDelivery,
 } from './delivery';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { Field, notify, Section, Skeleton } from '../shared/ui';
 
 const METHODS: { value: DeliveryMethod; label: string }[] = [
@@ -35,48 +38,53 @@ const METHODS: { value: DeliveryMethod; label: string }[] = [
 ];
 
 /**
+ * The way in use, as the form shows it.
+ *
+ * @param delivery The way downloads are sent; null while it loads.
+ */
+const chosen = (
+	delivery: DownloadDelivery | null
+): { method: DeliveryMethod; prefix: string } => ( {
+	method: delivery?.method ?? 'php',
+	prefix: delivery?.internal_prefix ?? '',
+} );
+
+/**
  * How bought files are sent: by PHP, or by the web server once PHP has checked the link. A method is kept only
  * after a test file went through it, so its button tests rather than saves.
  */
 export function DownloadDeliverySection() {
-	const [ delivery, setDelivery ] = useState< DownloadDelivery | null >(
-		null
-	);
-	const [ method, setMethod ] = useState< DeliveryMethod >( 'php' );
-	const [ prefix, setPrefix ] = useState( '' );
-	const [ testing, setTesting ] = useState( false );
 	const [ error, setError ] = useState< string | null >( null );
-
-	const show = ( loaded: DownloadDelivery ) => {
-		setDelivery( loaded );
-		setPrefix( loaded.internal_prefix );
-	};
-
-	useEffect( () => {
-		fetchDownloadDelivery()
-			.then( ( loaded ) => {
-				show( loaded );
-				setMethod( loaded.method );
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const delivery =
+		useServer( downloadDeliveryKey, fetchDownloadDelivery, {
+			onError: fail,
+		} ).data ?? null;
+	const form = useForm( chosen( delivery ), { onError: fail } );
+	const { method, prefix } = form.draft;
+	const testing = form.busy;
 
 	const test = () => {
-		setTesting( true );
 		setError( null );
-		changeDownloadDelivery( method, prefix )
+		void form
+			.save(
+				( sent ) => changeDownloadDelivery( sent.method, sent.prefix ),
+				{
+					form: ( result ) => chosen( result ),
+				}
+			)
 			.then( ( result ) => {
-				show( result );
+				if ( result === undefined ) {
+					return;
+				}
+				remember( downloadDeliveryKey, result );
 				if ( result.works ) {
 					notify( __( 'Downloads go this way now.', 'orillacart' ) );
+				} else {
+					// The way chosen stays on screen beside why it failed; it is not the one in use.
+					form.edit( 'method', method );
 				}
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			)
-			.finally( () => setTesting( false ) );
+			} );
 	};
 
 	return (
@@ -116,7 +124,9 @@ export function DownloadDeliverySection() {
 							label={ __( 'Who sends the files', 'orillacart' ) }
 							value={ method }
 							options={ METHODS }
-							onChange={ ( value ) => setMethod( value ) }
+							onChange={ ( value ) =>
+								form.edit( 'method', value )
+							}
 						/>
 					</Field>
 					{ method === 'x_accel_redirect' && (
@@ -132,7 +142,9 @@ export function DownloadDeliverySection() {
 									'orillacart'
 								) }
 								value={ prefix }
-								onChange={ setPrefix }
+								onChange={ ( value ) =>
+									form.edit( 'prefix', value )
+								}
 							/>
 						</Field>
 					) }

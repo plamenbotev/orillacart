@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Geography\Domain\AddressFormat;
 use OrillaCart\Packages\Application\PackageTemplates;
@@ -375,16 +376,16 @@ final class ShopExtension extends AbstractExtension
         }
         $state = self::part($parts, 'state');
 
-        return $this->geography->addressLines(
+        return $this->geography->addressLines(new AddressData(
             self::part($parts, 'first_name', 'firstName'),
             self::part($parts, 'last_name', 'lastName'),
             self::part($parts, 'street'),
             self::part($parts, 'city'),
             self::part($parts, 'postcode'),
             $country,
+            '',
             $state === '' ? null : $state,
-            $format,
-        );
+        ), $format);
     }
 
     /**

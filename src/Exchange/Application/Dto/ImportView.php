@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Exchange\Application\Dto;
 
 use OrillaCart\Exchange\Domain\ProductImport;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A products import, as the screen shows it: the file's columns, what it holds, and what came of its rows.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ImportView
 {
     /**

@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\References;
  * An add-on's mark on a product, such as "listed on the marketplace": recorded when it happens, so the products
  * list filters by it in the database. Gone with the product.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'product_marks')]
 #[ORM\UniqueConstraint(name: 'product_mark', columns: ['product_id', 'mark'])]
 #[ORM\Index(name: 'mark_product', columns: ['mark', 'product_id'])]

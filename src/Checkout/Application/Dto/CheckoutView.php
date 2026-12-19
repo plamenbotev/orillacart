@@ -6,12 +6,14 @@ namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Forms\Application\Dto\AskedField;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Shipping\Application\Dto\DeliveryChoiceView;
 use OrillaCart\Shipping\Application\Dto\PickupPointView;
 
 /**
  * Checkout as the customer sees it: the lines, the ways to ship and pay, and totals for the chosen shipping.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CheckoutView
 {
     /**

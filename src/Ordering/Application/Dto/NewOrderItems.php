@@ -24,5 +24,8 @@ final readonly class NewOrderItems
         public ?array $taxExemption,
         /** The tax service that worked out the taxes; null for the shop's own rates. */
         public ?string $taxProvider,
+        /** The import scheme its goods come under, and the shop's number there when it charges the tax. */
+        public ?string $importScheme = null,
+        public ?string $importNumber = null,
     ) {}
 }

@@ -6,7 +6,9 @@ namespace OrillaCart\Inventory\Application\Dto;
 
 use OrillaCart\Inventory\Domain\Stock;
 use OrillaCart\Inventory\Domain\StockLevel;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class StockView
 {
     /**

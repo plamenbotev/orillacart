@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Notifications\Emails;
+use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Application\EmailNotWritten;
 use OrillaCart\Notifications\Application\EmailWriter;
 use OrillaCart\Notifications\Application\Mailer;
@@ -59,7 +60,7 @@ final readonly class ExtensionEmails implements Emails
     {
         [$to, $subject] = self::checked($to, $subject, $html, $replyTo);
         try {
-            $email = $this->writer->write(self::TEMPLATE, self::KIND, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], $replyTo === null ? null : trim($replyTo));
+            $email = $this->writer->write(self::TEMPLATE, self::KIND, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
         } catch (EmailNotWritten $e) {
             $this->logger->error('An extension\'s email could not be written: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
 

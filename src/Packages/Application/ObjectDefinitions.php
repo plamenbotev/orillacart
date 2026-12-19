@@ -115,10 +115,13 @@ final class ObjectDefinitions
      *
      * @param array<string, array{string, array<string, mixed>}> $declared
      * @param array<mixed>                                        $data
+     * @param \DateTimeImmutable                                  $now      the shop's clock: a date or a moment
+     *                                                                       written without a zone is read in its zone,
+     *                                                                       and "tomorrow" from it
      *
      * @return array<string, mixed>
      */
-    public static function check(array $declared, array $data, bool $whole): array
+    public static function check(array $declared, array $data, bool $whole, \DateTimeImmutable $now): array
     {
         $checked = [];
         foreach ($data as $field => $value) {
@@ -126,7 +129,7 @@ final class ObjectDefinitions
             if (!isset($declared[$field])) {
                 throw new ScriptError(\sprintf('No field "%s" is declared; the fields are %s.', $field, $declared === [] ? 'none' : implode(', ', array_keys($declared))));
             }
-            $checked[$field] = self::value($field, $declared[$field][0], $declared[$field][1], $value);
+            $checked[$field] = self::value($field, $declared[$field][0], $declared[$field][1], $value, $now);
         }
         if ($whole) {
             foreach ($declared as $field => [$kind, $options]) {
@@ -147,10 +150,14 @@ final class ObjectDefinitions
      * so that "2" in a text field is looked for as text and a text field named `order` is not taken for the
      * order reference.
      *
+     * A date or a moment it compares with is read as a value of the field is (in the shop's zone when it names
+     * none, "tomorrow" from the shop's clock) and given to the store as the store keeps them: a day as itself, a
+     * moment in UTC.
+     *
      * @param array<string, array{string, array<string, mixed>}> $declared the object's fields, as object() gives them
      * @param list<string>                                        $indexed
      */
-    public static function query(mixed $map, array $declared, array $indexed): ObjectQuery
+    public static function query(mixed $map, array $declared, array $indexed, \DateTimeImmutable $now): ObjectQuery
     {
         if ($map !== null && !\is_array($map) && !$map instanceof EmptyMap) {
             throw new ScriptError(\sprintf('A query is a map, as { where: { state: "open" }, limit: 20 }, not %s.', Ops::kind($map)));
@@ -187,6 +194,9 @@ final class ObjectDefinitions
             } elseif ($value === null && $operator !== '=' && $operator !== '!=') {
                 throw new ScriptError(\sprintf('"%s %s" cannot compare with null: = null and != null find what is empty and what is not.', $field, $operator));
             }
+            if (\in_array($kind, ['date', 'datetime', 'moment'], true) && $value !== null) {
+                $value = \is_array($value) ? array_map(static fn(mixed $one): ?string => $one === null ? null : self::compared($field, $kind, $one, $now), $value) : self::compared($field, $kind, $value, $now);
+            }
             $where[] = [$field, $operator, $value, $kind];
         }
         $orderBy = Ops::text($map['order_by'] ?? 'id');
@@ -201,6 +211,22 @@ final class ObjectDefinitions
         }
 
         return new ObjectQuery($where, $orderBy, $descending, $limit, self::cursor($map['after'] ?? null, $orderBy));
+    }
+
+    /**
+     * A date or a moment a query compares with, as the store keeps the field's values: a day (`date`) as the shop's
+     * day it falls on, a moment (`datetime`, created_at, updated_at) in UTC. One the field could not hold is the
+     * script's error, before any query is made.
+     */
+    private static function compared(string $field, string $kind, mixed $value, \DateTimeImmutable $now): string
+    {
+        try {
+            $moment = TimeFunctions::momentIn(\is_string($value) ? $value : '', $now->getTimezone(), $now)->setTimezone($kind === 'date' ? $now->getTimezone() : new \DateTimeZone('UTC'));
+        } catch (ScriptError) {
+            throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? mb_strimwidth((string) $value, 0, 40, '…') : Ops::kind($value)));
+        }
+
+        return $kind === 'date' ? $moment->format('Y-m-d') : $moment->format(\DATE_ATOM);
     }
 
     /**
@@ -322,7 +348,7 @@ final class ObjectDefinitions
     /**
      * @param array<string, mixed> $options
      */
-    private static function value(string $field, string $kind, array $options, mixed $value): mixed
+    private static function value(string $field, string $kind, array $options, mixed $value, \DateTimeImmutable $now): mixed
     {
         if ($value === null) {
             return null;
@@ -360,9 +386,10 @@ final class ObjectDefinitions
                 return \is_bool($value) || \is_int($value) || \is_float($value) ? Ops::truthy($value) : throw $wrong('true or false');
             case 'date':
             case 'datetime':
-                // As time.parse reads one: "" is no date, and 30 February is not 2 March.
+                // As time.parse reads one: "" is no date, and 30 February is not 2 March. Without a zone of its own it
+                // is the shop's (design 79); kept in the shop's zone, with its offset, as time.now() writes a moment.
                 try {
-                    $moment = TimeFunctions::momentIn(\is_string($value) ? $value : '', new \DateTimeZone(date_default_timezone_get()));
+                    $moment = TimeFunctions::momentIn(\is_string($value) ? $value : '', $now->getTimezone(), $now)->setTimezone($now->getTimezone());
                 } catch (ScriptError) {
                     throw $wrong(\is_string($value) ? \sprintf('a date, which "%s" is not', mb_strimwidth($value, 0, 40, '…')) : 'a date');
                 }

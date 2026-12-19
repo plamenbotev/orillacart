@@ -70,6 +70,17 @@ export interface GiftCardSettings {
 	paid_with_money_only: boolean;
 }
 
+/** The keys of gift cards and store credit in the page's cache (shared/query). */
+export const giftCardKeys = {
+	/** The list's pages; a change to a card reads them again. */
+	lists: [ 'gift-cards' ] as const,
+	list: ( query: object ) => [ 'gift-cards', query ] as const,
+	detail: ( id: number ) => [ 'gift-card', id ] as const,
+	settings: [ 'gift-card-settings' ] as const,
+	storeCredit: ( customerId: number ) =>
+		[ 'store-credit', customerId ] as const,
+};
+
 export function fetchGiftCards( query: {
 	search: string;
 	page: number;

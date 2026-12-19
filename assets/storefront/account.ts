@@ -5,6 +5,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { send } from './send';
 import {
 	bindStates,
 	clearErrors,
@@ -14,40 +15,13 @@ import {
 	showMessage,
 } from './dom';
 
-/**
- * Disables the form's button while a request runs, so a second click sends nothing.
- * @param form The form.
- * @param work The request.
- */
-async function busy< T >(
-	form: HTMLFormElement,
-	work: () => Promise< T >
-): Promise< T | null > {
-	const button = form.querySelector< HTMLButtonElement >(
-		'button[type="submit"]'
-	);
-	if ( button?.disabled ) {
-		return null;
-	}
-	if ( button ) {
-		button.disabled = true;
-	}
-	try {
-		return await work();
-	} finally {
-		if ( button ) {
-			button.disabled = false;
-		}
-	}
-}
-
 export function bindRegister( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
 		const fields = formBody( form ).register as
 			Record< string, string > | undefined;
-		const result = await busy( form, () =>
+		const result = await send( form, () =>
 			api( 'POST', '/accounts', fields ?? {} )
 		);
 		if ( result === null ) {
@@ -92,7 +66,7 @@ export function bindFindOrder( form: HTMLFormElement ): void {
 			{};
 		// "#1042" as the emails write it.
 		const number = Number( ( fields.number ?? '' ).replace( /\D/g, '' ) );
-		const result = await busy( form, () =>
+		const result = await send( form, () =>
 			api( 'POST', '/receipts/lookup', { ...fields, number } )
 		);
 		if ( result === null ) {
@@ -129,8 +103,10 @@ export function bindConfirm( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const result = await busy( form, () =>
-			api( 'POST', '/accounts/confirm', formBody( form ) )
+		const result = await send(
+			form,
+			() => api( 'POST', '/accounts/confirm', formBody( form ) ),
+			{ leaves: ( answer ) => answer.ok }
 		);
 		if ( result === null ) {
 			return;
@@ -165,16 +141,22 @@ export function bindAddressBook( book: HTMLElement ): void {
 			event.preventDefault();
 			clearErrors( form );
 			const body = formBody( form );
-			const result = await busy( form, () =>
-				api(
-					id ? 'PUT' : 'POST',
-					id ? `/account/addresses/${ id }` : '/account/addresses',
-					{
-						address: body[ prefix ] ?? {},
-						billing: body.billing === true,
-						shipping: body.shipping === true,
-					}
-				)
+			const result = await send(
+				form,
+				() =>
+					api(
+						id ? 'PUT' : 'POST',
+						id
+							? `/account/addresses/${ id }`
+							: '/account/addresses',
+						{
+							address: body[ prefix ] ?? {},
+							billing: body.billing === true,
+							shipping: body.shipping === true,
+						}
+					),
+				// Saved: the page shows the book anew.
+				{ leaves: ( answer ) => answer.ok }
 			);
 			if ( result === null ) {
 				return;
@@ -199,18 +181,24 @@ export function bindAddressBook( book: HTMLElement ): void {
 		'[data-orillacart-remove-address]'
 	).forEach( ( button ) => {
 		button.addEventListener( 'click', async () => {
-			button.disabled = true;
-			const result = await api(
-				'DELETE',
-				`/account/addresses/${
-					button.dataset.orillacartRemoveAddress ?? ''
-				}`
+			const result = await send(
+				button,
+				() =>
+					api(
+						'DELETE',
+						`/account/addresses/${
+							button.dataset.orillacartRemoveAddress ?? ''
+						}`
+					),
+				{ leaves: ( answer ) => answer.ok }
 			);
+			if ( result === null ) {
+				return;
+			}
 			if ( result.ok ) {
 				window.location.reload();
 				return;
 			}
-			button.disabled = false;
 			showMessage(
 				button.closest( '.orillacart-saved-address' ),
 				failure( result ),
@@ -229,18 +217,24 @@ export function bindAssistants( list: HTMLElement ): void {
 		'[data-orillacart-unlink-assistant]'
 	).forEach( ( button ) => {
 		button.addEventListener( 'click', async () => {
-			button.disabled = true;
-			const result = await api(
-				'DELETE',
-				`/account/assistants/${
-					button.dataset.orillacartUnlinkAssistant ?? ''
-				}`
+			const result = await send(
+				button,
+				() =>
+					api(
+						'DELETE',
+						`/account/assistants/${
+							button.dataset.orillacartUnlinkAssistant ?? ''
+						}`
+					),
+				{ leaves: ( answer ) => answer.ok }
 			);
+			if ( result === null ) {
+				return;
+			}
 			if ( result.ok ) {
 				window.location.reload();
 				return;
 			}
-			button.disabled = false;
 			showMessage(
 				button.closest( '.orillacart-saved-address' ),
 				failure( result ),
@@ -263,7 +257,7 @@ export function bindEmails( form: HTMLFormElement ): void {
 		const reminders = form.querySelector< HTMLInputElement >(
 			'[name="cart_reminders"]'
 		);
-		const result = await busy( form, () =>
+		const result = await send( form, () =>
 			api< { newsletter: { pending: boolean } | null } >(
 				'PUT',
 				'/account/emails',
@@ -311,8 +305,14 @@ export function bindTaxExemption( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const result = await busy( form, () =>
-			api( 'POST', '/account/tax-exemptions', new FormData( form ) )
+		const result = await send(
+			form,
+			() =>
+				api( 'POST', '/account/tax-exemptions', new FormData( form ) ),
+			{
+				leaves: ( answer ) =>
+					answer.ok && form.hasAttribute( 'data-orillacart-reload' ),
+			}
 		);
 		if ( result === null ) {
 			return;

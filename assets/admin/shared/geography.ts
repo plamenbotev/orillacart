@@ -1,6 +1,12 @@
 import apiFetch from '@wordpress/api-fetch';
 
 /** A country as GET /orillacart/v1/countries lists it. */
+/** The keys of the countries and their states in the page's cache of server data (shared/query). */
+export const geographyKeys = {
+	countries: [ 'geography', 'countries' ] as const,
+	states: ( country: string ) => [ 'geography', 'states', country ] as const,
+};
+
 export interface Country {
 	code: string;
 	name: string;

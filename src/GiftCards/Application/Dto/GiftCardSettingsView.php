@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\GiftCards\Application\Dto;
 
 use OrillaCart\GiftCards\Domain\GiftCardSettings;
+use OrillaCart\Shared\Security\Shows;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * How the shop sells gift cards; also the command that changes it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class GiftCardSettingsView
 {
     /**

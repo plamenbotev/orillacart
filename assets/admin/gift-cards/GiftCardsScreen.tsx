@@ -11,7 +11,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
@@ -20,6 +20,9 @@ import { ProductTokens } from '../shared/CatalogTokens';
 import { MoneyControl } from '../shared/MoneyControl';
 import { useConfirm } from '../shared/useConfirm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
+import { reload, remember, useSearch, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { useIntent } from '../shared/useIntent';
 import {
 	adjustGiftCard,
 	changeGiftCard,
@@ -27,7 +30,7 @@ import {
 	fetchGiftCards,
 	fetchGiftCardSettings,
 	type GiftCardDetail,
-	type GiftCardPage,
+	giftCardKeys,
 	type GiftCardSettings,
 	type IssuedGiftCard,
 	issueGiftCard,
@@ -39,6 +42,8 @@ import { fromLocal, shopDate } from '../shared/dates';
 import { Badge, Page } from '../shared/ui';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
+
+const NEW_CARD = { amount: '', name: '', email: '', text: '', expires: '' };
 
 /**
  * Shop → Gift cards: the cards the shop gave or sold, what each has left and every change of it; making one and
@@ -52,14 +57,17 @@ export function GiftCardsScreen() {
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
 	const setSelected = ( next: Parameters< typeof setSelectedNow >[ 0 ] ) =>
 		next !== selected && guard( () => setSelectedNow( next ) );
-	const [ version, setVersion ] = useState( 0 );
 	const fail = ( failure: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( failure ) } );
 	const shown = ( made: IssuedGiftCard ) => {
 		setIssued( made );
-		// The card open may have a change to its balance typed: asked about, as opening any other card is.
+		// The card open may have a change to its balance typed: asked about, as opening any other card is. The same
+		// card stays open, read again in place, and keeps what is typed.
 		setSelected( made.card.id ?? null );
-		setVersion( ( current ) => current + 1 );
+		if ( made.card.id !== null ) {
+			void reload( giftCardKeys.detail( made.card.id ) );
+		}
+		void reload( giftCardKeys.lists );
 	};
 
 	return (
@@ -99,22 +107,15 @@ export function GiftCardsScreen() {
 			{ selected !== null && (
 				<Guarded>
 					<DetailCard
-						key={ `${ selected }-${ version }` }
+						key={ selected }
 						id={ selected }
 						onClose={ () => setSelected( null ) }
 						onNewCode={ shown }
-						onChanged={ () =>
-							setVersion( ( current ) => current + 1 )
-						}
 						onError={ fail }
 					/>
 				</Guarded>
 			) }
-			<ListCard
-				version={ version }
-				onSelect={ setSelected }
-				onError={ fail }
-			/>
+			<ListCard onSelect={ setSelected } onError={ fail } />
 			<SettingsCard
 				onSaved={ () =>
 					setMessage( {
@@ -135,12 +136,8 @@ function IssueCard( {
 	onIssued: ( made: IssuedGiftCard ) => void;
 	onError: ( failure: unknown ) => void;
 } ) {
-	const [ amount, setAmount ] = useState( '' );
-	const [ name, setName ] = useState( '' );
-	const [ email, setEmail ] = useState( '' );
-	const [ text, setText ] = useState( '' );
-	const [ expires, setExpires ] = useState( '' );
-	const [ busy, setBusy ] = useState( false );
+	const form = useForm( NEW_CARD, { onError } );
+	const { draft, busy } = form;
 	return (
 		<Card className="orillacart-card">
 			<CardHeader>
@@ -150,44 +147,45 @@ function IssueCard( {
 				<form
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						setBusy( true );
-						issueGiftCard( {
-							amount,
-							recipient_name: name,
-							recipient_email: email,
-							message: text,
-							// The end of the day in the shop's time zone, not the browser's.
-							expires_at:
-								expires === ''
-									? null
-									: fromLocal( `${ expires }T23:59` ),
-						} )
-							.then( ( made ) => {
-								setAmount( '' );
-								setName( '' );
-								setEmail( '' );
-								setText( '' );
-								setExpires( '' );
-								onIssued( made );
-							} )
-							.catch( onError )
-							.finally( () => setBusy( false ) );
+						void form
+							.save(
+								( sent ) =>
+									issueGiftCard( {
+										amount: sent.amount,
+										recipient_name: sent.name,
+										recipient_email: sent.email,
+										message: sent.text,
+										// The end of the day in the shop's time zone, not the browser's.
+										expires_at:
+											sent.expires === ''
+												? null
+												: fromLocal(
+														`${ sent.expires }T23:59`
+													),
+									} ),
+								{ form: () => NEW_CARD }
+							)
+							.then( ( made ) => made && onIssued( made ) );
 					} }
 				>
 					<Flex align="flex-start" wrap>
 						<FlexItem>
 							<MoneyControl
 								label={ __( 'Worth', 'orillacart' ) }
-								value={ amount }
-								onChange={ setAmount }
+								value={ draft.amount }
+								onChange={ ( amount ) =>
+									form.edit( 'amount', amount )
+								}
 							/>
 						</FlexItem>
 						<FlexItem isBlock>
 							<TextControl
 								__next40pxDefaultSize
 								label={ __( 'For (name)', 'orillacart' ) }
-								value={ name }
-								onChange={ setName }
+								value={ draft.name }
+								onChange={ ( name ) =>
+									form.edit( 'name', name )
+								}
 							/>
 						</FlexItem>
 						<FlexItem isBlock>
@@ -199,8 +197,10 @@ function IssueCard( {
 									'The code goes there. Without one, give it yourself.',
 									'orillacart'
 								) }
-								value={ email }
-								onChange={ setEmail }
+								value={ draft.email }
+								onChange={ ( email ) =>
+									form.edit( 'email', email )
+								}
 							/>
 						</FlexItem>
 						<FlexItem>
@@ -215,22 +215,24 @@ function IssueCard( {
 									'Empty: as the settings below say.',
 									'orillacart'
 								) }
-								value={ expires }
-								onChange={ setExpires }
+								value={ draft.expires }
+								onChange={ ( expires ) =>
+									form.edit( 'expires', expires )
+								}
 							/>
 						</FlexItem>
 					</Flex>
 					<TextareaControl
 						label={ __( 'Message (optional)', 'orillacart' ) }
-						value={ text }
-						onChange={ setText }
+						value={ draft.text }
+						onChange={ ( text ) => form.edit( 'text', text ) }
 						rows={ 2 }
 					/>
 					<Button
 						variant="primary"
 						type="submit"
 						isBusy={ busy }
-						disabled={ busy || amount === '' }
+						disabled={ busy || draft.amount === '' }
 					>
 						{ __( 'Make the gift card', 'orillacart' ) }
 					</Button>
@@ -241,22 +243,22 @@ function IssueCard( {
 }
 
 function ListCard( {
-	version,
 	onSelect,
 	onError,
 }: {
-	version: number;
 	onSelect: ( id: number ) => void;
 	onError: ( failure: unknown ) => void;
 } ) {
 	const [ search, setSearch ] = useState( '' );
 	const [ page, setPage ] = useState( 1 );
-	const [ found, setFound ] = useState< GiftCardPage | null >( null );
-
-	useEffect( () => {
-		fetchGiftCards( { search, page } ).then( setFound ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ search, page, version ] );
+	// Only the answer for the words typed last shows, not an older one that came back late.
+	const found =
+		useSearch(
+			giftCardKeys.list( { page } ),
+			search,
+			( words ) => fetchGiftCards( { search: words, page } ),
+			{ onError }
+		).data ?? null;
 
 	return (
 		<Card className="orillacart-card">
@@ -374,27 +376,75 @@ function DetailCard( {
 	id,
 	onClose,
 	onNewCode,
-	onChanged,
 	onError,
 }: {
 	id: number;
 	onClose: () => void;
 	onNewCode: ( made: IssuedGiftCard ) => void;
-	onChanged: () => void;
 	onError: ( failure: unknown ) => void;
 } ) {
-	const [ detail, setDetail ] = useState< GiftCardDetail | null >( null );
-	const [ confirmation, confirm ] = useConfirm();
-
-	useEffect( () => {
-		fetchGiftCard( id ).then( setDetail ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ id ] );
-
-	if ( detail === null ) {
+	const key = giftCardKeys.detail( id );
+	const detail = useServer( key, () => fetchGiftCard( id ), {
+		onError,
+	} ).data;
+	if ( detail === undefined ) {
 		return null;
 	}
+	return (
+		<Detail
+			id={ id }
+			detail={ detail }
+			onClose={ onClose }
+			onNewCode={ onNewCode }
+			onError={ onError }
+		/>
+	);
+}
+
+/**
+ * The card read: changed in place, so a change to its balance typed stays while it is switched off or on.
+ *
+ * @param props
+ * @param props.id        The card.
+ * @param props.detail    The card and its changes, as last read or saved.
+ * @param props.onClose   Closes it.
+ * @param props.onNewCode Receives the new code made for it.
+ * @param props.onError   Receives a failure.
+ */
+function Detail( {
+	id,
+	detail,
+	onClose,
+	onNewCode,
+	onError,
+}: {
+	id: number;
+	detail: GiftCardDetail;
+	onClose: () => void;
+	onNewCode: ( made: IssuedGiftCard ) => void;
+	onError: ( failure: unknown ) => void;
+} ) {
+	const key = giftCardKeys.detail( id );
+	const [ confirmation, confirm ] = useConfirm();
 	const card = detail.card;
+	const changed = ( next: GiftCardDetail ) => {
+		remember( key, next );
+		void reload( giftCardKeys.lists );
+	};
+	// The tick shows at once; a second tick before the answer is sent after it.
+	const [ active, toggle ] = useIntent(
+		card.active,
+		( on ) =>
+			changeGiftCard( id, {
+				active: on,
+				expires_at: card.expires_at,
+			} ).then( ( saved ) => saved.active ),
+		{
+			onSaved: ( on ) =>
+				changed( { ...detail, card: { ...card, active: on } } ),
+			onError,
+		}
+	);
 	return (
 		<Card className="orillacart-card">
 			{ confirmation }
@@ -423,15 +473,8 @@ function DetailCard( {
 					<FlexItem>
 						<CheckboxControl
 							label={ __( 'Pays for orders', 'orillacart' ) }
-							checked={ card.active }
-							onChange={ ( active ) =>
-								changeGiftCard( id, {
-									active,
-									expires_at: card.expires_at,
-								} )
-									.then( onChanged )
-									.catch( onError )
-							}
+							checked={ active }
+							onChange={ ( on ) => toggle( () => on ) }
 						/>
 					</FlexItem>
 					<FlexItem>
@@ -460,10 +503,7 @@ function DetailCard( {
 				<AdjustForm
 					onAdjust={ ( change ) =>
 						adjustGiftCard( id, change )
-							.then( ( changed ) => {
-								setDetail( changed );
-								onChanged();
-							} )
+							.then( changed )
 							.catch( ( failure: unknown ) => {
 								onError( failure );
 								throw failure;
@@ -483,19 +523,29 @@ function SettingsCard( {
 	onSaved: () => void;
 	onError: ( failure: unknown ) => void;
 } ) {
-	const [ settings, setSettings ] = useState< GiftCardSettings | null >(
-		null
-	);
-	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		fetchGiftCardSettings().then( setSettings ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-
-	if ( settings === null ) {
+	const saved = useServer( giftCardKeys.settings, fetchGiftCardSettings, {
+		onError,
+	} ).data;
+	if ( saved === undefined ) {
 		return null;
 	}
+	return (
+		<SettingsForm saved={ saved } onSaved={ onSaved } onError={ onError } />
+	);
+}
+
+function SettingsForm( {
+	saved,
+	onSaved,
+	onError,
+}: {
+	saved: GiftCardSettings;
+	onSaved: () => void;
+	onError: ( failure: unknown ) => void;
+} ) {
+	const form = useForm( saved, { onError } );
+	const { draft: settings, busy } = form;
+	const setSettings = form.set;
 	return (
 		<Card className="orillacart-card">
 			<CardHeader>
@@ -505,14 +555,16 @@ function SettingsCard( {
 				<form
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						setBusy( true );
-						saveGiftCardSettings( settings )
-							.then( ( saved ) => {
-								setSettings( saved );
-								onSaved();
+						void form
+							.save( saveGiftCardSettings, {
+								form: ( answer ) => answer,
 							} )
-							.catch( onError )
-							.finally( () => setBusy( false ) );
+							.then( ( answer ) => {
+								if ( answer !== undefined ) {
+									remember( giftCardKeys.settings, answer );
+									onSaved();
+								}
+							} );
 					} }
 				>
 					<ProductTokens

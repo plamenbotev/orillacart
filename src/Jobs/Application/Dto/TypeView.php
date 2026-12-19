@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A job type as it is now.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class TypeView
 {
     public function __construct(

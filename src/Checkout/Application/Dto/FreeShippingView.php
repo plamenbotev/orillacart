@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * How far the cart is from shipping free: "spend 12.40 more", or "it ships free". The amounts are in the
  * shopper's currency, the items after discounts and before tax, as the shop's rates look at them.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class FreeShippingView
 {
     public function __construct(

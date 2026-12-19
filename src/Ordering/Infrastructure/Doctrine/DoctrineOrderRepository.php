@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
+use OrillaCart\Catalog\Infrastructure\Doctrine\MarkRows;
 use OrillaCart\Ordering\Domain\ChargeLine;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\MarkedOrder;
@@ -18,6 +18,7 @@ use OrillaCart\Ordering\Domain\OrderSearch;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\FullTextQuery;
 
 final readonly class DoctrineOrderRepository implements OrderRepository
@@ -40,13 +41,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
 
     public function find(int $id, bool $lock = false): ?Order
     {
-        $order = $this->entityManager->find(Order::class, $id);
-        if ($order !== null && $lock) {
-            // Read again under the lock: a copy loaded earlier in the request may be older than the row.
-            $this->entityManager->refresh($order, LockMode::PESSIMISTIC_WRITE);
-        }
-
-        return $order;
+        return $lock ? LockedReads::find($this->entityManager, Order::class, $id) : $this->entityManager->find(Order::class, $id);
     }
 
     public function pendingPaymentSince(\DateTimeImmutable $before): array
@@ -86,30 +81,6 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             ->getSingleColumnResult();
 
         return array_values(array_map(static fn(mixed $id): int => is_numeric($id) ? (int) $id : 0, $ids));
-    }
-
-    public function deliveriesBooked(string $carrier, \DateTimeImmutable $from, \DateTimeImmutable $until): array
-    {
-        /** @var list<array{day: \DateTimeImmutable, slot: string, orders: int|string}> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
-            ->select('o.deliveryDate AS day, o.deliveryKey AS slot, COUNT(o.id) AS orders')
-            ->from(Order::class, 'o')
-            ->where('o.deliveryKey LIKE :carrier')
-            ->andWhere('o.deliveryDate >= :from AND o.deliveryDate <= :until')
-            ->andWhere('o.status NOT IN (:closed)')
-            ->setParameter('carrier', addcslashes($carrier, '%_') . '%')
-            ->setParameter('from', $from, 'date_immutable')
-            ->setParameter('until', $until, 'date_immutable')
-            ->setParameter('closed', [OrderStatus::Cancelled, OrderStatus::Failed, OrderStatus::Refunded])
-            ->groupBy('o.deliveryDate, o.deliveryKey')
-            ->getQuery()
-            ->getResult();
-        $booked = [];
-        foreach ($rows as $row) {
-            $booked[$row['day']->format('Y-m-d') . '|' . substr($row['slot'], \strlen($carrier))] = (int) $row['orders'];
-        }
-
-        return $booked;
     }
 
     /** The orders the search finds, as a query with no select yet. */
@@ -333,33 +304,23 @@ final readonly class DoctrineOrderRepository implements OrderRepository
     {
         // Checked as the entity checks it, before the mark is written in its place.
         new MarkedOrder($orderId, $mark);
-        if ($this->entityManager->find(Order::class, $orderId) === null) {
-            return false;
-        }
-        // One statement, kept whole by the database: marked by another request meanwhile, it stays marked. A flush
-        // would need a transaction, and its failure on the duplicate would close the entity manager.
-        $table = $this->entityManager->getClassMetadata(MarkedOrder::class)->getTableName();
-        $this->entityManager->getConnection()->executeStatement(
-            "INSERT INTO {$table} (order_id, mark) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id",
-            [$orderId, $mark],
-        );
 
-        return true;
+        return $this->marks()->mark($orderId, $mark);
     }
 
     public function unmark(int $orderId, string $mark): void
     {
-        $this->entityManager->createQueryBuilder()->delete(MarkedOrder::class, 'm')
-            ->where('m.orderId = :order AND m.mark = :mark')
-            ->setParameter('order', $orderId)
-            ->setParameter('mark', $mark)
-            ->getQuery()
-            ->execute();
+        $this->marks()->unmark($orderId, $mark);
     }
 
     public function isMarked(int $orderId, string $mark): bool
     {
-        return $this->entityManager->getRepository(MarkedOrder::class)->count(['orderId' => $orderId, 'mark' => $mark]) > 0;
+        return $this->marks()->isMarked($orderId, $mark);
+    }
+
+    private function marks(): MarkRows
+    {
+        return new MarkRows($this->entityManager, Order::class, MarkedOrder::class, 'orderId');
     }
 
     public function facets(): array

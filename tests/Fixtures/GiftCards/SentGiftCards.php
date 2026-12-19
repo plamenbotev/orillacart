@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\GiftCards;
 
+use OrillaCart\GiftCards\Application\Dto\GiftCardLetter;
 use OrillaCart\GiftCards\Application\GiftCardMail;
+use OrillaCart\Tests\Fixtures\SentWithTransactions;
 
 final class SentGiftCards implements GiftCardMail
 {
+    use SentWithTransactions;
+
     /** @var list<array{to: string, code: string, amount: string}> */
     public array $sent = [];
 
@@ -20,14 +24,16 @@ final class SentGiftCards implements GiftCardMail
     /** @var list<?string> the last day of each card sent */
     public array $expiries = [];
 
-    public function send(string $to, string $code, string $amount, string $currency, ?string $expiresOn, string $recipientName, string $message, ?string $locale = null): bool
+    public function send(GiftCardLetter $letter): bool
     {
         if ($this->refuse) {
             return false;
         }
-        $this->sent[] = ['to' => $to, 'code' => $code, 'amount' => $amount];
-        $this->expiries[] = $expiresOn;
-        $this->locales[] = $locale;
+        $this->whenSent(function () use ($letter): void {
+            $this->sent[] = ['to' => $letter->to, 'code' => $letter->code, 'amount' => $letter->amount];
+            $this->expiries[] = $letter->expiresOn;
+            $this->locales[] = $letter->locale;
+        });
 
         return true;
     }

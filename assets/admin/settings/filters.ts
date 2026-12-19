@@ -18,6 +18,12 @@ export type SearchFilterInput = Omit< SearchFilter, 'id' >;
 
 const PATH = '/orillacart/v1/search-filters';
 
+/** The keys of the shop filters in the page's cache (shared/query). */
+export const filterKeys = {
+	filters: [ 'search-filters' ] as const,
+	attributeNames: [ 'search-filters', 'attribute-names' ] as const,
+};
+
 export function fetchFilters(): Promise< SearchFilter[] > {
 	return apiFetch< SearchFilter[] >( { path: PATH } );
 }

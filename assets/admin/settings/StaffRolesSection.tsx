@@ -5,13 +5,16 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../shared/api';
 import { notify, Section } from '../shared/ui';
 import { useConfirm } from '../shared/useConfirm';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { useLeaveGuard } from '../shared/useLeaveGuard';
 import {
 	addStaffRole,
 	AREAS,
@@ -23,6 +26,7 @@ import {
 	removeStaffRole,
 	restoreStaffRole,
 	rightsOf,
+	staffRolesKey,
 	type StaffRole,
 } from './roles';
 
@@ -142,24 +146,37 @@ function RoleModal( {
 	onClose: () => void;
 	onSaved: ( roles: StaffRole[] ) => void;
 } ) {
-	const [ name, setName ] = useState( role?.name ?? '' );
-	const [ levels, setLevels ] = useState( levelsOf( role?.rights ?? [] ) );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ saving, setSaving ] = useState( false );
+	// Closing with changes not saved asks first.
+	const [ leaving, guard, , scope ] = useLeaveGuard();
+	const form = useForm(
+		{ name: role?.name ?? '', levels: levelsOf( role?.rights ?? [] ) },
+		{ onError: ( failure ) => setError( errorMessage( failure ) ), scope }
+	);
+	const { name, levels } = form.draft;
+	const saving = form.busy;
 	const labels = areaLabels();
 	const rights = rightsOf( levels );
+	const close = () => guard( onClose );
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		setSaving( true );
-		( role === null
-			? addStaffRole( name, rights )
-			: changeStaffRole( role.slug, name, rights )
-		)
-			.then( onSaved )
-			.catch( ( failure: unknown ) => {
-				setError( errorMessage( failure ) );
-				setSaving( false );
+		void form
+			.save(
+				( sent ) =>
+					role === null
+						? addStaffRole( sent.name, rightsOf( sent.levels ) )
+						: changeStaffRole(
+								role.slug,
+								sent.name,
+								rightsOf( sent.levels )
+							),
+				{ form: ( _roles, sent ) => sent }
+			)
+			.then( ( now ) => {
+				if ( now !== undefined ) {
+					onSaved( now );
+				}
 			} );
 	};
 
@@ -170,8 +187,9 @@ function RoleModal( {
 					? __( 'Add a role', 'orillacart' )
 					: __( 'Change the role', 'orillacart' )
 			}
-			onRequestClose={ onClose }
+			onRequestClose={ close }
 		>
+			{ leaving }
 			<form onSubmit={ submit } className="oc-form">
 				{ error !== null && (
 					<Notice status="error" isDismissible={ false }>
@@ -198,7 +216,7 @@ function RoleModal( {
 					label={ __( 'Name', 'orillacart' ) }
 					value={ name }
 					maxLength={ 60 }
-					onChange={ setName }
+					onChange={ ( value ) => form.edit( 'name', value ) }
 				/>
 				{ AREAS.map( ( area ) => (
 					<SelectControl
@@ -210,7 +228,7 @@ function RoleModal( {
 						value={ levels[ area.id ] ?? 'none' }
 						options={ levelOptions( area ) }
 						onChange={ ( value ) =>
-							setLevels( {
+							form.edit( 'levels', {
 								...levels,
 								[ area.id ]: value,
 							} )
@@ -230,7 +248,7 @@ function RoleModal( {
 							? __( 'Add the role', 'orillacart' )
 							: __( 'Save', 'orillacart' ) }
 					</Button>
-					<Button variant="tertiary" onClick={ onClose }>
+					<Button variant="tertiary" onClick={ close }>
 						{ __( 'Cancel', 'orillacart' ) }
 					</Button>
 				</div>
@@ -244,24 +262,18 @@ function RoleModal( {
  * manager's: the screen shows it to nobody else, and the server answers nobody else.
  */
 export function StaffRolesSection() {
-	const [ roles, setRoles ] = useState< StaffRole[] | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ editing, setEditing ] = useState< StaffRole | null | undefined >(
 		undefined
 	);
 	const [ confirmation, confirm ] = useConfirm();
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
-
-	useEffect( () => {
-		fetchStaffRoles()
-			.then( setRoles )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const roles =
+		useServer( staffRolesKey, fetchStaffRoles, { onError: fail } ).data ??
+		null;
 
 	const done = ( message: string ) => ( now: StaffRole[] ) => {
-		setRoles( now );
+		remember( staffRolesKey, now );
 		setError( null );
 		notify( message );
 	};

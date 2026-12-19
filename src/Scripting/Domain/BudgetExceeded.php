@@ -4,5 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Domain;
 
-/** The run used up its steps, time, memory or calls. Not catchable by the script: it is stopped. */
-final class BudgetExceeded extends \RuntimeException {}
+/**
+ * A limit the host holds was reached: the run used up its steps, time, memory or calls, or the shop's limit across
+ * runs (LimitReached). Never Catchable: a script's `try` does not see it, and the run is stopped (design 79).
+ */
+class BudgetExceeded extends \RuntimeException {}

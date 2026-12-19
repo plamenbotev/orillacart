@@ -216,8 +216,27 @@ final class OrderEmailsTest extends TestCase
         self::assertSame(["orders@lamps.test: [Lamp Shop] New order #{$order->number} from Ada Lovelace"], $this->shop->mail->summary());
         self::assertSame(['Lamps & Co', 'shop@lamps.test'], [$this->shop->mail->emails[0]->fromName, $this->shop->mail->emails[0]->fromAddress]);
 
-        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_received')));
+        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_received'))->sent);
         self::assertStringContainsString('We received your order', $this->shop->mail->summary()[1]);
+    }
+
+    /** PLAN 1116: sending again says what happened, not what was asked. */
+    public function testSendingAgainSaysWhyAnEmailDidNotGo(): void
+    {
+        $order = $this->place('bank_transfer');
+        $this->shop->orderPayments->markPaid($order->number, null);
+        $mails = \count($this->shop->mail->emails);
+
+        $reminder = $this->shop->emails->resend($order->number, new SendOrderEmail('payment_reminder'));
+
+        self::assertFalse($reminder->sent, 'a paid order has nothing to remind of');
+        self::assertStringContainsString('paid', (string) $reminder->reason);
+        self::assertCount($mails, $this->shop->mail->emails);
+
+        $this->shop->mail->accepts = false;
+        $refused = $this->shop->emails->resend($order->number, new SendOrderEmail('order_received'));
+        self::assertFalse($refused->sent);
+        self::assertStringContainsString('mail system', (string) $refused->reason);
     }
 
     public function testAMailThatCannotBeSentIsTriedAgainLaterAndTheOrderGoesOn(): void

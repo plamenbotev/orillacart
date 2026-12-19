@@ -6,6 +6,7 @@ namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Checkout\Application\Dto\CreateOrder;
 use OrillaCart\Checkout\Application\ManualOrders;
+use OrillaCart\Ordering\Http\OrderPresenter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -30,10 +31,11 @@ final readonly class CreateOrderAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orders->create($this->input->body($request, CreateOrder::class), $this->authorization->userId()), 201);
+        return $this->responder->ok($this->presenter->forStaff($this->orders->create($this->input->body($request, CreateOrder::class), $this->authorization->userId())), 201);
     }
 }

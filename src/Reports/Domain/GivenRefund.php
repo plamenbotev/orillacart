@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\Money;
  * Money given back for an order the reports count, on the shop's calendar day it went: refunds lower the sales of the day they were made, not of
  * the day the order was placed.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'report_refunds')]
 #[ORM\Index(name: 'report_refund_day', columns: ['currency', 'day'])]
 #[ORM\Index(name: 'report_refund_order', columns: ['order_id'])]

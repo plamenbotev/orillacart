@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Returns\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * An order's returns, and what the customer may still send back, until when.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class OrderReturnsView
 {
     /**

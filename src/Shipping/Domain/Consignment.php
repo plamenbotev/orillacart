@@ -20,6 +20,11 @@ class Consignment
 {
     public const int MAX_PARCELS = 50;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -87,14 +92,40 @@ class Consignment
     }
 
     /**
-     * A shipment a courier booked through the carrier's shipping method; the courier says where it is from there.
+     * A shipment about to be booked through the carrier's shipping method: it holds its items while the courier is
+     * asked, outside any transaction, so a second booking of them is refused (PLAN 1073). The courier's answer
+     * books it (booked()); a refusal takes it away.
      *
-     * @param array<int, int>      $items   quantities by line position
-     * @param list<ParcelTracking> $parcels each parcel's own number, when the courier gives them
+     * @param array<int, int> $items quantities by line position
      */
-    public static function booked(int $orderId, int $carrierId, string $carrier, string $method, string $number, ?string $trackingUrl, \DateTimeImmutable $at, array $items, array $parcels = []): self
+    public static function booking(int $orderId, int $carrierId, string $carrier, string $method, \DateTimeImmutable $at, array $items): self
     {
-        return new self($orderId, $carrierId, mb_substr($carrier, 0, 100), $method, $number, $trackingUrl, $at, $items, $parcels);
+        $shipment = new self($orderId, $carrierId, mb_substr($carrier, 0, 100), $method, '', null, $at, $items, []);
+        $shipment->status = ConsignmentStatus::Booking;
+
+        return $shipment;
+    }
+
+    /**
+     * The courier booked it; it says where it is from there.
+     *
+     * @param list<ParcelTracking> $parcels each parcel's own number, when the courier gives them
+     *
+     * @throws ShippingRuleViolation for one not being booked
+     */
+    public function booked(string $number, ?string $trackingUrl, array $parcels, \DateTimeImmutable $at): void
+    {
+        if ($this->status !== ConsignmentStatus::Booking) {
+            throw new ShippingRuleViolation('Shipment %s is booked already.', 'orillacart_shipment_booked', values: [$this->number]);
+        }
+        if (\count($parcels) > self::MAX_PARCELS) {
+            throw new ShippingRuleViolation('A shipment has up to %d parcels.', 'orillacart_invalid_shipment_parcels', values: [self::MAX_PARCELS]);
+        }
+        $this->status = ConsignmentStatus::Booked;
+        $this->number = mb_substr($number, 0, 64);
+        $this->trackingUrl = self::link($trackingUrl);
+        $this->parcels = array_map(static fn(ParcelTracking $parcel): array => ['number' => $parcel->number, 'tracking_url' => self::link($parcel->trackingUrl)], $parcels);
+        $this->updatedAt = $at;
     }
 
     /**
@@ -199,7 +230,7 @@ class Consignment
      */
     public function cancel(\DateTimeImmutable $at): void
     {
-        if ($this->status !== ConsignmentStatus::Booked) {
+        if ($this->status !== ConsignmentStatus::Booked && $this->status !== ConsignmentStatus::Booking) {
             throw new ShippingRuleViolation('Shipment %1$s is %2$s; only a booked one is cancelled.', 'orillacart_shipment_not_cancellable', values: [$this->number, str_replace('_', ' ', $this->status->value)]);
         }
         $this->status = ConsignmentStatus::Cancelled;

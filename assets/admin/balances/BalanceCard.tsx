@@ -1,11 +1,13 @@
 import { Button, Flex, FlexItem, TextControl } from '@wordpress/components';
-import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
 import type { GiftCardDetail } from '../gift-cards/api';
 import { shopDateTime } from '../shared/dates';
-import { useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { MoneyControl } from '../shared/MoneyControl';
+import { useForm } from '../shared/useForm';
+
+const NO_CHANGE = { amount: '', note: '' };
 
 /**
  * A balance with every change of it, newest first, and a form to add to it or take off it with a reason: a gift
@@ -76,44 +78,33 @@ export function AdjustForm( {
 		note: string;
 	} ) => Promise< unknown >;
 } ) {
-	const [ amount, setAmount ] = useState( '' );
-	const [ note, setNote ] = useState( '' );
-	const [ busy, setBusy ] = useState( false );
-	useUnsavedChanges( amount.trim() !== '' || note.trim() !== '' );
+	// The caller says what went wrong; the form keeps what was typed.
+	const form = useForm( NO_CHANGE, { onError: () => undefined } );
+	const { draft, busy } = form;
 	return (
 		<form
 			onSubmit={ ( event ) => {
 				event.preventDefault();
-				setBusy( true );
-				onAdjust( {
-					amount: amount.replace( ',', '.' ).replace( /\s/g, '' ),
-					note,
-				} )
-					.then( () => {
-						setAmount( '' );
-						setNote( '' );
-					} )
-					.catch( () => undefined )
-					.finally( () => setBusy( false ) );
+				void form.save( ( change ) => onAdjust( change ), {
+					form: () => NO_CHANGE,
+				} );
 			} }
 		>
 			<Flex align="flex-end" wrap>
 				<FlexItem>
-					<TextControl
-						__next40pxDefaultSize
+					<MoneyControl
+						negative
 						label={ __( 'Add, or − to take off', 'orillacart' ) }
-						inputMode="decimal"
-						value={ amount }
-						onChange={ setAmount }
-						required
+						value={ draft.amount }
+						onChange={ ( amount ) => form.edit( 'amount', amount ) }
 					/>
 				</FlexItem>
 				<FlexItem isBlock>
 					<TextControl
 						__next40pxDefaultSize
 						label={ __( 'Why', 'orillacart' ) }
-						value={ note }
-						onChange={ setNote }
+						value={ draft.note }
+						onChange={ ( note ) => form.edit( 'note', note ) }
 						required
 					/>
 				</FlexItem>
@@ -122,7 +113,7 @@ export function AdjustForm( {
 						variant="secondary"
 						type="submit"
 						isBusy={ busy }
-						disabled={ busy }
+						disabled={ busy || draft.amount === '' }
 						__next40pxDefaultSize
 					>
 						{ __( 'Change the balance', 'orillacart' ) }

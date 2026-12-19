@@ -5,6 +5,7 @@ import {
 } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 
+import { DecimalControl } from './MoneyControl';
 import { Field } from './ui/Field';
 
 /** A setting a payment gateway or shipping method declares (OrillaCart\Extension\Setting). */
@@ -84,22 +85,30 @@ export function SettingFields( {
 						</Field>
 					);
 				}
+				if ( field.type === 'number' ) {
+					return (
+						<Field key={ field.key } size="xs">
+							<DecimalControl
+								label={ field.label }
+								help={ field.help }
+								value={ String( values[ field.key ] ?? '' ) }
+								onChange={ ( value ) =>
+									onChange( field.key, value )
+								}
+							/>
+						</Field>
+					);
+				}
 				const saved =
 					field.type === 'secret' && secretsSet.includes( field.key );
 				// A saved secret sent as false is cleared; sent empty, it stays.
 				const clearing = saved && values[ field.key ] === false;
 				return (
-					<Field
-						key={ field.key }
-						size={ field.type === 'number' ? 'xs' : 'l' }
-					>
+					<Field key={ field.key } size="l">
 						<TextControl
 							__next40pxDefaultSize
 							type={
 								field.type === 'secret' ? 'password' : 'text'
-							}
-							inputMode={
-								field.type === 'number' ? 'decimal' : undefined
 							}
 							autoComplete="off"
 							label={ field.label }

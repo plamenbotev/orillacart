@@ -68,4 +68,10 @@ final readonly class DoctrineConsignmentRepository implements ConsignmentReposit
         $this->entityManager->persist($consignment);
         $this->entityManager->flush();
     }
+
+    public function remove(Consignment $consignment): void
+    {
+        $this->entityManager->remove($consignment);
+        $this->entityManager->flush();
+    }
 }

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Shipping\Application\Dto;
 
 use OrillaCart\Extension\Setting;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A shipping method an add-on brings, as the carrier screen offers it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ShippingMethodView
 {
     /**

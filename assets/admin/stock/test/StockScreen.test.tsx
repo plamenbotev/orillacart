@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -73,7 +73,7 @@ describe( 'StockScreen', () => {
 	} );
 
 	it( 'saves only the changed cells; an emptied one keeps no count', async () => {
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StockScreen /> );
 
 		await user.clear(
@@ -116,6 +116,100 @@ describe( 'StockScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'keeps a cell typed while the save ran, still to save', async () => {
+		let saved: ( value: undefined ) => void = () => undefined;
+		mockedFetch.mockImplementation( ( options ) => {
+			const { path, method } = options as {
+				path: string;
+				method?: string;
+			};
+			if ( method === 'PATCH' ) {
+				return new Promise( ( resolve ) => {
+					saved = resolve;
+				} );
+			}
+			return Promise.resolve(
+				path.startsWith( '/orillacart/v1/stock-sheet' ) ? sheet : []
+			);
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <StockScreen /> );
+
+		await user.type(
+			await screen.findByRole( 'spinbutton', {
+				name: 'Hoodie – M in Sofia',
+			} ),
+			'3'
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save 1 change' } )
+		);
+		await user.type(
+			screen.getByRole( 'spinbutton', { name: 'Hoodie – M in Berlin' } ),
+			'5'
+		);
+		await act( async () => saved( undefined ) );
+
+		expect(
+			await screen.findByText( 'Stock saved.', {
+				selector: '.components-notice__content',
+			} )
+		).toBeVisible();
+		expect(
+			screen.getByRole( 'spinbutton', { name: 'Hoodie – M in Berlin' } )
+		).toHaveValue( 5 );
+		expect(
+			screen.getByRole( 'button', { name: 'Save 1 change' } )
+		).toBeEnabled();
+	} );
+
+	it( 'offers the products found for the latest words, not an older answer', async () => {
+		const answers = new Map< string, ( found: unknown ) => void >();
+		mockedFetch.mockImplementation( ( options ) => {
+			const { path } = options as { path: string };
+			if ( path.startsWith( '/orillacart/v1/stock-sheet' ) ) {
+				return Promise.resolve( sheet );
+			}
+			const search = new URL(
+				path,
+				'https://shop.test'
+			).searchParams.get( 'search' );
+			if ( search === null || search === '' ) {
+				return Promise.resolve( [] );
+			}
+			return new Promise( ( resolve ) => answers.set( search, resolve ) );
+		} );
+		// The suggestions scroll the chosen one into view, which jsdom does not do.
+		Element.prototype.scrollIntoView = jest.fn();
+		const user = userEvent.setup( { delay: null } );
+		render( <StockScreen /> );
+
+		const field = await screen.findByRole( 'combobox', {
+			name: 'One product',
+		} );
+		await user.type( field, 'la' );
+		await waitFor( () => expect( answers.has( 'la' ) ).toBe( true ) );
+		await user.type( field, 'm' );
+		await waitFor( () => expect( answers.has( 'lam' ) ).toBe( true ) );
+		await act( async () =>
+			answers.get( 'lam' )?.( [ { id: 8, name: 'Lamp' } ] )
+		);
+		await act( async () =>
+			answers.get( 'la' )?.( [ { id: 9, name: 'Ladder' } ] )
+		);
+
+		await waitFor( () =>
+			expect(
+				Array.from(
+					document.querySelectorAll(
+						'.components-form-token-field__suggestion'
+					)
+				).map( ( option ) => option.textContent )
+			).toEqual( [ 'Lamp' ] )
+		);
+		expect( screen.queryByText( 'Ladder' ) ).toBeNull();
+	} );
+
 	it( 'keeps what was typed when a sale moved a level meanwhile, and saves over it once asked', async () => {
 		const patches: unknown[] = [];
 		mockedFetch.mockImplementation( ( options ) => {
@@ -149,7 +243,7 @@ describe( 'StockScreen', () => {
 				path.startsWith( '/orillacart/v1/stock-sheet' ) ? sheet : []
 			);
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StockScreen /> );
 
 		const lamp = await screen.findByRole( 'spinbutton', {
@@ -202,7 +296,7 @@ describe( 'StockScreen', () => {
 				path.startsWith( '/orillacart/v1/stock-sheet' ) ? sheet : []
 			);
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StockPage /> );
 
 		const lamp = await screen.findByRole( 'spinbutton', {

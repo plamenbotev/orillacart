@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Storefront\Domain\ShopPages;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ShopPagesView
 {
     public function __construct(

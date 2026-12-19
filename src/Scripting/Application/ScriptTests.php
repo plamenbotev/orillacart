@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\Dto\TestResult;
+use OrillaCart\Scripting\Application\Dto\TestRun;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
@@ -39,19 +40,17 @@ final readonly class ScriptTests
     public function __construct(private Scripts $scripts, private ?ClockInterface $clock = null) {}
 
     /**
-     * @param (callable(callable(): TestResult, string): TestResult)|null $isolate runs one test (by its name) so that what it wrote is undone
-     * @param (\Closure(HostCatalog): HostCatalog)|null          $narrow   the host each test runs against, from the one with its stand-ins
-     * @param list<string>                                       $declared the permissions the script declares, which its stand-ins answer for
-     * @param string|null                                        $debug    the test to record for its debugger (design 71), by name
-     * @param list<string>                                       $secrets  values a recording never shows: the extension's secret settings
+     * @param TestRun|null $how undone after each, against which host, which recorded (TestRun); each as it is when null
      *
      * @return list<TestResult>
      *
      * @throws \InvalidArgumentException when the source does not compile
      */
-    public function run(string $source, string $scope, Grant $grant, ?callable $isolate = null, ?\Closure $narrow = null, array $declared = [], ?string $debug = null, array $secrets = []): array
+    public function run(string $source, string $scope, Grant $grant, ?TestRun $how = null): array
     {
-        $script = $this->scripts->load($source, $scope, new Budget(), $grant);
+        $how ??= TestRun::plain();
+        [$isolate, $narrow, $declared, $debug, $secrets] = [$how->isolate, $how->narrow, $how->declared, $how->debug, $how->secrets];
+        $script = $this->scripts->load($source, $scope, RunSetup::granted($grant));
         $results = [];
         $jobs = [];
         $settings = [];
@@ -202,7 +201,7 @@ final readonly class ScriptTests
         if (isset($props['now'])) {
             try {
                 // In the shop's timezone unless it names its own, as time.parse reads a moment; "" is no moment.
-                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock?->now()->getTimezone() ?? new \DateTimeZone(date_default_timezone_get()));
+                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock?->now()->getTimezone() ?? new \DateTimeZone('UTC'));
                 $standsAt = $now;
             } catch (ScriptError) {
                 return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($props['now'])), null, [], [], []);
@@ -229,7 +228,7 @@ final readonly class ScriptTests
             ? new HostFunction($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, null, $f->counts, $f->inTests, $f->writes, $f->madeInTests, $f->takesValues)
             : $f, $fakes);
         $host = $this->scripts->catalog()->with($fakes);
-        $script = $this->scripts->load($source, $scope, new Budget(), $testGrant, $narrow === null ? $host : $narrow($host), $recorder);
+        $script = $this->scripts->load($source, $scope, RunSetup::granted($testGrant)->calling($narrow === null ? $host : $narrow($host))->recordedBy($recorder));
         $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
         if ($standsAt !== null && $context instanceof Context) {
             // What counts from now outside time.* (a job's `at`, a search's "yesterday") counts from the test's now.

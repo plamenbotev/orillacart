@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Checkout\Application\OrderEditing;
+use OrillaCart\Ordering\Http\OrderPresenter;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -24,10 +25,11 @@ final readonly class RemoveOrderChargeAction implements RequestHandlerInterface
         private OrderEditing $editing,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->editing->removeCharge(PathParameter::id($request), PathParameter::id($request, 'line'), $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->editing->removeCharge(PathParameter::id($request), PathParameter::id($request, 'line'), $this->authorization->userId())));
     }
 }

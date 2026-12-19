@@ -41,6 +41,9 @@ import {
 	EMAILS,
 	fetchOrder,
 	fetchOrderActions,
+	keepOrder,
+	orderKeys,
+	reloadOrder,
 	fetchPickupPoints,
 	fetchInvoices,
 	fetchShippingOptions,
@@ -49,6 +52,7 @@ import {
 	markPaid,
 	removeAdjustment,
 	restockOrder,
+	type EmailSent,
 	type Order,
 	type PickupPoint,
 	type OrderAction,
@@ -71,8 +75,15 @@ import { useOtherLanguages } from '../shared/Translations';
 import { Badge, Columns, Page, Skeleton } from '../shared/ui';
 import { ExtensionFieldsSection } from '../shared/ExtensionFields';
 import { may } from '../shared/rights';
+import { MoneyControl } from '../shared/MoneyControl';
+import { useForm } from '../shared/useForm';
+import { useServer } from '../shared/query';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
+
+const NO_RATES: ShippingOption[] = [];
+const NO_POINTS: PickupPoint[] = [];
+const NO_ACTIONS: OrderAction[] = [];
 
 interface OrderDetailProps {
 	id: number;
@@ -131,20 +142,21 @@ function AttentionNotice( {
 }
 
 export function OrderDetail( { id, onBack }: OrderDetailProps ) {
-	const [ order, setOrder ] = useState< Order | null >( null );
 	const [ message, setMessage ] = useState< Message >( null );
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
+	// The order under its record's key: a save anywhere on the page shows here, and here shows everywhere.
+	const server = useServer( orderKeys.order( id ), () => fetchOrder( id ), {
+		onError: fail,
+	} );
+	const order = server.data ?? null;
+	const say = ( text: string ) => setMessage( { status: 'success', text } );
 	const done = ( text: string ) => ( saved: Order ) => {
-		setOrder( saved );
-		setMessage( { status: 'success', text } );
+		keepOrder( saved );
+		say( text );
 	};
-
-	useEffect( () => {
-		fetchOrder( id ).then( setOrder ).catch( fail );
-	}, [ id ] );
 
 	const back = {
 		label: __( 'All orders', 'orillacart' ),
@@ -173,8 +185,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 
 	const unpaid =
 		order.paid_at === null && ! CLOSED_STATUSES.includes( order.status );
-	const reload = () =>
-		fetchOrder( order.number ).then( setOrder ).catch( fail );
+	const reload = () => void reloadOrder( order.number );
 
 	return (
 		<Page
@@ -212,6 +223,10 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 						order={ order }
 						unpaid={ unpaid && may( 'orillacart_refunds' ) }
 						onSaved={ done }
+						onErased={ ( text ) => {
+							say( text );
+							void reloadOrder( order.number );
+						} }
 						onDeleted={ onBack }
 						onError={ fail }
 					/>
@@ -276,7 +291,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 							) }
 							<EmailCard
 								order={ order }
-								onSent={ ( sent ) =>
+								onSent={ ( { sent, reason } ) =>
 									setMessage(
 										sent
 											? {
@@ -288,10 +303,12 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 												}
 											: {
 													status: 'error',
-													text: __(
-														'The email could not be sent; see the site’s error log.',
-														'orillacart'
-													),
+													text:
+														reason ??
+														__(
+															'The email could not be sent; see the site’s error log.',
+															'orillacart'
+														),
 												}
 									)
 								}
@@ -366,8 +383,8 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 						key={ order.refunded_total }
 						order={ order }
 						onRefunded={ ( text ) =>
-							fetchOrder( order.number )
-								.then( done( text ) )
+							reloadOrder( order.number )
+								.then( () => say( text ) )
 								.catch( fail )
 						}
 						onError={ fail }
@@ -406,6 +423,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
  * @param props.order     The order.
  * @param props.unpaid    Whether "Mark as paid" is offered: to who may handle money, for an unpaid order.
  * @param props.onSaved   Makes the handler of a saved order, given what to say.
+ * @param props.onErased  Says the customer's details were erased when the answer has no order to show.
  * @param props.onDeleted What to do once the order is gone.
  * @param props.onError   Receives a failed call.
  */
@@ -413,12 +431,14 @@ function HeaderActions( {
 	order,
 	unpaid,
 	onSaved,
+	onErased,
 	onDeleted,
 	onError,
 }: {
 	order: Order;
 	unpaid: boolean;
 	onSaved: ( text: string ) => ( saved: Order ) => void;
+	onErased: ( text: string ) => void;
 	onDeleted: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
@@ -462,14 +482,20 @@ function HeaderActions( {
 										() =>
 											run( () =>
 												anonymiseOrder( order.number )
-													.then(
-														onSaved(
-															__(
-																'The customer’s details were erased from the order.',
-																'orillacart'
-															)
-														)
-													)
+													.then( ( erased ) => {
+														const text = __(
+															'The customer’s details were erased from the order.',
+															'orillacart'
+														);
+														if ( erased !== null ) {
+															onSaved( text )(
+																erased
+															);
+															return;
+														}
+														// Erased by someone who may not look at orders: the list shows it.
+														onErased( text );
+													} )
 													.catch( onError )
 											),
 										__( 'Erase', 'orillacart' )
@@ -1200,22 +1226,22 @@ interface CardProps {
  * @param props.onSaved
  * @param props.onError
  */
+/** A charge not typed yet. tax: '' for the shop's default tax group, 'none' for no tax, else a group's id. */
+const NEW_CHARGE = { label: '', amount: '', quantity: '1', tax: '' };
+
 function ChargesCard( { order, onSaved, onError }: CardProps ) {
-	const [ busy, run ] = useBusy();
+	const [ removing, run ] = useBusy();
 	const [ confirmation, confirm ] = useConfirm();
-	const [ label, setLabel ] = useState( '' );
-	const [ amount, setAmount ] = useState( '' );
-	const [ quantity, setQuantity ] = useState( '1' );
-	// '' for the shop's default tax group, 'none' for no tax, else a group's id.
-	const [ tax, setTax ] = useState( '' );
-	const [ groups, setGroups ] = useState< TaxGroup[] >( [] );
-	useEffect( () => {
-		fetchGroups()
-			.then( ( found ) =>
-				setGroups( Array.isArray( found ) ? found : [] )
-			)
-			.catch( () => setGroups( [] ) );
-	}, [] );
+	// A charge half typed asks before the order is left.
+	const form = useForm( NEW_CHARGE, { onError } );
+	const { label, amount, quantity, tax } = form.draft;
+	const busy = removing || form.busy;
+	// Without them the charge takes the shop's default group or none.
+	const found = useServer< TaxGroup[] >(
+		orderKeys.taxGroups,
+		fetchGroups
+	).data;
+	const groups = Array.isArray( found ) ? found : [];
 	const charges = ( order.charges ?? [] ).filter(
 		( line ) => line.type === 'charge'
 	);
@@ -1289,14 +1315,13 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 					label={ __( 'What the customer sees', 'orillacart' ) }
 					value={ label }
 					maxLength={ 100 }
-					onChange={ setLabel }
+					onChange={ ( value ) => form.edit( 'label', value ) }
 				/>
-				<TextControl
-					__next40pxDefaultSize
+				<MoneyControl
 					label={ __( 'Each', 'orillacart' ) }
-					inputMode="decimal"
+					decimals={ 4 }
 					value={ amount }
-					onChange={ setAmount }
+					onChange={ ( value ) => form.edit( 'amount', value ) }
 				/>
 				<TextControl
 					__next40pxDefaultSize
@@ -1304,7 +1329,7 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 					type="number"
 					min={ 1 }
 					value={ quantity }
-					onChange={ setQuantity }
+					onChange={ ( value ) => form.edit( 'quantity', value ) }
 				/>
 				<SelectControl
 					__next40pxDefaultSize
@@ -1327,32 +1352,35 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 							value: 'none',
 						},
 					] }
-					onChange={ setTax }
+					onChange={ ( value ) => form.edit( 'tax', value ) }
 				/>
 				<Button
 					variant="secondary"
-					isBusy={ busy }
+					isBusy={ form.busy }
 					disabled={ busy || ! valid }
 					onClick={ () =>
-						run( () =>
-							addCharge( order.number, {
-								label: label.trim(),
-								amount: amount.trim(),
-								quantity: Number( quantity ),
-								taxable: tax !== 'none',
-								tax_group_id:
-									tax === '' || tax === 'none'
-										? null
-										: Number( tax ),
-							} )
-								.then( ( saved ) => {
-									setLabel( '' );
-									setAmount( '' );
-									setQuantity( '1' );
+						void form
+							.save(
+								( sent ) =>
+									addCharge( order.number, {
+										label: sent.label.trim(),
+										amount: sent.amount.trim(),
+										quantity: Number( sent.quantity ),
+										taxable: sent.tax !== 'none',
+										tax_group_id:
+											sent.tax === '' ||
+											sent.tax === 'none'
+												? null
+												: Number( sent.tax ),
+									} ),
+								// Added, the fields are empty again for the next one.
+								{ form: () => NEW_CHARGE }
+							)
+							.then( ( saved ) => {
+								if ( saved !== undefined ) {
 									onSaved( saved );
-								} )
-								.catch( onError )
-						)
+								}
+							} )
 					}
 				>
 					{ __( 'Add the charge', 'orillacart' ) }
@@ -1362,13 +1390,16 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 	);
 }
 
+/** A price change not typed yet. line: '' for the whole order, else the item's place. */
+const NEW_PRICE_CHANGE = { amount: '', label: '', line: '', reason: '' };
+
 function PriceChangesCard( { order, onSaved, onError }: CardProps ) {
-	const [ busy, run ] = useBusy();
+	const [ removing, run ] = useBusy();
 	const [ confirmation, confirm ] = useConfirm();
-	const [ amount, setAmount ] = useState( '' );
-	const [ label, setLabel ] = useState( '' );
-	const [ line, setLine ] = useState( '' );
-	const [ reason, setReason ] = useState( '' );
+	// A price change half typed asks before the order is left.
+	const form = useForm( NEW_PRICE_CHANGE, { onError } );
+	const { amount, label, line, reason } = form.draft;
+	const busy = removing || form.busy;
 	const valid =
 		/^-?\d{1,11}(\.\d{1,4})?$/.test( amount.trim() ) &&
 		Number( amount ) !== 0 &&
@@ -1445,19 +1476,20 @@ function PriceChangesCard( { order, onSaved, onError }: CardProps ) {
 						'orillacart'
 					) }
 				</p>
-				<TextControl
-					__next40pxDefaultSize
+				<MoneyControl
 					label={ __( 'Amount', 'orillacart' ) }
 					help={ __( 'Such as -5.00 or 2.50.', 'orillacart' ) }
+					decimals={ 4 }
+					negative
 					value={ amount }
-					onChange={ setAmount }
+					onChange={ ( value ) => form.edit( 'amount', value ) }
 				/>
 				<TextControl
 					__next40pxDefaultSize
 					label={ __( 'What the customer sees', 'orillacart' ) }
 					value={ label }
 					maxLength={ 100 }
-					onChange={ setLabel }
+					onChange={ ( value ) => form.edit( 'label', value ) }
 				/>
 				<SelectControl
 					__next40pxDefaultSize
@@ -1476,36 +1508,40 @@ function PriceChangesCard( { order, onSaved, onError }: CardProps ) {
 							value: String( index ),
 						} ) ),
 					] }
-					onChange={ setLine }
+					onChange={ ( value ) => form.edit( 'line', value ) }
 				/>
 				<TextControl
 					__next40pxDefaultSize
 					label={ __( 'Why (for the shop’s records)', 'orillacart' ) }
 					value={ reason }
 					maxLength={ 200 }
-					onChange={ setReason }
+					onChange={ ( value ) => form.edit( 'reason', value ) }
 				/>
 				<Button
 					variant="secondary"
-					isBusy={ busy }
+					isBusy={ form.busy }
 					disabled={ busy || ! valid }
 					onClick={ () =>
-						run( () =>
-							adjustPrice( order.number, {
-								amount: amount.trim(),
-								label: label.trim(),
-								line: line === '' ? null : Number( line ),
-								reason: reason.trim(),
-							} )
-								.then( ( saved ) => {
-									setAmount( '' );
-									setLabel( '' );
-									setReason( '' );
-									setLine( '' );
+						void form
+							.save(
+								( sent ) =>
+									adjustPrice( order.number, {
+										amount: sent.amount.trim(),
+										label: sent.label.trim(),
+										line:
+											sent.line === ''
+												? null
+												: Number( sent.line ),
+										reason: sent.reason.trim(),
+									} ),
+								// Made, the fields are empty again for the next one.
+								{ form: () => NEW_PRICE_CHANGE }
+							)
+							.then( ( saved ) => {
+								if ( saved !== undefined ) {
 									onSaved( saved );
-								} )
-								.catch( onError )
-						)
+								}
+							} )
 					}
 				>
 					{ __( 'Change the price', 'orillacart' ) }
@@ -1687,8 +1723,12 @@ function ItemsCard( { order, onSaved, onError }: CardProps ) {
 	const [ shippingOption, setShippingOption ] = useState(
 		order.shipping_option
 	);
-	const [ rates, setRates ] = useState< ShippingOption[] >( [] );
-	const [ points, setPoints ] = useState< PickupPoint[] >( [] );
+	const rates =
+		useServer< ShippingOption[] >(
+			orderKeys.part( order.number, 'shipping-options' ),
+			() => fetchShippingOptions( order.number ),
+			{ enabled: order.shipping_option !== null }
+		).data ?? NO_RATES;
 	const [ pickupPoint, setPickupPoint ] = useState(
 		order.pickup_point_id ?? ''
 	);
@@ -1700,22 +1740,16 @@ function ItemsCard( { order, onSaved, onError }: CardProps ) {
 	const toPickupPoint =
 		rates.find( ( rate ) => rate.id === shippingOption )
 			?.to_pickup_point === true;
-	useEffect( () => {
-		if ( toPickupPoint && shippingOption !== null ) {
-			fetchPickupPoints( order.number, shippingOption )
-				.then( setPoints )
-				.catch( () => setPoints( [] ) );
-		} else {
-			setPoints( [] );
-		}
-	}, [ order.number, shippingOption, toPickupPoint ] );
-	useEffect( () => {
-		if ( order.shipping_option !== null ) {
-			fetchShippingOptions( order.number )
-				.then( setRates )
-				.catch( () => setRates( [] ) );
-		}
-	}, [ order.number, order.shipping_option ] );
+	// Keyed on the option chosen: an earlier option's points arriving late never show under this one.
+	const fetched = useServer< PickupPoint[] >(
+		orderKeys.part( order.number, 'pickup-points', shippingOption ),
+		() => fetchPickupPoints( order.number, shippingOption ?? '' ),
+		{ enabled: toPickupPoint && shippingOption !== null }
+	).data;
+	const points =
+		toPickupPoint && shippingOption !== null
+			? ( fetched ?? NO_POINTS )
+			: NO_POINTS;
 
 	return (
 		<Card className="orillacart-card">
@@ -1889,14 +1923,13 @@ function ActionsCard( {
 	onRan: ( result: { message: string; order: Order }, label: string ) => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ actions, setActions ] = useState< OrderAction[] >( [] );
+	// Read again with each save of the order (its parts), as what may be done follows its status.
+	const actions =
+		useServer< OrderAction[] >(
+			orderKeys.part( order.number, 'actions' ),
+			() => fetchOrderActions( order.number )
+		).data ?? NO_ACTIONS;
 	const [ running, setRunning ] = useState< string | null >( null );
-
-	useEffect( () => {
-		fetchOrderActions( order.number )
-			.then( setActions )
-			.catch( () => setActions( [] ) );
-	}, [ order.number, order.status ] );
 
 	if ( actions.length === 0 ) {
 		return null;
@@ -1941,7 +1974,7 @@ function EmailCard( {
 	onError,
 }: {
 	order: Order;
-	onSent: ( sent: boolean ) => void;
+	onSent: ( result: EmailSent ) => void;
 	onError: ( error: unknown ) => void;
 } ) {
 	const [ kind, setKind ] = useState< ( typeof EMAILS )[ number ] >(
@@ -1976,9 +2009,7 @@ function EmailCard( {
 							onClick={ () =>
 								run( () =>
 									sendEmail( order.number, kind )
-										.then( ( result ) =>
-											onSent( result.sent )
-										)
+										.then( ( result ) => onSent( result ) )
 										.catch( onError )
 								)
 							}

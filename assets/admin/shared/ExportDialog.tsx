@@ -8,7 +8,7 @@ import {
 	SelectControl,
 	Spinner,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { errorMessage } from './api';
@@ -19,6 +19,7 @@ import {
 	exportUrl,
 	fetchExportColumns,
 } from './exports';
+import { useServer } from './query';
 
 interface ExportDialogProps {
 	kind: ExportKind;
@@ -52,16 +53,17 @@ export function ExportDialog( {
 	onClose,
 	download = ( url ) => window.location.assign( url ),
 }: ExportDialogProps ) {
-	const [ columns, setColumns ] = useState< ExportColumn[] | null >( null );
 	const [ format, setFormat ] = useState( formats[ 0 ]?.value ?? 'csv' );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		fetchExportColumns( kind )
-			.then( setColumns )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) );
-	}, [ kind ] );
+	const loaded = useServer(
+		[ 'export-columns', kind ],
+		() => fetchExportColumns( kind ),
+		{ onError: ( reason ) => setError( errorMessage( reason ) ) }
+	);
+	// The columns as the manager orders and chooses them, over those the shop kept.
+	const [ edited, setColumns ] = useState< ExportColumn[] | null >( null );
+	const columns = edited ?? loaded.data ?? null;
 
 	const move = ( index: number, by: number ) => {
 		if ( columns === null ) {

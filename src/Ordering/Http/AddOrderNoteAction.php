@@ -27,10 +27,11 @@ final readonly class AddOrderNoteAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orders->addNote(PathParameter::id($request), $this->input->body($request, AddOrderNote::class), $this->authorization->userId()), 201);
+        return $this->responder->ok($this->presenter->forStaff($this->orders->addNote(PathParameter::id($request), $this->input->body($request, AddOrderNote::class), $this->authorization->userId())), 201);
     }
 }

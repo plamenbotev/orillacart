@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import type { OfferedCurrency } from './currencies';
 import { Field, Row, Section } from '../shared/ui';
+import { DecimalControl } from '../shared/MoneyControl';
 
 const ROUNDINGS = [
 	{ value: 'decimals', label: __( 'To the cent', 'orillacart' ) },
@@ -66,21 +67,15 @@ export function CurrenciesSection( {
 						/>
 					</Field>
 					<Field size="s">
-						<TextControl
-							__next40pxDefaultSize
+						<DecimalControl
 							label={ sprintf(
 								/* translators: 1: the shop's currency, 2: the other currency */
 								__( '1 %1$s is … %2$s', 'orillacart' ),
 								currency,
 								one.code || '…'
 							) }
-							inputMode="decimal"
 							value={ one.rate }
-							onChange={ ( rate ) =>
-								change( index, {
-									rate: rate.replace( ',', '.' ),
-								} )
-							}
+							onChange={ ( rate ) => change( index, { rate } ) }
 						/>
 					</Field>
 					<Field size="m">

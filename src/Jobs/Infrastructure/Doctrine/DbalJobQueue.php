@@ -7,6 +7,7 @@ namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
+use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
@@ -55,6 +56,15 @@ final readonly class DbalJobQueue implements JobQueue
                 );
             }
         }
+    }
+
+    public function add(NewJob $job, \DateTimeImmutable $now): bool
+    {
+        // INSERT IGNORE: the unique key (type, unique_key) decides, so two adding at once add one.
+        return $this->tables->connection()->executeStatement(
+            "INSERT IGNORE INTO {$this->tables->jobs()} (queue, type, unique_key, payload, available_at, created_at, version, attempts) VALUES (?, ?, ?, ?, ?, ?, 1, 0)",
+            [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), $job->availableAt->format(self::MOMENT), $now->format(self::MOMENT)],
+        ) > 0;
     }
 
     public function hold(array $jobs, \DateTimeImmutable $until): void

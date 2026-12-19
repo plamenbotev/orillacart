@@ -224,7 +224,10 @@ it always reads text as UTF-8. `regex.find(text, pattern)` gives the first match
 `regex.find_all` every match (at most 1000); `regex.replace(text, pattern, with)` replaces every match with a text
 (`$1` a group) or what `fn(match)` gives; `regex.split(text, pattern)` gives the pieces between matches. A pattern
 is at most 1000 characters, and one that would take too long (`/^(a+)+$/` on a long text) is an error the script
-may catch rather than the request's time.
+may catch rather than the request's time. A pattern that is slow without backtracking, looking ahead over a long
+run of letters from every place in the text (`/(?=(a*)[bc])/`), takes the square of the text's length: on a text
+over 16 KB a pattern is first tried on the text's start, then on twice as much, and when the next try would take
+longer than the run has left, the run stops there, as any budget used up does.
 
 Money arithmetic is exact to four decimals: money plus or minus money or a number (`price + 1` adds one of the
 currency), money times or divided by a number, each rounded half away from zero; money divided by money is a
@@ -352,7 +355,8 @@ database and shown as dots. A script reads them with `settings.get("api_key")`. 
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
 block inside its declaration adds settings that only it sees. `settings.set("token", value)` saves one of the
 declared settings as the manager would, checked the same way (a choice one of its values; null clears it), and
-leaves the extension's secrets where they are (a manager's change to what a secret goes with forgets it): for
+only it: another setting left empty or written before the rules changed does not stop it, and the others stay as
+they are. It leaves the extension's secrets where they are (a manager's change to what a secret goes with forgets it): for
 what the script learns and keeps, a token it renewed or the day it last synchronised. `settings.get` answers the
 new value in the same run. A provider whose required settings are empty is
 not offered at all, so a script need not check for them.
@@ -390,7 +394,9 @@ answer 503, Home says so, and a manager enables it again after reading the probl
 One success resets the count.
 
 `try … catch e { … }` catches a failure or an error. `e` is a map `{ kind, message, data }`, with `kind` one of
-`unavailable`, `refused`, `error` or `assertion`. A budget used up cannot be caught.
+`unavailable`, `refused`, `error` or `assertion`. A budget used up cannot be caught, nor a limit of the shop's
+across runs (the hourly emails or HTTP calls, a route's limit for its caller): the run stops there, so nothing
+after it writes or sends.
 
 ```
 fn safely(number) {
@@ -422,7 +428,8 @@ what is left. A filter that would make more than the bytes left (`json` of a lis
 long text, `join` with a long separator) stops the run before it does; a value nests at most 64 levels for `json`,
 for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
 the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls and places 500 orders an hour; past that the
-call is an `unavailable` failure with `data.retry_after` in seconds.
+run stops as `unavailable`, with `retry_after` in seconds, and no `catch` sees it. It is no failure of the
+extension's: it does not count towards stopping it.
 
 ## 8. Providers
 
@@ -1181,7 +1188,10 @@ fn lead(product_id, days) { fields.set("product", product_id, "lead_time", days)
 An `object` declares a kind of record of the extension's own. Field kinds: `text` (option `longest`, 2000 by
 default), `number`, `money`, `boolean`, `date` (`"2026-12-01"`), `datetime`, `choice` (with `of`), `list`,
 `map`, and the references `product`, `order`, `customer` and `object` (another kind of the extension's). Each
-takes `required` and `default`. A record always has `id`, `created_at` and `updated_at`.
+takes `required` and `default`. A record always has `id`, `created_at` and `updated_at`, given in the shop's
+timezone. A `date` is a day; a `datetime` is a moment, and one written without a zone (`"2026-12-01 09:00"`) is in
+the shop's timezone. A `datetime`, `created_at` and `updated_at` compare as moments whatever zone they are written
+in: `{ "created_at >": "2026-12-01T09:00:00+02:00" }` is the same filter as with `07:00:00Z`.
 
 `objects.<type>.create(data)` answers the record with its id; `find(id)`, `update(id, data)` and `delete(id)` do
 what they say; `count({ where })` counts. `query({ where, order_by, limit, after })` gives a list of records and
@@ -1377,8 +1387,8 @@ back as the answer; follow its `location` with another call, to a host also decl
 
 `json.parse(text)` and `json.text(value)` convert; `time.now()`, `time.today()`, `time.parse(text)`,
 `time.add(moment, "2 hours")`, `time.diff(from, to)` and `time.format(moment, "d.m.Y")` work in the shop's
-timezone and write moments as ISO 8601 text. `time.parse` refuses an empty text and a date that is not one
-(`"2026-02-30"`); what a text leaves to the present (`"tomorrow"`, `"12:30"`, `"+1 week"`) is counted from the
+timezone and write moments as ISO 8601 text. `time.parse` refuses an empty text, one over 200 characters and a
+date that is not one (`"2026-02-30"`); a text without a zone is in the shop's timezone; what a text leaves to the present (`"tomorrow"`, `"12:30"`, `"+1 week"`) is counted from the
 shop's clock, as `time.now()` reads it, and `time.add(moment, "1 month")` from the 31st of January is the 28th of February, never
 March.
 
@@ -1515,7 +1525,8 @@ of euros) is an error. `change(id, { … })` changes what the map gives; `attrib
 of those named alike, so variations and orders naming their options stay right. `add_variation(id, { options:
 { Colour: "Blue" }, price, sku, sale_price, stock })` adds one of the options the product offers.
 `shop.attributes.save_set({ id, name, attributes, active })` makes a set (no id) or replaces one's attributes the
-same way, and `shop.categories.ensure("A > B")` answers a category's id, made where missing. Descriptions take the
+same way, and `shop.categories.ensure("A > B")` answers a category's id, made where missing (a name's own `>`,
+`|` or backslash is written `\>`, `\|` or `\\` in a path). Descriptions take the
 HTML a post may hold, cleaned as for an author without unfiltered HTML whoever's request runs the extension. A key
 the map may not have is an error that names those it may. What the shop refuses (a SKU another product has, an
 option the product does not offer) is a refusal.
@@ -1601,7 +1612,8 @@ fn posted() {
   carrying its translations: Export downloads one, Import installs one (or the JSON file of before), as do
   `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
-  are not an extension's (a LICENSE, `package.json`) are left out and named. A package's paths are lowercase, so a
+  are not an extension's (a LICENSE, `package.json`, an image in `docs/`) are left out and named: only scripts,
+templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*.html` come in. A package's paths are lowercase, so a
   zip's `README.md` comes in as `readme.md`. Block patterns (`patterns/*.html`) come in as the export writes them; a zip with two names that would be the same file (`README.md` and
   `readme.md`) is refused, so neither is kept in the other's place. A new extension comes in as a draft. A file with the id of an
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line

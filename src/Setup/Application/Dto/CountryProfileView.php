@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Setup\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * What the setup knows of a country, for its questions: the money and units it starts with, how it taxes, what
  * its law asks of a shop.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CountryProfileView
 {
     /**

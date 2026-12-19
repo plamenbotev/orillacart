@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * A visitor's wish to hear when a sold-out product or variation is back: their email, once per item, in the
  * language they asked in. Sent once and forgotten; forgotten too after half a year.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'back_in_stock')]
 #[ORM\UniqueConstraint(name: 'back_in_stock_item_email', columns: ['item', 'email'])]
 #[ORM\Index(name: 'back_in_stock_email', columns: ['email'])]

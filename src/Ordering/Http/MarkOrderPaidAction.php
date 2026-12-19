@@ -29,10 +29,11 @@ final readonly class MarkOrderPaidAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->payments->markPaidByShop(PathParameter::id($request), $this->input->body($request, MarkOrderPaid::class)->note, $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->payments->markPaidByShop(PathParameter::id($request), $this->input->body($request, MarkOrderPaid::class)->note, $this->authorization->userId())));
     }
 }

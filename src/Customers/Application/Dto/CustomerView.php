@@ -6,7 +6,10 @@ namespace OrillaCart\Customers\Application\Dto;
 
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Newsletter\Application\Dto\SubscriptionView;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Capability::VIEW_CUSTOMERS)]
 final readonly class CustomerView
 {
     public function __construct(

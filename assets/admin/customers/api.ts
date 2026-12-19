@@ -2,6 +2,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 
 import type { Address } from '../shared/address';
+import { recordKey } from '../shared/extensionFieldsApi';
 
 export interface Customer {
 	/** The enabled extensions' fields on it, by extension (design 56); only in one record's view. */
@@ -99,6 +100,25 @@ export interface CustomerSettings {
 }
 
 const BASE = '/orillacart/v1';
+
+/** The keys of the customers' data in the page's cache (shared/query). */
+export const customerKeys = {
+	/**
+	 * One customer, whole: the same key wherever the customer is shown.
+	 *
+	 * @param id The customer.
+	 */
+	record: ( id: number ) => recordKey( 'customers', id ),
+	/** The list's pages; a change to a customer reads them again. */
+	lists: [ 'customers' ] as const,
+	list: ( query: object ) => [ 'customers', query ] as const,
+	groups: [ 'customer-groups' ] as const,
+	notes: ( id: number ) => [ 'customer-notes', id ] as const,
+	exemptions: ( id: number ) => [ 'customer-tax-exemptions', id ] as const,
+	settings: [ 'customer-settings' ] as const,
+	invitations: [ 'customer-invitations' ] as const,
+	newsletter: [ 'newsletter-settings' ] as const,
+};
 
 /**
  * One customer, whole: the list's rows leave out what only the record's screen shows (the extensions' fields).

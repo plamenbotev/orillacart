@@ -8,6 +8,7 @@ import {
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { useBusy } from '../shared/useBusy';
 import { ConnectAssistant } from './ConnectAssistant';
 import type { AssistantCatalogue } from './api';
 
@@ -30,6 +31,8 @@ export function AssistantCard( { catalogue, error }: Props ) {
 		status: 'success' | 'warning' | 'error';
 		text: string;
 	} | null >( null );
+	// One check at a time: a second click waits for the first's answer.
+	const [ checking, run ] = useBusy();
 	const count =
 		catalogue?.areas.reduce(
 			( sum, area ) => sum + area.tools.length,
@@ -105,10 +108,16 @@ export function AssistantCard( { catalogue, error }: Props ) {
 						<p>
 							<Button
 								variant="secondary"
+								disabled={ checking }
+								isBusy={ checking }
 								onClick={ () =>
-									void checkConnection(
-										catalogue.endpoint
-									).then( setCheck )
+									run( async () =>
+										setCheck(
+											await checkConnection(
+												catalogue.endpoint
+											)
+										)
+									)
 								}
 							>
 								{ __( 'Check the connection', 'orillacart' ) }

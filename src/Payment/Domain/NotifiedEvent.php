@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * A provider's event the shop handled: the same one again is ignored. Kept a month, longer than providers retry.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'payment_events')]
 #[ORM\Index(name: 'payment_event_received', columns: ['received_at'])]
 class NotifiedEvent

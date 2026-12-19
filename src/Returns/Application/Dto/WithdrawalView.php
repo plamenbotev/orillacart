@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Returns\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The withdrawal as declared, which its confirmation repeats.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class WithdrawalView
 {
     /**

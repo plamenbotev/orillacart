@@ -19,10 +19,10 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route('/customers/{id}/welcome', methods: ['POST'], capability: Capability::CUSTOMERS, requirements: ['id' => '\d+'])]
 final readonly class SendCustomerWelcomeAction implements RequestHandlerInterface
 {
-    public function __construct(private CustomerService $customers, private JsonResponder $responder) {}
+    public function __construct(private CustomerService $customers, private JsonResponder $responder, private CustomerPresenter $presenter) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->customers->welcome(PathParameter::id($request)));
+        return $this->responder->ok($this->presenter->forStaff($this->customers->welcome(PathParameter::id($request))));
     }
 }

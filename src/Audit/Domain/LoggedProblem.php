@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * counted, with when it was first and last seen. The shop's logger writes them (ShopLogger); kept a month. The
  * message has no emails in it: the row is marked with whom it was about instead, so erasing them finds it.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'problems')]
 #[ORM\UniqueConstraint(name: 'problems_fingerprint', columns: ['fingerprint'])]
 #[ORM\Index(name: 'problems_last', columns: ['last_at'])]

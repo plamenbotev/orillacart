@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Setup\Application\Dto;
 
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * The plan as the owner reads it. Applying it names its fingerprint, so a plan the shop has moved on from since
  * (another manager changed a setting) is not applied unseen.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class SetupPlanView
 {
     /**

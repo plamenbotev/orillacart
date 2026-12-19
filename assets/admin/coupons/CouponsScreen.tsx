@@ -4,7 +4,7 @@ import {
 	type Field as ListField,
 	type View,
 } from '@wordpress/dataviews';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { tag } from '@wordpress/icons';
 
@@ -13,12 +13,8 @@ import { shopDateTime } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { Badge, EmptyState, notify, Page } from '../shared/ui';
-import {
-	type Coupon,
-	type CouponPage,
-	deleteCoupon,
-	fetchCoupons,
-} from './api';
+import { reload, useServer } from '../shared/query';
+import { type Coupon, couponKeys, deleteCoupon, fetchCoupons } from './api';
 import {
 	CouponForm,
 	couponFields,
@@ -92,7 +88,6 @@ export function CouponsScreen() {
 		titleField: 'code',
 		layout: {},
 	} );
-	const [ page, setPage ] = useState< CouponPage | null >( null );
 	const [ editing, setEditingNow ] = useState< Coupon | 'new' | null >(
 		null
 	);
@@ -104,16 +99,18 @@ export function CouponsScreen() {
 
 	const fail = ( failure: unknown ) =>
 		setError( errorMessage( failure, couponFields() ) );
-	const load = useCallback( () => {
-		fetchCoupons( {
-			search: view.search === '' ? undefined : view.search,
-			page: view.page ?? 1,
-			per_page: view.perPage ?? 20,
-		} )
-			.then( setPage )
-			.catch( fail );
-	}, [ view ] );
-	useEffect( load, [ load ] );
+	const query = {
+		search: view.search === '' ? undefined : view.search,
+		page: view.page ?? 1,
+		per_page: view.perPage ?? 20,
+	};
+	// Only the answer for the search typed last shows, not an older one that came back late.
+	const page = useServer(
+		couponKeys.list( query ),
+		() => fetchCoupons( query ),
+		{ keepPrevious: true, onError: fail }
+	).data;
+	const load = () => void reload( couponKeys.lists );
 
 	const add = (
 		<Button variant="primary" onClick={ () => setEditing( 'new' ) }>
@@ -164,7 +161,7 @@ export function CouponsScreen() {
 				fields={ FIELDS }
 				data={ page?.coupons ?? [] }
 				getItemId={ ( item ) => String( item.id ) }
-				isLoading={ page === null }
+				isLoading={ page === undefined }
 				paginationInfo={ {
 					totalItems: page?.total ?? 0,
 					totalPages: page?.pages ?? 1,

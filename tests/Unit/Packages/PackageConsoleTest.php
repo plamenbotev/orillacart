@@ -14,6 +14,7 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
@@ -84,6 +85,19 @@ final class PackageConsoleTest extends TestCase
         self::assertStringContainsString('not granted', (string) json_encode($look->failure));
     }
 
+    public function testALimitOfTheShopsEndsAConsoleRunUnavailableAsOnTheWeb(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-10');
+        $this->package->write('main.ocs', self::APPROVED . "\nfn busy() {\n  try { return shop.orders.hourly() } catch e { return \"caught\" }\n}\n", $at);
+        $this->package->enable(['orders:read'], ['orders:read'], $at);
+
+        $run = $this->service()->run('peek', new RunFunction('busy'));
+
+        self::assertFalse($run->ok);
+        self::assertNull($run->stopped, 'not a budget the script used up');
+        self::assertSame(['kind' => 'unavailable', 'message' => 'The extension made its orders for this hour; try again in 10 minutes', 'data' => ['retry_after' => 600]], $run->failure);
+    }
+
     public function testASaveAnswersWithTheFileSavedNotTheWholeExtension(): void
     {
         $service = $this->service();
@@ -126,6 +140,7 @@ final class PackageConsoleTest extends TestCase
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
             new HostFunction('shop.orders.find', static fn(Context $c, mixed $id): string => 'order ' . Ops::text($id), 1, 1, '', 'orders:read', HostFunction::QUERY),
+            new HostFunction('shop.orders.hourly', static fn(Context $c): never => throw new LimitReached('The extension made its orders for this hour; try again in 10 minutes', ['retry_after' => 600]), 0, 0, '', 'orders:read', HostFunction::QUERY),
             new HostFunction('shop.customers.find', static fn(Context $c, mixed $id): string => 'customer ' . Ops::text($id), 1, 1, '', 'customers:read', HostFunction::QUERY),
         ]);
         $package = $this->package;

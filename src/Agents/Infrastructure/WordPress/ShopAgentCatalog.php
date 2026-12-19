@@ -6,13 +6,16 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\AgentCatalog;
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Agents\Application\Dto\CatalogSearch;
 use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\OptionView;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
+use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 use OrillaCart\Reviews\Application\Dto\RatingView;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Settings\Application\Currencies;
@@ -35,14 +38,16 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private Currencies $currencies,
     ) {}
 
-    public function search(?string $query, array $categories, ?int $priceMin, ?int $priceMax, ?string $cursor, int $limit, ?int $customer = null, bool $inStock = false, array $brands = [], array $options = []): array
+    public function search(CatalogSearch $search, ?int $customer = null): array
     {
+        $cursor = $search->cursor;
+        $limit = $search->limit;
         $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/', $cursor, $match) === 1 ? (int) $match[1] : 1;
-        $words = SearchQuery::words($query ?? '');
+        $words = SearchQuery::words($search->query ?? '');
         $currency = $this->currencies->current();
-        $category = self::category($categories);
-        $brandIds = self::brands($brands);
-        $chosen = $this->chosen($options, $category);
+        $category = self::category($search->categories);
+        $brandIds = self::brands($search->brands);
+        $chosen = $this->chosen($search->options, $category);
         if ($brandIds === null || $chosen === null) {
             // A brand or a filter the shop has not: nothing, never everything.
             return ['products' => [], 'pagination' => ['has_next_page' => false, 'total_count' => 0]];
@@ -55,9 +60,9 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             'search' => $words,
             'brands' => $brandIds,
             'options' => $chosen,
-            'price_min' => $priceMin === null ? null : $this->major($priceMin, $currency),
-            'price_max' => $priceMax === null ? null : $this->major($priceMax, $currency),
-            'in_stock' => $inStock,
+            'price_min' => $search->priceMin === null ? null : $this->major($search->priceMin, $currency),
+            'price_max' => $search->priceMax === null ? null : $this->major($search->priceMax, $currency),
+            'in_stock' => $search->inStock,
             'sort' => $words === '' ? 'order' : 'relevance',
             'page' => $page,
             'view' => '',
@@ -155,7 +160,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         $categories = get_the_terms($offer->id, ProductCategoryTaxonomy::NAME);
         if (\is_array($categories) && $categories !== []) {
             // By path, as the shop's menu shows it: "Lighting > Desk lamps".
-            $product['categories'] = array_values(array_map(static fn(\WP_Term $term): array => ['value' => self::path($term), 'taxonomy' => 'merchant'], $categories));
+            $product['categories'] = array_values(array_map(static fn(\WP_Term $term): array => ['value' => WordPressProductPosts::path($term), 'taxonomy' => 'merchant'], $categories));
         }
         if ($named !== []) {
             $product['options'] = array_values(array_map(
@@ -206,20 +211,6 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         return $media;
     }
 
-    /** A category with those above it: "Lighting > Desk lamps". */
-    private static function path(\WP_Term $term): string
-    {
-        $names = [$term->name];
-        foreach (get_ancestors($term->term_id, ProductCategoryTaxonomy::NAME, 'taxonomy') as $ancestor) {
-            $parent = get_term($ancestor, ProductCategoryTaxonomy::NAME);
-            if ($parent instanceof \WP_Term) {
-                array_unshift($names, $parent->name);
-            }
-        }
-
-        return implode(' > ', $names);
-    }
-
     /**
      * The first of the categories named, by id, name or path ("Lighting > Desk lamps", as a product names it).
      *
@@ -228,7 +219,9 @@ final readonly class ShopAgentCatalog implements AgentCatalog
     private static function category(array $categories): ?int
     {
         foreach ($categories as $category) {
-            $category = trim(substr($category, (int) strrpos(' > ' . $category, ' > ')));
+            // The last name of the path (TermNames): a name's own ">" is written "\>".
+            $names = TermNames::names($category);
+            $category = $names === [] ? '' : $names[\count($names) - 1];
             $term = ctype_digit($category) ? get_term((int) $category, ProductCategoryTaxonomy::NAME) : get_term_by('name', $category, ProductCategoryTaxonomy::NAME);
             if ($term instanceof \WP_Term) {
                 return $term->term_id;

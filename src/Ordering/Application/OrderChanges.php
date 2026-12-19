@@ -17,6 +17,7 @@ use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\TakenItem;
+use OrillaCart\Ordering\Domain\WhoIsTold;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
@@ -42,7 +43,7 @@ final readonly class OrderChanges
      *
      * @param list<TakenItem> $taken
      */
-    public function changed(Order $order, OrderStatus $previous, array $taken, string $note, ?int $userId = null, bool $tellCustomer = true, bool $tellShop = true): void
+    public function changed(Order $order, OrderStatus $previous, array $taken, string $note, ?int $userId = null, WhoIsTold $told = WhoIsTold::Everyone): void
     {
         if ($order->status() === $previous) {
             return;
@@ -54,7 +55,7 @@ final readonly class OrderChanges
         $text = \sprintf('Status changed from %s to %s.', strtolower($previous->label()), strtolower($order->status()->label()));
         $order->addNote(trim($note) === '' ? $text : $text . ' ' . trim($note), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
         $this->orders->save($order);
-        $this->events->dispatch(new OrderStatusChanged($order->id(), $order->status(), $previous, $tellCustomer, $tellShop));
+        $this->events->dispatch(new OrderStatusChanged($order->id(), $order->status(), $previous, $told->customer(), $told->shop()));
     }
 
     /**

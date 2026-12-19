@@ -183,7 +183,7 @@ describe( 'ExtensionsScreen', () => {
 
 	it( 'lists the extensions with their state and opens one into the editor', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 
 		expect( await screen.findByText( 'Draft' ) ).toBeVisible();
@@ -224,7 +224,7 @@ describe( 'ExtensionsScreen', () => {
 					} )
 				: undefined
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -245,6 +245,83 @@ describe( 'ExtensionsScreen', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Enable' } )
 		).toBeDisabled();
+	} );
+
+	it( 'asks before an unsaved file is left for another, and keeps it when told no', async () => {
+		const twoFiles: Extension = {
+			...greeter,
+			files: [
+				...( greeter.files ?? [] ),
+				{
+					path: 'more.ocs',
+					content: 'fn more() { return 1 }',
+					updated_at: '',
+				},
+			],
+		};
+		serve( ( { path, method } ) =>
+			method === undefined && path === '/orillacart/v1/extensions/greeter'
+				? Promise.resolve( twoFiles )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.type( await screen.findByLabelText( 'main.ocs' ), ' x' );
+
+		await user.selectOptions( screen.getByLabelText( 'File' ), 'more.ocs' );
+		expect(
+			await screen.findByText(
+				'The changes you made are not saved. Leave them?'
+			)
+		).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( screen.getByLabelText( 'main.ocs' ) ).toHaveValue(
+			'fn greet(n) { return n } x'
+		);
+
+		await user.selectOptions( screen.getByLabelText( 'File' ), 'more.ocs' );
+		await user.click(
+			await screen.findByRole( 'button', {
+				name: 'Leave without saving',
+			} )
+		);
+		expect( await screen.findByLabelText( 'more.ocs' ) ).toHaveValue(
+			'fn more() { return 1 }'
+		);
+	} );
+
+	it( 'opens a file that is there rather than adding it empty, and adds a new one only as new', async () => {
+		serve();
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await screen.findByLabelText( 'main.ocs' );
+
+		await user.type( screen.getByLabelText( 'New file' ), 'main.ocs' );
+		await user.click( screen.getByRole( 'button', { name: 'Add file' } ) );
+		expect(
+			mockedFetch.mock.calls.filter(
+				( [ request ] ) => request.method === 'PUT'
+			)
+		).toHaveLength( 0 );
+		expect( screen.getByLabelText( 'main.ocs' ) ).toHaveValue(
+			'fn greet(n) { return n }'
+		);
+
+		await user.type( screen.getByLabelText( 'New file' ), 'more.ocs' );
+		await user.click( screen.getByRole( 'button', { name: 'Add file' } ) );
+		await waitFor( () =>
+			expect( mockedFetch ).toHaveBeenCalledWith( {
+				path: '/orillacart/v1/extensions/greeter/files/more.ocs',
+				method: 'PUT',
+				data: { content: '', new: true },
+			} )
+		);
 	} );
 
 	it( 'runs the tests over the files as edited and lists each outcome', async () => {
@@ -288,7 +365,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -346,7 +423,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -406,7 +483,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -477,7 +554,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -541,7 +618,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -606,7 +683,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -660,7 +737,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await screen.findByRole( 'button', { name: 'Greeter' } );
 
@@ -700,7 +777,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return Promise.resolve( { extension: greeter, skipped: [] } );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		const { unmount } = render( <ExtensionsScreen /> );
 		await screen.findByRole( 'button', { name: 'Greeter' } );
 
@@ -765,7 +842,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )
@@ -809,7 +886,7 @@ describe( 'ExtensionsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ExtensionsScreen /> );
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Greeter' } )

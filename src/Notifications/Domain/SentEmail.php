@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * mail system took the email, does not send it twice. Or an email an order gets once, as its payment reminder
  * ("payment_reminder:ORDER"), from when it was queued. Kept for a month.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'sent_emails')]
 #[ORM\Index(name: 'sent_email_at', columns: ['sent_at'])]
 class SentEmail

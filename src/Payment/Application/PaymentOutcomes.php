@@ -271,6 +271,17 @@ final readonly class PaymentOutcomes
         $now = $this->clock->now();
         $asked = 0;
         foreach ($this->payments->openBetween($now->sub(new \DateInterval(self::CHECK_FOR)), $now->sub(new \DateInterval(self::CHECK_AFTER)), $limit) as $payment) {
+            // Every payment taken goes behind the others first, whatever comes of it (F35): fifty that cannot be
+            // asked about (their gateway switched off, or one that cannot check) would be taken first every hour,
+            // and newer ones never. Kept before its provider is asked, in a transaction of its own: none is open
+            // while it answers.
+            $this->transactions->run(function () use ($payment, $now): void {
+                $locked = $this->payments->find($payment->id(), true);
+                $locked?->checked($now);
+                if ($locked !== null) {
+                    $this->payments->save($locked);
+                }
+            });
             $reference = $payment->reference();
             try {
                 $gateway = $this->gateways->get($payment->gateway());
@@ -280,9 +291,6 @@ final readonly class PaymentOutcomes
             if (!$gateway instanceof ChecksPayments || $reference === null) {
                 continue;
             }
-            $payment->checked($now);
-            // Kept before its provider is asked, in a transaction of its own: none is open while it answers.
-            $this->transactions->run(fn() => $this->payments->save($payment));
             // Made in another account or mode (PayPal's sandbox, say) than the settings point at now: asking there
             // would read it as unknown and cancel its order.
             if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {

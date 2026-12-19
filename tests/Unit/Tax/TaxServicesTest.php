@@ -33,6 +33,7 @@ use OrillaCart\Tax\Application\TaxSettingsService;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
 use OrillaCart\Tests\Fixtures\Tax\InMemoryTaxRefundReports;
 use PHPUnit\Framework\TestCase;
@@ -172,7 +173,7 @@ final class TaxServicesTest extends TestCase
     {
         $number = $this->place();
         $reports = new InMemoryTaxRefundReports();
-        $record = new RecordTaxes($this->shop->orders, $this->shop->taxServices, $this->shop->settingsService, $reports, $this->shop->clock);
+        $record = new RecordTaxes($this->shop->orders, $this->shop->taxServices, $this->shop->settingsService, $reports, $this->shop->clock, new SofiaCalendar());
         $job = fn(string $action, array $more = []): QueuedJob => self::job($number, $action, $more);
         $outcome = static function (QueuedJob $job) use ($record): string {
             $progress = new RecordedProgress();

@@ -105,12 +105,64 @@ final class DeliveryDaysTest extends TestCase
         self::assertSame('09:00–12:00', $this->shop->orders->order($this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-21', 'morning'))->number)->deliverySlot, 'another day');
     }
 
+    /**
+     * PLAN 1071: the place is taken by the database as the order is placed, under the limit, not counted before: of
+     * two orders at once for the last place, the second is refused though both saw it free.
+     */
+    public function testTheLastPlaceIsTakenOnceWhenTwoOrdersCountedItFreeAtOnce(): void
+    {
+        $morning = $this->carrier() . ':morning';
+        $monday = new \DateTimeImmutable('2026-10-19');
+        $this->shop->transactions->run(fn() => $this->shop->deliveryDays->hold($morning, $monday));
+
+        try {
+            $this->shop->transactions->run(fn() => $this->shop->deliveryDays->hold($morning, $monday));
+            self::fail('the morning took one order, and has none left');
+        } catch (ShippingRuleViolation $e) {
+            self::assertSame('orillacart_delivery_slot_full', $e->errorCode);
+        }
+        $this->shop->transactions->run(fn() => $this->shop->deliveryDays->hold("{$this->carrier()}:evening", $monday));
+        $this->shop->transactions->run(fn() => $this->shop->deliveryDays->hold("{$this->carrier()}:evening", $monday));
+        self::assertSame(["{$morning}|2026-10-19" => 1, "{$this->carrier()}:evening|2026-10-19" => 2], $this->shop->deliveryBookings->booked, 'the evening takes any number');
+    }
+
+    public function testACancelledOrderGivesItsPlaceBackAndOneOpenedAgainTakesItBack(): void
+    {
+        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+        self::assertTrue($this->morningFull(), 'its order took the morning');
+
+        $this->shop->orders->cancel($placed->number, 'The customer changed their mind.');
+
+        self::assertFalse($this->morningFull(), 'free again');
+        $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+        self::assertTrue($this->morningFull());
+    }
+
+    public function testAPlaceIsTakenOnlyInsideTheOrdersTransaction(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->shop->deliveryDays->hold("{$this->carrier()}:morning", new \DateTimeImmutable('2026-10-19'));
+    }
+
     public function testACarrierWithoutAScheduleOffersNoDay(): void
     {
         $post = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
 
         self::assertNull($this->shop->checkout->summary($this->cart(), new CheckoutDetails('BG', shippingOption: "rate:{$post}"))->delivery);
         self::assertNull($this->shop->orders->order($this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$post}", payment: 'bank_transfer', deliveryDate: '2026-10-19'))->number)->deliveryDate);
+    }
+
+    private function carrier(): int
+    {
+        return $this->shop->carriers->carriers()[0]->id;
+    }
+
+    private function morningFull(): bool
+    {
+        $delivery = $this->shop->deliveryDays->forOption("rate:{$this->rate}");
+        self::assertNotNull($delivery);
+
+        return $delivery->days[0]->slots[0]->full;
     }
 
     private function cart(): CartOwner

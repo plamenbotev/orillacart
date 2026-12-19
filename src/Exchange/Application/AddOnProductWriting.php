@@ -15,6 +15,8 @@ use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductService;
+use OrillaCart\Catalog\Application\TermNames;
+use OrillaCart\Exchange\Application\Dto\ReadRow;
 use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
@@ -22,12 +24,14 @@ use OrillaCart\Extension\Catalog\VariationDraft;
 use OrillaCart\Extension\Catalog\WritesProducts;
 use OrillaCart\Inventory\Application\StockroomService;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Validation\CommandChecks;
 
 /**
  * Products made and changed by add-ons (design 69), as the import makes and changes them: a draft is one row of a
- * products file, so every value is checked as a cell is and a refused one changes nothing; attributes and attribute
- * sets are saved as the product editor saves them. Texts are written as by nobody, so they are cleaned as for an
+ * products file, so every value is checked as a cell is, all of them before the first write, and a change is one
+ * transaction: a refused one changes nothing. Attributes and attribute sets are saved as the product editor saves
+ * them. Texts are written as by nobody, so they are cleaned as for an
  * author without unfiltered HTML, whoever's request runs the add-on. A new product is a draft until publish().
  */
 final readonly class AddOnProductWriting implements WritesProducts
@@ -40,6 +44,7 @@ final readonly class AddOnProductWriting implements WritesProducts
         private StockroomService $stockrooms,
         private AddOnProducts $read,
         private CommandChecks $checks,
+        private Transactions $transactions,
     ) {}
 
     public function create(ProductDraft $draft): ProductSummary
@@ -51,8 +56,10 @@ final readonly class AddOnProductWriting implements WritesProducts
         $row = $this->row($draft) + ['status' => 'draft'];
         $this->attributesCheck($draft);
 
-        return $this->refusing(function () use ($row, $draft): ProductSummary {
-            $id = $this->posts->asUser(null, fn(): int => $this->rows->import($row)[2]);
+        $read = $this->refusing(fn(): ReadRow => $this->rows->read($row));
+
+        return $this->refusing(fn(): ProductSummary => $this->transactions->run(function () use ($read, $draft): ProductSummary {
+            $id = $this->posts->asUser(null, fn(): int => $this->rows->apply($read)[2]);
             try {
                 $this->details($id, $draft);
             } catch (\Throwable $e) {
@@ -62,7 +69,7 @@ final readonly class AddOnProductWriting implements WritesProducts
             }
 
             return $this->summary($id);
-        });
+        }));
     }
 
     public function change(int $productId, ProductDraft $changes): ProductSummary
@@ -72,14 +79,17 @@ final readonly class AddOnProductWriting implements WritesProducts
         $row = $this->row($changes);
         $this->attributesCheck($changes);
 
-        return $this->refusing(function () use ($productId, $row, $changes): ProductSummary {
+        // Every cell is read before the attributes are saved: a refused change changes nothing (PLAN 1099).
+        $read = $row === [] ? null : $this->refusing(fn(): ReadRow => $this->rows->read(['id' => (string) $productId] + $row));
+
+        return $this->refusing(fn(): ProductSummary => $this->transactions->run(function () use ($productId, $read, $changes): ProductSummary {
             $this->details($productId, $changes);
-            if ($row !== []) {
-                $this->posts->asUser(null, fn(): array => $this->rows->import(['id' => (string) $productId] + $row));
+            if ($read !== null) {
+                $this->posts->asUser(null, fn(): array => $this->rows->apply($read));
             }
 
             return $this->summary($productId);
-        });
+        }));
     }
 
     public function addVariation(int $productId, VariationDraft $draft): ProductVariationSummary
@@ -93,14 +103,15 @@ final readonly class AddOnProductWriting implements WritesProducts
         $this->checks->check($command);
         $cells = $this->variationCells($draft, false);
 
-        return $this->refusing(function () use ($productId, $command, $cells): ProductVariationSummary {
+        // The variation's cells are read once it is made: one transaction takes it back when they are refused.
+        return $this->refusing(fn(): ProductVariationSummary => $this->transactions->run(function () use ($productId, $command, $cells): ProductVariationSummary {
             $variation = $this->products->addVariation($productId, $command);
             if ($cells !== []) {
                 $this->rows->import(['id' => (string) $productId, 'variation_id' => (string) $variation->id] + $cells);
             }
 
             return $this->variation($productId, $variation->id);
-        });
+        }));
     }
 
     public function changeVariation(int $productId, int $variationId, VariationDraft $changes): ProductVariationSummary
@@ -155,15 +166,13 @@ final readonly class AddOnProductWriting implements WritesProducts
         if ($draft->featured !== null) {
             $row['featured'] = $draft->featured ? 'yes' : 'no';
         }
-        foreach (['categories' => $draft->categories, 'tags' => $draft->tags] as $column => $names) {
-            if ($names !== null) {
-                foreach ($names as $name) {
-                    if (str_contains($name, '|')) {
-                        throw new \InvalidArgumentException(\sprintf('%s: "%s" has a "|", which no name may have.', $column, $name));
-                    }
-                }
-                $row[$column] = implode(ProductColumns::LIST, $names);
-            }
+        // Written as the export writes them (TermNames): a "|" in a tag is part of its name, and a path is read
+        // and written anew, so one with a "|" names one category.
+        if ($draft->categories !== null) {
+            $row['categories'] = TermNames::paths(array_map(static fn(string $path): string => TermNames::path(TermNames::names($path)), $draft->categories));
+        }
+        if ($draft->tags !== null) {
+            $row['tags'] = TermNames::list($draft->tags);
         }
 
         return $row + $this->stockCells($draft->stock, $draft->stockrooms);

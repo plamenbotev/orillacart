@@ -5,17 +5,18 @@ import {
 	CardHeader,
 	Notice,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { ReactElement } from 'react';
 
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import {
 	type Answers,
-	type CountryProfile,
 	fetchAnswers,
 	fetchCountryProfile,
 	saveAnswers,
+	setupKeys,
 } from './api';
 import { BusinessStep } from './steps/BusinessStep';
 import { EmailsStep } from './steps/EmailsStep';
@@ -86,8 +87,6 @@ const ASKED = [
  * opening, and opening the shop.
  */
 export function SetupScreen() {
-	const [ answers, setAnswers ] = useState< Answers | null >( null );
-	const [ profile, setProfile ] = useState< CountryProfile | null >( null );
 	const [ step, setStep ] = useState( 0 );
 	const [ error, setError ] = useState< string | null >( null );
 	const fail = ( failure: unknown ) => {
@@ -96,22 +95,26 @@ export function SetupScreen() {
 		window.scrollTo( { top: 0 } );
 	};
 
+	const answers =
+		useServer( setupKeys.answers, fetchAnswers, { onError: fail } ).data ??
+		null;
+	// Take up the setup where it was left, once: the first step not answered yet.
+	const started = useRef( false );
 	useEffect( () => {
-		fetchAnswers()
-			.then( ( found ) => {
-				setAnswers( found );
-				// Take up the setup where it was left: the first step not answered yet.
-				const first = ASKED.findIndex( ( key ) => ! found[ key ] );
-				setStep( first === -1 ? STEPS.length - 2 : first );
-			} )
-			.catch( fail );
-	}, [] );
-	const country = answers?.business?.country;
-	useEffect( () => {
-		if ( typeof country === 'string' && country !== '' ) {
-			fetchCountryProfile( country ).then( setProfile ).catch( fail );
+		if ( answers !== null && ! started.current ) {
+			started.current = true;
+			const first = ASKED.findIndex( ( key ) => ! answers[ key ] );
+			setStep( first === -1 ? STEPS.length - 2 : first );
 		}
-	}, [ country ] );
+	}, [ answers ] );
+	const country = answers?.business?.country;
+	const asked = typeof country === 'string' ? country : '';
+	const profile =
+		useServer(
+			setupKeys.profile( asked ),
+			() => fetchCountryProfile( asked ),
+			{ enabled: asked !== '', onError: fail }
+		).data ?? null;
 
 	const waiting =
 		typeof country === 'string' &&
@@ -137,7 +140,7 @@ export function SetupScreen() {
 	};
 	const save = ( given: Record< string, unknown > ) =>
 		saveAnswers( current.key, given ).then( ( saved ) => {
-			setAnswers( saved );
+			remember< Answers >( setupKeys.answers, saved );
 			next();
 		} );
 

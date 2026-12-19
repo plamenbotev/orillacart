@@ -26,6 +26,11 @@ class AgentCheckout
     public const string LASTS = 'PT6H';
     public const string ID_PATTERN = 'chk_[a-f0-9]{32}';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Column(length: 30)]
     private string $status = self::INCOMPLETE;
 

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The email settings, with what applies when a field is left empty.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class EmailSettingsView
 {
     /**

@@ -23,6 +23,11 @@ use OrillaCart\Shared\Domain\Money;
 #[ORM\DiscriminatorMap(['item' => ItemLine::class, 'given' => GivenItemLine::class, 'add_on' => AddOnItemLine::class, 'charge' => ChargeLine::class, 'shipping' => ShippingLine::class, 'fee' => FeeLine::class])]
 abstract class OrderLine
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -87,6 +92,10 @@ abstract class OrderLine
 
     #[ORM\Column(options: ['default' => false])]
     private bool $backorderShown = false;
+
+    /** The shop set its unit price (a manual order, an edit): it is the shop's, whatever the catalog says since. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $priceSet = false;
 
     /** @var Collection<int, OrderTax> */
     #[ORM\OneToMany(targetEntity: OrderTax::class, mappedBy: 'line', cascade: ['persist', 'remove', 'refresh'], orphanRemoval: true)]
@@ -172,6 +181,7 @@ abstract class OrderLine
         }
         $this->backordered = $draft->backordered;
         $this->backorderShown = $draft->backorderShown;
+        $this->priceSet = $draft->priceSet;
         $this->taxes = new ArrayCollection();
         $this->adjustments = new ArrayCollection();
         foreach ($draft->taxes as $tax) {
@@ -385,6 +395,12 @@ abstract class OrderLine
     public function isBackorderShown(): bool
     {
         return $this->backorderShown;
+    }
+
+    /** Whether the shop set its unit price, which stands whatever the catalog says since. */
+    public function isPriceSet(): bool
+    {
+        return $this->priceSet;
     }
 
     public function ships(): bool

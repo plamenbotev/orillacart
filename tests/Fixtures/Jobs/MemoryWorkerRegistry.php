@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Jobs;
 
+use OrillaCart\Jobs\Application\Dto\Heartbeat;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 use OrillaCart\Jobs\Application\WorkerRegistry;
 
@@ -27,9 +28,9 @@ final class MemoryWorkerRegistry implements WorkerRegistry
         return $this->leftOut;
     }
 
-    public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, \DateTimeImmutable $now, ?string $working, int $jobsDone, int $memory): void
+    public function heartbeat(Heartbeat $beat): void
     {
-        $this->workers[$worker] = new WorkerView($worker, $queues, $startedAt->format(\DATE_ATOM), $now->format(\DATE_ATOM), $working, $jobsDone, $memory);
+        $this->workers[$beat->worker] = new WorkerView($beat->worker, $beat->queues, $beat->startedAt->format(\DATE_ATOM), $beat->now->format(\DATE_ATOM), $beat->working, $beat->jobsDone, $beat->memory);
     }
 
     public function forget(string $worker): void

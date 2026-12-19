@@ -60,6 +60,8 @@ final readonly class Consignments
     private const string CASH_ON_DELIVERY = 'cash_on_delivery';
     private const array CLOSED = ['cancelled', 'failed', 'refunded'];
     private const int TRACKED_PER_RUN = 1000;
+    /** How long a courier is given to answer a booking before the shipment waiting for it may be let go. */
+    private const string BOOKING_ANSWERED_IN = '-10 minutes';
     /** The label kinds the admin opens to print, by type: everything else is a file to download. */
     private const array LABEL_TYPES = ['application/pdf' => 'pdf', 'image/png' => 'png', 'image/gif' => 'gif', 'image/jpeg' => 'jpg'];
 
@@ -167,56 +169,21 @@ final readonly class Consignments
      */
     public function book(int $orderId, BookShipment $command, ?int $userId): ConsignmentView
     {
-        // Under the order's lock, what is left to send read inside it: a second booking of the same items, sent
-        // at once from another tab, waits for this one and is then refused instead of booking them twice.
-        return $this->underOrderLock($orderId, fn(): ConsignmentView => $this->booked($orderId, $command, $userId));
-    }
-
-    /**
-     * @param \Closure(): ConsignmentView $work
-     *
-     * @param-immediately-invoked-callable $work
-     *
-     * @throws OrderNotFound
-     */
-    private function underOrderLock(int $orderId, \Closure $work): ConsignmentView
-    {
-        return $this->transactions->run(function () use ($orderId, $work): ConsignmentView {
-            $this->orderRecords->find($orderId, true) ?? throw new OrderNotFound();
-
-            return $work();
-        });
-    }
-
-    private function booked(int $orderId, BookShipment $command, ?int $userId): ConsignmentView
-    {
-        $order = $this->orders->order($orderId);
-        $booking = $this->booking($order) ?? throw new ShippingRuleViolation('The order\'s way to ship does not book shipments with a courier.', 'orillacart_shipment_not_bookable');
-        $items = $this->sending($order, $command->items);
-
-        $address = $order->shippingAddress ?? $order->billing;
+        // Under the order's lock, what is left to send is read and the items held by a shipment being booked: a
+        // second booking of the same items, sent at once from another tab, waits for this one and is then refused
+        // instead of booking them twice. The courier is asked after that transaction, never inside one (PLAN 1073),
+        // and its answer is recorded in a second.
+        [$reserved, $request, $method, $settings] = $this->underOrderLock($orderId, fn(): array => $this->reserved($orderId, $command));
         try {
-            $booked = $booking['method']->createShipment(new ShipmentRequest(
-                "Order #{$order->number}",
-                $booking['service'],
-                trim("{$address->firstName} {$address->lastName}"),
-                $address->phone,
-                $order->email,
-                $address->street,
-                $address->city,
-                $address->postcode,
-                $address->country,
-                $address->state,
-                $order->pickupPointId,
-                $this->contents($order, $items),
-                $order->paymentGateway === self::CASH_ON_DELIVERY && $order->paidAt === null && !$this->hasShipments($orderId) ? $order->amountDue : null,
-                $order->subtotal,
-                $command->parcels,
-            ), $booking['settings']);
-        } catch (ProviderUnavailable $e) {
-            throw new ShippingRuleViolation('The courier did not book the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()]);
+            $booked = $method->createShipment($request, $settings);
         } catch (\Throwable $e) {
-            throw $this->broken('booking', $e);
+            $this->transactions->run(function () use ($reserved): void {
+                $this->consignments->remove($reserved);
+            });
+
+            throw $e instanceof ProviderUnavailable
+                ? new ShippingRuleViolation('The courier did not book the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()])
+                : $this->broken('booking', $e);
         }
 
         $parcels = [];
@@ -224,15 +191,74 @@ final readonly class Consignments
             try {
                 $parcels[] = new ParcelTracking($number);
             } catch (ShippingRuleViolation) {
-                $this->logger->warning('{method} gave the parcel number "{number}", which is not one; it is left out.', ['method' => $booking['method']->name(), 'number' => mb_substr($number, 0, 100)]);
+                $this->logger->warning('{method} gave the parcel number "{number}", which is not one; it is left out.', ['method' => $method->name(), 'number' => mb_substr($number, 0, 100)]);
             }
         }
-        $consignment = Consignment::booked($orderId, $booking['carrier']->id(), $booking['carrier']->name(), $booking['method']->id(), $booked->number, $booked->trackingUrl, $this->clock->now(), $items, $parcels);
-        $this->consignments->save($consignment);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Shipment %s booked with %s%s.', $booked->number, $booking['carrier']->name(), self::partly($order, $items))), $userId);
-        $this->events->dispatch(new ConsignmentBooked($orderId, $consignment->id()));
 
-        return ConsignmentView::fromConsignment($consignment, self::names($order));
+        return $this->transactions->run(function () use ($reserved, $booked, $parcels, $userId): ConsignmentView {
+            $reserved->booked($booked->number, $booked->trackingUrl, $parcels, $this->clock->now());
+            $this->consignments->save($reserved);
+            $order = $this->orders->order($reserved->orderId());
+            $this->orders->addNote($reserved->orderId(), new AddOrderNote(\sprintf('Shipment %s booked with %s%s.', $booked->number, $reserved->carrier(), self::partly($order, $reserved->items()))), $userId);
+            $this->events->dispatch(new ConsignmentBooked($reserved->orderId(), $reserved->id()));
+
+            return ConsignmentView::fromConsignment($reserved, self::names($order));
+        });
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @param-immediately-invoked-callable $work
+     *
+     * @return T
+     *
+     * @throws OrderNotFound
+     */
+    private function underOrderLock(int $orderId, \Closure $work): mixed
+    {
+        return $this->transactions->run(function () use ($orderId, $work): mixed {
+            $this->orderRecords->find($orderId, true) ?? throw new OrderNotFound();
+
+            return $work();
+        });
+    }
+
+    /**
+     * The shipment being booked, holding its items, and what to ask the courier.
+     *
+     * @return array{Consignment, ShipmentRequest, ShippingMethod&CreatesShipments, Settings}
+     */
+    private function reserved(int $orderId, BookShipment $command): array
+    {
+        $order = $this->orders->order($orderId);
+        $booking = $this->booking($order) ?? throw new ShippingRuleViolation('The order\'s way to ship does not book shipments with a courier.', 'orillacart_shipment_not_bookable');
+        $items = $this->sending($order, $command->items);
+
+        $address = $order->shippingAddress ?? $order->billing;
+        $request = new ShipmentRequest(
+            "Order #{$order->number}",
+            $booking['service'],
+            trim("{$address->firstName} {$address->lastName}"),
+            $address->phone,
+            $order->email,
+            $address->street,
+            $address->city,
+            $address->postcode,
+            $address->country,
+            $address->state,
+            $order->pickupPointId,
+            $this->contents($order, $items),
+            $order->paymentGateway === self::CASH_ON_DELIVERY && $order->paidAt === null && !$this->hasShipments($orderId) ? $order->amountDue : null,
+            $order->subtotal,
+            $command->parcels,
+        );
+        $reserved = Consignment::booking($orderId, $booking['carrier']->id(), $booking['carrier']->name(), $booking['method']->id(), $this->clock->now(), $items);
+        $this->consignments->save($reserved);
+
+        return [$reserved, $request, $booking['method'], $booking['settings']];
     }
 
     /**
@@ -333,22 +359,32 @@ final readonly class Consignments
     public function cancel(int $id, ?int $userId): ConsignmentView
     {
         $consignment = $this->get($id);
-        if ($consignment->status() !== ConsignmentStatus::Booked) {
+        $unanswered = $consignment->status() === ConsignmentStatus::Booking;
+        if ($unanswered && $consignment->bookedAt() > $this->clock->now()->modify(self::BOOKING_ANSWERED_IN)) {
+            throw new ShippingRuleViolation('The courier is being asked to book this shipment now: wait a moment and look again.', 'orillacart_shipment_being_booked');
+        }
+        if ($consignment->status() !== ConsignmentStatus::Booked && !$unanswered) {
             throw new ShippingRuleViolation('Shipment %1$s is %2$s; only a booked one is cancelled.', 'orillacart_shipment_not_cancellable', values: [$consignment->number(), str_replace('_', ' ', $consignment->status()->value)]);
         }
-        [$method, $settings] = $this->methodOf($consignment);
-        try {
-            $method->cancelShipment($consignment->number(), $settings);
-        } catch (ProviderUnavailable $e) {
-            throw new ShippingRuleViolation('The courier did not cancel the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()]);
-        } catch (\Throwable $e) {
-            throw $this->broken('cancelling', $e);
+        // One whose booking the courier never answered (the request was cut off) has no number to cancel with: it
+        // only lets its items go, and the order's note says to check with the courier.
+        if (!$unanswered) {
+            [$method, $settings] = $this->methodOf($consignment);
+            try {
+                $method->cancelShipment($consignment->number(), $settings);
+            } catch (ProviderUnavailable $e) {
+                throw new ShippingRuleViolation('The courier did not cancel the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()]);
+            } catch (\Throwable $e) {
+                throw $this->broken('cancelling', $e);
+            }
         }
         // The courier is asked outside the transaction; the shipment and the order's note are kept together.
-        $this->transactions->run(function () use ($consignment, $userId): void {
+        $this->transactions->run(function () use ($consignment, $userId, $unanswered): void {
             $consignment->cancel($this->clock->now());
             $this->consignments->save($consignment);
-            $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf('Shipment %s cancelled.', $consignment->number())), $userId);
+            $this->orders->addNote($consignment->orderId(), new AddOrderNote($unanswered
+                ? \sprintf('A shipment with %s whose booking the courier never answered was let go: check with the courier that nothing was booked.', $consignment->carrier())
+                : \sprintf('Shipment %s cancelled.', $consignment->number())), $userId);
         });
 
         return ConsignmentView::fromConsignment($consignment);

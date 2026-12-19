@@ -15,7 +15,10 @@ use OrillaCart\Shipping\Application\Dto\SavePickupLocation;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Translations\FewObjects;
+use OrillaCart\Tests\Fixtures\Translations\ManyObjects;
 use OrillaCart\Translations\Application\SyncTranslationPackages;
+use OrillaCart\Translations\Infrastructure\WordPress\Hooks\WpmlTranslationsFinished;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -145,6 +148,76 @@ final class TranslationPackagesTest extends TestCase
 
         self::assertSame(['first' => 'done', 'second' => 'done', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'each reported in turn');
         self::assertArrayHasKey("carrier:{$carrier->id}", $this->shop->translationService->packages);
+    }
+
+    public function testALargeCatalogueIsRegisteredAPageAJobGoingOnFromWhereItGot(): void
+    {
+        $this->shop->packageSources->exchangeArray([]);
+        $paged = new ManyObjects('product', range(1, 250));
+        $this->shop->packageSources->append($paged);
+        $this->shop->packageSources->append(new FewObjects('carrier', range(1, 130)));
+        $handler = $this->shop->jobs->get(SyncTranslationPackages::TYPE);
+        $this->shop->jobs->immediate = false;
+        $this->shop->jobs->detaches = false;
+
+        $handler->handle([self::job('first', SyncTranslationPackages::REGISTER)], new RecordedProgress()->progress);
+        self::assertCount(100, $this->shop->translationService->packages, 'one page, not the whole catalogue in one job (PLAN 1098)');
+        self::assertSame([['payload' => ['kind' => 'product', 'after' => 100], 'key' => SyncTranslationPackages::REGISTER]], array_values(array_map(static fn(array $job): array => ['payload' => $job['payload'], 'key' => $job['key']], $this->shop->jobs->queue->jobs)), 'the next page queued');
+
+        $this->shop->jobs->runAll();
+        self::assertCount(380, $this->shop->translationService->packages, 'the products, then the carriers');
+        self::assertSame([[0, 100], [100, 100], [200, 100]], $paged->asked, 'by id, from where the last page ended: never from the start again');
+        self::assertSame(0, $this->shop->jobs->jobs->pending(SyncTranslationPackages::TYPE), 'done');
+        self::assertSame(380, $this->shop->translationPackages->registerAll(), 'the command line still does it all at once');
+    }
+
+    public function testAWalkAskedForWhileOneRunsKeepsItsPageAndStartsAfterIt(): void
+    {
+        $this->shop->packageSources->exchangeArray([]);
+        $paged = new ManyObjects('product', range(1, 250));
+        $this->shop->packageSources->append($paged);
+        $sync = $this->shop->jobs->get(SyncTranslationPackages::TYPE);
+        self::assertInstanceOf(SyncTranslationPackages::class, $sync);
+        $this->shop->jobs->immediate = false;
+        $this->shop->jobs->detaches = false;
+        $sync->handle([self::job('first', SyncTranslationPackages::REGISTER)], new RecordedProgress()->progress);
+
+        $sync->registerAll();
+        self::assertSame(
+            [[SyncTranslationPackages::REGISTER, ['kind' => 'product', 'after' => 100]], [SyncTranslationPackages::REGISTER . SyncTranslationPackages::AGAIN, []]],
+            array_values(array_map(static fn(array $job): array => [$job['key'], $job['payload']], $this->shop->jobs->queue->jobs)),
+            'the walk keeps its page, and the one asked waits for it (PLAN 1098)',
+        );
+        $this->shop->jobs->runAll();
+        self::assertSame([[0, 100], [100, 100], [200, 100]], $paged->asked, 'never from the start again mid-way');
+
+        $this->shop->clock->modify('+61 seconds');
+        $this->shop->jobs->runAll();
+        self::assertSame([[0, 100], [100, 100], [200, 100], [0, 100], [100, 100], [200, 100]], $paged->asked, 'then the one asked, from the start');
+        self::assertSame(0, $this->shop->jobs->jobs->pending(SyncTranslationPackages::TYPE));
+    }
+
+    public function testAFinishedJobOfAPostTakesBackNothingAndOneOfAPackageTakesBackItsOwn(): void
+    {
+        $carrier = $this->shop->carriers->create(new SaveCarrier('Courier'));
+        $sync = new SyncTranslationPackages($this->shop->translationPackages, $this->shop->jobs->jobs, $this->shop->clock);
+        $this->shop->jobs->with($sync);
+        $hook = new WpmlTranslationsFinished($sync);
+        $this->shop->jobs->immediate = false;
+        $this->shop->jobs->detaches = false;
+
+        $hook->finished(12, [], (object) ['element_type_prefix' => 'post', 'original_doc_id' => 11]);
+        self::assertSame(0, $this->shop->jobs->jobs->pending(SyncTranslationPackages::TYPE), 'the post of a product is for WordPress to translate (PLAN 1098)');
+
+        $hook->finished();
+        self::assertSame(1, $this->shop->jobs->jobs->pending(SyncTranslationPackages::TYPE), 'a job WPML does not describe takes back every package');
+
+        $this->shop->jobs->queue->jobs = [];
+        $sync->pullOne('carrier', $carrier->id);
+        $this->shop->translationService->finished = ["carrier:{$carrier->id}:name" => ['de_DE' => 'Kurier']];
+        self::assertSame(['pull_one:carrier:' . $carrier->id], array_column($this->shop->jobs->queue->jobs, 'key'));
+        $this->shop->jobs->runAll();
+        self::assertSame(['name' => ['de_DE' => 'Kurier']], $this->shop->translationRecords->all('carrier', [$carrier->id])[$carrier->id] ?? null);
     }
 
     /**

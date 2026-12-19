@@ -6,15 +6,15 @@ namespace OrillaCart\Checkout\Application;
 
 use OrillaCart\Checkout\Application\Dto\AddOrderCharge;
 use OrillaCart\Checkout\Application\Dto\AdjustOrderPrice;
-use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\EditOrderItems;
+use OrillaCart\Checkout\Application\Dto\OutsideAnswers;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\NewOrderItems;
-use OrillaCart\Ordering\Application\Dto\OrderFieldView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\PriceChangeView;
@@ -23,14 +23,10 @@ use OrillaCart\Ordering\Domain\Charge;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
-use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Application\Dto\PickupPointView;
 use OrillaCart\Shipping\Application\ShippingQuotes;
-use OrillaCart\Tax\Application\Dto\ReverseCharge;
-use OrillaCart\Tax\Application\Dto\TaxAddress;
-use OrillaCart\Tax\Application\VatNumbers;
 
 /**
  * The shop changes the items of an order that waits for an offline payment, as when the customer calls:
@@ -50,30 +46,7 @@ final readonly class OrderEditing
         private ShippingQuotes $shipping,
         private Discounts $discounts,
         private Languages $languages,
-        private VatNumbers $vatNumbers,
     ) {}
-
-    /**
-     * The order priced again as checkout prices it: under its reverse charge for services, and for goods only
-     * where they go to another EU country (VatNumbers::forGoodsTo()), not when they stay at home or leave the EU.
-     *
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $items
-     * @param list<string> $codes
-     * @param list<string> $automatic
-     * @param list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}> $changes
-     * @param list<array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}> $charges
-     *
-     * @return Priced
-     */
-    private function priced(OrderView $order, array $items, TaxAddress $shipping, TaxAddress $billing, ?string $shippingOption, array $codes, array $automatic, array $changes = [], array $charges = []): array
-    {
-        $price = fn(?bool $goods): array => $this->pricing->price($items, $shipping, $billing, $shippingOption, $shipping->postcode, $codes, $order->customerId, $order->email, $order->number, $order->reverseCharge, $order->paymentGateway, $order->currency, $changes, $automatic, $goods, charges: $charges, fields: array_column(array_map(static fn(OrderFieldView $field): array => [$field->id, $field->answer], $order->fields), 1, 0));
-        $priced = $price(null);
-        $reverse = new ReverseCharge($order->reverseCharge, $order->vatNumber);
-        $goods = $this->vatNumbers->forGoodsTo($reverse, $this->pricing->goodsTo($priced, $shipping));
-
-        return $goods->applies === $reverse->applies ? $priced : $price($goods->applies);
-    }
 
     /**
      * The ways an order on hold can ship to its address, with its items as they are: the choices the shop has
@@ -85,14 +58,8 @@ final readonly class OrderEditing
      */
     public function shippingOptions(int $orderId): array
     {
-        $order = $this->orders->order($orderId);
-        $billing = new TaxAddress($order->billing->country, $order->billing->state, $order->billing->postcode, $order->billing->city, $order->billing->street);
-        $shippingAddress = $order->shippingAddress ?? $order->billing;
-        $items = array_map(static fn(OrderLineView $line): array => ['product_id' => $line->productId, 'option_ids' => $line->optionIds, 'bundle_choices' => $line->bundleChoices, 'quantity' => $line->quantity, 'unit_price' => $line->unitPrice, 'personalisation' => $line->personalisation], $order->lines);
-
-        [$codes, $automatic] = self::discountsOf($order);
-
-        return $this->priced($order, $items, new TaxAddress($shippingAddress->country, $shippingAddress->state, $shippingAddress->postcode, $shippingAddress->city, $shippingAddress->street), $billing, $order->shippingOption, $codes, $automatic)['options'];
+        // Priced as kept, its gift and add-on lines, changes, charges and answers with it (PricingRequest::forOrder()).
+        return $this->pricing->price(PricingRequest::forOrder($this->orders->order($orderId)))['options'];
     }
 
     /**
@@ -118,14 +85,8 @@ final readonly class OrderEditing
     public function edit(int $orderId, EditOrderItems $command, ?int $userId): OrderView
     {
         $order = $this->orderOnHold($orderId);
-        $kept = [];
-        foreach ($command->items as $index => $item) {
-            if ($item->line !== null && ($order->lines[$item->line] ?? null)?->productId === $item->productId) {
-                $kept[$item->line] = $index;
-            }
-        }
 
-        return $this->reprice($order, $command, self::changesOf($order, $kept), $userId);
+        return $this->reprice($order, PricingRequest::forOrder($order)->withEdits($command), $userId, $command->pickupPoint);
     }
 
     /**
@@ -145,8 +106,7 @@ final readonly class OrderEditing
         if ($command->line !== null && !isset($order->lines[$command->line])) {
             throw new CheckoutRuleViolation('Order #%1$d has no item %2$d.', 'orillacart_invalid_price_change', values: [$orderId, $command->line + 1]);
         }
-        $changes = self::changesOf($order, array_combine(array_keys($order->lines), array_keys($order->lines)));
-        $changes[] = [
+        $request = PricingRequest::forOrder($order)->plusChange([
             'kind' => $kind,
             'source' => $source ?? ($userId === null ? 'shop' : (string) $userId),
             'label' => trim($command->label),
@@ -154,10 +114,10 @@ final readonly class OrderEditing
             'line' => $command->line,
             'reason' => trim($command->reason) === '' ? null : trim($command->reason),
             'change' => null,
-        ];
+        ]);
         // The note is the shop's: the item in its own words, not the customer's (design 51).
         $shopWords = $this->orders->order($orderId);
-        $view = $this->reprice($order, self::asItIs($order), $changes, $userId);
+        $this->reprice($order, $request, $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf(
             '%s: %s %s%s%s.',
             trim($command->label),
@@ -187,11 +147,7 @@ final readonly class OrderEditing
         if ($removed === null) {
             throw new CheckoutRuleViolation('The order has no such change to its price; coupons go with their codes.', 'orillacart_unknown_price_change');
         }
-        $changes = array_values(array_filter(
-            self::changesOf($order, array_combine(array_keys($order->lines), array_keys($order->lines))),
-            static fn(array $kept): bool => $kept['change'] !== $change,
-        ));
-        $this->reprice($order, self::asItIs($order), $changes, $userId);
+        $this->reprice($order, PricingRequest::forOrder($order)->withoutChange($change), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The change "%s" to the price was taken off.', $removed->label)), $userId);
 
         return $this->orders->order($orderId);
@@ -207,8 +163,7 @@ final readonly class OrderEditing
     public function addCharge(int $orderId, AddOrderCharge $command, ?int $userId): OrderView
     {
         $order = $this->orderOnHold($orderId);
-        $charges = [...self::chargesOf($order), ['label' => trim($command->label), 'amount' => $command->amount, 'quantity' => $command->quantity, 'taxable' => $command->taxable, 'tax_group_id' => $command->taxGroupId, 'source' => Charge::SHOP, 'given' => true]];
-        $this->reprice($order, self::asItIs($order), self::changesOf($order, array_combine(array_keys($order->lines), array_keys($order->lines))), $userId, $charges);
+        $this->reprice($order, PricingRequest::forOrder($order)->plusCharge(['label' => trim($command->label), 'amount' => $command->amount, 'quantity' => $command->quantity, 'taxable' => $command->taxable, 'tax_group_id' => $command->taxGroupId, 'source' => Charge::SHOP, 'given' => true]), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s added: %d × %s %s.', trim($command->label), $command->quantity, $command->amount, $order->currency)), $userId);
 
         return $this->orders->order($orderId);
@@ -228,65 +183,44 @@ final readonly class OrderEditing
         if ($removed === null) {
             throw new CheckoutRuleViolation('The order has no charge of the shop\'s there; an add-on\'s charges go with what they came with.', 'orillacart_unknown_charge');
         }
-        $charges = self::chargesOf($order, $position);
-        $this->reprice($order, self::asItIs($order), self::changesOf($order, array_combine(array_keys($order->lines), array_keys($order->lines))), $userId, $charges);
+        $this->reprice($order, PricingRequest::forOrder($order)->withoutCharge($position), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s was taken off.', $removed->name)), $userId);
 
         return $this->orders->order($orderId);
     }
 
     /**
-     * The order's charges as pricing takes them again: so much each as the customer pays it, but the one at the
-     * place left out.
+     * Prices the order again as the request says, all at once or not at all: its stock and its coupons' uses are
+     * let go of, then taken again as priced.
      *
-     * @return list<array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}>
+     * @param string|null $pickupPoint another office or locker the shop chose; null keeps the order's
      */
-    private static function chargesOf(OrderView $order, ?int $without = null): array
+    private function reprice(OrderView $order, PricingRequest $request, ?int $userId, ?string $pickupPoint = null): OrderView
     {
-        $charges = [];
-        foreach ($order->charges as $line) {
-            if ($line->type === 'charge' && $line->charge !== null && $line->position !== $without) {
-                $charges[] = ['label' => $line->name, 'amount' => $line->unitPrice, 'quantity' => $line->quantity, 'taxable' => $line->charge['taxable'], 'tax_group_id' => $line->charge['tax_group_id'], 'source' => $line->charge['source'], 'given' => true, 'for_product_ids' => $line->charge['for_product_ids']];
-            }
-        }
-
-        return $charges;
-    }
-
-    /**
-     * @param list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}> $changes
-     * @param list<array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}>|null $charges null for the order's own
-     */
-    private function reprice(OrderView $order, EditOrderItems $command, array $changes, ?int $userId, ?array $charges = null): OrderView
-    {
-        $charges ??= self::chargesOf($order);
         $orderId = $order->number;
-        $billing = new TaxAddress($order->billing->country, $order->billing->state, $order->billing->postcode, $order->billing->city, $order->billing->street);
         $shippingAddress = $order->shippingAddress ?? $order->billing;
-        $shipping = new TaxAddress($shippingAddress->country, $shippingAddress->state, $shippingAddress->postcode, $shippingAddress->city, $shippingAddress->street);
-        // A line the shop keeps keeps its answers, and what they cost when the catalog's price applies again.
-        $items = array_map(static function (EditedItem $item) use ($order): array {
-            $answers = $item->line !== null && ($order->lines[$item->line] ?? null)?->productId === $item->productId ? $order->lines[$item->line]->personalisation : [];
-
-            return ['product_id' => $item->productId, 'option_ids' => $item->optionIds, 'bundle_choices' => $item->bundleChoices, 'quantity' => $item->quantity, 'unit_price' => $item->unitPrice, 'personalisation' => $answers, 'extra' => (string) array_reduce($answers, static fn(Money $sum, array $answer): Money => $answer['price'] === null ? $sum : $sum->add(Money::of($answer['price'])), Money::zero())];
-        }, $command->items);
-
-        $keptPoint = $order->pickupPointId;
-        [$codes, $automatic] = self::discountsOf($order);
+        $point = $pickupPoint ?? $order->pickupPointId;
+        // The couriers and the tax service are asked before the transaction, never in it (design 79): priced here,
+        // refused here for what it refuses, and priced in the transaction from their answers alone. How much stock
+        // there is for it is decided there, once the order has let go of its own.
+        $answers = OutsideAnswers::gathering();
+        $request = $request->answeredBy($answers);
+        $this->pricing->pickupPoint($this->pricing->price($request), $shippingAddress->country, $shippingAddress->postcode, $point);
+        $answers->seal();
 
         // Priced in the customer's language, so the order's lines read as theirs did (design 51).
-        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->run(function () use ($order, $orderId, $items, $shipping, $billing, $command, $shippingAddress, $userId, $keptPoint, $codes, $automatic, $changes, $charges): OrderView {
+        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->run(function () use ($order, $orderId, $request, $shippingAddress, $userId, $point): OrderView {
             $this->orders->releaseStock($orderId);
             // Its own uses do not count against the limits while it is priced again.
             $this->discounts->release($orderId);
             // In the order's currency, with its own automatic discounts: not ones the shop started since.
-            $priced = $this->priced($order, $items, $shipping, $billing, $command->shippingOption, $codes, $automatic, $changes, $charges);
-            if ($priced['needs_shipping'] && $priced['chosen']?->id !== $command->shippingOption) {
+            $priced = $this->pricing->price($request);
+            if ($priced['needs_shipping'] && $priced['chosen']?->id !== $request->shippingOption) {
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to its address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
             }
             $bill = $priced['bill'];
             // The order keeps its office or locker unless the shop chose another.
-            $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint ?? $keptPoint);
+            $chosenPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $point);
 
             $this->discounts->redeem($orderId, $priced['discounts']->coupons, $order->customerId, $order->email);
             foreach ($priced['discounts']->refused as $code => $reason) {
@@ -301,12 +235,14 @@ final readonly class OrderEditing
 
             return $this->orders->replaceItems($orderId, new NewOrderItems(
                 $this->orderLines->orderLines($priced),
-                $this->pricing->shipping($priced, $pickupPoint),
+                $this->pricing->shipping($priced, $chosenPoint),
                 $priced['needs_shipping'] ? $shippingAddress : null,
                 (string) $bill->total(),
                 $bill->includesTax(),
                 $this->pricing->exemption($priced),
                 $this->pricing->taxProvider($priced),
+                $priced['import']->scheme,
+                $priced['import']->charges ? $priced['import']->number : null,
             ), $userId);
         }));
     }
@@ -324,57 +260,5 @@ final readonly class OrderEditing
         }
 
         return $order;
-    }
-
-    /**
-     * The order's codes, to price again, and its automatic discounts, the only ones that may apply again.
-     *
-     * @return array{list<string>, list<string>}
-     */
-    private static function discountsOf(OrderView $order): array
-    {
-        $codes = [];
-        $automatic = [];
-        foreach ($order->discounts as $discount) {
-            if ($discount->automatic) {
-                $automatic[] = $discount->code;
-            } else {
-                $codes[] = $discount->code;
-            }
-        }
-
-        return [$codes, $automatic];
-    }
-
-    /** The order's items, unit prices and way to ship as they are. */
-    private static function asItIs(OrderView $order): EditOrderItems
-    {
-        return new EditOrderItems(
-            array_map(static fn(int $position, OrderLineView $line): EditedItem => new EditedItem($line->productId, $line->quantity, $line->optionIds, $line->unitPrice, $line->bundleChoices, $position), array_keys($order->lines), $order->lines),
-            $order->shippingOption,
-            $order->pickupPointId,
-        );
-    }
-
-    /**
-     * The shop's and add-ons' changes to the order's prices, as pricing takes them again: one for a kept item at
-     * its new place, one for the whole order with its whole amount, each with its key. An item no longer kept
-     * loses its own; the add-ons' order adjusters work theirs out again.
-     *
-     * @param array<int, int> $kept the new place of each kept item, by its place in the order
-     *
-     * @return list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}>
-     */
-    private static function changesOf(OrderView $order, array $kept): array
-    {
-        $changes = [];
-        foreach ($order->priceChanges as $change) {
-            if (!$change->removable || ($change->line !== null && !isset($kept[$change->line]))) {
-                continue;
-            }
-            $changes[] = ['kind' => $change->kind, 'source' => $change->source, 'label' => $change->label, 'amount' => $change->amount, 'line' => $change->line === null ? null : $kept[$change->line], 'reason' => $change->reason, 'change' => $change->change];
-        }
-
-        return $changes;
     }
 }

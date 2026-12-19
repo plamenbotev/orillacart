@@ -69,5 +69,9 @@ final readonly class NewOrderLine
         public ?int $chargeTaxGroupId = null,
         /** @var list<int> for a charge: the products it is charged for; none for the whole order */
         public array $chargeFor = [],
+        /** For an item given: the shopper's own item the discount made free, which counts as bought. */
+        public bool $givenOwn = false,
+        /** The shop set its unit price (a manual order, an edit): it stands whatever the catalog says since. */
+        public bool $priceSet = false,
     ) {}
 }

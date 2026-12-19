@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -45,6 +45,58 @@ describe( 'EmailsScreen', () => {
 	afterEach( () => mockedFetch.mockReset() );
 	beforeEach( () => forgetContentLanguages() );
 
+	it( 'offers the codes for the words typed last, not an older answer that came late', async () => {
+		let older: ( value: unknown ) => void = () => undefined;
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path.startsWith( '/orillacart/v1/email-templates' ) ) {
+				return Promise.resolve( [] );
+			}
+			if ( request.path.includes( 'search=CO&' ) ) {
+				return new Promise( ( resolve ) => {
+					older = resolve;
+				} );
+			}
+			if ( request.path.includes( 'search=COM&' ) ) {
+				return Promise.resolve( {
+					coupons: [ { code: 'COMEBACK' } ],
+					total: 1,
+				} );
+			}
+			if ( request.path.startsWith( '/orillacart/v1/coupons' ) ) {
+				return Promise.resolve( { coupons: [], total: 0 } );
+			}
+			return Promise.resolve( settings );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <EmailsScreen /> );
+		Element.prototype.scrollIntoView = jest.fn();
+
+		const field = await screen.findByLabelText(
+			'Coupon in the cart reminder'
+		);
+		await user.type( field, 'CO' );
+		await waitFor( () =>
+			expect( mockedFetch ).toHaveBeenCalledWith( {
+				path: expect.stringContaining( 'search=CO&' ),
+			} )
+		);
+		await user.type( field, 'M' );
+		expect(
+			await screen.findByRole( 'option', { name: 'COMEBACK' } )
+		).toBeVisible();
+
+		await act( async () =>
+			older( { coupons: [ { code: 'COMET' } ], total: 1 } )
+		);
+		expect(
+			screen.queryByRole( 'option', { name: 'COMET' } )
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole( 'option', { name: 'COMEBACK' } )
+		).toBeVisible();
+	} );
+
 	it( 'shows the site defaults and turns an email off', async () => {
 		serve( ( request ) => {
 			if ( request.path.startsWith( '/orillacart/v1/email-templates' ) ) {
@@ -57,7 +109,7 @@ describe( 'EmailsScreen', () => {
 				? settings
 				: { ...settings, ...( request.data as object ) };
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
 
 		const name = await screen.findByLabelText( 'From name' );
@@ -126,7 +178,7 @@ describe( 'EmailsScreen', () => {
 					return settings;
 			}
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
 
 		await user.click(
@@ -156,6 +208,43 @@ describe( 'EmailsScreen', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Reset to the file' } )
 		).toBeVisible();
+	} );
+
+	it( 'says why an order email cannot be previewed without the right to look at orders', async () => {
+		const refusal =
+			'Order emails show a real order, and your role in the shop does not include looking at orders. Ask a shop manager to preview or test this one.';
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			switch ( request.path ) {
+				case '/orillacart/v1/email-templates':
+					return Promise.resolve( [ shipped ] );
+				case '/orillacart/v1/email-templates/order-shipped':
+					return Promise.resolve( shipped );
+				case '/orillacart/v1/email-templates/order-shipped/preview':
+					return Promise.reject( {
+						code: 'orillacart_order_email_right',
+						message: refusal,
+						data: { status: 403 },
+					} );
+				default:
+					return Promise.resolve( settings );
+			}
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <EmailsScreen /> );
+
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Edit' } )
+		);
+		await screen.findByLabelText( 'Template (Twig)' );
+		await user.click( screen.getByRole( 'button', { name: 'Preview' } ) );
+
+		expect(
+			await screen.findByText( refusal, {
+				selector: '.components-notice__content',
+			} )
+		).toBeVisible();
+		expect( screen.queryByTitle( 'Preview' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'saves a template of its own for one of the site’s languages', async () => {
@@ -204,7 +293,7 @@ describe( 'EmailsScreen', () => {
 			}
 			return settings;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
 
 		await user.click(

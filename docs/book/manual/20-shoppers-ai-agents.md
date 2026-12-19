@@ -74,7 +74,9 @@ An account that manages the shop cannot be linked. A platform you take off the l
 
 Below that is the most useful list: **the last errors agents were answered**. A product that cannot be
 ordered, a missing signature, a profile the shop could not read. It shows what stops agents buying from you,
-which you would otherwise never hear about.
+which you would otherwise never hear about. An error is listed under a platform only when its agent signed the
+request: an unsigned one can claim any platform's name, so its errors are listed as **An agent that did not
+sign its request**, a few at most.
 
 ## What is kept
 

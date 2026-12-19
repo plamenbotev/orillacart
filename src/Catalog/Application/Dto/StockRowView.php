@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * One line of the stock sheet: a product, a variation or an attribute option, and what each stockroom holds.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class StockRowView
 {
     /**

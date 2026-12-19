@@ -9,6 +9,8 @@ use OrillaCart\Catalog\Application\Dto\QuotedBundleItem;
 use OrillaCart\Catalog\Application\Dto\QuotedOption;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
 use OrillaCart\Catalog\Application\ProductQuotes;
+use OrillaCart\Checkout\Application\Dto\OutsideAnswers;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Checkout\Domain\Bill;
 use OrillaCart\Checkout\Domain\BilledCharge;
@@ -26,6 +28,7 @@ use OrillaCart\Extension\Tax\TaxAddress as ExtensionTaxAddress;
 use OrillaCart\Extension\Tax\TaxLine;
 use OrillaCart\Extension\Tax\TaxRequest;
 use OrillaCart\Extension\Tax\TaxRequestLine;
+use OrillaCart\Extension\Tax\TaxResult;
 use OrillaCart\GiftCards\Application\GiftCardProducts;
 use OrillaCart\Ordering\Application\Dto\AdjustmentView;
 use OrillaCart\Ordering\Application\Dto\NewShipping;
@@ -51,6 +54,7 @@ use OrillaCart\Tax\Application\ImportSchemes;
 use OrillaCart\Tax\Application\TaxCalculator;
 use OrillaCart\Tax\Application\TaxServices;
 use OrillaCart\Tax\Application\TaxServiceUnavailable;
+use OrillaCart\Tax\Application\VatNumbers;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -61,10 +65,10 @@ use Psr\Clock\ClockInterface;
  * (every way, when the coupon says so).
  * The items coupons give (GivenItems) are items like any other: the coupon that gives one takes its price off.
  *
- * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, own: bool, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
+ * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, own: bool, set: bool, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
  * @phpstan-type FeeLine array{type: string, quantity: int, unit: Money, source: ?string, taxable: bool, tax_group_id: ?int, as_line: bool, for_product_ids?: list<int>}
  * @phpstan-type Charge array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}
- * @phpstan-type Priced array{exemption: array{reason: string, certificate: string}|null, import: ImportDecision, lines: list<PricedLine>, bill: Bill, needs_shipping: bool, options: list<ShippingChoiceView>, chosen: ?ShippingChoiceView, discounts: AppliedDiscounts, coupon_lines: list<list<Money>>, changes: array<int, list<AdjustmentView>>, free_from: ?string, ships_from: ?string, shop_shipping: array{carrier: string, rate: string, collect_at: ?PickupPointView}|null, shop_fees: list<string>, fee_lines: list<FeeLine>, sized: Money}
+ * @phpstan-type Priced array{exemption: array{reason: string, certificate: string}|null, import: ImportDecision, lines: list<PricedLine>, bill: Bill, needs_shipping: bool, options: list<ShippingChoiceView>, chosen: ?ShippingChoiceView, discounts: AppliedDiscounts, coupon_lines: list<list<Money>>, changes: array<int, list<AdjustmentView>>, free_from: ?string, ships_from: ?string, shop_shipping: array{carrier: string, rate: string, collect_at: ?PickupPointView}|null, shop_fees: list<string>, fee_lines: list<FeeLine>, sized: Money, reverse_charge: ReverseCharge, answers: ?OutsideAnswers}
  */
 final readonly class OrderPricing
 {
@@ -82,59 +86,43 @@ final readonly class OrderPricing
         private ShopCalendar $calendar,
         private GiftCardProducts $giftCards,
         private ExtensionPriceChanges $priceChanges,
+        private VatNumbers $vatNumbers,
     ) {}
 
     /**
-     * Prices items with the customer's addresses: taxes, the shipping rates offered and the chosen one (or the
-     * first), and the bill. An item may carry its own unit price, which the shop sets when it edits an order or
-     * keeps from it.
-     *
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, own?: bool, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $items
-     *                                    extra: what the answers to the product's forms add to each item; personalisation: those answers
-     * @param string|null  $postcode   the shipping address's postcode, for rates that ship to some postcodes only
-     * @param list<string> $codes      coupon codes; those that do not hold are left out, with the reason
-     * @param string|null  $email      the customer's, for limits per customer, once known
-     * @param int|null     $orderId    the order being priced again, when the shop edits it
-     * @param bool         $reverseCharge a business in another EU country buys without VAT
-     * @param string|null  $payment    the way to pay chosen, for its fee
-     * @param list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}> $changes
-     *                                    changes to the prices besides coupons: the shop's or add-ons', for a line by
-     *                                    its index among the items, or for the whole order (line null)
-     * @param string|null  $currency   what the order is priced in: the shop's prices converted, when it offers it;
-     *                                 the shop's own currency when null. Unit prices given are in it already,
-     *                                 and are what the customer pays: they do not go through Tax::asPaid() again.
-     * @param list<string>|null $automatic the automatic discounts that may apply, by code; null for the shop's now
-     * @param bool $itemsOnly the items and what the coupons take off them only: no shipping, fees or tax service
-     *                        asked, for what coupons give (GivenItems)
-     * @param array<string, string> $fields the answers to checkout's questions so far, by field id, for the add-ons' order adjusters
-     * @param list<Charge> $charges prices of their own, with no product (an add-on's deposit, the shop's gift
-     *                              wrapping): so much each in the shop's currency as its prices are, or, given, in the
-     *                              order's as the customer pays it; no coupon takes anything off them
+     * Prices what the request holds with the customer's addresses: taxes, the shipping rates offered and the chosen one
+     * (or the first), and the bill. The goods' reverse charge is decided here, once: a business's goods go under it only
+     * where they go to another EU country (VatNumbers::forGoodsTo()), not at home, collected at the shop's place, or
+     * out of the EU; its services always do. The order's reverse charge after that is the result's reverse_charge.
      *
      * @return Priced
      *
      * @throws CheckoutRuleViolation for an item no longer sold, or not in that quantity
      */
-    public function price(array $items, ?TaxAddress $shipping, ?TaxAddress $billing, ?string $shippingOption, ?string $postcode = null, array $codes = [], ?int $customerId = null, ?string $email = null, ?int $orderId = null, bool $reverseCharge = false, ?string $payment = null, ?string $currency = null, array $changes = [], ?array $automatic = null, ?bool $reverseChargeGoods = null, bool $itemsOnly = false, array $charges = [], array $fields = []): array
+    public function price(PricingRequest $request): array
     {
-        $currency ??= $this->settings->current()->currency;
-        $priced = $this->priceItems($items, $shipping, $billing, $shippingOption, $postcode, $codes, $customerId, $email, $orderId, $reverseCharge, $payment, $currency, $changes, $automatic, $reverseChargeGoods, itemsOnly: $itemsOnly, charges: $charges, fields: $fields);
+        $currency = $request->currency ?? $this->settings->current()->currency;
+        $reverse = $request->reverseCharge;
+        $shipping = $request->shipping;
+        $billing = $request->billing;
+        $priced = $this->priceItems($request, $shipping, $currency, $reverse);
         // Nothing ships: there is no address the order goes to, and it keeps none. It is taxed, and its coupons and
         // exemptions judged, where its buyer is billed, whatever shipping address came with the request: a country
         // with a lower rate named there would otherwise set the tax of an order that records only the billing one.
         if (!$priced['needs_shipping'] && $billing !== null && $shipping !== null && [$shipping->country, $shipping->state, $shipping->postcode, $shipping->city, $shipping->street] !== [$billing->country, $billing->state, $billing->postcode, $billing->city, $billing->street]) {
             $shipping = $billing;
-            $postcode = $billing->postcode;
-            $priced = $this->priceItems($items, $shipping, $billing, $shippingOption, $postcode, $codes, $customerId, $email, $orderId, $reverseCharge, $payment, $currency, $changes, $automatic, $reverseChargeGoods, itemsOnly: $itemsOnly, charges: $charges, fields: $fields);
+            $priced = $this->priceItems($request, $shipping, $currency, $reverse);
         }
         // Collected at one of the shop's places: the goods are handed over there, so they are taxed there, at
         // home (no reverse charge for goods, no import or export), whatever the shopper's address. A courier's
         // office or locker is still delivery to the customer: it changes nothing.
         $handedOver = $this->handedOverAt($priced);
-        $goods = $handedOver === null ? $reverseChargeGoods : false;
-        if ($handedOver !== null) {
-            $priced = $this->priceItems($items, $shipping, $billing, $shippingOption, $postcode, $codes, $customerId, $email, $orderId, $reverseCharge, $payment, $currency, $changes, $automatic, $goods, $handedOver, charges: $charges, fields: $fields);
+        // Goods delivered at home, or out of the EU, are not sold under the reverse charge; services still are.
+        $goods = $this->vatNumbers->forGoodsTo($reverse, $this->goodsTo($priced, $shipping));
+        if ($handedOver !== null || $goods->applies !== $reverse->applies) {
+            $priced = $this->priceItems($request, $shipping, $currency, $reverse, $handedOver === null ? $goods->applies : false, $handedOver);
         }
+        $priced['reverse_charge'] = self::underReverseCharge($reverse, $goods, $priced);
 
         return $priced;
     }
@@ -206,7 +194,7 @@ final readonly class OrderPricing
      *
      * @param array{needs_shipping: bool, chosen: ?ShippingChoiceView, ...} $priced
      */
-    public function goodsTo(array $priced, ?TaxAddress $shipping): ?TaxAddress
+    private function goodsTo(array $priced, ?TaxAddress $shipping): ?TaxAddress
     {
         if (!$priced['needs_shipping']) {
             return null;
@@ -221,7 +209,7 @@ final readonly class OrderPricing
      *
      * @param array{lines: list<array{quote: ItemQuote, ...}>, ...} $priced
      */
-    public static function underReverseCharge(ReverseCharge $reverse, ReverseCharge $goods, array $priced): ReverseCharge
+    private static function underReverseCharge(ReverseCharge $reverse, ReverseCharge $goods, array $priced): ReverseCharge
     {
         if ($goods === $reverse) {
             return $reverse;
@@ -286,18 +274,16 @@ final readonly class OrderPricing
     }
 
     /**
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, own?: bool, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $items
-     *                                    extra: what the answers to the product's forms add to each item; personalisation: those answers
-     * @param list<array{kind: string, source: string, label: string, amount: string, line: ?int, reason: ?string, change: ?string}> $changes
-     * @param list<string> $codes
-     * @param list<string>|null $automatic
-     * @param list<Charge> $charges
-     * @param array<string, string> $fields the answers to checkout's questions so far, for the order adjusters
+     * @param bool|null $reverseChargeGoods whether the goods go under the reverse charge; null as the services do
      *
      * @return Priced
      */
-    private function priceItems(array $items, ?TaxAddress $shipping, ?TaxAddress $billing, ?string $shippingOption, ?string $postcode, array $codes, ?int $customerId, ?string $email, ?int $orderId, bool $reverseCharge, ?string $payment, string $currency, array $changes = [], ?array $automatic = null, ?bool $reverseChargeGoods = null, ?TaxAddress $handedOver = null, bool $itemsOnly = false, array $charges = [], array $fields = []): array
+    private function priceItems(PricingRequest $request, ?TaxAddress $shipping, string $currency, ReverseCharge $reverse, ?bool $reverseChargeGoods = null, ?TaxAddress $handedOver = null): array
     {
+        $items = $request->items;
+        $billing = $request->billing;
+        $customerId = $request->customerId;
+        $reverseCharge = $reverse->applies;
         // Where the goods are taxed: where they are handed over (the shop's place they are collected at), else
         // where they are shipped. Which ways to ship are offered still goes by the shipping address.
         $taxAt = $handedOver ?? $shipping;
@@ -345,13 +331,18 @@ final readonly class OrderPricing
             if ($why !== null) {
                 throw new CheckoutRuleViolation($why, 'orillacart_cart_changed', values: [$quote->name]);
             }
-            if (!$quote->forSale || ($quote->available !== null && $quote->available < $line['quantity'])) {
+            // While the answers are gathered, before the transaction, an order priced again still holds its own
+            // stock: how much there is for it is decided in the transaction, when it has let go of it.
+            $stockLater = $request->answers?->isGathering() === true && $request->orderId !== null;
+            if (!$quote->forSale || (!$stockLater && $quote->available !== null && $quote->available < $line['quantity'])) {
                 throw new CheckoutRuleViolation('%s is not available in that quantity. Review the items and try again.', 'orillacart_cart_changed', values: [$quote->name]);
             }
             $quoted[$index] = $quote;
             $plain[$index] = $this->costsNoMore($line, $quote, max(1, $ofProduct[$line['product_id']]), $customerId);
         }
-        $import = $goodsReverse ? new ImportDecision() : $this->importDecision($items, $quoted, $taxAt, $currency, $inclusive);
+        // The order's own decision while its goods are the same: its kept prices are what the customer paid, not
+        // what the goods were worth when it was made (F4).
+        $import = $goodsReverse ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
         foreach ($items as $index => $line) {
             $quote = $quoted[$index];
             // Goods shipped under an import scheme: taxed at the destination when the shop charges it, otherwise not.
@@ -378,26 +369,26 @@ final readonly class OrderPricing
             $unitPrice = (string) array_reduce($parts, static fn(Money $sum, array $part): Money => $sum->add($part['unit']), Money::zero());
             $total = Money::of($unitPrice)->times($line['quantity']);
             $taxesOf[] = array_map(static fn(array $part): array => ['total' => $part['unit']->times($line['quantity']), 'taxes' => $part['taxes'], 'group' => $part['group'], 'tax_code' => $part['tax_code'], 'taxed' => $part['taxed']], $parts);
-            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'plain' => $plain[\count($lines)] ?? true, 'given' => $line['given'] ?? null, 'own' => $line['own'] ?? false, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
+            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'plain' => $plain[\count($lines)] ?? true, 'given' => $line['given'] ?? null, 'own' => $line['own'] ?? false, 'set' => $line['set'] ?? false, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
             if ($quote->type === 'physical') {
                 $parcel[] = new ParcelItem($line['quantity'], $quote->weight, $quote->length, $quote->width, $quote->height, $quote->shippingClassId);
             }
         }
-        $discounts = $lines === [] ? new AppliedDiscounts() : $this->discounts->apply($codes, new DiscountRequest(
+        $discounts = $lines === [] ? new AppliedDiscounts() : $this->discounts->apply($request->codes, new DiscountRequest(
             $this->discountItems($lines),
             $currency,
             $shipping?->country,
             $customerId,
-            $email,
-            $orderId,
+            $request->email,
+            $request->orderId,
             $this->currencies->rate($currency),
-            $automatic,
+            $request->automatic,
         ));
         $couponLines = PriceShares::roundedCoupons($discounts, array_map(static fn(array $line): Money => $line['total'], $lines), $decimals);
         foreach ($lines as $index => $line) {
             $lines[$index]['discount'] = array_reduce($couponLines, static fn(Money $sum, array $taken): Money => $sum->add($taken[$index]), Money::zero());
         }
-        $adjusted = $this->priceChanges->of($changes, $lines, $decimals, $currency, $customerId, $email, $orderId, $fields);
+        $adjusted = $this->priceChanges->of($request, $lines, $currency, $decimals);
         $places = [];
         foreach ($lines as $index => $line) {
             foreach ($adjusted[$index] ?? [] as $change) {
@@ -436,11 +427,11 @@ final readonly class OrderPricing
         $chosen = null;
         $freeFrom = null;
         $shipsFrom = null;
-        if ($needsShipping && !$itemsOnly) {
+        if ($needsShipping && !$request->itemsOnly) {
             // Rates are the shop's: they look at what the order is worth in its currency, as the shopper's amount
             // stands for it (Currencies::amount() of a band's end is what the page shows).
-            $query = new ShippingQuery($shipping?->country, $shipping?->state, $parcel, (string) $this->shopAmount($sized, $currency), $postcode);
-            $offered = $this->shipping->options($query);
+            $query = new ShippingQuery($shipping?->country, $shipping?->state, $parcel, (string) $this->shopAmount($sized, $currency), $shipping?->postcode);
+            $offered = $request->answers === null ? $this->shipping->options($query) : $request->answers->shippingOptions($query, fn(): array => $this->shipping->options($query));
             $inCurrency = fn(?string $amount): ?string => $amount === null ? null : (string) $this->currencies->amount(Money::of($amount), $currency);
             $freeFrom = $free ? null : $inCurrency($this->shipping->freeFrom($query));
             $shipsFrom = $offered === [] ? $inCurrency($this->shipping->shipsFrom($query)) : null;
@@ -503,8 +494,8 @@ final readonly class OrderPricing
                 $view = new ShippingChoiceView($option->id, $option->carrier, $option->name, (string) $price, (string) $tax, (string) $total, $option->toPickupPoint, $option->collectAt);
                 $options[] = $view;
                 // The customer's choice when it is offered, otherwise the first rate, so the totals include shipping.
-                if ($chosen === null || $option->id === $shippingOption) {
-                    $chosen = $chosen !== null && $chosen['view']->id === $shippingOption ? $chosen : ['view' => $view, 'price' => $price, 'taxes' => $taxes, 'shares' => $shares, 'group' => $option->taxGroupId, 'free' => $free || !$option->taxable || $goodsReverse || ($import->applies() && !$import->charges), 'shop' => ['carrier' => $option->shopCarrier ?? $option->carrier, 'rate' => $option->shopName ?? $option->name, 'collect_at' => $option->shopCollectAt]];
+                if ($chosen === null || $option->id === $request->shippingOption) {
+                    $chosen = $chosen !== null && $chosen['view']->id === $request->shippingOption ? $chosen : ['view' => $view, 'price' => $price, 'taxes' => $taxes, 'shares' => $shares, 'group' => $option->taxGroupId, 'free' => $free || !$option->taxable || $goodsReverse || ($import->applies() && !$import->charges), 'shop' => ['carrier' => $option->shopCarrier ?? $option->carrier, 'rate' => $option->shopName ?? $option->name, 'collect_at' => $option->shopCollectAt]];
                 }
             }
             $free = $anyFree;
@@ -515,7 +506,7 @@ final readonly class OrderPricing
         }
         $shopFees = [];
         $feeLines = [];
-        if ($lines !== [] && !$itemsOnly) {
+        if ($lines !== [] && !$request->itemsOnly) {
             // Fees are worked out in the shop's currency, then converted.
             $back = fn(Money $amount): string => (string) $this->currencies->back($amount, $currency);
             $this->charge($bill, new FeeQuery(
@@ -523,17 +514,17 @@ final readonly class OrderPricing
                 $back($bill->subtotal()->subtract($bill->discount())),
                 $back($bill->shipping()),
                 $chosen['view']->id ?? null,
-                $payment,
+                $request->payment,
                 $needsShipping ? $shipping?->country : $billing?->country,
                 $customerId,
                 $settings->currency,
-            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $shopFees, $charges, $feeLines);
+            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $shopFees, $request->charges, $feeLines);
             if (!$inclusive && !$allReverse) {
-                $this->provideTaxes($bill, $asked, $taxAt ?? $billing, $currency, $customerId, $exemption, $orderId);
+                $this->provideTaxes($bill, $asked, $taxAt ?? $billing, $currency, $customerId, $exemption, $request);
             }
         }
 
-        return ['exemption' => $exemption === null ? null : ['reason' => $exemption->reason, 'certificate' => $exemption->certificate], 'import' => $import, 'lines' => $lines, 'bill' => $bill, 'needs_shipping' => $needsShipping, 'options' => $options, 'chosen' => $chosen['view'] ?? null, 'discounts' => $discounts, 'coupon_lines' => $couponLines, 'changes' => $adjusted, 'free_from' => $freeFrom, 'ships_from' => $shipsFrom, 'shop_shipping' => $chosen['shop'] ?? null, 'shop_fees' => $shopFees, 'fee_lines' => $feeLines, 'sized' => $sized];
+        return ['exemption' => $exemption === null ? null : ['reason' => $exemption->reason, 'certificate' => $exemption->certificate], 'import' => $import, 'lines' => $lines, 'bill' => $bill, 'needs_shipping' => $needsShipping, 'options' => $options, 'chosen' => $chosen['view'] ?? null, 'discounts' => $discounts, 'coupon_lines' => $couponLines, 'changes' => $adjusted, 'free_from' => $freeFrom, 'ships_from' => $shipsFrom, 'shop_shipping' => $chosen['shop'] ?? null, 'shop_fees' => $shopFees, 'fee_lines' => $feeLines, 'sized' => $sized, 'reverse_charge' => $reverse, 'answers' => $request->answers];
     }
 
     /**
@@ -591,7 +582,7 @@ final readonly class OrderPricing
      *
      * @throws TaxServiceUnavailable
      */
-    private function provideTaxes(Bill $bill, array $asked, ?TaxAddress $to, string $currency, ?int $customerId, ?TaxExemptionView $exemption, ?int $orderId): void
+    private function provideTaxes(Bill $bill, array $asked, ?TaxAddress $to, string $currency, ?int $customerId, ?TaxExemptionView $exemption, PricingRequest $request): void
     {
         if ($this->taxServices->active() === null || $to?->country === null) {
             return;
@@ -616,7 +607,7 @@ final readonly class OrderPricing
             );
         }
         $shop = $this->settings->current();
-        $result = $this->taxServices->quote(new TaxRequest(
+        $question = new TaxRequest(
             $currency,
             // The shop's day: a sale late in the evening is not tomorrow's, nor one after midnight yesterday's.
             $this->clock->now()->setTimezone($this->calendar->timezone())->format('Y-m-d'),
@@ -626,8 +617,9 @@ final readonly class OrderPricing
             $customerId,
             $exemption?->certificate,
             $exemption?->reason,
-            $orderId,
-        ));
+            $request->orderId,
+        );
+        $result = $request->answers === null ? $this->taxServices->quote($question) : $request->answers->taxes($question, fn(): ?TaxResult => $this->taxServices->quote($question));
         if ($result === null) {
             return;
         }
@@ -709,7 +701,12 @@ final readonly class OrderPricing
     {
         $chosen = $priced['chosen'];
 
-        return $chosen === null || !$chosen->toPickupPoint || $country === null ? [] : $this->shipping->pickupPoints($chosen->id, $country, $postcode, null);
+        if ($chosen === null || !$chosen->toPickupPoint || $country === null) {
+            return [];
+        }
+        $ask = fn(): array => $this->shipping->pickupPoints($chosen->id, $country, $postcode, null);
+
+        return $priced['answers'] === null ? $ask() : $priced['answers']->pickupPoints($chosen->id, $country, $postcode, $ask);
     }
 
     /**
@@ -746,24 +743,28 @@ final readonly class OrderPricing
 
     /**
      * Whether an import scheme takes the order's goods: what they are worth before shipping and tax, in the shop's
-     * currency (a price entered with tax without the shop's), and the dearest of them for limits per item.
+     * currency (a catalog price entered with tax without the shop's; a price given or kept as the customer pays it),
+     * and the dearest of them for limits per item.
      *
-     * @param list<array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, quantity: int, unit_price?: ?string, given?: ?string, own?: bool, add_on?: array{type: string, label: string}|null, extra?: string, personalisation?: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}> $items
      * @param array<int, ItemQuote> $quoted
      */
-    private function importDecision(array $items, array $quoted, ?TaxAddress $shipping, string $currency, bool $inclusive): ImportDecision
+    private function importDecision(PricingRequest $request, array $quoted, ?TaxAddress $shipping, string $currency, bool $inclusive): ImportDecision
     {
         $goods = Money::zero();
         $highest = Money::zero();
         $any = false;
-        foreach ($items as $index => $line) {
+        foreach ($request->items as $index => $line) {
             $quote = $quoted[$index];
             if ($quote->type !== 'physical') {
                 continue;
             }
             $any = true;
-            $unit = isset($line['unit_price']) ? $this->currencies->back(Money::of($line['unit_price']), $currency) : Money::of($quote->unitPrice);
-            if ($inclusive && $quote->taxable) {
+            // What one is worth as goods, in the shop's currency: as an order kept it (without the tax it carries); a
+            // price given, what the customer pays (no shop's tax in it to take out: F4); the catalog's, without the
+            // shop's tax when its prices include it.
+            $given = $line['value'] ?? $line['unit_price'] ?? null;
+            $unit = $given !== null ? $this->currencies->back(Money::of($given), $currency) : Money::of($quote->unitPrice);
+            if ($given === null && $inclusive && $quote->taxable) {
                 $unit = Tax::without($unit, $this->shopTaxes($quote->taxGroupId));
             }
             $goods = $goods->add($unit->times($line['quantity']));

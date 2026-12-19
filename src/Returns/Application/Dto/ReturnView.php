@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Returns\Application\Dto;
 
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A return of an order's items, as the order screen and the customer's receipt show it.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class ReturnView
 {
     /**

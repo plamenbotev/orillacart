@@ -6,12 +6,13 @@ import {
 	Notice,
 	SelectControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { shopDateTime } from '../shared/dates';
 import { errorMessage } from '../shared/api';
-import { type ChangeLogPage, type ChangeRecord, fetchChangeLog } from './api';
+import { useServer } from '../shared/query';
+import { type ChangeRecord, fetchChangeLog, statusKeys } from './api';
 
 /**
  * How a change came, in words: through the AI assistant or an API key, and which key.
@@ -49,21 +50,13 @@ function viaWords(
 export function ChangeLogCard() {
 	const [ area, setArea ] = useState( '' );
 	const [ page, setPage ] = useState( 1 );
-	const [ log, setLog ] = useState< ChangeLogPage | null >( null );
-	const [ error, setError ] = useState< string | null >( null );
-
-	useEffect( () => {
-		let current = true;
-		fetchChangeLog( area, page )
-			.then( ( loaded ) => current && setLog( loaded ) )
-			.catch(
-				( failure: unknown ) =>
-					current && setError( errorMessage( failure ) )
-			);
-		return () => {
-			current = false;
-		};
-	}, [ area, page ] );
+	const read = useServer(
+		statusKeys.changeLog( area, page ),
+		() => fetchChangeLog( area, page ),
+		{ keepPrevious: true }
+	);
+	const log = read.data ?? null;
+	const error = read.error === null ? null : errorMessage( read.error );
 
 	return (
 		<Card className="orillacart-card">

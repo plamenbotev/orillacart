@@ -32,14 +32,23 @@ holds, what a provider's error means) lives in one method, and callers cannot bu
 - **Pricing** takes one `PricingRequest`, made only by its named constructors: `forCart()`, `forOrder()` (from
   the order as kept, with its kept prices, changes, charges, answers, gift and add-on lines and the import
   decision it was made on) and `forManual()`. Editing an order and paying again both price with
-  `PricingRequest::forOrder($order)->with(...)`. The goods' reverse charge is decided inside pricing, once.
+  `PricingRequest::forOrder($order)` and its withers (`withEdits()`, `plusChange()`, `plusCharge()`,
+  `atCatalogPrices()` …). The goods' reverse charge is decided inside pricing, once, and comes back with the
+  price. An order line keeps whether the shop set its price (that price stands when a failed order is paid again)
+  and whether a given item was the shopper's own; an edit that leaves the items alone keeps the import decision,
+  and one that changes them decides it again on what the customer pays for them. A field's answer keeps the value
+  the form sent beside the words shown, so add-ons price the order again from the same answer.
 - **Gateways** translate a provider's answer in one place each, into one of three: refused (final), not now
   (try again, keep it pending) and still in flight (the same key is being worked on: keep it pending).
 - **Coupons** have one `Coupon::customerRefusal()` for every rule about who the customer is.
-- **Orders** say which stock they hold (`Order::stockHeld()`), whatever their status or payment.
+- **Orders** say which stock they hold (`Order::stockHeld()`), whatever their status or payment; removing a test
+  order gives that stock back in the same change (`Order::discardTest()`).
+- **An order line's name** is the order's to say (`OrderView::lineAt()`), item or charge alike: returns, the
+  withdrawal's confirmation, refund emails and the assistant read it there.
 
 **Checked:** a PHPStan rule refuses a public method in `Application` or `Domain` with more than 6 parameters or
-more than 3 optional ones. A wide list of optional inputs is how a forgotten one compiled.
+more than 3 optional ones. A wide list of optional inputs is how a forgotten one compiled. A method an interface
+of the extension API declares keeps the parameters the API gave it: the API changes only by adding.
 
 ### 2. Nothing leaves the shop while a transaction is open
 
@@ -50,6 +59,12 @@ A mail, a webhook or a call to a mailing list made inside a transaction cannot b
   it sends at once, as now. The queue's table is in the shop's database, so this is one commit.
 - **Outbound requests** (`OutboundRequests`) refuse to run inside a transaction: a payment provider is asked
   before the transaction that records its answer, or after it, never in it.
+- **Pricing in a transaction asks no one.** Editing an order and taking one by hand price it first with
+  `OutsideAnswers::gathering()` on the request, which asks the couriers (rates, offices) and the tax service
+  once each and keeps their answers. The request is then sealed, and the pricing inside the transaction reads only
+  those answers. A question that was not asked before is a broken contract. It is refused, never sent. The order's
+  own stock is checked only in the transaction, and its own coupon uses never count against it, so the two
+  pricings ask the same questions.
 
 **Checked:** a contract (decision 9) in `OutboundRequests`; the in-memory transactions of the unit tests keep
 the same rule, and so does a test of `Mailer`.
@@ -137,9 +152,18 @@ plain `TextControl`.
 ### 8. Calls that belong to one owner are refused elsewhere
 
 `spaze/phpstan-disallowed-calls` (already in use for hooks) refuses, outside the one class that owns each:
-`get_the_title()` (the stored name is read raw), `set_role()`, `wp_mail()`, `date_default_timezone_get()`,
-`new \DateTimeImmutable()` with a string, `json_decode()` without its flags, `http_build_query()`. And
-`jscpd` in `bin/check` refuses copied blocks of PHP and TypeScript.
+`get_the_title()` (the stored name is read raw; only the breadcrumbs and the legal pages show a title to
+visitors), `WP_User::set_role()` (the shop's own role is added or removed), `wp_mail()` (the Mailer queues it in
+a transaction) and `date_default_timezone_get()`/`_set()` (the zone is the shop calendar's). Tests may set roles
+and read titles as a visitor would.
+
+Time has its own rule (`ZonedDatesRule`): in the shop's code, `new \DateTimeImmutable($text)` names the zone the
+text is in. `Shared\Domain\ShopTime` is the one reader: `moment()` reads text without a zone in the shop's zone
+and keeps it in UTC, `day()` reads a day of the shop's calendar, `kept()` reads a moment the shop wrote itself.
+
+`json_decode()` and `http_build_query()` were on the first list. They are left free: every call reads or writes
+data the code checks right after, and their faults found by the review (a script building a query string or
+reading JSON past its budget) are bounded where the script host builds output (decision 6).
 
 ### 9. Contracts in the code
 

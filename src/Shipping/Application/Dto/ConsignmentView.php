@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\ParcelTracking;
 
 /**
  * A shipment of an order, as the order screen, the receipt and the emails show it.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class ConsignmentView
 {
     /**
-     * @param string                $status   booked, on_the_way, delivered, returned or cancelled
+     * @param string                $status   booking (the courier is being asked), booked, on_the_way, delivered, returned or cancelled
      * @param string                $tracking the courier's last words about it
      * @param list<ShippedItemView> $items    what it carries
      * @param list<array{number: string, tracking_url: ?string}> $parcels each parcel's number, when there is one each

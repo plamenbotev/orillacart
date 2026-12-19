@@ -57,7 +57,7 @@ describe( 'ReturnsCard', () => {
 			} satisfies OrderReturns );
 		} );
 		const onChanged = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<ReturnsCard
 				order={ order }

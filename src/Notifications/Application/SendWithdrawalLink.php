@@ -7,6 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Returns\Application\WithdrawalLinks;
@@ -74,7 +75,7 @@ final readonly class SendWithdrawalLink implements JobHandler
             }
             $askedAt = explode('.', $token)[1] ?? '';
             try {
-                $message = $this->writer->write('emails/withdrawal-link.html.twig', self::KIND, $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], null, $order->number);
+                $message = $this->writer->write('emails/withdrawal-link.html.twig', self::KIND, $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
             } catch (EmailNotWritten $e) {
                 $progress->done($job, JobOutcome::fail($e->getMessage()));
                 continue;

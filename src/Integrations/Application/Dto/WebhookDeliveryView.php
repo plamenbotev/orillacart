@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Application\Dto;
 
 use OrillaCart\Integrations\Domain\WebhookDelivery;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class WebhookDeliveryView
 {
     public function __construct(

@@ -17,8 +17,13 @@ interface RefundRepository
     /** @return list<Refund> oldest first */
     public function ofOrder(int $orderId): array;
 
-    /** @return list<Refund> refunds a provider accepted to finish later, oldest first */
-    public function accepted(int $limit): array;
+    /**
+     * Refunds the hourly check asks the providers about: those a provider accepted to finish later, and those sent
+     * before $sentBefore whose answer never came. The least recently checked first, never checked before all.
+     *
+     * @return list<Refund>
+     */
+    public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array;
 
     public function save(Refund $refund): void;
 

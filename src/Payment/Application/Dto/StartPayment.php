@@ -10,6 +10,7 @@ use OrillaCart\Extension\Payment\PaymentItem;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 
 /**
  * Command: start paying for a placed order with a payment method.
@@ -59,7 +60,7 @@ final readonly class StartPayment
             $whole ? $breakdown : null,
             $address === null || $order->pickupPointId !== null ? null : new PaymentAddress(trim("{$address->firstName} {$address->lastName}"), $address->street, $address->city, $address->postcode, $address->country, $address->state),
             $order->email === '' ? null : $order->email,
-            $order->payBy === null ? null : new \DateTimeImmutable($order->payBy),
+            $order->payBy === null ? null : ShopTime::kept($order->payBy),
         );
     }
 }

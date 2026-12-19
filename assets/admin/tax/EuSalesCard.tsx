@@ -6,14 +6,15 @@ import {
 	Flex,
 	FlexItem,
 	Notice,
-	TextControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+
 import { __, sprintf } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
-import { useBusy } from '../shared/useBusy';
-import { fetchEuSalesReport, saveEuThreshold, type EuSalesReport } from './api';
+import { MoneyControl } from '../shared/MoneyControl';
+import { reload, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { fetchEuSalesReport, saveEuThreshold, taxKeys } from './api';
 
 /**
  * A shop in the EU against the EU's threshold of distance sales: what it sold to consumers in other EU countries
@@ -29,22 +30,12 @@ export function EuSalesCard( {
 	onSaved: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ report, setReport ] = useState< EuSalesReport | null >( null );
-	const [ threshold, setThreshold ] = useState( '' );
-	const [ busy, run ] = useBusy();
-	// Loaded once: the screen's handler is a new function on each render.
-	const failed = useRef( onError );
-	failed.current = onError;
-
-	const load = () =>
-		fetchEuSalesReport().then( ( loaded ) => {
-			setReport( loaded );
-			setThreshold( loaded.threshold );
-		} );
-
-	useEffect( () => {
-		load().catch( ( error: unknown ) => failed.current( error ) );
-	}, [] );
+	const report =
+		useServer( taxKeys.euSales, fetchEuSalesReport, { onError } ).data ??
+		null;
+	const form = useForm( report?.threshold ?? '', { onError } );
+	const threshold = form.draft;
+	const busy = form.busy;
 
 	if ( report === null || ! report.applies ) {
 		return null;
@@ -161,30 +152,35 @@ export function EuSalesCard( {
 				</table>
 				<Flex align="flex-end">
 					<FlexItem isBlock>
-						<TextControl
-							__next40pxDefaultSize
+						<MoneyControl
 							label={ __( 'Threshold', 'orillacart' ) }
 							help={ __(
 								'€10,000, in your shop’s currency when it is not the euro.',
 								'orillacart'
 							) }
-							inputMode="decimal"
 							value={ threshold }
-							onChange={ setThreshold }
+							onChange={ ( value ) => form.set( value ) }
 						/>
 					</FlexItem>
 					<FlexItem>
 						<Button
 							variant="secondary"
 							isBusy={ busy }
-							disabled={ busy || threshold === report.threshold }
+							disabled={ busy || ! form.dirty }
 							onClick={ () =>
-								run( () =>
-									saveEuThreshold( threshold.trim() )
-										.then( load )
-										.then( onSaved )
-										.catch( onError )
-								)
+								void form
+									.save(
+										( sent ) => saveEuThreshold( sent ),
+										{
+											form: ( _settings, sent ) => sent,
+										}
+									)
+									.then( ( saved ) => {
+										if ( saved !== undefined ) {
+											void reload( taxKeys.euSales );
+											onSaved();
+										}
+									} )
 							}
 						>
 							{ __( 'Save threshold', 'orillacart' ) }

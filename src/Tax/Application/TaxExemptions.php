@@ -8,6 +8,8 @@ use OrillaCart\Customers\Application\Accounts;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\ShopTime;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\SaveTaxExemption;
 use OrillaCart\Tax\Application\Dto\TaxExemptionView;
 use OrillaCart\Tax\Domain\ExemptionReason;
@@ -27,6 +29,7 @@ final readonly class TaxExemptions
         private Accounts $accounts,
         private ClockInterface $clock,
         private ShopCalendar $calendar,
+        private Transactions $transactions,
     ) {}
 
     /** @return list<TaxExemptionView> newest first */
@@ -49,11 +52,11 @@ final readonly class TaxExemptions
             ExemptionReason::from($command->reason),
             $command->certificate,
             array_values(array_map(strtoupper(...), $command->regions)),
-            $command->expiresOn === null ? null : new \DateTimeImmutable($command->expiresOn),
+            $command->expiresOn === null ? null : ShopTime::day($command->expiresOn, $this->calendar->timezone()),
             $command->note,
             $this->clock->now(),
         );
-        $this->exemptions->save($exemption);
+        $this->transactions->run(fn() => $this->exemptions->save($exemption));
 
         return TaxExemptionView::fromExemption($exemption);
     }
@@ -67,7 +70,7 @@ final readonly class TaxExemptions
         if ($exemption === null || $exemption->customerId() !== $customerId) {
             throw new RuleViolation('The customer has no such exemption.', 'orillacart_unknown_exemption');
         }
-        $this->exemptions->remove($exemption);
+        $this->transactions->run(fn() => $this->exemptions->remove($exemption));
     }
 
     /**
@@ -91,6 +94,6 @@ final readonly class TaxExemptions
 
     public function forgetCustomer(int $customerId): void
     {
-        $this->exemptions->removeOfCustomer($customerId);
+        $this->transactions->run(fn() => $this->exemptions->removeOfCustomer($customerId));
     }
 }

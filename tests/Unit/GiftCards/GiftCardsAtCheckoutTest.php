@@ -236,6 +236,27 @@ final class GiftCardsAtCheckoutTest extends TestCase
         self::assertSame([[$placed->number, '25', $this->shop->clock->now()->modify('+12 months')->format('Y-m-d')]], array_values(array_unique(array_map(static fn($card): array => [$card->orderId, $card->balance, substr($card->expiresAt ?? '', 0, 10)], $cards), \SORT_REGULAR)));
     }
 
+    /**
+     * F38, PLAN 1072: the cards are made and mailed inside the transaction that marks the order paid. When that
+     * transaction rolls back, no code was mailed: it would open no card.
+     */
+    public function testNoCodeIsMailedWhenThePaymentIsRolledBack(): void
+    {
+        $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
+        $placed = $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
+
+        try {
+            $this->shop->transactions->run(function () use ($placed): void {
+                $this->shop->orderPayments->markPaid($placed->number, null);
+
+                throw new \RuntimeException('The payment could not be saved.');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame([], $this->shop->giftCardMail->sent);
+    }
+
     public function testAGiftCardBoughtInAnOrderGoesInTheOrdersLanguageNotTheShopManagers(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));

@@ -125,7 +125,7 @@ final readonly class ScriptedRegistrant implements Registrant
             }
             foreach ($section->fields as $field) {
                 if ($field->column) {
-                    $columns[] = [$owner, new ScriptedFieldColumn($owner, $section, $field, $this->store, $this->transactions)];
+                    $columns[] = [$owner, new ScriptedFieldColumn($owner, $section, $field, $this->store, $this->transactions, $this->fields)];
                 }
             }
         }

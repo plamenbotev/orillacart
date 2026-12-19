@@ -7,6 +7,7 @@ namespace OrillaCart\Exchange\Application;
 use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OptionView;
 use OrillaCart\Catalog\Application\Dto\SaleView;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ProductRow;
 use OrillaCart\Extension\Catalog\ProductColumn;
@@ -16,12 +17,12 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The columns of the products file: the shop's own, a stock column for each stockroom (stock_ID), then the
- * add-ons' (ProductColumn). The file names them by id, as the import reads them. A product's row leaves its
+ * add-ons' (ProductColumn). The file names them by id, as the import reads them. Categories, brands and tags are
+ * written as TermNames writes them, so a name with a "|" or a ">" comes back as it went. A product's row leaves its
  * variations' columns empty and the other way round; a variation's empty value follows its product.
  */
 final readonly class ProductColumns
 {
-    public const string LIST = ' | ';
     public const string STOCK = 'stock_';
 
     public function __construct(
@@ -60,13 +61,13 @@ final readonly class ProductColumns
             new Column('tax_code', 'Tax code', self::productOnly(static fn(ProductRow $row): string => $row->product->taxCode ?? ''), true),
             new Column('purchasable', 'Purchasable', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->purchasable)), true),
             new Column('featured', 'Featured', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->featured)), true),
-            new Column('categories', 'Categories', self::productOnly(static fn(ProductRow $row): string => implode(self::LIST, $row->post->categories)), true),
-            new Column('brands', 'Brands', self::productOnly(static fn(ProductRow $row): string => implode(self::LIST, $row->post->brands)), true),
-            new Column('tags', 'Tags', self::productOnly(static fn(ProductRow $row): string => implode(self::LIST, $row->post->tags)), true),
+            new Column('categories', 'Categories', self::productOnly(static fn(ProductRow $row): string => TermNames::paths($row->post->categories)), true),
+            new Column('brands', 'Brands', self::productOnly(static fn(ProductRow $row): string => TermNames::list($row->post->brands)), true),
+            new Column('tags', 'Tags', self::productOnly(static fn(ProductRow $row): string => TermNames::list($row->post->tags)), true),
             new Column('short_description', 'Short description', self::productOnly(static fn(ProductRow $row): string => $row->post->shortDescription), true),
             new Column('description', 'Description', self::productOnly(static fn(ProductRow $row): string => $row->post->description), true),
             new Column('options', 'Options', self::either(
-                static fn(ProductRow $row): string => implode(self::LIST, array_map(static fn(AttributeView $attribute): string => $attribute->name . ': ' . implode(', ', array_map(static fn(OptionView $option): string => $option->name, $attribute->options)), $row->product->attributes)),
+                static fn(ProductRow $row): string => implode(TermNames::LIST, array_map(static fn(AttributeView $attribute): string => $attribute->name . ': ' . implode(', ', array_map(static fn(OptionView $option): string => $option->name, $attribute->options)), $row->product->attributes)),
                 static fn(ProductRow $row): string => $row->variation->label ?? '',
             )),
         ];

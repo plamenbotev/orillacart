@@ -33,11 +33,8 @@ export interface PriceRule extends PriceRuleFields {
 	missing_product_ids?: number[];
 }
 
-export interface CustomerGroup {
-	id: number;
-	name: string;
-	members: number;
-}
+// The customer groups are the customers' screen's: one reader and one key for them.
+export { type CustomerGroup, fetchGroups } from '../customers/api';
 
 export const NEW_RULE: PriceRuleFields = {
 	name: '',
@@ -55,6 +52,13 @@ export const NEW_RULE: PriceRuleFields = {
 };
 
 const BASE = '/orillacart/v1';
+
+/** The keys of the price rules' data in the page's cache (shared/query). */
+export const priceRuleKeys = {
+	rules: [ 'price-rules' ] as const,
+	/** The automatic discounts: coupons, read again with the coupons' lists. */
+	automatic: [ 'coupons', 'automatic' ] as const,
+};
 
 export function fetchRules(): Promise< PriceRule[] > {
 	return apiFetch< PriceRule[] >( { path: `${ BASE }/price-rules` } );
@@ -85,8 +89,4 @@ export function deleteRule( id: number ): Promise< unknown > {
 		path: `${ BASE }/price-rules/${ id }`,
 		method: 'DELETE',
 	} );
-}
-
-export function fetchGroups(): Promise< CustomerGroup[] > {
-	return apiFetch< CustomerGroup[] >( { path: `${ BASE }/customer-groups` } );
 }

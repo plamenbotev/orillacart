@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ExtensionFieldsSection } from '../ExtensionFields';
+import { recordKey } from '../extensionFieldsApi';
+import { remember, remembered } from '../query';
 import { forgetToasts } from '../ui';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -134,7 +136,7 @@ describe( 'ExtensionFieldsSection', () => {
 	} );
 
 	it( 'saves the editable fields as the declaration takes them', async () => {
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<ExtensionFieldsSection
 				kind="products"
@@ -198,5 +200,60 @@ describe( 'ExtensionFieldsSection', () => {
 		);
 		await waitFor( () => expect( mockedFetch ).toHaveBeenCalled() );
 		expect( container ).toBeEmptyDOMElement();
+	} );
+
+	it( 'keeps what is typed when the record is shown again without extension values', async () => {
+		const user = userEvent.setup( { delay: null } );
+		const section = (
+			values: { lead_times: { lead_time: number } } | null
+		) => (
+			<ExtensionFieldsSection
+				kind="products"
+				id={ 12 }
+				values={ values }
+				onError={ () => {} }
+			/>
+		);
+		const { rerender } = render( section( null ) );
+		const field = await screen.findByLabelText( 'Lead time' );
+
+		await user.type( field, '4' );
+		// The screen renders again: a save of the product, a list read again.
+		rerender( section( null ) );
+		expect( screen.getByLabelText( 'Lead time' ) ).toHaveValue( 4 );
+	} );
+
+	it( 'puts the saved values on the record everywhere it is shown', async () => {
+		const user = userEvent.setup( { delay: null } );
+		remember( recordKey( 'products', 12 ), {
+			id: 12,
+			extensions: { lead_times: { lead_time: 3 } },
+		} );
+		render(
+			<ExtensionFieldsSection
+				kind="products"
+				id={ 12 }
+				values={ { lead_times: { lead_time: 3 } } }
+				onError={ () => {} }
+			/>
+		);
+		const field = await screen.findByLabelText( 'Lead time' );
+		await user.clear( field );
+		await user.type( field, '9' );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save Lead times' } )
+		);
+
+		await waitFor( () =>
+			expect( remembered( recordKey( 'products', 12 ) ) ).toEqual( {
+				id: 12,
+				extensions: {
+					lead_times: expect.objectContaining( {
+						lead_time: 9,
+						score: 7,
+					} ),
+				},
+			} )
+		);
 	} );
 } );

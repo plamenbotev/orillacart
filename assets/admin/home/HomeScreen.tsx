@@ -1,5 +1,5 @@
 import { Button } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { check } from '@wordpress/icons';
 
@@ -17,7 +17,8 @@ import {
 	Skeleton,
 	StatusBadge,
 } from '../shared/ui';
-import { adminUrl, fetchHome, type Home, type NeedsYouLine } from './api';
+import { useServer } from '../shared/query';
+import { adminUrl, fetchHome, homeKey, type NeedsYouLine } from './api';
 
 /**
  * What a line of "Needs you" says, by what waits: the count in the shop's language; an add-on's line says its own.
@@ -189,16 +190,11 @@ const ORDERS_URL = 'admin.php?page=orillacart-orders';
  * orders, and what add-ons put there.
  */
 export function HomeScreen() {
-	const [ home, setHome ] = useState< Home | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
-
-	useEffect( () => {
-		fetchHome()
-			.then( setHome )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const home =
+		useServer( homeKey, fetchHome, {
+			onError: ( failure ) => setError( errorMessage( failure ) ),
+		} ).data ?? null;
 
 	const columns = [
 		{

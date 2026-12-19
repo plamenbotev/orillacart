@@ -12,6 +12,7 @@ use OrillaCart\Packages\Application\Dto\EnablePackage;
 use OrillaCart\Packages\Application\Dto\InstallPackage;
 use OrillaCart\Packages\Application\Dto\ListedExtension;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
+use OrillaCart\Packages\Application\Dto\PackageDetails;
 use OrillaCart\Packages\Application\Dto\PackageExport;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Application\Dto\PackageView;
@@ -22,6 +23,7 @@ use OrillaCart\Packages\Domain\ExtensionRecording;
 use OrillaCart\Packages\Domain\ExtensionRun;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageFile;
+use OrillaCart\Packages\Domain\PackageFileExists;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
@@ -30,15 +32,16 @@ use OrillaCart\Packages\Domain\PackageVersion;
 use OrillaCart\Packages\Domain\PackageVersions;
 use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Scripting\Application\CompiledScript;
-use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Compiled;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Dto\Grant;
+use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\Recorder;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\Ast\Str;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Catchable;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\Parser;
 use OrillaCart\Scripting\Domain\SyntaxError;
@@ -85,7 +88,7 @@ final readonly class PackageService implements StoppedExtensions
     /** @return list<PackageView> */
     public function all(): array
     {
-        return array_map(fn(Package $package): PackageView => PackageView::fromPackage($package, $this->needsOf($package)), $this->packages->all());
+        return array_map(fn(Package $package): PackageView => PackageView::listed($package, $this->needsOf($package)), $this->packages->all());
     }
 
     public function package(string $slug): PackageView
@@ -120,10 +123,18 @@ final readonly class PackageService implements StoppedExtensions
         return $package;
     }
 
-    public function writeFile(string $slug, string $path, string $content): PackageView
+    /**
+     * @param bool $new true to make a new file: a path the extension has already is refused, its file kept
+     *
+     * @throws PackageFileExists for a new file at a path the extension has
+     */
+    public function writeFile(string $slug, string $path, string $content, bool $new = false): PackageView
     {
-        [$package, $compiled, $saved, $changed] = $this->transactions->run(function () use ($slug, $path, $content): array {
+        [$package, $compiled, $saved, $changed] = $this->transactions->run(function () use ($slug, $path, $content, $new): array {
             $package = $this->get($slug);
+            if ($new && $package->file($path) !== null) {
+                throw new PackageFileExists($path);
+            }
             $before = $package->file($path)?->content();
             $saved = $package->write($path, $content, $this->clock->now(), $this->originalHash($path));
             $compiled = $this->compile($package);
@@ -253,18 +264,42 @@ final readonly class PackageService implements StoppedExtensions
 
     /**
      * `settings.set(key, value)` of the extension's own script: one setting, null to clear it. The secrets stay:
-     * a manager's change to what a secret goes with forgets it, a script's note of its last run does not.
+     * a manager's change to what a secret goes with forgets it, a script's note of its last run does not. Only this
+     * setting is checked, against what the running files declare (read from their class, never compiled again),
+     * and only it changes: another required setting a manager left empty is the manager's to fill, not a reason
+     * to refuse the script's note (PLAN 1089).
      *
-     * @throws PackageRuleViolation as saveSettings()
+     * @throws PackageRuleViolation for a setting the running files do not declare, or a required one cleared
      */
     public function setSetting(string $slug, string $key, string|bool|null $value): void
     {
-        if ($value === null) {
-            $fields = $this->settingFields($this->get($slug))[0] ?? [];
-            $field = array_find($fields, static fn(Setting $field): bool => $field->key === $key);
-            $value = $field !== null && \in_array($field->type, [Setting::BOOLEAN, Setting::SECRET], true) ? false : '';
-        }
-        $this->savedSettings($slug, [$key => $value], true);
+        $this->transactions->run(function () use ($slug, $key, $value): void {
+            $package = $this->get($slug);
+            $field = array_find($this->runningSettings($package), static fn(Setting $field): bool => $field->key === $key)
+                ?? throw new PackageRuleViolation('"%1$s" is not a setting of %2$s.', 'orillacart_unknown_setting', values: [$key, $package->name()]);
+            if ($value === null) {
+                $value = \in_array($field->type, [Setting::BOOLEAN, Setting::SECRET], true) ? false : '';
+            }
+            $values = SettingValues::accept([$field], $package->settings(), [$key => $value], $package->name(), true);
+            if (SettingValues::missing([$field], $values) !== null) {
+                throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$field->label]);
+            }
+            $package->changeSettings(array_replace($package->settings(), [$key => $values[$key]]), $this->clock->now());
+            $this->packages->save($package);
+        });
+    }
+
+    /**
+     * The settings the running files declare: from their class, which the run calling settings.set has loaded;
+     * compiled only where it is not kept.
+     *
+     * @return list<Setting>
+     */
+    private function runningSettings(Package $package): array
+    {
+        $class = $this->scripts->kept($package->slug(), Scripts::checksum($package->runningSource()));
+
+        return $class !== null ? PackageManifest::ofClass($class)->settings() : ($this->settingFields($package)[1] ?? []);
     }
 
     /**
@@ -306,7 +341,7 @@ final readonly class PackageService implements StoppedExtensions
         $scripts = self::approved($package) ? $package->runningScripts() : $package->savedScripts();
         $recorder = $command->debug ? new Recorder(Debugging::secrets($package, $this->manifest($package))) : null;
         $grant = $this->grantOf($package);
-        $script = $this->scripts->load($source, $package->slug(), new Budget(), $grant, recorder: $recorder);
+        $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->recordedBy($recorder));
         $method = 'fn_' . $command->function;
         if (!method_exists($script, $method)) {
             throw new PackageRuleViolation('The extension has no top-level function "%s".', 'orillacart_extension_no_function', values: [$command->function]);
@@ -322,6 +357,11 @@ final readonly class PackageService implements StoppedExtensions
             $value = ['message' => $grant->hidden($value['message']), 'data' => $grant->hiddenIn($value['data'])] + $value;
             $outcome = \is_string($value['kind'] ?? null) && \in_array($value['kind'], [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $value['kind'] : ExtensionRun::ERROR;
             [$message, $answer] = [$grant->hidden($e->getMessage()), new RunResult(false, null, $value, null, [])];
+        } catch (LimitReached $e) {
+            // A limit the shop holds across runs ends a console run as it ends any other: unavailable for a while.
+            $value = $e->value();
+            $value['message'] = $grant->hidden($value['message']);
+            [$outcome, $message, $answer] = [ExtensionRun::UNAVAILABLE, $value['message'], new RunResult(false, null, $value, null, [])];
         } catch (BudgetExceeded $e) {
             [$outcome, $message, $answer] = [ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), new RunResult(false, null, null, $grant->hidden($e->getMessage()), [])];
         }
@@ -547,7 +587,7 @@ final readonly class PackageService implements StoppedExtensions
                     continue;
                 }
                 try {
-                    $className = $this->scripts->load($package->runningSource(), $slug, new Budget(), $this->grantOf($package))::class;
+                    $className = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))::class;
                 } catch (\InvalidArgumentException $e) {
                     $this->failed($slug, $e->getMessage());
                     continue;
@@ -606,6 +646,15 @@ final readonly class PackageService implements StoppedExtensions
         } else {
             $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
         }
+    }
+
+    /**
+     * Whether the extension is stopped now, as its row has it: not as an entity loaded earlier in this request,
+     * which a failure counted since (and a rollback that dropped the loaded entities) leaves behind.
+     */
+    public function isStopped(string $slug): bool
+    {
+        return $this->packages->find($slug)?->state() === PackageState::Stopped;
     }
 
     public function succeeded(string $slug): void
@@ -807,7 +856,7 @@ final readonly class PackageService implements StoppedExtensions
             ], $shown);
         }
 
-        return PackageView::fromPackage($package, $needs, $contents, $settings, $this->findings($package, $compiled), $this->currentHashes($package), $routes, $filesNotRight);
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $this->currentHashes($package), $settings, $this->findings($package, $compiled), $routes, $filesNotRight));
     }
 
     /**

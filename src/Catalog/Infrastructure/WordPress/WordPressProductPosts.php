@@ -7,6 +7,7 @@ namespace OrillaCart\Catalog\Infrastructure\WordPress;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -107,11 +108,11 @@ final readonly class WordPressProductPosts implements ProductPosts
         return wp_slash($name);
     }
 
-    /** The category a path names, made with its parents where missing. */
+    /** The category a path names (TermNames), made with its parents where missing. */
     public static function category(string $path): int
     {
         $parent = 0;
-        foreach (array_filter(array_map(trim(...), explode('>', $path)), static fn(string $name): bool => $name !== '') as $name) {
+        foreach (TermNames::names($path) as $name) {
             $found = term_exists(wp_slash($name), ProductCategoryTaxonomy::NAME, $parent);
             if (!\is_array($found)) {
                 $found = wp_insert_term(wp_slash($name), ProductCategoryTaxonomy::NAME, ['parent' => max(0, $parent)]);
@@ -130,7 +131,7 @@ final readonly class WordPressProductPosts implements ProductPosts
     {
         $terms = get_the_terms($id, $taxonomy);
 
-        return \is_array($terms) ? array_values(array_map(static fn(\WP_Term $term): string => $term->name, $terms)) : [];
+        return \is_array($terms) ? array_values(array_map(self::name(...), $terms)) : [];
     }
 
     /** @return list<string> each category with its parents: "Lighting > Desk lamps" */
@@ -141,16 +142,29 @@ final readonly class WordPressProductPosts implements ProductPosts
             return [];
         }
 
-        return array_values(array_map(static function (\WP_Term $term) use ($taxonomy): string {
-            $names = [$term->name];
-            foreach (get_ancestors($term->term_id, $taxonomy, 'taxonomy') as $ancestor) {
-                $parent = get_term($ancestor, $taxonomy);
-                if ($parent instanceof \WP_Term) {
-                    array_unshift($names, $parent->name);
-                }
-            }
+        return array_values(array_map(self::path(...), $terms));
+    }
 
-            return implode(' > ', $names);
-        }, $terms));
+    /** A category with those above it, as TermNames writes a path: "Lighting > Desk lamps". */
+    public static function path(\WP_Term $term): string
+    {
+        $names = [self::name($term)];
+        foreach (get_ancestors($term->term_id, $term->taxonomy, 'taxonomy') as $ancestor) {
+            $parent = get_term($ancestor, $term->taxonomy);
+            if ($parent instanceof \WP_Term) {
+                array_unshift($names, self::name($parent));
+            }
+        }
+
+        return TermNames::path($names);
+    }
+
+    /**
+     * The term's name as it was given: WordPress keeps "Tables & Chairs" as "Tables &amp; Chairs" (pre_term_name),
+     * and finds it by either.
+     */
+    public static function name(\WP_Term $term): string
+    {
+        return wp_specialchars_decode($term->name, \ENT_QUOTES);
     }
 }

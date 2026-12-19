@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A change to a line's price after its unit price: a coupon, an automatic discount, the shop's or an add-on's.
  * The amount is a decimal string, below zero when it lowered the price.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class AdjustmentView
 {
     public function __construct(

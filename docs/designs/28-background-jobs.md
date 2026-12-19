@@ -35,7 +35,8 @@ One queue for all background work, in `jobs`:
   as indexing does), found by the container like scheduled tasks.
 - **Pushing**: `Jobs::push(type, payload, uniqueKey?, at?)` from application services; the handler names the
   lane (`queue()`). Emails become a job pushed after the order's transaction commits, with five attempts and a
-  growing delay between them.
+  growing delay between them. A keyed push again gives the waiting job its payload; `Jobs::pushUnlessQueued()`
+  adds one only when none of its key waits or runs, so a job that walks pages keeps its page (PLAN 1098).
 - **Retries**: each type has its attempts and back-off; a job that used them up is **failed**, kept in
   `failed_jobs` with its payload and error until the shop retries or deletes it, or for 30 days.
 - **Done jobs** are deleted; per type and hour, a counter row (`job_stats`: done, retried, failed, run time)

@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * One try at telling a webhook of an event: what the address answered, or why it could not be reached.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'webhook_deliveries')]
 #[ORM\Index(name: 'webhook_deliveries_of', columns: ['webhook_id', 'attempted_at'])]
 class WebhookDelivery

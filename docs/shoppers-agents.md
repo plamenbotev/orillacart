@@ -250,6 +250,9 @@ shop's own pages.
   `activity` in `GET /agent-commerce`. The counts are kept
   by day and platform, with nothing of a buyer in them, for 400 days; what a session still lacks (the buyer's
   email) is its state and no error, and the same error from the same platform is listed once in ten minutes.
+  An error is listed under a platform only when a signature proved the request is that platform's: an unsigned
+  request may name any profile, so what such a caller met is listed as "An agent that did not sign its request",
+  once a minute at most, and only the last 3 of those are kept, so they never push the proven ones off.
 - Home shows how many of the last seven days' orders came through agents, once there is one; test orders are not
   counted.
 - The host is the profile's, as the agent named it in `UCP-Agent`: it is proven only when the request was signed
@@ -282,6 +285,16 @@ changed it on the way.
   address has one; `content-digest` and `content-type` when there is a body; and `ucp-agent`, `signature-agent`
   and `idempotency-key` when the request has them. It names its key by `keyid`, the `kid` of a key in the
   profile. One that covers less, or carries an `alg` or a `tag` other than `web-bot-auth`, is passed over.
+- `@authority` is the shop's own address: the host (and port, when it has one) of the REST endpoint its profile
+  publishes, whatever `Host` the request names. A signature made for another shop is no good here.
+- A signature says when it was made (`created`, in seconds since 1970): one without it is refused, and so is one
+  made more than a minute later than the shop's clock. It holds until its `expires`, a day after `created` at
+  most; one that names no `expires` holds for five minutes. Sign each request as it is sent.
+- A signature of the whole request is taken once. The shop keeps a digest of its bytes until it would expire,
+  and a copy of the request sent again is refused (`signature_invalid`, "was sent already"), whoever sends it.
+  So a retry, even one with the same `Idempotency-Key`, is signed anew. A key whose signatures come out the same
+  for the same input (Ed25519) signs two identical requests in the same second apart only with a `nonce`.
+  A Web Bot Auth signature that names only the sender is not kept: it gives nothing an unsigned request lacks.
 - **Web Bot Auth.** A signature tagged `web-bot-auth` is read too: its `keyid` is the thumbprint (RFC 7638) of a
   key in the same profile, it carries `created` and `expires` a day apart at most, and it covers `@authority`
   (or `@target-uri`) and, when the request has a `Signature-Agent` field, the member that names the signer
@@ -297,12 +310,13 @@ changed it on the way.
 - A key id the kept profile does not have makes the shop read the profile again, at most once a minute, so a
   key the platform added is found without waiting for the hour the profile is kept.
 - Refusals, in UCP's codes: `signature_missing` (401, only when the owner asks for signatures),
-  `signature_invalid` (401: the request is not the one signed, the signature expired, or none covers enough),
+  `signature_invalid` (401: the request is not the one signed, the signature says not when it was made, is too
+  old or expired, or none covers enough),
   `key_not_found` (401), `digest_mismatch` (400), `algorithm_unsupported` (400). Over MCP they are JSON-RPC
   errors with the same HTTP status, and a signed MCP request acts as the profile its `UCP-Agent` header names:
   one whose message names another is refused (`invalid_agent`).
-- The host and the address are read as the web server received them (`Host`, `REQUEST_URI`). A proxy in front
-  of the site that rewrites either makes every signature fail: have it pass both on as sent.
+- The address is read as the web server received it (`REQUEST_URI`). A proxy in front of the site that rewrites
+  it makes every signature fail: have it pass it on as sent. The host is the shop's own, as above.
 - Not checked yet: signatures in the Web Bot Auth shape (`tag="web-bot-auth"`, PLAN 1015); they are passed
   over, so a request with only such a signature is refused as covering too little.
 

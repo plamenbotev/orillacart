@@ -11,8 +11,10 @@ use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Tests\Fixtures\Agents\InMemoryAgentCheckouts;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
 use OrillaCart\Tests\Fixtures\Ordering\FakeOrderLinks;
 use PHPUnit\Framework\TestCase;
 
@@ -29,7 +31,7 @@ final class AgentCheckoutsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->shop = new TestShop();
+        $this->shop = new TestShop(shippingMethods: [new TestShipMethod()]);
         $this->shop->content->add(10, 'Bottle');
         $this->shop->products->save(10, new SaveProduct('3', weight: '1', stockMode: 'always_available'));
         $this->shop->content->add(11, 'Cork');
@@ -145,7 +147,7 @@ final class AgentCheckoutsTest extends TestCase
         $answer = $this->checkouts->update($id, ['line_items' => [['item' => ['id' => 'prod_11'], 'quantity' => 3]]]);
 
         self::assertSame([['prod_11', 3]], self::lines($answer));
-        self::assertSame($before + 1, $this->shop->transactions->outermost, 'emptying the cart, filling it again and the session are one change');
+        self::assertSame($before + 2, $this->shop->transactions->outermost, 'emptying the cart, filling it again and the session are one change; what the agent is shown is kept in a second, once it was priced outside both (PLAN 1073)');
     }
 
     public function testAnUpdateThatLeavesTheLinesOutKeepsThem(): void
@@ -155,6 +157,20 @@ final class AgentCheckoutsTest extends TestCase
         $answer = $this->checkouts->update($id, ['buyer' => ['email' => 'ada@shop.test']]);
 
         self::assertSame([['prod_10', 2]], self::lines($answer));
+    }
+
+    /**
+     * PLAN 1073: pricing the session asks the courier for its rates, which nothing asks inside a transaction; the
+     * session is changed in one, priced after it, and what the agent was shown kept in another.
+     */
+    public function testTheCourierIsAskedForItsRatesOutsideAnyTransaction(): void
+    {
+        $this->shop->carriers->create(new SaveCarrier('Speedy', method: TestShipMethod::ID, methodSettings: ['account' => 'A-1']));
+
+        $answer = $this->checkouts->create(['line_items' => [['item' => ['id' => 'prod_10'], 'quantity' => 1]], 'fulfillment' => ['methods' => [['type' => 'shipping', 'destinations' => [['id' => 'home', 'street_address' => '1 Vitosha Blvd', 'address_locality' => 'Sofia', 'postal_code' => '1000', 'address_country' => 'BG']]]]]], self::AGENT);
+
+        self::assertIsArray($answer['fulfillment'] ?? null, 'priced with the courier\'s rates');
+        self::assertStringContainsString('Economy', (string) json_encode($answer['fulfillment']));
     }
 
     private function started(): string

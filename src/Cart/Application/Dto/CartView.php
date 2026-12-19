@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The cart as the customer sees it: lines at current prices before tax, and the item count and subtotal.
  * Taxes and shipping depend on the address, so checkout adds them.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CartView
 {
     /**

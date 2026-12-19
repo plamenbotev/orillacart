@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class TaxSettingsView
 {
     /**

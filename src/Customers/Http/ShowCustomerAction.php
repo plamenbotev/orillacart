@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Customers\Http;
 
 use OrillaCart\Customers\Application\CustomerService;
-use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -20,14 +19,12 @@ final readonly class ShowCustomerAction implements RequestHandlerInterface
 {
     public function __construct(
         private CustomerService $customers,
-        private ExtensionFieldValues $fields,
+        private CustomerPresenter $presenter,
         private JsonResponder $responder,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = PathParameter::id($request);
-
-        return $this->responder->ok($this->customers->customer($id)->withExtensions($this->fields->of('customer', $id)));
+        return $this->responder->ok($this->presenter->forStaff($this->customers->customer(PathParameter::id($request))));
     }
 }

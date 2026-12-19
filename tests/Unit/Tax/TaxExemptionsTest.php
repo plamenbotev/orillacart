@@ -10,6 +10,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxExemption;
 use OrillaCart\Tax\Application\TaxExemptions;
 use OrillaCart\Tax\Domain\TaxLocation;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Tax\InMemoryTaxExemptionRepository;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +27,9 @@ final class TaxExemptionsTest extends TestCase
         $accounts = new InMemoryAccounts();
         $this->customer = $accounts->add('buyer@example.com');
         $this->clock = new MockClock('2026-10-23 10:00:00');
-        $this->exemptions = new TaxExemptions(new InMemoryTaxExemptionRepository(), $accounts, $this->clock, new SofiaCalendar());
+        $records = new InMemoryTaxExemptionRepository();
+        $records->transactions = new ImmediateTransactions();
+        $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar(), $records->transactions);
     }
 
     public function testAnExemptionCoversItsStatesUntilItsLastDay(): void

@@ -6,14 +6,16 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+
 import { __, sprintf } from '@wordpress/i18n';
 
 import { type Named, ProductTokens, TermTokens } from '../shared/CatalogTokens';
 import { type FieldLabels } from '../shared/api';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import { fromLocal, toLocal } from '../shared/dates';
-import { Field, Row, Section, useSave } from '../shared/ui';
+import { Field, Row, Section } from '../shared/ui';
+import { useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	type Coupon,
 	type CouponFields,
@@ -23,7 +25,9 @@ import {
 	NEW_COUPON,
 	saveCoupon,
 } from '../coupons/api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { termsKey } from '../shared/catalogChoices';
+
+const NO_TERMS: Named[] = [];
 
 export const KIND_LABELS: Record< Kind, string > = {
 	percent: __( 'Percentage off', 'orillacart' ),
@@ -135,7 +139,7 @@ export function CouponForm( {
 	onSaved,
 	onError,
 }: CouponFormProps ) {
-	const [ fields, setFields ] = useState< CouponFields >(
+	const form = useForm< CouponFields >(
 		coupon ??
 			( automatic
 				? {
@@ -144,34 +148,33 @@ export function CouponForm( {
 						automatic: true,
 						advertised: true,
 					}
-				: NEW_COUPON )
+				: NEW_COUPON ),
+		{ onError }
 	);
+	const { draft: fields, busy } = form;
+	const setFields = form.set;
 	const languages = useOtherLanguages();
 	const translations = Array.isArray( fields.translations )
 		? {}
 		: ( fields.translations ?? {} );
-	const [ opened ] = useState( fields );
-	useUnsavedChanges( differs( fields, opened ) );
-	const [ categories, setCategories ] = useState< Named[] >( [] );
-	const [ brands, setBrands ] = useState< Named[] >( [] );
-	const [ busy, save ] = useSave( onError );
+	const categories =
+		useServer(
+			termsKey( 'orillacart_category' ),
+			() => fetchTerms( 'orillacart_category' ),
+			{ onError }
+		).data ?? NO_TERMS;
+	const brands =
+		useServer(
+			termsKey( 'orillacart_brand' ),
+			() => fetchTerms( 'orillacart_brand' ),
+			{ onError }
+		).data ?? NO_TERMS;
 	const formId =
 		coupon === null
 			? 'orillacart-coupon-new'
 			: `orillacart-coupon-${ coupon.id }`;
 
-	useEffect( () => {
-		fetchTerms( 'orillacart_category' )
-			.then( setCategories )
-			.catch( onError );
-		fetchTerms( 'orillacart_brand' ).then( setBrands ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-
-	const set = < K extends keyof CouponFields >(
-		name: K,
-		value: CouponFields[ K ]
-	) => setFields( { ...fields, [ name ]: value } );
+	const set = form.edit;
 	const optional = ( value: string ) =>
 		value.trim() === '' ? null : value;
 	const count = ( value: string ) =>
@@ -234,9 +237,13 @@ export function CouponForm( {
 					id={ formId }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						void save( () =>
-							saveCoupon( coupon?.id ?? null, fields )
-						).then( ( saved ) => saved && onSaved( saved ) );
+						void form
+							.save(
+								( sent ) =>
+									saveCoupon( coupon?.id ?? null, sent ),
+								{ form: ( saved ) => saved }
+							)
+							.then( ( saved ) => saved && onSaved( saved ) );
 					} }
 				>
 					<Row>

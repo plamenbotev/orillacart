@@ -130,7 +130,7 @@ final readonly class ReturnAmounts
             }
         }
         $worth = static function (int $position, int $units) use ($order, $shares, $decimals): ?Money {
-            $line = Returns::lineAt($order, $position);
+            $line = $order->lineAt($position);
             if ($line === null || $line->quantity < 1) {
                 return null;
             }
@@ -140,7 +140,7 @@ final readonly class ReturnAmounts
         $beyond = null;
         $values = [];
         foreach ($items as $position => $quantity) {
-            $line = Returns::lineAt($order, $position);
+            $line = $order->lineAt($position);
             $whole = $line === null ? null : $worth($position, $line->quantity);
             if ($line === null || $whole === null) {
                 continue;

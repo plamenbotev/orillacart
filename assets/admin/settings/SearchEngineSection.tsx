@@ -5,7 +5,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
@@ -15,8 +15,35 @@ import {
 	fetchSearchEngine,
 	rebuildSearchIndex,
 	type SearchEngine,
+	searchEngineKey,
 } from './search';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { Field, notify, Section, Skeleton } from '../shared/ui';
+
+interface EngineForm {
+	engine: Engine;
+	host: string;
+	username: string;
+	/** A new password; empty keeps the one saved. */
+	password: string;
+	clearPassword: boolean;
+	index: string;
+}
+
+/**
+ * The engine's settings as the form shows them: a password is never sent back, so its field starts empty.
+ *
+ * @param state The engine as the shop has it; null while it loads.
+ */
+const settingsOf = ( state: SearchEngine | null ): EngineForm => ( {
+	engine: state?.engine ?? 'database',
+	host: state?.host ?? '',
+	username: state?.username ?? '',
+	password: '',
+	clearPassword: false,
+	index: state?.index ?? 'orillacart',
+} );
 
 /**
  * Which engine the shop page searches with, and how far behind its index is. OpenSearch is checked before the
@@ -24,40 +51,31 @@ import { Field, notify, Section, Skeleton } from '../shared/ui';
  * is built.
  */
 export function SearchEngineSection() {
-	const [ state, setState ] = useState< SearchEngine | null >( null );
-	const [ engine, setEngine ] = useState< Engine >( 'database' );
-	const [ host, setHost ] = useState( '' );
-	const [ username, setUsername ] = useState( '' );
-	const [ password, setPassword ] = useState( '' );
-	const [ clearPassword, setClearPassword ] = useState( false );
-	const [ index, setIndex ] = useState( 'orillacart' );
-	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState< string | null >( null );
-
-	const show = ( loaded: SearchEngine ) => {
-		setState( loaded );
-		setEngine( loaded.engine );
-		setHost( loaded.host );
-		setUsername( loaded.username );
-		setIndex( loaded.index );
-		setPassword( '' );
-	};
-	useEffect( () => {
-		fetchSearchEngine()
-			.then( show )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) );
-	}, [] );
-	const run = ( work: Promise< SearchEngine >, done: string ) => {
-		setBusy( true );
+	const fail = ( reason: unknown ) => setError( errorMessage( reason ) );
+	const state =
+		useServer( searchEngineKey, fetchSearchEngine, { onError: fail } )
+			.data ?? null;
+	const form = useForm( settingsOf( state ), { onError: fail } );
+	const { engine, host, username, password, clearPassword, index } =
+		form.draft;
+	const busy = form.busy;
+	const run = (
+		work: ( sent: EngineForm ) => Promise< SearchEngine >,
+		done: string
+	) => {
 		setError( null );
-		work.then( ( result ) => {
-			show( result );
-			if ( result.works !== false ) {
-				notify( done );
-			}
-		} )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) )
-			.finally( () => setBusy( false ) );
+		void form
+			.save( work, { form: ( result ) => settingsOf( result ) } )
+			.then( ( result ) => {
+				if ( result === undefined ) {
+					return;
+				}
+				remember( searchEngineKey, result );
+				if ( result.works !== false ) {
+					notify( done );
+				}
+			} );
 	};
 	const parked = Object.entries( state?.parked ?? {} );
 
@@ -77,14 +95,15 @@ export function SearchEngineSection() {
 							disabled={ busy }
 							onClick={ () =>
 								run(
-									changeSearchEngine( {
-										engine,
-										host,
-										username,
-										password,
-										index,
-										clear_password: clearPassword,
-									} ),
+									( sent ) =>
+										changeSearchEngine( {
+											engine: sent.engine,
+											host: sent.host,
+											username: sent.username,
+											password: sent.password,
+											index: sent.index,
+											clear_password: sent.clearPassword,
+										} ),
 									__( 'Search settings saved.', 'orillacart' )
 								)
 							}
@@ -98,7 +117,7 @@ export function SearchEngineSection() {
 							disabled={ busy }
 							onClick={ () =>
 								run(
-									rebuildSearchIndex(),
+									() => rebuildSearchIndex(),
 									__(
 										'The index is being rebuilt.',
 										'orillacart'
@@ -152,7 +171,9 @@ export function SearchEngineSection() {
 									),
 								},
 							] }
-							onChange={ ( value ) => setEngine( value ) }
+							onChange={ ( value ) =>
+								form.edit( 'engine', value )
+							}
 						/>
 					</Field>
 					{ engine === 'opensearch' && (
@@ -166,7 +187,9 @@ export function SearchEngineSection() {
 										'orillacart'
 									) }
 									value={ host }
-									onChange={ setHost }
+									onChange={ ( value ) =>
+										form.edit( 'host', value )
+									}
 								/>
 							</Field>
 							<Field size="m">
@@ -174,7 +197,9 @@ export function SearchEngineSection() {
 									__next40pxDefaultSize
 									label={ __( 'User name', 'orillacart' ) }
 									value={ username }
-									onChange={ setUsername }
+									onChange={ ( value ) =>
+										form.edit( 'username', value )
+									}
 								/>
 							</Field>
 							<Field size="m">
@@ -193,7 +218,9 @@ export function SearchEngineSection() {
 									}
 									disabled={ clearPassword }
 									value={ clearPassword ? '' : password }
-									onChange={ setPassword }
+									onChange={ ( value ) =>
+										form.edit( 'password', value )
+									}
 								/>
 							</Field>
 							{ state.password_set && (
@@ -203,7 +230,9 @@ export function SearchEngineSection() {
 										'orillacart'
 									) }
 									checked={ clearPassword }
-									onChange={ setClearPassword }
+									onChange={ ( value ) =>
+										form.edit( 'clearPassword', value )
+									}
 								/>
 							) }
 							<Field size="s">
@@ -211,7 +240,9 @@ export function SearchEngineSection() {
 									__next40pxDefaultSize
 									label={ __( 'Index', 'orillacart' ) }
 									value={ index }
-									onChange={ setIndex }
+									onChange={ ( value ) =>
+										form.edit( 'index', value )
+									}
 								/>
 							</Field>
 						</>

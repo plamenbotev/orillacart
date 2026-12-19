@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * A buyer's account linked to a platform whose agents shop for them (design 76): the customer, the platform's
@@ -20,6 +21,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'agent_link_previous', columns: ['previous_refresh_hash'])]
 class AgentLink
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -117,14 +123,14 @@ class AgentLink
             && $this->rotatedAt !== null && $now->getTimestamp() - $this->rotatedAt->getTimestamp() < $seconds;
     }
 
-    public function rotate(string $accessHash, \DateTimeImmutable $accessExpiresAt, string $refreshHash, \DateTimeImmutable $refreshExpiresAt, \DateTimeImmutable $now): void
+    public function rotate(IssuedTokens $tokens, \DateTimeImmutable $now): void
     {
         $this->previousRefreshHash = $this->refreshHash;
         $this->rotatedAt = $now;
-        $this->accessHash = $accessHash;
-        $this->accessExpiresAt = $accessExpiresAt;
-        $this->refreshHash = $refreshHash;
-        $this->refreshExpiresAt = $refreshExpiresAt;
+        $this->accessHash = $tokens->accessHash;
+        $this->accessExpiresAt = $tokens->accessExpiresAt;
+        $this->refreshHash = $tokens->refreshHash;
+        $this->refreshExpiresAt = $tokens->refreshExpiresAt;
     }
 
     /** Its token came with a request; whether that is worth writing (not within $seconds of the last). */

@@ -8,6 +8,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { api } from './api';
 import { failure, formBody, showMessage } from './dom';
 import { refreshCartCount } from './product';
+import { isSending, send } from './send';
 import { isWebUrl } from './web-url';
 
 type Placed = { receipt_url: string; redirect_url: string | null };
@@ -15,23 +16,23 @@ type Placed = { receipt_url: string; redirect_url: string | null };
 export function bindPayNow( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
-		);
-		if ( button?.disabled ) {
-			return;
-		}
-		if ( button ) {
-			button.disabled = true;
-		}
 		const payment =
 			form.querySelector< HTMLInputElement >( '[name="payment"]:checked' )
 				?.value ?? '';
-		const result = await api< Placed >(
-			'POST',
-			`/receipts/${ form.dataset.orillacartPayNow ?? '' }/payment`,
-			{ payment }
+		// To the provider, or the receipt anew: Back from there opens the form again.
+		const result = await send(
+			form,
+			() =>
+				api< Placed >(
+					'POST',
+					`/receipts/${ form.dataset.orillacartPayNow ?? '' }/payment`,
+					{ payment }
+				),
+			{ leaves: ( answer ) => answer.ok }
 		);
+		if ( result === null ) {
+			return;
+		}
 		if ( result.ok ) {
 			if (
 				result.data.redirect_url !== null &&
@@ -42,9 +43,6 @@ export function bindPayNow( form: HTMLFormElement ): void {
 				window.location.reload();
 			}
 			return;
-		}
-		if ( button ) {
-			button.disabled = false;
 		}
 		showMessage( form, failure( result ), 'error' );
 	} );
@@ -57,18 +55,11 @@ export function bindPayNow( form: HTMLFormElement ): void {
 export function bindReceiptLink( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
+		const result = await send( form, () =>
+			api( 'POST', '/receipts/link', formBody( form ) )
 		);
-		if ( button?.disabled ) {
+		if ( result === null ) {
 			return;
-		}
-		if ( button ) {
-			button.disabled = true;
-		}
-		const result = await api( 'POST', '/receipts/link', formBody( form ) );
-		if ( button ) {
-			button.disabled = false;
 		}
 		showMessage(
 			form,
@@ -91,28 +82,31 @@ export function bindReceiptLink( form: HTMLFormElement ): void {
 export function bindReorder( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
+		const cart = form.dataset.orillacartCartUrl;
+		const result = await send(
+			form,
+			() =>
+				api< { missed: string[] } >(
+					'POST',
+					`/receipts/${ form.dataset.orillacartReorder ?? '' }/reorder`
+				),
+			// All in the cart: on to it, and Back opens the form again.
+			{
+				leaves: ( answer ) =>
+					answer.ok &&
+					answer.data.missed.length === 0 &&
+					cart !== undefined &&
+					cart !== '',
+			}
 		);
-		if ( button?.disabled ) {
+		if ( result === null ) {
 			return;
-		}
-		if ( button ) {
-			button.disabled = true;
-		}
-		const result = await api< { missed: string[] } >(
-			'POST',
-			`/receipts/${ form.dataset.orillacartReorder ?? '' }/reorder`
-		);
-		if ( button ) {
-			button.disabled = false;
 		}
 		if ( ! result.ok ) {
 			showMessage( form, failure( result ), 'error' );
 			return;
 		}
 		void refreshCartCount();
-		const cart = form.dataset.orillacartCartUrl;
 		if ( result.data.missed.length === 0 && cart ) {
 			window.location.assign( cart );
 			return;
@@ -144,10 +138,7 @@ export function bindReorder( form: HTMLFormElement ): void {
 export function bindReturn( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
-		);
-		if ( button?.disabled ) {
+		if ( isSending( form ) ) {
 			return;
 		}
 		const items = Array.from(
@@ -168,22 +159,24 @@ export function bindReturn( form: HTMLFormElement ): void {
 			);
 			return;
 		}
-		if ( button ) {
-			button.disabled = true;
-		}
 		const body = formBody( form );
-		const result = await api(
-			'POST',
-			`/receipts/${ form.dataset.orillacartReturn ?? '' }/returns`,
-			{ items, reason: body.reason, comment: body.comment ?? '' }
+		const result = await send(
+			form,
+			() =>
+				api(
+					'POST',
+					`/receipts/${ form.dataset.orillacartReturn ?? '' }/returns`,
+					{ items, reason: body.reason, comment: body.comment ?? '' }
+				),
+			{ leaves: ( answer ) => answer.ok }
 		);
+		if ( result === null ) {
+			return;
+		}
 		if ( result.ok ) {
 			window.location.hash = 'returns';
 			window.location.reload();
 			return;
-		}
-		if ( button ) {
-			button.disabled = false;
 		}
 		showMessage( form, failure( result ), 'error' );
 	} );

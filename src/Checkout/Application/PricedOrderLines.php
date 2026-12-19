@@ -224,6 +224,8 @@ final readonly class PricedOrderLines
             givenDescription: $given->description ?? '',
             addOnType: $line['add_on']['type'] ?? null,
             addOnLabel: $line['add_on']['label'] ?? '',
+            givenOwn: $line['given'] !== null && $line['own'],
+            priceSet: $line['set'],
         );
     }
 

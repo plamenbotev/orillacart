@@ -7,10 +7,12 @@ import {
 	RadioControl,
 	SelectControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	type ApiKey,
 	type AssistantAllowance,
@@ -19,6 +21,7 @@ import {
 	endAssistantAllowance,
 	fetchAssistantAllowances,
 	fetchAssistantChoices,
+	integrationKeys,
 	saveAssistantChoices,
 } from './api';
 
@@ -97,6 +100,8 @@ const RISKS = [
 	},
 ];
 
+const NONE: AssistantAllowance[] = [];
+
 interface Props {
 	apiKey: ApiKey;
 	catalogue: AssistantCatalogue;
@@ -113,30 +118,40 @@ interface Props {
  * @param props.onClose   Closes the dialog.
  */
 export function AssistantModal( { apiKey, catalogue, onClose }: Props ) {
-	const [ choices, setChoices ] = useState< AssistantChoices | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ saving, setSaving ] = useState( false );
-	const [ allowances, setAllowances ] = useState< AssistantAllowance[] >(
-		[]
-	);
-
-	useEffect( () => {
-		fetchAssistantChoices( apiKey.id )
-			.then( setChoices )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) );
-		fetchAssistantAllowances( apiKey.id )
-			.then( ( answer ) => setAllowances( answer.allowances ) )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) );
-	}, [ apiKey.id ] );
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const loaded =
+		useServer(
+			integrationKeys.assistant( apiKey.id ),
+			() => fetchAssistantChoices( apiKey.id ),
+			{ onError: fail }
+		).data ?? null;
+	const form = useForm< AssistantChoices | null >( loaded, {
+		onError: fail,
+	} );
+	const choices = form.draft;
+	const setChoices = form.set;
+	const saving = form.busy;
+	const allowancesKey = integrationKeys.allowances( apiKey.id );
+	const allowances: AssistantAllowance[] =
+		useServer( allowancesKey, () => fetchAssistantAllowances( apiKey.id ), {
+			onError: fail,
+		} ).data?.allowances ?? NONE;
 
 	const titleOf = ( name: string ): string =>
 		catalogue.areas
 			.flatMap( ( area ) => area.tools )
 			.find( ( tool ) => tool.name === name )?.title ?? name;
-	const askAgain = ( tool?: string ) =>
-		endAssistantAllowance( apiKey.id, tool )
-			.then( ( answer ) => setAllowances( answer.allowances ) )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) );
+	const askAgain = async ( tool?: string ) => {
+		try {
+			remember(
+				allowancesKey,
+				await endAssistantAllowance( apiKey.id, tool )
+			);
+		} catch ( failure ) {
+			fail( failure );
+		}
+	};
 
 	const toggle = < T, >( list: T[], value: T, on: boolean ): T[] =>
 		on
@@ -162,13 +177,24 @@ export function AssistantModal( { apiKey, catalogue, onClose }: Props ) {
 				<form
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						setSaving( true );
-						saveAssistantChoices( apiKey.id, choices )
-							.then( onClose )
-							.catch( ( failure ) =>
-								setError( errorMessage( failure ) )
+						void form
+							.save(
+								( sent ) =>
+									saveAssistantChoices(
+										apiKey.id,
+										sent ?? choices
+									),
+								{ form: ( saved ) => saved }
 							)
-							.finally( () => setSaving( false ) );
+							.then( ( saved ) => {
+								if ( saved !== undefined ) {
+									remember(
+										integrationKeys.assistant( apiKey.id ),
+										saved
+									);
+									onClose();
+								}
+							} );
 					} }
 				>
 					<h3>{ __( 'Ask me first when', 'orillacart' ) }</h3>

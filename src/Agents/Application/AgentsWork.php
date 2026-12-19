@@ -8,6 +8,7 @@ use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Reports\Application\Dto\ReportQuery;
 use OrillaCart\Reports\Application\Reports;
 use OrillaCart\Reports\Domain\InvalidPeriod;
+use OrillaCart\Shared\Domain\Text;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -31,7 +32,7 @@ final readonly class AgentsWork
      *     days: int,
      *     currency: string,
      *     platforms: list<array{platform: string, started: int, handed: int, completed: int, last: string, abandoned: int, orders: int, total: string}>,
-     *     errors: list<array{at: string, platform: string, operation: string, code: string, text: string}>
+     *     errors: list<array{at: string, platform: string|Text, operation: string, code: string, text: string}>
      * }
      */
     public function overview(): array
@@ -59,6 +60,9 @@ final readonly class AgentsWork
             ];
         }
 
-        return ['days' => self::DAYS, 'currency' => $currency, 'platforms' => $platforms, 'errors' => $this->errors->last()];
+        // An unproven caller's error is under no platform's name: anyone may name any, unsigned.
+        $errors = array_map(static fn(array $error): array => ['platform' => $error['platform'] === AgentErrors::UNPROVEN ? new Text('An agent that did not sign its request') : $error['platform']] + $error, $this->errors->last());
+
+        return ['days' => self::DAYS, 'currency' => $currency, 'platforms' => $platforms, 'errors' => $errors];
     }
 }

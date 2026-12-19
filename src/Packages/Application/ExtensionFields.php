@@ -13,6 +13,7 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Persistence\Transactions;
+use Psr\Clock\ClockInterface;
 
 /**
  * The fields the enabled extensions declare on the shop's products, orders and customers (`fields on product {
@@ -25,7 +26,8 @@ final readonly class ExtensionFields implements ExtensionFieldValues
     /** The REST path's plural and the owner kind it names. */
     public const array KINDS = ['products' => 'product', 'orders' => 'order', 'customers' => 'customer'];
 
-    public function __construct(private PackageService $packages, private ObjectStore $store, private Accounts $accounts, private Transactions $transactions) {}
+    /** @param ClockInterface $clock the shop's (ShopTimeClock): its zone is what a date without one is read in */
+    public function __construct(private PackageService $packages, private ObjectStore $store, private Accounts $accounts, private Transactions $transactions, private ClockInterface $clock) {}
 
     /**
      * What the enabled extensions declare on one of the shop's kinds, one section per extension that declares
@@ -125,7 +127,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
                 throw new PackageRuleViolation(\sprintf('The field "%s" is written by the extension\'s scripts only.', $field->label), 'orillacart_readonly_extension_field');
             }
             try {
-                $checked[$field->name] = ObjectDefinitions::check($section->declared(), [$field->name => $value], false)[$field->name];
+                $checked[$field->name] = ObjectDefinitions::check($section->declared(), [$field->name => $value], false, $this->clock->now())[$field->name];
             } catch (ScriptError $e) {
                 throw new PackageRuleViolation($e->getMessage(), 'orillacart_invalid_extension_field', $e);
             }
@@ -166,7 +168,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
      *
      * @throws \InvalidArgumentException for text the field does not take, with why
      */
-    public static function parse(FieldSection $section, FieldSpec $field, string $text): mixed
+    public function parse(FieldSection $section, FieldSpec $field, string $text): mixed
     {
         $text = trim($text);
         if ($text === '') {
@@ -183,7 +185,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
             default => $text,
         };
         try {
-            return ObjectDefinitions::check($section->declared(), [$field->name => $value], false)[$field->name];
+            return ObjectDefinitions::check($section->declared(), [$field->name => $value], false, $this->clock->now())[$field->name];
         } catch (ScriptError $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }

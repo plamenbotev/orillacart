@@ -126,6 +126,6 @@ final class FilterBudgetTest extends TestCase
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
 
-        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'budget_' . substr(md5($source), 0, 8), $budget);
+        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'budget_' . substr(md5($source), 0, 8), \OrillaCart\Scripting\Application\Dto\RunSetup::within($budget));
     }
 }

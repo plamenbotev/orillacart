@@ -13,15 +13,13 @@ import {
 	SelectControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
-import { fetchTerms, type Named, TermTokens } from '../shared/CatalogTokens';
-import {
-	fetchStorefrontSettings,
-	type StorefrontSettings,
-} from '../settings/storefront';
+import { TermTokens } from '../shared/CatalogTokens';
+import { useServer } from '../shared/query';
+import { useTerms } from './choices';
+import { fetchStorefrontSettings } from '../settings/storefront';
 
 type ProgressAttributes = { showBar: boolean };
 
@@ -144,14 +142,10 @@ export function PromotionProgressEdit( {
  * The notice as the shop has it, for those who may read the storefront's settings; what it is for otherwise.
  */
 export function StoreNoticeEdit() {
-	const [ settings, setSettings ] = useState< StorefrontSettings | null >(
-		null
-	);
-	useEffect( () => {
-		fetchStorefrontSettings()
-			.then( setSettings )
-			.catch( () => setSettings( null ) );
-	}, [] );
+	// Read only by those who may: for others the block says what it is for.
+	const settings =
+		useServer( [ 'storefront-settings' ], fetchStorefrontSettings ).data ??
+		null;
 	const shown =
 		settings !== null && settings.notice && settings.notice_text !== '';
 
@@ -189,12 +183,7 @@ export function BrandsEdit( {
 	attributes,
 	setAttributes,
 }: EditProps< BrandsAttributes > ) {
-	const [ brands, setBrands ] = useState< Named[] >( [] );
-	useEffect( () => {
-		fetchTerms( 'orillacart_brand' )
-			.then( setBrands )
-			.catch( () => setBrands( [] ) );
-	}, [] );
+	const brands = useTerms( 'orillacart_brand' );
 
 	return (
 		<div { ...useBlockProps() }>

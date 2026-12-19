@@ -11,7 +11,6 @@ import {
 import { registerBlockType } from '@wordpress/blocks';
 import {
 	CheckboxControl,
-	ComboboxControl,
 	PanelBody,
 	Placeholder,
 	RangeControl,
@@ -19,12 +18,20 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import type { ReactNode } from 'react';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
-import { fetchProducts, type Named } from '../shared/CatalogTokens';
+import { ProductChooser } from './ProductChooser';
+
+/** The product field of the product's blocks. */
+const productField = () => ( {
+	label: __( 'Product', 'orillacart' ),
+	help: __(
+		'Empty: the product of the page, or of the card it is in.',
+		'orillacart'
+	),
+} );
 
 type Attributes = Record< string, unknown > & { productId: number };
 
@@ -69,54 +76,6 @@ function withService(
 	}
 	return SHARE_SERVICES.map( ( { value } ) => value ).filter( ( value ) =>
 		chosen.has( value )
-	);
-}
-
-/**
- * Chooses the product a block shows on pages that are not the product's own (a landing page).
- *
- * @param props          The chooser's properties.
- * @param props.value    The product's id; 0 for the page's or the card's.
- * @param props.onChange Receives the new id.
- */
-function ProductChooser( {
-	value,
-	onChange,
-}: {
-	value: number;
-	onChange: ( id: number ) => void;
-} ) {
-	const [ found, setFound ] = useState< Named[] >( [] );
-	useEffect( () => {
-		if ( value > 0 ) {
-			fetchProducts( { include: [ value ] } )
-				.then( setFound )
-				.catch( () => setFound( [] ) );
-		}
-	}, [ value ] );
-
-	return (
-		<ComboboxControl
-			__next40pxDefaultSize
-			label={ __( 'Product', 'orillacart' ) }
-			help={ __(
-				'Empty: the product of the page, or of the card it is in.',
-				'orillacart'
-			) }
-			value={ value > 0 ? String( value ) : null }
-			options={ found.map( ( product ) => ( {
-				label: product.name,
-				value: String( product.id ),
-			} ) ) }
-			onFilterValueChange={ ( search ) => {
-				if ( search.trim().length >= 2 ) {
-					fetchProducts( { search } )
-						.then( setFound )
-						.catch( () => setFound( [] ) );
-				}
-			} }
-			onChange={ ( id ) => onChange( Number( id ) || 0 ) }
-		/>
 	);
 }
 
@@ -356,6 +315,7 @@ function ProductPartEdit( props: EditProps ) {
 			<InspectorControls>
 				<PanelBody title={ __( 'Product', 'orillacart' ) }>
 					<ProductChooser
+						{ ...productField() }
 						value={ attributes.productId }
 						onChange={ ( productId ) =>
 							setAttributes( { productId } )
@@ -466,6 +426,7 @@ function SingleProductEdit( {
 			<InspectorControls>
 				<PanelBody title={ __( 'Product', 'orillacart' ) }>
 					<ProductChooser
+						{ ...productField() }
 						value={ attributes.productId }
 						onChange={ ( productId ) =>
 							setAttributes( { productId } )
@@ -482,6 +443,7 @@ function SingleProductEdit( {
 					) }
 				>
 					<ProductChooser
+						{ ...productField() }
 						value={ 0 }
 						onChange={ ( productId ) =>
 							setAttributes( { productId } )

@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductService;
+use OrillaCart\Catalog\Application\TermNames;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 use OrillaCart\Exchange\Application\ProductImports;
 use OrillaCart\Jobs\Application\JobRunner;
 
@@ -77,8 +83,54 @@ final class ProductImportTest extends RestTestCase
         self::assertSame([], get_posts(['post_type' => ProductPostType::NAME, 'title' => 'Broken', 'post_status' => 'any', 'fields' => 'ids']), 'the refused row made nothing');
     }
 
+    public function testTermNamesComeBackFromWordPressAsTheyWereGiven(): void
+    {
+        $posts = new WordPressProductPosts();
+        $id = $posts->create('Bulb', 'draft');
+        $category = TermNames::path(['Imp Tables & Chairs', 'Big > small "one"']);
+        $posts->change($id, new ProductPostChange(categories: [$category], brands: ['Imp Brand & Co'], tags: ['Imp A | B', "Imp Rock 'n' roll", 'Imp C:\\Desk']));
+
+        $post = $posts->of([$id])[$id];
+        self::assertSame([[$category], ['Imp Brand & Co'], ['Imp A | B', 'Imp C:\\Desk', "Imp Rock 'n' roll"]], [$post->categories, $post->brands, $this->sorted($post->tags)], 'no &amp;: WordPress keeps the names encoded (PLAN 1102)');
+
+        // Given again, the names find the terms they made: none is made twice.
+        $count = static function (string $taxonomy): int {
+            $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false, 'fields' => 'ids', 'lang' => '']);
+
+            return \is_array($terms) ? \count($terms) : 0;
+        };
+        $before = [$count(ProductCategoryTaxonomy::NAME), $count(ProductTagTaxonomy::NAME), $count(ProductBrandTaxonomy::NAME)];
+        $posts->change($id, new ProductPostChange(categories: $post->categories, brands: $post->brands, tags: $post->tags));
+        self::assertSame($before, [$count(ProductCategoryTaxonomy::NAME), $count(ProductTagTaxonomy::NAME), $count(ProductBrandTaxonomy::NAME)]);
+        self::assertEquals($post, $posts->of([$id])[$id]);
+    }
+
+    /**
+     * @param list<string> $names
+     *
+     * @return list<string>
+     */
+    private function sorted(array $names): array
+    {
+        sort($names);
+
+        return $names;
+    }
+
     private function clean(): void
     {
+        foreach ([ProductCategoryTaxonomy::NAME, ProductTagTaxonomy::NAME, ProductBrandTaxonomy::NAME] as $taxonomy) {
+            $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false, 'search' => 'Imp ', 'lang' => '']);
+            foreach (\is_array($terms) ? $terms : [] as $term) {
+                if ($term instanceof \WP_Term) {
+                    $children = get_term_children($term->term_id, $taxonomy);
+                    foreach (\is_array($children) ? $children : [] as $child) {
+                        wp_delete_term(is_numeric($child) ? (int) $child : 0, $taxonomy);
+                    }
+                    wp_delete_term($term->term_id, $taxonomy);
+                }
+            }
+        }
         foreach (get_posts(['post_type' => ProductPostType::NAME, 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 's' => '']) as $left) {
             if (\in_array(get_the_title((int) $left), ['Café lamp', 'Broken', 'Bulb'], true)) {
                 wp_delete_post((int) $left, true);

@@ -47,7 +47,7 @@ const current = () =>
 
 describe( 'Debugger', () => {
 	it( 'steps through the run with the toolbar and shows the frames and variables', async () => {
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <Debugger recording={ recording } onClose={ () => {} } /> );
 
 		expect(
@@ -112,7 +112,7 @@ describe( 'Debugger', () => {
 
 	it( 'says when the recording is cut short and closes', async () => {
 		const onClose = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<Debugger
 				recording={ { ...recording, cut: true } }

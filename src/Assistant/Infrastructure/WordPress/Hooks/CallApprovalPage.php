@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\AssistantKeys;
 use OrillaCart\Assistant\Application\CallApprovals;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
@@ -133,7 +134,7 @@ final readonly class CallApprovalPage
                 $until = time() + $approval->allowFor * MINUTE_IN_SECONDS;
                 try {
                     $this->keys->allow($approval->keyId, $approval->userId, $approval->tool, $until);
-                    $this->log->record($approval->userId, 'POST', '/assistant/allowances', '/assistant/allowances/' . $approval->tool, ['key' => $approval->keyId, 'tool' => $approval->tool, 'until' => gmdate(\DATE_ATOM, $until)]);
+                    $this->log->record(RecordedChange::by($approval->userId, 'POST', '/assistant/allowances', '/assistant/allowances/' . $approval->tool, ['key' => $approval->keyId, 'tool' => $approval->tool, 'until' => gmdate(\DATE_ATOM, $until)]));
                 } catch (RuleViolation) {
                     // The key went meanwhile: the yes is for this call only.
                     $until = null;

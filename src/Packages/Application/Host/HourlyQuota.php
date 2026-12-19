@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application\Host;
 
 use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 
 /**
@@ -13,7 +13,8 @@ use OrillaCart\Shared\Http\Security\RateLimiter;
  * route that sends mail would otherwise relay it for anyone. Counted per extension by the shop's rate limiter
  * (guards `extension_emails`, 50 an hour, `extension_http`, 500 an hour, `extension_jobs`, 10 000 an hour, and
  * `extension_orders`, 500 orders placed an hour, each of which holds stock; changed with orillacart_rate_limits).
- * Over the cap the call is an `unavailable` failure the script sees, as a provider down for a while.
+ * Over the cap the run stops (LimitReached, which the script cannot catch and go on past) as `unavailable`, as a
+ * provider down for a while, with `retry_after`.
  */
 final readonly class HourlyQuota
 {
@@ -29,7 +30,7 @@ final readonly class HourlyQuota
     {
         $wait = $this->limiter->hit($guard, 'extension:' . $c->grant->extension);
         if ($wait !== null) {
-            throw new ScriptFailure(ScriptFailure::UNAVAILABLE, \sprintf('The extension made its %s for this hour; try again in %d minutes', $what, max(1, (int) ceil($wait / 60))), ['retry_after' => $wait]);
+            throw new LimitReached(\sprintf('The extension made its %s for this hour; try again in %d minutes', $what, max(1, (int) ceil($wait / 60))), ['retry_after' => $wait]);
         }
     }
 }

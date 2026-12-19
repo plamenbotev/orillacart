@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Integrations\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Integrations\Domain\OAuthToken;
 use OrillaCart\Integrations\Domain\OAuthTokenRepository;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepository
 {
@@ -20,15 +20,17 @@ final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepositor
 
     public function forRefresh(string $hash): ?OAuthToken
     {
-        $repository = $this->entityManager->getRepository(OAuthToken::class);
-        $token = $repository->findOneBy(['refreshHash' => $hash]) ?? $repository->findOneBy(['previousRefreshHash' => $hash]);
-        if ($token === null) {
-            return null;
-        }
-        // Read again under the row's lock: a refresh that ran meanwhile may have rotated it.
-        $this->entityManager->refresh($token, LockMode::PESSIMISTIC_WRITE);
+        return $this->locked('refreshHash', $hash) ?? $this->locked('previousRefreshHash', $hash);
+    }
 
-        return $token;
+    /**
+     * Found under the row's lock, as it is now (PLAN 1070): a refresh that ran meanwhile may have rotated it, and
+     * then it is found by the hash it had before.
+     */
+    private function locked(string $field, string $hash): ?OAuthToken
+    {
+        return LockedReads::one($this->entityManager, OAuthToken::class, $this->entityManager->createQueryBuilder()->select('t')->from(OAuthToken::class, 't')
+            ->where("t.{$field} = :hash")->setParameter('hash', $hash)->getQuery());
     }
 
     public function save(OAuthToken $token): void

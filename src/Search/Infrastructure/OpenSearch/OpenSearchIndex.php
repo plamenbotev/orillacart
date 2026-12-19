@@ -13,7 +13,6 @@ use OrillaCart\Search\Application\IndexRefusedFields;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\EngineSettingsRepository;
 use OrillaCart\Search\Domain\Facets;
-use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Lifecycle\Languages;
 
@@ -25,6 +24,11 @@ use OrillaCart\Shared\Lifecycle\Languages;
  */
 final readonly class OpenSearchIndex implements SearchIndex
 {
+    /**
+     * Writes answered once searches see them (refresh=wait_for): the index's generation moves after the answer
+     * (EngineSearchIndex), so a listing made before they are seen is not kept as the new generation's (PLAN 1100).
+     */
+    public const string BULK = '/_bulk?refresh=wait_for';
     /** Between a facet and its value in a variant's options: neither can hold it. */
     public const string SEPARATOR = "\u{1F}";
 
@@ -44,7 +48,6 @@ final readonly class OpenSearchIndex implements SearchIndex
         if ($documents === []) {
             return;
         }
-        IndexChanges::record();
         $settings = $this->settings->load();
         $lines = '';
         foreach ($documents as $document) {
@@ -59,7 +62,7 @@ final readonly class OpenSearchIndex implements SearchIndex
                 $lines .= wp_json_encode(['delete' => ['_index' => $settings->index, '_id' => self::translationId($document->productId, $locale)]]) . "\n";
             }
         }
-        $answer = $this->client->request($settings, 'POST', '/_bulk', $lines);
+        $answer = $this->client->request($settings, 'POST', self::BULK, $lines);
         if (($answer['errors'] ?? false) === true) {
             $message = 'OpenSearch refused a document of the batch: ' . self::firstError($answer);
             // dynamic: strict, and a field the index was not told of: the index is behind this version.
@@ -163,14 +166,13 @@ final readonly class OpenSearchIndex implements SearchIndex
         if ($productIds === []) {
             return;
         }
-        IndexChanges::record();
         $lines = '';
         foreach ($productIds as $productId) {
             foreach ([(string) $productId, ...array_map(static fn(string $locale): string => self::translationId($productId, $locale), $this->locales())] as $id) {
                 $lines .= wp_json_encode(['delete' => ['_index' => $settings->index, '_id' => $id]]) . "\n";
             }
         }
-        $answer = $this->client->request($settings, 'POST', '/_bulk', $lines);
+        $answer = $this->client->request($settings, 'POST', self::BULK, $lines);
         // A document that was not there is gone all the same; anything else leaves a product shoppers can find.
         foreach (\is_array($answer['items'] ?? null) ? $answer['items'] : [] as $item) {
             $delete = \is_array($item) && \is_array($item['delete'] ?? null) ? $item['delete'] : [];

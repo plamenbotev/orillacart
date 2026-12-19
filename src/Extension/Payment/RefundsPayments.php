@@ -18,8 +18,10 @@ interface RefundsPayments
      * refund again after the provider could not be reached, so a gateway that passes it to the provider as an
      * idempotency key never refunds twice.
      *
-     * @throws RefundRefused       the provider said no, such as for more than is left to refund
-     * @throws ProviderUnavailable the provider could not be reached or did not answer; the shop can try again
+     * @throws RefundRefused       the provider said no, such as for more than is left to refund: final, the refund
+     *                             is failed
+     * @throws ProviderUnavailable the provider could not be reached, did not answer, or is still working on the same
+     *                             id (as an HTTP 409 says): the refund waits, to be asked again under the same id
      */
     public function refund(RefundRequest $request, Settings $settings): RefundResult;
 }

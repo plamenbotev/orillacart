@@ -54,7 +54,7 @@ describe( 'SettingsScreen', () => {
 
 	it( 'saves every field with PUT', async () => {
 		serve( () => Promise.resolve( { ...stored, currency: 'USD' } ) );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		const currency = await screen.findByLabelText( 'Currency' );
@@ -95,7 +95,7 @@ describe( 'SettingsScreen', () => {
 
 	it( 'saves the other currencies with the settings, only when they changed', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		await screen.findByLabelText( 'Currency' );
@@ -149,7 +149,7 @@ describe( 'SettingsScreen', () => {
 			}
 			return undefined;
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		expect( await screen.findByLabelText( 'Currency' ) ).toHaveValue(
@@ -176,7 +176,7 @@ describe( 'SettingsScreen', () => {
 
 	it( 'asks before leaving the page with a currency changed', async () => {
 		serve();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		const field = await screen.findByLabelText( 'Offered currency' );
@@ -189,7 +189,7 @@ describe( 'SettingsScreen', () => {
 
 	it( 'offers the states of the shop country', async () => {
 		serve( () => Promise.resolve( stored ) );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		await user.selectOptions(
@@ -231,7 +231,7 @@ describe( 'SettingsScreen', () => {
 				},
 			} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SettingsScreen /> );
 
 		await screen.findByLabelText( 'Currency' );

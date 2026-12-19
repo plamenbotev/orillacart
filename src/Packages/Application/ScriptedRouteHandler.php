@@ -7,8 +7,8 @@ namespace OrillaCart\Packages\Application;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 
@@ -38,7 +38,7 @@ final readonly class ScriptedRouteHandler
         }
         [$loaded, $declaration] = $found;
         // Asked of the row, not of the list the routes were registered from: it may have stopped since.
-        if ($loaded->package->state() === PackageState::Stopped) {
+        if ($this->routes->stopped($loaded->slug)) {
             return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->name));
         }
         $spending = null;
@@ -53,7 +53,7 @@ final readonly class ScriptedRouteHandler
                     try {
                         $count();
                     } catch (HttpException $e) {
-                        throw new ScriptFailure(ScriptFailure::UNAVAILABLE, 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $e->details['retry_after'] ?? 60, 'too_many' => true]);
+                        throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => \is_int($e->details['retry_after'] ?? null) ? $e->details['retry_after'] : 60, 'too_many' => true]);
                     }
                 };
             }

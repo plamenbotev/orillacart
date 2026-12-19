@@ -12,6 +12,11 @@ final class SigningAgent
 {
     private const array CURVES = ['P-256' => ['prime256v1', 'sha256', 32], 'P-384' => ['secp384r1', 'sha384', 48]];
 
+    /** When its signatures say they were made (created); null for now. */
+    public ?int $at = null;
+    /** Whether its signatures leave out when they were made, as the shop refuses. */
+    public bool $undated = false;
+
     private ?\OpenSSLAsymmetricKey $ec = null;
     /** @var array{string, string, int} the curve's name for OpenSSL, its hash, and a number's bytes */
     private array $ecdsa = ['', '', 0];
@@ -70,6 +75,9 @@ final class SigningAgent
             $body === '' ? [] : ['content-digest', 'content-type'],
             array_values(array_intersect(['ucp-agent', 'signature-agent', 'idempotency-key'], array_keys($lower))),
         );
+        if (!$this->undated && !str_contains($parameters, ';created=')) {
+            $parameters = ';created=' . ($this->at ?? time()) . $parameters;
+        }
         $stated = '(' . implode(' ', array_map(static fn(string $component): string => '"' . $component . '"', $components)) . ');keyid="' . $this->keyId . '"' . $parameters;
         $lines = [];
         foreach ($components as $component) {

@@ -88,7 +88,7 @@ final readonly class DoctrineRedemptionRepository implements RedemptionRepositor
 
     public function forgetCustomer(int $customerId): void
     {
-        $this->entityManager->createQuery('UPDATE ' . CouponRedemption::class . ' r SET r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
+        $this->entityManager->createQuery('UPDATE ' . CouponRedemption::class . ' r SET r.version = r.version + 1, r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
         $this->loaded->reread(CouponRedemption::class);
     }
 }

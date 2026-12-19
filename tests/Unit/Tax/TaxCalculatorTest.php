@@ -64,7 +64,7 @@ final class TaxCalculatorTest extends TestCase
 
         $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography);
         $this->settings = new TaxSettingsService($taxSettings, $groups, new FixedExtensions(), $shopSettings, new Currencies(new MemoryCurrencySettings(), $shopSettings, new ChosenCurrency()));
-        $this->calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar()));
+        $this->calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()));
     }
 
     public function testARegionTaxingAtTheSellersAddressTaxesSalesWithinItThereAndOthersAtTheBuyers(): void
@@ -82,7 +82,7 @@ final class TaxCalculatorTest extends TestCase
         $service->addRate($group, new SaveTaxRate('US', 'CA', '7.25', 'California'));
         $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography);
         $settings = new TaxSettingsService($taxSettings, $groups, new FixedExtensions(), $shopSettings, new Currencies(new MemoryCurrencySettings(), $shopSettings, new ChosenCurrency()));
-        $calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar()));
+        $calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()));
         $houston = new TaxQuery($group, new TaxAddress('US', 'TX', '77002'));
         $california = new TaxQuery($group, new TaxAddress('US', 'CA', '90001'));
 

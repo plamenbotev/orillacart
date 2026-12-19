@@ -111,6 +111,9 @@ What happened to carts that reached checkout and did not become orders:
 The line below says how many of the carts that ordered after all had been reminded first. That is the honest
 measure of what the reminders do: some people come back by themselves.
 
+The list of the latest carts shows each shopper's email address only to staff who may also look at customers.
+Staff with the reports right alone see the same carts without the addresses.
+
 The record of carts left at checkout is deleted after the days set in **Settings › General › Keep history
 for (days)**.
 

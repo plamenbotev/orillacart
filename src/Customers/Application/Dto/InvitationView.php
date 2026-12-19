@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Customers\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * An invitation to make an account at the shop, as the shop's staff see it: whoever has the email elsewhere on the
  * network, it reads the same.
  */
+#[Shows(Capability::VIEW_CUSTOMERS)]
 final readonly class InvitationView
 {
     /**

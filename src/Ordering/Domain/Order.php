@@ -36,6 +36,11 @@ class Order
     /** How long a customer has to finish paying: at a provider before the order is cancelled, or again after it failed. */
     public const string PAYMENT_WINDOW = 'PT3H';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -264,7 +269,7 @@ class Order
     #[ORM\Column(type: 'decimal', precision: Money::PRECISION, scale: Money::DECIMALS, nullable: true)]
     private ?string $paidAmount = null;
 
-    /** @var list<array{id: string, label: string, answer: string}>|null answers to add-ons' checkout fields, with the labels they had */
+    /** @var list<array{id: string, label: string, answer: string, value?: string}>|null answers to add-ons' checkout fields, with the labels they had and what the form sent */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $fields = null;
 
@@ -1001,7 +1006,7 @@ class Order
      */
     public function fields(): array
     {
-        return array_map(static fn(array $row): FieldAnswer => new FieldAnswer($row['id'], $row['label'], $row['answer']), $this->fields ?? []);
+        return array_map(static fn(array $row): FieldAnswer => new FieldAnswer($row['id'], $row['label'], $row['answer'], $row['value'] ?? null), $this->fields ?? []);
     }
 
     /**
@@ -1026,11 +1031,11 @@ class Order
     /**
      * @param list<FieldAnswer> $fields
      *
-     * @return list<array{id: string, label: string, answer: string}>|null
+     * @return list<array{id: string, label: string, answer: string, value?: string}>|null
      */
     private static function fieldRows(array $fields): ?array
     {
-        return $fields === [] ? null : array_map(static fn(FieldAnswer $field): array => ['id' => $field->id, 'label' => $field->label, 'answer' => $field->answer], $fields);
+        return $fields === [] ? null : array_map(static fn(FieldAnswer $field): array => ['id' => $field->id, 'label' => $field->label, 'answer' => $field->answer] + ($field->value === null ? [] : ['value' => $field->value]), $fields);
     }
 
     /**
@@ -1153,14 +1158,15 @@ class Order
      * Replaces what an order on hold contains, as the shop repriced it. Only orders waiting for an offline
      * payment change: a paid order, or one being paid at a provider, keeps what was paid for.
      *
-     * @param list<LineDraft>                                  $lines        the items, the shipping and the fees, priced again
-     * @param array{reason: string, certificate: string}|null $taxExemption the exemption the new prices went by
-     * @param string|null                                      $taxProvider  the tax service that worked them out
+     * @param list<LineDraft> $lines the items, the shipping and the fees, priced again
      *
      * @throws OrderRuleViolation for an order not on hold, one without items, or one gift cards paid part of
      */
-    public function replaceItems(array $lines, ?ShippingChoice $shipping, ?Address $shippingAddress, Money $total, bool $pricesIncludeTax, ?array $taxExemption, ?string $taxProvider): void
+    public function replaceItems(array $lines, ?ShippingChoice $shipping, ?Address $shippingAddress, ItemsPriced $priced): void
     {
+        $total = $priced->total;
+        $pricesIncludeTax = $priced->pricesIncludeTax;
+        $taxProvider = $priced->taxProvider;
         $this->requireOnHold();
         if (array_filter($lines, static fn(LineDraft $line): bool => $line->type->isItem()) === []) {
             throw new OrderRuleViolation('An order has at least one item.', 'orillacart_empty_order');
@@ -1188,7 +1194,10 @@ class Order
         $this->shipsInShopWords($shipping);
         $this->total = $total->toFixed();
         $this->pricesIncludeTax = $pricesIncludeTax;
-        $this->taxExemption = $taxExemption;
+        $this->taxExemption = $priced->taxExemption;
+        // The import scheme its goods come under now, as a new order keeps it.
+        $this->importScheme = $priced->importScheme === null ? null : mb_substr($priced->importScheme, 0, 10);
+        $this->importNumber = $priced->importScheme === null || $priced->importNumber === null ? null : mb_substr($priced->importNumber, 0, 20);
         if ($taxProvider !== $this->taxProvider) {
             // Another service, or none: what the one before recorded is not this order's any more.
             $this->taxReference = null;
@@ -1263,6 +1272,49 @@ class Order
         }
 
         return $this->paidAt === null ? $next : array_values(array_filter($next, static fn(OrderStatus $status): bool => $status !== OrderStatus::Cancelled));
+    }
+
+    /**
+     * The stock the order holds in the shop, whatever its status or payment says of it otherwise
+     * (OrderStatus::holdsStock()): what its lines took while it waits for the money or is prepared, paid or not.
+     * None once it shipped (sold) or closed (given back). The one owner of which stock an order holds.
+     *
+     * @return list<TakenItem>
+     */
+    public function stockHeld(): array
+    {
+        if (!$this->status->holdsStock()) {
+            return [];
+        }
+        $held = [];
+        foreach ($this->lines as $line) {
+            array_push($held, ...$line->stockTaken());
+        }
+
+        return $held;
+    }
+
+    /**
+     * A test order is removed (design 62): the stock it holds (stockHeld()) is let go of, whatever its payment, and
+     * returned to the caller, which puts it back in the same change. A sale is never removed.
+     *
+     * @return list<TakenItem>
+     *
+     * @throws OrderRuleViolation for an order that is not a test
+     */
+    public function discardTest(): array
+    {
+        if (!$this->isTest()) {
+            throw new OrderRuleViolation('Order #%d is a sale, not a test order: it stays.', 'orillacart_order_not_test', values: [$this->id()]);
+        }
+        $held = $this->stockHeld();
+        if ($held !== []) {
+            foreach ($this->lines as $line) {
+                $line->releaseStock();
+            }
+        }
+
+        return $held;
     }
 
     /**

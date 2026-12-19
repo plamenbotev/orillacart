@@ -177,6 +177,22 @@ final class CouponsAtCheckoutTest extends TestCase
         self::assertSame(['failed', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
     }
 
+    public function testALatePaymentDoesNotGiveACustomerTheirFirstOrderCodeTwice(): void
+    {
+        $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);
+        $owner = $this->cart([10, 1]);
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
+        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
+        // The first order closed, so the next is their first: it takes the code again. Then the first is paid late.
+        $again = $this->cart([20, 1]);
+        $this->shop->checkoutCodes->applyCoupon($again, new CouponCode('WELCOME'));
+        $this->shop->checkout->placeOrder($again, $this->order());
+
+        self::assertSame('the customer ordered since, and the code WELCOME is for a first order only', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'the order stays closed and the money goes back, saying why');
+        self::assertSame(['failed', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
+    }
+
     public function testOfTwoFirstOrdersPlacedAtOnceOnlyOneCountsAFirstOrderCode(): void
     {
         $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);

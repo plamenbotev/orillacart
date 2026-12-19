@@ -161,7 +161,13 @@ shipping and payment titles, forms, filters and email templates in each language
   removed, in the shop's own screens stays until WPML's translators change theirs (the owner's report,
   2026-10-29); then the newer one is taken. The others stay. A translation the shop would refuse (too long) is left
   out. Activating or updating the plugin, or activating WPML String Translation, registers every object;
-  `wp orillacart translations register` does too.
+  `wp orillacart translations register` does too. In the background both are done a page at a time
+  (`TranslationPackages::PAGE` objects a job, which queues the next page: a whole catalogue in one job outlived its
+  lock and started over each time, PLAN 1098); a source with many objects (products) pages by id
+  (`PagesItsIds`). Asked again while a walk is under way, the walk keeps its page and the one asked starts
+  from the first page once it ended (`Jobs::pushUnlessQueued()`, the `_again` keys): before, the new request
+  emptied the walk's page and it began again. A finished WPML job of one of the shop's packages takes back that package alone; a job of a
+  post (a product's text) takes back nothing, and one WPML does not describe takes back every package.
 - **Both ways** (PLAN 225): a translation typed in the shop's own screens goes to WPML when its object is saved,
   as a finished translation of its string (`icl_get_string_id`, `icl_add_string_translation`), unless WPML's
   translators changed theirs since WPML last gave it, which the next pull takes. An email template the shop

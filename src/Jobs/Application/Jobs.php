@@ -66,6 +66,29 @@ final readonly class Jobs
         $queue = $this->handlers->get($type)::queue();
         $now = $this->clock->now();
         $this->queue->push(array_map(static fn(array $job): NewJob => new NewJob($queue, $type, $job['payload'], $job['key'], $at ?? $now), $jobs), $now);
+        $this->wake($queue);
+    }
+
+    /**
+     * The job, unless its type has one with the key already, waiting or running: that one keeps its payload, as a
+     * job that walks pages in steps keeps its page. Whether it was added.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function pushUnlessQueued(string $type, array $payload, string $uniqueKey): bool
+    {
+        $queue = $this->handlers->get($type)::queue();
+        $now = $this->clock->now();
+        if (!$this->queue->add(new NewJob($queue, $type, $payload, $uniqueKey, $now), $now)) {
+            return false;
+        }
+        $this->wake($queue);
+
+        return true;
+    }
+
+    private function wake(string $queue): void
+    {
         if (!$this->afterResponse->detaches()) {
             return;
         }

@@ -13,6 +13,7 @@ use OrillaCart\Packages\Domain\PackageRuleViolation;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\TestResult;
+use OrillaCart\Scripting\Application\Dto\TestRun;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
@@ -91,7 +92,7 @@ final readonly class PackageTests
         try {
             $narrow = $readOnly ? static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED) : null;
             $isolate = new RolledBackTests($this->objects, $this->caches)->forARun();
-            $results = $this->tests->run($source, $scope, $grant, $isolate, $narrow, $manifest->needs(), $debug, Debugging::secrets($package, $manifest));
+            $results = $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->declaring($manifest->needs())->recording($debug, Debugging::secrets($package, $manifest)));
         } finally {
             $this->definitions->forget($slug);
         }

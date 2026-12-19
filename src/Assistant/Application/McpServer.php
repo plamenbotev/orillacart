@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Assistant\Application;
 
+use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
@@ -141,6 +142,9 @@ final readonly class McpServer
 
     /** The finder's names, which no other tool may take. */
     public const array FINDER = [self::FIND, self::DESCRIBE, self::RUN];
+
+    /** Why a yes did not run the call: it ran once on it already. */
+    private const string USED_ALREADY = "The owner's yes was used already: the call ran once on it. If it should run again, call it again for a new yes.";
 
     /** Why a yes did not run the call: what it would do is not what the owner read. */
     private const string CHANGED_SINCE = 'What the call would do changed since the owner was asked, so their yes does not cover it: nothing was done. Call it again to ask them about it as it is now.';
@@ -569,6 +573,12 @@ final readonly class McpServer
                     // The yes is for what the owner read; the shop changed since (an order's items, a balance).
                     return self::toolResult(ToolOutcome::refused(self::CHANGED_SINCE), $modern);
                 }
+                // A long question was put on the shop's page too: one question, one answer, spent once whichever way
+                // it came. The page's goes with the app's answer, and a yes there later lets nothing run; a page
+                // spent first (by another retry) means this yes ran already.
+                if ($page !== null && !$this->approvals->spend($page)) {
+                    return self::toolResult(ToolOutcome::refused(self::USED_ALREADY), $modern);
+                }
                 $content = \is_array($answer['content'] ?? null) ? $answer['content'] : [];
                 // Accepting the question is the yes; the box (on by default) lets them accept it unticked as a no.
                 if (($answer['action'] ?? null) === 'accept' && ($content[self::CONFIRM] ?? true) !== false && ($content[self::CONFIRM] ?? true) !== 'false') {
@@ -584,7 +594,7 @@ final readonly class McpServer
         $risk = self::RISK_WORDS[$tool->risk ?? ''] ?? '';
         if (mb_strlen($what) > self::ASK_MOST) {
             // Too long for a client's question: its start there, the whole of it on the shop's page.
-            $page ??= $this->approvals->ask($caller, $digest, $tool->title, $risk, $what, self::ASK_TTL, $tool->name, self::allowFor($tool, $caller));
+            $page ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $caller)), self::ASK_TTL);
             $what = mb_substr($what, 0, self::ASK_MOST) . "…\n\nThis is the start of it. The whole of it (" . mb_strlen($what) . ' characters) is on the shop\'s page, to read before answering, here or there: ' . $this->approvals->url($page);
         }
 
@@ -644,7 +654,7 @@ final readonly class McpServer
             }
 
             // Claimed before it runs: of two retries sent at once, one runs and the other is told.
-            return $this->approvals->spend($approval) ? null : self::toolResult(ToolOutcome::refused("The owner's yes was used already: the call ran once on it. If it should run again, call it again for a new yes."), $modern);
+            return $this->approvals->spend($approval) ? null : self::toolResult(ToolOutcome::refused(self::USED_ALREADY), $modern);
         }
         if ($approval?->state === CallApproval::REFUSED) {
             $this->approvals->spend($approval);
@@ -653,7 +663,7 @@ final readonly class McpServer
         }
         $risk = self::RISK_WORDS[$tool->risk ?? ''] ?? '';
         $what = $this->what($tool, $arguments, $caller);
-        $approval ??= $this->approvals->ask($caller, $digest, $tool->title, $risk, $what, self::ASK_TTL, $tool->name, self::allowFor($tool, $caller));
+        $approval ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $caller)), self::ASK_TTL);
         if ($openLink) {
             // The app opens the page; its own "accept" only says the owner went there, and the retry reads the page.
             return [

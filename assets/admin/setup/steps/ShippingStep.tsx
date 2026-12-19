@@ -5,7 +5,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { SettingFields, type SettingValues } from '../../shared/SettingFields';
@@ -15,14 +15,19 @@ import {
 	saveCarrier,
 	type ShippingMethod,
 } from '../../shipping/api';
+import { DecimalControl, MoneyControl } from '../../shared/MoneyControl';
+import { useServer } from '../../shared/query';
 import {
 	fetchShippingZones,
 	type SettingsTest,
+	setupKeys,
 	type ShippingZone,
 	testShippingSettings,
 } from '../api';
 import { answered, text, type StepProps } from './types';
 import { Skeleton } from '../../shared/ui';
+
+const NO_METHODS: ShippingMethod[] = [];
 
 interface ZonePrices {
 	zone: string;
@@ -51,7 +56,6 @@ const ZONE_NAMES: Record< ShippingZone[ 'id' ], string > = {
  */
 export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 	const given = answered( answers, 'shipping' );
-	const [ zones, setZones ] = useState< ShippingZone[] | null >( null );
 	const [ name, setName ] = useState(
 		text( given, 'name', __( 'Standard shipping', 'orillacart' ) )
 	);
@@ -77,36 +81,36 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 		hours: savedPickup?.hours ?? '',
 		fee: savedPickup?.fee ?? '0',
 	} );
-	const [ methods, setMethods ] = useState< ShippingMethod[] >( [] );
 	const [ busy, setBusy ] = useState( false );
 
-	useEffect( () => {
-		fetchShippingZones()
-			.then( ( found ) => {
-				setZones( found );
-				const before = Array.isArray( given.zones )
-					? ( given.zones as ZonePrices[] )
-					: [];
-				setPrices(
-					found.map(
-						( zone ) =>
-							before.find(
-								( saved ) => saved.zone === zone.id
-							) ?? {
-								zone: zone.id,
-								prices:
-									zone.id === 'home' ? 'free_above' : 'flat',
-								price: zone.id === 'home' ? '4.90' : '12.90',
-								free_above: zone.id === 'home' ? '50' : '',
-								weights: [ { up_to: '2', price: '4.90' } ],
-							}
-					)
-				);
-			} )
-			.catch( fail );
-		fetchShippingMethods().then( setMethods ).catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
+	const zones =
+		useServer( setupKeys.zones, fetchShippingZones, { onError: fail } )
+			.data ?? null;
+	const methods =
+		useServer( setupKeys.shippingMethods, fetchShippingMethods, {
+			onError: fail,
+		} ).data ?? NO_METHODS;
+	// The prices start from the answers given, for each zone, once the zones are read.
+	const [ priced, setPriced ] = useState( false );
+	if ( zones !== null && ! priced ) {
+		setPriced( true );
+		const found = zones;
+		const before = Array.isArray( given.zones )
+			? ( given.zones as ZonePrices[] )
+			: [];
+		setPrices(
+			found.map(
+				( zone ) =>
+					before.find( ( saved ) => saved.zone === zone.id ) ?? {
+						zone: zone.id,
+						prices: zone.id === 'home' ? 'free_above' : 'flat',
+						price: zone.id === 'home' ? '4.90' : '12.90',
+						free_above: zone.id === 'home' ? '50' : '',
+						weights: [ { up_to: '2', price: '4.90' } ],
+					}
+			)
+		);
+	}
 
 	if ( zones === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -187,10 +191,8 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 					/>
 					{ ( row.prices === 'flat' ||
 						row.prices === 'free_above' ) && (
-						<TextControl
-							__next40pxDefaultSize
+						<MoneyControl
 							label={ __( 'Costs', 'orillacart' ) }
-							inputMode="decimal"
 							value={ row.price }
 							onChange={ ( value ) =>
 								change( row.zone, { price: value } )
@@ -198,10 +200,8 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 						/>
 					) }
 					{ row.prices === 'free_above' && (
-						<TextControl
-							__next40pxDefaultSize
+						<MoneyControl
 							label={ __( 'Free for orders from', 'orillacart' ) }
-							inputMode="decimal"
 							value={ row.free_above }
 							onChange={ ( value ) =>
 								change( row.zone, { free_above: value } )
@@ -215,13 +215,11 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 									key={ index }
 									className="orillacart-setup__row"
 								>
-									<TextControl
-										__next40pxDefaultSize
+									<DecimalControl
 										label={ `${ __(
 											'Up to',
 											'orillacart'
 										) } (${ unit })` }
-										inputMode="decimal"
 										value={ band.up_to }
 										onChange={ ( value ) =>
 											change( row.zone, {
@@ -237,10 +235,8 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 											} )
 										}
 									/>
-									<TextControl
-										__next40pxDefaultSize
+									<MoneyControl
 										label={ __( 'Costs', 'orillacart' ) }
-										inputMode="decimal"
 										value={ band.price }
 										onChange={ ( value ) =>
 											change( row.zone, {
@@ -378,17 +374,23 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 					variant="secondary"
 					isBusy={ busy }
 					disabled={ busy }
-					onClick={ () => {
+					onClick={ async () => {
 						setBusy( true );
-						testShippingSettings( method.id, values, null )
-							.then( setTest )
-							.catch( ( error: unknown ) =>
-								setTest( {
-									works: false,
-									problem: errorMessage( error ),
-								} )
-							)
-							.finally( () => setBusy( false ) );
+						try {
+							setTest(
+								await testShippingSettings(
+									method.id,
+									values,
+									null
+								)
+							);
+						} catch ( error ) {
+							setTest( {
+								works: false,
+								problem: errorMessage( error ),
+							} );
+						}
+						setBusy( false );
 					} }
 				>
 					{ __( 'Test', 'orillacart' ) }
@@ -399,7 +401,7 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 				disabled={ busy }
 				onClick={ () => {
 					setBusy( true );
-					saveCarrier( null, {
+					void saveCarrier( null, {
 						name: method.name,
 						active: true,
 						position: 0,
@@ -415,17 +417,16 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 						delivery_max_days: null,
 					} )
 						.then( () =>
-							setStatus(
-								__(
-									'Saved as a carrier: checkout offers its prices.',
-									'orillacart'
-								)
+							__(
+								'Saved as a carrier: checkout offers its prices.',
+								'orillacart'
 							)
 						)
-						.catch( ( error: unknown ) =>
-							setStatus( errorMessage( error ) )
-						)
-						.finally( () => setBusy( false ) );
+						.catch( ( error: unknown ) => errorMessage( error ) )
+						.then( ( said ) => {
+							setStatus( said );
+							setBusy( false );
+						} );
 				} }
 			>
 				{ __( 'Ship with it', 'orillacart' ) }

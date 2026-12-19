@@ -9,7 +9,7 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
@@ -20,8 +20,9 @@ import {
 	type Named,
 } from '../shared/CatalogTokens';
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
-import { useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { useForm } from '../shared/useForm';
 import {
 	deleteForm,
 	fetchForms,
@@ -32,10 +33,14 @@ import {
 } from './api';
 import { draftsOf, FieldsEditor, type FieldDraft } from './FieldsEditor';
 import { Page, Skeleton } from '../shared/ui';
+import { termsKey } from '../shared/catalogChoices';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
 
 const NEW = 'new';
+const FORMS = [ 'forms' ];
+const CATEGORIES = termsKey( 'orillacart_category' );
+const NO_CATEGORIES: Named[] = [];
 
 const PLACES: Record< Placement, string > = {
 	product: __( 'Product page', 'orillacart' ),
@@ -47,8 +52,6 @@ const PLACES: Record< Placement, string > = {
  * logo to print), or at checkout, answered for the order.
  */
 export function FormsScreen() {
-	const [ forms, setForms ] = useState< ShopForm[] | null >( null );
-	const [ categories, setCategories ] = useState< Named[] >( [] );
 	const [ selected, setSelectedNow ] = useState< number | typeof NEW | null >(
 		null
 	);
@@ -62,10 +65,13 @@ export function FormsScreen() {
 		setMessage( { status: 'error', text: errorMessage( error ) } );
 	};
 
-	useEffect( () => {
-		fetchForms().then( setForms ).catch( fail );
-		fetchTerms( 'orillacart_category' ).then( setCategories ).catch( fail );
-	}, [] );
+	const forms =
+		useServer( FORMS, fetchForms, { onError: fail } ).data ?? null;
+	const setForms = ( next: ShopForm[] ) => remember( FORMS, next );
+	const categories =
+		useServer( CATEGORIES, () => fetchTerms( 'orillacart_category' ), {
+			onError: fail,
+		} ).data ?? NO_CATEGORIES;
 
 	const notice = message !== null && (
 		<Notice status={ message.status } onRemove={ () => setMessage( null ) }>
@@ -235,6 +241,24 @@ interface FormCardProps {
 	onError: ( error: unknown ) => void;
 }
 
+type CardDraft = Omit< FormInput, 'fields' > & { fields: FieldDraft[] };
+
+/**
+ * A form as its card edits it; an empty one for a form not created yet.
+ *
+ * @param form The form as saved.
+ */
+const cardOf = ( form: ShopForm | null ): CardDraft => ( {
+	name: form?.name ?? '',
+	placement: form?.placement ?? 'product',
+	active: form?.active ?? true,
+	position: form?.position ?? 0,
+	scope: form?.scope ?? 'all',
+	category_ids: form?.category_ids ?? [],
+	product_ids: form?.product_ids ?? [],
+	fields: draftsOf( form?.fields ?? [] ),
+} );
+
 function FormCard( {
 	form,
 	categories,
@@ -243,41 +267,30 @@ function FormCard( {
 	onClose,
 	onError,
 }: FormCardProps ) {
-	const [ draft, setDraft ] = useState< Omit< FormInput, 'fields' > >( {
-		name: form?.name ?? '',
-		placement: form?.placement ?? 'product',
-		active: form?.active ?? true,
-		position: form?.position ?? 0,
-		scope: form?.scope ?? 'all',
-		category_ids: form?.category_ids ?? [],
-		product_ids: form?.product_ids ?? [],
-	} );
-	const [ fields, setFields ] = useState< FieldDraft[] >(
-		draftsOf( form?.fields ?? [] )
-	);
-	const [ saving, setSaving ] = useState( false );
+	// The form and its questions as they are edited: guarded until saved, and what is typed during a save stays.
+	const card = useForm( cardOf( form ), { onError } );
+	const { draft, busy: saving } = card;
+	const fields = draft.fields;
 	const [ confirming, setConfirming ] = useState( false );
-	// Changed since it opened or was last saved.
-	const [ touched, setTouched ] = useState( false );
-	useUnsavedChanges( touched );
-	const set = ( changes: Partial< typeof draft > ) => {
-		setDraft( { ...draft, ...changes } );
-		setTouched( true );
-	};
+	const set = ( changes: Partial< CardDraft > ) =>
+		card.set( ( current ) => ( { ...current, ...changes } ) );
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		setSaving( true );
-		saveForm( form?.id ?? null, {
-			...draft,
-			fields: fields.map( ( field ) => field.field ),
-		} )
+		void card
+			.save(
+				( sent ) =>
+					saveForm( form?.id ?? null, {
+						...sent,
+						fields: sent.fields.map( ( field ) => field.field ),
+					} ),
+				{ form: ( saved ) => cardOf( saved ) }
+			)
 			.then( ( saved ) => {
-				setTouched( false );
-				onSaved( saved );
-			} )
-			.catch( onError )
-			.finally( () => setSaving( false ) );
+				if ( saved !== undefined ) {
+					onSaved( saved );
+				}
+			} );
 	};
 
 	return (
@@ -433,10 +446,7 @@ function FormCard( {
 					<FieldsEditor
 						placement={ draft.placement }
 						drafts={ fields }
-						onChange={ ( changed ) => {
-							setFields( changed );
-							setTouched( true );
-						} }
+						onChange={ ( changed ) => set( { fields: changed } ) }
 					/>
 					<Flex justify="flex-start" style={ { marginTop: 16 } }>
 						<Button

@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * The files of an extension as they stood after one save: kept on every write, delete, import and restore, so a
  * manager can read what changed and go back to any of them.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'package_versions')]
 #[ORM\UniqueConstraint(name: 'package_version_number', columns: ['package_id', 'number'])]
 class PackageVersion

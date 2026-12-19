@@ -91,7 +91,7 @@ describe( 'PaymentsScreen', () => {
 						...( request.data as object ),
 					} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PaymentsScreen /> );
 
 		// The list first; a method's form opens from it.
@@ -152,7 +152,7 @@ describe( 'PaymentsScreen', () => {
 						fee_percent: '0.0000',
 					} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PaymentsScreen /> );
 
 		await user.click(

@@ -4,16 +4,19 @@ import {
 	Flex,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { useIntent } from '../shared/useIntent';
 import { type Address, EMPTY_ADDRESS } from '../shared/address';
 import { AddressFields } from '../shared/AddressFields';
 import {
 	adjustStoreCredit,
 	fetchStoreCredit,
-	type GiftCardDetail,
+	giftCardKeys,
 } from '../gift-cards/api';
 import { AdjustForm, BalanceEntries } from '../balances/BalanceCard';
 import { useConfirm } from '../shared/useConfirm';
@@ -23,6 +26,7 @@ import {
 	type Customer,
 	type CustomerGroup,
 	type CustomerNote,
+	customerKeys,
 	fetchNotes,
 	removeAddress,
 	removeNote,
@@ -58,8 +62,21 @@ export function CustomerCard( {
 	onSaved,
 	onError,
 }: CustomerCardProps ) {
-	const [ member, setMember ] = useState< number[] >(
-		customer.group_ids ?? []
+	// What the owner ticked, sent whole, one request after another: a quick second tick is not undone by the first.
+	const [ member, change ] = useIntent(
+		customer.group_ids,
+		( ids ) =>
+			setCustomerGroups( customer.id, ids ).then(
+				( saved ) => saved.group_ids
+			),
+		{
+			onSaved: ( ids ) =>
+				remember< Customer >(
+					customerKeys.record( customer.id ),
+					( shown ) => shown && { ...shown, group_ids: ids }
+				),
+			onError,
+		}
 	);
 
 	return (
@@ -91,22 +108,16 @@ export function CustomerCard( {
 										key={ group.id }
 										label={ group.name }
 										checked={ member.includes( group.id ) }
-										onChange={ ( on ) => {
-											const next = on
-												? [ ...member, group.id ]
-												: member.filter(
-														( id ) =>
-															id !== group.id
-													);
-											setCustomerGroups(
-												customer.id,
-												next
+										onChange={ ( on ) =>
+											change( ( ids ) =>
+												on
+													? [ ...ids, group.id ]
+													: ids.filter(
+															( id ) =>
+																id !== group.id
+														)
 											)
-												.then( ( saved ) =>
-													setMember( saved.group_ids )
-												)
-												.catch( onError );
-										} }
+										}
 									/>
 								) ) }
 							</>
@@ -151,14 +162,10 @@ function StoreCredit( {
 	customer,
 	onError,
 }: Pick< CustomerCardProps, 'customer' | 'onError' > ) {
-	const [ credit, setCredit ] = useState< GiftCardDetail | null >( null );
-	const failed = useRef( onError );
-	failed.current = onError;
-	useEffect( () => {
-		fetchStoreCredit( customer.id )
-			.then( setCredit )
-			.catch( ( failure: unknown ) => failed.current( failure ) );
-	}, [ customer.id ] );
+	const key = giftCardKeys.storeCredit( customer.id );
+	const credit =
+		useServer( key, () => fetchStoreCredit( customer.id ), { onError } )
+			.data ?? null;
 	if ( credit === null ) {
 		return null;
 	}
@@ -181,7 +188,7 @@ function StoreCredit( {
 				<AdjustForm
 					onAdjust={ ( change ) =>
 						adjustStoreCredit( customer.id, change )
-							.then( setCredit )
+							.then( ( adjusted ) => remember( key, adjusted ) )
 							.catch( ( failure: unknown ) => {
 								onError( failure );
 								throw failure;
@@ -193,6 +200,8 @@ function StoreCredit( {
 		</>
 	);
 }
+
+const NO_NOTES: CustomerNote[] = [];
 
 function day( at: string | null ): string {
 	return at === null ? '—' : shopDate( at );
@@ -244,23 +253,14 @@ function Notes( {
 	customer,
 	onError,
 }: Pick< CustomerCardProps, 'customer' | 'onError' > ) {
-	const [ notes, setNotes ] = useState< CustomerNote[] >( [] );
+	const key = customerKeys.notes( customer.id );
+	const notes =
+		useServer( key, () => fetchNotes( customer.id ), { onError } ).data ??
+		NO_NOTES;
 	const [ text, setText ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	useUnsavedChanges( text.trim() !== '' );
 	const [ confirmation, confirm ] = useConfirm();
-	// The screen hands a new onError each render: the notes load again only for another customer.
-	const failed = useRef( onError );
-	failed.current = onError;
-	useEffect( () => {
-		let current = true;
-		fetchNotes( customer.id )
-			.then( ( loaded ) => current && setNotes( loaded ) )
-			.catch( ( error: unknown ) => failed.current( error ) );
-		return () => {
-			current = false;
-		};
-	}, [ customer.id ] );
 
 	return (
 		<>
@@ -280,7 +280,10 @@ function Notes( {
 					setBusy( true );
 					addNote( customer.id, text )
 						.then( ( note ) => {
-							setNotes( ( shown ) => [ note, ...shown ] );
+							remember< CustomerNote[] >( key, ( shown ) => [
+								note,
+								...( shown ?? [] ),
+							] );
 							setText( '' );
 						} )
 						.catch( onError )
@@ -307,11 +310,14 @@ function Notes( {
 									() =>
 										void removeNote( customer.id, note.id )
 											.then( () =>
-												setNotes( ( shown ) =>
-													shown.filter(
-														( other ) =>
-															other.id !== note.id
-													)
+												remember< CustomerNote[] >(
+													key,
+													( shown ) =>
+														shown?.filter(
+															( other ) =>
+																other.id !==
+																note.id
+														)
 												)
 											)
 											.catch( onError )
@@ -451,40 +457,49 @@ function AddressForm( {
 	) => Promise< void >;
 	onCancel: () => void;
 } ) {
-	const [ address, setAddress ] = useState< Address >(
-		saved?.address ?? EMPTY_ADDRESS
+	const form = useForm(
+		{
+			address: saved?.address ?? EMPTY_ADDRESS,
+			billing: saved?.billing ?? false,
+			shipping: saved?.shipping ?? false,
+		},
+		// The address book says what went wrong.
+		{ onError: () => undefined }
 	);
-	const [ billing, setBilling ] = useState( saved?.billing ?? false );
-	const [ shipping, setShipping ] = useState( saved?.shipping ?? false );
-	const [ busy, setBusy ] = useState( false );
-	const [ opened ] = useState( () => [ address, billing, shipping ] );
-	useUnsavedChanges( differs( [ address, billing, shipping ], opened ) );
+	const { draft, busy } = form;
 
 	return (
 		<div className="orillacart-saved-address">
-			<AddressFields address={ address } onChange={ setAddress } />
+			<AddressFields
+				address={ draft.address }
+				onChange={ ( address ) => form.edit( 'address', address ) }
+			/>
 			<CheckboxControl
 				label={ __( 'Checkout uses it for billing', 'orillacart' ) }
-				checked={ billing }
+				checked={ draft.billing }
 				disabled={ saved?.billing ?? false }
-				onChange={ setBilling }
+				onChange={ ( on ) => form.edit( 'billing', on ) }
 			/>
 			<CheckboxControl
 				label={ __( 'Checkout uses it for shipping', 'orillacart' ) }
-				checked={ shipping }
+				checked={ draft.shipping }
 				disabled={ saved?.shipping ?? false }
-				onChange={ setShipping }
+				onChange={ ( on ) => form.edit( 'shipping', on ) }
 			/>
 			<Button
 				variant="primary"
 				isBusy={ busy }
 				disabled={ busy }
-				onClick={ () => {
-					setBusy( true );
-					void onSave( address, { billing, shipping } ).finally( () =>
-						setBusy( false )
-					);
-				} }
+				onClick={ () =>
+					void form.save(
+						( sent ) =>
+							onSave( sent.address, {
+								billing: sent.billing,
+								shipping: sent.shipping,
+							} ).then( () => sent ),
+						{ form: ( sent ) => sent }
+					)
+				}
 			>
 				{ __( 'Save address', 'orillacart' ) }
 			</Button>{ ' ' }

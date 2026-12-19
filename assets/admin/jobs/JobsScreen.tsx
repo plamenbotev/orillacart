@@ -7,7 +7,7 @@ import {
 	SelectControl,
 } from '@wordpress/components';
 import { DataViews, type Field, type View } from '@wordpress/dataviews';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { useConfirm } from '../shared/useConfirm';
@@ -17,9 +17,9 @@ import {
 	type Choice,
 	deleteFailedJobs,
 	type FailedJob,
-	type FailedJobPage,
 	fetchFailedJobs,
 	fetchOverview,
+	jobsKeys,
 	type JobCounts,
 	type Overview,
 	restartWorkers,
@@ -27,7 +27,7 @@ import {
 } from './api';
 import { laneLabel, typeLabel } from './labels';
 import './jobs.css';
-import { useLatest } from '../shared/useLatest';
+import { remember, reload, useServer } from '../shared/query';
 import { EmptyState, Page } from '../shared/ui';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
@@ -101,22 +101,23 @@ const megabytes = ( bytes: number ) =>
  * scheduled ahead and what the jobs did lately. It refreshes itself every few seconds.
  */
 export function JobsScreen() {
-	const [ overview, setOverview ] = useState< Overview | null >( null );
 	const [ message, setMessage ] = useState< Message >( null );
 	const [ failedChanged, setFailedChanged ] = useState( 0 );
 
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
 
-	const latestOverview = useLatest();
-	const load = useCallback( () => {
-		latestOverview( fetchOverview() ).then( setOverview ).catch( fail );
-	}, [ latestOverview ] );
+	const overview =
+		useServer( jobsKeys.overview, fetchOverview, { onError: fail } ).data ??
+		null;
+	const load = () => void reload( jobsKeys.overview );
 	useEffect( () => {
-		load();
-		const timer = window.setInterval( load, REFRESH );
+		const timer = window.setInterval(
+			() => void reload( jobsKeys.overview ),
+			REFRESH
+		);
 		return () => window.clearInterval( timer );
-	}, [ load ] );
+	}, [] );
 
 	const done = ( text: string ) => {
 		setMessage( { status: 'success', text } );
@@ -144,7 +145,7 @@ export function JobsScreen() {
 						onRestart={ () =>
 							restartWorkers()
 								.then( ( fresh ) => {
-									setOverview( fresh );
+									remember( jobsKeys.overview, fresh );
 									setMessage( {
 										status: 'success',
 										text: __(
@@ -433,23 +434,20 @@ function FailedCard( { overview, changed, onDone, onError }: FailedCardProps ) {
 		titleField: 'about',
 		layout: {},
 	} );
-	const [ page, setPage ] = useState< FailedJobPage | null >( null );
 	const [ open, setOpen ] = useState< FailedJob | null >( null );
 
+	const query = {
+		type: type === '' ? undefined : type,
+		page: view.page ?? 1,
+		per_page: view.perPage ?? 20,
+	};
 	// Again when the shop retried or deleted some, or when more failed.
-	const latest = useLatest();
-	useEffect( () => {
-		latest(
-			fetchFailedJobs( {
-				type: type === '' ? undefined : type,
-				page: view.page ?? 1,
-				per_page: view.perPage ?? 20,
-			} )
-		)
-			.then( setPage )
-			.catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ view.page, view.perPage, type, changed, overview.failed ] );
+	const page =
+		useServer(
+			jobsKeys.failed( query, changed, overview.failed ),
+			() => fetchFailedJobs( query ),
+			{ keepPrevious: true, onError }
+		).data ?? null;
 
 	const retry = ( choice: Choice ) =>
 		retryFailedJobs( choice )

@@ -86,11 +86,14 @@ final readonly class ScriptDocumentation
 
             A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
             (a search counts one more for every five records it reads, and what a shop function gives counts against
-            the values). A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
+            the values). A function checks the room left before it makes what it gives, so a value too large for
+            the budget stops the run before it is made. A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
             reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked, any other failure is
             a problem the shop logs. Ten failures in a row stop the extension; a manager enables it again after reading
             the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
-            HTTP calls and pushes 10 000 jobs an hour. Amounts a run answers the shop with (a rate, a fee, an
+            HTTP calls and pushes 10 000 jobs an hour; past that, or past a route's limit for its caller, the run
+            stops as unavailable, the script cannot catch it either, and it is not a failure that counts towards
+            stopping the extension. Amounts a run answers the shop with (a rate, a fee, an
             adjustment) are in the currency it was asked in: money in another is an error, never taken as this one.
 
             Routes are counted as the shop's own are (design 74). Signed-in callers are not counted, and a public read

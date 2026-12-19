@@ -24,6 +24,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Settings\Domain\ReportDay;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Security\Signatures;
 
 /**
@@ -109,7 +110,7 @@ final readonly class ProjectOrders implements KeepsFailures
         $counted = $order->paidAt !== null;
         // Counted on the day its money came, as filed periods want, or on the day it was placed: the shop's choice.
         $countedAt = $counted && $this->settings->current()->reportDay === ReportDay::Paid->value ? (string) $order->paidAt : $order->placedAt;
-        $day = new \DateTimeImmutable($countedAt)->setTimezone($zone)->setTime(0, 0);
+        $day = ShopTime::kept($countedAt)->setTimezone($zone)->setTime(0, 0);
         $address = $order->shippingAddress ?? $order->billing;
         $items = array_sum(array_map(static fn(OrderLineView $line): int => $line->quantity, $order->lines));
         // Facts are before tax: amounts that include it give it up here.
@@ -118,13 +119,13 @@ final readonly class ProjectOrders implements KeepsFailures
         // shared between them as the price after the discount is between its net and its tax.
         [$gross, $discount, $beforeTax] = self::itemsBeforeTax($order);
         $refunds = $counted ? array_values(array_filter($this->refunds->forOrder($order->number)->refunds, static fn(RefundView $refund): bool => $refund->status === 'done')) : [];
-        $refundDay = static fn(RefundView $refund): \DateTimeImmutable => new \DateTimeImmutable($refund->settledAt ?? $refund->createdAt)->setTimezone($zone)->setTime(0, 0);
+        $refundDay = static fn(RefundView $refund): \DateTimeImmutable => ShopTime::kept($refund->settledAt ?? $refund->createdAt)->setTimezone($zone)->setTime(0, 0);
 
         return new OrderFacts(
             new SoldOrder(
                 $order->number,
                 $day,
-                new \DateTimeImmutable($order->placedAt)->setTimezone(new \DateTimeZone('UTC')),
+                ShopTime::kept($order->placedAt)->setTimezone(new \DateTimeZone('UTC')),
                 $counted,
                 $order->status,
                 $order->currency,

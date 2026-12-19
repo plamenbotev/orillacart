@@ -18,6 +18,11 @@ class Subscriber
 {
     public const int MAX_CONSENT_LENGTH = 500;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -56,15 +61,13 @@ class Subscriber
     private ?\DateTimeImmutable $confirmedAt = null;
 
     /**
-     * @param bool $confirm whether it waits for its owner to confirm it from the email
-     *
      * @throws NewsletterRuleViolation without the words they agreed to
      */
-    public function __construct(string $email, string $firstName, string $lastName, string $consent, SignUpSource $source, \DateTimeImmutable $at, ?int $customerId, bool $confirm = false)
+    public function __construct(string $email, SignUp $signUp)
     {
         $this->email = self::normalize($email);
-        $this->customerId = $customerId;
-        $this->signUp($firstName, $lastName, $consent, $source, $at, $confirm);
+        $this->customerId = $signUp->customerId;
+        $this->signUp($signUp);
     }
 
     public static function normalize(string $email): string
@@ -73,22 +76,21 @@ class Subscriber
     }
 
     /**
-     * They sign up again: one who left agrees anew, to these words and from now, as one still waiting to confirm
-     * does; one subscribed keeps what they first agreed to.
+     * They sign up again: one who left agrees anew, to these words and from now. One subscribed keeps what they
+     * first agreed to, and so does one still waiting to confirm: the link they were sent confirms what they agreed
+     * to then, where and when, and a second tick of the box changes none of it.
      *
-     * @param bool $confirm whether it waits for its owner to confirm it from the email
-     *
-     * @return bool whether they were not subscribed
+     * @return bool whether they had left: false for one subscribed or still waiting to confirm
      *
      * @throws NewsletterRuleViolation without the words they agreed to
      */
-    public function subscribe(string $firstName, string $lastName, string $consent, SignUpSource $source, \DateTimeImmutable $at, ?int $customerId, bool $confirm = false): bool
+    public function subscribe(SignUp $signUp): bool
     {
-        $this->customerId ??= $customerId;
-        if ($this->isSubscribed()) {
+        $this->customerId ??= $signUp->customerId;
+        if ($this->unsubscribedAt === null) {
             return false;
         }
-        $this->signUp($firstName, $lastName, $consent, $source, $at, $confirm);
+        $this->signUp($signUp);
 
         return true;
     }
@@ -120,19 +122,19 @@ class Subscriber
         return $this->confirmedAt;
     }
 
-    private function signUp(string $firstName, string $lastName, string $consent, SignUpSource $source, \DateTimeImmutable $at, bool $confirm): void
+    private function signUp(SignUp $signUp): void
     {
-        $consent = trim($consent);
+        $consent = trim($signUp->consent);
         if ($consent === '' || mb_strlen($consent) > self::MAX_CONSENT_LENGTH) {
             throw new NewsletterRuleViolation('A sign-up keeps the words agreed to, in 1 to %d characters.', 'orillacart_invalid_consent', values: [self::MAX_CONSENT_LENGTH]);
         }
-        $this->firstName = mb_substr(trim($firstName), 0, 100);
-        $this->lastName = mb_substr(trim($lastName), 0, 100);
+        $this->firstName = mb_substr(trim($signUp->firstName), 0, 100);
+        $this->lastName = mb_substr(trim($signUp->lastName), 0, 100);
         $this->consent = $consent;
-        $this->source = $source;
-        $this->subscribedAt = $at;
+        $this->source = $signUp->source;
+        $this->subscribedAt = $signUp->at;
         $this->unsubscribedAt = null;
-        $this->pending = $confirm;
+        $this->pending = $signUp->confirm;
         $this->confirmedAt = null;
     }
 

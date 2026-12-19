@@ -29,7 +29,13 @@ deptrac:
     - name: SharedKernel
       collectors:
         - type: directory
-          value: 'src/Shared/(?!Domain/).*'
+          value: 'src/Shared/(?!Domain/|Persistence/Doctrine/).*'
+    # How every repository does what one must do the same everywhere (LockedReads: a lock taken at the first read,
+    # PLAN 1070): Doctrine, for the modules' Infrastructure alone.
+    - name: SharedDoctrine
+      collectors:
+        - type: directory
+          value: 'src/Shared/Persistence/Doctrine/.*'
     - name: Platform
       collectors:
         - type: directory
@@ -137,8 +143,11 @@ deptrac:
       - Symfony
       - Psr
       - WordPress
+      - SharedDoctrine
     SharedDomain:
       - DoctrineMapping
+    SharedDoctrine:
+      - Doctrine
     SharedKernel:
       - Extension
       - SharedDomain
@@ -147,6 +156,7 @@ deptrac:
       - Psr
       - WordPress
     Platform:
+      - SharedDoctrine
       - Extension
       - Domain
       - Application

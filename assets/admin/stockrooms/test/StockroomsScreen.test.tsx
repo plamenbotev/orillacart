@@ -54,7 +54,7 @@ describe( 'StockroomsScreen', () => {
 		serve( ( request ) =>
 			Promise.resolve( { id: 2, ...( request.data as object ) } )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StockroomsScreen /> );
 
 		await screen.findByRole( 'heading', { name: 'Sofia' } );
@@ -96,7 +96,7 @@ describe( 'StockroomsScreen', () => {
 
 	it( 'deletes a stockroom after a second click', async () => {
 		serve( () => Promise.resolve( null ) );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <StockroomsScreen /> );
 
 		await user.click(

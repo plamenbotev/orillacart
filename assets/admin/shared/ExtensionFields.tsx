@@ -5,46 +5,58 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useMemo, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchRecordFields,
+	recordKey,
 	saveRecordFields,
 	type ExtensionValues,
 	type FieldSection,
 	type FieldSpec,
 	type RecordKind,
 } from './extensionFieldsApi';
-import { Section, useSave } from './ui';
+import { MoneyControl } from './MoneyControl';
+import { remember, useServer } from './query';
+import { Section } from './ui';
+import { useForm } from './useForm';
 import './extension-fields.css';
 
 type Draft = Record< string, string | boolean >;
 
+const NONE: FieldSection[] = [];
+const NO_VALUES: Record< string, unknown > = {};
+
 /**
- * The fields the enabled extensions declare on a kind, read once for the screen.
+ * The fields the enabled extensions declare on a kind, read once for the page.
  *
  * @param kind The kind.
  * @return The sections; empty until read, and when no extension declares any.
  */
 export function useRecordFields( kind: RecordKind ): FieldSection[] {
-	const [ sections, setSections ] = useState< FieldSection[] >( [] );
-	useEffect( () => {
-		let current = true;
-		fetchRecordFields( kind )
-			.then( ( found ) => {
-				if ( current ) {
-					setSections( found );
-				}
-			} )
-			.catch( () => {
-				// The record's screen works without them.
-			} );
-		return () => {
-			current = false;
-		};
-	}, [ kind ] );
-	return sections;
+	// The record's screen works without them: a failure shows none.
+	return (
+		useServer( [ 'record-fields', kind ], () => fetchRecordFields( kind ), {
+			once: true,
+		} ).data ?? NONE
+	);
+}
+
+/**
+ * An extension's values as its controls show them.
+ *
+ * @param section What the extension declared.
+ * @param values  Its values on the record.
+ */
+function toDrafts(
+	section: FieldSection,
+	values: Record< string, unknown >
+): Draft {
+	const draft: Draft = {};
+	for ( const spec of section.fields ) {
+		draft[ spec.name ] = toDraft( spec, values[ spec.name ] );
+	}
+	return draft;
 }
 
 /**
@@ -178,6 +190,17 @@ function FieldControl( {
 		);
 	}
 	const text = typeof value === 'string' ? value : '';
+	if ( spec.kind === 'money' ) {
+		return (
+			<MoneyControl
+				label={ spec.label }
+				help={ help }
+				value={ text }
+				disabled={ spec.readonly }
+				onChange={ onChange }
+			/>
+		);
+	}
 	if ( spec.kind === 'choice' ) {
 		return (
 			<SelectControl
@@ -223,7 +246,6 @@ function FieldControl( {
 			label={ spec.label }
 			help={ help }
 			type={ INPUT_TYPES[ spec.kind ] ?? 'text' }
-			inputMode={ spec.kind === 'money' ? 'decimal' : undefined }
 			value={ text }
 			disabled={ spec.readonly }
 			onChange={ onChange }
@@ -250,16 +272,9 @@ interface BlockProps {
  * @param props.onError Receives a save that failed.
  */
 function Block( { kind, id, section, values, onError }: BlockProps ) {
-	const initial = useMemo( () => {
-		const draft: Draft = {};
-		for ( const spec of section.fields ) {
-			draft[ spec.name ] = toDraft( spec, values[ spec.name ] );
-		}
-		return draft;
-	}, [ section, values ] );
-	const [ draft, setDraft ] = useState< Draft >( initial );
-	useEffect( () => setDraft( initial ), [ initial, id ] );
-	const [ busy, save ] = useSave( onError );
+	// Compared by what it holds: the record read again, or a new object of the same values, keeps what is typed.
+	const form = useForm( toDrafts( section, values ), { onError } );
+	const { draft, busy } = form;
 	const editable = section.fields.some( ( spec ) => ! spec.readonly );
 
 	const submit = () => {
@@ -277,18 +292,30 @@ function Block( { kind, id, section, values, onError }: BlockProps ) {
 			onError( error );
 			return;
 		}
-		void save(
-			() => saveRecordFields( kind, id, section.extension, fields ),
-			__( 'Saved.', 'orillacart' )
-		).then( ( saved ) => {
-			if ( saved ) {
-				const next: Draft = {};
-				for ( const spec of section.fields ) {
-					next[ spec.name ] = toDraft( spec, saved[ spec.name ] );
+		void form
+			.save(
+				() => saveRecordFields( kind, id, section.extension, fields ),
+				{
+					form: ( saved ) => toDrafts( section, saved ),
+					saved: __( 'Saved.', 'orillacart' ),
 				}
-				setDraft( next );
-			}
-		} );
+			)
+			.then( ( saved ) => {
+				if ( saved !== undefined ) {
+					// The record everywhere it is shown carries the extension's values as saved.
+					remember< { extensions?: ExtensionValues | null } >(
+						recordKey( kind, id ),
+						( record ) =>
+							record && {
+								...record,
+								extensions: {
+									...record.extensions,
+									[ section.extension ]: saved,
+								},
+							}
+					);
+				}
+			} );
 	};
 
 	return (
@@ -302,12 +329,7 @@ function Block( { kind, id, section, values, onError }: BlockProps ) {
 					<FieldControl
 						spec={ spec }
 						value={ draft[ spec.name ] ?? '' }
-						onChange={ ( value ) =>
-							setDraft( ( d ) => ( {
-								...d,
-								[ spec.name ]: value,
-							} ) )
-						}
+						onChange={ ( value ) => form.edit( spec.name, value ) }
 					/>
 				</div>
 			) ) }
@@ -362,7 +384,7 @@ export function ExtensionFieldBlocks( {
 					kind={ kind }
 					id={ id }
 					section={ section }
-					values={ values?.[ section.extension ] ?? {} }
+					values={ values?.[ section.extension ] ?? NO_VALUES }
 					onError={ onError }
 				/>
 			) ) }

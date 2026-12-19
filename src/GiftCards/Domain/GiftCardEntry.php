@@ -10,7 +10,7 @@ use OrillaCart\Shared\Domain\Money;
 /**
  * One change of a gift card's balance: spent on an order (negative), given back, or added or taken off by the shop.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'gift_card_entries')]
 #[ORM\Index(name: 'gift_card_entries_of', columns: ['card_id', 'id'])]
 #[ORM\Index(name: 'gift_card_entries_of_order', columns: ['order_id'])]

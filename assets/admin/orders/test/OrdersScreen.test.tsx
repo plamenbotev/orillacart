@@ -175,7 +175,7 @@ describe( 'OrdersScreen', () => {
 				next_statuses: [ 'shipped', 'completed' ],
 			} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <OrdersScreen /> );
 
 		await user.click(
@@ -255,7 +255,7 @@ describe( 'OrdersScreen', () => {
 			}
 			return Promise.resolve( order );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
 
 		expect( await screen.findByLabelText( 'VAT number' ) ).toHaveValue(
@@ -316,7 +316,7 @@ describe( 'OrdersScreen', () => {
 			}
 			return Promise.resolve( order );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
 
 		// Under "More" in the header.
@@ -349,6 +349,62 @@ describe( 'OrdersScreen', () => {
 				name: 'Erase the customer’s details',
 			} )
 		).not.toBeInTheDocument();
+	} );
+
+	it( 'says the details were erased when the answer has no order (the caller may not look at orders)', async () => {
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path === '/orillacart/v1/orders/facets' ) {
+				return Promise.resolve( FACETS );
+			}
+			if ( request.path.includes( '/customers' ) ) {
+				return Promise.resolve( { customers: [], total: 0 } );
+			}
+			if ( request.path.endsWith( '/anonymise' ) ) {
+				return Promise.resolve( null );
+			}
+			if ( request.path.endsWith( '/actions' ) ) {
+				return Promise.resolve( [] );
+			}
+			if ( request.path.endsWith( '/returns' ) ) {
+				return Promise.resolve( {
+					accepting: false,
+					until: null,
+					returnable: [],
+					returns: [],
+				} );
+			}
+			if ( request.path.endsWith( '/refunds' ) ) {
+				return Promise.resolve( {
+					refundable: '0',
+					currency: 'EUR',
+					paid: false,
+					provider: null,
+					refunds: [],
+				} );
+			}
+			return Promise.resolve( order );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		// Under "More" in the header.
+		await user.click(
+			await screen.findByRole( 'button', { name: 'More' } )
+		);
+		await user.click(
+			await screen.findByRole( 'menuitem', {
+				name: 'Erase the customer’s details',
+			} )
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Erase' } ) );
+
+		expect(
+			await screen.findByText(
+				'The customer’s details were erased from the order.',
+				NOTICE
+			)
+		).toBeVisible();
 	} );
 
 	it( 'puts the items of an order refunded by amount back in stock', async () => {
@@ -398,7 +454,7 @@ describe( 'OrdersScreen', () => {
 			}
 			return Promise.resolve( refunded );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
 
 		await user.type(
@@ -424,4 +480,185 @@ describe( 'OrdersScreen', () => {
 			data: { lines: [ { line: 0, quantity: 1 } ] },
 		} );
 	} );
+
+	it( 'takes a charge typed with a decimal comma', async () => {
+		answerDetail( () => undefined );
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		const card = within(
+			(
+				await screen.findByRole( 'heading', { name: 'Charges' } )
+			).closest( '.orillacart-card' ) as HTMLElement
+		);
+		await user.type(
+			card.getByLabelText( 'What the customer sees' ),
+			'Gift wrap'
+		);
+		await user.type( card.getByLabelText( 'Each' ), '2,50' );
+		await user.click(
+			card.getByRole( 'button', { name: 'Add the charge' } )
+		);
+
+		expect(
+			mockedFetch.mock.calls.map( ( [ call ] ) => call )
+		).toContainEqual(
+			expect.objectContaining( {
+				path: '/orillacart/v1/orders/7/charges',
+				method: 'POST',
+				data: expect.objectContaining( { amount: '2.50' } ),
+			} )
+		);
+	} );
+
+	it( 'says why the shop did not send an email again', async () => {
+		answerDetail( ( request ) =>
+			request.path === '/orillacart/v1/orders/7/emails'
+				? {
+						sent: false,
+						reason: 'The order is paid: no reminder of payment goes.',
+					}
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Send' } )
+		);
+
+		expect(
+			await screen.findByText(
+				'The order is paid: no reminder of payment goes.',
+				NOTICE
+			)
+		).toBeVisible();
+	} );
+
+	it( 'asks before leaving the order with a price change half typed', async () => {
+		answerDetail( () => undefined );
+		const onBack = jest.fn();
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ onBack } /> );
+
+		const changes = within(
+			(
+				await screen.findByRole( 'heading', { name: 'Price changes' } )
+			).closest( '.orillacart-card' ) as HTMLElement
+		);
+		await user.type( changes.getByLabelText( 'Amount' ), '-5' );
+		await user.click(
+			screen.getByRole( 'button', { name: /All orders/ } )
+		);
+
+		expect( onBack ).not.toHaveBeenCalled();
+		expect(
+			screen.getByText(
+				'The changes you made are not saved. Leave them?'
+			)
+		).toBeVisible();
+	} );
+
+	it( "keeps an extension's field typed while another card saves the order", async () => {
+		const withFields = {
+			...order,
+			extensions: { gifts: { gift_note: 'Wrap it' } },
+		};
+		answerDetail( ( request ) => {
+			if ( request.path === '/orillacart/v1/record-fields/orders' ) {
+				return {
+					sections: [
+						{
+							extension: 'gifts',
+							name: 'Gifts',
+							fields: [
+								{
+									name: 'gift_note',
+									kind: 'text',
+									label: 'Gift note',
+									help: null,
+									required: false,
+									default: null,
+									of: [],
+									readonly: false,
+									filter: false,
+									column: false,
+								},
+							],
+						},
+					],
+				};
+			}
+			if ( request.path === '/orillacart/v1/orders/7/notes' ) {
+				// The saved order, a new object holding the same extension values.
+				return {
+					...withFields,
+					extensions: { gifts: { gift_note: 'Wrap it' } },
+				};
+			}
+			return request.path === '/orillacart/v1/orders/7'
+				? withFields
+				: undefined;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		const note = await screen.findByLabelText( 'Gift note' );
+		await user.type( note, ', please' );
+		await user.type(
+			screen.getByLabelText( 'Add a note' ),
+			'Called the customer.'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Add note' } ) );
+
+		expect(
+			await screen.findByText( 'The note was added.', NOTICE )
+		).toBeVisible();
+		expect( screen.getByLabelText( 'Gift note' ) ).toHaveValue(
+			'Wrap it, please'
+		);
+	} );
 } );
+
+/**
+ * Answers one order's screen: the order, and nothing in its other cards, unless the test answers first.
+ *
+ * @param first The test's own answer to a request; undefined to leave it to the rest.
+ */
+function answerDetail( first: ( request: Request ) => unknown ) {
+	mockedFetch.mockImplementation( ( options ) => {
+		const request = options as Request;
+		const own = first( request );
+		if ( own !== undefined ) {
+			return Promise.resolve( own );
+		}
+		if ( request.path.endsWith( '/returns' ) ) {
+			return Promise.resolve( {
+				accepting: false,
+				until: null,
+				returnable: [],
+				returns: [],
+			} );
+		}
+		if ( request.path.endsWith( '/refunds' ) ) {
+			return Promise.resolve( {
+				refundable: '0',
+				currency: 'EUR',
+				paid: false,
+				provider: null,
+				refunds: [],
+			} );
+		}
+		if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
+			return Promise.resolve( { customers: [], total: 0 } );
+		}
+		if (
+			request.path.endsWith( '/actions' ) ||
+			request.path.endsWith( '/groups' ) ||
+			request.path.startsWith( '/orillacart/v1/record-fields' )
+		) {
+			return Promise.resolve( [] );
+		}
+		return Promise.resolve( order );
+	} );
+}

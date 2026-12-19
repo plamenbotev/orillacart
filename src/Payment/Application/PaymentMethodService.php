@@ -14,6 +14,7 @@ use OrillaCart\Payment\Application\Dto\TestPaymentSettings;
 use OrillaCart\Payment\Domain\PaymentMethod;
 use OrillaCart\Payment\Domain\PaymentMethodNotFound;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
+use OrillaCart\Payment\Domain\PaymentMethodTexts;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
@@ -78,7 +79,7 @@ final readonly class PaymentMethodService
         if ($missing !== null) {
             throw new PaymentRuleViolation('%1$s needs "%2$s" before it can be turned on.', 'orillacart_payment_method_incomplete', values: [$command->name, $missing->label]);
         }
-        $method->change($command->name, $command->active, $command->position, $command->countries, $command->instructions, $command->receiptNote, $settings);
+        $method->change($command->name, $command->active, $command->position, $command->countries, new PaymentMethodTexts($command->instructions, $command->receiptNote), $settings);
         $method->chargeFee(Money::of($command->fee), $command->feePercent, $command->feeLabel);
         // The method and its words' translations together, or neither; a new method has its id once saved.
         $this->transactions->run(function () use ($method, $texts): void {

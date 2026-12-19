@@ -30,6 +30,11 @@ class Cart
     /** How long an order counts as being placed from the cart: longer than a payment can take to start. */
     public const string PLACING_FOR = 'PT2M';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

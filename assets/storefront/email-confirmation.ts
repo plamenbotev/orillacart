@@ -3,6 +3,7 @@
  * button confirms it, and the browser that asked places its order.
  */
 import { api } from './api';
+import { send } from './send';
 import { clearErrors, failure, showMessage } from './dom';
 
 /**
@@ -14,21 +15,21 @@ export function bindEmailConfirmation( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
+		// Confirmed, the form goes: its button stays off.
+		const result = await send(
+			form,
+			() =>
+				api< { message: string } >(
+					'POST',
+					'/checkout/email-confirmation',
+					{ token: form.dataset.orillacartEmailConfirmation ?? '' }
+				),
+			{ leaves: ( answer ) => answer.ok }
 		);
-		if ( button ) {
-			button.disabled = true;
+		if ( result === null ) {
+			return;
 		}
-		const result = await api< { message: string } >(
-			'POST',
-			'/checkout/email-confirmation',
-			{ token: form.dataset.orillacartEmailConfirmation ?? '' }
-		);
 		if ( ! result.ok ) {
-			if ( button ) {
-				button.disabled = false;
-			}
 			showMessage( form, failure( result, result.violations ), 'error' );
 			return;
 		}

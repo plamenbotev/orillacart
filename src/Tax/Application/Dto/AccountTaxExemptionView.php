@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A customer's own certificate, as their account shows it: without the shop's note.
  */
+#[Shows(Capability::VIEW_CUSTOMERS)]
 final readonly class AccountTaxExemptionView
 {
     /**

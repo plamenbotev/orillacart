@@ -10,7 +10,7 @@ use OrillaCart\Shared\Domain\Money;
 /**
  * A coupon an order used, and what it took off, as the reports count it.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'report_order_coupons')]
 #[ORM\Index(name: 'report_coupon_day', columns: ['counted', 'currency', 'day'])]
 #[ORM\Index(name: 'report_coupon_order', columns: ['order_id'])]

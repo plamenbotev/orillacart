@@ -19,6 +19,11 @@ class EmailTemplate
     /** The locale of a template for every language the site has none of its own for. */
     public const string EVERY_LANGUAGE = '';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Column(type: 'text')]
     private string $source;
 

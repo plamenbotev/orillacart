@@ -12,9 +12,11 @@ import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import {
 	discardImport,
 	fetchImport,
+	importKey,
 	latestImport,
 	type ProductImport,
 	startImport,
@@ -33,20 +35,28 @@ const POLL = 2000;
  * @param props.interval How often a running import is looked at again, in milliseconds.
  */
 export function ImportCard( { interval = POLL }: { interval?: number } ) {
-	const [ current, setCurrent ] = useState< ProductImport | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ busy, setBusy ] = useState( false );
 	const fail = ( reason: unknown ) => setError( errorMessage( reason ) );
+	const current =
+		useServer( importKey, latestImport, { onError: fail } ).data ?? null;
+	const show = ( shown: ProductImport | null ) =>
+		remember< ProductImport | null >( importKey, shown );
 
-	useEffect( () => {
-		latestImport().then( setCurrent ).catch( fail );
-	}, [] );
 	useEffect( () => {
 		if ( current?.status !== 'running' || current.stalled ) {
 			return undefined;
 		}
 		const timer = window.setTimeout(
-			() => fetchImport( current.id ).then( setCurrent ).catch( fail ),
+			() =>
+				fetchImport( current.id )
+					.then( ( found ) =>
+						// Only while the card still shows that import: one discarded meanwhile stays gone.
+						remember< ProductImport | null >( importKey, ( now ) =>
+							now?.id === found.id ? found : now
+						)
+					)
+					.catch( fail ),
 			interval
 		);
 
@@ -119,9 +129,7 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 								disabled={ busy }
 								onClick={ () =>
 									run( () =>
-										startImport( current.id ).then(
-											setCurrent
-										)
+										startImport( current.id ).then( show )
 									)
 								}
 							>
@@ -133,7 +141,7 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 								onClick={ () =>
 									run( () =>
 										discardImport( current.id ).then( () =>
-											setCurrent( null )
+											show( null )
 										)
 									)
 								}
@@ -182,7 +190,7 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 									onClick={ () =>
 										run( () =>
 											discardImport( current.id ).then(
-												() => setCurrent( null )
+												() => show( null )
 											)
 										)
 									}
@@ -255,7 +263,7 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 								const file = event.currentTarget.files?.[ 0 ];
 								if ( file !== undefined ) {
 									run( () =>
-										uploadImport( file ).then( setCurrent )
+										uploadImport( file ).then( show )
 									);
 								}
 							} }

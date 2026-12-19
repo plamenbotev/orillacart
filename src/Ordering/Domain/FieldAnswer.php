@@ -15,6 +15,12 @@ final readonly class FieldAnswer
         public string $id,
         public string $label,
         public string $answer,
+        /**
+         * What the form sent, as the add-ons' order adjusters read it ("1" for a ticked box, a choice's value): the
+         * order is priced again by it. Null for an answer kept before it was kept, or corrected by the shop: the
+         * answer then.
+         */
+        public ?string $value = null,
     ) {
         if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a field id.', $id));

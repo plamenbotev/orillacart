@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Search\Application\Dto;
 
 use OrillaCart\Search\Domain\SearchFilter;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class SearchFilterView
 {
     /**

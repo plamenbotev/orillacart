@@ -6,7 +6,9 @@ namespace OrillaCart\Catalog\Application\Dto;
 
 use OrillaCart\Catalog\Domain\AttributeOption;
 use OrillaCart\Catalog\Domain\Variation;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class VariationView
 {
     /**

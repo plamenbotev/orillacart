@@ -21,6 +21,11 @@ class TaxExemption
     /** A country ("US") or one of its states ("US-TX"). */
     public const string REGION = '/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

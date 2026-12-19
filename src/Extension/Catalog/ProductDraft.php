@@ -14,7 +14,7 @@ final readonly class ProductDraft
     /**
      * @param string|null                $type         physical or virtual
      * @param string|null                $salePrice    the sale price, running from now; "" ends the sale
-     * @param list<string>|null          $categories   each as its path, "Lighting > Desk lamps"; missing ones are made with their parents
+     * @param list<string>|null          $categories   each as its path, "Lighting > Desk lamps", a name's own >, | or \ written \>, \| or \\; missing ones are made with their parents
      * @param list<string>|null          $tags
      * @param int|null                   $stock        the level in the shop's first stockroom
      * @param array<int, int>|null       $stockrooms   levels by stockroom id, over $stock

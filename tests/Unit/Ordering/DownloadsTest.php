@@ -182,7 +182,8 @@ final class DownloadsTest extends TestCase
 
         $changed = $this->shop->orders->changeDownloadAllowance($order->number, $grant->id, new ChangeDownloadAllowance(1, '2027-01-31'), 1);
 
-        self::assertSame([1, '2027-01-31T23:59:59+00:00'], [$changed->downloads[0]->remaining, $changed->downloads[0]->expiresAt]);
+        // Until the end of that day in the shop's own zone (Sofia, two hours ahead of UTC in winter).
+        self::assertSame([1, '2027-01-31T21:59:59+00:00'], [$changed->downloads[0]->remaining, $changed->downloads[0]->expiresAt]);
         self::assertContains('Downloads of guide.pdf: 1 left, until 2027-01-31.', array_column($changed->notes, 'text'));
         $this->shop->downloads->open($this->token($url));
 

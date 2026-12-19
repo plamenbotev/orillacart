@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * language than its own (design 51): the field keeps the site's default language, a translation each other one.
  * Read and written with SQL (DbalTranslationRepository); mapped so migrations know the table.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'translations')]
 #[ORM\UniqueConstraint(name: 'translation_field', columns: ['object_type', 'object_id', 'field', 'locale'])]
 #[ORM\Index(name: 'translation_locale', columns: ['object_type', 'locale'])]

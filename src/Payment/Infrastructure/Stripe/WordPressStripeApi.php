@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Infrastructure\Stripe;
 
+use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Application\Stripe\StripeApi;
 use OrillaCart\Payment\Application\Stripe\StripeRefused;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
@@ -57,11 +58,12 @@ final readonly class WordPressStripeApi implements StripeApi
         $message = self::text($error, 'message');
         $code = self::text($error, 'code');
         $context = ['method' => $method, 'path' => $path, 'status' => $status, 'code' => $code, 'message' => $message, 'request' => self::header($response, 'request-id')];
-        if (\in_array($status, [400, 402, 404, 409], true)) {
-            // What was asked is refused: the caller says why, to the shop manager or the customer.
+        if (ProviderAnswer::of($status, $code) !== ProviderAnswer::NotNow) {
+            // About the request itself: refused, or still being worked on under its idempotency key. The gateway
+            // sorts which, and says why to the shop manager or the customer.
             $this->logger->info('Stripe refused {method} {path} ({status} {code}): {message} Request id: {request}', $context);
 
-            throw new StripeRefused($message === '' ? "Stripe answered {$status}." : $message, $code);
+            throw new StripeRefused($message === '' ? "Stripe answered {$status}." : $message, $code, $status);
         }
         $this->logger->error('Stripe answered {method} {path} with {status} ({code}): {message} Request id: {request}', $context);
 

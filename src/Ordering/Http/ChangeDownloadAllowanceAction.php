@@ -29,16 +29,17 @@ final readonly class ChangeDownloadAllowanceAction implements RequestHandlerInte
         private OrderService $orders,
         private RequestMapper $input,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
         private Authorization $authorization,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orders->changeDownloadAllowance(
+        return $this->responder->ok($this->presenter->forStaff($this->orders->changeDownloadAllowance(
             PathParameter::id($request),
             PathParameter::id($request, 'grant'),
             $this->input->body($request, ChangeDownloadAllowance::class),
             $this->authorization->userId(),
-        ));
+        )));
     }
 }

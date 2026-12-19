@@ -10,13 +10,14 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { useConfirm } from '../shared/useConfirm';
 import { errorMessage } from '../shared/api';
 import { useBusy } from '../shared/useBusy';
+import { reload, remember, useServer } from '../shared/query';
 import { fetchCountries, type Country } from '../shared/geography';
 import {
 	createGroup,
@@ -32,6 +33,7 @@ import {
 	type TaxRate,
 	type PriceShown,
 	type TaxSettings,
+	taxKeys,
 } from './api';
 import { EuSalesCard } from './EuSalesCard';
 import { ImportSchemesCard } from './ImportSchemesCard';
@@ -58,47 +60,30 @@ const BASIS_LABELS: Record< string, string > = {
 	),
 };
 
+const NO_COUNTRIES: Country[] = [];
+
 /**
  * The Shop → Tax screen: how tax is charged, and the tax groups with their rates.
  */
 export function TaxScreen() {
-	const [ groups, setGroups ] = useState< TaxGroup[] | null >( null );
-	const [ settings, setSettings ] = useState< TaxSettings | null >( null );
-	const [ countries, setCountries ] = useState< Country[] >( [] );
-	const [ selected, setSelected ] = useState< number | null >( null );
 	const [ message, setMessage ] = useState< Message >( null );
-
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
 
-	const reload = useCallback(
-		() =>
-			fetchGroups()
-				.then( setGroups )
-				.catch( ( error: unknown ) =>
-					setMessage( {
-						status: 'error',
-						text: errorMessage( error ),
-					} )
-				),
-		[]
-	);
-
-	useEffect( () => {
-		Promise.all( [ fetchGroups(), fetchTaxSettings(), fetchCountries() ] )
-			.then( ( [ loadedGroups, loadedSettings, loadedCountries ] ) => {
-				setGroups( loadedGroups );
-				setSettings( loadedSettings );
-				setCountries( loadedCountries );
-				setSelected( loadedGroups[ 0 ]?.id ?? null );
-			} )
-			.catch( ( error: unknown ) =>
-				setMessage( {
-					status: 'error',
-					text: errorMessage( error ),
-				} )
-			);
-	}, [] );
+	const groups =
+		useServer( taxKeys.groups, fetchGroups, { onError: fail } ).data ??
+		null;
+	const settings =
+		useServer( taxKeys.settings, fetchTaxSettings, { onError: fail } )
+			.data ?? null;
+	const countries =
+		useServer( taxKeys.countries, fetchCountries, { onError: fail } )
+			.data ?? NO_COUNTRIES;
+	// The group chosen; the first until one is.
+	const [ chosen, setSelected ] = useState< number | null | undefined >();
+	const selected =
+		chosen === undefined ? ( groups?.[ 0 ]?.id ?? null ) : chosen;
+	const readGroupsAgain = () => reload( taxKeys.groups );
 
 	if ( groups === null || settings === null ) {
 		return (
@@ -130,7 +115,7 @@ export function TaxScreen() {
 				settings={ settings }
 				groups={ groups }
 				onSaved={ ( saved ) => {
-					setSettings( saved );
+					remember( taxKeys.settings, saved );
 					setMessage( {
 						status: 'success',
 						text: __( 'Tax settings saved.', 'orillacart' ),
@@ -144,7 +129,7 @@ export function TaxScreen() {
 				onSelect={ setSelected }
 				onCreated={ ( created ) => {
 					setSelected( created.id );
-					void reload();
+					void readGroupsAgain();
 				} }
 				onError={ fail }
 			/>
@@ -153,13 +138,13 @@ export function TaxScreen() {
 					key={ group.id }
 					group={ group }
 					countries={ countries }
-					onChanged={ () => void reload() }
+					onChanged={ () => void readGroupsAgain() }
 					onDeleted={ () => {
 						setSelected(
 							groups.find( ( other ) => other.id !== group.id )
 								?.id ?? null
 						);
-						void reload();
+						void readGroupsAgain();
 					} }
 					onError={ fail }
 				/>

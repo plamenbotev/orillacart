@@ -8,16 +8,18 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
-import { fetchCoupons } from '../coupons/api';
+import { couponKeys, fetchCoupons } from '../coupons/api';
 import { EMAIL_LABELS } from '../orders/labels';
 import { errorMessage } from '../shared/api';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
-import { useSavedCopy } from '../shared/useUnsavedChanges';
+import { reload, remember, useSearch, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
+	emailKeys,
 	type EmailSettings,
 	type EmailTemplate,
 	fetchEmailSettings,
@@ -31,57 +33,51 @@ import { Page, Skeleton } from '../shared/ui';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
 
+const NO_TEMPLATES: EmailTemplate[] = [];
+
 /**
  * The Shop → Emails screen: who the shop's emails come from, where the shop's own go, which are sent, and the
  * templates they are written from, which the shop can write itself (a theme can too, in orillacart/emails/).
  */
 export function EmailsScreen() {
-	const [ settings, setSettings ] = useState< EmailSettings | null >( null );
-	const [ templates, setTemplates ] = useState< EmailTemplate[] >( [] );
 	const [ editing, setEditing ] = useState< string | null >( null );
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	const [ message, setMessage ] = useState< Message >( null );
-	const [ coupons, setCoupons ] = useState< string[] >( [] );
+	const fail = ( error: unknown ) =>
+		setMessage( { status: 'error', text: errorMessage( error ) } );
+	const saved =
+		useServer( emailKeys.settings, fetchEmailSettings, { onError: fail } )
+			.data ?? null;
 	// The settings form keeps its changes while a template is open: leaving the page asks first.
-	const loaded = useSavedCopy( settings );
+	const form = useForm< EmailSettings | null >( saved, { onError: fail } );
+	const settings = form.draft;
+	const setSettings = ( next: EmailSettings ) => form.set( next );
 
-	// The codes that match what is typed, from all of them: the newest first while nothing is.
+	// The codes that match what is typed, from all of them: the newest first while nothing is. Only the answer
+	// for the words typed last shows.
 	const [ couponSearch, setCouponSearch ] = useState( '' );
-	useEffect( () => {
-		const timer = window.setTimeout( () => {
-			fetchCoupons( {
-				search: couponSearch.trim() === '' ? undefined : couponSearch,
-				page: 1,
-				per_page: 20,
-			} )
-				.then( ( page ) =>
-					setCoupons( page.coupons.map( ( coupon ) => coupon.code ) )
-				)
-				.catch( () => setCoupons( [] ) );
-		}, 250 );
-		return () => window.clearTimeout( timer );
-	}, [ couponSearch ] );
+	const coupons = (
+		useSearch(
+			couponKeys.list( { page: 1, per_page: 20 } ),
+			couponSearch.trim(),
+			( words ) =>
+				fetchCoupons( {
+					search: words === '' ? undefined : words,
+					page: 1,
+					per_page: 20,
+				} ),
+			{ delay: 250 }
+		).data?.coupons ?? []
+	).map( ( coupon ) => coupon.code );
 
-	useEffect( () => {
-		fetchEmailSettings()
-			.then( ( found ) => {
-				setSettings( found );
-				loaded( found );
-			} )
-			.catch( ( error: unknown ) =>
-				setMessage( {
-					status: 'error',
-					text: errorMessage( error ),
-				} )
-			);
-	}, [ loaded ] );
-	useEffect( () => {
-		if ( editing === null ) {
-			fetchEmailTemplates()
-				.then( setTemplates )
-				.catch( () => setTemplates( [] ) );
-		}
-	}, [ editing ] );
+	const templates =
+		useServer( emailKeys.templates, fetchEmailTemplates ).data ??
+		NO_TEMPLATES;
+	const closeTemplate = () => {
+		setEditing( null );
+		// The list says which templates the shop has written.
+		void reload( emailKeys.templates );
+	};
 
 	if ( editing !== null ) {
 		return (
@@ -90,7 +86,7 @@ export function EmailsScreen() {
 				<Guarded>
 					<TemplateEditor
 						name={ editing }
-						onClose={ () => guard( () => setEditing( null ) ) }
+						onClose={ () => guard( closeTemplate ) }
 					/>
 				</Guarded>
 			</Page>
@@ -118,29 +114,31 @@ export function EmailsScreen() {
 	const blank = ( value: string ) => ( value.trim() === '' ? null : value );
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		saveEmailSettings( {
-			from_name: settings.from_name,
-			from_address: settings.from_address,
-			shop_address: settings.shop_address,
-			disabled: settings.disabled,
-			reminder_days: settings.reminder_days,
-			cart_reminder_hours: settings.cart_reminder_hours,
-			cart_reminder_coupon: settings.cart_reminder_coupon,
-		} )
-			.then( ( saved ) => {
-				setSettings( saved );
-				loaded( saved );
-				setMessage( {
-					status: 'success',
-					text: __( 'Email settings saved.', 'orillacart' ),
-				} );
-			} )
-			.catch( ( error: unknown ) =>
-				setMessage( {
-					status: 'error',
-					text: errorMessage( error ),
-				} )
-			);
+		void form
+			.save(
+				( sent ) =>
+					sent === null
+						? Promise.reject( new Error( 'Not loaded.' ) )
+						: saveEmailSettings( {
+								from_name: sent.from_name,
+								from_address: sent.from_address,
+								shop_address: sent.shop_address,
+								disabled: sent.disabled,
+								reminder_days: sent.reminder_days,
+								cart_reminder_hours: sent.cart_reminder_hours,
+								cart_reminder_coupon: sent.cart_reminder_coupon,
+							} ),
+				{ form: ( answer ) => answer }
+			)
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					remember( emailKeys.settings, answer );
+					setMessage( {
+						status: 'success',
+						text: __( 'Email settings saved.', 'orillacart' ),
+					} );
+				}
+			} );
 	};
 
 	return (

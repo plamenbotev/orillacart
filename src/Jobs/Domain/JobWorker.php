@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * A long-running worker as it last told: which lanes it serves, what it is on, how much it did and how much
  * memory it uses. One row per worker, so many of them never write the same row.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'job_workers')]
 #[ORM\Index(name: 'job_worker_seen', columns: ['seen_at'])]
 class JobWorker

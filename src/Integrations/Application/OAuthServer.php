@@ -14,6 +14,7 @@ use OrillaCart\Integrations\Domain\OAuthClientRepository;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Integrations\Domain\OAuthToken;
 use OrillaCart\Integrations\Domain\OAuthTokenRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
@@ -307,7 +308,7 @@ final readonly class OAuthServer
         if (preg_match('/^oat_[a-f0-9]{48}$/', $accessToken) !== 1) {
             return null;
         }
-        $token = $this->tokens->withAccessHash(hash('sha256', $accessToken));
+        $token = $this->tokens->withAccessHash(IssuedTokens::digest($accessToken));
         if ($token === null || $token->accessExpiresAt() <= $this->clock->now()) {
             return null;
         }
@@ -389,7 +390,7 @@ final readonly class OAuthServer
         [$access, $refresh, $now] = [self::secret(self::ACCESS_PREFIX), self::secret(self::REFRESH_PREFIX), $this->clock->now()];
         $this->transactions->run(function () use ($key, $clientId, $access, $refresh, $now): void {
             $this->tokens->removeExpired($now);
-            $this->tokens->save(new OAuthToken($key, $clientId, hash('sha256', $access), $now->modify('+' . self::ACCESS_SECONDS . ' seconds'), hash('sha256', $refresh), $now->modify('+' . self::REFRESH_SECONDS . ' seconds')));
+            $this->tokens->save(OAuthToken::issued($key, $clientId, IssuedTokens::issued($access, $refresh, $now, self::ACCESS_SECONDS, self::REFRESH_SECONDS)));
         });
 
         return self::answer($access, $refresh, $key->scope());
@@ -403,7 +404,7 @@ final readonly class OAuthServer
     private function refresh(#[\SensitiveParameter] array $form, string $clientId): array
     {
         $given = \is_string($form['refresh_token'] ?? null) ? $form['refresh_token'] : '';
-        $hash = preg_match('/^ort_[a-f0-9]{48}$/', $given) === 1 ? hash('sha256', $given) : null;
+        $hash = preg_match('/^ort_[a-f0-9]{48}$/', $given) === 1 ? IssuedTokens::digest($given) : null;
         $unknown = new OAuthError('invalid_grant', 'The refresh token is not one the shop gave this app, or it ran out or was used.');
         if ($hash === null) {
             throw $unknown;
@@ -431,7 +432,7 @@ final readonly class OAuthServer
                 return $unknown;
             }
             [$access, $refresh] = [self::secret(self::ACCESS_PREFIX), self::secret(self::REFRESH_PREFIX)];
-            $token->rotate(hash('sha256', $access), $now->modify('+' . self::ACCESS_SECONDS . ' seconds'), hash('sha256', $refresh), $now->modify('+' . self::REFRESH_SECONDS . ' seconds'), $now);
+            $token->rotate(IssuedTokens::issued($access, $refresh, $now, self::ACCESS_SECONDS, self::REFRESH_SECONDS), $now);
             $this->tokens->save($token);
 
             return self::answer($access, $refresh, $token->key()->scope());

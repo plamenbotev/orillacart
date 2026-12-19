@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Http;
 
+use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Agents\Application\UcpService;
@@ -90,7 +91,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (\is_string($id)) {
                 $arguments = ['id' => $id, 'checkout' => $arguments];
             }
-            $answer = $this->ucp->call($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request), self::bearer($request->getHeaderLine('Authorization')));
+            $answer = $this->ucp->call(new UcpRequest($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request, $this->ucp->signedAuthority()), self::bearer($request->getHeaderLine('Authorization'))));
         } catch (UcpError $e) {
             return $this->failed($e, $requestId);
         }

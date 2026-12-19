@@ -20,6 +20,7 @@ use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\TakenItem;
+use OrillaCart\Ordering\Domain\WhoIsTold;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -46,12 +47,12 @@ final readonly class OrderPayments
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that is no longer open
      */
-    public function hold(int $id, string $note = '', bool $tellCustomer = true, bool $tellShop = true): void
+    public function hold(int $id, string $note = '', WhoIsTold $told = WhoIsTold::Everyone): void
     {
-        $this->changes->changing($id, function (Order $order) use ($note, $tellCustomer, $tellShop): void {
+        $this->changes->changing($id, function (Order $order) use ($note, $told): void {
             $previous = $order->status();
             if ($order->hold()) {
-                $this->changes->changed($order, $previous, [], $note, tellCustomer: $tellCustomer, tellShop: $tellShop);
+                $this->changes->changed($order, $previous, [], $note, told: $told);
             }
         });
     }
@@ -76,13 +77,13 @@ final readonly class OrderPayments
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that was cancelled or failed before the money came
      */
-    public function markPaid(int $id, ?string $transactionId, string $note = '', bool $tellCustomer = true, bool $tellShop = true, ?string $amount = null): void
+    public function markPaid(int $id, ?string $transactionId, string $note = '', WhoIsTold $told = WhoIsTold::Everyone, ?string $amount = null): void
     {
-        $this->changes->changing($id, function (Order $order) use ($transactionId, $note, $tellCustomer, $tellShop, $amount): void {
+        $this->changes->changing($id, function (Order $order) use ($transactionId, $note, $told, $amount): void {
             $previous = $order->status();
             if ($order->markPaid($transactionId, $this->clock->now(), $amount === null ? null : Money::of($amount))) {
                 $this->paidOtherThanTotal($order);
-                $order->status() === $previous ? $this->paidWhileFulfilled($order, $note, null) : $this->changes->changed($order, $previous, [], $note, tellCustomer: $tellCustomer, tellShop: $tellShop);
+                $order->status() === $previous ? $this->paidWhileFulfilled($order, $note, null) : $this->changes->changed($order, $previous, [], $note, told: $told);
             } elseif ($transactionId !== null && $transactionId !== $order->transactionId()) {
                 $again = $order->paidAgain($transactionId);
                 $text = $again

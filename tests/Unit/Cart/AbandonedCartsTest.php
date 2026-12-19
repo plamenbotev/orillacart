@@ -20,6 +20,8 @@ use OrillaCart\Notifications\Domain\EmailSettings;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\ShownRights;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -191,6 +193,26 @@ final class AbandonedCartsTest extends TestCase
         self::assertCount(1, $this->shop->mail->emails);
         [$from, $until] = $this->today();
         self::assertSame(2, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['totals']['abandoned'], 'counted all the same');
+    }
+
+    public function testStaffWhoMayNotLookAtCustomersSeeTheCartsWithoutWhoseTheyWere(): void
+    {
+        $this->atCheckout('ada@example.com', true);
+        $this->shop->emailSettings->save(new EmailSettings(disabled: [EmailKind::CartReminder]));
+        $this->shop->clock->modify('+5 hours');
+        $this->shop->cartReminders->run();
+        [$from, $until] = $this->today();
+
+        $this->shop->staff->capabilities = [Capability::VIEW_REPORTS];
+        $latest = $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['latest'];
+        self::assertCount(1, $latest, 'the cart is in the report');
+        self::assertNull($latest[0]->email, 'an email address is a person\'s: for those who may look at customers (design 78)');
+        self::assertSame([], ShownRights::of($latest), 'and the answer needs no right the reports do not have');
+
+        $this->shop->staff->capabilities = [Capability::VIEW_REPORTS, Capability::VIEW_CUSTOMERS];
+        $latest = $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['latest'];
+        self::assertSame('ada@example.com', $latest[0]->email);
+        self::assertSame([Capability::VIEW_CUSTOMERS], ShownRights::of($latest), 'the address needs the customers\' right wherever it is shown');
     }
 
     public function testTheEmailIsForgottenWithThePersonAndWithTheCart(): void

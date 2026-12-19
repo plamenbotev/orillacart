@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Translations\Application;
 
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Translations\Application\Dto\SyncStep;
 use OrillaCart\Translations\Application\Dto\TranslationPackage;
 use OrillaCart\Translations\Domain\TranslationRuleViolation;
 
@@ -19,6 +20,8 @@ final readonly class TranslationPackages
 {
     /** Up to this many strings are sent as the object is saved; more go to the service in the background. */
     public const int SENT_NOW = 10;
+    /** Objects registered or pulled in one background job: a page each, so a job ends well within its lock. */
+    public const int PAGE = 100;
 
     public function __construct(
         private TranslationPackageSources $sources,
@@ -115,69 +118,172 @@ final readonly class TranslationPackages
     }
 
     /**
-     * Registers every object of every kind, as when the service was added to a shop that has them.
+     * Registers every object of every kind, as when the service was added to a shop that has them: page after page,
+     * as the command line runs it. The background job does a page at a time (registerPage()).
      *
      * @return int how many packages
      */
     public function registerAll(): int
     {
-        if (!$this->service->active()) {
-            return 0;
-        }
         $count = 0;
-        foreach ($this->sources->all() as $source) {
-            foreach ($source->ids() as $id) {
-                $package = $source->package($id);
-                if ($package !== null && $package->strings !== []) {
-                    $this->service->register($package, $source->title());
-                    ++$count;
-                }
-            }
-        }
+        $step = new SyncStep(0, 0);
+        do {
+            $step = $this->registerPage($step->nextKind, $step->nextAfter);
+            $count += $step->changed;
+        } while (!$step->done());
 
         return $count;
     }
 
     /**
-     * Takes what the service's translators finished into the translations table, for every object. A translation
-     * the shop would refuse (too long, a language the site does not offer) is left out, with the rest of the object's.
+     * Registers one page of objects: of the kind (the first when null), after the cursor (PLAN 1098). A whole
+     * catalogue in one job outlived its lock and started over each time.
+     */
+    public function registerPage(?string $kind, int $after): SyncStep
+    {
+        return $this->step($kind, $after, function (TranslationPackageSource $source, int $id): array {
+            $package = $source->package($id);
+            if ($package === null || $package->strings === []) {
+                return [0, 0];
+            }
+            $this->service->register($package, $source->title());
+
+            return [1, 0];
+        });
+    }
+
+    /**
+     * Takes what the service's translators finished into the translations table, for every object, page after
+     * page as the command line runs it; the background job does a page at a time (pullPage()). A translation the
+     * shop would refuse (too long, a language the site does not offer) is left out, with the rest of the object's.
      *
      * @return array{int, int} the objects whose translations changed, and those refused
      */
     public function pull(): array
     {
+        $changed = 0;
+        $refused = 0;
+        $step = new SyncStep(0, 0);
+        do {
+            $step = $this->pullPage($step->nextKind, $step->nextAfter);
+            $changed += $step->changed;
+            $refused += $step->refused;
+        } while (!$step->done());
+
+        return [$changed, $refused];
+    }
+
+    /** Takes back one page of objects' translations: of the kind (the first when null), after the cursor. */
+    public function pullPage(?string $kind, int $after): SyncStep
+    {
+        return $this->step($kind, $after, $this->pullObject(...));
+    }
+
+    /**
+     * Takes back one object's translations: what the service finished for its package alone (WPML's finished job).
+     *
+     * @return array{int, int} the objects (or kept words) whose translations changed, and those refused
+     */
+    public function pullOne(string $kind, int $id): array
+    {
+        $source = $this->sources->get($kind);
+
+        return $source === null || !$this->service->active() ? [0, 0] : $this->pullObject($source, $id);
+    }
+
+    /**
+     * One page of a kind's objects, each done by $each; the next step is the kind's next page, or the next kind's
+     * first.
+     *
+     * @param \Closure(TranslationPackageSource, int): array{int, int} $each what it changed and refused of the object
+     */
+    private function step(?string $kind, int $after, \Closure $each): SyncStep
+    {
         if (!$this->service->active()) {
+            return new SyncStep(0, 0);
+        }
+        $sources = $this->sources->all();
+        $index = 0;
+        if ($kind !== null) {
+            $index = array_find_key($sources, static fn(TranslationPackageSource $source): bool => $source->kind() === $kind);
+            if (!\is_int($index)) {
+                return new SyncStep(0, 0);
+            }
+        }
+        $source = $sources[$index] ?? null;
+        if ($source === null) {
+            return new SyncStep(0, 0);
+        }
+        [$ids, $next] = self::page($source, $after);
+        $changed = 0;
+        $refused = 0;
+        foreach ($ids as $id) {
+            [$took, $refusedHere] = $each($source, $id);
+            $changed += $took;
+            $refused += $refusedHere;
+        }
+        if ($next !== null) {
+            return new SyncStep($changed, $refused, $source->kind(), $next);
+        }
+
+        return new SyncStep($changed, $refused, ($sources[$index + 1] ?? null)?->kind());
+    }
+
+    /**
+     * A page of the source's ids after the cursor, and the cursor of the next page; null when it was the last. A
+     * source that pages its ids goes on after the last id done; another, which has few, after as many as were done.
+     *
+     * @return array{list<int>, ?int}
+     */
+    private static function page(TranslationPackageSource $source, int $after): array
+    {
+        if ($source instanceof PagesItsIds) {
+            $ids = $source->idsAfter($after, self::PAGE);
+
+            return [$ids, \count($ids) === self::PAGE ? $ids[self::PAGE - 1] : null];
+        }
+        $ids = [];
+        $at = 0;
+        foreach ($source->ids() as $id) {
+            if ($at++ < $after) {
+                continue;
+            }
+            if (\count($ids) === self::PAGE) {
+                return [$ids, $after + self::PAGE];
+            }
+            $ids[] = $id;
+        }
+
+        return [$ids, null];
+    }
+
+    /**
+     * @return array{int, int} the objects (or kept words) whose translations changed, and those refused
+     */
+    private function pullObject(TranslationPackageSource $source, int $id): array
+    {
+        $package = $source->package($id);
+        if ($package === null || $package->strings === []) {
             return [0, 0];
+        }
+        $found = $this->service->translated($package, $source->title());
+        if ($source instanceof KeepsItsTranslations) {
+            return $this->keep($source, $package, $found);
+        }
+        // By type, id, field and locale: an attribute set's package has its options' words too.
+        $objects = [];
+        foreach ($package->strings as $string) {
+            if (isset($found[$string->key()])) {
+                $objects[$string->type][$string->id][$string->field] = $found[$string->key()];
+            }
         }
         $changed = 0;
         $refused = 0;
-        foreach ($this->sources->all() as $source) {
-            foreach ($source->ids() as $id) {
-                $package = $source->package($id);
-                if ($package === null || $package->strings === []) {
-                    continue;
-                }
-                $found = $this->service->translated($package, $source->title());
-                if ($source instanceof KeepsItsTranslations) {
-                    [$took, $refusedHere] = $this->keep($source, $package, $found);
-                    $changed += $took;
-                    $refused += $refusedHere;
-                    continue;
-                }
-                // By type, id, field and locale: an attribute set's package has its options' words too.
-                $objects = [];
-                foreach ($package->strings as $string) {
-                    if (isset($found[$string->key()])) {
-                        $objects[$string->type][$string->id][$string->field] = $found[$string->key()];
-                    }
-                }
-                foreach ($objects as $type => $byId) {
-                    foreach ($byId as $objectId => $fields) {
-                        $outcome = $this->take($type, $objectId, $fields);
-                        $changed += (int) ($outcome === true);
-                        $refused += (int) ($outcome === null);
-                    }
-                }
+        foreach ($objects as $type => $byId) {
+            foreach ($byId as $objectId => $fields) {
+                $outcome = $this->take($type, $objectId, $fields);
+                $changed += (int) ($outcome === true);
+                $refused += (int) ($outcome === null);
             }
         }
 

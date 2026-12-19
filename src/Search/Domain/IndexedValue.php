@@ -14,7 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
  * their products (with the value's label, the stock and the price, to count a filter), the values of a variant,
  * and the values of a product.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'search_values')]
 #[ORM\Index(name: 'search_value_filtered', columns: ['facet', 'value', 'variant_id', 'product_id', 'label', 'in_stock', 'price'])]
 #[ORM\Index(name: 'search_value_variant', columns: ['variant_id', 'facet', 'value'])]

@@ -18,3 +18,27 @@ export function lastWrite(
 		)
 		.pop();
 }
+
+/** What fill() needs of a test's user-event session. */
+interface Typist {
+	click: ( element: Element ) => Promise< void >;
+	paste: ( text: string ) => Promise< void >;
+}
+
+/**
+ * Puts text in a field as one paste, in a test where what the field does with each key is not what is tested: a
+ * whole screen renders again on each key typed, which on a busy machine took a long test past Jest's time limit.
+ * Type key by key (user.type) where the keys are what is tested.
+ *
+ * @param user  The test's user-event session.
+ * @param field The field.
+ * @param text  The text.
+ */
+export async function fill(
+	user: Typist,
+	field: Element,
+	text: string
+): Promise< void > {
+	await user.click( field );
+	await user.paste( text );
+}

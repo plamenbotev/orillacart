@@ -128,7 +128,7 @@ final class InvoicesTest extends TestCase
         $order = $this->place();
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
 
-        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing')));
+        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing'))->sent);
 
         $emails = $this->shop->mail->emails;
         self::assertStringContainsString('Invoice INV-2026-00001', $emails[\count($emails) - 1]->html);
@@ -166,7 +166,7 @@ final class InvoicesTest extends TestCase
 
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
         // Here jobs run as they are pushed, before the payment's transaction issued the invoice; the queue runs them after.
-        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing')));
+        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing'))->sent);
         $paid = $this->lastCustomerEmail();
         self::assertSame('order_processing', $paid->kind);
         self::assertSame([['INV-2026-00001.pdf', "%PDF-1.7 INV-2026-00001 for #{$order->number}"]], array_map(static fn(EmailAttachment $file): array => [$file->filename, $file->content], $paid->attachments));
@@ -196,12 +196,12 @@ final class InvoicesTest extends TestCase
         $order = $this->place();
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
         $this->shop->invoices->updateSettings(new UpdateInvoiceSettings('Lamps Ltd', attachToEmails: false));
-        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing')));
+        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing'))->sent);
         self::assertSame([], $this->lastCustomerEmail()->attachments);
 
         $this->shop->invoices->updateSettings(new UpdateInvoiceSettings('Lamps Ltd'));
         $this->shop->invoicePdfs->failing = true;
-        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing')));
+        self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing'))->sent);
         self::assertSame([], $this->lastCustomerEmail()->attachments);
         self::assertContains('out of paper', array_map(static fn(array $record): mixed => str_contains((string) json_encode($record['context']), 'out of paper') ? 'out of paper' : null, $this->shop->logger->records), 'logged');
     }

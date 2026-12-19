@@ -10,6 +10,7 @@ use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Assistant\Application\InputSchemas;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductTranslations;
@@ -146,7 +147,7 @@ final readonly class WordPressToolSource implements ToolSource
         if (!$tool->readOnly) {
             unset($arguments['file_base64']);
             try {
-                $this->log->record($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments, RouteDefinition::VIA_ASSISTANT, $caller->keyName);
+                $this->log->record(RecordedChange::by($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments)->via(RouteDefinition::VIA_ASSISTANT, $caller->keyName));
             } catch (\Throwable $e) {
                 $this->logger->error('The change log could not record the tool {tool}: {message}', ['tool' => $tool->name, 'message' => $e->getMessage()]);
             }

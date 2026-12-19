@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\References;
  * A SKU and the product or variation that has it: one row a SKU, so the database itself refuses a second
  * product or variation with it, also from two saves at once. Kept by the product repository with each save.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'skus')]
 class ClaimedSku
 {

@@ -32,7 +32,8 @@ final readonly class SealWebhookSecrets implements LifecycleListener
         $rows = $connection->fetchAllKeyValue("SELECT id, secret FROM {$table}");
         foreach ($rows as $id => $secret) {
             if (\is_string($secret) && !Secrets::isSealed($secret)) {
-                $connection->update($table, ['secret' => $this->secrets->seal($secret)], ['id' => $id]);
+                // A save of a copy read before is refused: it would put the secret back as it was.
+                $connection->executeStatement("UPDATE {$table} SET secret = ?, version = version + 1 WHERE id = ?", [$this->secrets->seal($secret), $id]);
             }
         }
     }

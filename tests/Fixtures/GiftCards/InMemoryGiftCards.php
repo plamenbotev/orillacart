@@ -77,6 +77,7 @@ final class InMemoryGiftCards implements GiftCardRepository
 
     public function save(GiftCard $card): void
     {
+        $this->transactions?->written('A gift card');
         MappedKeys::refuseDuplicate($card, $this->cards);
         $id = new \ReflectionProperty(GiftCard::class, 'id');
         if ($id->getValue($card) === null && $card->kind() === GiftCardKind::StoreCredit) {
@@ -94,6 +95,7 @@ final class InMemoryGiftCards implements GiftCardRepository
 
     public function add(GiftCardEntry $entry): void
     {
+        $this->transactions?->written('A gift card\'s entry');
         new \ReflectionProperty(GiftCardEntry::class, 'id')->setValue($entry, $this->nextEntry++);
         $this->entries[] = $entry;
     }

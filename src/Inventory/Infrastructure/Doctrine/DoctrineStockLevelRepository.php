@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Inventory\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
@@ -14,6 +13,7 @@ use OrillaCart\Inventory\Domain\StockItemKind;
 use OrillaCart\Inventory\Domain\StockLevel;
 use OrillaCart\Inventory\Domain\StockLevelRepository;
 use OrillaCart\Inventory\Domain\Stockroom;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\Transactions;
 
 final readonly class DoctrineStockLevelRepository implements StockLevelRepository
@@ -136,17 +136,16 @@ final readonly class DoctrineStockLevelRepository implements StockLevelRepositor
         }
         $this->matching($query, $items);
         $query = $query->getQuery();
+        // Locked, read again under the lock: levels loaded earlier in the request (pricing the order) may be older
+        // than the rows, and writing them back would sell what another order took. The levels alone are locked: a
+        // joined stockroom would be locked with them (FOR UPDATE takes every row read), and every order would then
+        // wait for every other one's.
         if ($lock) {
-            // Read again under the lock: levels loaded earlier in the request (pricing the order) may be older than
-            // the rows, and writing them back would sell what another order took. The levels alone are locked: a
-            // joined stockroom would be locked with them (FOR UPDATE takes every row read), and every order would
-            // then wait for every other one's.
-            $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
-            $query->setHint(Query::HINT_REFRESH, true);
+            $levels = LockedReads::all($this->entityManager, StockLevel::class, $query);
+        } else {
+            /** @var list<StockLevel> $levels */
+            $levels = $query->getResult();
         }
-
-        /** @var list<StockLevel> $levels */
-        $levels = $query->getResult();
         if ($lock && $levels !== []) {
             // Their stockrooms in one query, unlocked, in place of a query per level.
             $this->entityManager->createQueryBuilder()->select('s')->from(Stockroom::class, 's')

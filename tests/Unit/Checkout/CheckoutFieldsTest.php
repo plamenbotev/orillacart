@@ -82,9 +82,9 @@ final class CheckoutFieldsTest extends TestCase
         $order = $this->shop->orders->order($number);
         self::assertEquals([
             new OrderFieldView('vat_number', 'VAT number', 'BG175074752'),
-            new OrderFieldView('wrap', 'Gift wrap', 'A box'),
-            new OrderFieldView('terms', 'I accept the terms', 'Yes'),
-        ], $order->fields, 'only what was asked, a choice by its label');
+            new OrderFieldView('wrap', 'Gift wrap', 'A box', 'box'),
+            new OrderFieldView('terms', 'I accept the terms', 'Yes', '1'),
+        ], $order->fields, 'only what was asked, a choice by its label, and what was sent where it reads otherwise (the adjusters price by it)');
 
         $this->shop->extensions->fields = [];
         $changed = $this->shop->orders->changeContact($number, new ChangeOrderContact($order->email, $order->billing, fields: ['vat_number' => 'BG999', 'new' => 'x']), null);

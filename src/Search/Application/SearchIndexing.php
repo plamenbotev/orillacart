@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Search\Application\Dto\QueueStatus;
+use OrillaCart\Shared\Domain\ShopTime;
 
 /**
  * Keeps the search index in step with the catalog: queues the products that changed, or all of them, as
@@ -99,6 +100,6 @@ final readonly class SearchIndexing
             $failed[(int) $job->uniqueKey] = $job->error;
         }
 
-        return new QueueStatus($waiting->unfinished(), $waiting->later, $failed, $waiting->nextAt === null ? null : new \DateTimeImmutable($waiting->nextAt));
+        return new QueueStatus($waiting->unfinished(), $waiting->later, $failed, $waiting->nextAt === null ? null : ShopTime::kept($waiting->nextAt));
     }
 }

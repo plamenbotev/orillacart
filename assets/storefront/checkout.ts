@@ -18,6 +18,7 @@ import {
 } from './dom';
 import { bindConditions } from './forms';
 import { navigate, reloadPage } from './navigation';
+import { lockDrawn, send } from './send';
 import { isWebUrl } from './web-url';
 
 type PlacedOrder = { receipt_url: string; redirect_url: string | null };
@@ -94,37 +95,62 @@ export function bindCheckout( form: HTMLFormElement ): void {
 		clearErrors( form );
 		// The total the customer saw when they chose to order: a refresh still on its way may change it.
 		const seen = expectedTotal( form );
-		placing( form, true );
-		await summary;
-		const body = formBody( form, { flags: [ 'create_account' ] } );
-		delete body.ship_elsewhere;
-		delete body.remind_cart;
-		body.remember_addresses = body.remember_addresses === true;
-		confirmAddresses( form, body );
-		const now = expectedTotal( form );
-		if ( seen !== null && now !== null && seen !== now ) {
-			// The order costs something else than the page showed when they clicked (a new address, or a
-			// suggested one taken): they see the new total, and place the order again for it.
-			placing( form, false );
-			showMessage(
-				form,
-				sprintf(
-					/* translators: %s: the order's new total, with its currency */
-					__(
-						'The total of your order is now %s. Check it and place the order again.',
-						'orillacart'
-					),
-					shownTotal( form ) ?? now
-				),
-				'error'
-			);
+		const result = await send(
+			form,
+			async () => {
+				await summary;
+				const body = formBody( form, { flags: [ 'create_account' ] } );
+				delete body.ship_elsewhere;
+				delete body.remind_cart;
+				body.remember_addresses = body.remember_addresses === true;
+				confirmAddresses( form, body );
+				const now = expectedTotal( form );
+				if ( seen !== null && now !== null && seen !== now ) {
+					// The order costs something else than the page showed when they clicked (a new address, or a
+					// suggested one taken): they see the new total, and place the order again for it.
+					showMessage(
+						form,
+						sprintf(
+							/* translators: %s: the order's new total, with its currency */
+							__(
+								'The total of your order is now %s. Check it and place the order again.',
+								'orillacart'
+							),
+							shownTotal( form ) ?? now
+						),
+						'error'
+					);
+					return null;
+				}
+				if ( ! ( await addressesConfirmed( form, body ) ) ) {
+					return null;
+				}
+				const answer = await api< PlacedOrder >(
+					'POST',
+					'/checkout',
+					body
+				);
+				if (
+					! answer.ok &&
+					( answer.code === 'orillacart_cart_changed' ||
+						answer.code === 'orillacart_cart_joined' )
+				) {
+					// The summary shows what the order costs now; the message goes in after it is drawn. A page that
+					// cannot show it any more (an item no longer sold) is loaded anew by the refresh, and says why.
+					summary = refreshSummary( form );
+					await summary;
+				}
+				return answer;
+			},
+			{
+				// The provider's page, the receipt, or the cart: the page stays locked until Back shows it again.
+				leaves: ( answer ) =>
+					answer.ok || answer.code === 'orillacart_cart_empty',
+			}
+		);
+		if ( result === null ) {
 			return;
 		}
-		if ( ! ( await addressesConfirmed( form, body ) ) ) {
-			placing( form, false );
-			return;
-		}
-		const result = await api< PlacedOrder >( 'POST', '/checkout', body );
 		if ( result.ok ) {
 			const redirect = result.data.redirect_url;
 			// The provider's page, or the receipt when the shop answers with anything a browser would run.
@@ -140,16 +166,6 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			navigate( form.dataset.orillacartCartUrl || window.location.href );
 			return;
 		}
-		if (
-			result.code === 'orillacart_cart_changed' ||
-			result.code === 'orillacart_cart_joined'
-		) {
-			// The summary shows what the order costs now; the message goes in after it is drawn. A page that
-			// cannot show it any more (an item no longer sold) is loaded anew by the refresh, and says why.
-			summary = refreshSummary( form );
-			await summary;
-		}
-		placing( form, false );
 		if (
 			result.code === 'orillacart_unreadable' ||
 			result.code === 'orillacart_network'
@@ -183,33 +199,13 @@ export function bindCheckout( form: HTMLFormElement ): void {
 		);
 	} );
 
-	// A page the browser kept and shows again (Back after paying elsewhere) comes as it was left: the button
-	// placing the order off, and the totals of then.
+	// A page the browser kept and shows again (Back after paying elsewhere) comes with the totals of then: they are
+	// read anew (send() opens the form again).
 	window.addEventListener( 'pageshow', ( event ) => {
 		if ( ! event.persisted || ! form.isConnected ) {
 			return;
 		}
-		placing( form, false );
 		summary = summary.then( () => refreshSummary( form ) );
-	} );
-}
-
-/**
- * Turns the order button off while the order is being placed, or back on; a summary drawn anew meanwhile
- * brings a button of its own, which follows.
- * @param form The checkout form.
- * @param on   Whether the order is being placed.
- */
-function placing( form: HTMLFormElement, on: boolean ): void {
-	if ( on ) {
-		form.dataset.orillacartPlacing = '1';
-	} else {
-		delete form.dataset.orillacartPlacing;
-	}
-	form.querySelectorAll< HTMLButtonElement >(
-		'button[type="submit"]'
-	).forEach( ( button ) => {
-		button.disabled = on;
 	} );
 }
 
@@ -308,7 +304,7 @@ function bindContact( form: HTMLFormElement ): void {
 	// One after another, each with the form as it is when it goes: leaving the email field and ticking the box
 	// fire together, and the shop keeps whichever arrives last.
 	let sending: Promise< unknown > = Promise.resolve();
-	const send = (): void => {
+	const sendContact = (): void => {
 		sending = sending
 			.catch( () => undefined )
 			.then( () => {
@@ -319,9 +315,9 @@ function bindContact( form: HTMLFormElement ): void {
 				} );
 			} );
 	};
-	send();
-	email?.addEventListener( 'change', send );
-	remind?.addEventListener( 'change', send );
+	sendContact();
+	email?.addEventListener( 'change', sendContact );
+	remind?.addEventListener( 'change', sendContact );
 }
 
 /** Where the form keeps the customer's last choice of each. */
@@ -464,12 +460,8 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 	);
 	fresh?.removeAttribute( 'aria-busy' );
 	// The summary's new button stays off while the order is being placed.
-	if ( form.dataset.orillacartPlacing === '1' ) {
-		fresh
-			?.querySelectorAll< HTMLButtonElement >( 'button[type="submit"]' )
-			.forEach( ( button ) => {
-				button.disabled = true;
-			} );
+	if ( fresh ) {
+		lockDrawn( form, fresh );
 	}
 	const said = form.querySelector( '[data-orillacart-total-said]' );
 	const total = shownTotal( form );

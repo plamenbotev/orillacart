@@ -1,7 +1,11 @@
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 
+import { paymentMethodsKey } from '../payments/api';
 import type { Address } from '../shared/address';
+import { recordKey } from '../shared/extensionFieldsApi';
+import { reload, remember } from '../shared/query';
+import { taxKeys } from '../tax/api';
 
 export const STATUSES = [
 	'pending_payment',
@@ -366,6 +370,78 @@ export const EMAILS = [
 
 const BASE = '/orillacart/v1';
 
+/**
+ * The orders' keys in the page's cache of server data (shared/query). One order is its record's key, the same the
+ * extension fields save under; what is read about it (actions, shipping options, refunds) sits under its parts,
+ * read again whenever the order is saved.
+ */
+export const orderKeys = {
+	/** Every page of the list, to read again after a change. */
+	lists: [ 'orders', 'list' ] as const,
+	list: ( query: OrderQuery ) => [ 'orders', 'list', query ] as const,
+	facets: [ 'orders', 'facets' ] as const,
+	paymentMethods: paymentMethodsKey,
+	/**
+	 * One order, by its number.
+	 *
+	 * @param number The order's number.
+	 */
+	order: ( number: number ) => recordKey( 'orders', number ),
+	/**
+	 * Everything read about one order besides the order itself.
+	 *
+	 * @param number The order's number.
+	 */
+	parts: ( number: number ) => [ 'order-parts', number ] as const,
+	/**
+	 * One thing read about an order.
+	 *
+	 * @param number The order's number.
+	 * @param part   What it is, and what it depends on.
+	 */
+	part: ( number: number, ...part: unknown[] ) =>
+		[ 'order-parts', number, ...part ] as const,
+	productSearch: [ 'orders', 'product-search' ] as const,
+	productChoices: ( id: number ) =>
+		[ 'orders', 'product-choices', id ] as const,
+	customerSearch: [ 'orders', 'customer-search' ] as const,
+	taxGroups: taxKeys.groups,
+	/**
+	 * A manual order's price, for what was entered.
+	 *
+	 * @param asked The quote's request, as JSON.
+	 */
+	quote: ( asked: string ) => [ 'orders', 'quote', asked ] as const,
+};
+
+/**
+ * Puts an order the server answered under its key, so every card shows it saved, and reads again what was read
+ * about it and the list, which it may have left or joined.
+ *
+ * @param order The order as saved.
+ */
+export function keepOrder( order: Order ): void {
+	remember( orderKeys.order( order.number ), order );
+	void reload( orderKeys.parts( order.number ) );
+	void reload( orderKeys.lists );
+	void reload( orderKeys.facets );
+}
+
+/**
+ * Reads an order again, with what was read about it and the list: after a change whose answer is not the order
+ * (a refund, a return, a shipment).
+ *
+ * @param number The order's number.
+ */
+export function reloadOrder( number: number ): Promise< unknown > {
+	return Promise.all( [
+		reload( orderKeys.order( number ) ),
+		reload( orderKeys.parts( number ) ),
+		reload( orderKeys.lists ),
+		reload( orderKeys.facets ),
+	] );
+}
+
 export function fetchOrders( query: OrderQuery ): Promise< OrderPage > {
 	return apiFetch< OrderPage >( {
 		path: addQueryArgs( `${ BASE }/orders`, { ...query } ),
@@ -481,11 +557,17 @@ export function markHandled( id: number ): Promise< Order > {
 	} );
 }
 
-export function anonymiseOrder( id: number ): Promise< Order > {
-	return apiFetch< Order >( {
+/**
+ * Erases the customer's details from an order.
+ *
+ * @param id The order's number.
+ * @return The order erased; null when the caller may erase but not look at orders (the server answers 204).
+ */
+export function anonymiseOrder( id: number ): Promise< Order | null > {
+	return apiFetch< Order | null >( {
 		path: `${ BASE }/orders/${ id }/anonymise`,
 		method: 'POST',
-	} );
+	} ).then( ( order ) => order ?? null );
 }
 
 export function addNote(
@@ -623,11 +705,14 @@ export function removeAdjustment(
 	} );
 }
 
-export function sendEmail(
-	id: number,
-	kind: string
-): Promise< { sent: boolean } > {
-	return apiFetch< { sent: boolean } >( {
+/** Whether an email sent again went, and when it did not, why, in the shop's words. */
+export interface EmailSent {
+	sent: boolean;
+	reason?: string | null;
+}
+
+export function sendEmail( id: number, kind: string ): Promise< EmailSent > {
+	return apiFetch< EmailSent >( {
 		path: `${ BASE }/orders/${ id }/emails`,
 		method: 'POST',
 		data: { kind },
@@ -809,7 +894,13 @@ export interface Shipment {
 	number: string;
 	carrier: string;
 	tracking_url: string | null;
-	status: 'booked' | 'on_the_way' | 'delivered' | 'returned' | 'cancelled';
+	status:
+		| 'booking'
+		| 'booked'
+		| 'on_the_way'
+		| 'delivered'
+		| 'returned'
+		| 'cancelled';
 	/** The courier's last words about it. */
 	tracking: string;
 	booked_at: string;

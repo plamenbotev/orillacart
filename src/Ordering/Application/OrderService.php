@@ -39,6 +39,7 @@ use OrillaCart\Ordering\Domain\Event\OrderReaddressing;
 use OrillaCart\Ordering\Domain\Event\OrderRepricing;
 use OrillaCart\Ordering\Domain\FieldAnswer;
 use OrillaCart\Ordering\Domain\GivenBy;
+use OrillaCart\Ordering\Domain\ItemsPriced;
 use OrillaCart\Ordering\Domain\KeptBy;
 use OrillaCart\Ordering\Domain\LineDownload;
 use OrillaCart\Ordering\Domain\LineDraft;
@@ -59,6 +60,7 @@ use OrillaCart\Ordering\Domain\TakenItem;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\TaxJurisdiction;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
@@ -88,8 +90,14 @@ final readonly class OrderService
         private OrderLookups $lookups,
         // Asked for, with no default: an order service built without the erasers would erase from orders only.
         private PersonalDataErasers $erasers,
-        private ?ShopCalendar $calendar = null,
+        private ShopCalendar $calendar,
     ) {}
+
+    /** The shop's zone: text without a zone is read in it (design 79, "Time"). */
+    private function zone(): \DateTimeZone
+    {
+        return $this->calendar->timezone();
+    }
 
     public function place(NewOrder $command): OrderView
     {
@@ -117,7 +125,7 @@ final readonly class OrderService
             $command->vatNumber,
             $command->reverseCharge,
             $command->locale,
-            $command->deliveryDate === null ? null : new DeliveryChoice(new \DateTimeImmutable($command->deliveryDate), $command->deliverySlot, $command->deliveryKey),
+            $command->deliveryDate === null ? null : new DeliveryChoice(ShopTime::day($command->deliveryDate, $this->zone()), $command->deliverySlot, $command->deliveryKey),
             $command->taxExemption,
             $command->taxProvider,
             $command->importScheme,
@@ -306,8 +314,8 @@ final readonly class OrderService
     {
         $search = $query->search === null || trim($query->search) === '' ? null : trim($query->search);
         // Orders keep when they were placed in UTC.
-        $moment = static fn(?string $at): ?\DateTimeImmutable => $at === null ? null : new \DateTimeImmutable($at)->setTimezone(new \DateTimeZone('UTC'));
-        $date = static fn(?string $day): ?\DateTimeImmutable => $day === null ? null : new \DateTimeImmutable($day);
+        $moment = fn(?string $at): ?\DateTimeImmutable => $at === null ? null : ShopTime::moment($at, $this->zone());
+        $date = fn(?string $day): ?\DateTimeImmutable => $day === null ? null : ShopTime::day($day, $this->zone());
         $has = $query->has();
         $addOnFilters = $forShop ? $this->lookups->addOnFilters() : [];
         $markedIds = [];
@@ -575,7 +583,7 @@ final readonly class OrderService
             foreach ($order->grants() as $grant) {
                 if ($grant->id() === $grantId) {
                     // The last day the buyer may download, in the shop's calendar: until the end of that day there.
-                    $expires = $command->expiresAt === null ? null : new \DateTimeImmutable($command->expiresAt . ' 23:59:59', $this->calendar?->timezone() ?? new \DateTimeZone('UTC'))->setTimezone(new \DateTimeZone('UTC'));
+                    $expires = $command->expiresAt === null ? null : ShopTime::moment($command->expiresAt . ' 23:59:59', $this->zone());
                     $grant->allow($command->remaining, $expires);
                     $order->addNote(
                         \sprintf('Downloads of %s: %s left, %s.', $grant->name(), $command->remaining ?? 'no limit', $command->expiresAt === null ? 'no end' : 'until ' . $command->expiresAt),
@@ -653,8 +661,8 @@ final readonly class OrderService
     }
 
     /**
-     * Removes a test order (design 62), whatever its status: an open one is cancelled first, so the stock it took
-     * comes back, then it goes with all it kept. A sale is never removed this way.
+     * Removes a test order (design 62), whatever its status: the stock it holds comes back, paid or not, an unpaid one
+     * is cancelled, then it goes with all it kept. A sale is never removed this way.
      *
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that is not a test order
@@ -667,15 +675,17 @@ final readonly class OrderService
 
     private function removeTestNow(int $id): void
     {
-        $order = $this->changes->get($id);
-        if (!$order->isTest()) {
-            throw new OrderRuleViolation('Order #%d is a sale, not a test order: it stays.', 'orillacart_order_not_test', values: [$id]);
-        }
-        // Still open: cancelled, so the stock it took comes back. One shipped or completed keeps its stock as sold.
-        if (\in_array($order->status(), [OrderStatus::PendingPayment, OrderStatus::OnHold, OrderStatus::Processing], true)) {
-            $this->cancel($id, 'Removed with the test data.');
-        }
         $this->changes->changing($id, function (Order $order) use ($id): void {
+            // The stock it still holds comes back whatever its payment (Order::stockHeld()): a paid one is never
+            // cancelled, yet it goes. One shipped or completed keeps its stock as sold. Refused for a sale.
+            $previous = $order->status();
+            $held = $order->discardTest();
+            if ($previous->holdsStock()) {
+                // Unpaid, it is cancelled too, as any order is: its coupons' and gift cards' uses go back with it.
+                $order->cancel();
+                $this->changes->changed($order, $previous, [], 'Removed with the test data.');
+            }
+            $this->changes->giveBack($held, new StockNote(StockReason::Release, $id));
             $this->events->dispatch(new OrderDeleting($id));
             $this->orders->remove($order);
             $this->events->dispatch(new OrderDeleted($id, test: true));
@@ -707,15 +717,20 @@ final readonly class OrderService
     }
 
     /**
-     * How many orders still to deliver each of a carrier's slots took, by day: for slots that take so many a day.
+     * The delivery slot an order holds a place in, by its key ("5:morning") and day: none for an order without one,
+     * and none for a test order, which takes no customer's place (design 62).
      *
-     * @param string $carrier the start of the keys the orders count against: "5:"
-     *
-     * @return array<string, int> by "2026-10-21|morning"
+     * @return array{key: string, day: \DateTimeImmutable}|null
      */
-    public function deliveriesBooked(string $carrier, \DateTimeImmutable $from, \DateTimeImmutable $until): array
+    public function deliveryHeld(int $id): ?array
     {
-        return $this->orders->deliveriesBooked($carrier, $from, $until);
+        $order = $this->orders->find($id);
+        $delivery = $order?->delivery();
+        if ($order === null || $order->isTest() || $delivery?->key === null) {
+            return null;
+        }
+
+        return ['key' => $delivery->key, 'day' => $delivery->date];
     }
 
     /**
@@ -804,10 +819,7 @@ final readonly class OrderService
             self::lineDrafts($command->lines),
             self::shippingChoice($command->shipping),
             ($command->shippingAddress === null ? null : OrderAddresses::address($command->shippingAddress)),
-            Money::of($command->total),
-            $command->pricesIncludeTax,
-            $command->taxExemption,
-            $command->taxProvider,
+            new ItemsPriced(Money::of($command->total), $command->pricesIncludeTax, $command->taxExemption, $command->taxProvider, $command->importScheme, $command->importNumber),
         );
         $order->addNote(\sprintf('The items were changed; the total went from %s to %s %s.', $before, (string) $order->total(), $order->currency()), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
         $this->orders->save($order);
@@ -848,9 +860,10 @@ final readonly class OrderService
             $line->personalisation,
             LineType::from($line->type),
             $line->shopWords,
-            $line->givenCode === null ? null : new GivenBy($line->givenCode, $line->givenDescription),
+            $line->givenCode === null ? null : new GivenBy($line->givenCode, $line->givenDescription, $line->givenOwn),
             $line->addOnType === null ? null : new KeptBy($line->addOnType, $line->addOnLabel),
             $line->chargeSource === null ? null : new Charge($line->chargeSource, $line->chargeTaxable, $line->chargeTaxGroupId, $line->chargeFor),
+            $line->priceSet,
         ), $lines);
     }
 

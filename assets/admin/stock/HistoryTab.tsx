@@ -7,15 +7,15 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
-import { fetchStockrooms } from '../inventory/api';
+import { fetchStockrooms, STOCKROOMS } from '../inventory/api';
 import { searchProducts } from '../catalog/products';
 import { errorMessage } from '../shared/api';
 import { fromLocal, when } from '../shared/dates';
-import { useLatest } from '../shared/useLatest';
+import { useSearch, useServer } from '../shared/query';
 import {
 	fetchStockHistory,
 	type StockHistory,
@@ -23,6 +23,9 @@ import {
 	type StockReason,
 } from './api';
 import { Skeleton } from '../shared/ui';
+
+const NO_ROOMS: { id: number; name: string }[] = [];
+const NO_PRODUCTS: { id: number; title: string }[] = [];
 
 export const REASONS: Record< StockReason, string > = {
 	sale: __( 'Sold', 'orillacart' ),
@@ -46,28 +49,21 @@ export function HistoryTab() {
 		before: null,
 		page: 1,
 	} );
-	const [ history, setHistory ] = useState< StockHistory | null >( null );
-	const [ rooms, setRooms ] = useState< { id: number; name: string }[] >(
-		[]
-	);
-	const [ products, setProducts ] = useState<
-		{ id: number; title: string }[]
-	>( [] );
 	const [ days, setDays ] = useState( { from: '', before: '' } );
 	const [ error, setError ] = useState< string | null >( null );
-	const latest = useLatest();
-
-	useEffect( () => {
-		fetchStockrooms()
-			.then( setRooms )
-			.catch( () => setRooms( [] ) );
-	}, [] );
-	useEffect( () => {
-		setHistory( null );
-		latest( fetchStockHistory( query ) )
-			.then( setHistory )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) );
-	}, [ query, latest ] );
+	const [ words, setWords ] = useState( '' );
+	// Without them the filters offer none; the history works without.
+	const rooms = useServer( STOCKROOMS, fetchStockrooms ).data ?? NO_ROOMS;
+	const products =
+		useSearch( [ 'stock-history-products' ], words.trim(), searchProducts, {
+			enabled: words.trim().length > 1,
+		} ).data ?? NO_PRODUCTS;
+	const history: StockHistory | null =
+		useServer(
+			[ 'stock-history', query ],
+			() => fetchStockHistory( query ),
+			{ onError: ( reason ) => setError( errorMessage( reason ) ) }
+		).data ?? null;
 
 	const change = ( changes: Partial< StockHistoryQuery > ) =>
 		setQuery( { ...query, ...changes, page: 1 } );
@@ -95,13 +91,7 @@ export function HistoryTab() {
 							value: String( found.id ),
 							label: found.title,
 						} ) ) }
-						onFilterValueChange={ ( text ) => {
-							if ( text.trim().length > 1 ) {
-								searchProducts( text )
-									.then( setProducts )
-									.catch( () => setProducts( [] ) );
-							}
-						} }
+						onFilterValueChange={ setWords }
 						onChange={ ( value ) =>
 							change( {
 								product:

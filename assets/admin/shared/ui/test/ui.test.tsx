@@ -21,7 +21,7 @@ describe( 'The design system', () => {
 	it( 'frames a page: title, description, actions, tabs and an error', async () => {
 		const onSelectTab = jest.fn();
 		const onDismissError = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<Page
 				title="Coupons"
@@ -176,7 +176,7 @@ describe( 'The design system', () => {
 	} );
 
 	it( 'opens the rare options on demand', async () => {
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<More>
 				<p>Price decimals</p>
@@ -283,7 +283,7 @@ describe( 'The design system', () => {
 				</Page>
 			);
 		}
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <Form /> );
 
 		await user.click( screen.getByRole( 'button', { name: 'Save' } ) );

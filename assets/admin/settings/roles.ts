@@ -19,6 +19,9 @@ interface Answer {
 
 const PATH = '/orillacart/v1/staff-roles';
 
+/** The staff roles' key in the page's cache (shared/query). */
+export const staffRolesKey = [ 'staff-roles' ] as const;
+
 export function fetchStaffRoles(): Promise< StaffRole[] > {
 	return apiFetch< Answer >( { path: PATH } ).then(
 		( answer ) => answer.roles

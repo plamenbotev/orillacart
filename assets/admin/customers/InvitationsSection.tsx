@@ -1,10 +1,12 @@
 import { Button } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { shopDate } from '../shared/dates';
 import { Badge, DataTable, Section, notify } from '../shared/ui';
+import { remember, useServer } from '../shared/query';
 import {
+	customerKeys,
 	fetchInvitations,
 	resendInvitation,
 	withdrawInvitation,
@@ -23,16 +25,17 @@ export function InvitationsSection( {
 }: {
 	onError: ( failure: unknown ) => void;
 } ) {
-	const [ invitations, setInvitations ] = useState< Invitation[] | null >(
-		null
-	);
+	const invitations = useServer( customerKeys.invitations, fetchInvitations, {
+		onError,
+	} ).data;
+	const changeShown = (
+		change: (
+			current: Invitation[] | undefined
+		) => Invitation[] | undefined
+	) => remember( customerKeys.invitations, change );
 	const [ busy, setBusy ] = useState< number | null >( null );
 
-	useEffect( () => {
-		fetchInvitations().then( setInvitations ).catch( onError );
-	}, [ onError ] );
-
-	if ( invitations === null || invitations.length === 0 ) {
+	if ( invitations === undefined || invitations.length === 0 ) {
 		return null;
 	}
 
@@ -40,11 +43,10 @@ export function InvitationsSection( {
 		setBusy( invitation.id );
 		resendInvitation( invitation.id )
 			.then( ( sent ) => {
-				setInvitations(
-					( current ) =>
-						current?.map( ( other ) =>
-							other.id === sent.id ? sent : other
-						) ?? null
+				changeShown( ( current ) =>
+					current?.map( ( other ) =>
+						other.id === sent.id ? sent : other
+					)
 				);
 				notify( __( 'The invitation went again.', 'orillacart' ) );
 			} )
@@ -55,11 +57,8 @@ export function InvitationsSection( {
 		setBusy( invitation.id );
 		withdrawInvitation( invitation.id )
 			.then( () => {
-				setInvitations(
-					( current ) =>
-						current?.filter(
-							( other ) => other.id !== invitation.id
-						) ?? null
+				changeShown( ( current ) =>
+					current?.filter( ( other ) => other.id !== invitation.id )
 				);
 				notify( __( 'Invitation withdrawn.', 'orillacart' ) );
 			} )

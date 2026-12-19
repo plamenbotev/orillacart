@@ -25,6 +25,11 @@ class GiftCard
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_MESSAGE_LENGTH = 500;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -77,7 +82,7 @@ class GiftCard
      *
      * @throws GiftCardRuleViolation
      */
-    public static function issue(GiftCardCode $code, Money $amount, string $currency, \DateTimeImmutable $now, ?\DateTimeImmutable $expiresAt = null, string $recipientName = '', string $recipientEmail = '', string $message = '', ?int $orderId = null): self
+    public static function issue(GiftCardCode $code, Money $amount, string $currency, \DateTimeImmutable $now, ?\DateTimeImmutable $expiresAt = null, GiftCardRecipient $for = new GiftCardRecipient()): self
     {
         if ($amount->isZero() || $amount->isNegative()) {
             throw new GiftCardRuleViolation('A gift card is worth more than nothing.', 'orillacart_invalid_gift_card_amount');
@@ -85,18 +90,18 @@ class GiftCard
         if ($expiresAt !== null && $expiresAt <= $now) {
             throw new GiftCardRuleViolation('A gift card expires after it is made.', 'orillacart_invalid_gift_card_expiry');
         }
-        if ($recipientEmail !== '' && filter_var($recipientEmail, \FILTER_VALIDATE_EMAIL) === false) {
+        if ($for->email !== '' && filter_var($for->email, \FILTER_VALIDATE_EMAIL) === false) {
             throw new GiftCardRuleViolation('Enter the email address the gift card goes to.', 'orillacart_invalid_gift_card_email');
         }
-        $card = new self(GiftCardKind::GiftCard, $currency, null, $orderId, $now);
+        $card = new self(GiftCardKind::GiftCard, $currency, null, $for->orderId, $now);
         $card->codeHash = $code->hash();
         $card->codeEnd = $code->end();
         $card->initial = $amount->toFixed();
         $card->balance = $amount->toFixed();
         $card->expiresAt = $expiresAt;
-        $card->recipientName = mb_substr(trim($recipientName), 0, self::MAX_NAME_LENGTH);
-        $card->recipientEmail = trim($recipientEmail);
-        $card->message = mb_substr(trim($message), 0, self::MAX_MESSAGE_LENGTH);
+        $card->recipientName = mb_substr(trim($for->name), 0, self::MAX_NAME_LENGTH);
+        $card->recipientEmail = trim($for->email);
+        $card->message = mb_substr(trim($for->message), 0, self::MAX_MESSAGE_LENGTH);
 
         return $card;
     }

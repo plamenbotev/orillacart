@@ -6,10 +6,10 @@ namespace OrillaCart\Checkout\Application;
 
 use OrillaCart\Checkout\Application\Dto\PayOrder;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Coupons\Domain\CouponRuleViolation;
-use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Inventory\Domain\InsufficientStock;
 use OrillaCart\Ordering\Application\Dto\NewOrderFee;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
@@ -20,6 +20,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Application\ReceiptLinkExpired;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
+use OrillaCart\Ordering\Domain\WhoIsTold;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Payment\Application\Dto\StartPayment;
 use OrillaCart\Payment\Application\PaymentOptions;
@@ -31,7 +32,6 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\Security\CallerKeys;
-use OrillaCart\Tax\Application\Dto\TaxAddress;
 
 /**
  * Paying an order later, from its receipt: one waiting for its money (an offline payment the customer would
@@ -177,7 +177,7 @@ final readonly class PayNow
         }
         if ($payment->isOffline()) {
             // The shop heard of the order when it was placed.
-            $this->orderPayments->hold($order->number, tellShop: false);
+            $this->orderPayments->hold($order->number, told: WhoIsTold::Customer);
         }
         $placed = $this->orders->order($order->number);
 
@@ -194,29 +194,10 @@ final readonly class PayNow
      */
     private function checkStillSo(OrderView $order): void
     {
-        $items = array_map(static fn(OrderLineView $line): array => [
-            'product_id' => $line->productId,
-            'option_ids' => $line->optionIds,
-            'bundle_choices' => $line->bundleChoices,
-            'quantity' => $line->quantity,
-            'given' => $line->givenBy['code'] ?? null,
-            'add_on' => $line->addOn,
-            'personalisation' => $line->personalisation,
-            'extra' => (string) array_reduce($line->personalisation, static fn(Money $sum, array $answer): Money => $answer['price'] === null ? $sum : $sum->add(Money::of($answer['price'])), Money::zero()),
-        ], array_values($order->lines));
-        $codes = [];
-        $automatic = [];
-        foreach ($order->discounts as $discount) {
-            if ($discount->automatic) {
-                $automatic[] = $discount->code;
-            } else {
-                $codes[] = $discount->code;
-            }
-        }
-        $address = static fn(AddressData $address): TaxAddress => new TaxAddress($address->country, $address->state, $address->postcode, $address->city, $address->street);
-        $shipping = $address($order->shippingAddress ?? $order->billing);
+        // Priced as it was kept (PricingRequest::forOrder()): its changes, charges, answers, gift and add-on lines,
+        // reverse charge and the prices the shop set, as editing prices it; the rest at the catalog's prices now.
         try {
-            $priced = $this->pricing->price($items, $shipping, $address($order->billing), $order->shippingOption, $shipping->postcode, $codes, $order->customerId, $order->email, $order->number, $order->reverseCharge, currency: $order->currency, automatic: $automatic);
+            $priced = $this->pricing->price(PricingRequest::forOrder($order)->atCatalogPrices());
         } catch (CheckoutRuleViolation $e) {
             throw new CheckoutRuleViolation('Some of the items sold out or are no longer sold: this order cannot be paid any more. Order them again from the shop.', 'orillacart_out_of_stock', $e);
         }

@@ -30,32 +30,41 @@ final readonly class RegexFunctions implements HostNamespace
         return HostFunction::reading([
             new HostFunction('regex.find', static function (Context $c, mixed $text, mixed $pattern): ?array {
                 $subject = Ops::text($text);
+                // PHP makes every group of the match in one call: each at most the whole text.
+                Ops::mayTake(self::groupsAtMost($pattern, $subject));
                 $groups = [];
                 $found = Ops::regex(static function (string $php) use ($subject, &$groups): int|false {
                     return preg_match($php, $subject, $groups, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
-                }, $pattern);
+                }, $pattern, $subject, true);
 
                 return $found === 1 ? $c->bytes(self::match($subject, $groups)) : null;
             }, 2, 2, 'regex.find(text, "/pattern/flags"): the first match, as { text, at, groups, named }, or null'),
             new HostFunction('regex.find_all', static function (Context $c, mixed $text, mixed $pattern): array {
                 $subject = Ops::text($text);
+                Ops::mayTake(self::groupsAtMost($pattern, $subject));
+                $room = $c->room();
                 // Only the first matches are found: preg_match_all would hold every match of a long text before any is
-                // let go (a megabyte of text matched letter by letter took hundreds of megabytes).
+                // let go (a megabyte of text matched letter by letter took hundreds of megabytes). Matches may
+                // overlap (a group in a lookahead), so what they hold is counted as each is made, never past the room.
                 $all = [];
-                Ops::regex(static function (string $php) use ($subject, &$all): ?string {
+                Ops::regex(static function (string $php) use ($subject, $room, &$all): ?string {
                     $all = [];
+                    $made = 0;
 
-                    return preg_replace_callback($php, static function (array $groups) use ($subject, &$all): string {
-                        $all[] = self::match($subject, self::captured($groups));
+                    return preg_replace_callback($php, static function (array $groups) use ($subject, $room, &$all, &$made): string {
+                        $captured = self::captured($groups);
+                        self::counted($made, $room, $captured);
+                        $all[] = self::match($subject, $captured);
 
-                        return self::captured($groups)[0][0] ?? '';
+                        return '';
                     }, $subject, self::MOST, flags: PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
-                }, $pattern);
+                }, $pattern, $subject);
 
                 return $c->bytes($all);
             }, 2, 2, 'regex.find_all(text, "/pattern/flags"): every match, as regex.find gives one (the first 1000)'),
             new HostFunction('regex.replace', static function (Context $c, mixed $text, mixed $pattern, mixed $with): string {
                 $subject = Ops::text($text);
+                Ops::mayTake(self::groupsAtMost($pattern, $subject));
                 $room = $c->room();
                 if ($with instanceof \Closure) {
                     // What the replacements add up to is counted as they are made: none is made past the run's room.
@@ -71,16 +80,30 @@ final readonly class RegexFunctions implements HostNamespace
 
                             return $text;
                         }, $subject, -1, flags: PREG_UNMATCHED_AS_NULL);
-                    }, $pattern);
+                    }, $pattern, $subject);
                 } else {
                     $replacement = Ops::text($with);
-                    // The most the text can become: each match its replacement, each `$1` in it at most the whole text.
-                    $matches = Ops::regex(static fn(string $php): int|false => preg_match_all($php, $subject), $pattern);
-                    $most = \strlen($subject) + (int) $matches * \strlen($replacement) + (substr_count($replacement, '$') + substr_count($replacement, '\\')) * \strlen($subject);
-                    if ($most > $room) {
-                        throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
-                    }
-                    $replaced = Ops::regex(static fn(string $php): ?string => preg_replace($php, $replacement, $subject), $pattern);
+                    // What the text becomes is counted match by match first, each `$1` in the replacement as the
+                    // group it stands for: matches may overlap (a group in a lookahead), so that is no multiple of the
+                    // text. PHP then replaces in one call what fits.
+                    $references = self::references($replacement);
+                    Ops::regex(static function (string $php) use ($subject, $replacement, $references, $room): ?string {
+                        $made = \strlen($subject);
+
+                        return preg_replace_callback($php, static function (array $groups) use ($replacement, $references, $room, &$made): string {
+                            Ops::walked(1);
+                            $made += \strlen($replacement) - \strlen($groups[0] ?? '');
+                            foreach ($references as $group) {
+                                $made += \strlen($groups[$group] ?? '');
+                            }
+                            if ($made > $room) {
+                                throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+                            }
+
+                            return '';
+                        }, $subject, -1, flags: PREG_UNMATCHED_AS_NULL);
+                    }, $pattern, $subject);
+                    $replaced = Ops::regex(static fn(string $php): ?string => preg_replace($php, $replacement, $subject), $pattern, $subject);
                 }
                 if (!\is_string($replaced)) {
                     throw new ScriptError('The text could not be replaced');
@@ -90,7 +113,9 @@ final readonly class RegexFunctions implements HostNamespace
             }, 3, 3, 'regex.replace(text, "/pattern/flags", with): every match replaced: with a text ($1, ${2} for groups), or fn(match) { … } given { text, groups, named }'),
             new HostFunction('regex.split', static function (Context $c, mixed $text, mixed $pattern): array {
                 $subject = Ops::text($text);
-                $pieces = Ops::regex(static fn(string $php): array|false => preg_split($php, $subject, self::MOST), $pattern);
+                // The pieces are the text, cut: at most its bytes, and each piece's own.
+                $c->makes(\strlen($subject) + self::MOST * self::PIECE);
+                $pieces = Ops::regex(static fn(string $php): array|false => preg_split($php, $subject, self::MOST), $pattern, $subject);
                 if (!\is_array($pieces)) {
                     throw new ScriptError('The text could not be split');
                 }
@@ -98,6 +123,49 @@ final readonly class RegexFunctions implements HostNamespace
                 return $c->bytes(array_values($pieces));
             }, 2, 2, 'regex.split(text, "/pattern/flags"): the pieces between the matches (at most 1000)'),
         ]);
+    }
+
+    /** About what PHP takes for a match's map and for each text in it, past the text's bytes. */
+    private const int MATCH = 512;
+    private const int PIECE = 64;
+
+    /**
+     * The most the groups of one match may take: each group (counted by its opening parenthesis, which is never
+     * fewer) and the match itself at most the whole text.
+     */
+    private static function groupsAtMost(mixed $pattern, string $subject): int
+    {
+        return (substr_count(Ops::text($pattern), '(') + 1) * (\strlen($subject) + self::PIECE);
+    }
+
+    /**
+     * Counts a match's texts into what the matches so far made, and stops the run past the room.
+     *
+     * @param array<int|string, array{?string, int}> $captured
+     */
+    private static function counted(int &$made, int $room, array $captured): void
+    {
+        Ops::walked(\count($captured));
+        $made += self::MATCH;
+        foreach ($captured as [$text]) {
+            $made += self::PIECE + \strlen((string) $text);
+        }
+        if ($made > $room) {
+            throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+        }
+    }
+
+    /**
+     * The groups a replacement text names (`$1`, `${12}`, `\\1`), as PHP reads them, each as often as it is named.
+     * One written after a backslash is counted too: never fewer than PHP writes.
+     *
+     * @return list<int>
+     */
+    private static function references(string $replacement): array
+    {
+        preg_match_all('/(?:\$\{(\d{1,2})\}|[$\\\\](\d{1,2}))/', $replacement, $found, PREG_SET_ORDER);
+
+        return array_map(static fn(array $reference): int => (int) (($reference[1] ?? '') !== '' ? $reference[1] : ($reference[2] ?? '0')), $found);
     }
 
     /**

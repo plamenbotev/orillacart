@@ -18,11 +18,11 @@ import {
 	ToggleControl,
 } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
-import { fetchTerms, type Named, TermTokens } from '../shared/CatalogTokens';
+import { TermTokens } from '../shared/CatalogTokens';
+import { useTerms } from './choices';
 import './product-blocks';
 import './shop-blocks';
 import './listing-blocks';
@@ -390,12 +390,7 @@ function CategoriesEdit( {
 	attributes: CategoriesAttributes;
 	setAttributes: ( next: Partial< CategoriesAttributes > ) => void;
 } ) {
-	const [ categories, setCategories ] = useState< Named[] >( [] );
-	useEffect( () => {
-		fetchTerms( 'orillacart_category' )
-			.then( setCategories )
-			.catch( () => setCategories( [] ) );
-	}, [] );
+	const categories = useTerms( 'orillacart_category' );
 
 	return (
 		<div { ...useBlockProps() }>

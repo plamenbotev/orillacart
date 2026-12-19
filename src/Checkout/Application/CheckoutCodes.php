@@ -10,6 +10,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\CouponCode;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Domain\Coupon;
@@ -116,7 +117,7 @@ final readonly class CheckoutCodes
                 throw new CheckoutRuleViolation('An order takes up to %d codes.', 'orillacart_coupon_refused', values: [Discounts::MAX_CODES]);
             }
             $codes = array_values(array_unique([...$held, $code]));
-            $priced = $this->pricing->price($contents->lines, null, null, null, null, $codes, $owner->customerId, currency: $this->currencies->current());
+            $priced = $this->pricing->price(PricingRequest::forCart($contents, $owner->customerId, $this->currencies->current())->withCodes($codes));
             $refused = $priced['discounts']->refused[$code] ?? null;
             if ($refused !== null) {
                 throw new CheckoutRuleViolation($refused, 'orillacart_coupon_refused');

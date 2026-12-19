@@ -9,6 +9,7 @@ use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Catchable;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\WordPress\CliCommand;
 
@@ -62,7 +63,7 @@ final readonly class ScriptCommand implements CliCommand
         }
         $permissions = array_values(array_filter(explode(',', $options['grant'] ?? ''), static fn(string $permission): bool => $permission !== ''));
         try {
-            $script = $this->scripts->load($source, 'cli', grant: new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions));
+            $script = $this->scripts->load($source, 'cli', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions)));
         } catch (\InvalidArgumentException $e) {
             \WP_CLI::error($e->getMessage());
         }
@@ -73,6 +74,9 @@ final readonly class ScriptCommand implements CliCommand
             $result = $script->run('fn_' . $function, ...array_values($input));
             \WP_CLI::log((string) json_encode(Ops::plain($result), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } catch (Catchable $e) {
+            \WP_CLI::warning(\sprintf('The script failed: %s', (string) json_encode($e->value(), JSON_UNESCAPED_SLASHES)));
+        } catch (LimitReached $e) {
+            // A limit the shop holds across runs: unavailable for a while, as the web and the console say it.
             \WP_CLI::warning(\sprintf('The script failed: %s', (string) json_encode($e->value(), JSON_UNESCAPED_SLASHES)));
         } catch (BudgetExceeded $e) {
             \WP_CLI::warning('The script was stopped: ' . $e->getMessage());
@@ -125,7 +129,7 @@ final readonly class ScriptCommand implements CliCommand
      */
     public function results(string $source, array $permissions): array
     {
-        return $this->tests->run($source, 'cli', new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions), $this->isolation->forARun());
+        return $this->tests->run($source, 'cli', new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions), \OrillaCart\Scripting\Application\Dto\TestRun::isolated($this->isolation->forARun()));
     }
 
     /**

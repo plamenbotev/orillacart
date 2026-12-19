@@ -28,12 +28,13 @@ final readonly class SaveCustomerAddressAction implements RequestHandlerInterfac
         private CustomerService $customers,
         private RequestMapper $input,
         private JsonResponder $responder,
+        private CustomerPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $address = $request->getAttribute('address');
 
-        return $this->responder->ok($this->customers->saveAddressOf(PathParameter::id($request), \is_string($address) ? $address : null, $this->input->body($request, SaveAddress::class)));
+        return $this->responder->ok($this->presenter->forStaff($this->customers->saveAddressOf(PathParameter::id($request), \is_string($address) ? $address : null, $this->input->body($request, SaveAddress::class))));
     }
 }

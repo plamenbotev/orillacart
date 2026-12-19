@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reviews\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * Whether the product page offers the visitor to review the product, and as whom; or why not.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ReviewInvitationView
 {
     public const string OFF = 'off';

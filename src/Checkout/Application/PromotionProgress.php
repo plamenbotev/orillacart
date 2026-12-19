@@ -9,6 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\ItemQuote;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
 use OrillaCart\Catalog\Application\ProductQuotes;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Coupons\Application\Dto\PromotionView;
 use OrillaCart\Coupons\Application\Promotions;
 use OrillaCart\Settings\Application\Currencies;
@@ -52,7 +53,7 @@ final readonly class PromotionProgress
         $address = $at === null ? null : new TaxAddress($at['country'], $at['state'], $at['postcode'], $at['city']);
         $currency = $this->currencies->current();
         try {
-            $priced = $this->pricing->price($contents->lines, $address, $address, null, $at['postcode'] ?? null, $contents->coupons, $owner->customerId, currency: $currency, charges: $contents->charges);
+            $priced = $this->pricing->price(PricingRequest::forCart($contents, $owner->customerId, $currency)->to($address, $address));
         } catch (RuleViolation) {
             // An item no longer sold, or not in that quantity: the cart page says why.
             return [];
@@ -136,7 +137,7 @@ final readonly class PromotionProgress
     {
         $before = $this->currencies->price(Money::of($now->unitPrice), $currency);
         $after = $this->currencies->price(Money::of($then->unitPrice), $currency);
-        $shownNow = Money::of(ShownPrices::line($line['unit_price'], $line['quantity'], (string) $line['total'], (string) $line['discount'], (string) $line['tax'], $includesTax, $withTax)[0]);
+        $shownNow = Money::of(ShownPrices::line($line, $includesTax, $withTax)[0]);
 
         return $before->isZero() || $shownNow->equals($before) ? $after : $after->proportion($shownNow, $before);
     }

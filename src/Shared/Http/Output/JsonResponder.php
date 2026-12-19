@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Http\Output;
 
+use OrillaCart\Shared\Security\ShownRights;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -21,6 +22,12 @@ final readonly class JsonResponder
      */
     public const string KEEP_OBJECTS = 'X-OrillaCart-Keep-Objects';
 
+    /**
+     * A header that names the rights the answer's views need (#[Shows]), for the kernel to refuse the answer to a
+     * member of staff without them, whichever route made it. The kernel takes it off before the answer leaves.
+     */
+    public const string SHOWS = 'X-OrillaCart-Shows';
+
     public function __construct(
         private NormalizerInterface $normalizer,
         private ResponseFactoryInterface $responses,
@@ -35,7 +42,10 @@ final readonly class JsonResponder
     {
         $context = $groups === [] ? [] : [AbstractNormalizer::GROUPS => $groups];
 
-        return $this->json($this->normalizer->normalize($data, 'json', $context), $status);
+        $response = $this->json($this->normalizer->normalize($data, 'json', $context), $status);
+        $rights = ShownRights::of($data);
+
+        return $rights === [] ? $response : $response->withHeader(self::SHOWS, implode(',', $rights));
     }
 
     /**

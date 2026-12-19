@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\Money;
  * A change to a line's price after its unit price, as the order keeps it: what made it (a coupon's code, an
  * add-on, the shop manager), why, and when. An order-wide one is kept on each line as its share.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'order_adjustments')]
 class OrderAdjustment
 {

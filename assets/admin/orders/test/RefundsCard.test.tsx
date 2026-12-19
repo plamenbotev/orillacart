@@ -125,7 +125,7 @@ describe( 'RefundsCard', () => {
 			);
 		} );
 		const refunded = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<RefundsCard
 				order={ order }
@@ -183,7 +183,7 @@ describe( 'RefundsCard', () => {
 				},
 			],
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<RefundsCard
 				order={ order }

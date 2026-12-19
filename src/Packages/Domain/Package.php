@@ -33,6 +33,11 @@ class Package
     /** Failures in a row after which the shop stops the extension. */
     public const int FAILURES_TO_STOP = 10;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $revision = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -468,6 +473,20 @@ class Package
 
         return true;
     }
+
+    /**
+     * Whether a path names a kind of file the package holds, where it holds that kind: a script, a template or a
+     * note anywhere, a script, a stylesheet or an SVG for the browser under assets/ at the top, a block pattern
+     * under patterns/. Its name is not looked at here: checkPath() refuses one the package does not take. A file of
+     * another kind, or of this kind somewhere else (`docs/assets/logo.svg`, a tool's), is no file of the package.
+     */
+    public static function holdsKind(string $path): bool
+    {
+        return preg_match(self::KINDS, $path) === 1;
+    }
+
+    /** What holdsKind() allows, in any case of letters (a zip's `Assets/App.JS` is kept lowercase). */
+    private const string KINDS = '#^(?:.+\.(?:ocs|html\.twig|md)|assets/.+\.(?:js|css|svg)|patterns/[^/]+\.html)$#iD';
 
     public static function checkPath(string $path): void
     {

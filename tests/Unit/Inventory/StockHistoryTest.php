@@ -21,6 +21,7 @@ use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +40,7 @@ final class StockHistoryTest extends TestCase
         $order = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
         $shop->orders->changeStatus($order->number, new ChangeOrderStatus('cancelled'), 7);
 
-        $history = new StockHistory($shop->stock, new StockItemNames($shop->productRecords, $shop->content), $shop->productRecords, new FixedUserNames())->history(new StockHistoryQuery(product: 20));
+        $history = new StockHistory($shop->stock, new StockItemNames($shop->productRecords, $shop->content), $shop->productRecords, new FixedUserNames(), new SofiaCalendar())->history(new StockHistoryQuery(product: 20));
 
         self::assertSame([
             ['release', 2, 5, $order->number, 'Mara'],
@@ -52,7 +53,7 @@ final class StockHistoryTest extends TestCase
             ['release', 'Sofia', 2, 0],
             ['sale', 'Sofia', 0, 2],
         ], array_map(static fn(array $total): array => [$total['reason'], $total['stockroom'], $total['in'], $total['out']], $history->totals));
-        self::assertCount(1, new StockHistory($shop->stock, new StockItemNames($shop->productRecords, $shop->content), $shop->productRecords, new FixedUserNames())->history(new StockHistoryQuery(reason: 'sale'))->movements);
+        self::assertCount(1, new StockHistory($shop->stock, new StockItemNames($shop->productRecords, $shop->content), $shop->productRecords, new FixedUserNames(), new SofiaCalendar())->history(new StockHistoryQuery(reason: 'sale'))->movements);
     }
 
     public function testTwoPartsOnOneLevelEachLogTheLevelAfterThem(): void

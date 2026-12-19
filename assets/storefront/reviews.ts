@@ -4,6 +4,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { send } from './send';
 import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
 
 type Written = { status: 'published' | 'held' };
@@ -17,19 +18,15 @@ export function bindReviewForm( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
+		const result = await send( form, () =>
+			api< Written >(
+				'POST',
+				`/products/${ Number( form.dataset.product ) }/reviews`,
+				formBody( form, { numbers: [ 'rating' ] } )
+			)
 		);
-		if ( button ) {
-			button.disabled = true;
-		}
-		const result = await api< Written >(
-			'POST',
-			`/products/${ Number( form.dataset.product ) }/reviews`,
-			formBody( form, { numbers: [ 'rating' ] } )
-		);
-		if ( button ) {
-			button.disabled = false;
+		if ( result === null ) {
+			return;
 		}
 		if ( ! result.ok ) {
 			const unplaced = showErrors( form, result.violations );

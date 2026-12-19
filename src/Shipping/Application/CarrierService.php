@@ -288,9 +288,11 @@ final readonly class CarrierService
     /** The shop measures in other units now: every rate's ranges converted, so each takes the parcels it took. */
     public function convertMeasures(float $weightFactor, float $lengthFactor): void
     {
-        foreach ($this->carriers->all() as $carrier) {
-            $carrier->measuredIn($weightFactor, $lengthFactor);
-            $this->carriers->save($carrier);
-        }
+        $this->transactions->run(function () use ($weightFactor, $lengthFactor): void {
+            foreach ($this->carriers->all() as $carrier) {
+                $carrier->measuredIn($weightFactor, $lengthFactor);
+                $this->carriers->save($carrier);
+            }
+        });
     }
 }

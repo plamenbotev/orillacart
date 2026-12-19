@@ -1,5 +1,5 @@
 import { DataViews, type Field, type View } from '@wordpress/dataviews';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
@@ -7,7 +7,7 @@ import { useLeaveGuard } from '../shared/useLeaveGuard';
 import {
 	type Customer,
 	type CustomerGroup,
-	type CustomerPage,
+	customerKeys,
 	fetchCustomer,
 	fetchCustomers,
 	fetchGroups,
@@ -15,9 +15,11 @@ import {
 import { CustomerCard } from './CustomerCard';
 import { InvitationsSection } from './InvitationsSection';
 import { money } from '../shared/money';
-import { useLatest } from '../shared/useLatest';
+import { reload, remember, useServer } from '../shared/query';
 import { shopDate } from '../shared/dates';
 import { EmptyState, Page, notify } from '../shared/ui';
+
+const NO_GROUPS: CustomerGroup[] = [];
 
 const FIELDS: Field< Customer >[] = [
 	{
@@ -62,13 +64,12 @@ export function CustomersScreen() {
 		titleField: 'name',
 		layout: {},
 	} );
-	const [ page, setPage ] = useState< CustomerPage | null >( null );
-	const [ selected, setSelectedNow ] = useState< Customer | null >( null );
+	// The row opened; the customer shown is read whole under its key, the row's copy shown meanwhile.
+	const [ row, setRowNow ] = useState< Customer | null >( null );
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
-	const setSelected = ( next: Parameters< typeof setSelectedNow >[ 0 ] ) =>
-		next !== selected && guard( () => setSelectedNow( next ) );
-	const [ groups, setGroups ] = useState< CustomerGroup[] >( [] );
+	const setSelected = ( next: Customer | null ) =>
+		next?.id !== row?.id && guard( () => setRowNow( next ) );
 	const [ error, setError ] = useState< string | null >( null );
 
 	const fail = useCallback(
@@ -76,40 +77,26 @@ export function CustomersScreen() {
 		[]
 	);
 
-	useEffect( () => {
-		fetchGroups().then( setGroups ).catch( fail );
-	}, [ fail ] );
-	const latest = useLatest();
-	const load = useCallback( () => {
-		latest(
-			fetchCustomers( {
-				search: view.search === '' ? undefined : view.search,
-				page: view.page ?? 1,
-				per_page: view.perPage ?? 20,
-			} )
-		)
-			.then( setPage )
-			.catch( fail );
-	}, [ view, latest, fail ] );
-	useEffect( load, [ load ] );
-	// The row opened is the list's: it has no extensions' fields, which only the record's own view carries. The
-	// whole customer is read when one is opened, and again after a save answered without them.
-	useEffect( () => {
-		if ( selected === null || selected.extensions ) {
-			return;
-		}
-		let current = true;
-		latest( fetchCustomer( selected.id ) )
-			.then( ( whole ) => {
-				if ( current ) {
-					setSelectedNow( whole );
-				}
-			} )
-			.catch( fail );
-		return () => {
-			current = false;
-		};
-	}, [ selected, latest, fail ] );
+	const groups =
+		useServer( customerKeys.groups, fetchGroups, { onError: fail } ).data ??
+		NO_GROUPS;
+	const query = {
+		search: view.search === '' ? undefined : view.search,
+		page: view.page ?? 1,
+		per_page: view.perPage ?? 20,
+	};
+	const page = useServer(
+		customerKeys.list( query ),
+		() => fetchCustomers( query ),
+		{ keepPrevious: true, onError: fail }
+	).data;
+	// The list's rows have no extensions' fields, which only the record's own view carries.
+	const whole = useServer(
+		customerKeys.record( row?.id ?? 0 ),
+		() => fetchCustomer( row?.id ?? 0 ),
+		{ enabled: row !== null, onError: fail }
+	).data;
+	const selected = row === null ? null : ( whole ?? row );
 
 	if ( selected !== null ) {
 		return (
@@ -132,8 +119,18 @@ export function CustomersScreen() {
 						customer={ selected }
 						groups={ groups }
 						onSaved={ ( saved ) => {
-							setSelectedNow( saved );
-							load();
+							// A save's answer without the extensions' fields keeps those shown.
+							remember< Customer >(
+								customerKeys.record( saved.id ),
+								( shown ) => ( {
+									...saved,
+									extensions:
+										saved.extensions ??
+										shown?.extensions ??
+										null,
+								} )
+							);
+							void reload( customerKeys.lists );
 							notify( __( 'Saved.', 'orillacart' ) );
 						} }
 						onError={ fail }

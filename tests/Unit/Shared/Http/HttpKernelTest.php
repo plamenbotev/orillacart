@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Shared\Http;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
+use OrillaCart\Packages\Domain\PackageFileExists;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Shared\Domain\NotFound;
@@ -19,6 +20,7 @@ use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\RouteAccess;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\Http\FakeCsrfProtection;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
@@ -172,6 +174,15 @@ final class HttpKernelTest extends TestCase
 
         $this->action->throw = new RuleViolation('Out of stock.');
         self::assertSame(422, $this->send('GET', $this->route(['GET'], Route::PUBLIC))->getStatusCode());
+        // A save someone else's change came before (design 79): look again.
+        $this->action->throw = new ChangedMeanwhile();
+        $changed = $this->send('GET', $this->route(['GET'], Route::PUBLIC));
+        self::assertSame([409, 'orillacart_changed_meanwhile'], [$changed->getStatusCode(), $this->body($changed)['code'] ?? null]);
+        // What a change would make is there already: 409, naming it.
+        $this->action->throw = new PackageFileExists('scripts/main.ocs');
+        $exists = $this->send('GET', $this->route(['GET'], Route::PUBLIC));
+        self::assertSame(409, $exists->getStatusCode());
+        self::assertSame(['status' => 409, 'path' => 'scripts/main.ocs'], $this->body($exists)['data'] ?? null);
         self::assertSame([], $this->logger->records);
     }
 

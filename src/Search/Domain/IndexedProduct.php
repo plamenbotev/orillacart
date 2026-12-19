@@ -12,7 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
  * beyond the ORM); this mapping makes the migrations create the table. On a site in several languages a product
  * has a row in its own language, the original, and one in each language it is translated into (design 51).
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'search_documents')]
 #[ORM\Index(name: 'search_title', columns: ['title'], flags: ['fulltext'])]
 #[ORM\Index(name: 'search_text', columns: ['title', 'text'], flags: ['fulltext'])]

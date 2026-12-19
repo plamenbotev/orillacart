@@ -34,6 +34,7 @@ final readonly class SaveProductAction implements RequestHandlerInterface
         private ProductService $products,
         private RequestMapper $input,
         private JsonResponder $responder,
+        private ProductPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -41,9 +42,9 @@ final readonly class SaveProductAction implements RequestHandlerInterface
         $id = PathParameter::id($request);
         $asLoaded = $request->getAttribute(RouteDefinition::VIA) !== RouteDefinition::VIA_ASSISTANT;
         try {
-            return $this->responder->ok($this->products->save($id, $this->input->body($request, SaveProduct::class), $asLoaded));
+            return $this->responder->ok($this->presenter->forStaff($this->products->save($id, $this->input->body($request, SaveProduct::class), $asLoaded)));
         } catch (ProductChangedMeanwhile $e) {
-            throw new HttpException(409, $e->errorCode, $e->text, ['product' => $this->responder->normalized($this->products->product($id))], $e);
+            throw new HttpException(409, $e->errorCode, $e->text, ['product' => $this->responder->normalized($this->presenter->forStaff($this->products->product($id)))], $e);
         }
     }
 }

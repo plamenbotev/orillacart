@@ -27,6 +27,9 @@ export interface Stock {
 
 const BASE = '/orillacart/v1';
 
+/** The key of the shop's stockrooms in the page's cache of server data (shared/query). */
+export const STOCKROOMS = [ 'stockrooms' ] as const;
+
 export function fetchStockrooms(): Promise< Stockroom[] > {
 	return apiFetch< Stockroom[] >( { path: `${ BASE }/stockrooms` } );
 }

@@ -106,7 +106,7 @@ describe( 'JobsScreen', () => {
 			}
 			return Promise.resolve( overview() );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <JobsScreen /> );
 
 		expect(
@@ -215,7 +215,7 @@ describe( 'JobsScreen', () => {
 				} )
 			);
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <JobsScreen /> );
 
 		const worker = ( await screen.findByText( 'web1:4242' ) ).closest(

@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -62,9 +63,7 @@ abstract class RestTestCase extends TestCase
         $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_rate_limits");
         wp_cache_flush();
         // As a new request would: what earlier tests loaded, and what was read once per request, is read again.
-        $entities = self::kernel()->container()->get(LoadedEntities::class);
-        self::assertInstanceOf(LoadedEntities::class, $entities);
-        $entities->forget();
+        self::forgetLoaded();
         // One closure, kept, so remove_filter() finds the same one.
         $this->mailCatcher = $this->catchMail(...);
         add_filter('pre_wp_mail', $this->mailCatcher, 10, 2);
@@ -169,8 +168,24 @@ abstract class RestTestCase extends TestCase
         if ($nonce !== false) {
             $request->set_header('X-WP-Nonce', $nonce === true ? wp_create_nonce(WordPressCsrfProtection::action('wp_rest')) : $nonce);
         }
+        self::forgetLoaded();
 
         return rest_do_request($request);
+    }
+
+    /**
+     * The plugin's kernel lives as long as the process, and serves every request a test sends: each starts with
+     * none of the entities the one before it loaded, as a request of its own process does. A copy kept from
+     * before is older than what the test's own kernels (kernel()) wrote meanwhile, and its save would be refused
+     * as a change made meanwhile (design 79): rightly, as it would undo theirs.
+     */
+    protected static function forgetLoaded(): void
+    {
+        $container = Plugin::booted()?->container();
+        $loaded = $container?->has(LoadedEntities::class) === true ? $container->get(LoadedEntities::class) : null;
+        if ($loaded instanceof LoadedEntities) {
+            $loaded->forget();
+        }
     }
 
     /**

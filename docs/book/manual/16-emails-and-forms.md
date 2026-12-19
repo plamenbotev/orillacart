@@ -72,7 +72,9 @@ with care, it brings people back. Used always, it teaches them to leave the chec
 ## Sending an email again
 
 On an order, **Emails › Send again** sends any of its emails once more (Chapter 6). Use it after correcting an
-address, or when a customer says nothing arrived.
+address, or when a customer says nothing arrived. When an email does not go, the screen says why: the order no
+longer has a reason for it (a reminder to pay for an order that is paid, an order made anonymous), its template
+failed, or the mail system did not take it.
 
 ## Changing what an email says
 
@@ -82,6 +84,8 @@ list of items, the totals). **Edit** opens one.
 - What you see first is **the file's template**: the one that comes with the shop.
 - Saving keeps **your own** in its place. From then on a theme's file of the same name no longer applies.
 - **Send me a test** sends the email as it now reads to your own address.
+- An order's email shows a real order, its customer's address and what they bought, so its preview and test are
+  for staff who may look at orders: with the Settings right alone, they are refused.
 - **Reset to the file** deletes your own and uses the shop's again.
 
 In a shop with several languages, an email has a template **for every language**, and may have one of its own

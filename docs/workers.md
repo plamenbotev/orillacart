@@ -67,7 +67,9 @@ called, and the extensions register from a list kept beside the options, their r
 A job that throws is tried again after a wait that grows with each attempt; its batch is run again job by job, so
 only the bad job waits. An email the mail server refused is tried again after 1, 4, 16 and 64 minutes. One the mail
 server took, whose mark as sent then failed to save, is failed at once and not sent again: it may have arrived,
-and its error says to check with the customer before sending it by hand. After its
+and its error says to check with the customer before sending it by hand. An email written while the shop saves a
+change (a gift card's code with the payment that bought it, say) waits in the `mail` lane as a `mail.queued` job
+saved with that change: if the change is undone, so is the email, and none reaches the customer. After its
 last attempt (five for the search index and emails) it is **failed**: kept with its error
 for thirty days, until the shop retries or deletes it.
 

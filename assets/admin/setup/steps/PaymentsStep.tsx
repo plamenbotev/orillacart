@@ -5,7 +5,7 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -15,7 +15,8 @@ import {
 } from '../../payments/api';
 import { errorMessage } from '../../shared/api';
 import { SettingFields, type SettingValues } from '../../shared/SettingFields';
-import { type SettingsTest, testPaymentSettings } from '../api';
+import { remember, useServer } from '../../shared/query';
+import { type SettingsTest, setupKeys, testPaymentSettings } from '../api';
 import { answered, flag, text, type StepProps } from './types';
 
 /** The ways to pay that need no account elsewhere, which the plan sets up. */
@@ -46,21 +47,13 @@ export function PaymentsStep( { answers, profile, save, fail }: StepProps ) {
 		bank_name: text( bank, 'bank_name' ),
 	} );
 	const iban = profile?.iban ?? true;
-	const [ online, setOnline ] = useState< PaymentMethod[] | null >( null );
+	const online =
+		useServer( setupKeys.paymentMethods, fetchPaymentMethods, {
+			onError: fail,
+		} ).data?.filter(
+			( method ) => ! OFFLINE.includes( method.gateway )
+		) ?? null;
 	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		fetchPaymentMethods()
-			.then( ( methods ) =>
-				setOnline(
-					methods.filter(
-						( method ) => ! OFFLINE.includes( method.gateway )
-					)
-				)
-			)
-			.catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
 
 	return (
 		<form
@@ -178,9 +171,8 @@ export function PaymentsStep( { answers, profile, save, fail }: StepProps ) {
  * @param root0
  * @param root0.method
  */
-function GatewaySetup( { method }: { method: PaymentMethod } ) {
-	const [ saved, setSaved ] = useState( method );
-	const [ values, setValues ] = useState< SettingValues >( method.settings );
+function GatewaySetup( { method: saved }: { method: PaymentMethod } ) {
+	const [ values, setValues ] = useState< SettingValues >( saved.settings );
 	const [ test, setTest ] = useState< SettingsTest | null >( null );
 	const [ problem, setProblem ] = useState< string | null >( null );
 	const [ busy, setBusy ] = useState( false );
@@ -200,7 +192,16 @@ function GatewaySetup( { method }: { method: PaymentMethod } ) {
 			fee_percent: saved.fee_percent,
 			fee_label: saved.fee_label,
 		} )
-			.then( setSaved )
+			.then( ( stored ) =>
+				// The gateway as saved, in the list of the ways to pay everywhere it is shown.
+				remember< PaymentMethod[] >(
+					setupKeys.paymentMethods,
+					( methods ) =>
+						methods?.map( ( one ) =>
+							one.gateway === stored.gateway ? stored : one
+						)
+				)
+			)
 			.catch( ( error: unknown ) => setProblem( errorMessage( error ) ) )
 			.finally( () => setBusy( false ) );
 	};
@@ -244,17 +245,22 @@ function GatewaySetup( { method }: { method: PaymentMethod } ) {
 					variant="secondary"
 					isBusy={ busy }
 					disabled={ busy }
-					onClick={ () => {
+					onClick={ async () => {
 						setBusy( true );
-						testPaymentSettings( saved.gateway, values )
-							.then( setTest )
-							.catch( ( error: unknown ) =>
-								setTest( {
-									works: false,
-									problem: errorMessage( error ),
-								} )
-							)
-							.finally( () => setBusy( false ) );
+						try {
+							setTest(
+								await testPaymentSettings(
+									saved.gateway,
+									values
+								)
+							);
+						} catch ( error ) {
+							setTest( {
+								works: false,
+								problem: errorMessage( error ),
+							} );
+						}
+						setBusy( false );
 					} }
 				>
 					{ __( 'Test the keys', 'orillacart' ) }

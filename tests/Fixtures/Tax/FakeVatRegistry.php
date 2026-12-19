@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 
 use OrillaCart\Tax\Application\Dto\VatCheck;
 use OrillaCart\Tax\Application\VatRegistry;
+use OrillaCart\Tests\Fixtures\Outbound;
 
 /**
  * VIES as a test wants it: the numbers it knows, and whether it answers at all.
@@ -20,6 +21,7 @@ final class FakeVatRegistry implements VatRegistry
 
     public function check(string $prefix, string $number): VatCheck
     {
+        Outbound::asked('The VAT register');
         $this->asked[] = $prefix . $number;
         if (!$this->answers) {
             return new VatCheck(VatCheck::UNAVAILABLE, $prefix . $number);

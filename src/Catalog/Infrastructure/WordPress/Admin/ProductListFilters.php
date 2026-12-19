@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Infrastructure\WordPress\Admin;
 
+use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\AttributeSetService;
 use OrillaCart\Catalog\Application\Dto\AttributeSetView;
 use OrillaCart\Catalog\Application\Dto\ProductFilter;
@@ -262,9 +263,9 @@ final class ProductListFilters
 
     private static function price(string $name): ?string
     {
-        $value = str_replace(',', '.', self::text($name));
+        $value = AmountText::read(self::text($name));
 
-        return preg_match(self::PRICE, $value) === 1 ? $value : null;
+        return $value !== null && preg_match(self::PRICE, $value) === 1 ? $value : null;
     }
 
     private static function text(string $name): string

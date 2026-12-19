@@ -212,9 +212,10 @@ final readonly class OrderMoneyDescription implements CallDescription
     {
         $items = [];
         foreach ($refunded as $line) {
-            if (\is_array($line) && \is_int($line['line'] ?? null) && isset($order->lines[$line['line']])) {
+            $named = \is_array($line) && \is_int($line['line'] ?? null) ? $order->lineAt($line['line']) : null;
+            if ($named !== null) {
                 $quantity = \is_int($line['quantity'] ?? null) ? $line['quantity'] : 1;
-                $items[] = "{$quantity} × {$order->lines[$line['line']]->name}";
+                $items[] = "{$quantity} × {$named->name}";
             }
         }
 

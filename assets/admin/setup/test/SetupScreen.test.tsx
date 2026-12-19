@@ -142,7 +142,7 @@ describe( 'SetupScreen', () => {
 	it( 'asks about the business, keeps the answers and goes on', async () => {
 		const answers: Answers = { business: null, selling: null };
 		serve( answers );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SetupScreen /> );
 
 		expect(
@@ -189,7 +189,7 @@ describe( 'SetupScreen', () => {
 			selling: { customers: 'both', regions: 'eu' },
 			tax: null,
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SetupScreen /> );
 
 		expect(
@@ -226,7 +226,7 @@ describe( 'SetupScreen', () => {
 			emails: {},
 		};
 		serve( answers );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SetupScreen /> );
 
 		expect(
@@ -285,7 +285,7 @@ describe( 'SetupScreen', () => {
 				advice: [],
 			}
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <SetupScreen /> );
 
 		await user.click(

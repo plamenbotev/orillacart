@@ -54,7 +54,7 @@ describe( 'ExportDialog', () => {
 	it( 'exports the chosen columns in their order, with the list’s filters', async () => {
 		const download = jest.fn();
 		const onClose = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<ExportDialog
 				kind="orders"

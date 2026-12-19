@@ -6,28 +6,37 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Application\AccountLinks;
 use OrillaCart\Customers\Application\AccountMail;
+use OrillaCart\Tests\Fixtures\SentWithTransactions;
 
 /**
  * Remembers what signing up would have emailed, and makes the links: the account page, log-in, lost password.
  */
 final class RecordingAccountMail implements AccountMail, AccountLinks
 {
+    use SentWithTransactions;
+
     /** @var list<array{kind: string, to: string, link: ?string}> */
     public array $sent = [];
 
     public function confirm(string $email, string $firstName, string $link, \DateTimeImmutable $until, bool $guestOrders = true, bool $invited = false): void
     {
-        $this->sent[] = ['kind' => $invited ? 'invite' : 'confirm', 'to' => $email, 'link' => $link];
+        $this->whenSent(function () use ($email, $invited, $link): void {
+            $this->sent[] = ['kind' => $invited ? 'invite' : 'confirm', 'to' => $email, 'link' => $link];
+        });
     }
 
     public function exists(string $email, string $loginUrl, string $lostPasswordUrl): void
     {
-        $this->sent[] = ['kind' => 'exists', 'to' => $email, 'link' => null];
+        $this->whenSent(function () use ($email): void {
+            $this->sent[] = ['kind' => 'exists', 'to' => $email, 'link' => null];
+        });
     }
 
     public function welcome(string $email, string $firstName, string $accountUrl): void
     {
-        $this->sent[] = ['kind' => 'welcome', 'to' => $email, 'link' => null];
+        $this->whenSent(function () use ($email): void {
+            $this->sent[] = ['kind' => 'welcome', 'to' => $email, 'link' => null];
+        });
     }
 
     /** The token of the last link sent to the email. */

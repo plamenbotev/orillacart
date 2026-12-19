@@ -1,9 +1,13 @@
 import { Button, FormTokenField, RadioControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { type Country, fetchCountries } from '../../shared/geography';
+import { useServer } from '../../shared/query';
+import { setupKeys } from '../api';
 import { answered, text, type StepProps } from './types';
+
+const NO_COUNTRIES: Country[] = [];
 
 /**
  * Who the shop sells to, and where: consumers, businesses or both; its country, the EU, Europe, the world or a
@@ -29,13 +33,10 @@ export function SellingStep( { answers, profile, save, fail }: StepProps ) {
 				)
 			: []
 	);
-	const [ countries, setCountries ] = useState< Country[] >( [] );
+	const countries =
+		useServer( setupKeys.countries, fetchCountries, { onError: fail } )
+			.data ?? NO_COUNTRIES;
 	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		fetchCountries().then( setCountries ).catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
 
 	const name = ( code: string ) =>
 		countries.find( ( country ) => country.code === code )?.name ?? code;

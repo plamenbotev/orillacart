@@ -6,7 +6,9 @@ namespace OrillaCart\Settings\Application\Dto;
 
 use OrillaCart\Settings\Domain\LegalSettings;
 use OrillaCart\Settings\Domain\OrderButton;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class LegalSettingsView
 {
     /** @param list<string> $orderButtons */

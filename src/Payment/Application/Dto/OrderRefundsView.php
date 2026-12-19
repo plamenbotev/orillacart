@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * An order's refunds, what is left to refund, and whether the gateway that took the payment can give it back.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class OrderRefundsView
 {
     /**

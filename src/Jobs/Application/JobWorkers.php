@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application;
 
+use OrillaCart\Jobs\Application\Dto\Heartbeat;
 use OrillaCart\Jobs\Application\Dto\LeftOutView;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 use Psr\Clock\ClockInterface;
@@ -32,7 +33,7 @@ final readonly class JobWorkers
      */
     public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, ?string $working, int $jobsDone, int $memory): void
     {
-        $this->registry->heartbeat($worker, $queues, $startedAt, $this->clock->now(), $working, $jobsDone, $memory);
+        $this->registry->heartbeat(new Heartbeat($worker, $queues, $startedAt, $this->clock->now(), $working, $jobsDone, $memory));
     }
 
     public function stopped(string $worker): void

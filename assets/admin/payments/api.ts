@@ -57,6 +57,9 @@ export interface PaymentMethodInput {
 
 const BASE = '/orillacart/v1';
 
+/** The payment methods' key in the page's cache (shared/query). */
+export const paymentMethodsKey = [ 'payment-methods' ] as const;
+
 export function fetchPaymentMethods(): Promise< PaymentMethod[] > {
 	return apiFetch< PaymentMethod[] >( { path: `${ BASE }/payment-methods` } );
 }

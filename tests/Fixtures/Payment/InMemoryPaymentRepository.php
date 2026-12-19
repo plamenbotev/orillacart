@@ -56,7 +56,12 @@ final class InMemoryPaymentRepository implements PaymentRepository
 
     public function openBetween(\DateTimeImmutable $from, \DateTimeImmutable $until, int $limit): array
     {
-        return \array_slice(array_values(array_filter($this->payments, static fn(Payment $payment): bool => $payment->status() === PaymentStatus::Pending && $payment->reference() !== null && $payment->createdAt() >= $from && $payment->createdAt() <= $until)), 0, $limit);
+        $open = array_values(array_filter($this->payments, static fn(Payment $payment): bool => $payment->status() === PaymentStatus::Pending && $payment->reference() !== null && $payment->createdAt() >= $from && $payment->createdAt() <= $until));
+        // As the database sorts them: never checked first (NULL first ascending), then the longest ago, then by id.
+        $checked = new \ReflectionProperty(Payment::class, 'checkedAt');
+        usort($open, static fn(Payment $a, Payment $b): int => [$checked->getValue($a) !== null, $checked->getValue($a), $a->id()] <=> [$checked->getValue($b) !== null, $checked->getValue($b), $b->id()]);
+
+        return \array_slice($open, 0, $limit);
     }
 
     public function save(Payment $payment): void

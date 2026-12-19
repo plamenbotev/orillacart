@@ -5,6 +5,16 @@ const BASE = '/orillacart/v1';
 /** The shop's kinds an extension declares fields on, as the REST paths name them. */
 export type RecordKind = 'products' | 'orders' | 'customers';
 
+/**
+ * The key of one record in the page's cache of server data (shared/query): the product, order or customer screens
+ * read the record under it, and a save puts the saved record there, so every card showing it shows it saved.
+ *
+ * @param kind The record's kind.
+ * @param id   The record's id, or the order's number, as its REST path names it.
+ */
+export const recordKey = ( kind: RecordKind, id: number ) =>
+	[ 'record', kind, id ] as const;
+
 /** One field an extension declared, as its declaration describes it. */
 export interface FieldSpec {
 	name: string;

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Returns\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Returns\Domain\ItemReturn;
 use OrillaCart\Returns\Domain\ReturnRepository;
 use OrillaCart\Returns\Domain\ReturnStatus;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineReturnRepository implements ReturnRepository
 {
@@ -16,13 +16,7 @@ final readonly class DoctrineReturnRepository implements ReturnRepository
 
     public function find(int $id, bool $lock = false): ?ItemReturn
     {
-        $return = $this->entityManager->find(ItemReturn::class, $id);
-        if ($return !== null && $lock) {
-            // Read again under the lock: a copy loaded earlier in the request may be older than the row.
-            $this->entityManager->refresh($return, LockMode::PESSIMISTIC_WRITE);
-        }
-
-        return $return;
+        return $lock ? LockedReads::find($this->entityManager, ItemReturn::class, $id) : $this->entityManager->find(ItemReturn::class, $id);
     }
 
     public function orderIds(): array

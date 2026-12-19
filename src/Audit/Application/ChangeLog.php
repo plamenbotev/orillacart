@@ -7,6 +7,7 @@ namespace OrillaCart\Audit\Application;
 use OrillaCart\Audit\Application\Dto\ChangeLogPageView;
 use OrillaCart\Audit\Application\Dto\ChangeLogQuery;
 use OrillaCart\Audit\Application\Dto\ChangeRecordView;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Audit\Domain\ChangeRecord;
 use OrillaCart\Audit\Domain\ChangeRecordRepository;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -32,14 +33,10 @@ final readonly class ChangeLog
         private Transactions $transactions,
     ) {}
 
-    /**
-     * @param array<array-key, mixed> $values  what was sent
-     * @param string|null             $via     "assistant" or "api_key" when the change did not come from the admin's screens
-     * @param string|null             $keyName the API key it came with
-     */
-    public function record(?int $userId, string $method, string $route, string $path, array $values, ?string $via = null, ?string $keyName = null): void
+    public function record(RecordedChange $change): void
     {
-        $values = self::blank($values);
+        [$userId, $method, $route, $path, $via, $keyName] = [$change->userId, $change->method, $change->route, $change->path, $change->via, $change->keyName];
+        $values = self::blank($change->values);
         $encoded = json_encode($values);
         if ($encoded === false || \strlen($encoded) > self::MOST_BYTES) {
             $values = ['_' => 'Too long to keep.'];

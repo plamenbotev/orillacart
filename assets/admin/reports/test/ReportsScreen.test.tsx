@@ -166,7 +166,7 @@ describe( 'ReportsScreen', () => {
 	} );
 
 	it( 'ranks products and keeps the report in the address', async () => {
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ReportsScreen /> );
 		await screen.findByText( 'Bank transfer' );
 

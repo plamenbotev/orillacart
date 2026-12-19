@@ -5,15 +5,16 @@ import {
 	CardHeader,
 	Notice,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
-import { type Check, fetchStatus, reportText, type Status } from './api';
+import { type Check, fetchStatus, reportText, statusKeys } from './api';
 import { ChangeLogCard } from './ChangeLogCard';
 import { DownloadsFolderAnswer } from './DownloadsFolderAnswer';
 import { ProblemsCard } from './ProblemsCard';
 import { TestDataCard } from './TestDataCard';
+import { useServer } from '../shared/query';
 import { Page, Skeleton } from '../shared/ui';
 
 const LABELS: Record< Check[ 'status' ], string > = {
@@ -28,28 +29,18 @@ const LABELS: Record< Check[ 'status' ], string > = {
  * changes shop managers made.
  */
 export function StatusScreen() {
-	const [ status, setStatus ] = useState< Status | null >( null );
-	const [ error, setError ] = useState< string | null >( null );
+	const read = useServer( statusKeys.status, fetchStatus );
+	const status = read.data ?? null;
+	const error = read.error === null ? null : errorMessage( read.error );
 	const [ copied, setCopied ] = useState( false );
 
-	const load = () =>
-		fetchStatus()
-			.then( setStatus )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-
-	useEffect( () => {
-		void load();
-	}, [] );
-
-	const copy = () => {
-		if ( status === null ) {
+	const copy = async () => {
+		// The clipboard is there only on a secure page.
+		if ( status === null || ! ( 'clipboard' in navigator ) ) {
 			return;
 		}
-		void navigator.clipboard
-			?.writeText( reportText( status ) )
-			.then( () => setCopied( true ) );
+		await navigator.clipboard.writeText( reportText( status ) );
+		setCopied( true );
 	};
 
 	return (
@@ -94,9 +85,7 @@ export function StatusScreen() {
 										{ check.id === 'downloads' &&
 											check.status === 'critical' && (
 												<DownloadsFolderAnswer
-													onAnswer={ () =>
-														void load()
-													}
+													onAnswer={ read.reload }
 												/>
 											) }
 										{ check.action_url !== '' && (

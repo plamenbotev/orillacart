@@ -10,7 +10,9 @@ use OrillaCart\Cart\Domain\AbandonedCart;
 use OrillaCart\Cart\Domain\AbandonedCartRepository;
 use OrillaCart\Cart\Domain\CartRepository;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Shared\Security\Capability;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -30,6 +32,7 @@ final readonly class AbandonedCarts
         private SettingsService $settings,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private Authorization $authorization,
     ) {}
 
     /**
@@ -132,7 +135,8 @@ final readonly class AbandonedCarts
     }
 
     /**
-     * What was left between the moments, in the currency, and the latest of them.
+     * What was left between the moments, in the currency, and the latest of them; the latest name their email only
+     * to staff who may look at customers.
      *
      * @return array{totals: array{abandoned: int, value: string, reminded: int, recovered: int, recovered_value: string, recovered_after_reminder: int}, latest: list<AbandonedCartView>}
      */
@@ -140,7 +144,12 @@ final readonly class AbandonedCarts
     {
         return [
             'totals' => $this->abandoned->totals($from, $until, $currency),
-            'latest' => array_map(AbandonedCartView::of(...), $this->abandoned->latest($from, $until, $currency, $limit)),
+            'latest' => array_map(
+                $this->authorization->isGranted(Capability::VIEW_CUSTOMERS)
+                    ? AbandonedCartView::of(...)
+                    : static fn(AbandonedCart $left): AbandonedCartView => AbandonedCartView::of($left)->withoutEmail(),
+                $this->abandoned->latest($from, $until, $currency, $limit),
+            ),
         ];
     }
 

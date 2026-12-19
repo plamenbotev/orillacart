@@ -75,7 +75,7 @@ final readonly class CheckoutFields
             }
         }
 
-        return [array_map(static fn(GivenAnswer $answer): OrderFieldView => new OrderFieldView($answer->id, $answer->label, $answer->answer), $given), $shop];
+        return [array_map(static fn(GivenAnswer $answer): OrderFieldView => new OrderFieldView($answer->id, $answer->label, $answer->answer, $answer->value === $answer->answer ? null : $answer->value), $given), $shop];
     }
 
     /**

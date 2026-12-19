@@ -78,7 +78,7 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler
             }
             $listed = [];
             foreach ($return->items() as $line => $quantity) {
-                $listed[] = ['name' => $order->lines[$line]->name ?? '', 'quantity' => $quantity];
+                $listed[] = ['name' => $order->lineAt($line)->name ?? '', 'quantity' => $quantity];
             }
             try {
                 $this->events->dispatch(new WithdrawalDeclared(

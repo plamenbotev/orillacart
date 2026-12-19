@@ -1,12 +1,15 @@
 import { Button, SelectControl, TextControl } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { exemptionFileUrl } from '../shared/exports';
 import { useConfirm } from '../shared/useConfirm';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	addTaxExemption,
 	approveTaxExemption,
+	customerKeys,
 	refuseTaxExemption,
 	EXEMPTION_REASONS,
 	fetchTaxExemptions,
@@ -28,13 +31,18 @@ const STATUS_LABELS: Record< TaxExemption[ 'status' ], string > = {
 	refused: __( 'Refused', 'orillacart' ),
 };
 
-const EMPTY: TaxExemptionInput = {
+/** The form of a new exemption: the regions as typed, separated by commas. */
+type ExemptionForm = Omit< TaxExemptionInput, 'regions' > & { regions: string };
+
+const EMPTY: ExemptionForm = {
 	reason: 'resale',
 	certificate: '',
-	regions: [],
+	regions: '',
 	expires_on: null,
 	note: '',
 };
+
+const NONE: TaxExemption[] = [];
 
 /**
  * A customer's exemptions from tax: the certificates they gave the shop, where and until when each holds. Their
@@ -50,22 +58,15 @@ export function TaxExemptions( {
 	customerId: number;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ exemptions, setExemptions ] = useState< TaxExemption[] >( [] );
-	const [ form, setForm ] = useState< TaxExemptionInput >( EMPTY );
-	const [ regions, setRegions ] = useState( '' );
-	const [ busy, setBusy ] = useState( false );
+	const key = customerKeys.exemptions( customerId );
+	const exemptions =
+		useServer( key, () => fetchTaxExemptions( customerId ), { onError } )
+			.data ?? NONE;
+	const shown = ( change: ( list: TaxExemption[] ) => TaxExemption[] ) =>
+		remember< TaxExemption[] >( key, ( list ) => change( list ?? [] ) );
+	const form = useForm( EMPTY, { onError } );
+	const { draft, busy } = form;
 	const [ confirmation, confirm ] = useConfirm();
-	const failed = useRef( onError );
-	failed.current = onError;
-	useEffect( () => {
-		let current = true;
-		fetchTaxExemptions( customerId )
-			.then( ( loaded ) => current && setExemptions( loaded ) )
-			.catch( ( error: unknown ) => failed.current( error ) );
-		return () => {
-			current = false;
-		};
-	}, [ customerId ] );
 
 	return (
 		<>
@@ -110,8 +111,8 @@ export function TaxExemptions( {
 								customerId={ customerId }
 								exemption={ exemption }
 								onReviewed={ ( reviewed ) =>
-									setExemptions( ( shown ) =>
-										shown.map( ( other ) =>
+									shown( ( list ) =>
+										list.map( ( other ) =>
 											other.id === reviewed.id
 												? reviewed
 												: other
@@ -139,8 +140,8 @@ export function TaxExemptions( {
 											exemption.id
 										)
 											.then( () =>
-												setExemptions( ( shown ) =>
-													shown.filter(
+												shown( ( list ) =>
+													list.filter(
 														( other ) =>
 															other.id !==
 															exemption.id
@@ -159,24 +160,19 @@ export function TaxExemptions( {
 			<SelectControl
 				__next40pxDefaultSize
 				label={ __( 'Reason', 'orillacart' ) }
-				value={ form.reason }
+				value={ draft.reason }
 				options={ EXEMPTION_REASONS.map( ( value ) => ( {
 					value,
 					label: REASON_LABELS[ value ],
 				} ) ) }
-				onChange={ ( reason ) =>
-					setForm( {
-						...form,
-						reason,
-					} )
-				}
+				onChange={ ( reason ) => form.edit( 'reason', reason ) }
 			/>
 			<TextControl
 				__next40pxDefaultSize
 				label={ __( 'Certificate number', 'orillacart' ) }
-				value={ form.certificate }
+				value={ draft.certificate }
 				onChange={ ( certificate ) =>
-					setForm( { ...form, certificate } )
+					form.edit( 'certificate', certificate )
 				}
 			/>
 			<TextControl
@@ -186,8 +182,8 @@ export function TaxExemptions( {
 					'Countries and states, such as US-TX, US-CA or DE, separated by commas. Empty for everywhere.',
 					'orillacart'
 				) }
-				value={ regions }
-				onChange={ setRegions }
+				value={ draft.regions }
+				onChange={ ( regions ) => form.edit( 'regions', regions ) }
 			/>
 			<TextControl
 				__next40pxDefaultSize
@@ -197,38 +193,39 @@ export function TaxExemptions( {
 					'Its last day; empty when it does not expire.',
 					'orillacart'
 				) }
-				value={ form.expires_on ?? '' }
+				value={ draft.expires_on ?? '' }
 				onChange={ ( day ) =>
-					setForm( { ...form, expires_on: day === '' ? null : day } )
+					form.edit( 'expires_on', day === '' ? null : day )
 				}
 			/>
 			<TextControl
 				__next40pxDefaultSize
 				label={ __( 'Note', 'orillacart' ) }
-				value={ form.note }
-				onChange={ ( note ) => setForm( { ...form, note } ) }
+				value={ draft.note }
+				onChange={ ( note ) => form.edit( 'note', note ) }
 			/>
 			<Button
 				variant="secondary"
 				isBusy={ busy }
-				disabled={ busy || form.certificate.trim() === '' }
-				onClick={ () => {
-					setBusy( true );
-					addTaxExemption( customerId, {
-						...form,
-						regions: regions
-							.split( ',' )
-							.map( ( region ) => region.trim().toUpperCase() )
-							.filter( ( region ) => region !== '' ),
-					} )
-						.then( ( added ) => {
-							setExemptions( ( shown ) => [ added, ...shown ] );
-							setForm( EMPTY );
-							setRegions( '' );
-						} )
-						.catch( onError )
-						.finally( () => setBusy( false ) );
-				} }
+				disabled={ busy || draft.certificate.trim() === '' }
+				onClick={ () =>
+					void form.save(
+						( sent ) =>
+							addTaxExemption( customerId, {
+								...sent,
+								regions: sent.regions
+									.split( ',' )
+									.map( ( region ) =>
+										region.trim().toUpperCase()
+									)
+									.filter( ( region ) => region !== '' ),
+							} ).then( ( added ) => {
+								shown( ( list ) => [ added, ...list ] );
+								return added;
+							} ),
+						{ form: () => EMPTY }
+					)
+				}
 			>
 				{ __( 'Add exemption', 'orillacart' ) }
 			</Button>

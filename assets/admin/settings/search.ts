@@ -35,6 +35,9 @@ export interface SearchEngineInput {
 
 const PATH = '/orillacart/v1/search-engine';
 
+/** The search engine: its key in the page's cache (shared/query). */
+export const searchEngineKey = [ 'search-engine' ] as const;
+
 export function fetchSearchEngine(): Promise< SearchEngine > {
 	return apiFetch< SearchEngine >( { path: PATH } );
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Shared\Http\Signatures;
 
+use Nyholm\Psr7\ServerRequest;
 use OrillaCart\Shared\Http\Signatures\MessageSignatures;
 use OrillaCart\Shared\Http\Signatures\PublicJwk;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
@@ -34,6 +35,17 @@ final class MessageSignaturesTest extends TestCase
         self::assertTrue(PublicJwk::verifies(self::KEY, $base, $claimed[0]->signature));
         self::assertTrue(MessageSignatures::bodyIsDigested($message), 'its sha-512 digest is the body\'s');
         self::assertFalse(MessageSignatures::bodyIsDigested($message, ['sha-256']), 'none in the one algorithm asked for');
+    }
+
+    /** PLAN 1093: the address a signature is for is the receiver's own, not the Host the sender wrote. */
+    public function testTheSignedAuthorityIsTheReceiversOwnAddress(): void
+    {
+        $request = new ServerRequest('POST', 'https://other-shop.example/wp-json/x?a=1', ['Host' => 'other-shop.example'], '{}', '1.1', ['REQUEST_URI' => '/wp-json/x?a=1']);
+
+        $message = SignedMessage::fromRequest($request, SignedMessage::authorityOf('https://Shop.Example:8443/wp-json/orillacart/v1/ucp'));
+
+        self::assertSame(['shop.example:8443', '/wp-json/x', 'a=1'], [$message->authority, $message->path, $message->query]);
+        self::assertSame('shop.example', SignedMessage::authorityOf('https://shop.example/wp-json/'));
     }
 
     public function testAChangedRequestNoLongerVerifies(): void

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A line of the order being placed: prices before tax, and its tax (exact; the totals round per tax rate).
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CheckoutLineView
 {
     /**

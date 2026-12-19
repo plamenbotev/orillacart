@@ -7,12 +7,13 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { exportUrl } from '../shared/exports';
-import { useSavedCopy } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
+	customerKeys,
 	fetchNewsletterSettings,
 	type NewsletterSettings,
 	saveNewsletterSettings,
@@ -32,21 +33,13 @@ export function NewsletterCard( {
 	onSaved: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ settings, setSettings ] = useState< NewsletterSettings | null >(
-		null
-	);
-	const [ busy, setBusy ] = useState( false );
-	const loaded = useSavedCopy( settings );
-	const failed = useRef( onError );
-	failed.current = onError;
-	useEffect( () => {
-		fetchNewsletterSettings()
-			.then( ( found ) => {
-				setSettings( found );
-				loaded( found );
-			} )
-			.catch( ( error: unknown ) => failed.current( error ) );
-	}, [ loaded ] );
+	const saved =
+		useServer( customerKeys.newsletter, fetchNewsletterSettings, {
+			onError,
+		} ).data ?? null;
+	const form = useForm< NewsletterSettings | null >( saved, { onError } );
+	const { draft: settings, busy } = form;
+	const setSettings = ( next: NewsletterSettings ) => form.set( next );
 	if ( settings === null ) {
 		return null;
 	}
@@ -145,24 +138,29 @@ export function NewsletterCard( {
 					variant="primary"
 					isBusy={ busy }
 					disabled={ busy }
-					onClick={ () => {
-						setBusy( true );
-						saveNewsletterSettings( {
-							offered: settings.offered,
-							consent: settings.consent,
-							confirm_new: settings.confirm_new,
-							lists: settings.lists
-								.filter( ( list ) => list.on )
-								.map( ( list ) => list.id ),
-						} )
-							.then( ( saved ) => {
-								setSettings( saved );
-								loaded( saved );
-								onSaved();
+					onClick={ () =>
+						void form
+							.save(
+								( sent ) => {
+									const shown = sent ?? settings;
+									return saveNewsletterSettings( {
+										offered: shown.offered,
+										consent: shown.consent,
+										confirm_new: shown.confirm_new,
+										lists: shown.lists
+											.filter( ( list ) => list.on )
+											.map( ( list ) => list.id ),
+									} );
+								},
+								{ form: ( answer ) => answer }
+							)
+							.then( ( answer ) => {
+								if ( answer !== undefined ) {
+									remember( customerKeys.newsletter, answer );
+									onSaved();
+								}
 							} )
-							.catch( onError )
-							.finally( () => setBusy( false ) );
-					} }
+					}
 				>
 					{ __( 'Save', 'orillacart' ) }
 				</Button>

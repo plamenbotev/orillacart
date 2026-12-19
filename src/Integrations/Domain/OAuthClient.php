@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * An OAuth client that registered itself (dynamic client registration, RFC 7591): an AI assistant's app that
  * has no client ID metadata document. It is a public client: it proves itself with PKCE, not a secret.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'oauth_clients')]
 class OAuthClient
 {

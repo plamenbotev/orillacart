@@ -1,8 +1,14 @@
 import { Button } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { addSampleData, fetchSampleData, removeSampleData } from '../api';
+import { remember, useServer } from '../../shared/query';
+import {
+	addSampleData,
+	fetchSampleData,
+	removeSampleData,
+	setupKeys,
+} from '../api';
 import type { StepProps } from './types';
 import { Skeleton } from '../../shared/ui';
 
@@ -13,15 +19,10 @@ import { Skeleton } from '../../shared/ui';
  * @param root0.fail
  */
 export function ProductsStep( { next, fail }: StepProps ) {
-	const [ present, setPresent ] = useState< boolean | null >( null );
+	const present =
+		useServer( setupKeys.sampleData, fetchSampleData, { onError: fail } )
+			.data?.present ?? null;
 	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		fetchSampleData()
-			.then( ( found ) => setPresent( found.present ) )
-			.catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
 
 	if ( present === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -52,7 +53,11 @@ export function ProductsStep( { next, fail }: StepProps ) {
 					onClick={ () => {
 						setBusy( true );
 						( present ? removeSampleData() : addSampleData() )
-							.then( ( result ) => setPresent( result.present ) )
+							.then( ( result ) =>
+								remember( setupKeys.sampleData, {
+									present: result.present,
+								} )
+							)
 							.catch( fail )
 							.finally( () => setBusy( false ) );
 					} }

@@ -5,13 +5,19 @@ import {
 	CardHeader,
 	Notice,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
 import { may } from '../shared/rights';
-import { fetchTestData, removeTestData, type TestData } from './api';
+import { reload, useServer } from '../shared/query';
+import {
+	fetchTestData,
+	removeTestData,
+	statusKeys,
+	type TestData,
+} from './api';
 
 /**
  * "2 test orders and 1 test customer.", naming only what there is.
@@ -56,30 +62,24 @@ function counted( data: TestData ): string {
  * removes them all. Sales and real customers are not among them, so nothing here can remove one.
  */
 export function TestDataCard() {
-	const [ data, setData ] = useState< TestData | null >( null );
-	const [ error, setError ] = useState< string | null >( null );
+	const read = useServer( statusKeys.testData, fetchTestData );
+	const data = read.data ?? null;
+	const [ failed, setError ] = useState< string | null >( null );
+	const error =
+		failed ?? ( read.error === null ? null : errorMessage( read.error ) );
 	const [ removing, setRemoving ] = useState( false );
 	const [ held, setHeld ] = useState< NonNullable< TestData[ 'held' ] > >(
 		[]
 	);
 	const [ confirmation, confirm ] = useConfirm();
 
-	useEffect( () => {
-		void fetchTestData()
-			.then( setData )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
-
 	const remove = () => {
 		setRemoving( true );
 		void removeTestData()
 			.then( ( removed ) => {
 				setHeld( removed.held ?? [] );
-				return fetchTestData();
+				return reload( statusKeys.testData );
 			} )
-			.then( setData )
 			.catch( ( failure: unknown ) =>
 				setError( errorMessage( failure ) )
 			)

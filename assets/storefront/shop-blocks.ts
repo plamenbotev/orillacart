@@ -4,6 +4,7 @@
  */
 import { api, CART_CHANGED } from './api';
 import { reloadRegions } from './dom';
+import { send } from './send';
 
 const NOTICE_KEY = 'orillacart_store_notices_closed';
 /** The notices a browser remembers closing; an older one is long replaced. */
@@ -102,14 +103,11 @@ export function startPromotions(): void {
  */
 async function restoreGiven( button: HTMLButtonElement ): Promise< void > {
 	const code = button.dataset.orillacartRestoreGiven ?? '';
-	button.disabled = true;
-	const result = await api(
-		'POST',
-		`/cart/given/${ encodeURIComponent( code ) }`
+	const result = await send( button, () =>
+		api( 'POST', `/cart/given/${ encodeURIComponent( code ) }` )
 	);
-	button.disabled = false;
 	if (
-		result.ok &&
+		result?.ok === true &&
 		document.querySelector( '[data-orillacart-region="cart"]' )
 	) {
 		await reloadRegions( [ 'cart', 'mini-cart' ] );

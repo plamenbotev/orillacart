@@ -72,7 +72,7 @@ describe( 'AttributesEditor', () => {
 			{ code: 'de', locale: 'de_DE', name: 'Deutsch', default: false },
 		] );
 		const changes: AttributeInput[][] = [];
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <Editor onChange={ ( list ) => changes.push( list ) } /> );
 		await languagesRead();
 		await user.click(
@@ -100,7 +100,7 @@ describe( 'AttributesEditor', () => {
 
 	it( 'shows no translations on a site in one language', async () => {
 		mockedFetch.mockResolvedValue( [] );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <Editor onChange={ () => undefined } /> );
 		await languagesRead();
 		await user.click(

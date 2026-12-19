@@ -9,6 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Cart\Domain\GivenItem;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
 use OrillaCart\Catalog\Application\ProductQuotes;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Application\Dto\WrittenLines;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Domain\Coupon;
@@ -171,6 +172,6 @@ final readonly class GivenItems
      */
     private function price(array $lines, CartContents $contents, ?TaxAddress $at, ?string $email, string $currency): array
     {
-        return $this->pricing->price($lines, $at, $at, null, $at?->postcode, $contents->coupons, $contents->customerId, $email, currency: $currency, itemsOnly: true);
+        return $this->pricing->price(PricingRequest::forCart($contents, $contents->customerId, $currency)->withLines($lines)->to($at, $at)->byEmail($email)->itemsOnly());
     }
 }

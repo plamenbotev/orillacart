@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * The tokens an OAuth client holds for the key the owner connected it with: an access token for an hour, and a
@@ -20,6 +21,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'oauth_previous_refresh_hash', columns: ['previous_refresh_hash'])]
 class OAuthToken
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -48,6 +54,12 @@ class OAuthToken
         #[ORM\Column]
         private \DateTimeImmutable $refreshExpiresAt,
     ) {}
+
+    /** The token given out with a pair of tokens just made. */
+    public static function issued(ApiKey $key, string $clientId, IssuedTokens $tokens): self
+    {
+        return new self($key, $clientId, $tokens->accessHash, $tokens->accessExpiresAt, $tokens->refreshHash, $tokens->refreshExpiresAt);
+    }
 
     public function key(): ApiKey
     {
@@ -86,13 +98,13 @@ class OAuthToken
     }
 
     /** A refresh: a new pair, the old one gone; the old refresh token's hash is kept to recognise it. */
-    public function rotate(string $accessHash, \DateTimeImmutable $accessExpiresAt, string $refreshHash, \DateTimeImmutable $refreshExpiresAt, \DateTimeImmutable $now): void
+    public function rotate(IssuedTokens $tokens, \DateTimeImmutable $now): void
     {
         $this->previousRefreshHash = $this->refreshHash;
         $this->rotatedAt = $now;
-        $this->accessHash = $accessHash;
-        $this->accessExpiresAt = $accessExpiresAt;
-        $this->refreshHash = $refreshHash;
-        $this->refreshExpiresAt = $refreshExpiresAt;
+        $this->accessHash = $tokens->accessHash;
+        $this->accessExpiresAt = $tokens->accessExpiresAt;
+        $this->refreshHash = $tokens->refreshHash;
+        $this->refreshExpiresAt = $tokens->refreshExpiresAt;
     }
 }

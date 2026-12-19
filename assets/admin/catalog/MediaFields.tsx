@@ -1,70 +1,28 @@
 import { MediaUpload, MediaUploadCheck } from '@wordpress/block-editor';
-import apiFetch from '@wordpress/api-fetch';
 import { BaseControl, Button, Flex } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { addQueryArgs } from '@wordpress/url';
 
-type Thumbnail = { id: number; url: string; alt: string };
+import { useServer } from '../shared/query';
+import { fetchThumbnails, type Thumbnail } from './media';
+
+const NONE: Thumbnail[] = [];
 
 /**
  * Small previews of media library images, in the order of the ids.
  *
  * @param ids Media library ids.
- * @return The previews, once loaded.
+ * @return The previews, once loaded; none when they could not be read.
  */
 function useThumbnails( ids: number[] ): Thumbnail[] {
-	const [ thumbnails, setThumbnails ] = useState< Thumbnail[] >( [] );
-	const key = ids.join( ',' );
-	useEffect( () => {
-		if ( key === '' ) {
-			setThumbnails( [] );
-			return;
-		}
-		apiFetch<
+	return (
+		useServer(
+			[ 'thumbnails', ids.join( ',' ) ],
+			() => fetchThumbnails( ids ),
 			{
-				id: number;
-				alt_text: string;
-				source_url: string;
-				media_details?: {
-					sizes?: { thumbnail?: { source_url: string } };
-				};
-			}[]
-		>( {
-			path: addQueryArgs( '/wp/v2/media', {
-				include: key,
-				per_page: 100,
-				_fields: 'id,alt_text,source_url,media_details',
-			} ),
-		} )
-			.then( ( media ) => {
-				const byId = new Map(
-					media.map( ( item ) => [ item.id, item ] )
-				);
-				setThumbnails(
-					key
-						.split( ',' )
-						.map( Number )
-						.flatMap( ( id ) => {
-							const item = byId.get( id );
-							return item
-								? [
-										{
-											id,
-											url:
-												item.media_details?.sizes
-													?.thumbnail?.source_url ??
-												item.source_url,
-											alt: item.alt_text,
-										},
-									]
-								: [];
-						} )
-				);
-			} )
-			.catch( () => setThumbnails( [] ) );
-	}, [ key ] );
-	return thumbnails;
+				enabled: ids.length > 0,
+			}
+		).data ?? NONE
+	);
 }
 
 function Previews( { ids }: { ids: number[] } ) {

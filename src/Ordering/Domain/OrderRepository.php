@@ -114,15 +114,6 @@ interface OrderRepository
     public function spendByCustomers(array $customerIds, string $currency): array;
 
     /**
-     * Orders not cancelled, failed or refunded with a delivery day from $from to $until, counted by day and slot.
-     *
-     * @param string $carrier the start of their delivery keys: "5:"
-     *
-     * @return array<string, int> by "2026-10-21|morning"
-     */
-    public function deliveriesBooked(string $carrier, \DateTimeImmutable $from, \DateTimeImmutable $until): array;
-
-    /**
      * Marks the order for an add-on's filter; marking it again changes nothing.
      *
      * @return bool false when there is no such order

@@ -38,6 +38,14 @@ final class InMemorySubscribers implements SubscriberRepository
         return \array_slice(array_values($found), 0, $limit);
     }
 
+    public function unsubscribed(int $afterId, int $limit): array
+    {
+        $found = array_filter($this->subscribers, static fn(Subscriber $subscriber, int $id): bool => $subscriber->unsubscribedAt() !== null && $id > $afterId, ARRAY_FILTER_USE_BOTH);
+        ksort($found);
+
+        return \array_slice(array_values($found), 0, $limit);
+    }
+
     public function save(Subscriber $subscriber): void
     {
         MappedKeys::refuseDuplicate($subscriber, $this->subscribers);

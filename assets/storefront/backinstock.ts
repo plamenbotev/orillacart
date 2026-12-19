@@ -4,6 +4,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { send } from './send';
 import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
 
 /**
@@ -15,20 +16,16 @@ export function bindBackInStock( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
-		);
-		if ( button ) {
-			button.disabled = true;
-		}
 		const variation = form.dataset.variation;
-		const result = await api< null >( 'POST', '/back-in-stock', {
-			...formBody( form ),
-			product_id: Number( form.dataset.product ),
-			variation_id: variation ? Number( variation ) : null,
-		} );
-		if ( button ) {
-			button.disabled = false;
+		const result = await send( form, () =>
+			api< null >( 'POST', '/back-in-stock', {
+				...formBody( form ),
+				product_id: Number( form.dataset.product ),
+				variation_id: variation ? Number( variation ) : null,
+			} )
+		);
+		if ( result === null ) {
+			return;
 		}
 		if ( result.ok ) {
 			showMessage(

@@ -24,6 +24,7 @@ use OrillaCart\Platform\Twig\StorefrontSandbox;
 use OrillaCart\Platform\Twig\TwigTemplateWords;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Dto\Grant;
+use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
@@ -192,7 +193,7 @@ final class ExtensionTranslationsTest extends TestCase
             ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 1) => ['pl_PL' => '%d produkty'],
             ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => ['pl_PL' => '%d produktów'],
         ]);
-        $script = $this->scripts->load(self::SCRIPT . "\n", 'greeter', grant: new Grant('greeter'));
+        $script = $this->scripts->load(self::SCRIPT . "\n", 'greeter', RunSetup::granted(new Grant('greeter')));
 
         self::assertSame(['Hello Ana', '1 item', '5 items', 'Post Free shipping Greeting', 'en_US'], [$script->run('fn_hello', 'Ana'), $script->run('fn_items', 1), $script->run('fn_items', 5), $script->run('fn_post'), $script->run('fn_where')], 'the default language: as written');
 

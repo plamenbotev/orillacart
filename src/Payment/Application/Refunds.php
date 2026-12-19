@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application;
 
 use OrillaCart\Extension\Payment\ChecksRefunds;
+use OrillaCart\Extension\Payment\FindsRefunds;
 use OrillaCart\Extension\Payment\PaymentOutcome;
 use OrillaCart\Extension\Payment\RefundRefused;
 use OrillaCart\Extension\Payment\RefundRequest;
+use OrillaCart\Extension\Payment\RefundResult;
 use OrillaCart\Extension\Payment\RefundsPayments;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
@@ -20,6 +22,7 @@ use OrillaCart\Ordering\Application\OrderRefunds;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
+use OrillaCart\Payment\Application\Dto\CreditRefund;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\OrderRefundsView;
 use OrillaCart\Payment\Application\Dto\RefundView;
@@ -29,7 +32,7 @@ use OrillaCart\Payment\Domain\PaymentMethodNotFound;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
-use OrillaCart\Payment\Domain\PaymentStatus;
+use OrillaCart\Payment\Domain\PaymentThatPaid;
 use OrillaCart\Payment\Domain\Refund;
 use OrillaCart\Payment\Domain\RefundMethod;
 use OrillaCart\Payment\Domain\RefundRepository;
@@ -44,10 +47,20 @@ use Psr\Log\LoggerInterface;
  * Gives money back for orders: through the gateway that took the payment when it can (RefundsPayments), or as
  * a record of a refund the shop made outside. The order records the refund only once the money went: a
  * provider's refund is saved as pending first, so one the provider took while the shop timed out is tried again
- * under the same id, never sent twice. Refunds made at the provider's own site arrive as notifications.
+ * under the same id, never sent twice. Refunds made at the provider's own site arrive as notifications. The order's
+ * money is given back from the payment that paid it (PaymentThatPaid); money of a surplus payment that is given back
+ * leaves the order as it is.
  */
 final readonly class Refunds
 {
+    /**
+     * A refund sent this long ago is looked up at its provider before it is sent again (F7): a provider keeps the id
+     * it refunds once under for a while only, Stripe a day.
+     */
+    private const string LOOK_UP_AFTER = 'PT20H';
+    /** A refund whose answer never came is asked about by the hourly check once it waited this long. */
+    private const string CHECK_AFTER = 'PT15M';
+
     public function __construct(
         private RefundRepository $refunds,
         private PaymentRepository $payments,
@@ -60,6 +73,7 @@ final readonly class Refunds
         private Transactions $transactions,
         private StoreCredit $giftCards,
         private EventDispatcherInterface $events,
+        private PaymentUrls $urls,
     ) {}
 
     /**
@@ -109,7 +123,7 @@ final readonly class Refunds
                 }
             }
             $payment = $command->outside || $command->storeCredit ? null : $this->refundablePayment($orderId);
-            if ($payment !== null && PaymentAccount::left($payment, $this->gateways->get($payment->gateway()), new Settings($this->methods->findByGateway($payment->gateway())?->settings() ?? []))) {
+            if ($payment !== null && PaymentAccount::left($payment, $this->gateways->get($payment->gateway()), $this->settings($payment->gateway()))) {
                 throw new PaymentRuleViolation('The payment through %s was made in another of its accounts or modes (sandbox or live) than the one set up now: switch back to refund it, or refund it at the provider and record it here as refunded outside the shop.', 'orillacart_refund_other_account', values: [$this->name($payment->gateway())]);
             }
             if ($payment !== null) {
@@ -138,13 +152,14 @@ final readonly class Refunds
             );
             // Saved before the provider is asked: an answer lost on the way leaves it pending, never forgotten.
             $this->refunds->save($refund);
+            $this->named($refund);
             if ($recorded !== null) {
                 $recorded($refund->id());
             }
             $credit = null;
             if ($payment === null) {
                 $credit = $command->storeCredit
-                    ? $this->giftCards->refundAsCredit($orderId, $order->customerId, $order->email, $order->billing->firstName, Money::of($command->amount), $order->currency, $userId, $order->locale)
+                    ? $this->giftCards->refundAsCredit(CreditRefund::ofOrder($order, Money::of($command->amount), $userId))
                     : null;
                 $this->taxed($refund, $this->orderRefunds->refund($orderId, $command->forOrder(), $credit->how ?? 'outside the shop', $userId, credit: $credit?->kind()));
             }
@@ -216,28 +231,37 @@ final readonly class Refunds
         if ($payment === null) {
             return;
         }
-        foreach ($this->refunds->ofOrder($payment->orderId()) as $earlier) {
-            if ($earlier->paymentId() === $payment->id() && $earlier->status() !== RefundStatus::Failed) {
-                // Asked for already (the job ran twice): a second refund would give the money back twice.
-                return;
+        $refund = null;
+        // Checked and saved with the order locked, as every refund is: the job run twice at once asks once.
+        $this->withOrderLocked($payment->orderId(), function () use ($payment, $why, &$refund): void {
+            foreach ($this->refunds->ofOrder($payment->orderId()) as $earlier) {
+                if ($earlier->paymentId() === $payment->id() && $earlier->status() !== RefundStatus::Failed) {
+                    // Asked for already (the job ran twice): a second refund would give the money back twice.
+                    return;
+                }
             }
-        }
-        $refund = new Refund(
-            $payment->orderId(),
-            $payment->id(),
-            $payment->gateway(),
-            RefundMethod::Provider,
-            $payment->amount(),
-            $payment->currency(),
-            [],
-            false,
-            false,
-            \sprintf('The order was closed when the money came, and could not be opened again: %s.', $why ?? 'its items were no longer in stock, or what it gave back on closing was used since'),
-            null,
-            $this->clock->now(),
-        );
-        try {
+            $refund = new Refund(
+                $payment->orderId(),
+                $payment->id(),
+                $payment->gateway(),
+                RefundMethod::Provider,
+                $payment->amount(),
+                $payment->currency(),
+                [],
+                false,
+                false,
+                \sprintf('The order was closed when the money came, and could not be opened again: %s.', $why ?? 'its items were no longer in stock, or what it gave back on closing was used since'),
+                null,
+                $this->clock->now(),
+            );
             $this->refunds->save($refund);
+            $this->named($refund);
+        });
+        if (!$refund instanceof Refund) {
+            return;
+        }
+        try {
+            // The provider is asked once the refund is saved, outside the transaction.
             $this->send($refund, $payment, null);
         } catch (PaymentRuleViolation $e) {
             // Refused, unanswered (the shop can try it again from the order) or not refundable through the provider.
@@ -303,6 +327,11 @@ final readonly class Refunds
             return;
         }
         $amount = preg_match('/^\d{1,11}(\.\d{1,4})?$/', $outcome->amount ?? '') === 1 ? Money::of($outcome->amount ?? '0') : Money::zero();
+        if ($this->isSurplus($payment)) {
+            $this->surplusGivenBack($payment, $amount, $refundId);
+
+            return;
+        }
 
         $order = $this->orders->order($payment->orderId());
         $left = Money::of($order->refundable);
@@ -327,23 +356,50 @@ final readonly class Refunds
         }
     }
 
+    /**
+     * A refund made at the provider's site of a surplus payment (F3): the money the order never asked for went back,
+     * so the order stays as it is, its refunds, status, downloads and credit notes with it. The refund is recorded
+     * against the payment, up to what is left of it.
+     */
+    private function surplusGivenBack(Payment $payment, Money $amount, string $refundId): void
+    {
+        $left = $this->leftOf($payment);
+        if ($amount->isZero() || $amount->compare($left) > 0) {
+            $this->logger->warning('{gateway} refunded {amount} of payment {payment} of order {order}, which has {left} left; record it by hand.', ['gateway' => $payment->gateway(), 'amount' => (string) $amount, 'payment' => $payment->id(), 'order' => $payment->orderId(), 'left' => (string) $left]);
+            $this->attention($payment->orderId(), \sprintf('%s refunded %s %s of a second payment of the order from its own dashboard, more than the %s left of it: check it at the provider.', $this->name($payment->gateway()), (string) $amount, $payment->currency(), (string) $left));
+
+            return;
+        }
+        $refund = new Refund($payment->orderId(), $payment->id(), $payment->gateway(), RefundMethod::External, $amount, $payment->currency(), [], false, false, 'A second payment of the order, given back.', null, $this->clock->now());
+        $refund->refer($refundId);
+        $this->refunds->save($refund);
+        $this->surplusNoted($refund, $refundId);
+    }
+
+    /** The order's history says a surplus payment's money went back, and that the order is as it was. */
+    private function surplusNoted(Refund $refund, string $reference): void
+    {
+        $this->orders->note($refund->orderId(), \sprintf('%s %s of a second payment of this order went back through %s (refund %s). The order was paid once and stays as it is.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway()), $reference), false);
+    }
+
     private function send(Refund $refund, Payment $payment, ?int $userId): void
     {
         $gateway = $this->gateways->get($payment->gateway());
         if (!$gateway instanceof RefundsPayments) {
             throw new PaymentRuleViolation('This payment method cannot give money back; record a refund made outside the shop.', 'orillacart_refund_unsupported');
         }
+        $old = $refund->createdAt() <= $this->clock->now()->sub(new \DateInterval(self::LOOK_UP_AFTER));
+        if ($old && !$gateway instanceof FindsRefunds) {
+            // Its provider may have forgotten the id it refunds once under: sent again, it could refund twice.
+            throw new PaymentRuleViolation('This refund was sent to %1$s more than a day ago, and %1$s cannot be asked whether it made it: sent again, it could be paid twice. Look at the payment at %1$s; if the money went back, record it on the order as refunded outside the shop. Then give this refund up.', 'orillacart_refund_too_old', values: [$this->name($payment->gateway())]);
+        }
         $order = $this->orders->order($refund->orderId());
+        $request = self::request($refund, $payment);
+        $settings = $this->settings($payment->gateway());
         try {
-            $result = $gateway->refund(new RefundRequest(
-                $refund->idempotencyKey(),
-                $refund->orderId(),
-                $payment->reference(),
-                $payment->transactionId(),
-                $refund->amount()->toFixed(),
-                $refund->currency(),
-                $refund->reason(),
-            ), new Settings($this->methods->findByGateway($payment->gateway())?->settings() ?? []));
+            // One sent a day ago is looked up first (F7): what the provider made under its id is recorded, not made again.
+            $found = $old && $gateway instanceof FindsRefunds ? $gateway->findRefund($request, $settings) : null;
+            $result = $found ?? $gateway->refund($request, $settings);
         } catch (RefundRefused $e) {
             $this->stillPending($refund, function (Refund $refund) use ($e): void {
                 $refund->fail($e->getMessage(), $this->clock->now());
@@ -363,12 +419,50 @@ final readonly class Refunds
 
             throw new PaymentRuleViolation('%1$s failed: %2$s The refund waits: try it again, or give it up.', 'orillacart_refund_unanswered', $e, values: [$this->name($payment->gateway()), $e->getMessage()]);
         }
+        $this->answered($refund, $result, $userId);
+    }
+
+    /** What the provider answered of a refund it made: on its way, or done. */
+    private function answered(Refund $refund, RefundResult $result, ?int $userId): void
+    {
         if ($result->pending) {
             $this->accepted($refund, $result->reference);
 
             return;
         }
         $this->completed($refund, $result->reference, $userId);
+    }
+
+    /**
+     * Gives a refund about to be sent its id with the site's mark, as a payment's carries it (the gateway's
+     * notification address, hashed), kept with it: every try sends the same.
+     */
+    private function named(Refund $refund): void
+    {
+        if ($refund->method() !== RefundMethod::Provider) {
+            return;
+        }
+        $refund->sentFrom(substr(hash('sha256', $this->urls->notificationUrl((string) $refund->gateway())), 0, 12));
+        $this->refunds->save($refund);
+    }
+
+    /** The refund as the provider is asked for it, the same each time: its id is what the provider refunds once under. */
+    private static function request(Refund $refund, Payment $payment): RefundRequest
+    {
+        return new RefundRequest(
+            $refund->idempotencyKey(),
+            $refund->orderId(),
+            $payment->reference(),
+            $payment->transactionId(),
+            $refund->amount()->toFixed(),
+            $refund->currency(),
+            $refund->reason(),
+        );
+    }
+
+    private function settings(string $gateway): Settings
+    {
+        return new Settings($this->methods->findByGateway($gateway)?->settings() ?? []);
     }
 
     /**
@@ -388,26 +482,29 @@ final readonly class Refunds
     }
 
     /**
-     * Asks the providers how the refunds they accepted to finish later stand: a done one is recorded on its
-     * order, one the provider gave up on is failed and its order flagged for the shop.
+     * Asks the providers how refunds stand that the shop heard nothing final of: those they accepted to finish
+     * later, and those whose answer never came (F7), looked up by the shop's id for them. A done one is recorded on
+     * its order, one the provider gave up on is failed and its order flagged for the shop; one the provider never
+     * got waits for the shop to send it again or give it up. The least recently asked are taken first, and every
+     * one taken goes behind the others (F35), so fifty that cannot be asked about never keep the rest waiting.
      *
      * @return int how many were settled
      */
     public function reconcile(int $limit = 50): int
     {
+        $now = $this->clock->now();
         $settled = 0;
-        foreach ($this->refunds->accepted($limit) as $refund) {
-            $reference = $refund->providerReference();
+        foreach ($this->refunds->unsettled($now->sub(new \DateInterval(self::CHECK_AFTER)), $limit) as $refund) {
+            // In a transaction of its own, before its provider is asked: none is open while it answers.
+            $this->withOrderLocked($refund->orderId(), function () use ($refund, $now): void {
+                $locked = $this->refunds->find($refund->id(), true);
+                $locked?->checked($now);
+                if ($locked !== null) {
+                    $this->refunds->save($locked);
+                }
+            });
             try {
-                $gateway = $this->gateways->get((string) $refund->gateway());
-            } catch (PaymentMethodNotFound) {
-                continue;
-            }
-            if (!$gateway instanceof ChecksRefunds || $reference === null) {
-                continue;
-            }
-            try {
-                $result = $gateway->checkRefund($reference, new Settings($this->methods->findByGateway((string) $refund->gateway())?->settings() ?? []));
+                $result = $this->asked($refund);
             } catch (RefundRefused $e) {
                 $this->givenUp($refund, $e->getMessage());
                 ++$settled;
@@ -416,13 +513,36 @@ final readonly class Refunds
                 $this->logger->warning('Refund {refund} could not be checked at {gateway}: {message}', ['refund' => $refund->id(), 'gateway' => $refund->gateway(), 'message' => $e->getMessage()]);
                 continue;
             }
-            if (!$result->pending) {
-                $this->completed($refund, $result->reference, null);
-                ++$settled;
+            if ($result !== null && (!$result->pending || $refund->status() === RefundStatus::Pending)) {
+                $this->answered($refund, $result, null);
+                $settled += $result->pending ? 0 : 1;
             }
         }
 
         return $settled;
+    }
+
+    /**
+     * How the provider says a refund stands: one it accepted, by its reference; one whose answer never came, by the
+     * shop's id for it. Null when it cannot be asked (its gateway is gone, or cannot tell), or made none.
+     *
+     * @throws RefundRefused when the provider gave up on it
+     */
+    private function asked(Refund $refund): ?RefundResult
+    {
+        try {
+            $gateway = $this->gateways->get((string) $refund->gateway());
+        } catch (PaymentMethodNotFound) {
+            return null;
+        }
+        $settings = $this->settings((string) $refund->gateway());
+        $reference = $refund->providerReference();
+        if ($refund->status() === RefundStatus::Accepted) {
+            return $gateway instanceof ChecksRefunds && $reference !== null ? $gateway->checkRefund($reference, $settings) : null;
+        }
+        $payment = $refund->paymentId() === null ? null : $this->payments->find($refund->paymentId());
+
+        return $gateway instanceof FindsRefunds && $payment !== null ? $gateway->findRefund(self::request($refund, $payment), $settings) : null;
     }
 
     /**
@@ -463,6 +583,13 @@ final readonly class Refunds
                 if ($this->orders->order($refund->orderId())->paidAt === null) {
                     // Money that came after the order closed: it stays closed, and says so.
                     $this->orders->note($refund->orderId(), \sprintf('%s The %s %s were given back in full through %s.', $refund->reason(), $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
+
+                    return;
+                }
+                $payment = $refund->paymentId() === null ? null : $this->payments->find($refund->paymentId());
+                if ($payment !== null && $this->isSurplus($payment)) {
+                    // Money of a payment the order did not need: the order stays as it is (F3).
+                    $this->surplusNoted($refund, $reference);
 
                     return;
                 }
@@ -574,16 +701,28 @@ final readonly class Refunds
         $this->refunds->save($refund);
     }
 
-    /** The order's completed payment, when its gateway can refund it. */
+    /** The payment that paid the order (PaymentThatPaid), when its gateway can refund it: never a surplus one. */
     private function refundablePayment(int $orderId): ?Payment
     {
-        $completed = array_filter($this->payments->ofOrder($orderId), static fn(Payment $payment): bool => $payment->status() === PaymentStatus::Completed);
-        $payment = $completed === [] ? null : $completed[array_key_last($completed)];
+        $order = $this->orders->order($orderId);
+        $payment = PaymentThatPaid::among($this->payments->ofOrder($orderId), $order->paidAt !== null, $order->transactionId);
         try {
             return $payment !== null && $this->gateways->get($payment->gateway()) instanceof RefundsPayments ? $payment : null;
         } catch (PaymentMethodNotFound) {
             return null;
         }
+    }
+
+    /** Whether the payment is surplus: completed for a paid order that another payment paid (F3). */
+    private function isSurplus(Payment $payment): bool
+    {
+        try {
+            $order = $this->orders->order($payment->orderId());
+        } catch (OrderNotFound) {
+            return false;
+        }
+
+        return PaymentThatPaid::isSurplus($payment, $this->payments->ofOrder($payment->orderId()), $order->paidAt !== null, $order->transactionId);
     }
 
     private function name(string $gateway): string

@@ -18,7 +18,7 @@ describe( 'InvoicesScreen', () => {
 
 	it( 'saves the seller’s details and the numbering with one button', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <InvoicesScreen /> );
 
 		const name = await screen.findByLabelText( 'Legal name' );
@@ -49,7 +49,7 @@ describe( 'InvoicesScreen', () => {
 
 	it( 'asks for the Peppol ID only for UBL e-invoices', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <InvoicesScreen /> );
 
 		const kind = await screen.findByLabelText( 'E-invoices' );

@@ -5,14 +5,12 @@ import {
 	FlexItem,
 	SelectControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import {
-	fetchProductChoices,
-	searchProducts,
-	type ProductChoice,
-} from '../catalog/products';
+import { fetchProductChoices, searchProducts } from '../catalog/products';
+import { useSearch, useServer } from '../shared/query';
+import { orderKeys } from './api';
 
 export interface PickedItem {
 	product_id: number;
@@ -33,34 +31,30 @@ export function ProductPicker( {
 	onPick: ( item: PickedItem ) => void;
 } ) {
 	const [ search, setSearch ] = useState( '' );
-	const [ found, setFound ] = useState< { id: number; title: string }[] >(
-		[]
-	);
-	const [ product, setProduct ] = useState< ProductChoice | null >( null );
+	// Only the answer for the words typed last shows.
+	const found =
+		useSearch( orderKeys.productSearch, search, searchProducts, {
+			delay: 250,
+		} ).data ?? [];
+	const [ productId, setProductId ] = useState< number | null >( null );
+	// Keyed on the product chosen: an earlier choice's answer arriving late is never shown under this one.
+	const product =
+		useServer(
+			orderKeys.productChoices( productId ?? 0 ),
+			() => fetchProductChoices( productId ?? 0 ),
+			{ enabled: productId !== null }
+		).data ?? null;
 	const [ chosen, setChosen ] = useState< Record< number, number > >( {} );
 	const [ variation, setVariation ] = useState( '' );
 	/** For a bundle: each decision's pick, by its position. */
 	const [ picks, setPicks ] = useState< Record< number, number > >( {} );
-
-	useEffect( () => {
-		const timer = window.setTimeout( () => {
-			searchProducts( search )
-				.then( setFound )
-				.catch( () => setFound( [] ) );
-		}, 250 );
-		return () => window.clearTimeout( timer );
-	}, [ search ] );
 
 	const choose = ( value: string | null | undefined ) => {
 		setChosen( {} );
 		setVariation( '' );
 		setPicks( {} );
 		const id = Number( value );
-		if ( ! id ) {
-			setProduct( null );
-			return;
-		}
-		void fetchProductChoices( id ).then( setProduct );
+		setProductId( id ? id : null );
 	};
 
 	return (
@@ -69,7 +63,7 @@ export function ProductPicker( {
 				<ComboboxControl
 					__next40pxDefaultSize
 					label={ __( 'Add a product', 'orillacart' ) }
-					value={ product === null ? null : String( product.id ) }
+					value={ productId === null ? null : String( productId ) }
 					options={ found.map( ( item ) => ( {
 						label: item.title,
 						value: String( item.id ),
@@ -189,7 +183,7 @@ export function ProductPicker( {
 								? `${ product.name } – ${ picked.label }`
 								: product.name,
 						} );
-						setProduct( null );
+						setProductId( null );
 						setChosen( {} );
 						setVariation( '' );
 						setPicks( {} );

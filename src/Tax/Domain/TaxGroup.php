@@ -23,6 +23,11 @@ class TaxGroup
     /** Every rate is read to price an order; more than this belongs with a tax service. */
     public const int MAX_RATES = 5000;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

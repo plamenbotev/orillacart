@@ -18,6 +18,13 @@ interface SubscriberRepository
      */
     public function subscribed(int $afterId, int $limit): array;
 
+    /**
+     * Those who left, oldest first, a page at a time: kept, so a list turned on later hears they left.
+     *
+     * @return list<Subscriber>
+     */
+    public function unsubscribed(int $afterId, int $limit): array;
+
     public function save(Subscriber $subscriber): void;
 
     public function remove(Subscriber $subscriber): void;

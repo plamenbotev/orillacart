@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Setup\Application\Step;
 
+use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\Dto\CountryView;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Invoicing\Application\Dto\Seller;
@@ -143,7 +144,7 @@ final readonly class BusinessStep implements SetupStep
     private function seller(BusinessAnswers $business): ?PlannedChange
     {
         $check = $business->vatNumber === '' ? null : $this->vatNumbers->checkSeller($business->country, $business->vatNumber);
-        $address = implode("\n", $this->geography->addressLines('', '', trim($business->street), trim($business->city), $this->postcode($business) ?? '', $business->country, $business->state));
+        $address = implode("\n", $this->geography->addressLines(new AddressData('', '', trim($business->street), trim($business->city), $this->postcode($business) ?? '', $business->country, '', $business->state)));
         $data = [
             'legal_name' => trim($business->legalName),
             'address' => $address,

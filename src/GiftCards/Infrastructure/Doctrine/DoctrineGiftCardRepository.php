@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\GiftCards\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -13,6 +12,7 @@ use OrillaCart\GiftCards\Domain\GiftCardCode;
 use OrillaCart\GiftCards\Domain\GiftCardEntry;
 use OrillaCart\GiftCards\Domain\GiftCardKind;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineGiftCardRepository implements GiftCardRepository
 {
@@ -20,17 +20,17 @@ final readonly class DoctrineGiftCardRepository implements GiftCardRepository
 
     public function find(int $id, bool $lock = false): ?GiftCard
     {
-        return $this->locked($this->entityManager->find(GiftCard::class, $id), $lock);
+        return $lock ? LockedReads::find($this->entityManager, GiftCard::class, $id) : $this->entityManager->find(GiftCard::class, $id);
     }
 
     public function withCode(GiftCardCode $code, bool $lock = false): ?GiftCard
     {
-        return $this->locked($this->entityManager->getRepository(GiftCard::class)->findOneBy(['codeHash' => $code->hash()]), $lock);
+        return $this->one(['codeHash' => $code->hash()], $lock);
     }
 
     public function storeCreditOf(int $customerId, bool $lock = false): ?GiftCard
     {
-        return $this->locked($this->entityManager->getRepository(GiftCard::class)->findOneBy(['customerId' => $customerId, 'kind' => GiftCardKind::StoreCredit]), $lock);
+        return $this->one(['customerId' => $customerId, 'kind' => GiftCardKind::StoreCredit], $lock);
     }
 
     public function storeCreditFor(int $customerId, string $currency, \DateTimeImmutable $now): GiftCard
@@ -108,12 +108,18 @@ final readonly class DoctrineGiftCardRepository implements GiftCardRepository
         return array_values($this->entityManager->getRepository(GiftCardEntry::class)->findBy(['orderId' => $orderId], ['id' => 'ASC']));
     }
 
-    private function locked(?GiftCard $card, bool $lock): ?GiftCard
+    /**
+     * @param array<string, mixed> $criteria
+     */
+    private function one(array $criteria, bool $lock): ?GiftCard
     {
-        if ($card !== null && $lock) {
-            $this->entityManager->refresh($card, LockMode::PESSIMISTIC_WRITE);
+        if (!$lock) {
+            return $this->entityManager->getRepository(GiftCard::class)->findOneBy($criteria);
         }
-
-        return $card;
+        $builder = $this->entityManager->createQueryBuilder()->select('c')->from(GiftCard::class, 'c');
+        foreach ($criteria as $field => $value) {
+            $builder->andWhere("c.{$field} = :{$field}")->setParameter($field, $value);
+        }
+        return LockedReads::one($this->entityManager, GiftCard::class, $builder->getQuery());
     }
 }

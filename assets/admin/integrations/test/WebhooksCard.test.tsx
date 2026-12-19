@@ -95,4 +95,37 @@ describe( 'WebhooksCard', () => {
 			} )
 		);
 	} );
+
+	it( 'makes a webhook once however often Save is pressed, and asks before a half-made one is dropped', async () => {
+		const writes: unknown[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			if ( options.method !== undefined && options.method !== 'GET' ) {
+				writes.push( options );
+				// Still on its way while Save is pressed again.
+				return new Promise( () => undefined );
+			}
+			return Promise.resolve( {
+				webhooks: [],
+				topics: { 'order.placed': 'Order placed' },
+			} );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <WebhooksCard /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Add a webhook' } )
+		);
+		await user.type( screen.getByLabelText( 'Name' ), 'ERP' );
+		await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect(
+			screen.getByText(
+				'The changes you made are not saved. Leave them?'
+			)
+		).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+
+		await user.dblClick(
+			screen.getByRole( 'button', { name: 'Save the webhook' } )
+		);
+		expect( writes ).toHaveLength( 1 );
+	} );
 } );

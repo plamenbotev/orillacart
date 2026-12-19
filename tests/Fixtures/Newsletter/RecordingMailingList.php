@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Newsletter;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Marketing\Subscriber;
 use OrillaCart\Extension\ProviderUnavailable;
+use OrillaCart\Tests\Fixtures\Outbound;
 
 /** A mailing list that keeps what it heard, and is down while asked to be. */
 final class RecordingMailingList implements MailingList
@@ -31,6 +32,7 @@ final class RecordingMailingList implements MailingList
 
     public function subscribe(Subscriber $subscriber): void
     {
+        Outbound::asked('The mailing list');
         if ($this->down) {
             throw new ProviderUnavailable('Test list', 'down');
         }
@@ -40,6 +42,7 @@ final class RecordingMailingList implements MailingList
 
     public function unsubscribe(string $email): void
     {
+        Outbound::asked('The mailing list');
         if ($this->down) {
             throw new ProviderUnavailable('Test list', 'down');
         }

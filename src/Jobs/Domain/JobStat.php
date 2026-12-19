@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * What one type of job did in one hour: the history the overview charts. Done jobs are not kept one by one: at
  * thousands an hour, counting them is what scales. Workers add their batch's counts in one statement.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'job_stats')]
 class JobStat
 {

@@ -294,6 +294,25 @@ final class McpServerTest extends TestCase
         self::assertCount(1, $this->calls);
     }
 
+    /** PLAN 1094: a long question is asked in the app and on the page; one yes, spent once, whichever way it came. */
+    public function testALongQuestionAnsweredInTheAppSpendsThePagesYesToo(): void
+    {
+        $call = ['name' => 'refund_thing', 'arguments' => ['id' => 4, 'long' => true]];
+        $asked = $this->asking($call);
+        $yes = ['confirm' => ['action' => 'accept', 'content' => ['confirm' => true]]];
+
+        $done = $this->asking($call + ['inputResponses' => $yes, 'requestState' => self::textAt($asked->body, 'result', 'requestState')]);
+        self::assertFalse(self::at($done->body, 'result', 'isError'));
+        self::assertCount(1, $this->calls);
+        self::assertSame([], $this->approvals->approvals, 'the page\'s question went with the app\'s yes');
+
+        // The owner also clicks yes on the page they opened before: it is gone, and the same call is asked anew.
+        $this->approvals->answerWaiting(true);
+        $again = $this->asking($call);
+        self::assertSame('input_required', self::at($again->body, 'result', 'resultType'));
+        self::assertCount(1, $this->calls, 'the call ran once');
+    }
+
     public function testAKeyTheOwnerLetsRunsWithoutAsking(): void
     {
 

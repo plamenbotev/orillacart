@@ -41,7 +41,7 @@ describe( 'StockLevels', () => {
 						}
 			);
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<StockLevels
 				kind="product"
@@ -107,7 +107,7 @@ describe( 'StockLevels', () => {
 			} );
 		} );
 		const onError = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<StockLevels
 				kind="product"

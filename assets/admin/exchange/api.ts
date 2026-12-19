@@ -26,6 +26,9 @@ export interface ProductImport {
 
 const BASE = '/orillacart/v1/imports/products';
 
+/** The key of the import the card shows, in the page's cache (shared/query). */
+export const importKey = [ 'exchange', 'import' ] as const;
+
 export function latestImport(): Promise< ProductImport | null > {
 	return apiFetch< { import: ProductImport | null } >( {
 		path: `${ BASE }/latest`,

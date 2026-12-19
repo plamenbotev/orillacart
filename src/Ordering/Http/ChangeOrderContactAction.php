@@ -30,10 +30,11 @@ final readonly class ChangeOrderContactAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orders->changeContact(PathParameter::id($request), $this->input->body($request, ChangeOrderContact::class), $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->orders->changeContact(PathParameter::id($request), $this->input->body($request, ChangeOrderContact::class), $this->authorization->userId())));
     }
 }

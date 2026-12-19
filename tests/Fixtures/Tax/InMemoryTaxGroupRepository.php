@@ -7,12 +7,15 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 use OrillaCart\Tax\Domain\TaxGroup;
 use OrillaCart\Tax\Domain\TaxGroupRepository;
 use OrillaCart\Tax\Domain\TaxRate;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
  * Keeps groups in memory and numbers groups and rates on save, as the database does.
  */
 final class InMemoryTaxGroupRepository implements TaxGroupRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, TaxGroup> */
     private array $groups = [];
     private int $nextGroupId = 1;
@@ -33,6 +36,7 @@ final class InMemoryTaxGroupRepository implements TaxGroupRepository
 
     public function save(TaxGroup $group): void
     {
+        $this->written('A tax group');
         $id = new \ReflectionProperty(TaxGroup::class, 'id');
         if ($id->getValue($group) === null) {
             $id->setValue($group, $this->nextGroupId++);
@@ -48,6 +52,7 @@ final class InMemoryTaxGroupRepository implements TaxGroupRepository
 
     public function remove(TaxGroup $group): void
     {
+        $this->written('A tax group');
         unset($this->groups[$group->id()]);
     }
 }

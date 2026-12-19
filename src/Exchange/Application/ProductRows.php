@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Exchange\Application;
 
+use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\Dto\ProductView;
@@ -15,9 +16,11 @@ use OrillaCart\Catalog\Application\Dto\VariationView;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductService;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Domain\Backorders;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ProductRow;
+use OrillaCart\Exchange\Application\Dto\ReadRow;
 use OrillaCart\Exchange\Domain\ExchangeRuleViolation;
 use OrillaCart\Extension\Catalog\ImportsProductColumn;
 use OrillaCart\Extension\Catalog\ProductColumn;
@@ -29,15 +32,17 @@ use OrillaCart\Inventory\Domain\StockReason;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\TaxCode;
 use OrillaCart\Shared\Files\CsvFile;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Imports one row of a products file. The row finds its product by variation_id, id or SKU, in that order, and
  * changes only the columns the file has: an empty cell clears what may be empty (a SKU, a sale, a measure, a
  * stockroom's level) and keeps what may not (a price, a name). A row that finds nothing adds a product, which
  * needs a name and a price; variations are made on the product's screen, and a row only changes them. Add-ons'
- * importable columns save their value once the shop saved the row. Every cell is read before anything is written,
- * so a refused row changes nothing; a new product's post stays a draft until its details are saved, and goes
- * again when they are refused. Stock changes only in the stockrooms the file has a column of; the backorders an
+ * importable columns save their value once the shop saved the row. Every cell is read before anything is written
+ * (read(), then apply()), and a row's writes are one transaction, so a refused row changes nothing; a new
+ * product's post stays a draft until its details are saved, and goes again when they are refused. Amounts are
+ * read as AmountText reads them ("1,299" is refused as ambiguous), and lists of terms as TermNames writes them. Stock changes only in the stockrooms the file has a column of; the backorders an
  * item owes (a level below zero, as the export writes it) stay as they are unless the cell changes them, which
  * is refused. Dates without an offset are the shop's.
  */
@@ -52,9 +57,12 @@ final readonly class ProductRows
         private StockService $stock,
         private ProductColumns $columns,
         private ShopCalendar $calendar,
+        private Transactions $transactions,
     ) {}
 
     /**
+     * Reads the row and imports it, all of its writes in one transaction: a row refused part way changes nothing.
+     *
      * @param array<string, string>                                     $row     the row's cells by column id, as the file has them
      * @param array<string, Column<ProductRow>|ProductColumn>|null $columns the file's columns, ProductColumns::all(), built once for many rows
      *
@@ -64,19 +72,32 @@ final readonly class ProductRows
      */
     public function import(array $row, ?int $userId = null, ?array $columns = null): array
     {
-        $columns ??= $this->columns->all();
+        $read = $this->read($row);
+
+        return $this->transactions->run(fn(): array => $this->apply($read, $userId, $columns));
+    }
+
+    /**
+     * Reads every cell of the row and refuses what the shop would not take, writing nothing: what a caller that
+     * writes more with the row (AddOnProductWriting) checks before its own first write.
+     *
+     * @param array<string, string> $row the row's cells by column id, as the file has them
+     *
+     * @throws \OrillaCart\Shared\Domain\RuleViolation|\InvalidArgumentException why the row is refused
+     */
+    public function read(array $row): ReadRow
+    {
         $row = array_map(self::cell(...), $row);
         $zone = $this->calendar->timezone();
         [$productId, $variationId] = $this->target($row);
-        // Every cell is read first: a row refused for any of them changes nothing.
         $status = self::status($row);
         if ($productId === null) {
             $name = $row['name'] ?? '';
             if ($name === '' || ($row['price'] ?? '') === '') {
                 throw new \InvalidArgumentException('A new product needs a name and a price.');
             }
-            $product = null;
             $changes = self::productChanges($row, null, $zone);
+            // Checked now; the levels a new product starts with are read once it is saved.
             $levels = $this->levels(null, $row);
         } else {
             $product = $this->products->product($productId);
@@ -84,19 +105,35 @@ final readonly class ProductRows
                 $changes = self::productChanges($row, $product->sale, $zone);
                 $levels = $this->levels(StockItemRef::product($productId), $row);
             } else {
-                $variation = self::variation($product, $variationId);
-                $changes = self::variationChanges($row, $variation, $zone);
+                $variation = self::variationChanges($row, self::variation($product, $variationId), $zone);
                 $levels = $this->levels(StockItemRef::variation($variationId), $row);
             }
         }
-        $lists = self::lists($row);
 
-        if ($product === null) {
+        return new ReadRow($row, $productId, $variationId, $status, $changes ?? [], $variation ?? [], $levels, self::lists($row));
+    }
+
+    /**
+     * Writes a row read(): run in a transaction, so a refusal of one of its writes (a level changed meanwhile, a
+     * post WordPress would not save) takes back the others. The product is read again first: what was saved with
+     * it since the row was read (an add-on's attributes) stays.
+     *
+     * @param array<string, Column<ProductRow>|ProductColumn>|null $columns
+     *
+     * @return array{bool, ?string, int} whether it added a product, what add-ons refused of a row saved otherwise, and the product's id
+     */
+    public function apply(ReadRow $read, ?int $userId = null, ?array $columns = null): array
+    {
+        $columns ??= $this->columns->all();
+        $row = $read->cells;
+        $productId = $read->productId;
+        $variationId = $read->variationId;
+        if ($productId === null) {
             // A draft until its details are saved: a refused row leaves no product without them in the shop.
             $productId = $this->posts->create($row['name'] ?? '', 'draft');
             try {
-                $saved = $this->products->save($productId, SaveProduct::unchanged($this->products->product($productId), $changes));
-                $this->posts->change($productId, new ProductPostChange(null, $status ?? 'publish', $row['description'] ?? null, $row['short_description'] ?? null, ...$lists));
+                $saved = $this->products->save($productId, SaveProduct::unchanged($this->products->product($productId), $read->changes));
+                $this->posts->change($productId, new ProductPostChange(null, $read->status ?? 'publish', $row['description'] ?? null, $row['short_description'] ?? null, ...$read->lists));
                 // Read again: saved as counted, the product starts at 0 in the active stockroom (StartCountingStock).
                 $this->changeLevels(StockItemRef::product($productId), $this->levels(StockItemRef::product($productId), $row), $userId);
             } catch (\Throwable $e) {
@@ -104,19 +141,22 @@ final readonly class ProductRows
 
                 throw $e;
             }
+
             return [true, $this->addOns($row, $saved, null, $columns), $productId];
         }
+        $product = $this->products->product($productId);
         if ($variationId === null) {
-            $this->products->save($productId, SaveProduct::unchanged($product, $changes));
-            $post = $this->postChange($productId, $product, $row, $status, $lists);
+            $this->products->save($productId, SaveProduct::unchanged($product, $read->changes));
+            $post = $this->postChange($productId, $product, $row, $read->status, $read->lists);
             if (!$post->isEmpty()) {
                 $this->posts->change($productId, $post);
             }
-            $this->changeLevels(StockItemRef::product($productId), $levels, $userId);
+            $this->changeLevels(StockItemRef::product($productId), $read->levels, $userId);
         } else {
-            $this->products->changeVariation($productId, $variationId, SaveVariation::unchanged(self::variation($product, $variationId), $changes));
-            $this->changeLevels(StockItemRef::variation($variationId), $levels, $userId);
+            $this->products->changeVariation($productId, $variationId, SaveVariation::unchanged(self::variation($product, $variationId), $read->variation));
+            $this->changeLevels(StockItemRef::variation($variationId), $read->levels, $userId);
         }
+
         return [false, $this->addOns($row, $this->products->product($productId), $variationId, $columns), $productId];
     }
 
@@ -241,11 +281,13 @@ final readonly class ProductRows
      */
     private static function lists(array $row): array
     {
-        $list = static fn(string $column): ?array => \array_key_exists($column, $row)
-            ? array_values(array_filter(array_map(trim(...), explode('|', $row[$column])), static fn(string $item): bool => $item !== ''))
-            : null;
+        $list = static fn(string $column): ?array => \array_key_exists($column, $row) ? TermNames::listed($row[$column]) : null;
 
-        return ['categories' => $list('categories'), 'brands' => $list('brands'), 'tags' => $list('tags')];
+        return [
+            'categories' => \array_key_exists('categories', $row) ? TermNames::listedPaths($row['categories']) : null,
+            'brands' => $list('brands'),
+            'tags' => $list('tags'),
+        ];
     }
 
     /**
@@ -408,22 +450,32 @@ final readonly class ProductRows
 
     private static function amount(string $value, string $column): string
     {
-        $value = str_replace(',', '.', $value);
-        if (preg_match(SaveProduct::AMOUNT, $value) !== 1) {
-            throw new \InvalidArgumentException(\sprintf('%s: "%s" is not an amount such as 19.90.', $column, $value));
+        $read = self::decimal($value, $column);
+        if ($read === null || preg_match(SaveProduct::AMOUNT, $read) !== 1) {
+            throw new ExchangeRuleViolation('%1$s: "%2$s" is not an amount such as 19.90.', 'orillacart_invalid_cell', values: [$column, $value]);
         }
 
-        return $value;
+        return $read;
     }
 
     private static function measure(string $value, string $column): string
     {
-        $value = str_replace(',', '.', $value);
-        if (preg_match(SaveProduct::MEASURE, $value) !== 1) {
-            throw new \InvalidArgumentException(\sprintf('%s: "%s" is not a number of zero or more.', $column, $value));
+        $read = self::decimal($value, $column);
+        if ($read === null || preg_match(SaveProduct::MEASURE, $read) !== 1) {
+            throw new ExchangeRuleViolation('%1$s: "%2$s" is not a number of zero or more.', 'orillacart_invalid_cell', values: [$column, $value]);
         }
 
-        return $value;
+        return $read;
+    }
+
+    /** The cell's number with a decimal point (AmountText), or null; one written ambiguously is refused. */
+    private static function decimal(string $value, string $column): ?string
+    {
+        if (AmountText::ambiguous($value)) {
+            throw new ExchangeRuleViolation('%1$s: "%2$s" could be a whole number with a thousands separator or a number with a decimal comma. Write it without the separator, such as 1299, or with a decimal point, such as 1.299.', 'orillacart_ambiguous_amount', values: [$column, $value]);
+        }
+
+        return AmountText::read($value);
     }
 
     private static function number(string $value, string $column, int $least): ?int

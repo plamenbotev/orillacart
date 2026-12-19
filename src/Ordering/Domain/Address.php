@@ -40,22 +40,12 @@ final class Address
     #[ORM\Column(length: 40, options: ['default' => ''])]
     private string $phone;
 
-    private function __construct(string $firstName, string $lastName, string $street, string $city, string $postcode, string $country, ?string $state, string $phone)
-    {
-        $this->firstName = $firstName;
-        $this->lastName = $lastName;
-        $this->street = $street;
-        $this->city = $city;
-        $this->postcode = $postcode;
-        $this->country = $country;
-        $this->state = $state;
-        $this->phone = $phone;
-    }
-
     /**
+     * An address made whole, trimmed and checked.
+     *
      * @throws OrderRuleViolation for a missing name, street or city, or a malformed country or state code
      */
-    public static function of(string $firstName, string $lastName, string $street, string $city, string $postcode, string $country, ?string $state, string $phone): self
+    public function __construct(string $firstName, string $lastName, string $street, string $city, string $postcode, string $country, ?string $state, string $phone)
     {
         foreach (['first name' => $firstName, 'last name' => $lastName, 'street' => $street, 'city' => $city] as $name => $value) {
             if (trim($value) === '' || mb_strlen(trim($value)) > self::MAX_LENGTH) {
@@ -66,7 +56,14 @@ final class Address
             throw new OrderRuleViolation('An address needs a known country and, where the country has them, a state.', 'orillacart_invalid_address');
         }
 
-        return new self(trim($firstName), trim($lastName), trim($street), trim($city), mb_substr(trim($postcode), 0, 20), $country, $state, mb_substr(trim($phone), 0, 40));
+        $this->firstName = trim($firstName);
+        $this->lastName = trim($lastName);
+        $this->street = trim($street);
+        $this->city = trim($city);
+        $this->postcode = mb_substr(trim($postcode), 0, 20);
+        $this->country = $country;
+        $this->state = $state;
+        $this->phone = mb_substr(trim($phone), 0, 40);
     }
 
     /**
@@ -75,13 +72,29 @@ final class Address
      */
     public function anonymised(): self
     {
-        return new self('Anonymised', '', '', '', '', $this->country, $this->state, '');
+        return self::unchecked('Anonymised', $this->country, $this->state);
     }
 
     /** No address: the columns an order that ships nothing leaves empty. */
     public static function none(): self
     {
-        return new self('', '', '', '', '', '', null, '');
+        return self::unchecked('', '', null);
+    }
+
+    /** An address no person can be reached at, which the checks of a given one would refuse. */
+    private static function unchecked(string $firstName, string $country, ?string $state): self
+    {
+        $address = new \ReflectionClass(self::class)->newInstanceWithoutConstructor();
+        $address->firstName = $firstName;
+        $address->lastName = '';
+        $address->street = '';
+        $address->city = '';
+        $address->postcode = '';
+        $address->country = $country;
+        $address->state = $state;
+        $address->phone = '';
+
+        return $address;
     }
 
     public function firstName(): string

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A page of the stock history, with what moved in all in its time.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class StockHistoryView
 {
     /**

@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * A job that used up its attempts, or that its handler gave up on: kept with its payload and error until the
  * shop retries or deletes it.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'failed_jobs')]
 #[ORM\Index(name: 'failed_job_when', columns: ['failed_at'])]
 #[ORM\Index(name: 'failed_job_type', columns: ['type'])]

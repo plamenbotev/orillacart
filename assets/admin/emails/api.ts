@@ -30,6 +30,14 @@ export type EmailSettingsInput = Pick<
 
 const BASE = '/orillacart/v1';
 
+/** The keys of the emails' data in the page's cache (shared/query). */
+export const emailKeys = {
+	settings: [ 'email-settings' ] as const,
+	templates: [ 'email-templates' ] as const,
+	template: ( name: string, locale: string ) =>
+		[ 'email-template', name, locale ] as const,
+};
+
 export function fetchEmailSettings(): Promise< EmailSettings > {
 	return apiFetch< EmailSettings >( { path: `${ BASE }/email-settings` } );
 }

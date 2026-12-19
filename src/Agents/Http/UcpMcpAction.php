@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Http;
 
+use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Agents\Application\UcpService;
@@ -108,7 +109,7 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             if ($named !== '' && $named !== $agent && $request->getHeaderLine('Signature-Input') !== '') {
                 throw new UcpError(400, 'invalid_agent', 'The UCP-Agent header and the message name different profiles.');
             }
-            $answer = $this->ucp->call($name, $arguments, $agent, $key, (string) json_encode($arguments), SignedMessage::fromRequest($request), UcpRestAction::bearer($request->getHeaderLine('Authorization')));
+            $answer = $this->ucp->call(new UcpRequest($name, $arguments, $agent, $key, (string) json_encode($arguments), SignedMessage::fromRequest($request, $this->ucp->signedAuthority()), UcpRestAction::bearer($request->getHeaderLine('Authorization'))));
         } catch (UcpError $e) {
             return self::error($id, match (true) {
                 \in_array($e->ucpCode, ['profile_unreachable', 'profile_malformed', 'version_unsupported', 'invalid_agent'], true) => -32001,

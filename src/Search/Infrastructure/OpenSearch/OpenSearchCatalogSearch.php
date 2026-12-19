@@ -23,6 +23,11 @@ use OrillaCart\Shared\Lifecycle\Languages;
  */
 final readonly class OpenSearchCatalogSearch implements CatalogSearch
 {
+    /**
+     * How far into the results a search reaches, from + size: OpenSearch's index.max_result_window, which the
+     * shop leaves at its default. A page past it is the database's (EngineCatalogSearch).
+     */
+    public const int MOST_RESULTS = 10000;
     private const string PRICE = "\0price";
     private const string SEP = OpenSearchIndex::SEPARATOR;
 

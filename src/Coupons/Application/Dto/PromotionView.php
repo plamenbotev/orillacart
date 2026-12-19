@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A promotion as the promotion blocks tell of it: a coupon shown to shoppers, what it gives and on what, and for a
  * cart, whether it applies or what the cart still lacks for it. Amounts are in the shopper's currency.
@@ -12,6 +14,7 @@ namespace OrillaCart\Coupons\Application\Dto;
  * the price each then costs as the cart shows prices (empty when the product's lines would not all cost the same),
  * how many of it the cart has and how many the tier takes.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class PromotionView
 {
     /** The kind of a lower price from more items of a product, by the shop's price rules: no coupon's. */

@@ -7,7 +7,7 @@ import {
 	RadioControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
@@ -15,6 +15,7 @@ import { useConfirm } from '../shared/useConfirm';
 import {
 	type CustomerGroup,
 	type CustomerSettings,
+	customerKeys,
 	deleteGroup,
 	fetchCustomerSettings,
 	fetchGroups,
@@ -23,6 +24,8 @@ import {
 } from './api';
 import { NewsletterCard } from './NewsletterCard';
 import { Page, notify } from '../shared/ui';
+import { reload, remember, useServer } from '../shared/query';
+import { useIntent } from '../shared/useIntent';
 
 const MODES = [
 	{
@@ -45,6 +48,8 @@ const MODES = [
 	},
 ];
 
+const NO_GROUPS: CustomerGroup[] = [];
+
 /** The role the shop gives the accounts it makes: always a customers' role. */
 const OWN_ROLE = 'orillacart_customer';
 
@@ -53,26 +58,16 @@ const OWN_ROLE = 'orillacart_customer';
  * customer groups price rules can price for.
  */
 export function CustomerSettingsScreen() {
-	const [ settings, setSettings ] = useState< CustomerSettings | null >(
-		null
-	);
-	const [ groups, setGroups ] = useState< CustomerGroup[] >( [] );
 	const [ error, setError ] = useState< string | null >( null );
 
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
-	const saveSettings = ( changed: CustomerSettings ) =>
-		saveCustomerSettings( changed )
-			.then( ( saved ) => {
-				setSettings( saved );
-				notify( __( 'Saved.', 'orillacart' ) );
-			} )
-			.catch( fail );
-
-	useEffect( () => {
-		fetchCustomerSettings().then( setSettings ).catch( fail );
-		fetchGroups().then( setGroups ).catch( fail );
-	}, [] );
-	const reloadGroups = () => fetchGroups().then( setGroups ).catch( fail );
+	const settings = useServer( customerKeys.settings, fetchCustomerSettings, {
+		onError: fail,
+	} ).data;
+	const groups =
+		useServer( customerKeys.groups, fetchGroups, { onError: fail } ).data ??
+		NO_GROUPS;
+	const reloadGroups = () => void reload( customerKeys.groups );
 
 	return (
 		<Page
@@ -80,81 +75,8 @@ export function CustomerSettingsScreen() {
 			error={ error }
 			onDismissError={ () => setError( null ) }
 		>
-			{ settings !== null && (
-				<Card className="orillacart-card">
-					<CardHeader>
-						<h2>{ __( 'Accounts', 'orillacart' ) }</h2>
-					</CardHeader>
-					<CardBody>
-						<RadioControl
-							label={ __( 'Customer accounts', 'orillacart' ) }
-							hideLabelFromVision
-							selected={ settings.accounts }
-							options={ MODES }
-							onChange={ ( value ) =>
-								saveSettings( {
-									...settings,
-									accounts:
-										value as CustomerSettings[ 'accounts' ],
-								} )
-							}
-						/>
-						{ settings.accounts !== 'disabled' && (
-							<CheckboxControl
-								label={ __(
-									'A new account takes the orders placed with its email before',
-									'orillacart'
-								) }
-								help={ __(
-									'Its owner proved the address by following the link emailed to it. Off, an account takes only the order placed while asking for it.',
-									'orillacart'
-								) }
-								checked={ settings.guest_orders }
-								onChange={ ( guestOrders ) =>
-									saveSettings( {
-										...settings,
-										guest_orders: guestOrders,
-									} )
-								}
-							/>
-						) }
-						<fieldset className="orillacart-customer-roles">
-							<legend>
-								{ __( 'Who is a customer', 'orillacart' ) }
-							</legend>
-							<p>
-								{ __(
-									'A user of the site is one of the shop’s customers when every role they have is ticked. Whoever has another role is not listed, read or changed as a customer, and takes no orders made in the admin. Roles that manage the site or the shop are never customers’.',
-									'orillacart'
-								) }
-							</p>
-							{ settings.available_roles.map( ( role ) => (
-								<CheckboxControl
-									key={ role.name }
-									label={ role.label }
-									checked={ settings.roles.includes(
-										role.name
-									) }
-									disabled={ role.name === OWN_ROLE }
-									onChange={ ( on ) =>
-										saveSettings( {
-											...settings,
-											roles: on
-												? [
-														...settings.roles,
-														role.name,
-													]
-												: settings.roles.filter(
-														( name ) =>
-															name !== role.name
-													),
-										} )
-									}
-								/>
-							) ) }
-						</fieldset>
-					</CardBody>
-				</Card>
+			{ settings !== undefined && (
+				<AccountsCard saved={ settings } onError={ fail } />
 			) }
 			<NewsletterCard
 				onSaved={ () => notify( __( 'Saved.', 'orillacart' ) ) }
@@ -166,6 +88,97 @@ export function CustomerSettingsScreen() {
 				onError={ fail }
 			/>
 		</Page>
+	);
+}
+
+/**
+ * Whether customers have accounts, and who is one: each click saves the whole of what is ticked, one save after
+ * another, so a quick second click is not undone by the first one's answer.
+ *
+ * @param props
+ * @param props.saved   The settings as the server has them.
+ * @param props.onError Receives a save that failed.
+ */
+function AccountsCard( {
+	saved,
+	onError,
+}: {
+	saved: CustomerSettings;
+	onError: ( error: unknown ) => void;
+} ) {
+	const [ settings, change ] = useIntent( saved, saveCustomerSettings, {
+		onSaved: ( answer ) => {
+			remember( customerKeys.settings, answer );
+			notify( __( 'Saved.', 'orillacart' ) );
+		},
+		onError,
+	} );
+	return (
+		<Card className="orillacart-card">
+			<CardHeader>
+				<h2>{ __( 'Accounts', 'orillacart' ) }</h2>
+			</CardHeader>
+			<CardBody>
+				<RadioControl
+					label={ __( 'Customer accounts', 'orillacart' ) }
+					hideLabelFromVision
+					selected={ settings.accounts }
+					options={ MODES }
+					onChange={ ( value ) =>
+						change( ( meant ) => ( {
+							...meant,
+							accounts: value as CustomerSettings[ 'accounts' ],
+						} ) )
+					}
+				/>
+				{ settings.accounts !== 'disabled' && (
+					<CheckboxControl
+						label={ __(
+							'A new account takes the orders placed with its email before',
+							'orillacart'
+						) }
+						help={ __(
+							'Its owner proved the address by following the link emailed to it. Off, an account takes only the order placed while asking for it.',
+							'orillacart'
+						) }
+						checked={ settings.guest_orders }
+						onChange={ ( guestOrders ) =>
+							change( ( meant ) => ( {
+								...meant,
+								guest_orders: guestOrders,
+							} ) )
+						}
+					/>
+				) }
+				<fieldset className="orillacart-customer-roles">
+					<legend>{ __( 'Who is a customer', 'orillacart' ) }</legend>
+					<p>
+						{ __(
+							'A user of the site is one of the shop’s customers when every role they have is ticked. Whoever has another role is not listed, read or changed as a customer, and takes no orders made in the admin. Roles that manage the site or the shop are never customers’.',
+							'orillacart'
+						) }
+					</p>
+					{ settings.available_roles.map( ( role ) => (
+						<CheckboxControl
+							key={ role.name }
+							label={ role.label }
+							checked={ settings.roles.includes( role.name ) }
+							disabled={ role.name === OWN_ROLE }
+							onChange={ ( on ) =>
+								change( ( meant ) => ( {
+									...meant,
+									roles: on
+										? [ ...meant.roles, role.name ]
+										: meant.roles.filter(
+												( name ) => name !== role.name
+											),
+								} ) )
+							}
+						/>
+					) ) }
+				</fieldset>
+			</CardBody>
+		</Card>
 	);
 }
 

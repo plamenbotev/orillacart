@@ -5,7 +5,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
@@ -23,27 +23,27 @@ import {
 } from '../shared/ui';
 import {
 	fetchPaymentMethods,
+	paymentMethodsKey,
 	type PaymentMethod,
 	type PaymentMethodInput,
 	type PaymentTranslations,
 	savePaymentMethod,
 } from './api';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 
 /**
  * The Shop → Payments screen: the ways customers can pay, each turned on and set up here.
  */
 export function PaymentsScreen() {
-	const [ methods, setMethods ] = useState< PaymentMethod[] | null >( null );
 	const [ editing, setEditing ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
-
-	useEffect( () => {
-		fetchPaymentMethods().then( setMethods ).catch( fail );
-	}, [] );
+	const methods =
+		useServer( paymentMethodsKey, fetchPaymentMethods, { onError: fail } )
+			.data ?? null;
 
 	const open = methods?.find( ( method ) => method.gateway === editing );
 	const columns: Column< PaymentMethod >[] = [
@@ -123,12 +123,14 @@ export function PaymentsScreen() {
 					method={ open }
 					onClose={ () => setEditing( null ) }
 					onSaved={ ( saved ) =>
-						setMethods(
-							( methods ?? [] ).map( ( current ) =>
-								current.gateway === saved.gateway
-									? saved
-									: current
-							)
+						remember< PaymentMethod[] >(
+							paymentMethodsKey,
+							( list ) =>
+								list?.map( ( current ) =>
+									current.gateway === saved.gateway
+										? saved
+										: current
+								)
 						)
 					}
 					onError={ fail }

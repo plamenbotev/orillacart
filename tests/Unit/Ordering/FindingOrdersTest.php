@@ -51,7 +51,7 @@ final class FindingOrdersTest extends TestCase
     {
         $lamp = $this->place(10, 'ada@example.com', new AddressData('Ada', 'Lovelace', '12 Analytical Row', 'Sofia', '1404', 'BG', '+359 2 000 0000'));
         $book = $this->place(20, 'bo@example.com', new AddressData('Bo', 'Peep', '3 Shepherd Lane', 'Athens', '10552', 'GR', '+30 21 0000 0000'));
-        $this->shop->consignmentRecords->save(Consignment::sent($lamp, 'Speedy', [new ParcelTracking('SPD-778812'), new ParcelTracking('SPD-778813')], new \DateTimeImmutable(), [0 => 1]));
+        $this->shop->transactions->run(fn() => $this->shop->consignmentRecords->save(Consignment::sent($lamp, 'Speedy', [new ParcelTracking('SPD-778812'), new ParcelTracking('SPD-778813')], new \DateTimeImmutable(), [0 => 1])));
         $this->shop->transactions->run(fn() => $this->shop->invoices->invoice($book));
         $invoice = $this->shop->invoices->ofOrder($book)[0]->number;
 

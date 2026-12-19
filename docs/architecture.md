@@ -119,13 +119,25 @@ pipeline:
 ```
 the WordPress adapter (REST, page) → HttpKernel
    ErrorMiddleware          exceptions as JSON errors; Retry-After
-   AuthorizationMiddleware  the route's capability: public, signed, or a shop capability
+   AuthorizationMiddleware  the route's capability: public, signed, or a shop capability; and on the way
+                            out, the rights the answer's views name (#[Shows])
    CsrfMiddleware           a nonce for writes authenticated by cookie
    tagged middleware        rate limits per guard, and the rest
    ActionDispatcher         → the #[Route] action → an Application service
 ```
 
 The first three are constructor parameters, not configuration, so no route is served without them.
+
+A route's right says who may call it; what the answer shows is decided by the answer (design 79). Every view
+names the right it needs with `#[Shows(Capability::VIEW_ORDERS)]` (orders, invoices, returns, shipments),
+`#[Shows(Capability::VIEW_CUSTOMERS)]` (customers, their addresses, notes, sign-ups, exemptions), or
+`#[Shows(Shows::ROUTES_RIGHT)]` when the route's right covers it; on a property, the right is needed when the
+property holds something (an email preview of an order). `JsonResponder` names the rights of every view in the
+answer, however deep, and `AuthorizationMiddleware` refuses the answer (403) to a member of staff without them,
+whichever route made it, so a route under Settings cannot hand out an order. A customer's own account and the
+public routes prove whose record it is themselves, so the check holds for staff routes. A route that changes
+something first asks `RouteAccess::mayShow()` before it answers with a view; `ShownViewsTest` fails for a view
+that names no right.
 `RouteSecurityGateTest` lists every public and signed route, so a new one is a decision someone reads. The same
 attributes give the [REST reference](rest-api.md) (`bin/rest-docs`) and the assistant's tools (`#[Tool]`).
 
@@ -187,6 +199,27 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
 - Nothing imports an entry (`index.ts(x)`), a test folder, or itself through its imports (types included).
 - The admin and the storefront import nothing of each other.
 
+One way to load, save and send (design 79), which ESLint holds every script to:
+
+- **Server data** on an admin screen is read through `shared/query.ts`, the page's one cache (TanStack Query):
+  `useServer(key, load)` for a record or list, `useSearch(key, words, search)` for a search as the owner types.
+  Only the answer for the key asked now shows, never an older one that came back late. The keys come from the
+  data modules; a product, order or customer is `recordKey(kind, id)` on every screen, and a save puts its answer
+  there (`remember`) or asks a list again (`reload`), so the record shows saved wherever it is shown. The server
+  answers a read and a save of a record in one shape. Only `.ts` data modules import `apiFetch`; a request's
+  answer is never put straight into state (`.then(setX)`).
+- **Forms** use `useForm(loaded, …)` (`shared/useForm.ts`): the draft, the saved copy, the leave guard and the
+  busy flag. A save keeps what was typed while it ran, and the record loaded anew replaces the draft only when
+  nothing was typed. A control that saves at once (a group ticked) uses `useIntent`: it keeps the owner's intent
+  and sends it in turn, the latest last.
+- **Pickers keep ids**, never names. **Amounts** are `MoneyControl` (`negative` where one may be below zero),
+  other numbers with decimals `DecimalControl`, never a plain `TextControl`. Both read what is typed as the
+  server does (`readAmount` in `shared/money.ts`, the script's twin of `AmountText`): "19,90" is 19.90, and "1,299",
+  which may group thousands, is refused with a word on how to write it.
+- **The storefront sends through `send(form, request)`** (`assets/storefront/send.ts`): the form is locked while
+  it sends, a second click sends nothing, the answer to a request a newer one replaced for the same input (an
+  upload) is dropped, and a form left locked on the way to another page opens again after the browser's Back.
+
 ## Tests and checks
 
 - **Unit** (`tests/Unit`): no WordPress, fakes in `tests/Fixtures`.
@@ -230,6 +263,36 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
   more run on the connection, so no statement is kept outside the transaction it was written for. The shop locks
   rows and reads them as they are then, so a second request waits for the first; MariaDB from 11.6.2 by default
   refuses such a read instead (`innodb_snapshot_isolation`), and the connection switches that off for its session.
+- **Two writers of one record** (design 79, PLAN 1070): an entity changed after it is made carries
+  `#[ORM\Version]`, which Doctrine checks and counts up at each save; one only ever added is `readOnly`.
+  `FreshEntitiesTest` fails for an entity that is neither, and for a statement past the entities (an UPDATE, an
+  ON DUPLICATE KEY UPDATE) that changes a versioned row without `version = version + 1`; such a statement then
+  reads its rows again (`LoadedEntities::reread()`, or `refresh()`). A save from a copy someone changed meanwhile
+  is refused: inside `runRetrying()` the work runs again on the record as it is now, elsewhere the caller is
+  answered 409 `orillacart_changed_meanwhile`, "look again" (`ChangedMeanwhile`; `TwoWritersTest`). The plugin's
+  kernel serves every request of an integration test in one process: `RestTestCase::request()` has it forget
+  what it loaded before each, as a request of its own process would, so a copy kept from before is not saved over
+  what the test's own kernels wrote. A record read to be changed under its lock is locked at its first read
+  through `LockedReads` (`find()`, `one()`, `all()`), never read and then locked: MySQL fixes what a transaction
+  reads at its first plain read, so what is loaded after the wait for the lock (an order's notes and lines) was
+  otherwise the copy from before the other's change (`SimultaneousRequestsTest`, staff changing one order at
+  once). A copy loaded earlier in the request is read again under the lock with what it owns. `LockOnFirstReadTest`
+  fails for a lock mode anywhere else but a read of plain values (a count, a stamp). The isolation stays REPEATABLE
+  READ: READ COMMITTED is refused on hosts that log statements for replication.
+- **Nothing leaves inside a transaction** (PLAN 1072–1073): the `Mailer` is `OutboxMailer`, which sends at once
+  outside a transaction and inside one queues the email as a job (`SendQueuedEmail`, the `mail` lane) in the same
+  transaction, so a rollback takes the email with the data it was about (`MailOutboxTest`). An outbound HTTP
+  request inside a transaction breaks a `Contract` (`RequestsOutsideTransactions`, on `pre_http_request`); the
+  unit fakes of couriers, VAT registers and mailing lists ask the same (`Outbound::asked()`), and their mail fakes
+  keep what was sent until the transaction is kept. A courier is booked in three steps: the shipment is reserved
+  (status `booking`), the courier asked outside any transaction, then its answer recorded.
+- **Limits shared by buyers** (PLAN 1071): a delivery slot's orders a day are places in `delivery_bookings`,
+  taken in the placing transaction by one conditional statement (`booked < limit`), never counted before;
+  `DeliveryDays` owns them, and an order cancelled, failed or refunded gives its place back.
+- **One contract for a port's fake and its real side** (PLAN 1068): an abstract `*Contract` test in
+  `tests/Fixtures` (the job queue, the clock, the delivery places, the used signatures, the search index) runs on the fake in
+  `tests/Unit` and on the real side in `tests/Integration`; `PortContractsTest` fails for a contract that misses
+  a side, and for one of those ports without a contract.
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
 - **Static**, all in one command: `bin/check` runs what follows in CI's order and lists what failed; CI runs the
   same command, a group to a job (`bin/check php`, `js`, `repo`), so what passes here passes there. `bin/check site`

@@ -15,6 +15,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Newsletter\Application\Dto\UpdateNewsletterSettings;
 use OrillaCart\Newsletter\Application\SyncSubscriber;
 use OrillaCart\Newsletter\Domain\NewsletterRuleViolation;
+use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
@@ -86,6 +87,51 @@ final class NewsletterTest extends TestCase
         $this->shop->clock->modify('+1 hour');
         $this->shop->jobs->runAll();
         self::assertEqualsCanonicalizing(['+ada@example.com', '+grace@example.com'], $this->list->heard);
+    }
+
+    /** PLAN 1114: one who left while the list was off is taken off it when it is on again, as it may have them from before. */
+    public function testAListTurnedOnAgainHearsOfThoseWhoLeftWhileItWasOff(): void
+    {
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', ['test_list'], confirmNew: false));
+        $this->order('ada@example.com');
+        $this->order('grace@example.com');
+        $this->shop->jobs->runAll();
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', [], confirmNew: false));
+        $this->shop->newsletter->unsubscribe('ada@example.com');
+        $this->shop->jobs->runAll();
+        $this->list->heard = [];
+
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', ['test_list'], confirmNew: false));
+        $this->shop->jobs->runAll();
+
+        self::assertEqualsCanonicalizing(['-ada@example.com', '+grace@example.com'], $this->list->heard);
+    }
+
+    /** PLAN 1115: a sign-up waiting to be confirmed keeps what was agreed to, where and when, however often the box is ticked. */
+    public function testASignUpWaitingToBeConfirmedKeepsWhatWasAgreedTo(): void
+    {
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News and offers.', ['test_list']));
+        $ada = $this->shop->accounts->add('ada@example.com');
+        $this->shop->customers->chooseEmails($ada, new ChooseEmails(false, true));
+        $first = $this->shop->newsletter->subscription('ada@example.com');
+        self::assertTrue($first?->pending);
+        $this->shop->jobs->runAll();
+        $asked = \count($this->shop->mail->emails);
+
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'Monthly news.', ['test_list']));
+        $this->shop->clock->modify('+1 day');
+        $this->shop->customers->chooseEmails($ada, new ChooseEmails(true, true));
+        $this->shop->jobs->runAll();
+
+        $after = $this->shop->newsletter->subscription('ada@example.com');
+        self::assertSame([true, 'News and offers.', 'account', $first->subscribedAt], [$after?->pending, $after?->consent, $after?->source, $after?->subscribedAt], 'saving the account form changes nothing of it');
+        self::assertCount($asked, $this->shop->mail->emails, 'nor sends the link again');
+
+        $this->shop->newsletter->subscribe('ada@example.com', 'Ada', 'Lovelace', SignUpSource::Checkout);
+        $this->shop->jobs->runAll();
+        $again = $this->shop->newsletter->subscription('ada@example.com');
+        self::assertSame(['News and offers.', 'account'], [$again?->consent, $again?->source], 'a sign-up elsewhere keeps the first words too');
+        self::assertCount($asked + 1, $this->shop->mail->emails, 'and sends the link again, in case the first was lost');
     }
 
     public function testOnlyAListAnAddOnBringsIsChosen(): void

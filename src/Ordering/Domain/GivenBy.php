@@ -12,5 +12,7 @@ final readonly class GivenBy
     public function __construct(
         public string $code,
         public string $description = '',
+        /** The shopper's own item, which the discount made free: bought with the rest, it counts as bought. */
+        public bool $own = false,
     ) {}
 }

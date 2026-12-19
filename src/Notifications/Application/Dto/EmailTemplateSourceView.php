@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * An email template to edit, for every language or for one: what the shop uses now, the template for every language
  * a language's falls back to, and the theme's or the plugin's file they started from.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class EmailTemplateSourceView
 {
     public function __construct(

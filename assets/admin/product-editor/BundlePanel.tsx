@@ -7,7 +7,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
@@ -16,7 +16,11 @@ import {
 	fetchProduct,
 	type Product,
 } from '../catalog/api';
-import { fetchProducts, type Named } from '../shared/CatalogTokens';
+import { fetchProducts, type Named } from '../shared/catalogChoices';
+import { recordKey } from '../shared/extensionFieldsApi';
+import { ask, useSearch } from '../shared/query';
+
+const NONE: Named[] = [];
 
 interface BundlePanelProps {
 	productId: number;
@@ -77,7 +81,16 @@ export function BundlePanel( {
 	onChange,
 	onError,
 }: BundlePanelProps ) {
-	const [ found, setFound ] = useState< Named[] >( [] );
+	const [ words, setWords ] = useState( '' );
+	const searched = useSearch(
+		[ 'product-choices', 'search' ],
+		words.trim(),
+		( search ) => fetchProducts( { search } ),
+		{ enabled: words.trim().length >= 2, onError }
+	).data;
+	const found = words.trim().length >= 2 ? ( searched ?? NONE ) : NONE;
+	// The latest product chosen: the details of one chosen before it, coming late, are dropped.
+	const choosing = useRef( 0 );
 	const [ picked, setPicked ] = useState< Product | null >( null );
 	const [ variations, setVariations ] = useState< number[] >( [] );
 	const [ known, setKnown ] = useState< Record< string, string > >( names );
@@ -209,23 +222,25 @@ export function BundlePanel( {
 						value: String( product.id ),
 						label: product.name,
 					} ) ) }
-				onFilterValueChange={ ( search ) => {
-					if ( search.trim().length >= 2 ) {
-						fetchProducts( { search } )
-							.then( setFound )
-							.catch( onError );
-					}
-				} }
+				onFilterValueChange={ setWords }
 				onChange={ ( value ) => {
+					choosing.current += 1;
+					const ticket = choosing.current;
 					if ( ! value ) {
 						return;
 					}
-					fetchProduct( Number( value ) )
-						.then( ( product ) =>
-							product.variations.length === 0
-								? add( product, [] )
-								: setPicked( product )
-						)
+					const id = Number( value );
+					ask( recordKey( 'products', id ), () => fetchProduct( id ) )
+						.then( ( product ) => {
+							if ( ticket !== choosing.current ) {
+								return;
+							}
+							if ( product.variations.length === 0 ) {
+								add( product, [] );
+							} else {
+								setPicked( product );
+							}
+						} )
 						.catch( onError );
 				} }
 			/>

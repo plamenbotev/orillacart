@@ -8,16 +8,43 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
 import { money } from '../shared/money';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	type AgentCommerce,
 	fetchAgentCommerce,
+	integrationKeys,
 	saveAgentCommerce,
 } from './api';
+
+type Changes = Parameters< typeof saveAgentCommerce >[ 0 ];
+
+/**
+ * Saves a change of the agents' settings and puts the answer where the card reads it.
+ *
+ * @param changes The settings that change.
+ */
+async function send( changes: Changes ): Promise< AgentCommerce > {
+	const saved = await saveAgentCommerce( changes );
+	remember( integrationKeys.agentCommerce, saved );
+	return saved;
+}
+
+/**
+ * The platforms typed one a line, as the list saves them.
+ *
+ * @param text What was typed.
+ */
+const lines = ( text: string ): string[] =>
+	text
+		.split( '\n' )
+		.map( ( line ) => line.trim() )
+		.filter( ( line ) => line !== '' );
 
 /**
  * Shoppers' AI agents (design 75): agents that shop for people find the shop's products and prepare a checkout
@@ -25,23 +52,25 @@ import {
  * hands them.
  */
 export function AgentsCard() {
-	const [ state, setState ] = useState< AgentCommerce | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ saving, setSaving ] = useState( false );
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const state =
+		useServer( integrationKeys.agentCommerce, fetchAgentCommerce, {
+			onError: fail,
+		} ).data ?? null;
 
-	useEffect( () => {
-		fetchAgentCommerce()
-			.then( setState )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) );
-	}, [] );
-
-	const save = ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => {
+	// A switch saves at once; the next waits, as each is off while one is saved.
+	const save = async ( changes: Changes ) => {
 		setSaving( true );
 		setError( null );
-		saveAgentCommerce( changes )
-			.then( setState )
-			.catch( ( failure ) => setError( errorMessage( failure ) ) )
-			.finally( () => setSaving( false ) );
+		try {
+			await send( changes );
+		} catch ( failure ) {
+			fail( failure );
+		} finally {
+			setSaving( false );
+		}
 	};
 
 	return (
@@ -71,7 +100,7 @@ export function AgentsCard() {
 							) }
 							checked={ state.on }
 							disabled={ saving }
-							onChange={ ( on ) => save( { on } ) }
+							onChange={ ( on ) => void save( { on } ) }
 						/>
 						{ state.on && (
 							<ToggleControl
@@ -87,7 +116,9 @@ export function AgentsCard() {
 								checked={ state.signatures_required }
 								disabled={ saving }
 								onChange={ ( required ) =>
-									save( { signatures_required: required } )
+									void save( {
+										signatures_required: required,
+									} )
 								}
 							/>
 						) }
@@ -96,6 +127,7 @@ export function AgentsCard() {
 								state={ state }
 								saving={ saving }
 								save={ save }
+								onError={ fail }
 							/>
 						) }
 						{ state.on && (
@@ -118,6 +150,7 @@ export function AgentsCard() {
 								state={ state }
 								saving={ saving }
 								save={ save }
+								onError={ fail }
 							/>
 						) }
 						<AgentsWork activity={ state.activity } />
@@ -134,21 +167,21 @@ export function AgentsCard() {
  * @param props.state
  * @param props.saving
  * @param props.save
+ * @param props.onError
  */
 function WhichPlatforms( {
 	state,
 	saving,
 	save,
+	onError,
 }: {
 	state: AgentCommerce;
 	saving: boolean;
-	save: ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => void;
+	save: ( changes: Changes ) => Promise< void >;
+	onError: ( error: unknown ) => void;
 } ) {
-	const [ names, setNames ] = useState( state.platform_names.join( '\n' ) );
-	useEffect(
-		() => setNames( state.platform_names.join( '\n' ) ),
-		[ state.platform_names ]
-	);
+	const list = useForm( state.platform_names.join( '\n' ), { onError } );
+	const names = list.draft;
 	return (
 		<>
 			<SelectControl
@@ -172,7 +205,7 @@ function WhichPlatforms( {
 						label: __( 'Any but the ones I name', 'orillacart' ),
 					},
 				] }
-				onChange={ ( platforms ) => save( { platforms } ) }
+				onChange={ ( platforms ) => void save( { platforms } ) }
 			/>
 			{ state.platforms !== 'any' && (
 				<>
@@ -191,21 +224,21 @@ function WhichPlatforms( {
 						}
 						value={ names }
 						disabled={ saving }
-						onChange={ setNames }
+						onChange={ ( text ) => list.set( text ) }
 					/>
 					<Button
 						variant="secondary"
-						disabled={
-							saving ||
-							names === state.platform_names.join( '\n' )
-						}
+						disabled={ saving || list.busy || ! list.dirty }
+						isBusy={ list.busy }
 						onClick={ () =>
-							save( {
-								platform_names: names
-									.split( '\n' )
-									.map( ( line ) => line.trim() )
-									.filter( ( line ) => line !== '' ),
-							} )
+							void list.save(
+								( text ) =>
+									send( { platform_names: lines( text ) } ),
+								{
+									form: ( saved ) =>
+										saved.platform_names.join( '\n' ),
+								}
+							)
 						}
 					>
 						{ __( 'Save the list', 'orillacart' ) }
@@ -222,23 +255,21 @@ function WhichPlatforms( {
  * @param props.state
  * @param props.saving
  * @param props.save
+ * @param props.onError
  */
 function AccountLinking( {
 	state,
 	saving,
 	save,
+	onError,
 }: {
 	state: AgentCommerce;
 	saving: boolean;
-	save: ( changes: Parameters< typeof saveAgentCommerce >[ 0 ] ) => void;
+	save: ( changes: Changes ) => Promise< void >;
+	onError: ( error: unknown ) => void;
 } ) {
-	const [ platforms, setPlatforms ] = useState(
-		state.link_platforms.join( '\n' )
-	);
-	useEffect(
-		() => setPlatforms( state.link_platforms.join( '\n' ) ),
-		[ state.link_platforms ]
-	);
+	const list = useForm( state.link_platforms.join( '\n' ), { onError } );
+	const platforms = list.draft;
 	if ( ! state.linking_available ) {
 		return (
 			<p>
@@ -263,7 +294,7 @@ function AccountLinking( {
 				) }
 				checked={ state.linking }
 				disabled={ saving }
-				onChange={ ( linking ) => save( { linking } ) }
+				onChange={ ( linking ) => void save( { linking } ) }
 			/>
 			{ state.linking && (
 				<>
@@ -279,21 +310,21 @@ function AccountLinking( {
 						) }
 						value={ platforms }
 						disabled={ saving }
-						onChange={ setPlatforms }
+						onChange={ ( text ) => list.set( text ) }
 					/>
 					<Button
 						variant="secondary"
-						disabled={
-							saving ||
-							platforms === state.link_platforms.join( '\n' )
-						}
+						disabled={ saving || list.busy || ! list.dirty }
+						isBusy={ list.busy }
 						onClick={ () =>
-							save( {
-								link_platforms: platforms
-									.split( '\n' )
-									.map( ( line ) => line.trim() )
-									.filter( ( line ) => line !== '' ),
-							} )
+							void list.save(
+								( text ) =>
+									send( { link_platforms: lines( text ) } ),
+								{
+									form: ( saved ) =>
+										saved.link_platforms.join( '\n' ),
+								}
+							)
 						}
 					>
 						{ __( 'Save the platforms', 'orillacart' ) }

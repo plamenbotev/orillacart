@@ -37,4 +37,10 @@ interface Transactions
      * @throws Contention when the second try fails the same way
      */
     public function runRetrying(callable $work): mixed;
+
+    /**
+     * Whether work runs in a transaction now: what is done now is kept or dropped with it, so nothing may leave
+     * the shop (a mail is queued with it, an outbound request waits until after it, design 79).
+     */
+    public function isOpen(): bool;
 }

@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 
 import { AdvancedScreen } from '../AdvancedScreen';
 import { lastWrite } from '../../shared/testing';
+import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { serve, staffRoles } from '../testing';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -17,7 +18,7 @@ describe( 'AdvancedScreen', () => {
 
 	it( 'keeps the way downloads are sent only when the test file went through', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AdvancedScreen /> );
 
 		await user.selectOptions(
@@ -56,7 +57,7 @@ describe( 'AdvancedScreen', () => {
 				? Promise.resolve( { roles: staffRoles, rights: [] } )
 				: undefined
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AdvancedScreen /> );
 
 		const desk = ( await screen.findByText( 'Order desk' ) ).closest(
@@ -111,6 +112,39 @@ describe( 'AdvancedScreen', () => {
 			path: '/orillacart/v1/staff-roles/orillacart_role_0a1b2c3d',
 			method: 'DELETE',
 		} );
+	} );
+
+	it( 'asks before a role half made is closed, and before the way downloads go is left untested', async () => {
+		serve( mockedFetch );
+		const user = userEvent.setup( { delay: null } );
+		render( <AdvancedScreen /> );
+
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Add a role' } )
+		);
+		await user.type(
+			screen.getByRole( 'textbox', { name: 'Name' } ),
+			'Stock keeper'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect(
+			await screen.findByText(
+				'The changes you made are not saved. Leave them?'
+			)
+		).toBeVisible();
+		await user.click(
+			screen.getByRole( 'button', { name: 'Leave without saving' } )
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Add the role' } )
+		).toBeNull();
+
+		expect( hasUnsavedChanges() ).toBe( false );
+		await user.selectOptions(
+			screen.getByRole( 'combobox', { name: 'Who sends the files' } ),
+			'x_sendfile'
+		);
+		expect( hasUnsavedChanges() ).toBe( true );
 	} );
 
 	it( 'keeps the staff roles from whoever is not a full manager', async () => {

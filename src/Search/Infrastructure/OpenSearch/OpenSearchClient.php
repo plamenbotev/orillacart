@@ -24,7 +24,7 @@ final readonly class OpenSearchClient
      *
      * @return array<mixed> the answer; empty for HEAD and 404 when $missingOk
      *
-     * @throws OpenSearchUnavailable
+     * @throws OpenSearchUnavailable OpenSearchRefused for a request it refuses (failure())
      */
     public function request(EngineSettings $settings, string $method, string $path, array|string|null $body = null, bool $missingOk = false, ?int $timeout = null): array
     {
@@ -49,9 +49,21 @@ final readonly class OpenSearchClient
         if ($status < 200 || $status >= 300) {
             $reason = \is_array($answer) && \is_array($answer['error'] ?? null) && \is_string($answer['error']['reason'] ?? null) ? $answer['error']['reason'] : (string) wp_remote_retrieve_response_message($response);
 
-            throw new OpenSearchUnavailable(\sprintf('OpenSearch answered %d: %s', $status, $reason));
+            throw self::failure($status, $reason);
         }
 
         return \is_array($answer) ? $answer : [];
+    }
+
+    /**
+     * What an answer that is not a success means, decided here alone: a 400 is a request OpenSearch refuses, the
+     * shop's to fix (a page past the results it lists, a query it cannot run); any other status is the server's
+     * failure, an outage while it lasts (busy, down, the index missing, the credentials refused).
+     */
+    public static function failure(int $status, string $reason): OpenSearchUnavailable
+    {
+        $message = \sprintf('OpenSearch answered %d: %s', $status, $reason);
+
+        return $status === 400 ? new OpenSearchRefused($message) : new OpenSearchUnavailable($message);
     }
 }

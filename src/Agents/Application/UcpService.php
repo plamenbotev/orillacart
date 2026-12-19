@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Application\Dto\CatalogSearch;
 use OrillaCart\Agents\Application\Dto\LinkedBuyer;
+use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use Psr\Clock\ClockInterface;
@@ -82,22 +84,26 @@ final readonly class UcpService
     }
 
     /**
-     * @param array<mixed> $arguments the operation's input: a checkout, a search, an id
-     * @param string       $agent     the agent's profile URL
-     * @param string|null  $key       the idempotency key, for a change
-     * @param string       $body      what the request carried, as sent: a key reused with another is a conflict
-     * @param SignedMessage $message  the request as it came, for the signatures it may carry
-     *
+     * The shop's own address as a signature names it (@authority): what an agent signs a request for, whatever Host
+     * the request says it was sent to.
+     */
+    public function signedAuthority(): string
+    {
+        return SignedMessage::authorityOf($this->endpoints->rest());
+    }
+
+    /**
      * @return array{status: int, body: array<string, mixed>}
      *
      * @throws UcpError
      */
-    public function call(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message, #[\SensitiveParameter] ?string $bearer = null): array
+    public function call(UcpRequest $request): array
     {
+        $proven = false;
         try {
-            $answer = $this->answered($operation, $arguments, $agent, $key, $body, $message, $bearer);
+            $answer = $this->answered($request, $proven);
         } catch (UcpError $e) {
-            $this->met($agent, $operation, $e->ucpCode, $e->getMessage());
+            $this->met($request, $proven, $e->ucpCode, $e->getMessage());
 
             throw $e;
         }
@@ -105,7 +111,7 @@ final readonly class UcpService
         $failed = \is_array($answer['body']['ucp'] ?? null) && ($answer['body']['ucp']['status'] ?? null) === 'error';
         foreach ($failed && \is_array($answer['body']['messages'] ?? null) ? $answer['body']['messages'] : [] as $said) {
             if (\is_array($said) && ($said['type'] ?? null) === 'error' && \is_string($said['code'] ?? null)) {
-                $this->met($agent, $operation, $said['code'], \is_string($said['content'] ?? null) ? $said['content'] : '');
+                $this->met($request, $proven, $said['code'], \is_string($said['content'] ?? null) ? $said['content'] : '');
             }
         }
 
@@ -114,26 +120,36 @@ final readonly class UcpService
 
     /**
      * Kept for the owner, who sees what stops agents buying (PLAN 695): not what says nothing of an agent's trouble
-     * (nothing there, too many at once, the buyer's turn to pay), and only for a profile named as one is.
+     * (nothing there, too many at once, the buyer's turn to pay). Under the platform its profile names only when a
+     * signature proved the request is that platform's: anyone may name any profile, so an unsigned request's error
+     * is kept as one of an unproven caller, and those are few on the list (AgentErrors::UNPROVEN_KEPT).
      */
-    private function met(string $agent, string $operation, string $code, string $text): void
+    private function met(UcpRequest $request, bool $proven, string $code, string $text): void
     {
-        $platform = preg_match('#^https://[^\s]+$#', $agent) === 1 ? parse_url($agent, \PHP_URL_HOST) : null;
-        if (!\is_string($platform) || $platform === '' || !isset(Ucp::OPERATIONS[$operation]) || \in_array($code, self::UNREMARKABLE, true) || !$this->switch->on()) {
+        if (!isset(Ucp::OPERATIONS[$request->operation]) || \in_array($code, self::UNREMARKABLE, true) || !$this->switch->on()) {
             return;
         }
-        $this->errors->met(strtolower($platform), $operation, $code, $text, $this->clock->now());
+        $platform = AgentErrors::UNPROVEN;
+        if ($proven) {
+            $host = preg_match('#^https://[^\s]+$#', $request->agent) === 1 ? parse_url($request->agent, \PHP_URL_HOST) : null;
+            if (!\is_string($host) || $host === '') {
+                return;
+            }
+            $platform = strtolower($host);
+        }
+        $this->errors->met($platform, $request->operation, $code, $text, $this->clock->now());
     }
 
     /**
-     * @param array<mixed> $arguments
+     * @param bool $proven set when a signature proved the request is the named platform's
      *
      * @return array{status: int, body: array<string, mixed>}
      *
      * @throws UcpError
      */
-    private function answered(string $operation, array $arguments, string $agent, ?string $key, string $body, SignedMessage $message, #[\SensitiveParameter] ?string $bearer): array
+    private function answered(UcpRequest $request, bool &$proven): array
     {
+        [$operation, $arguments, $agent, $key, $body, $message, $bearer] = [$request->operation, $request->arguments, $request->agent, $request->key, $request->body, $request->message, $request->bearer];
         if (!$this->switch->on() || !isset(Ucp::OPERATIONS[$operation])) {
             throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
         }
@@ -309,20 +325,19 @@ final readonly class UcpService
         $limit = \is_int($pagination['limit'] ?? null) ? $pagination['limit'] : 10;
         $this->priceFor($arguments);
 
-        return $this->catalog->search(
-            \is_string($arguments['query'] ?? null) ? $arguments['query'] : null,
-            $categories,
-            \is_int($price['min'] ?? null) ? $price['min'] : null,
-            \is_int($price['max'] ?? null) ? $price['max'] : null,
-            \is_string($pagination['cursor'] ?? null) ? $pagination['cursor'] : null,
-            max(1, min(24, $limit)),
-            $customer,
+        return $this->catalog->search(new CatalogSearch(
+            query: \is_string($arguments['query'] ?? null) ? $arguments['query'] : null,
+            categories: $categories,
+            priceMin: \is_int($price['min'] ?? null) ? $price['min'] : null,
+            priceMax: \is_int($price['max'] ?? null) ? $price['max'] : null,
+            cursor: \is_string($pagination['cursor'] ?? null) ? $pagination['cursor'] : null,
+            limit: max(1, min(24, $limit)),
             // A filter of the shop's own, as UCP lets a business add: only what can be bought now (PLAN 677).
-            ($filters['in_stock'] ?? null) === true,
+            inStock: ($filters['in_stock'] ?? null) === true,
             // And the filters shoppers see beside the product list, by the names they see (PLAN 1022).
-            self::words($filters['brands'] ?? null),
-            self::chosen($filters['options'] ?? null),
-        );
+            brands: self::words($filters['brands'] ?? null),
+            options: self::chosen($filters['options'] ?? null),
+        ), $customer);
     }
 
     /**

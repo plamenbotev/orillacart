@@ -22,7 +22,7 @@ describe( 'useBusy', () => {
 					finish = resolve;
 				} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <Send send={ send } /> );
 
 		await user.dblClick( screen.getByRole( 'button' ) );

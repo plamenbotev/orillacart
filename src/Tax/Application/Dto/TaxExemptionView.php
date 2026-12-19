@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Tax\Domain\TaxExemption;
 
 /**
  * A customer's exemption from tax, as the shop keeps it and orders record it.
  */
+#[Shows(Capability::VIEW_CUSTOMERS)]
 final readonly class TaxExemptionView
 {
     /**

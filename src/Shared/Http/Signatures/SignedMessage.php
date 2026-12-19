@@ -15,7 +15,7 @@ final readonly class SignedMessage
     public array $headers;
 
     /**
-     * @param string                $authority the Host the request named
+     * @param string                $authority the address it was sent to: the receiver's own (fromRequest())
      * @param string                $path      the target's path as sent, percent-encoding and all
      * @param string                $query     what followed the "?", without it; "" for none
      * @param array<string, string> $headers
@@ -36,11 +36,15 @@ final readonly class SignedMessage
     }
 
     /**
-     * The request as it came to the server: the Host it named and the target it asked for (REQUEST_URI), which a
-     * router may have read as another route since. A server that was given neither is read from the request's
-     * address.
+     * The request as it came to the server, sent to the receiver's own address: the target it asked for
+     * (REQUEST_URI), which a router may have read as another route since, and $authority for the host. The Host
+     * the request named is the sender's to write, so a signature made for another site (and copied from its
+     * traffic) would hold here too: what is signed is this site's address, whatever the request says. A server
+     * that was given no target is read from the request's address.
+     *
+     * @param string $authority the receiver's own host, with its port when it has one (authorityOf())
      */
-    public static function fromRequest(ServerRequestInterface $request): self
+    public static function fromRequest(ServerRequestInterface $request, string $authority): self
     {
         $server = $request->getServerParams();
         $target = \is_string($server['REQUEST_URI'] ?? null) && str_starts_with($server['REQUEST_URI'], '/')
@@ -51,8 +55,16 @@ final readonly class SignedMessage
         foreach (array_keys($request->getHeaders()) as $name) {
             $headers[(string) $name] = $request->getHeaderLine((string) $name);
         }
-        $host = $request->getHeaderLine('Host');
 
-        return new self($request->getMethod(), $host !== '' ? $host : $request->getUri()->getAuthority(), $path, $query, $headers, (string) $request->getBody());
+        return new self($request->getMethod(), $authority, $path, $query, $headers, (string) $request->getBody());
+    }
+
+    /** The authority of an address (RFC 9421's @authority): its host, lower-case, and its port when it names one. */
+    public static function authorityOf(string $url): string
+    {
+        $host = parse_url($url, \PHP_URL_HOST);
+        $port = parse_url($url, \PHP_URL_PORT);
+
+        return strtolower(\is_string($host) ? $host : '') . (\is_int($port) ? ':' . $port : '');
     }
 }

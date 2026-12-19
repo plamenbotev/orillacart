@@ -32,6 +32,14 @@ final readonly class DoctrineSubscriberRepository implements SubscriberRepositor
             ->orderBy('s.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
     }
 
+    public function unsubscribed(int $afterId, int $limit): array
+    {
+        /** @var list<Subscriber> */
+        return $this->entityManager->createQueryBuilder()->select('s')->from(Subscriber::class, 's')
+            ->where('s.unsubscribedAt IS NOT NULL')->andWhere('s.id > :after')->setParameter('after', $afterId)
+            ->orderBy('s.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
+    }
+
     public function save(Subscriber $subscriber): void
     {
         $this->entityManager->persist($subscriber);
@@ -46,7 +54,7 @@ final readonly class DoctrineSubscriberRepository implements SubscriberRepositor
 
     public function forgetCustomer(int $customerId): void
     {
-        $this->entityManager->createQuery('UPDATE ' . Subscriber::class . ' r SET r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
+        $this->entityManager->createQuery('UPDATE ' . Subscriber::class . ' r SET r.version = r.version + 1, r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
         $this->loaded->reread(Subscriber::class);
     }
 }

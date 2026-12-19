@@ -5,6 +5,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { send } from './send';
 import { failure, showMessage } from './dom';
 
 /**
@@ -45,22 +46,25 @@ export function bindGiftCards(
 			field?.focus();
 			return;
 		}
-		button.disabled = true;
-		const result = await api( 'POST', '/cart/gift-cards', { code } );
-		if ( ! result.ok ) {
-			button.disabled = false;
+		// The button stays off until the totals are drawn with the card.
+		const result = await send( button, async () => {
+			const answer = await api( 'POST', '/cart/gift-cards', { code } );
+			if ( answer.ok ) {
+				// Sent: the refresh keeps only what is still being typed.
+				if ( field ) {
+					field.value = '';
+				}
+				await refreshed( box );
+			}
+			return answer;
+		} );
+		if ( result !== null && ! result.ok ) {
 			showMessage(
 				box ?? null,
 				failure( result, result.violations ),
 				'error'
 			);
-			return;
 		}
-		// Sent: the refresh keeps only what is still being typed.
-		if ( field ) {
-			field.value = '';
-		}
-		await refreshed( box );
 	};
 
 	scope.addEventListener( 'click', async ( event ) => {
@@ -77,19 +81,21 @@ export function bindGiftCards(
 		);
 		if ( removing ) {
 			const box = removing.closest( '[data-orillacart-gift-cards]' );
-			removing.disabled = true;
-			const result = await api(
-				'DELETE',
-				`/cart/gift-cards/${ encodeURIComponent(
-					removing.dataset.orillacartRemoveGiftCard ?? ''
-				) }`
-			);
-			if ( ! result.ok ) {
-				removing.disabled = false;
+			const result = await send( removing, async () => {
+				const answer = await api(
+					'DELETE',
+					`/cart/gift-cards/${ encodeURIComponent(
+						removing.dataset.orillacartRemoveGiftCard ?? ''
+					) }`
+				);
+				if ( answer.ok ) {
+					await refreshed( box );
+				}
+				return answer;
+			} );
+			if ( result !== null && ! result.ok ) {
 				showMessage( box, failure( result ), 'error' );
-				return;
 			}
-			await refreshed( box );
 		}
 	} );
 
@@ -101,12 +107,13 @@ export function bindGiftCards(
 		) {
 			return;
 		}
+		const result = await send( target, () =>
+			api( 'PUT', '/cart/store-credit', { use: target.checked } )
+		);
+		if ( result === null ) {
+			return;
+		}
 		const box = target.closest( '[data-orillacart-gift-cards]' );
-		target.disabled = true;
-		const result = await api( 'PUT', '/cart/store-credit', {
-			use: target.checked,
-		} );
-		target.disabled = false;
 		if ( ! result.ok ) {
 			target.checked = ! target.checked;
 			showMessage( box, failure( result ), 'error' );

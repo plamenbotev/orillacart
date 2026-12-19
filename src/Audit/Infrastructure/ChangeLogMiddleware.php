@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Audit\Infrastructure;
 
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Audit\Application\RequestApiKey;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
@@ -50,7 +51,7 @@ final readonly class ChangeLogMiddleware implements MiddlewareInterface
             $key = $this->keys->keyName();
             $via = $request->getAttribute(RouteDefinition::VIA);
             $via = \is_string($via) ? $via : ($key === null ? null : 'api_key');
-            ($this->log)()->record($this->authorization->userId(), $method, $route->path, self::called($route, $request), \is_array($body) ? $body : [], $via, $key);
+            ($this->log)()->record(RecordedChange::by($this->authorization->userId(), $method, $route->path, self::called($route, $request), \is_array($body) ? $body : [])->via($via, $key));
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record {route}: {message}', ['route' => "{$method} {$route->path}", 'message' => $e->getMessage()]);
         }

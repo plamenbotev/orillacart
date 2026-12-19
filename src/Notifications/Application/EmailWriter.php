@@ -6,6 +6,7 @@ namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Invoicing\Application\ShopEmail;
 use OrillaCart\Notifications\Application\Dto\Email;
+use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\View\TemplateRenderer;
@@ -42,13 +43,14 @@ final readonly class EmailWriter implements ShopEmail
     }
 
     /**
-     * @param string|null                                          $locale  the reader's language; null for the site's
-     * @param array<string, mixed>|\Closure(): array<string, mixed> $context a closure is called in the reader's language,
-     *                                                                       so the pages it links to are in it
+     * @param string|null                                          $locale    the reader's language; null for the site's
+     * @param array<string, mixed>|\Closure(): array<string, mixed> $context   a closure is called in the reader's language,
+     *                                                                         so the pages it links to are in it
+     * @param EmailRegarding|null                                  $regarding the order it is of, where replies go
      *
      * @throws EmailNotWritten its template failed: trying again fails the same way
      */
-    public function write(string $template, string $kind, string $to, ?string $locale, array|\Closure $context, ?string $replyTo = null, ?int $orderNumber = null): Email
+    public function write(string $template, string $kind, string $to, ?string $locale, array|\Closure $context, ?EmailRegarding $regarding = null): Email
     {
         $settings = $this->settings->load();
         $locale = $this->previews->locale() ?? $locale;
@@ -81,9 +83,9 @@ final readonly class EmailWriter implements ShopEmail
             PlainText::fromHtml($body),
             $settings->fromName ?? $this->site->name(),
             $settings->fromAddress ?? $this->site->adminEmail(),
-            $replyTo,
+            $regarding?->replyTo,
             $kind,
-            $orderNumber,
+            $regarding?->orderNumber,
         );
     }
 

@@ -126,8 +126,14 @@ ones; facets are global aggregations with every other choice applied, option val
 reverse_nested whichever attribute name holds them. Words match title (weighted) and text with typos forgiven,
 English stopwords dropped as InnoDB drops them, and SKUs by prefix. The database's tables are always written
 too: they answer while OpenSearch's index is being built (the worker marks it ready once nothing is due), when
-OpenSearch does not answer, and they give the facets their labels. Settings check OpenSearch (reach it, make
-the index) before switching, and switching queues every product. One contract test suite
+OpenSearch does not answer, and they give the facets their labels. What an OpenSearch failure means is decided
+in one place (`OpenSearchClient::failure()`): a 400 is a search it refuses, the shop's to fix, so the database
+answers that search and the error is logged, without switching OpenSearch off for a minute as an outage does; a
+page deeper than OpenSearch lists (`max_result_window`, 10 000 results, which the shop leaves at its default) is
+the database's without asking (PLAN 1096). Writes are sent with `refresh=wait_for`, and the index's generation,
+by which listings are kept, moves in `EngineSearchIndex` alone, once both engines answered their write: moved
+before, a listing made in between was kept as the new generation's for a minute (PLAN 1100). Settings check
+OpenSearch (reach it, make the index) before switching, and switching queues every product. One contract test suite
 (tests/Integration/CatalogSearchContract.php) runs against both engines; the OpenSearch run needs
 ORILLACART_OPENSEARCH.
 

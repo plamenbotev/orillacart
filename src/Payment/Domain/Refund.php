@@ -16,9 +16,15 @@ use OrillaCart\Shared\Domain\References;
 #[ORM\Entity]
 #[ORM\Table(name: 'refunds')]
 #[ORM\Index(name: 'refund_order', columns: ['order_id'])]
+#[ORM\Index(name: 'refund_open', columns: ['status', 'checked_at'])]
 #[ORM\UniqueConstraint(name: 'refund_reference', columns: ['gateway', 'provider_reference'])]
 class Refund
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -39,6 +45,17 @@ class Refund
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $settledAt = null;
+
+    /** When the shop last asked the provider how it stands, for one still waiting or on its way (PLAN 1081). */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $checkedAt = null;
+
+    /**
+     * The id the provider gets each time, kept as it was first sent; none for a refund sent before ids carried the
+     * site's mark, which keeps the id it was sent with (idempotencyKey()).
+     */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $requestKey = null;
 
     /** The tax inside the amount, once the order recorded the refund. */
     #[ORM\Column(type: 'decimal', precision: Money::PRECISION, scale: Money::DECIMALS, options: ['default' => '0.0000'])]
@@ -198,7 +215,17 @@ class Refund
     /** The id the provider gets each time, so it refunds once however often it is asked. */
     public function idempotencyKey(): string
     {
-        return 'orillacart-refund-' . $this->id();
+        return $this->requestKey ?? 'orillacart-refund-' . $this->id();
+    }
+
+    /**
+     * Names the id it is sent under with the site's mark, before it is first sent: a copy of the shop on the same
+     * provider account, whose refund of this number is another, never gets this one's answer. Once only: a refund
+     * is never sent under a second id.
+     */
+    public function sentFrom(string $site): void
+    {
+        $this->requestKey ??= mb_substr("orillacart-{$site}-refund-{$this->id()}", 0, 100);
     }
 
     /**
@@ -238,6 +265,12 @@ class Refund
     public function isOpen(): bool
     {
         return \in_array($this->status, [RefundStatus::Pending, RefundStatus::Accepted], true);
+    }
+
+    /** The shop asked the provider about it: it goes behind the others the hourly check takes. */
+    public function checked(\DateTimeImmutable $at): void
+    {
+        $this->checkedAt = $at;
     }
 
     /** The provider could not be reached: it stays pending, to try again. */

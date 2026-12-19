@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Tax\Application\Dto;
 
 use OrillaCart\Shared\Domain\TaxJurisdiction;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * Who a tax is owed to, as orders keep it and returns are filed.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class JurisdictionView
 {
     public function __construct(

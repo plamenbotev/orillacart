@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A lane as it is now: what waits in it, and how many workers serve it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class LaneView
 {
     /**

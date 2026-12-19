@@ -60,5 +60,7 @@ final readonly class LineDraft
         public ?KeptBy $addOn = null,
         /** For a charge: who charges it, and how it is taxed. */
         public ?Charge $charge = null,
+        /** The shop set its unit price (a manual order, an edit): it stands whatever the catalog says since. */
+        public bool $priceSet = false,
     ) {}
 }

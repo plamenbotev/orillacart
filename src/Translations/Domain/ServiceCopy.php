@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
  * when it differs from this, so a translation fixed in the shop's own screens stays until the service's
  * translators change theirs. Read and written with SQL; mapped so migrations know the table.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'translation_service_copies')]
 #[ORM\UniqueConstraint(name: 'service_copy_field', columns: ['object_type', 'object_id', 'field', 'locale'])]
 class ServiceCopy

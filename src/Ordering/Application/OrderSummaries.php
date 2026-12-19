@@ -22,6 +22,7 @@ use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 
 /**
  * Orders as the extension API shows them to add-ons, and the marks add-ons put on them for their filters.
@@ -85,7 +86,7 @@ final readonly class OrderSummaries implements Orders
         }
         $orders = $this->records->searchAfter($search, $after, max(1, min(OrderQuery::MOST, $query->limit)));
 
-        return array_map(static fn(Order $order): OrderSummary => self::summary(OrderView::fromOrder($order, true)), $orders);
+        return array_map(static fn(Order $order): OrderSummary => self::summary(OrderView::listed($order)), $orders);
     }
 
     /**
@@ -104,7 +105,7 @@ final readonly class OrderSummaries implements Orders
                 return;
             }
             // A summary shows no downloads: their links are not made.
-            $write(array_map(static fn(Order $order): OrderSummary => self::summary(OrderView::fromOrder($order, true)), $orders));
+            $write(array_map(static fn(Order $order): OrderSummary => self::summary(OrderView::listed($order)), $orders));
             $after = $orders[\count($orders) - 1];
         } while (\count($orders) === $batch);
     }
@@ -114,8 +115,8 @@ final readonly class OrderSummaries implements Orders
         return new OrderSummary(
             $order->number,
             $order->status,
-            new \DateTimeImmutable($order->placedAt),
-            $order->paidAt === null ? null : new \DateTimeImmutable($order->paidAt),
+            ShopTime::kept($order->placedAt),
+            $order->paidAt === null ? null : ShopTime::kept($order->paidAt),
             $order->email,
             $order->customerId,
             self::address($order->billing),

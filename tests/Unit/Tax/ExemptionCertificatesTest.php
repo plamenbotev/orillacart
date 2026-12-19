@@ -50,8 +50,10 @@ final class ExemptionCertificatesTest extends TestCase
         $this->settings->save(new TaxSettings(TaxBasis::ShippingAddress, null, acceptsCertificates: true));
         $this->files = new TemporaryPrivateFiles();
         $this->mail = new RecordingExemptionMail();
-        $this->certificates = new ExemptionCertificates($records, $this->settings, $accounts, $this->files, new SafeUploadInspector(), $this->mail, $this->clock, new ImmediateTransactions());
-        $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar());
+        $this->mail->transactions = new ImmediateTransactions();
+        $this->certificates = new ExemptionCertificates($records, $this->settings, $accounts, $this->files, new SafeUploadInspector(), $this->mail, $this->clock, $this->mail->transactions, new SofiaCalendar());
+        $records->transactions = $this->mail->transactions;
+        $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar(), $this->mail->transactions);
     }
 
     public function testASentCertificateExemptsOnceTheShopApprovesIt(): void

@@ -10,11 +10,14 @@ use OrillaCart\Catalog\Application\Dto\SavePriceRule;
 use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Domain\Event\PriceRulesChanged;
 use OrillaCart\Catalog\Domain\PriceRule;
+use OrillaCart\Catalog\Domain\PriceRuleDraft;
 use OrillaCart\Catalog\Domain\PriceRuleNotFound;
 use OrillaCart\Catalog\Domain\PriceRuleRepository;
 use OrillaCart\Catalog\Domain\PriceTier;
 use OrillaCart\Catalog\Domain\ProductContent;
+use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -30,6 +33,7 @@ final readonly class PriceRules
         private ProductTranslations $translations,
         private ProductContent $content,
         private Transactions $transactions,
+        private ShopCalendar $calendar,
     ) {}
 
     private function view(PriceRule $rule): PriceRuleView
@@ -48,7 +52,7 @@ final readonly class PriceRules
      */
     public function create(SavePriceRule $command): PriceRuleView
     {
-        $rule = new PriceRule(...$this->arguments($command));
+        $rule = new PriceRule($this->draft($command));
         $this->transactions->run(fn() => $this->rules->save($rule));
         $this->events->dispatch(new PriceRulesChanged([$rule->scope()]));
 
@@ -64,7 +68,7 @@ final readonly class PriceRules
         [$rule, $before] = $this->transactions->run(function () use ($id, $command): array {
             $rule = $this->get($id);
             $before = $rule->scope();
-            $rule->change(...$this->arguments($command));
+            $rule->change($this->draft($command));
             $this->rules->save($rule);
 
             return [$rule, $before];
@@ -93,15 +97,12 @@ final readonly class PriceRules
         return $this->rules->find($id) ?? throw new PriceRuleNotFound($id);
     }
 
-    /**
-     * @return array{string, list<PriceTier>, list<int>, list<int>, list<int>, list<int>, ?\DateTimeImmutable, ?\DateTimeImmutable, bool, bool, bool, bool}
-     */
-    private function arguments(SavePriceRule $command): array
+    private function draft(SavePriceRule $command): PriceRuleDraft
     {
-        $moment = static fn(?string $at): ?\DateTimeImmutable => $at === null || $at === '' ? null : new \DateTimeImmutable($at)->setTimezone(new \DateTimeZone('UTC'));
+        $moment = fn(?string $at): ?\DateTimeImmutable => $at === null || $at === '' ? null : ShopTime::moment($at, $this->calendar->timezone());
         $ids = static fn(array $ids): array => array_values(array_map(intval(...), array_filter($ids, is_numeric(...))));
 
-        return [
+        return new PriceRuleDraft(
             $command->name,
             array_map(static fn(PriceTierData $tier): PriceTier => new PriceTier($tier->minQuantity, $tier->kind, Money::of($tier->value)), $command->tiers),
             $ids($command->groupIds),
@@ -115,6 +116,6 @@ final readonly class PriceRules
             $command->active,
             $command->withCoupons,
             $command->combines,
-        ];
+        );
     }
 }

@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 
 use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\ConsignmentRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryConsignmentRepository implements ConsignmentRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, Consignment> */
     public array $consignments = [];
     private int $nextId = 1;
@@ -43,10 +46,17 @@ final class InMemoryConsignmentRepository implements ConsignmentRepository
 
     public function save(Consignment $consignment): void
     {
+        $this->written('A shipment');
         if (!\in_array($consignment, $this->consignments, true)) {
             $id = $this->nextId++;
             new \ReflectionProperty(Consignment::class, 'id')->setValue($consignment, $id);
             $this->consignments[$id] = $consignment;
         }
+    }
+
+    public function remove(Consignment $consignment): void
+    {
+        $this->written('A shipment');
+        unset($this->consignments[$consignment->id()]);
     }
 }

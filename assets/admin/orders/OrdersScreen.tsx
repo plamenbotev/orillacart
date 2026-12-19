@@ -10,7 +10,7 @@ import {
 	type Field,
 	type View,
 } from '@wordpress/dataviews';
-import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { addQueryArgs } from '@wordpress/url';
@@ -22,8 +22,8 @@ import {
 	deleteOrder,
 	fetchOrderFacets,
 	fetchOrders,
+	orderKeys,
 	type OrderFacets,
-	type OrderPage,
 	type OrderSummary,
 	PAID,
 	type Paid,
@@ -36,7 +36,7 @@ import { STATUS_LABELS } from './labels';
 import { money } from '../shared/money';
 import { NewOrder } from './NewOrder';
 import { OrderDetail } from './OrderDetail';
-import { useLatest } from '../shared/useLatest';
+import { reload, useServer } from '../shared/query';
 import { ExportDialog } from '../shared/ExportDialog';
 import {
 	Badge,
@@ -374,13 +374,25 @@ export function OrdersScreen() {
 	const [ view, setView ] = useState< View >( () =>
 		viewFromArgs( window.location.search, DEFAULT_VIEW )
 	);
-	const [ payments, setPayments ] = useState< Payments >( [] );
-	const [ facets, setFacets ] = useState< OrderFacets >( NO_FACETS );
+	// The filters work without them: a failure leaves their choices out.
+	const methods = useServer(
+		orderKeys.paymentMethods,
+		fetchPaymentMethods
+	).data;
+	const payments: Payments = useMemo(
+		() =>
+			( methods ?? [] ).map( ( method ) => ( {
+				value: method.gateway,
+				label: method.name,
+			} ) ),
+		[ methods ]
+	);
+	const facets =
+		useServer( orderKeys.facets, fetchOrderFacets ).data ?? NO_FACETS;
 	const fieldList = useMemo(
 		() => fields( payments, facets ),
 		[ payments, facets ]
 	);
-	const [ page, setPage ] = useState< OrderPage | null >( null );
 	// A link can open one order (?order=165) or the new order form (?new=1): the Home screen's do.
 	const [ selected, setSelected ] = useState< number | null >( () => {
 		const number = Number(
@@ -393,24 +405,14 @@ export function OrdersScreen() {
 	);
 	const [ exporting, setExporting ] = useState( false );
 	const [ error, setError ] = useState< string | null >( null );
-	const latest = useLatest();
 	const quickView = quickViewOf( view.filters );
-
-	useEffect( () => {
-		fetchPaymentMethods()
-			.then( ( methods ) =>
-				setPayments(
-					methods.map( ( method ) => ( {
-						value: method.gateway,
-						label: method.name,
-					} ) )
-				)
-			)
-			.catch( () => setPayments( [] ) );
-		fetchOrderFacets()
-			.then( setFacets )
-			.catch( () => setFacets( NO_FACETS ) );
-	}, [] );
+	const query = ordersQuery( view );
+	// Only the page of the view asked for last shows; the one before stays while it loads.
+	const page =
+		useServer( orderKeys.list( query ), () => fetchOrders( query ), {
+			keepPrevious: true,
+			onError: ( reason ) => setError( errorMessage( reason ) ),
+		} ).data ?? null;
 
 	// The address keeps the list as it is, for a reload, the back button or a link to it.
 	useEffect( () => {
@@ -427,13 +429,10 @@ export function OrdersScreen() {
 		);
 	}, [ view ] );
 
-	const load = useCallback( () => {
-		latest( fetchOrders( ordersQuery( view ) ) )
-			.then( setPage )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) );
-	}, [ view, latest ] );
-
-	useEffect( load, [ load ] );
+	const load = () => {
+		void reload( orderKeys.lists );
+		void reload( orderKeys.facets );
+	};
 
 	if ( creating ) {
 		return (

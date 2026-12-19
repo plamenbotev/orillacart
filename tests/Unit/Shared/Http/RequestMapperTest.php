@@ -10,6 +10,7 @@ use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
+use OrillaCart\Returns\Application\Dto\ConfirmWithdrawal;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\RequestMapper;
@@ -63,6 +64,19 @@ final class RequestMapperTest extends TestCase
             }
         }
         self::assertSame([3, 4], $this->mapper()->map(['code' => 'SPRING', 'kind' => 'percent', 'amount' => '5', 'product_ids' => [3, 4]], SaveCoupon::class)->productIds);
+    }
+
+    public function testAListLeftOutIsNullAndAnEmptyListIsRefusedWhereEmptyWouldMeanAll(): void
+    {
+        $withdrawal = ['token' => 'abc', 'name' => 'Ada', 'confirmation_email' => 'ada@example.com'];
+
+        self::assertNull($this->mapper()->map($withdrawal, ConfirmWithdrawal::class)->items, 'left out: every item');
+        try {
+            $this->mapper()->map($withdrawal + ['items' => []], ConfirmWithdrawal::class);
+            self::fail('An empty list of items was taken.');
+        } catch (HttpException $e) {
+            self::assertSame(['items'], array_column(\is_array($e->details['violations'] ?? null) ? $e->details['violations'] : [], 'field'));
+        }
     }
 
     public function testUnexpectedFieldsAreRefused(): void

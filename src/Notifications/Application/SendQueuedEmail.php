@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Notifications\Application;
+
+use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\JobHandler;
+use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Notifications\Application\Dto\Email;
+use OrillaCart\Notifications\Application\Dto\EmailAttachment;
+use OrillaCart\Notifications\Domain\SentEmail;
+use OrillaCart\Notifications\Domain\SentEmails;
+use OrillaCart\Shared\Persistence\Transactions;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Sends an email that was sent while a transaction was open (OutboxMailer), once that transaction was kept: it
+ * exists only if the data it is about does. It goes through the mail guard as any email does, so one to a test
+ * order or a reserved address is still held. A mail the mail system refused is tried again after 1, 4, 16 and 64
+ * minutes, then failed for the shop to look at. As with the order emails, a mail the mail system took is marked
+ * sent, so a job run again never sends it twice.
+ */
+final readonly class SendQueuedEmail implements JobHandler
+{
+    public const string TYPE = 'mail.queued';
+
+    public function __construct(
+        private Mailer $mailer,
+        private SentEmails $sent,
+        private ClockInterface $clock,
+        private Transactions $transactions,
+    ) {}
+
+    /**
+     * The email as the job keeps it: its files' bytes in base64, as the payload is JSON.
+     *
+     * @return array<string, mixed>
+     */
+    public static function payload(Email $email): array
+    {
+        return [
+            'to' => $email->to,
+            'subject' => $email->subject,
+            'html' => $email->html,
+            'text' => $email->text,
+            'from_name' => $email->fromName,
+            'from_address' => $email->fromAddress,
+            'reply_to' => $email->replyTo,
+            'kind' => $email->kind,
+            'order' => $email->orderNumber,
+            'attachments' => array_map(static fn(EmailAttachment $file): array => ['name' => $file->filename, 'content' => base64_encode($file->content)], $email->attachments),
+        ];
+    }
+
+    /**
+     * The email a job keeps; null when the payload is not one.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function email(array $payload): ?Email
+    {
+        $text = static fn(string $key): ?string => \is_string($payload[$key] ?? null) ? $payload[$key] : null;
+        $to = $text('to');
+        $subject = $text('subject');
+        $html = $text('html');
+        $plain = $text('text');
+        $fromName = $text('from_name');
+        $fromAddress = $text('from_address');
+        if ($to === null || $subject === null || $html === null || $plain === null || $fromName === null || $fromAddress === null) {
+            return null;
+        }
+        $files = [];
+        foreach (\is_array($payload['attachments'] ?? null) ? $payload['attachments'] : [] as $file) {
+            $content = \is_array($file) && \is_string($file['content'] ?? null) ? base64_decode($file['content'], true) : false;
+            if (!\is_array($file) || !\is_string($file['name'] ?? null) || $content === false) {
+                return null;
+            }
+            $files[] = new EmailAttachment($file['name'], $content);
+        }
+        $order = $payload['order'] ?? null;
+
+        return new Email($to, $subject, $html, $plain, $fromName, $fromAddress, $text('reply_to'), $text('kind'), \is_int($order) ? $order : null, $files);
+    }
+
+    public static function type(): string
+    {
+        return self::TYPE;
+    }
+
+    public static function queue(): string
+    {
+        return 'mail';
+    }
+
+    public function maxAttempts(): int
+    {
+        return 5;
+    }
+
+    public function retryAfter(int $attempt): int
+    {
+        return 60 * 4 ** ($attempt - 1);
+    }
+
+    public function lockSeconds(): int
+    {
+        return 300;
+    }
+
+    public function handle(array $jobs, JobProgress $progress): array
+    {
+        foreach ($jobs as $job) {
+            $progress->done($job, $this->send($job));
+        }
+
+        return [];
+    }
+
+    private function send(QueuedJob $job): ?JobOutcome
+    {
+        $email = self::email($job->payload);
+        if ($email === null) {
+            return JobOutcome::fail('The job holds no email.');
+        }
+        $mark = "queued:{$job->id}:{$job->version}";
+        if ($this->sent->wasSent($mark)) {
+            return null;
+        }
+        if (!$this->mailer->send($email)) {
+            return JobOutcome::retry('The mail system refused the email.');
+        }
+        try {
+            $this->transactions->run(function () use ($mark): void {
+                $this->sent->remember(new SentEmail($mark, $this->clock->now()));
+            });
+        } catch (\Throwable) {
+            return JobOutcome::fail('The email went to the mail system, but marking it sent failed, so it is not sent again: it may have arrived.');
+        }
+
+        return null;
+    }
+
+    public function describe(array $payload, ?string $uniqueKey): string
+    {
+        $kind = \is_string($payload['kind'] ?? null) ? str_replace('_', ' ', $payload['kind']) : 'shop';
+        $order = $payload['order'] ?? null;
+
+        return \is_int($order) ? \sprintf('Order #%d: %s email', $order, $kind) : \sprintf('%s email', ucfirst($kind));
+    }
+}

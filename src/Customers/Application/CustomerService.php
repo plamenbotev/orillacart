@@ -607,8 +607,9 @@ final readonly class CustomerService
     }
 
     /**
-     * The emails a customer chooses in their account: the newsletter (when the shop has one), and whether
-     * checkout starts with the box ticked to remind them of a cart they leave.
+     * The emails a customer chooses in their account: the newsletter (when the shop has one; a sign-up still to be
+     * confirmed counts as chosen), and whether checkout starts with the box ticked to remind them of a cart they
+     * leave.
      *
      * @throws CustomerNotFound
      */
@@ -617,7 +618,9 @@ final readonly class CustomerService
         $record = $this->accounts->find($id) ?? throw new CustomerNotFound($id);
         $this->transactions->run(function () use ($id, $command, $record): void {
             $this->accounts->saveCartReminders($id, $command->cartReminders);
-            if ($command->newsletter === true && $this->newsletter->offer() !== null) {
+            // The box reads ticked for one on the newsletter and for one still to confirm it: ticked is how it
+            // stands, not a new sign-up, so a save neither sends the link again nor replaces what they agreed to.
+            if ($command->newsletter === true && $this->newsletter->offer() !== null && !$this->newsletter->isPending($record->email)) {
                 $this->newsletter->subscribe($record->email, $record->firstName, $record->lastName, SignUpSource::Account, $id);
             } elseif ($command->newsletter === false) {
                 $this->newsletter->unsubscribe($record->email);

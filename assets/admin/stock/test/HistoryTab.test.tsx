@@ -48,7 +48,7 @@ describe( 'HistoryTab', () => {
 					: history
 			)
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <HistoryTab /> );
 
 		expect( await screen.findByText( '-2' ) ).toBeVisible();

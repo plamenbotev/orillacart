@@ -106,6 +106,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
     {
         $claimed = self::int($this->entityManager->createQueryBuilder()
             ->update(AbandonedCart::class, 'a')
+            ->set('a.version', 'a.version + 1')
             ->set('a.remindedAt', ':at')
             ->where('a.id = :id')
             ->andWhere('a.remindedAt IS NULL')
@@ -122,6 +123,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
     {
         $this->entityManager->createQueryBuilder()
             ->update(AbandonedCart::class, 'a')
+            ->set('a.version', 'a.version + 1')
             ->set('a.remindedAt', 'NULL')
             ->where('a.id = :id')
             ->setParameter('id', $id)
@@ -139,6 +141,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
     {
         $carts = $this->entityManager->createQueryBuilder()
             ->update(Cart::class, 'c')
+            ->set('c.version', 'c.version + 1')
             ->set('c.contactEmail', 'NULL')
             ->set('c.remind', ':no')
             ->where('c.contactEmail = :email')
@@ -148,6 +151,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
             ->execute();
         $left = $this->entityManager->createQueryBuilder()
             ->update(AbandonedCart::class, 'a')
+            ->set('a.version', 'a.version + 1')
             ->set('a.email', 'NULL')
             ->where('a.email = :email')
             ->setParameter('email', $email)
@@ -167,6 +171,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
     {
         $forgotten = self::int($this->entityManager->createQueryBuilder()
             ->update(AbandonedCart::class, 'a')
+            ->set('a.version', 'a.version + 1')
             ->set('a.email', 'NULL')
             ->where('a.email IS NOT NULL')
             ->andWhere('a.abandonedAt < :before')
@@ -190,7 +195,7 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
 
     public function forgetCustomer(int $customerId): void
     {
-        $this->entityManager->createQuery('UPDATE ' . AbandonedCart::class . ' r SET r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
+        $this->entityManager->createQuery('UPDATE ' . AbandonedCart::class . ' r SET r.version = r.version + 1, r.customerId = NULL WHERE r.customerId = :customer')->setParameter('customer', $customerId)->execute();
         $this->loaded->reread(AbandonedCart::class);
     }
 }

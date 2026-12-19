@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Infrastructure\PayPal;
 
-use OrillaCart\Extension\Payment\RefundRefused;
 use OrillaCart\Payment\Application\Dto\PayPalAccount;
 use OrillaCart\Payment\Application\Dto\PayPalCapture;
 use OrillaCart\Payment\Application\Dto\PayPalNotification;
@@ -12,6 +11,8 @@ use OrillaCart\Payment\Application\Dto\PayPalOrder;
 use OrillaCart\Payment\Application\Dto\PayPalOrderRequest;
 use OrillaCart\Payment\Application\Dto\PayPalRefund;
 use OrillaCart\Payment\Application\PayPal\PayPalApi;
+use OrillaCart\Payment\Application\PayPal\PayPalRefused;
+use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -172,24 +173,42 @@ final readonly class WordPressPayPalApi implements PayPalApi
         }
         $response = $this->send($account, 'POST', '/v2/payments/captures/' . rawurlencode($captureId) . '/refund', $body, ['PayPal-Request-Id' => $requestId]);
         $status = $response['status'];
-        if ($status >= 400 && $status < 500 && !\in_array($status, [401, 408, 429], true)) {
+        if ($status >= 400 && ProviderAnswer::of($status) !== ProviderAnswer::NotNow) {
+            // About the request itself: refused, or still being worked on under its request id. The gateway sorts which.
             $issue = self::issue($response['body']);
             $description = self::text($response['body'], 'message');
             $this->logger->warning('PayPal refused refund {request} of capture {capture} ({status}): {issue}', ['request' => $requestId, 'capture' => $captureId, 'status' => $status, 'issue' => $issue === '' ? $description : $issue]);
 
-            throw new RefundRefused(match ($issue) {
-                'CAPTURE_FULLY_REFUNDED' => 'The payment was refunded in full already.',
-                'REFUND_AMOUNT_EXCEEDED' => 'The amount is more than is left of the payment.',
-                'REFUND_TIME_LIMIT_EXCEEDED' => 'The payment is too old to refund through PayPal.',
-                'INSUFFICIENT_FUNDS' => 'The PayPal account does not have the money to refund.',
-                default => $issue === '' ? ($description === '' ? "PayPal answered {$status}." : $description) : $issue,
-            });
+            throw new PayPalRefused($status, $issue, $description === '' ? "PayPal answered {$status}." : $description);
         }
         if ($status >= 300) {
             throw $this->unavailable("PayPal could not refund capture {$captureId} ({$status}).", $response['body']);
         }
 
         return new PayPalRefund(self::text($response['body'], 'id'), self::text($response['body'], 'status'));
+    }
+
+    public function refundsOf(PayPalAccount $account, string $orderId): array
+    {
+        $response = $this->send($account, 'GET', '/v2/checkout/orders/' . rawurlencode($orderId));
+        if ($response['status'] === 404) {
+            return [];
+        }
+        if ($response['status'] >= 300) {
+            throw $this->unavailable("PayPal could not tell the refunds of order {$orderId} ({$response['status']}).", $response['body']);
+        }
+        $ids = [];
+        foreach (\is_array($response['body']['purchase_units'] ?? null) ? $response['body']['purchase_units'] : [] as $unit) {
+            $payments = \is_array($unit) && \is_array($unit['payments'] ?? null) ? $unit['payments'] : [];
+            foreach (\is_array($payments['refunds'] ?? null) ? $payments['refunds'] : [] as $refund) {
+                $id = \is_array($refund) ? self::text($refund, 'id') : '';
+                if ($id !== '') {
+                    $ids[] = $id;
+                }
+            }
+        }
+
+        return $ids;
     }
 
     public function checkCredentials(PayPalAccount $account): void

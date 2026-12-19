@@ -108,6 +108,13 @@ export const NEW_COUPON: CouponFields = {
 
 const BASE = '/orillacart/v1';
 
+/** The keys of the coupons in the page's cache (shared/query). */
+export const couponKeys = {
+	/** Every list of coupons and automatic discounts; a save reads them again. */
+	lists: [ 'coupons' ] as const,
+	list: ( query: object ) => [ 'coupons', query ] as const,
+};
+
 export function fetchCoupons( query: {
 	search?: string | undefined;
 	page: number;

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Reviews\Application\Dto;
 
 use OrillaCart\Reviews\Domain\Rating;
+use OrillaCart\Shared\Security\Shows;
 
 /** A product's stars: the average, how many reviews, and how many gave each number of stars. */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class RatingView
 {
     /**

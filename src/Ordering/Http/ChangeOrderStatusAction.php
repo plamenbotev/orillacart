@@ -30,10 +30,11 @@ final readonly class ChangeOrderStatusAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orders->changeStatus(PathParameter::id($request), $this->input->body($request, ChangeOrderStatus::class), $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->orders->changeStatus(PathParameter::id($request), $this->input->body($request, ChangeOrderStatus::class), $this->authorization->userId())));
     }
 }

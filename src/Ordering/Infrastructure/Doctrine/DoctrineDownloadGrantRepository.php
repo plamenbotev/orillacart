@@ -23,7 +23,7 @@ final readonly class DoctrineDownloadGrantRepository implements DownloadGrantRep
     {
         // One statement, so two downloads at once cannot both take the last one.
         $changed = $this->entityManager->createQuery(
-            'UPDATE ' . DownloadGrant::class . ' g SET g.downloads = g.downloads + 1, g.lastDownloadedAt = :at, g.lastDownloadedBy = :by, g.resumesLeft = :resumes, g.sentUntil = :until, g.remaining = CASE WHEN g.remaining IS NULL THEN g.remaining ELSE g.remaining - 1 END
+            'UPDATE ' . DownloadGrant::class . ' g SET g.version = g.version + 1, g.downloads = g.downloads + 1, g.lastDownloadedAt = :at, g.lastDownloadedBy = :by, g.resumesLeft = :resumes, g.sentUntil = :until, g.remaining = CASE WHEN g.remaining IS NULL THEN g.remaining ELSE g.remaining - 1 END
              WHERE g.id = :id AND (g.remaining IS NULL OR g.remaining > 0)',
         )->setParameter('id', $grant->id())->setParameter('at', $at, 'datetime_immutable')->setParameter('by', $by)->setParameter('resumes', DownloadGrant::RESUMES)->setParameter('until', $until)->execute();
         $this->entityManager->refresh($grant);
@@ -36,7 +36,7 @@ final readonly class DoctrineDownloadGrantRepository implements DownloadGrantRep
         // Where it was sent to is read in the statement: a resume asked for while the download is still going
         // finds it sent to its end. It only grows: a short range must not move it back towards the start.
         $changed = $this->entityManager->createQuery(
-            'UPDATE ' . DownloadGrant::class . ' g SET g.resumesLeft = g.resumesLeft - 1, g.sentUntil = CASE WHEN g.sentUntil < :until THEN :until ELSE g.sentUntil END WHERE g.id = :id AND g.resumesLeft > 0 AND g.lastDownloadedBy = :by AND g.sentUntil <= :least',
+            'UPDATE ' . DownloadGrant::class . ' g SET g.version = g.version + 1, g.resumesLeft = g.resumesLeft - 1, g.sentUntil = CASE WHEN g.sentUntil < :until THEN :until ELSE g.sentUntil END WHERE g.id = :id AND g.resumesLeft > 0 AND g.lastDownloadedBy = :by AND g.sentUntil <= :least',
         )->setParameter('id', $grant->id())->setParameter('by', $by)->setParameter('least', $least)->setParameter('until', $until)->execute();
         $this->entityManager->refresh($grant);
 
@@ -45,7 +45,7 @@ final readonly class DoctrineDownloadGrantRepository implements DownloadGrantRep
 
     public function sentOnly(DownloadGrant $grant, int $until): void
     {
-        $this->entityManager->createQuery('UPDATE ' . DownloadGrant::class . ' g SET g.sentUntil = :until WHERE g.id = :id AND g.sentUntil > :until')
+        $this->entityManager->createQuery('UPDATE ' . DownloadGrant::class . ' g SET g.version = g.version + 1, g.sentUntil = :until WHERE g.id = :id AND g.sentUntil > :until')
             ->setParameter('id', $grant->id())->setParameter('until', $until)->execute();
         $this->entityManager->refresh($grant);
     }

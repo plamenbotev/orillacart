@@ -47,7 +47,8 @@ which is the usual way a legal page becomes wrong.
 
 EU law asks online shops to give consumers a way to withdraw from a purchase as easily as they made it. The
 **Withdraw from contract** block is that way: a consumer names their order and withdraws from all of it or
-from some items.
+from some items. Every item is chosen at first; one set to 0 stays. Setting every item to 0 sends nothing: the
+form asks for at least one.
 
 Keep this page published and chosen in the settings. Every page of the site then links it at its foot.
 

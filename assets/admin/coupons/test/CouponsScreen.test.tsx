@@ -7,6 +7,7 @@ import { NEW_COUPON } from '../api';
 import { CouponsScreen } from '../CouponsScreen';
 import { CouponForm, discountLabel } from '../../discounts/CouponForm';
 import { forgetContentLanguages } from '../../shared/Translations';
+import { fill } from '../../shared/testing';
 
 jest.mock( '@wordpress/api-fetch' );
 const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
@@ -59,14 +60,14 @@ describe( 'CouponsScreen', () => {
 				pages: 1,
 			} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <CouponsScreen /> );
 
 		expect( await screen.findByText( '12 / 100' ) ).toBeVisible();
 		await user.click(
 			screen.getByRole( 'button', { name: 'Add a coupon' } )
 		);
-		await user.type( screen.getByLabelText( 'Code' ), 'welcome' );
+		await fill( user, screen.getByLabelText( 'Code' ), 'welcome' );
 		await user.click( screen.getByLabelText( 'First orders only' ) );
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save the coupon' } )
@@ -87,6 +88,45 @@ describe( 'CouponsScreen', () => {
 		} );
 	} );
 
+	it( 'shows the coupons for the words searched last, not an older answer that came late', async () => {
+		let older: ( value: unknown ) => void = () => undefined;
+		const found = ( code: string ) => ( {
+			coupons: [ { ...spring, code } ],
+			total: 1,
+			page: 1,
+			pages: 1,
+		} );
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path.includes( 'search=sp&' ) ) {
+				return new Promise( ( resolve ) => {
+					older = resolve;
+				} );
+			}
+			if ( request.path.includes( 'search=spr&' ) ) {
+				return Promise.resolve( found( 'SPRING' ) );
+			}
+			return Promise.resolve( found( 'ALL' ) );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <CouponsScreen /> );
+
+		expect( await screen.findByText( 'ALL' ) ).toBeVisible();
+		const search = screen.getByRole( 'searchbox' );
+		await fill( user, search, 'sp' );
+		await waitFor( () =>
+			expect( mockedFetch ).toHaveBeenCalledWith( {
+				path: expect.stringContaining( 'search=sp&' ),
+			} )
+		);
+		await fill( user, search, 'r' );
+		expect( await screen.findByText( 'SPRING' ) ).toBeVisible();
+
+		await act( async () => older( found( 'SPOOKY' ) ) );
+		expect( screen.queryByText( 'SPOOKY' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'SPRING' ) ).toBeVisible();
+	} );
+
 	it( 'shows a code to shoppers only when ticked, and an automatic discount unless unticked', async () => {
 		const saved: Request[] = [];
 		mockedFetch.mockImplementation( ( options ) => {
@@ -100,7 +140,7 @@ describe( 'CouponsScreen', () => {
 			}
 			return Promise.resolve( [] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		const onSaved = jest.fn();
 		const { unmount } = render(
 			<CouponForm
@@ -113,7 +153,7 @@ describe( 'CouponsScreen', () => {
 
 		const shown = screen.getByLabelText( 'Show to shoppers' );
 		expect( shown ).not.toBeChecked();
-		await user.type( screen.getByLabelText( 'Code' ), 'summer10' );
+		await fill( user, screen.getByLabelText( 'Code' ), 'summer10' );
 		await user.click( shown );
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save the coupon' } )
@@ -165,7 +205,7 @@ describe( 'CouponsScreen', () => {
 			}
 			return Promise.resolve( [] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<CouponForm
 				coupon={ { ...spring, translations: [] } }
@@ -175,7 +215,8 @@ describe( 'CouponsScreen', () => {
 			/>
 		);
 
-		await user.type(
+		await fill(
+			user,
 			await screen.findByLabelText( 'Description in Deutsch' ),
 			'Frühlingsrabatt'
 		);

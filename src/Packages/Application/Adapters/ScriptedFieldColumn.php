@@ -30,6 +30,7 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         private FieldSpec $field,
         private ObjectStore $store,
         private Transactions $transactions,
+        private ExtensionFields $fields,
     ) {}
 
     public function id(): string
@@ -72,7 +73,7 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         if ($item->variationId !== null) {
             return;
         }
-        $parsed = ExtensionFields::parse($this->section, $this->field, $value);
+        $parsed = $this->fields->parse($this->section, $this->field, $value);
         // An import saves its row in a transaction already; this one is a savepoint in it, and keeps a caller that
         // has none from saving outside one.
         $this->transactions->run(fn() => $this->store->setField($this->section->extension, $this->owner, $item->productId, $this->field->name, $parsed));

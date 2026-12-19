@@ -13,6 +13,7 @@ import type { FormEvent } from 'react';
 import { toApiError, violationOf, type Violation } from '../shared/api';
 import type { Country } from '../shared/geography';
 import { LocationFields } from '../shared/LocationFields';
+import { DecimalControl } from '../shared/MoneyControl';
 import { saveRate, type TaxRate, type TaxRateInput } from './api';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
 
@@ -160,14 +161,13 @@ export function RateModal( {
 						} )
 					}
 				/>
-				<TextControl
-					__next40pxDefaultSize
+				<DecimalControl
 					label={ __( 'Rate (%)', 'orillacart' ) }
+					decimals={ 4 }
 					help={
 						violationOf( violations, 'percent' ) ??
 						__( 'Up to four decimals, such as 7.25.', 'orillacart' )
 					}
-					inputMode="decimal"
 					value={ form.percent }
 					onChange={ ( percent ) => setForm( { ...form, percent } ) }
 				/>

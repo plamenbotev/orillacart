@@ -87,8 +87,9 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
             'profile' => $this->endpoints->profile(),
             'rest' => $this->endpoints->rest(),
             'mcp' => $this->endpoints->mcp(),
-            // What agents did here lately, and what stopped them (PLAN 695).
-            'activity' => $this->work->overview(),
+            // What agents did here lately, and what stopped them (PLAN 695); normalized, so its words (the label of
+            // the agents that did not sign, PLAN 1092) are in the site's language.
+            'activity' => $this->responder->normalized($this->work->overview()),
         ]);
     }
 

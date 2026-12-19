@@ -18,7 +18,7 @@ describe( 'FiltersScreen', () => {
 
 	it( 'adds a filter over attributes by name, its key made from its label', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <FiltersScreen /> );
 
 		expect( await screen.findByText( 'f[size]' ) ).toBeVisible();
@@ -57,7 +57,7 @@ describe( 'FiltersScreen', () => {
 
 	it( 'checks OpenSearch before switching to it', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <FiltersScreen /> );
 
 		await user.selectOptions(

@@ -37,7 +37,7 @@ abstract class CatalogSearchContract extends RestTestCase
     private int $lighting;
     private int $deskLamps;
     private int $acme;
-    private int $lamp;
+    protected int $lamp;
     private int $tv;
     private int $book;
     private int $shirt;

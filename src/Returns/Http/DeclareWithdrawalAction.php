@@ -13,7 +13,10 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** "Confirm withdrawal", from the link emailed to the order's address: the consumer's declaration, acknowledged at once by email. */
+/**
+ * "Confirm withdrawal", from the link emailed to the order's address: the consumer's declaration, acknowledged at once by
+ * email. `items` names the items withdrawn from; left out, the whole order. An empty list is refused, never taken as all.
+ */
 #[Route('/withdrawals', methods: ['POST'], capability: Route::PUBLIC, guard: 'withdrawals')]
 final readonly class DeclareWithdrawalAction implements RequestHandlerInterface
 {

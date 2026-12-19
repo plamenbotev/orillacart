@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -98,7 +98,7 @@ describe( 'CustomerCard', () => {
 			return Promise.resolve( ADA );
 		} );
 		const onSaved = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<CustomerCard
 				groups={ [] }
@@ -177,7 +177,7 @@ describe( 'CustomerCard', () => {
 			}
 			return Promise.resolve( [] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<CustomerCard
 				groups={ [] }
@@ -214,5 +214,53 @@ describe( 'CustomerCard', () => {
 		expect( screen.getByLabelText( 'Note for the shop' ) ).toHaveValue(
 			''
 		);
+	} );
+
+	it( 'keeps both groups ticked quickly, one after the other', async () => {
+		const answers: Array< () => void > = [];
+		const sent: number[][] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path === '/orillacart/v1/customers/3/groups' ) {
+				const ids = ( request.data as { group_ids: number[] } )
+					.group_ids;
+				sent.push( ids );
+				return new Promise( ( resolve ) =>
+					answers.push( () => resolve( { group_ids: ids } ) )
+				);
+			}
+			if ( request.path.endsWith( '/store-credit' ) ) {
+				return Promise.resolve( CREDIT );
+			}
+			return Promise.resolve( [] );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render(
+			<CustomerCard
+				groups={ [
+					{ id: 1, name: 'Wholesale', members: 0 },
+					{ id: 2, name: 'VIP', members: 0 },
+				] }
+				customer={ ADA }
+				onSaved={ () => undefined }
+				onError={ ( error ) => {
+					throw error;
+				} }
+			/>
+		);
+
+		await user.click( screen.getByLabelText( 'Wholesale' ) );
+		await user.click( screen.getByLabelText( 'VIP' ) );
+		expect( screen.getByLabelText( 'Wholesale' ) ).toBeChecked();
+		expect( screen.getByLabelText( 'VIP' ) ).toBeChecked();
+		// One request at a time: the second waits for the first's answer.
+		expect( sent ).toEqual( [ [ 1 ] ] );
+
+		await act( async () => answers.shift()?.() );
+		await waitFor( () => expect( sent ).toHaveLength( 2 ) );
+		expect( sent[ 1 ] ).toEqual( [ 1, 2 ] );
+		await act( async () => answers.shift()?.() );
+		expect( screen.getByLabelText( 'Wholesale' ) ).toBeChecked();
+		expect( screen.getByLabelText( 'VIP' ) ).toBeChecked();
 	} );
 } );

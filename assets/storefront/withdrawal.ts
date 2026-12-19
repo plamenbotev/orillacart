@@ -1,13 +1,14 @@
 /**
  * The withdrawal function, in two steps. Asked by the order's number and email, the shop answers the same
  * whatever they are and emails the order's own address a link. The link opens the page again: the consumer gives
- * their name and where the confirmation goes, chooses the items (all of them unless they choose fewer), and
- * confirms. The shop answers with what was declared and when, which the confirmation email repeats.
+ * their name and where the confirmation goes, chooses the items (all of each unless they choose fewer; at least
+ * one), and confirms. The shop answers with what was declared and when, which the confirmation email repeats.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api } from './api';
 import { clearErrors, failure, showErrors, showMessage } from './dom';
+import { isSending, send } from './send';
 
 interface Withdrawable {
 	number: number;
@@ -33,22 +34,14 @@ export function bindWithdrawalAsk( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
-		);
-		if ( button ) {
-			button.disabled = true;
-		}
-		const result = await api< { message: string } >(
-			'POST',
-			'/withdrawals/links',
-			{
+		const result = await send( form, () =>
+			api< { message: string } >( 'POST', '/withdrawals/links', {
 				number: Number( field( 'number' )?.value ) || 0,
 				email: field( 'email' )?.value ?? '',
-			}
+			} )
 		);
-		if ( button ) {
-			button.disabled = false;
+		if ( result === null ) {
+			return;
 		}
 		if ( ! result.ok ) {
 			const unplaced = showErrors( form, result.violations );
@@ -127,30 +120,51 @@ export function bindWithdrawal( form: HTMLFormElement ): void {
 	form.addEventListener( 'submit', async ( event ) => {
 		event.preventDefault();
 		clearErrors( form );
-		const button = form.querySelector< HTMLButtonElement >(
-			'button[type="submit"]'
-		);
-		if ( button ) {
-			button.disabled = true;
+		if ( isSending( form ) ) {
+			return;
+		}
+		// The items are named, never an empty list: the server would refuse one, and the consumer withdraws from
+		// what they see chosen, not from what had not loaded yet.
+		if ( found === null ) {
+			showMessage(
+				form,
+				__(
+					'The order’s items are not shown yet. Wait until they are, then confirm.',
+					'orillacart'
+				),
+				'error'
+			);
+			return;
 		}
 		const chosen = Array.from(
 			lines?.querySelectorAll< HTMLSelectElement >( 'select' ) ?? []
-		).map( ( select ) => ( {
-			line: Number( select.dataset.line ),
-			quantity: Number( select.value ),
-		} ) );
-		const result = await api< Withdrawn >( 'POST', '/withdrawals', {
-			token,
-			name: field( 'name' )?.value ?? '',
-			confirmation_email: field( 'confirmation_email' )?.value ?? '',
-			// Every item unless the consumer chose fewer.
-			items:
-				found === null
-					? []
-					: chosen.filter( ( item ) => item.quantity > 0 ),
-		} );
-		if ( button ) {
-			button.disabled = false;
+		)
+			.map( ( select ) => ( {
+				line: Number( select.dataset.line ),
+				quantity: Number( select.value ),
+			} ) )
+			.filter( ( item ) => item.quantity > 0 );
+		if ( chosen.length === 0 ) {
+			showMessage(
+				form,
+				__(
+					'Choose how many of at least one item you withdraw from.',
+					'orillacart'
+				),
+				'error'
+			);
+			return;
+		}
+		const result = await send( form, () =>
+			api< Withdrawn >( 'POST', '/withdrawals', {
+				token,
+				name: field( 'name' )?.value ?? '',
+				confirmation_email: field( 'confirmation_email' )?.value ?? '',
+				items: chosen,
+			} )
+		);
+		if ( result === null ) {
+			return;
 		}
 		if ( ! result.ok ) {
 			const unplaced = showErrors( form, result.violations );

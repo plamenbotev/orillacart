@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\GiftCards\Application;
 
+use OrillaCart\GiftCards\Application\Dto\GiftCardLetter;
 use OrillaCart\GiftCards\Domain\GiftCard;
 use OrillaCart\GiftCards\Domain\GiftCardCode;
 use OrillaCart\GiftCards\Domain\GiftCardEntry;
+use OrillaCart\GiftCards\Domain\GiftCardRecipient;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
 use OrillaCart\GiftCards\Domain\GiftCardSettingsRepository;
 use OrillaCart\Ordering\Application\OrderService;
@@ -62,7 +64,7 @@ final readonly class GiftCardSales
             for ($i = 0; $i < $line->quantity; ++$i) {
                 $value = $i === $line->quantity - 1 ? $paid->subtract($each->times($line->quantity - 1)) : $each;
                 $code = GiftCardCode::generate();
-                $made[] = [$code, GiftCard::issue($code, $value, $order->currency, $now, $settings->expiry($now), $order->billing->firstName, $order->email, '', $orderId)];
+                $made[] = [$code, GiftCard::issue($code, $value, $order->currency, $now, $settings->expiry($now), new GiftCardRecipient($order->billing->firstName, $order->email, orderId: $orderId))];
             }
         }
         if ($made === []) {
@@ -76,7 +78,7 @@ final readonly class GiftCardSales
         });
         $unsent = [];
         foreach ($made as [$code, $card]) {
-            if (!$this->mail->send($card->recipientEmail(), (string) $code, (string) $card->initial(), $card->currency(), $card->expiresAt()?->format('Y-m-d'), $card->recipientName(), '', $order->locale)) {
+            if (!$this->mail->send(GiftCardLetter::ofPurchase($card, $code, $order->locale))) {
                 $unsent[] = '····' . $card->codeEnd();
             }
         }

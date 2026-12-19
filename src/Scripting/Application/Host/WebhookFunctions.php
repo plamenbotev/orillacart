@@ -21,6 +21,11 @@ final readonly class WebhookFunctions implements HostNamespace
 {
     public const int TOLERANCE = 300;
     public const array SCHEMES = ['stripe', 'standard', 'github'];
+    /**
+     * The longest signature header read: a provider's is under a kilobyte. A longer one is no match, never split
+     * into pieces that could take many times its size.
+     */
+    private const int MOST_HEADER = 8192;
 
     public function __construct(private ClockInterface $clock) {}
 
@@ -60,6 +65,9 @@ final readonly class WebhookFunctions implements HostNamespace
     {
         $timestamp = null;
         $signatures = [];
+        if (\strlen($header) > self::MOST_HEADER) {
+            return false;
+        }
         foreach (explode(',', $header) as $part) {
             [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
             if ($key === 't' && ctype_digit($value)) {
@@ -87,7 +95,7 @@ final readonly class WebhookFunctions implements HostNamespace
         $id = $headers['webhook-id'] ?? $headers['svix-id'] ?? '';
         $timestamp = $headers['webhook-timestamp'] ?? $headers['svix-timestamp'] ?? '';
         $signatures = $headers['webhook-signature'] ?? $headers['svix-signature'] ?? '';
-        if ($id === '' || !ctype_digit($timestamp) || !self::recent((int) $timestamp, $now)) {
+        if ($id === '' || \strlen($signatures) > self::MOST_HEADER || !ctype_digit($timestamp) || !self::recent((int) $timestamp, $now)) {
             return false;
         }
         $key = base64_decode(str_starts_with($secret, 'whsec_') ? substr($secret, 6) : $secret, true);

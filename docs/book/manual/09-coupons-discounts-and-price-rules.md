@@ -43,7 +43,8 @@ items on sale** keeps it off prices that are already lowered.
 **Limits**
 
 - **Uses in all** and **Uses per customer**, counted by account, or by email for guests.
-- **First orders only.**
+- **First orders only.** Checked again when the money for a failed or cancelled order comes late: if the
+  customer has ordered since, the order stays closed and the payment goes back, with the reason in its history.
 - **Can be used with other codes that allow it.** Two codes combine only if both say so.
 - **Show to shoppers**: the promotion blocks on the storefront tell shoppers of it, with the code. Otherwise
   only those you gave the code to know it.

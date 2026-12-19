@@ -54,7 +54,7 @@ describe( 'PriceRulesScreen', () => {
 				{ ...NEW_RULE, id: 1, name: 'Trade', group_ids: [ 2 ] },
 			] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PriceRulesScreen /> );
 
 		expect( await screen.findByText( 'Wholesale' ) ).toBeVisible();

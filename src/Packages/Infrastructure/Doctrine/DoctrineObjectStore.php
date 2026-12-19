@@ -6,6 +6,7 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ObjectDefinitions;
@@ -14,6 +15,8 @@ use OrillaCart\Packages\Domain\ExtensionObject;
 use OrillaCart\Packages\Domain\ExtensionValue;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\ShopTime;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
@@ -28,12 +31,18 @@ final readonly class DoctrineObjectStore implements ObjectStore
     public function create(string $extension, string $type, array $data, array $indexed): array
     {
         $this->referencesExist($data);
-        $object = new ExtensionObject($extension, $type, $data, $this->clock->now());
+        $object = new ExtensionObject($extension, $type, $data, $this->now());
         $this->entityManager->persist($object);
         $this->entityManager->flush();
         $this->index($object, $indexed);
 
         return $object->toArray();
+    }
+
+    /** Now in UTC, as the moments are kept: Doctrine writes a moment's wall clock and drops its zone. */
+    private function now(): \DateTimeImmutable
+    {
+        return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
     }
 
     public function find(string $extension, string $type, int $id): ?array
@@ -43,12 +52,16 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function update(string $extension, string $type, int $id, array $data, array $indexed): ?array
     {
-        $object = $this->object($extension, $type, $id);
+        // The fields not given are kept as they are now, read under the row's lock as increment() reads them: an
+        // earlier read of this request (the record found, then changed) may be older than another's increment, which
+        // writing it back would undo. Another change or increment at once waits for this one's transaction. Locked at
+        // the first read (PLAN 1070): read first, what this transaction read next (its index rows) was as before.
+        $object = $this->object($extension, $type, $id, true);
         if ($object === null) {
             return null;
         }
         $this->referencesExist($data + $object->data());
-        $object->change($data + $object->data(), $this->clock->now());
+        $object->change($data + $object->data(), $this->now());
         $this->entityManager->flush();
         $this->index($object, $indexed);
 
@@ -175,7 +188,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
             $value = $cursor[$index] ?? null;
             if (\in_array($key, ['o.createdAt', 'o.updatedAt'], true)) {
                 try {
-                    $value = new \DateTimeImmutable(\is_string($value) ? $value : '@0');
+                    $value = ShopTime::kept(\is_string($value) ? $value : '@0')->setTimezone(new \DateTimeZone('UTC'));
                 } catch (\Exception) {
                     throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
                 }
@@ -199,15 +212,15 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function increment(string $extension, string $type, int $id, string $field, int|float $by, array $indexed): ?array
     {
-        $object = $this->object($extension, $type, $id);
-        if ($object === null) {
-            return null;
-        }
         $connection = $this->entityManager->getConnection();
         $table = $this->entityManager->getClassMetadata(ExtensionObject::class)->getTableName();
-        $connection->transactional(function () use ($connection, $table, $id, $field, $by): void {
-            // The row locked while it is read and written: another run adding at once waits, then adds to this.
-            $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? FOR UPDATE", [$id]);
+        $found = $connection->transactional(function () use ($connection, $table, $extension, $type, $id, $field, $by): bool {
+            // The row locked at the first read, while it is read and written: another run adding at once waits, then
+            // adds to this, and what is read after it (the object, its index rows) is as that run left it (PLAN 1070).
+            $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? AND extension = ? AND type = ? FOR UPDATE", [$id, $extension, $type]);
+            if ($json === false) {
+                return false;
+            }
             $data = \is_string($json) ? json_decode($json, true) : null;
             $data = \is_array($data) ? $data : [];
             $current = $data[$field] ?? 0;
@@ -219,8 +232,15 @@ final readonly class DoctrineObjectStore implements ObjectStore
                 throw new ScriptError('The number is too large');
             }
             $data[$field] = $sum;
-            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ? WHERE id = ?", [(string) json_encode($data), $this->clock->now()->format('Y-m-d H:i:s'), $id]);
+            // The version moves with it, so a save of a copy read before this is refused, not written over it.
+            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), $this->now()->format('Y-m-d H:i:s'), $id]);
+
+            return true;
         });
+        $object = $found ? $this->object($extension, $type, $id) : null;
+        if ($object === null) {
+            return null;
+        }
         $this->entityManager->refresh($object);
         $this->index($object, $indexed);
 
@@ -485,9 +505,13 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $json === false ? '' : $json;
     }
 
-    private function object(string $extension, string $type, int $id): ?ExtensionObject
+    private function object(string $extension, string $type, int $id, bool $lock = false): ?ExtensionObject
     {
-        return $this->entityManager->getRepository(ExtensionObject::class)->findOneBy(['id' => $id, 'extension' => $extension, 'type' => $type]);
+        if (!$lock) {
+            return $this->entityManager->getRepository(ExtensionObject::class)->findOneBy(['id' => $id, 'extension' => $extension, 'type' => $type]);
+        }
+        return LockedReads::one($this->entityManager, ExtensionObject::class, $this->entityManager->createQuery('SELECT o FROM ' . ExtensionObject::class . ' o WHERE o.id = :id AND o.extension = :e AND o.type = :t')
+            ->setParameter('id', $id)->setParameter('e', $extension)->setParameter('t', $type));
     }
 
     /**
@@ -576,11 +600,17 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return number_format($number, 4, '.', '');
     }
 
+    /**
+     * A date or a moment as the query gives it (ObjectDefinitions::query: a day, or a moment in UTC), in UTC as the
+     * columns keep them: Doctrine writes a moment's wall clock and drops its zone.
+     */
     private static function moment(string $field, mixed $value): \DateTimeImmutable
     {
         try {
+            $utc = new \DateTimeZone('UTC');
+
             // A number or an empty text is no date: it was 1970, or now, and matched everything or nothing.
-            return \is_string($value) && trim($value) !== '' ? new \DateTimeImmutable($value) : throw new \InvalidArgumentException('not a date');
+            return \is_string($value) && trim($value) !== '' ? new \DateTimeImmutable($value, $utc)->setTimezone($utc) : throw new \InvalidArgumentException('not a date');
         } catch (\Exception) {
             throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? (string) $value : Ops::kind($value)));
         }

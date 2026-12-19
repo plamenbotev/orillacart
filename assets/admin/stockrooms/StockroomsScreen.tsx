@@ -11,7 +11,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
@@ -19,10 +19,12 @@ import {
 	deleteStockroom,
 	fetchStockrooms,
 	saveStockroom,
+	STOCKROOMS,
 	type Stockroom,
 	type StockroomInput,
 } from '../inventory/api';
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
 import { Page, Skeleton } from '../shared/ui';
 
@@ -55,17 +57,15 @@ const editable = ( stockroom: StockroomInput ): StockroomInput =>
  * The Shop → Stockrooms screen: the places the shop keeps stock and ships from.
  */
 export function StockroomsScreen() {
-	const [ stockrooms, setStockrooms ] = useState< Stockroom[] | null >(
-		null
-	);
 	const [ message, setMessage ] = useState< Message >( null );
 
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
 
-	useEffect( () => {
-		fetchStockrooms().then( setStockrooms ).catch( fail );
-	}, [] );
+	const stockrooms =
+		useServer( STOCKROOMS, fetchStockrooms, { onError: fail } ).data ??
+		null;
+	const setStockrooms = ( next: Stockroom[] ) => remember( STOCKROOMS, next );
 
 	if ( stockrooms === null ) {
 		return (

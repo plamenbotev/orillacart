@@ -26,6 +26,7 @@ final readonly class AssignOrderAction implements RequestHandlerInterface
         private OrderCustomers $customers,
         private RequestMapper $input,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
         private Authorization $authorization,
     ) {}
 
@@ -33,6 +34,6 @@ final readonly class AssignOrderAction implements RequestHandlerInterface
     {
         $command = $this->input->body($request, AssignOrder::class);
 
-        return $this->responder->ok($this->customers->assign(PathParameter::id($request), $command->customerId, $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->customers->assign(PathParameter::id($request), $command->customerId, $this->authorization->userId())));
     }
 }

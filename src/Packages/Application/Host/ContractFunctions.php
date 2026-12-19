@@ -39,7 +39,13 @@ final readonly class ContractFunctions implements HostNamespace
 
                 return new HomeLine(Values::text($text), self::homeUrl('home.line', $url), $tone);
             }, 1, 3, 'home.line(text, url?, tone?): something that waits, on the Home screen, after "Extension", the extension\'s name and id; tone attention, warning or info', writes: false),
-            new HostFunction('html.escape', static fn(Context $c, mixed $text): string => htmlspecialchars(Values::text($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 1, 1, 'html.escape(text): the text safe inside HTML', writes: false, helper: true),
+            new HostFunction('html.escape', static function (Context $c, mixed $text): string {
+                $text = Values::text($text);
+                // `"` and `'` take six bytes, `<`, `>` four, `&` five, a byte that is no UTF-8 three: asked before.
+                $c->makes(\strlen($text) + 5 * (int) preg_match_all('/[&<>"\']/', $text) + (mb_check_encoding($text, 'UTF-8') ? 0 : 2 * \strlen($text)));
+
+                return $c->text(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+            }, 1, 1, 'html.escape(text): the text safe inside HTML', writes: false, helper: true),
         ];
     }
 

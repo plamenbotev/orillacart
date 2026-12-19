@@ -101,6 +101,39 @@ final class SimultaneousRequestsTest extends RestTestCase
         self::assertSame(2, $this->available(), 'its piece was taken once');
     }
 
+    /**
+     * PLAN 1071: a delivery slot that takes one order a day. Before, each order counted the slot's orders before it
+     * was placed, so two placed at once both found it free and both took it.
+     */
+    public function testTheLastPlaceInADeliverySlotIsTakenOnce(): void
+    {
+        $this->actAs('administrator');
+        $made = $this->request('POST', '/carriers', ['name' => 'Evening courier', 'rates' => [['name' => 'Bulgaria', 'price' => '7', 'regions' => ['BG'], 'weight' => ['min' => '0', 'max' => '20']]], 'delivery_schedule' => [
+            'weekdays' => [1, 2, 3, 4, 5, 6, 7], 'lead_days' => 1, 'days_ahead' => 7, 'required' => true,
+            'slots' => [['id' => 'evening', 'from' => '17:00', 'to' => '20:00', 'limit' => 1]],
+        ]], nonce: true);
+        self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+        $rates = $this->data($made)['rates'] ?? null;
+        self::assertIsArray($rates);
+        self::assertIsArray($rates[0]);
+        self::assertIsInt($rates[0]['id']);
+        wp_set_current_user(0);
+        $day = wp_date('Y-m-d', time() + 2 * 86_400);
+        $orders = [];
+        foreach (['ada', 'grace'] as $shopper) {
+            $orders[] = AtOnce::request('POST', '/checkout', ['shipping_option' => 'rate:' . $rates[0]['id'], 'delivery_date' => $day, 'delivery_slot' => 'evening'] + $this->order('cash_on_delivery', "{$shopper}@example.com"), cart: $this->cart());
+        }
+
+        $answers = AtOnce::together(...$orders);
+
+        self::assertCount(1, $this->statuses($answers, 201), $this->told($answers));
+        $refused = array_values(array_filter($answers, static fn(array $answer): bool => $answer['status'] !== 201));
+        self::assertSame(['orillacart_delivery_slot_full'], array_map(static fn(array $answer): mixed => \is_array($answer['data']) ? ($answer['data']['code'] ?? null) : null, $refused), $this->told($answers));
+        self::assertSame('1', $this->rows('orders'));
+        $wpdb = $this->db();
+        self::assertSame('1', $wpdb->get_var((string) $wpdb->prepare('SELECT booked FROM %i WHERE day = %s', $wpdb->prefix . 'orillacart_delivery_bookings', $day)), 'one place taken');
+    }
+
     public function testTheLastPiecesAreSoldOnceEach(): void
     {
         // Three lamps, five shoppers who each want one.
@@ -116,6 +149,74 @@ final class SimultaneousRequestsTest extends RestTestCase
         self::assertSame(['orillacart_out_of_stock', 'orillacart_out_of_stock'], array_map(static fn(array $answer): mixed => \is_array($answer['data']) ? ($answer['data']['code'] ?? null) : null, $refused), $this->told($answers));
         self::assertSame(0, $this->available(), 'none sold twice, none left');
         self::assertSame('3', $this->rows('orders'));
+    }
+
+    /** PLAN 1070: the last piece, two shoppers at once: one buys it, the other is told it is gone. */
+    public function testTheLastPieceIsSoldToOneOfTwoShoppersAtOnce(): void
+    {
+        $this->actAs('administrator');
+        $this->setStock('product', $this->product, [$this->stockroom => 1]);
+        wp_set_current_user(0);
+        $orders = [];
+        foreach (['ada', 'grace'] as $shopper) {
+            $orders[] = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery', "{$shopper}@example.com"), cart: $this->cart());
+        }
+
+        $answers = AtOnce::together(...$orders);
+
+        self::assertCount(1, $this->statuses($answers, 201), $this->told($answers));
+        $refused = array_values(array_filter($answers, static fn(array $answer): bool => $answer['status'] !== 201));
+        self::assertSame(['orillacart_out_of_stock'], array_map(static fn(array $answer): mixed => \is_array($answer['data']) ? ($answer['data']['code'] ?? null) : null, $refused), $this->told($answers));
+        self::assertSame(0, $this->available());
+        self::assertSame('1', $this->rows('orders'));
+    }
+
+    /**
+     * PLAN 1070: three staff change one order at once, two its customer's details, one adds a note. Each change is
+     * made on the order as the ones before it left it, or refused as changed meanwhile: none is saved from a copy
+     * older than another's change. Before, the order was read, then locked: the lock waited for the others, but
+     * MySQL had fixed what the transaction reads at that first read, so the order's notes and lines, loaded after the
+     * wait, were the ones from before it, and a change could be made from them.
+     */
+    public function testStaffChangingOneOrderAtOnceEachChangeTheOrderAsTheOthersLeftIt(): void
+    {
+        $_COOKIE[CartCookie::NAME] = $this->cart();
+        $placed = $this->request('POST', '/checkout', $this->order('bank_transfer'), nonce: true);
+        unset($_COOKIE[CartCookie::NAME]);
+        self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
+        $order = $this->data($placed)['number'] ?? null;
+        self::assertIsInt($order);
+        $wpdb = $this->db();
+        $version = (int) $wpdb->get_var((string) $wpdb->prepare('SELECT version FROM %i WHERE id = %d', $wpdb->prefix . 'orillacart_orders', $order));
+        $notes = (int) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE order_id = %d', $wpdb->prefix . 'orillacart_order_notes', $order));
+        $admin = $this->actAs('administrator');
+        wp_set_current_user(0);
+        $address = $this->order('bank_transfer')['billing'];
+        $contact = static fn(string $email): array => AtOnce::request('PUT', "/orders/{$order}/contact", ['email' => $email, 'billing' => $address, 'shipping_address' => $address], user: $admin);
+
+        $answers = AtOnce::together($contact('first@example.com'), $contact('second@example.com'), AtOnce::request('POST', "/orders/{$order}/notes", ['text' => 'Called the customer.'], user: $admin));
+
+        $told = $this->told($answers);
+        self::assertSame([], array_values(array_diff(array_column($answers, 'status'), [200, 201, 409])), 'each is saved, or refused as changed meanwhile: ' . $told);
+        $seen = [];
+        foreach ($answers as $answer) {
+            self::assertIsArray($answer['data'], $told);
+            if ($answer['status'] === 409) {
+                self::assertSame('orillacart_changed_meanwhile', $answer['data']['code'] ?? null, $told);
+
+                continue;
+            }
+            self::assertIsArray($answer['data']['notes'] ?? null, $told);
+            $seen[] = array_map(static fn(mixed $note): string => \is_array($note) && \is_int($note['id'] ?? null) ? (string) $note['id'] : '', $answer['data']['notes']);
+        }
+        self::assertNotSame([], $seen, $told);
+        usort($seen, static fn(array $one, array $other): int => \count($one) <=> \count($other));
+        foreach (\array_slice($seen, 1) as $at => $later) {
+            self::assertSame([], array_values(array_diff($seen[$at], $later)), 'each change saw the notes of those saved before it: ' . $told);
+        }
+        self::assertSame($notes + \count($seen), (int) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE order_id = %d', $wpdb->prefix . 'orillacart_order_notes', $order)), 'every saved change left its note');
+        $contacts = \count($this->statuses($answers, 200));
+        self::assertSame($version + $contacts, (int) $wpdb->get_var((string) $wpdb->prepare('SELECT version FROM %i WHERE id = %d', $wpdb->prefix . 'orillacart_orders', $order)), 'each saved change of the details moved the version once (a note is a row of its own)');
     }
 
     public function testAVisitorsCartIsClaimedOnceWhenItsCustomerSignsInTwiceAtOnce(): void
@@ -512,7 +613,12 @@ final class SimultaneousRequestsTest extends RestTestCase
             $mine = array_values(array_filter(\is_array(self::at($activity, 'platforms')) ? self::at($activity, 'platforms') : [], static fn(mixed $row): bool => \is_array($row) && ($row['platform'] ?? null) === 'agent.example'));
             self::assertSame([['platform' => 'agent.example', 'started' => 3, 'handed' => 0, 'completed' => 2, 'last' => gmdate('Y-m-d'), 'abandoned' => 1]], array_map(static fn(array $row): array => array_diff_key($row, ['orders' => 0, 'total' => 0]), $mine));
             $errors = array_values(array_filter(\is_array(self::at($activity, 'errors')) ? self::at($activity, 'errors') : [], static fn(mixed $error): bool => \is_array($error) && ($error['platform'] ?? null) === 'agent.example'));
-            self::assertSame([['create_checkout', 'item_unavailable'], ['get_order', 'key_not_found'], ['get_order', 'signature_missing']], array_map(static fn(array $error): array => [$error['operation'], $error['code']], $errors), 'the newest first; a session that still lacks the buyer\'s email is no error, nor is an order that is not there');
+            // PLAN 1092: what went wrong here came from requests no signature proved the platform's (unsigned, or with
+            // a key its profile does not publish): kept under no platform, once a minute at most.
+            self::assertSame([], $errors, 'a session that still lacks the buyer\'s email is no error, nor is an order that is not there, and the rest was not proven the platform\'s');
+            $unproven = array_values(array_filter(\is_array(self::at($activity, 'errors')) ? self::at($activity, 'errors') : [], static fn(mixed $error): bool => \is_array($error) && ($error['platform'] ?? null) === 'An agent that did not sign its request'));
+            self::assertNotSame([], $unproven, 'kept under no platform, and named in words');
+            self::assertContains(self::at($unproven, 0, 'code'), ['item_unavailable', 'key_not_found', 'signature_missing']);
         } finally {
             remove_filter('pre_http_request', $profile, 10);
             $_SERVER['REQUEST_URI'] = $address;
@@ -639,7 +745,7 @@ final class SimultaneousRequestsTest extends RestTestCase
     {
         $route = self::NAMESPACE . '/ucp/orders/' . $order;
         $headers = ['UCP-Agent' => 'profile="' . $profile . '"'];
-        $headers += $signed ? $agent->sign('GET', 'shop.example', '/' . rest_get_url_prefix() . $route, $headers, '') : [];
+        $headers += $signed ? $agent->sign('GET', SignedMessage::authorityOf(rest_url()), '/' . rest_get_url_prefix() . $route, $headers, '') : [];
         $request = new \WP_REST_Request('GET', $route);
         foreach ($headers + ['Host' => 'shop.example', 'Request-Id' => 'req-' . uniqid()] as $name => $value) {
             $request->set_header($name, $value);
@@ -756,7 +862,7 @@ final class SimultaneousRequestsTest extends RestTestCase
     private function clean(): void
     {
         $wpdb = $this->db();
-        foreach (['agent_checkouts', 'abandoned_carts', 'invoices', 'refunds', 'payments', 'payment_methods', 'order_lines', 'orders', 'cart_lines', 'carts', 'shipping_rates', 'carriers', 'stock_levels', 'stockrooms', 'variations', 'products'] as $table) {
+        foreach (['delivery_bookings', 'agent_checkouts', 'abandoned_carts', 'invoices', 'refunds', 'payments', 'payment_methods', 'order_lines', 'orders', 'cart_lines', 'carts', 'shipping_rates', 'carriers', 'stock_levels', 'stockrooms', 'variations', 'products'] as $table) {
             $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
         }
         foreach (array_keys(wp_load_alloptions()) as $option) {

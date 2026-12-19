@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Inventory\Application\Dto;
 
 use OrillaCart\Inventory\Domain\Stockroom;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class StockroomView
 {
     public function __construct(

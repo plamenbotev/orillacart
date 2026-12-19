@@ -9,13 +9,14 @@ use OrillaCart\Packages\Domain\ExtensionRecording;
 use OrillaCart\Packages\Domain\ExtensionRun;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Recorder;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -76,7 +77,8 @@ final readonly class ScriptRunner
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder(Debugging::secrets($package, $loaded->manifest)) : null;
         try {
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), new Budget(), $grant, $onlyReads || $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->readOnly?->readOnly() === true ? [] : self::OWN_NOTES) : null, $recorder, $spending);
+            $host = $onlyReads || $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->readOnly?->readOnly() === true ? [] : self::OWN_NOTES) : null;
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant)->calling($host)->recordedBy($recorder)->spendingChecked($spending));
             $result = $script->run($method, ...$args);
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
@@ -85,6 +87,13 @@ final readonly class ScriptRunner
             }
             $this->record($loaded, $method, \in_array($e->kind, [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $e->kind : ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
             throw new HandlerFailed($e->kind, $grant->hidden($e->getMessage()), $grant->hiddenIn($e->data));
+        } catch (LimitReached $e) {
+            // A limit of the shop's across runs: the run is stopped where it was, as unavailable for a while; not
+            // the extension's failure, so visitors over their limit never stop it.
+            $this->record($loaded, $method, ExtensionRun::UNAVAILABLE, $grant->hidden($e->getMessage()), $script);
+            $value = $e->value();
+
+            throw new HandlerFailed($value['kind'], $grant->hidden($value['message']), $value['data']);
         } catch (BudgetExceeded $e) {
             $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
             $this->record($loaded, $method, ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), $script);

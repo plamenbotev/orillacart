@@ -17,6 +17,11 @@ class ProductImport
     /** The rows' messages kept: enough to fix a file, not a log of every row of a broken one. */
     public const int MAX_ERRORS = 200;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

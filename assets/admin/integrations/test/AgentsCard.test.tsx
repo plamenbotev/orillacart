@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
+import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { AgentsCard } from '../AgentsCard';
 import type { AgentCommerce } from '../api';
 
@@ -222,5 +223,33 @@ describe( 'AgentsCard', () => {
 				'Buyers may link their account to an agent'
 			)
 		).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps a list of platforms typed while it is saved, and asks before it is left unsaved', async () => {
+		let answer: ( value: AgentCommerce ) => void = () => undefined;
+		mockedFetch.mockImplementation( ( options ) =>
+			options.method === 'PUT'
+				? new Promise( ( resolve ) => {
+						answer = resolve;
+					} )
+				: Promise.resolve( commerce( { platforms: 'only' } ) )
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <AgentsCard /> );
+		const list = await screen.findByLabelText(
+			'Platforms that may buy, one a line'
+		);
+
+		await user.type( list, 'a.example' );
+		expect( hasUnsavedChanges() ).toBe( true );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save the list' } )
+		);
+		answer(
+			commerce( { platforms: 'only', platform_names: [ 'a.example' ] } )
+		);
+
+		await waitFor( () => expect( hasUnsavedChanges() ).toBe( false ) );
+		expect( list ).toHaveValue( 'a.example' );
 	} );
 } );

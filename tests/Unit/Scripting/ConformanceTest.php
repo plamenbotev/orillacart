@@ -120,7 +120,7 @@ final class ConformanceTest extends TestCase
             self::$scripts = new Scripts(new Compiler($catalog), $catalog, self::$store);
         }
 
-        return self::$scripts->load(self::source(), 'conformance', new Budget(bytes: 16 * 1024 * 1024), new \OrillaCart\Scripting\Application\Dto\Grant('conformance', $permissions));
+        return self::$scripts->load(self::source(), 'conformance', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new \OrillaCart\Scripting\Application\Dto\Grant('conformance', $permissions), new Budget(bytes: 16 * 1024 * 1024)));
     }
 
     private static function source(): string

@@ -101,12 +101,14 @@ by placing orders they never pay for.
 
 | What happened | The shop |
 | --- | --- |
-| The customer's card is refused | marks the order **Failed** and sends the *Payment failed* email. The customer can pay again from their order's page. |
+| The customer's card is refused | marks the order **Failed** and sends the *Payment failed* email. The customer can pay again from their order's page, for the same order at the same price, unless a catalog price changed since; a unit price you set on the order stands. |
 | The customer never finished paying | the order stays *Pending payment*; when the provider says the attempt has expired, it fails |
 | A bank transfer does not arrive | the order stays *On hold*; send the *Reminder to pay*, and it is cancelled after the days you set |
 | The amount paid is not the order's amount | the order **needs attention** and is not treated as paid until you have looked |
 | The customer disputes the payment with their bank (a chargeback) | the order **needs attention** and the shop is emailed. Answer the dispute at the provider, within their deadline. |
 | A refund is made at the provider, not in the shop | the shop hears of it through the webhook and records it on the order |
+| The customer paid twice (a payment left open, finished after paying again) | the order **needs attention**. Give the second payment back at the provider: the shop records it against that payment and leaves the order as it was. A refund from the order always goes back through the payment that paid it. |
+| A refund's answer never came from the provider | the refund waits. Try it again from the order: it is never sent twice. After a day, the shop first asks the provider whether it made it (Stripe and PayPal can say); the hourly check asks too. |
 
 Orders that need attention are one press away: **Shop › Orders › Needs attention**, and **Home** counts them.
 

@@ -167,7 +167,7 @@ final class DebuggerTest extends TestCase
 
     private function load(?Recorder $recorder = null): CompiledScript
     {
-        return $this->scripts->load(self::SCRIPT, 'dbg', grant: new Grant('dbg', ['http'], ['api.example']), recorder: $recorder);
+        return $this->scripts->load(self::SCRIPT, 'dbg', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new Grant('dbg', ['http'], ['api.example']))->recordedBy($recorder));
     }
 
     private function compilerOf(): Compiler

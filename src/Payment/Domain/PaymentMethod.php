@@ -20,6 +20,11 @@ class PaymentMethod
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_TEXT_LENGTH = 5000;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -73,21 +78,18 @@ class PaymentMethod
             throw new \InvalidArgumentException(\sprintf('"%s" is not a gateway id.', $gateway));
         }
         $this->gateway = $gateway;
-        $this->change($name, $active, $position, $countries, $instructions, $receiptNote, $settings);
+        $this->change($name, $active, $position, $countries, new PaymentMethodTexts($instructions, $receiptNote), $settings);
     }
 
     /**
      * @param list<string>               $countries
      * @param array<string, string|bool> $settings
      */
-    public function change(string $name, bool $active, int $position, array $countries, string $instructions, string $receiptNote, array $settings): void
+    public function change(string $name, bool $active, int $position, array $countries, PaymentMethodTexts $texts, array $settings): void
     {
         $name = trim($name);
         if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH) {
             throw new PaymentRuleViolation('A payment method needs a name of up to %d characters.', 'orillacart_invalid_payment_method_name', values: [self::MAX_NAME_LENGTH]);
-        }
-        if (mb_strlen($instructions) > self::MAX_TEXT_LENGTH || mb_strlen($receiptNote) > self::MAX_TEXT_LENGTH) {
-            throw new PaymentRuleViolation('Texts of a payment method have up to %d characters.', 'orillacart_invalid_payment_method_text', values: [self::MAX_TEXT_LENGTH]);
         }
         foreach ($countries as $country) {
             if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
@@ -98,8 +100,8 @@ class PaymentMethod
         $this->active = $active;
         $this->position = $position;
         $this->countries = array_values(array_unique($countries));
-        $this->instructions = trim($instructions);
-        $this->receiptNote = trim($receiptNote);
+        $this->instructions = $texts->instructions;
+        $this->receiptNote = $texts->receiptNote;
         $this->settings = $settings;
     }
 

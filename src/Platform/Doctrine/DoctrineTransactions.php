@@ -7,7 +7,9 @@ namespace OrillaCart\Platform\Doctrine;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -43,19 +45,20 @@ final readonly class DoctrineTransactions implements Transactions
             try {
                 return $this->run($work);
             } catch (\Throwable $e) {
-                throw self::gaveWay($e) ? new Contention($e) : $e;
+                throw self::gaveWay($e) && !$e instanceof ChangedMeanwhile ? new Contention($e) : $e;
             }
         }
     }
 
     /**
      * Whether the database gave the work up for other work on the same rows, and it may be tried again: what
-     * Doctrine knows as such (a deadlock, a lock waited for too long), and the errors it does not know by a name
-     * of their own, after which the transaction is gone as well (LostTransaction::GIVEN_UP).
+     * Doctrine knows as such (a deadlock, a lock waited for too long), the errors it does not know by a name
+     * of their own, after which the transaction is gone as well (LostTransaction::GIVEN_UP), and a save of a record
+     * another changed meanwhile (its version moved, design 79): run again, the work reads it as it is now.
      */
     private static function gaveWay(\Throwable $e): bool
     {
-        return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
+        return $e instanceof RetryableException || $e instanceof ChangedMeanwhile || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
     }
 
     public function run(callable $work): mixed
@@ -83,11 +86,17 @@ final readonly class DoctrineTransactions implements Transactions
                 $this->reopenIfClosed();
             }
 
-            throw $e;
+            // A record another changed since it was read: refused, as saving would undo their change (design 79).
+            throw $e instanceof OptimisticLockException ? new ChangedMeanwhile($e) : $e;
         }
         $this->afterCommit->commit();
 
         return $result;
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->entityManager->getConnection()->isTransactionActive();
     }
 
     private function reopenIfClosed(): void

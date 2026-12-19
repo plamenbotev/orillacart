@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Agents\Domain\AgentLink;
 use OrillaCart\Agents\Domain\AgentLinkRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 {
@@ -31,25 +32,27 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 
     public function forRefresh(string $hash): ?AgentLink
     {
-        $repository = $this->entityManager->getRepository(AgentLink::class);
-        $link = $repository->findOneBy(['refreshHash' => $hash]) ?? $repository->findOneBy(['previousRefreshHash' => $hash]);
-        if ($link === null) {
-            return null;
-        }
-        // Read again under the row's lock: a refresh that ran meanwhile may have rotated it.
-        $this->entityManager->refresh($link, LockMode::PESSIMISTIC_WRITE);
-
-        return $link;
+        return $this->locked('refreshHash', $hash) ?? $this->locked('previousRefreshHash', $hash);
     }
 
-    public function grant(int $customerId, string $clientId, string $platform, array $scopes, string $accessHash, \DateTimeImmutable $accessExpiresAt, string $refreshHash, \DateTimeImmutable $refreshExpiresAt, \DateTimeImmutable $now): void
+    /**
+     * Found under the row's lock, as it is now (PLAN 1070): a refresh that ran meanwhile may have rotated it, and
+     * then it is found by the hash it had before.
+     */
+    private function locked(string $field, string $hash): ?AgentLink
+    {
+        return LockedReads::one($this->entityManager, AgentLink::class, $this->entityManager->createQueryBuilder()->select('t')->from(AgentLink::class, 't')
+            ->where("t.{$field} = :hash")->setParameter('hash', $hash)->getQuery());
+    }
+
+    public function grant(int $customerId, string $clientId, string $platform, array $scopes, IssuedTokens $tokens, \DateTimeImmutable $now): void
     {
         $table = $this->entityManager->getClassMetadata(AgentLink::class)->getTableName();
         $this->entityManager->getConnection()->executeStatement(
             "INSERT INTO {$table} (customer_id, client_id, platform, scopes, access_hash, access_expires_at, refresh_hash, refresh_expires_at, created_at)"
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE scopes = VALUES(scopes), access_hash = VALUES(access_hash), access_expires_at = VALUES(access_expires_at),'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE version = version + 1, scopes = VALUES(scopes), access_hash = VALUES(access_hash), access_expires_at = VALUES(access_expires_at),'
             . ' refresh_hash = VALUES(refresh_hash), refresh_expires_at = VALUES(refresh_expires_at), previous_refresh_hash = NULL, rotated_at = NULL',
-            [$customerId, $clientId, $platform, implode(' ', $scopes), $accessHash, $accessExpiresAt->format('Y-m-d H:i:s'), $refreshHash, $refreshExpiresAt->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s')],
+            [$customerId, $clientId, $platform, implode(' ', $scopes), $tokens->accessHash, $tokens->accessExpiresAt->format('Y-m-d H:i:s'), $tokens->refreshHash, $tokens->refreshExpiresAt->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s')],
         );
         // What this entity manager holds of the link is older than the row now.
         $held = $this->forPair($customerId, $clientId);

@@ -62,7 +62,8 @@ final class HardeningTest extends TestCase
         ini_set('memory_limit', (string) (memory_get_usage(true) + 48 * 1024 * 1024));
         try {
             $this->expectException(BudgetExceeded::class);
-            $this->expectExceptionMessage('The server has too little memory left for the script to go on');
+            // The query is counted as it is written: stopped at the run's bytes, well before the server's memory.
+            $this->expectExceptionMessage('The script would make more than');
             self::load(self::ITSELF . "  return len(url.query(l))\n}", new Budget(seconds: 30.0))->run('fn_f');
         } finally {
             ini_set('memory_limit', $limit);
@@ -187,6 +188,6 @@ final class HardeningTest extends TestCase
     {
         $catalog = HostCatalog::of([...new Builtins()->functions(), ...new RegexFunctions()->functions(), ...new EncodingFunctions()->functions()]);
 
-        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'hard_' . substr(md5($source), 0, 12), $budget);
+        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'hard_' . substr(md5($source), 0, 12), \OrillaCart\Scripting\Application\Dto\RunSetup::within($budget));
     }
 }

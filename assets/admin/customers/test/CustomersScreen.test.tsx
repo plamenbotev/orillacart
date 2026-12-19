@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -65,7 +65,7 @@ describe( 'CustomersScreen', () => {
 				pages: 1,
 			} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <CustomersScreen /> );
 
 		expect( await screen.findByText( 'grace@example.com' ) ).toBeVisible();
@@ -166,6 +166,10 @@ describe( 'CustomersScreen', () => {
 					extensions: { loyalty: { points: 100 } },
 				} );
 			}
+			if ( request.path === '/orillacart/v1/customers/3/addresses' ) {
+				// A save answers without the extensions' fields.
+				return Promise.resolve( { ...ada, extensions: null } );
+			}
 			if ( request.path.startsWith( '/orillacart/v1/customers/' ) ) {
 				return Promise.resolve( [] );
 			}
@@ -176,7 +180,7 @@ describe( 'CustomersScreen', () => {
 				pages: 1,
 			} );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <CustomersScreen /> );
 
 		expect( await screen.findByText( 'ada@example.com' ) ).toBeVisible();
@@ -193,6 +197,23 @@ describe( 'CustomersScreen', () => {
 		// The list's row has no extensions' fields: the whole customer is read for the screen (PLAN 359).
 		expect(
 			await screen.findByRole( 'spinbutton', { name: 'Points' } )
+		).toHaveValue( 100 );
+
+		// A save of the customer keeps the extensions' fields shown, and saving them again sends them (PLAN 1103).
+		await user.click(
+			screen.getByRole( 'button', { name: 'Add an address' } )
+		);
+		await user.type( screen.getByLabelText( 'Street' ), '5 Shipka St' );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save address' } )
+		);
+		expect(
+			await screen.findByText( 'Saved.', {
+				selector: '.components-snackbar__content',
+			} )
+		).toBeVisible();
+		expect(
+			screen.getByRole( 'spinbutton', { name: 'Points' } )
 		).toHaveValue( 100 );
 		await user.click(
 			screen.getByRole( 'button', { name: '← All customers' } )
@@ -246,7 +267,7 @@ describe( 'CustomerSettingsScreen', () => {
 			}
 			return Promise.resolve( [] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <CustomerSettingsScreen /> );
 
 		await user.click(
@@ -284,5 +305,69 @@ describe( 'CustomerSettingsScreen', () => {
 				},
 			} )
 		);
+	} );
+
+	it( 'keeps two quick changes, sent one after the other', async () => {
+		const answers: Array< () => void > = [];
+		const sent: unknown[] = [];
+		const settings = {
+			accounts: 'optional',
+			modes: [ 'optional', 'required', 'disabled' ],
+			guest_orders: true,
+			roles: [ 'orillacart_customer' ],
+			available_roles: [
+				{ name: 'orillacart_customer', label: 'Shop customer' },
+				{ name: 'author', label: 'Author' },
+			],
+		};
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if (
+				request.path.startsWith( '/orillacart/v1/customer-settings' )
+			) {
+				if ( request.method !== 'PUT' ) {
+					return Promise.resolve( settings );
+				}
+				sent.push( request.data );
+				return new Promise( ( resolve ) =>
+					answers.push( () =>
+						resolve( {
+							...settings,
+							...( request.data as object ),
+						} )
+					)
+				);
+			}
+			if (
+				request.path.startsWith( '/orillacart/v1/newsletter-settings' )
+			) {
+				return Promise.resolve( {
+					offered: false,
+					consent: 'News.',
+					lists: [],
+					subscribers: 0,
+				} );
+			}
+			return Promise.resolve( [] );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <CustomerSettingsScreen /> );
+
+		await user.click( await screen.findByLabelText( 'Author' ) );
+		await user.click(
+			screen.getByLabelText(
+				'Customers must log in or make an account to order'
+			)
+		);
+		expect( sent ).toHaveLength( 1 );
+		await act( async () => answers.shift()?.() );
+		await waitFor( () => expect( sent ).toHaveLength( 2 ) );
+		expect( sent[ 1 ] ).toEqual( {
+			accounts: 'required',
+			guest_orders: true,
+			roles: [ 'orillacart_customer', 'author' ],
+		} );
+		await act( async () => answers.shift()?.() );
+		expect( screen.getByLabelText( 'Author' ) ).toBeChecked();
 	} );
 } );

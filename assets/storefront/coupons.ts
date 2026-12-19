@@ -5,6 +5,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { send } from './send';
 import { failure, showMessage } from './dom';
 
 /**
@@ -53,22 +54,25 @@ export function bindCoupons(
 			field?.focus();
 			return;
 		}
-		button.disabled = true;
-		const result = await api( 'POST', '/cart/coupons', { code } );
-		if ( ! result.ok ) {
-			button.disabled = false;
+		// The button stays off until the totals are drawn with the code.
+		const result = await send( button, async () => {
+			const answer = await api( 'POST', '/cart/coupons', { code } );
+			if ( answer.ok ) {
+				// Sent: the refresh keeps only what is still being typed.
+				if ( field ) {
+					field.value = '';
+				}
+				await refreshed( box, refresh );
+			}
+			return answer;
+		} );
+		if ( result !== null && ! result.ok ) {
 			showMessage(
 				box ?? null,
 				failure( result, result.violations ),
 				'error'
 			);
-			return;
 		}
-		// Sent: the refresh keeps only what is still being typed.
-		if ( field ) {
-			field.value = '';
-		}
-		await refreshed( box, refresh );
 	};
 
 	scope.addEventListener( 'click', async ( event ) => {
@@ -85,19 +89,21 @@ export function bindCoupons(
 		);
 		if ( removing ) {
 			const box = removing.closest( '[data-orillacart-coupons]' );
-			removing.disabled = true;
-			const result = await api(
-				'DELETE',
-				`/cart/coupons/${ encodeURIComponent(
-					removing.dataset.orillacartRemoveCoupon ?? ''
-				) }`
-			);
-			if ( ! result.ok ) {
-				removing.disabled = false;
+			const result = await send( removing, async () => {
+				const answer = await api(
+					'DELETE',
+					`/cart/coupons/${ encodeURIComponent(
+						removing.dataset.orillacartRemoveCoupon ?? ''
+					) }`
+				);
+				if ( answer.ok ) {
+					await refreshed( box, refresh );
+				}
+				return answer;
+			} );
+			if ( result !== null && ! result.ok ) {
 				showMessage( box, failure( result ), 'error' );
-				return;
 			}
-			await refreshed( box, refresh );
 		}
 	} );
 

@@ -12,6 +12,7 @@ use OrillaCart\Jobs\Application\JobWorkers;
 use OrillaCart\Shared\Lifecycle\AfterResponse;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -33,6 +34,8 @@ final class TestJobs implements JobHandlers, AfterResponse
     public array $deferred = [];
     /** Runs deferred work at once, as if every request ended right after pushing: for tests of other areas. */
     public bool $immediate = false;
+    /** The test's transactions: work done at once waits for the open one to be kept, as a request's end does. */
+    public ?ImmediateTransactions $transactions = null;
     /** @var array<string, JobHandler> */
     private array $handlers = [];
 
@@ -88,7 +91,11 @@ final class TestJobs implements JobHandlers, AfterResponse
     public function defer(string $key, \Closure $work): void
     {
         if ($this->immediate) {
-            $work();
+            if ($this->transactions !== null) {
+                $this->transactions->whenKept($work);
+            } else {
+                $work();
+            }
 
             return;
         }

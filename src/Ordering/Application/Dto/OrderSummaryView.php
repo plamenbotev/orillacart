@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Ordering\Application\Dto;
 
 use OrillaCart\Ordering\Domain\Order;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * An order as a list shows it.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class OrderSummaryView
 {
     public function __construct(

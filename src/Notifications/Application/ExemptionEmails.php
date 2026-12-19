@@ -6,6 +6,7 @@ namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Customers\Application\AccountLinks;
 use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Ordering\Application\OrderService;
@@ -83,7 +84,7 @@ final readonly class ExemptionEmails implements ExemptionMail
             return;
         }
         try {
-            $email = $this->writer->write($kind->template(), $kind->value, $to, $locale, $context, $replyTo);
+            $email = $this->writer->write($kind->template(), $kind->value, $to, $locale, $context, EmailRegarding::replyTo($replyTo));
         } catch (EmailNotWritten $e) {
             $this->logger->error('The {kind} email could not be written: {message}', ['kind' => $kind->value, 'message' => $e->getMessage(), 'exception' => $e]);
 

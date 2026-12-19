@@ -9,10 +9,12 @@ use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\ReportDay;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * The shop settings as admin screens and the REST API show them, with the choices each field allows.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class SettingsView
 {
     /**

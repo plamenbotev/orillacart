@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
+import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { ApiKeysCard } from '../ApiKeysCard';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -49,7 +50,7 @@ describe( 'ApiKeysCard', () => {
 				},
 			] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ApiKeysCard catalogue={ null } /> );
 
 		// The key there is says what it is held to.
@@ -76,5 +77,45 @@ describe( 'ApiKeysCard', () => {
 				role: 'orillacart_order_desk',
 			},
 		] );
+	} );
+
+	it( 'keeps a key half typed from being left unasked, and makes it once however often it is sent', async () => {
+		let answer: ( value: unknown ) => void = () => undefined;
+		mockedFetch.mockImplementation( ( options ) => {
+			if ( options.path === '/orillacart/v1/api-keys/roles' ) {
+				return Promise.resolve( { roles } );
+			}
+			if ( options.method === 'POST' ) {
+				return new Promise( ( resolve ) => {
+					answer = resolve;
+				} );
+			}
+			return Promise.resolve( [] );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ApiKeysCard catalogue={ null } /> );
+		await screen.findByRole( 'option', { name: 'Order desk' } );
+
+		await user.type( screen.getByLabelText( 'New key for' ), 'Accounting' );
+		expect( hasUnsavedChanges() ).toBe( true );
+		await user.selectOptions(
+			screen.getByLabelText( 'Within the role' ),
+			'orillacart_order_desk'
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Make the key' } )
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Make the key' } )
+		);
+		answer( { key: 'oc_secret', api_key: {} } );
+
+		expect( await screen.findByText( 'oc_secret' ) ).toBeVisible();
+		expect(
+			mockedFetch.mock.calls.filter(
+				( [ request ] ) => request.method === 'POST'
+			)
+		).toHaveLength( 1 );
+		expect( hasUnsavedChanges() ).toBe( false );
 	} );
 } );

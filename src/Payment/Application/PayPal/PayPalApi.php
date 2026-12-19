@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Application\PayPal;
 
-use OrillaCart\Extension\Payment\RefundRefused;
 use OrillaCart\Payment\Application\Dto\PayPalAccount;
 use OrillaCart\Payment\Application\Dto\PayPalCapture;
 use OrillaCart\Payment\Application\Dto\PayPalNotification;
@@ -36,10 +35,21 @@ interface PayPalApi
      *
      * @param string $amount formatted with the currency's decimals
      *
-     * @throws RefundRefused              PayPal said no, such as for more than is left
+     * @throws PayPalRefused              PayPal answered about the request: a no, such as for more than is left, or
+     *                                    still working on the same request id (409)
      * @throws PaymentProviderUnavailable
      */
     public function refundCapture(PayPalAccount $account, string $captureId, string $requestId, string $amount, string $currency, string $note): PayPalRefund;
+
+    /**
+     * The ids of the refunds made of an order's captures, as PayPal lists them on the order; none for an order
+     * PayPal no longer knows.
+     *
+     * @return list<string>
+     *
+     * @throws PaymentProviderUnavailable
+     */
+    public function refundsOf(PayPalAccount $account, string $orderId): array;
 
     /**
      * Gets a token with the account's keys, to show they work.

@@ -62,7 +62,7 @@ describe( 'ShipmentsCard', () => {
 			}
 			return Promise.resolve( state );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ShipmentsCard order={ order } onError={ jest.fn() } /> );
 
 		const lamps = await screen.findByLabelText( 'Lamp (3 left)' );

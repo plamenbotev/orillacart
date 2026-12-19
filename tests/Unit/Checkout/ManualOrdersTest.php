@@ -22,6 +22,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Ordering\Application\TestData;
+use OrillaCart\Payment\Application\Dto\CreditRefund;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
@@ -183,6 +184,24 @@ final class ManualOrdersTest extends TestCase
         }
     }
 
+    /** F9: a paid test order is never cancelled, yet removing it gives back the stock it holds; a shipped one's was sold. */
+    public function testRemovingATestOrderGivesBackTheStockItHoldsWhateverItsPayment(): void
+    {
+        $lamp = [StockItemRef::product(10)];
+        $paid = $this->shop->manualOrders->create(new CreateOrder('grace@example.com', self::address('BG'), [new EditedItem(10, 2)], shippingOption: "rate:{$this->rate}", paid: true, test: true), 7);
+        $unpaid = $this->shop->manualOrders->create(new CreateOrder('grace@example.com', self::address('BG'), [new EditedItem(10, 1)], shippingOption: "rate:{$this->rate}", test: true), 7);
+        $shipped = $this->shop->manualOrders->create(new CreateOrder('grace@example.com', self::address('BG'), [new EditedItem(10, 1)], shippingOption: "rate:{$this->rate}", paid: true, test: true), 7);
+        $this->shop->orders->changeStatus($shipped->number, new \OrillaCart\Ordering\Application\Dto\ChangeOrderStatus('shipped'), 7);
+        self::assertSame(['processing', 1], [$paid->status, $this->shop->stock->available($lamp)]);
+
+        $this->shop->orders->removeTest($paid->number);
+        self::assertSame(3, $this->shop->stock->available($lamp), 'paid, its two came back');
+        $this->shop->orders->removeTest($unpaid->number);
+        self::assertSame(4, $this->shop->stock->available($lamp), 'unpaid, cancelled: its one came back');
+        $this->shop->orders->removeTest($shipped->number);
+        self::assertSame(4, $this->shop->stock->available($lamp), 'shipped: sold, it left the shop');
+    }
+
     /** Review OC-004: a test order gives nothing to spend, as it issues no gift card (design 62). */
     public function testATestOrderIsNotRefundedAsStoreCredit(): void
     {
@@ -213,13 +232,13 @@ final class ManualOrdersTest extends TestCase
         $this->shop->refunds->refund($outside, new MakeRefund('4', outside: true), 7);
         // Credit as the shop gave it before OC-004: once unspent, once spent since.
         $kept = $paid($grace, 'grace@example.com');
-        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit($kept, $grace, 'grace@example.com', 'Grace', Money::of('4'), 'EUR', 7));
+        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit(CreditRefund::ofOrder($this->shop->orders->order($kept), Money::of('4'), 7)));
         $spent = $paid($ada, 'ada@shop.dev');
-        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit($spent, $ada, 'ada@shop.dev', 'Ada', Money::of('4'), 'EUR', 7));
+        $this->shop->transactions->run(fn() => $this->shop->giftCards->refundAsCredit(CreditRefund::ofOrder($this->shop->orders->order($spent), Money::of('4'), 7)));
         $card = $this->shop->giftCardRecords->storeCreditOf($ada);
         self::assertNotNull($card);
         $card->spend(Money::of('3'));
-        $this->shop->giftCardRecords->save($card);
+        $this->shop->transactions->run(fn() => $this->shop->giftCardRecords->save($card));
 
         $removed = new TestData($this->shop->orders, $this->shop->accounts, $this->shop->customers)->remove();
 

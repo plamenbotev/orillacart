@@ -25,6 +25,11 @@ class Webhook
     /** Why the shop switched it off: its address took none of the last events, each tried as often as it is. */
     public const string OFF_FAILING = 'failing';
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

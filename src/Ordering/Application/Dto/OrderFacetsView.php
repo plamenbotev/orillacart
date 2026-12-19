@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * Result: the choices the shop's order filters offer, from what its orders have used.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class OrderFacetsView
 {
     /**

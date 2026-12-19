@@ -122,6 +122,23 @@ final readonly class WpmlStringPackages implements TranslationService
         return ['kind' => $kindTitle, 'name' => $kind . '-' . $id, 'title' => $title];
     }
 
+    /**
+     * The shop's object a WPML package is the words of: its kind and id, as package() names it; null for a package
+     * that is not the shop's, or is gone.
+     *
+     * @return array{string, int}|null
+     */
+    public static function ofPackage(int $wpmlId): ?array
+    {
+        global $wpdb;
+        if (!$wpdb instanceof \wpdb) {
+            return null;
+        }
+        $name = $wpdb->get_var($wpdb->prepare('SELECT name FROM %i WHERE ID = %d', $wpdb->prefix . 'icl_string_packages', $wpmlId));
+
+        return \is_string($name) && preg_match('/^([a-z0-9_]+)-(\d+)$/', $name, $match) === 1 ? [$match[1], (int) $match[2]] : null;
+    }
+
     private static function name(PackageString $string): string
     {
         return md5($string->key());

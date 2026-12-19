@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * One of the email templates, as the editor lists them.
  *
@@ -12,6 +14,7 @@ namespace OrillaCart\Notifications\Application\Dto;
  *                              and account_exists; layout and parts show in order_processing
  * @param string|null $updatedAt when the shop last saved its own; null while the file gives it
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class EmailTemplateView
 {
     public function __construct(

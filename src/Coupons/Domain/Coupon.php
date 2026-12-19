@@ -28,6 +28,17 @@ class Coupon
 {
     public const int MAX_CODE_LENGTH = 40;
 
+    /** customerRefusal(): the customer used it as often as each may. */
+    public const string USED_BY_CUSTOMER = 'used_by_customer';
+
+    /** customerRefusal(): it is for a first order, and this is not the customer's first. */
+    public const string NOT_FIRST_ORDER = 'not_first_order';
+
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -325,6 +336,26 @@ class Coupon
             && ($this->usageLimit === null || $this->uses < $this->usageLimit);
     }
 
+    /**
+     * Why it does not hold for this customer, by who they are: they used it as often as each customer may
+     * (USED_BY_CUSTOMER), or it is for a first order and this is not theirs (NOT_FIRST_ORDER); null when it may. The one
+     * owner of every rule about who the customer is: checkout (unavailable()), counting the uses as the order is saved,
+     * paying a failed order again and opening a closed one paid late all ask it, each in its own words.
+     *
+     * @param int  $customerUses how often this customer used it on orders that stand
+     * @param bool $firstOrder   whether the order is the customer's first
+     *
+     * @return self::USED_BY_CUSTOMER|self::NOT_FIRST_ORDER|null
+     */
+    public function customerRefusal(int $customerUses, bool $firstOrder): ?string
+    {
+        return match (true) {
+            $this->perCustomerLimit !== null && $customerUses >= $this->perCustomerLimit => self::USED_BY_CUSTOMER,
+            $this->firstOrderOnly && !$firstOrder => self::NOT_FIRST_ORDER,
+            default => null,
+        };
+    }
+
     /** Whether it holds only for some customers, by what they ordered or used before: it waits to know who. */
     public function dependsOnWho(): bool
     {
@@ -334,11 +365,12 @@ class Coupon
     /**
      * Why the coupon does not hold for the basket, in words for the customer; null when it does.
      *
-     * @param int $customerUses how often this customer used it on orders that stand
+     * @param int $customerUses how often this customer used it on orders that stand, the order priced again included
+     * @param int $ownUses      the uses of the order priced again, which it gives back when it is: not counted
      */
-    public function refusal(Basket $basket, \DateTimeImmutable $now, int $customerUses): ?Text
+    public function refusal(Basket $basket, \DateTimeImmutable $now, int $customerUses, int $ownUses = 0): ?Text
     {
-        return $this->unavailable($basket, $now, $customerUses) ?? $this->unmet($basket);
+        return $this->unavailable($basket, $now, $customerUses, $ownUses) ?? $this->unmet($basket);
     }
 
     /**
@@ -391,16 +423,16 @@ class Coupon
      * may.
      *
      * @param int $customerUses how often this customer used it on orders that stand
+     * @param int $ownUses      of them, the uses of the order priced again: not counted
      */
-    public function unavailable(Basket $basket, \DateTimeImmutable $now, int $customerUses): ?Text
+    public function unavailable(Basket $basket, \DateTimeImmutable $now, int $customerUses, int $ownUses = 0): ?Text
     {
         return match (true) {
             !$this->active => new Text('This code is not valid.'),
             $this->startsAt !== null && $now < $this->startsAt => new Text('This code is not valid yet.'),
             $this->endsAt !== null && $now >= $this->endsAt => new Text('This code has expired.'),
-            $this->usageLimit !== null && $this->uses >= $this->usageLimit => new Text('This code has been used up.'),
-            $this->perCustomerLimit !== null && $customerUses >= $this->perCustomerLimit => new Text('You have already used this code.'),
-            $this->firstOrderOnly && !$basket->firstOrder => new Text('This code is for a first order only.'),
+            $this->usageLimit !== null && $this->uses - $ownUses >= $this->usageLimit => new Text('This code has been used up.'),
+            ($customer = $this->customerRefusal(max(0, $customerUses - $ownUses), $basket->firstOrder)) !== null => $customer === self::USED_BY_CUSTOMER ? new Text('You have already used this code.') : new Text('This code is for a first order only.'),
             $this->countries !== [] && $basket->country !== null && !\in_array($basket->country, $this->countries, true) => new Text('This code is not valid for your country.'),
             default => null,
         };

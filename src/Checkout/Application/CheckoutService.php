@@ -19,6 +19,7 @@ use OrillaCart\Checkout\Application\Dto\CheckoutTaxView;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
+use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Checkout\Application\Dto\WrittenLines;
 use OrillaCart\Checkout\Domain\Bill;
@@ -70,7 +71,6 @@ use OrillaCart\Shipping\Application\Dto\DeliveryDayView;
 use OrillaCart\Shipping\Application\Dto\DeliverySlotView;
 use OrillaCart\Shipping\Application\Dto\PickupPointView;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
-use OrillaCart\Tax\Application\Dto\ReverseCharge;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
 use OrillaCart\Tax\Application\VatNumbers;
 use Psr\Log\LoggerInterface;
@@ -141,14 +141,10 @@ final readonly class CheckoutService
         $methods = $this->paymentOptions->available($billing?->country, $currency);
         $gateways = array_map(static fn(PaymentOptionView $method): string => $method->gateway, $methods);
         $payment = \in_array($details->payment, $gateways, true) ? $details->payment : ($gateways[0] ?? null);
-        $priced = $this->pricing->price($contents->lines, $shipping, $billing, $details->shippingOption, $details->shippingPostcode, $contents->coupons, $owner->customerId, reverseCharge: $reverse->applies, payment: $payment, currency: $currency, charges: $contents->charges, fields: $details->fields);
-        // Goods delivered at home, or out of the EU, are not sold under the reverse charge; services still are.
-        // Collected at the shop's place, they are handed over at home: a sale there (OrderPricing::goodsTo()).
-        $goods = $this->vatNumbers->forGoodsTo($reverse, $this->pricing->goodsTo($priced, $shipping));
-        if ($goods !== $reverse) {
-            $priced = $this->pricing->price($contents->lines, $shipping, $billing, $details->shippingOption, $details->shippingPostcode, $contents->coupons, $owner->customerId, reverseCharge: $reverse->applies, payment: $payment, currency: $currency, reverseChargeGoods: $goods->applies, charges: $contents->charges, fields: $details->fields);
-            $reverse = OrderPricing::underReverseCharge($reverse, $goods, $priced);
-        }
+        // The goods' reverse charge is pricing's to decide: not for goods delivered at home, collected at the shop's
+        // place or sent out of the EU; services still are.
+        $priced = $this->pricing->price(PricingRequest::forCart($contents, $owner->customerId, $currency)->to($shipping, $billing)->shippedBy($details->shippingOption)->underReverseCharge($reverse)->paidBy($payment)->answering($details->fields));
+        $reverse = $priced['reverse_charge'];
         // A free item that does not come free at this address: the cart is given what its coupons give here.
         if (OrderPricing::unearnedGiven($priced, $this->currencies->decimals($currency)) && $this->given->keep($contents->cartId, $shipping)) {
             return $this->summary($owner, $details);
@@ -170,7 +166,7 @@ final readonly class CheckoutService
         // The amounts shown with tax or without, as the shop chose for the cart and checkout; the totals stay.
         $includesTax = $bill->includesTax();
         $withTax = $this->shownPrices->cartShowsTax();
-        $lines = array_map(static fn(array $line): array => [$line, ...ShownPrices::line($line['unit_price'], $line['quantity'], (string) $line['total'], (string) $line['discount'], (string) $line['tax'], $includesTax, $withTax)], $priced['lines']);
+        $lines = array_map(static fn(array $line): array => [$line, ...ShownPrices::line($line, $includesTax, $withTax)], $priced['lines']);
         $subtotal = $withTax === $includesTax ? $bill->subtotal() : array_reduce($lines, static fn(Money $sum, array $line): Money => $sum->add(Money::of($line[2])), Money::zero());
         $discount = $withTax === $includesTax ? $bill->discount() : array_reduce($lines, static fn(Money $sum, array $line): Money => $sum->add(Money::of($line[3])), Money::zero());
 
@@ -402,26 +398,28 @@ final readonly class CheckoutService
         $currency = $this->currencies->current();
         // Every automatic discount, or only those that hold whoever orders.
         // The lines are the cart's, or those as written when a coupon made some of them free.
-        $price = fn(ReverseCharge $goods, bool $forAnyone = false, ?WrittenLines $written = null): array => $this->pricing->price($written->lines ?? $contents->lines, $shippingTax, $billingTax, $command->shippingOption, $shippingAddress->postcode, $contents->coupons, $owner->customerId, $command->email, reverseCharge: $reverse->applies, payment: $command->payment, currency: $currency, automatic: $forAnyone ? $this->discounts->automaticForAnyone() : null, reverseChargeGoods: $goods->applies, charges: $contents->charges, fields: self::fieldsAsText($command->fields));
+        $request = PricingRequest::forCart($contents, $owner->customerId, $currency)->to($shippingTax, $billingTax)->shippedBy($command->shippingOption)->byEmail($command->email)->underReverseCharge($reverse)->paidBy($command->payment)->answering(self::fieldsAsText($command->fields));
+        $price = function (bool $forAnyone = false, ?WrittenLines $written = null) use ($request): array {
+            $request = $forAnyone ? $request->onlyAutomatic($this->discounts->automaticForAnyone()) : $request;
+
+            return $this->pricing->price($written === null ? $request : $request->withLines($written->lines));
+        };
         $forAnyone = false;
-        $priced = $price($reverse);
-        // Goods delivered at home, or out of the EU, are not sold under the reverse charge; services still are.
-        $goods = $this->vatNumbers->forGoodsTo($reverse, $this->pricing->goodsTo($priced, $shippingTax));
-        if ($goods !== $reverse) {
-            $priced = $price($goods);
-        }
+        // The goods' reverse charge is pricing's to decide (goods delivered at home, or out of the EU, are not sold
+        // under it; services still are).
+        $priced = $price();
         // A guest's summary was priced before it knew the email, so without an automatic discount for first orders
         // or once per customer. When that discount would make the order other than they saw (shipping no longer
         // free under a threshold, below the minimum, a code it does not combine with), the order is what they saw:
         // without it. Codes still go by the email.
         if ($owner->customerId === null && !$this->fits($priced, $command, $currency)) {
-            $seen = $price($goods, true);
+            $seen = $price(true);
             if ($this->fits($seen, $command, $currency)) {
                 $priced = $seen;
                 $forAnyone = true;
             }
         }
-        $reverse = OrderPricing::underReverseCharge($reverse, $goods, $priced);
+        $reverse = $priced['reverse_charge'];
         if (OrderPricing::unearnedGiven($priced, $this->currencies->decimals($currency))) {
             // Never charged for a free item it no longer earns (another address, a first order after all): the cart
             // is given what its coupons give now, for the shopper to see.
@@ -433,7 +431,7 @@ final readonly class CheckoutService
         // items either way. Only where the order costs the same written so.
         $asGiven = $this->given->ownAsGiven($contents->lines, $priced);
         if ($asGiven !== null) {
-            $written = $price($goods, $forAnyone, $asGiven);
+            $written = $price($forAnyone, $asGiven);
             if ($written['bill']->total()->equals($priced['bill']->total()) && $written['discounts']->refused === [] && !OrderPricing::unearnedGiven($written, $this->currencies->decimals($currency))) {
                 $priced = $written;
             } else {

@@ -13,6 +13,7 @@ use OrillaCart\Newsletter\Application\Dto\UpdateNewsletterSettings;
 use OrillaCart\Newsletter\Domain\NewsletterRuleViolation;
 use OrillaCart\Newsletter\Domain\NewsletterSettings;
 use OrillaCart\Newsletter\Domain\NewsletterSettingsRepository;
+use OrillaCart\Newsletter\Domain\SignUp;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
@@ -58,7 +59,7 @@ final readonly class Newsletter
     }
 
     /**
-     * A list turned on gets everyone subscribed so far.
+     * A list turned on gets everyone subscribed so far, and is told of everyone who left.
      *
      * @throws NewsletterRuleViolation for a list no add-on brings, or words too long
      */
@@ -103,7 +104,8 @@ final readonly class Newsletter
 
     /**
      * Someone ticked the box: they are subscribed, with the words the box had, and the lists hear of it. Signing
-     * up again while subscribed changes nothing. When the shop confirms new sign-ups by email (the default, as the
+     * up again while subscribed changes nothing; while waiting to confirm, it keeps what they first agreed to and
+     * sends the link again. When the shop confirms new sign-ups by email (the default, as the
      * GDPR expects one to prove it), they are asked to, and only once they followed the link are they on the
      * newsletter and do the lists hear of them: nobody signs up an address that is not theirs.
      *
@@ -114,12 +116,16 @@ final readonly class Newsletter
         $this->transactions->run(function () use ($email, $firstName, $lastName, $source, $customerId): void {
             $consent = $this->offer() ?? throw new NewsletterRuleViolation('The shop has no newsletter to sign up for.', 'orillacart_no_newsletter');
             $confirm = $this->settings->load()->confirmNew;
+            $signUp = new SignUp($firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm);
             $subscriber = $this->subscribers->findByEmail($email);
+            $waiting = $subscriber?->isPending() ?? false;
             if ($subscriber === null) {
-                $subscriber = new Subscriber($email, $firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm);
-            } elseif (!$subscriber->subscribe($firstName, $lastName, $consent, $source, $this->clock->now(), $customerId, $confirm)) {
+                $subscriber = new Subscriber($email, $signUp);
+            } elseif (!$subscriber->subscribe($signUp) && !$waiting) {
                 return;
             }
+            // One still waiting keeps what they agreed to, and is sent the link again (once, however often asked
+            // while it waits to go): they may have lost the first.
             $this->subscribers->save($subscriber);
             if ($subscriber->isPending()) {
                 // Asked in the language they signed up in, by a job in the mail lane, as the shop's other emails.
@@ -256,14 +262,20 @@ final readonly class Newsletter
         }
     }
 
+    /**
+     * A list turned on hears of everyone subscribed, and of everyone who left: it may have them from before it was
+     * turned off, and an unsubscribe made meanwhile must reach it too.
+     */
     private function sendEveryone(string $list): void
     {
-        $after = 0;
-        do {
-            $page = $this->subscribers->subscribed($after, self::BATCH);
-            $this->jobs->pushMany(SyncSubscriber::TYPE, array_map(static fn(Subscriber $subscriber): array => ['key' => "{$list}:{$subscriber->email()}", 'payload' => ['list' => $list, 'email' => $subscriber->email()]], $page));
-            $after = $page === [] ? $after : $page[\count($page) - 1]->id();
-        } while (\count($page) === self::BATCH);
+        foreach ([$this->subscribers->subscribed(...), $this->subscribers->unsubscribed(...)] as $pages) {
+            $after = 0;
+            do {
+                $page = $pages($after, self::BATCH);
+                $this->jobs->pushMany(SyncSubscriber::TYPE, array_map(static fn(Subscriber $subscriber): array => ['key' => "{$list}:{$subscriber->email()}", 'payload' => ['list' => $list, 'email' => $subscriber->email()]], $page));
+                $after = $page === [] ? $after : $page[\count($page) - 1]->id();
+            } while (\count($page) === self::BATCH);
+        }
     }
 
     /**

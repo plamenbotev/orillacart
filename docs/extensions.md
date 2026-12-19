@@ -127,9 +127,11 @@ A gateway whose provider can give money back implements `RefundsPayments`; the o
 
 - `refund($request, $settings)` refunds `$request->amount` of the payment, found by its `reference` or
   `transactionId` (as the outcome gave them). Return `RefundResult::done($providerId)`, or `pending()` when the
-  provider finishes it later. Throw `RefundRefused` with the reason when the provider says no, and
-  `ProviderUnavailable` when it does not answer: the refund then waits, and the shop tries it again with the same
-  `$request->id`. Pass that id to the provider as its idempotency key, so a retry never refunds twice.
+  provider finishes it later. Throw `RefundRefused` with the reason only when the provider says no: the refund
+  fails, for good. Throw `ProviderUnavailable` when it does not answer, is busy, or is still working on the same
+  id (an HTTP 409 for the idempotency key): the refund then waits, and the shop tries it again with the same
+  `$request->id`. Pass that id to the provider as its idempotency key, so a retry never refunds twice. Sort the
+  provider's answers in one place of the gateway, so every call reads them alike.
 - A refund made at the provider's own site reaches the shop as a notification: return
   `PaymentOutcome::refunded($reference, $refundId, $amount, $currency, $transactionId)`. The shop records it once
   per `$refundId`, and recognises its own refunds by that id. Say the currency: one other than the payment's is
@@ -148,6 +150,16 @@ Version 3 lets the shop ask the provider itself, every hour, so payments settle 
 - `ChecksRefunds::checkRefund($reference, $settings)` says how a refund accepted with `pending()` stands:
   `RefundResult::done()`, `pending()` while it waits, or throw `RefundRefused` when the provider gave up on it
   (the refund fails and the order is flagged for the shop).
+
+Version 36 lets the shop find a refund whose answer never came, as a provider keeps an idempotency key for a while
+only (Stripe a day):
+
+- `FindsRefunds::findRefund($request, $settings)` looks for the refund the provider made under the shop's
+  `$request->id` (sent with it, as metadata or a custom id): `RefundResult::done()` or `pending()` for it, null
+  when the provider made none, or `RefundRefused` when it gave up on it. The shop asks before it sends a refund
+  again 20 hours after it was first sent, and every hour for refunds waiting a quarter of an hour or more. A
+  gateway without it cannot have such a refund sent again after 20 hours: the shop manager is told to check at
+  the provider and give it up.
 
 Version 34 lets the shop close a payment the customer left open before the order is paid again:
 
@@ -168,7 +180,10 @@ the sandbox and back never cancels an order the other mode does not know.
 How the shop reads outcomes, whatever the gateway: a customer who comes back through the cancel address ends the
 payment but not the order, which may still be paid (the time the shop gives unpaid orders cancels it); and once
 an order started another payment (paid another way through "Pay now"), what an earlier one says moves the order
-only when it is money: an earlier payment completing on an order already paid flags it "Needs attention".
+only when it is money: an earlier payment completing on an order already paid flags it "Needs attention". Such a
+second payment is surplus: refunds from the order are given back from the payment that paid it (the one of the
+transaction the order was marked paid with), and a refund of the surplus payment, made at the provider, is
+recorded against that payment and leaves the order as it is.
 
 `tests/Fixtures/Extension/TestPayGateway.php` is a complete example, and the shop's PayPal gateway
 (`src/Payment/Application/PayPal/PayPalGateway.php`) is built the same way.
@@ -456,7 +471,8 @@ unfiltered HTML, whoever's request runs the add-on. The `ProductSummary` answere
 name or a category, drafts too, newest first. `$registry->attributeSets()` reads (`all()`) and saves (`save($id,
 $name, $attributes, $active)`, a null id making one) attribute sets, keeping ids the same way, and
 `$registry->categories()` lists the categories by path (`all()`) and answers one's id, made where missing
-(`ensure('Kitchen > Mugs')`).
+(`ensure('Kitchen > Mugs')`). In a path a name's own `>`, `|` or backslash is written `\>`, `\|` or `\\`, as the
+products file writes them; a tag with a `|` is one tag.
 
 ## Listing products for shoppers
 

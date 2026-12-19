@@ -212,6 +212,37 @@ export const writeFile = ( id: string, path: string, content: string ) =>
 		data: { content },
 	} );
 
+/**
+ * Makes a new, empty file; a path the extension has already is refused (409 orillacart_extension_file_exists)
+ * and its file kept.
+ *
+ * @param id   The extension's id.
+ * @param path The new file's path.
+ */
+export const createFile = ( id: string, path: string ) =>
+	apiFetch< Extension >( {
+		path: `${ BASE }/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
+		method: 'PUT',
+		data: { content: '', new: true },
+	} );
+
+/**
+ * The keys of the extensions' data in the page's cache (shared/query). What hangs off one extension changes with
+ * its files, so its key carries when they were last saved.
+ */
+export const extensionKeys = {
+	all: [ 'extensions' ] as const,
+	versions: ( id: string, saved: string ) =>
+		[ 'extensions', id, 'versions', saved ] as const,
+	translations: ( id: string, saved: string ) =>
+		[ 'extensions', id, 'translations', saved ] as const,
+	runs: ( id: string ) => [ 'extensions', id, 'runs' ] as const,
+	recordings: ( id: string ) => [ 'extensions', id, 'recordings' ] as const,
+	original: ( id: string, path: string ) =>
+		[ 'extensions', id, 'original', path ] as const,
+	reference: [ 'script-reference' ] as const,
+};
+
 export const deleteFile = ( id: string, path: string ) =>
 	apiFetch< Extension >( {
 		path: `${ BASE }/extensions/${ id }/files/${ encodeURIComponent( path ) }`,

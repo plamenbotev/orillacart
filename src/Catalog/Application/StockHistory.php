@@ -13,6 +13,8 @@ use OrillaCart\Inventory\Domain\MovementSearch;
 use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockItemKind;
 use OrillaCart\Inventory\Domain\StockReason;
+use OrillaCart\Settings\Application\ShopCalendar;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Users\UserNames;
 
 /**
@@ -26,6 +28,7 @@ final readonly class StockHistory
         private StockItemNames $names,
         private ProductRepository $products,
         private UserNames $users,
+        private ShopCalendar $calendar,
     ) {}
 
     public function history(StockHistoryQuery $query): StockHistoryView
@@ -35,8 +38,8 @@ final readonly class StockHistory
             $query->stockroom,
             $query->reason === null ? null : StockReason::from($query->reason),
             $query->order,
-            $query->from === null ? null : new \DateTimeImmutable($query->from),
-            $query->before === null ? null : new \DateTimeImmutable($query->before),
+            $query->from === null ? null : ShopTime::moment($query->from, $this->calendar->timezone()),
+            $query->before === null ? null : ShopTime::moment($query->before, $this->calendar->timezone()),
         );
         [$movements, $total] = $this->stock->movements($search, ($query->page - 1) * $query->perPage, $query->perPage);
         $names = $this->names->of(array_map(static fn(MovementView $movement) => $movement->item, $movements));

@@ -7,9 +7,12 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 use OrillaCart\Tax\Domain\ExemptionStatus;
 use OrillaCart\Tax\Domain\TaxExemption;
 use OrillaCart\Tax\Domain\TaxExemptionRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, TaxExemption> */
     private array $exemptions = [];
     private int $nextId = 1;
@@ -29,6 +32,7 @@ final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
 
     public function save(TaxExemption $exemption): void
     {
+        $this->written('A tax exemption');
         $id = new \ReflectionProperty(TaxExemption::class, 'id');
         if ($id->getValue($exemption) === null) {
             $id->setValue($exemption, $this->nextId++);
@@ -38,6 +42,7 @@ final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
 
     public function remove(TaxExemption $exemption): void
     {
+        $this->written('A tax exemption');
         unset($this->exemptions[$exemption->id()]);
     }
 
@@ -49,6 +54,7 @@ final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
 
     public function removeOfCustomer(int $customerId): void
     {
+        $this->written('A tax exemption');
         foreach ($this->ofCustomer($customerId) as $exemption) {
             $this->remove($exemption);
         }

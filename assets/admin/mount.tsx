@@ -1,5 +1,6 @@
 import { createRoot } from '@wordpress/element';
 
+import { ServerData } from './shared/query';
 import './shared/ui/admin.css';
 import './shared/screen.css';
 import type { ComponentType } from 'react';
@@ -25,7 +26,11 @@ export function mountAdminApp(
 	}
 
 	const root = createRoot( container );
-	root.render( <App /> );
+	root.render(
+		<ServerData>
+			<App />
+		</ServerData>
+	);
 
 	return root;
 }

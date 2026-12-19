@@ -19,6 +19,11 @@ class PriceRule
 {
     public const int MAX_NAME_LENGTH = 100;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -69,29 +74,22 @@ class PriceRule
     private bool $combines = false;
 
     /**
-     * @param list<int>       $groupIds
-     * @param list<int>       $productIds
-     * @param list<int>       $categoryIds
-     * @param list<int>       $brandIds
-     * @param list<PriceTier> $tiers
+     * @throws CatalogRuleViolation
      */
-    public function __construct(string $name, array $tiers, array $groupIds = [], array $productIds = [], array $categoryIds = [], array $brandIds = [], ?\DateTimeImmutable $startsAt = null, ?\DateTimeImmutable $endsAt = null, bool $withSales = false, bool $active = true, bool $withCoupons = true, bool $combines = false)
+    public function __construct(PriceRuleDraft $draft)
     {
-        $this->change($name, $tiers, $groupIds, $productIds, $categoryIds, $brandIds, $startsAt, $endsAt, $withSales, $active, $withCoupons, $combines);
+        $this->change($draft);
     }
 
     /**
-     * @param list<int>       $groupIds
-     * @param list<int>       $productIds
-     * @param list<int>       $categoryIds
-     * @param list<int>       $brandIds
-     * @param list<PriceTier> $tiers
-     *
      * @throws CatalogRuleViolation
      */
-    public function change(string $name, array $tiers, array $groupIds = [], array $productIds = [], array $categoryIds = [], array $brandIds = [], ?\DateTimeImmutable $startsAt = null, ?\DateTimeImmutable $endsAt = null, bool $withSales = false, bool $active = true, bool $withCoupons = true, bool $combines = false): void
+    public function change(PriceRuleDraft $draft): void
     {
-        $name = trim($name);
+        $name = trim($draft->name);
+        $tiers = $draft->tiers;
+        $startsAt = $draft->startsAt;
+        $endsAt = $draft->endsAt;
         if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH) {
             throw new CatalogRuleViolation('A price rule has a name of up to %d characters.', 'orillacart_invalid_price_rule', values: [self::MAX_NAME_LENGTH]);
         }
@@ -108,16 +106,16 @@ class PriceRule
         }
         $this->name = $name;
         $this->tiers = array_map(static fn(PriceTier $tier): array => ['min_quantity' => $tier->minQuantity, 'kind' => $tier->kind, 'value' => $tier->value->toFixed()], $tiers);
-        $this->groupIds = self::ids($groupIds);
-        $this->productIds = self::ids($productIds);
-        $this->categoryIds = self::ids($categoryIds);
-        $this->brandIds = self::ids($brandIds);
+        $this->groupIds = self::ids($draft->groupIds);
+        $this->productIds = self::ids($draft->productIds);
+        $this->categoryIds = self::ids($draft->categoryIds);
+        $this->brandIds = self::ids($draft->brandIds);
         $this->startsAt = $startsAt;
         $this->endsAt = $endsAt;
-        $this->withSales = $withSales;
-        $this->active = $active;
-        $this->withCoupons = $withCoupons;
-        $this->combines = $combines;
+        $this->withSales = $draft->withSales;
+        $this->active = $draft->active;
+        $this->withCoupons = $draft->withCoupons;
+        $this->combines = $draft->combines;
     }
 
     /**

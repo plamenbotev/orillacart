@@ -1154,11 +1154,12 @@ An extension as a file to keep or move: its id, name, version and files. Setting
 
 ### `PUT /extensions/{id}/files/{path}`
 
-Writes one file of an extension (a script ending in .ocs, or a template under templates/), making it when it is not there. An enabled extension keeps running its old files until it is enabled again; the answer's findings are the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
+Writes one file of an extension (a script ending in .ocs, or a template under templates/), making it when it is not there. Sent with `new: true` it only makes one: a path the extension has already is refused with 409 orillacart_extension_file_exists, and that file is kept. An enabled extension keeps running its old files until it is enabled again; the answer's findings are the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `content` (string)
+  - `new` (bool): default false
 
 ### `DELETE /extensions/{id}/files/{path}`
 
@@ -1749,7 +1750,7 @@ Takes a change to the price off an order on hold; one for the whole order goes f
 
 ### `POST /orders/{id}/anonymise`
 
-The customer asked to be forgotten: the order keeps its sums for the books, without their details. By hand, only once the order is completed, cancelled, refunded or failed, or older than the shop keeps its history.
+The customer asked to be forgotten: the order keeps its sums for the books, without their details. By hand, only once the order is completed, cancelled, refunded or failed, or older than the shop keeps its history. Erasing is the customers' right; the order as it is left is shown only to those who may also look at orders (204 for the others).
 
 - Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 
@@ -1807,7 +1808,7 @@ Changes how many downloads of a bought file are left and the last day it can be 
 
 ### `POST /orders/{id}/emails`
 
-Sends one of an order's emails again, such as when the customer lost it; answers whether the mail system took it.
+Sends one of an order's emails again, such as when the customer lost it; answers whether it went, and when it did not, why (`reason`): the order no longer has a reason for it (a reminder of payment for a paid order, an order made anonymous), its template failed, or the mail system did not take it.
 
 - Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -2260,7 +2261,7 @@ The customer holding the order's receipt asks to send some of its items back.
 
 ### `GET /record-fields/{kind}`
 
-The fields the enabled extensions declare on products, orders or customers: one section per extension, with each field's kind, label, help, choices and whether it is required or read-only. The admin builds the "Extensions" section of the record's screen from it; a record's values are in its own view under extensions.<id>. Nothing changes.
+The fields the enabled extensions declare on products, orders or customers: one section per extension, with each field's kind, label, help, choices and whether it is required or read-only. The admin builds the "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff answer that is the record: its view, and the answers to its changes alike. Nothing changes.
 
 - Who: any of the shop's staff
 
@@ -3287,14 +3288,14 @@ A webhook's test (POST …/ping: a webhook.ping event, sent by the background jo
 
 ### `POST /withdrawals`
 
-"Confirm withdrawal", from the link emailed to the order's address: the consumer's declaration, acknowledged at once by email.
+"Confirm withdrawal", from the link emailed to the order's address: the consumer's declaration, acknowledged at once by email. `items` names the items withdrawn from; left out, the whole order. An empty list is refused, never taken as all.
 
 - Who: anyone; needs a nonce (not with an API key); at most 20 an hour from each address
 - Body (JSON):
   - `token` (string): required; not empty; at most 200 characters
   - `name` (string): required; not empty; at most 200 characters
   - `confirmation_email` (string): required; not empty; an email
-  - `items` (list<ReturnItem>): at most 200 items
+  - `items` (list<ReturnItem>|null): 1 to 200 items
 
 ### `POST /withdrawals/links`
 

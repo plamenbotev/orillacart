@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\Money;
  * One rate charged on one line of an order, as returns are filed: who it is owed to, what it was charged on,
  * how much, and what refunds gave back.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'report_order_taxes')]
 #[ORM\Index(name: 'report_tax_day', columns: ['counted', 'currency', 'day'])]
 #[ORM\Index(name: 'report_tax_order', columns: ['order_id'])]

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Shipping\Domain\Region;
 use OrillaCart\Shipping\Domain\ShippingRate;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ShippingRateView
 {
     /**

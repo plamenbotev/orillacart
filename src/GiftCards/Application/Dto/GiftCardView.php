@@ -6,7 +6,9 @@ namespace OrillaCart\GiftCards\Application\Dto;
 
 use OrillaCart\GiftCards\Domain\GiftCard;
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class GiftCardView
 {
     public function __construct(

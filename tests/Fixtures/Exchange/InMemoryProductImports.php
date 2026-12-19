@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Exchange;
 
 use OrillaCart\Exchange\Domain\ProductImport;
 use OrillaCart\Exchange\Domain\ProductImportRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryProductImports implements ProductImportRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, ProductImport> */
     public array $imports = [];
     private int $nextId = 1;
@@ -26,6 +29,7 @@ final class InMemoryProductImports implements ProductImportRepository
 
     public function save(ProductImport $import): void
     {
+        $this->written('A product import');
         $id = new \ReflectionProperty(ProductImport::class, 'id');
         if ($id->getValue($import) === null) {
             $id->setValue($import, $this->nextId++);
@@ -57,6 +61,7 @@ final class InMemoryProductImports implements ProductImportRepository
 
     public function remove(ProductImport $import): void
     {
+        $this->written('A product import');
         unset($this->imports[$import->id()]);
     }
 }

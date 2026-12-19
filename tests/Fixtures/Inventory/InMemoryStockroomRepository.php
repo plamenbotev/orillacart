@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Inventory;
 
 use OrillaCart\Inventory\Domain\Stockroom;
 use OrillaCart\Inventory\Domain\StockroomRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryStockroomRepository implements StockroomRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, Stockroom> */
     private array $stockrooms = [];
     private int $nextId = 1;
@@ -33,6 +36,7 @@ final class InMemoryStockroomRepository implements StockroomRepository
 
     public function save(Stockroom $stockroom): void
     {
+        $this->written('A stockroom');
         $id = new \ReflectionProperty(Stockroom::class, 'id');
         if ($id->getValue($stockroom) === null) {
             $id->setValue($stockroom, $this->nextId++);
@@ -42,6 +46,7 @@ final class InMemoryStockroomRepository implements StockroomRepository
 
     public function remove(Stockroom $stockroom): void
     {
+        $this->written('A stockroom');
         unset($this->stockrooms[$stockroom->id()]);
         if ($this->onRemove !== null) {
             ($this->onRemove)($stockroom);

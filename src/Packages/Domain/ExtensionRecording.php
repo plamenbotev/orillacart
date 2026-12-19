@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * A recording of one run of an extension for its debugger (design 71): what ran, how it ended, the files it ran
  * and its steps. Kept a day at most (Recordings::KEPT_HOURS): it holds what the run saw.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'extension_recordings')]
 #[ORM\Index(name: 'extension_recording_recent', columns: ['extension', 'id'])]
 #[ORM\Index(name: 'extension_recording_at', columns: ['recorded_at'])]

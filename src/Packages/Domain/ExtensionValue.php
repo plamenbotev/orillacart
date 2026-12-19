@@ -22,6 +22,11 @@ class ExtensionValue
     public const string OBJECT = 'object';
     public const int MAX_TEXT = 191;
 
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -69,8 +74,11 @@ class ExtensionValue
         } elseif (\is_string($value)) {
             $this->valueText = self::indexedText($value);
             if (preg_match('/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?/', $value) === 1) {
+                // Indexed in UTC, as every moment is kept and compared: one with its zone is that moment, a day
+                // or a time without a zone (a date field's) is read as UTC's, as the queries read theirs.
                 try {
-                    $this->valueDate = new \DateTimeImmutable($value);
+                    $utc = new \DateTimeZone('UTC');
+                    $this->valueDate = new \DateTimeImmutable($value, $utc)->setTimezone($utc);
                 } catch (\Exception) {
                     // Looked like a date, was not one: text it stays.
                 }

@@ -1,10 +1,4 @@
-import {
-	createContext,
-	useCallback,
-	useContext,
-	useEffect,
-	useState,
-} from '@wordpress/element';
+import { createContext, useContext, useEffect } from '@wordpress/element';
 
 /**
  * The part of the screen a leave guard looks after (useLeaveGuard): the forms inside it register there, so the
@@ -82,25 +76,3 @@ export const differs = (
 						: value;
 	return JSON.stringify( a, replacer ) !== JSON.stringify( b, replacer );
 };
-
-/**
- * Guards a form against what was last loaded or saved (useUnsavedChanges): the form is unsaved while it differs
- * from that copy.
- *
- * @param form  The form's values; null while it loads.
- * @param scope The guard's part, as for useUnsavedChanges.
- * @return The function to give each value loaded or saved, as the form is set to it.
- */
-export function useSavedCopy< T >(
-	form: T | null,
-	scope?: symbol
-): ( saved: T | null ) => void {
-	const [ saved, setSaved ] = useState< { value: T | null } >( {
-		value: null,
-	} );
-	useUnsavedChanges(
-		form !== null && saved.value !== null && differs( form, saved.value ),
-		scope
-	);
-	return useCallback( ( value: T | null ) => setSaved( { value } ), [] );
-}

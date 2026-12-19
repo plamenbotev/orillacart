@@ -8,6 +8,7 @@ import { api } from './api';
 import { showBackInStock } from './backinstock';
 import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
 import { bindConditions, bindUploads } from './forms';
+import { allowButton, send } from './send';
 import {
 	bindGallery,
 	findIn,
@@ -133,10 +134,10 @@ export function bindAddToCart( form: HTMLFormElement ): void {
 		const button = form.querySelector< HTMLButtonElement >(
 			'button[type="submit"]'
 		);
-		clearErrors( form );
-		if ( button ) {
-			button.disabled = true;
+		if ( button?.disabled ) {
+			return;
 		}
+		clearErrors( form );
 		// The field that tells the server a browser without the script posted the form is not the API's.
 		const { orillacart_add_to_cart: _withoutScript, ...body } = formBody(
 			form,
@@ -145,13 +146,15 @@ export function bindAddToCart( form: HTMLFormElement ): void {
 				numbers: [ 'product_id', 'quantity' ],
 			}
 		);
-		const result = await api< CartSummary >( 'POST', '/cart/items', {
-			option_ids: [],
-			bundle_choices: [],
-			...body,
-		} );
-		if ( button ) {
-			button.disabled = false;
+		const result = await send( form, () =>
+			api< CartSummary >( 'POST', '/cart/items', {
+				option_ids: [],
+				bundle_choices: [],
+				...body,
+			} )
+		);
+		if ( result === null ) {
+			return;
 		}
 		if ( result.ok ) {
 			setCartCount( result.data.items );
@@ -210,7 +213,7 @@ async function showBundle(
 	if ( ! result.ok ) {
 		// Not sold without a price: the customer is told why the button is off, and may choose again.
 		if ( button ) {
-			button.disabled = true;
+			allowButton( form, button, false );
 		}
 		form.dataset.orillacartBundleFailed = '1';
 		showMessage(
@@ -255,7 +258,7 @@ async function showBundle(
 		quantity.max = String( result.data.available ?? 999 );
 	}
 	if ( button ) {
-		button.disabled = ! result.data.for_sale;
+		allowButton( form, button, result.data.for_sale );
 	}
 }
 
@@ -420,7 +423,11 @@ function showVariation(
 			} );
 		}
 		if ( button ) {
-			button.disabled = chosen.length > 0 && chosen.length === choices;
+			allowButton(
+				form,
+				button,
+				! ( chosen.length > 0 && chosen.length === choices )
+			);
 		}
 		return;
 	}
@@ -444,6 +451,6 @@ function showVariation(
 		quantity.max = String( variation.available ?? 999 );
 	}
 	if ( button ) {
-		button.disabled = ! variation.for_sale;
+		allowButton( form, button, variation.for_sale );
 	}
 }

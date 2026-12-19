@@ -22,4 +22,7 @@ interface ConsignmentRepository
     public function orderIdsNumbered(string $text, int $limit): array;
 
     public function save(Consignment $consignment): void;
+
+    /** A shipment whose booking the courier refused: it never was. */
+    public function remove(Consignment $consignment): void;
 }

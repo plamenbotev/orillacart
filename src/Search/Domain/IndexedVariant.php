@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * One way an indexed product is sold: a variation, or the product itself (under its own id) when it has none.
  * Price and stock filters hold for a variant, so "M, red, in stock" finds only a product with such a variation.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'search_variants')]
 #[ORM\Index(name: 'search_variant_product', columns: ['product_id', 'in_stock', 'price'])]
 class IndexedVariant

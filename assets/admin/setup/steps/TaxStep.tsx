@@ -4,13 +4,16 @@ import {
 	Notice,
 	SelectControl,
 	TextareaControl,
-	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import apiFetch from '@wordpress/api-fetch';
 
+import { DecimalControl } from '../../shared/MoneyControl';
+import { useServer } from '../../shared/query';
+import { fetchTaxProviders, setupKeys, type TaxProvider } from '../api';
 import { answered, flag, text, type StepProps } from './types';
+
+const NO_PROVIDERS: TaxProvider[] = [];
 
 /**
  * How the shop is registered for tax, asked as its country's tax works: VAT and the EU's One-Stop Shop, GST
@@ -35,19 +38,11 @@ export function TaxStep( { answers, profile, save, fail }: StepProps ) {
 	const [ note, setNote ] = useState(
 		text( given, 'small_business_note', profile?.small_business_note ?? '' )
 	);
-	const [ providers, setProviders ] = useState<
-		{ id: string; label: string }[]
-	>( [] );
+	const providers =
+		useServer( setupKeys.taxProviders, fetchTaxProviders, {
+			onError: fail,
+		} ).data ?? NO_PROVIDERS;
 	const [ busy, setBusy ] = useState( false );
-
-	useEffect( () => {
-		apiFetch< { providers: { id: string; label: string }[] } >( {
-			path: '/orillacart/v1/tax/settings',
-		} )
-			.then( ( settings ) => setProviders( settings.providers ) )
-			.catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
 
 	if ( profile === null ) {
 		return (
@@ -111,14 +106,12 @@ export function TaxStep( { answers, profile, save, fail }: StepProps ) {
 				</p>
 			) }
 			{ system === 'unknown' ? (
-				<TextControl
-					__next40pxDefaultSize
+				<DecimalControl
 					label={ __( 'Tax rate the shop charges, %', 'orillacart' ) }
 					help={ __(
 						'OrillaCart knows no rates for this country. Leave it empty to charge none.',
 						'orillacart'
 					) }
-					inputMode="decimal"
 					value={ ownRate }
 					onChange={ setOwnRate }
 				/>

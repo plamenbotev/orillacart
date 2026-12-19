@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Payment\Domain\Refund;
 use OrillaCart\Payment\Domain\RefundRepository;
 use OrillaCart\Payment\Domain\RefundStatus;
+use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineRefundRepository implements RefundRepository
 {
@@ -16,13 +16,7 @@ final readonly class DoctrineRefundRepository implements RefundRepository
 
     public function find(int $id, bool $lock = false): ?Refund
     {
-        $refund = $this->entityManager->find(Refund::class, $id);
-        if ($refund !== null && $lock) {
-            // Read again under the lock: a copy loaded earlier in the request may be older than the row.
-            $this->entityManager->refresh($refund, LockMode::PESSIMISTIC_WRITE);
-        }
-
-        return $refund;
+        return $lock ? LockedReads::find($this->entityManager, Refund::class, $id) : $this->entityManager->find(Refund::class, $id);
     }
 
     public function findByProviderReference(string $gateway, string $reference): ?Refund
@@ -36,10 +30,17 @@ final readonly class DoctrineRefundRepository implements RefundRepository
         return $this->entityManager->getRepository(Refund::class)->findBy(['orderId' => $orderId], ['id' => 'ASC']);
     }
 
-    public function accepted(int $limit): array
+    public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array
     {
         /** @var list<Refund> */
-        return $this->entityManager->getRepository(Refund::class)->findBy(['status' => RefundStatus::Accepted], ['id' => 'ASC'], $limit);
+        return $this->entityManager->createQueryBuilder()->select('r')->from(Refund::class, 'r')
+            ->where('r.status = :accepted OR (r.status = :pending AND r.createdAt <= :before)')
+            ->setParameter('accepted', RefundStatus::Accepted)->setParameter('pending', RefundStatus::Pending)->setParameter('before', $sentBefore)
+            // Never checked first (NULL sorts first ascending), then the longest ago.
+            ->orderBy('r.checkedAt', 'ASC')->addOrderBy('r.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     public function save(Refund $refund): void

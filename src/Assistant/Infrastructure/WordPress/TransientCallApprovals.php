@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
 use OrillaCart\Assistant\Application\CallApprovals;
+use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
@@ -56,11 +57,11 @@ final readonly class TransientCallApprovals implements CallApprovals
         );
     }
 
-    public function ask(Caller $caller, string $call, string $title, string $risk, string $what, int $seconds, string $tool = '', int $allowFor = 0): CallApproval
+    public function ask(Caller $caller, ApprovalRequest $request, int $seconds): CallApproval
     {
-        $approval = new CallApproval(bin2hex(random_bytes(16)), $caller->userId, $caller->keyId, $call, $title, $risk, $what, CallApproval::WAITING, time() + $seconds, $tool, $allowFor);
+        $approval = new CallApproval(bin2hex(random_bytes(16)), $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, time() + $seconds, $request->tool, $request->allowFor);
         $this->save($approval);
-        set_transient(self::BY_CALL . self::callKey($caller->userId, $caller->keyId, $call), $approval->token, $seconds);
+        set_transient(self::BY_CALL . self::callKey($caller->userId, $caller->keyId, $request->call), $approval->token, $seconds);
 
         return $approval;
     }

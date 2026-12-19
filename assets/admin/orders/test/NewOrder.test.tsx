@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { NewOrder } from '../NewOrder';
+import { fill } from '../../shared/testing';
 
 jest.mock( '@wordpress/api-fetch' );
 const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
@@ -67,7 +68,11 @@ describe( 'NewOrder', () => {
 	beforeAll( () => {
 		Element.prototype.scrollIntoView = jest.fn();
 	} );
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		// The form is gone before its mock is: a quote it still asks for would get no answer.
+		cleanup();
+		mockedFetch.mockReset();
+	} );
 
 	it( 'takes an order for a customer, priced as it is entered', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -108,10 +113,10 @@ describe( 'NewOrder', () => {
 			return Promise.resolve( { number: 12 } );
 		} );
 		const onCreated = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <NewOrder onCreated={ onCreated } onBack={ jest.fn() } /> );
 
-		await user.type( screen.getByLabelText( 'Account' ), 'Ada' );
+		await fill( user, screen.getByLabelText( 'Account' ), 'Ada' );
 		await user.click(
 			await screen.findByRole( 'option', { name: /Ada Lovelace/ } )
 		);
@@ -120,7 +125,7 @@ describe( 'NewOrder', () => {
 		);
 		expect( screen.getByLabelText( 'City' ) ).toHaveValue( 'Sofia' );
 
-		await user.type( screen.getByLabelText( 'Add a product' ), 'Lam' );
+		await fill( user, screen.getByLabelText( 'Add a product' ), 'Lam' );
 		await user.click(
 			await screen.findByRole( 'option', { name: 'Lamp' } )
 		);
@@ -203,14 +208,15 @@ describe( 'NewOrder', () => {
 			}
 			return Promise.resolve( { number: 13 } );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <NewOrder onCreated={ jest.fn() } onBack={ jest.fn() } /> );
 
-		await user.type(
+		await fill(
+			user,
 			screen.getByLabelText( 'Email' ),
 			'trial@example.com'
 		);
-		await user.type( screen.getByLabelText( 'Add a product' ), 'Lam' );
+		await fill( user, screen.getByLabelText( 'Add a product' ), 'Lam' );
 		await user.click(
 			await screen.findByRole( 'option', { name: 'Lamp' } )
 		);
@@ -275,26 +281,33 @@ describe( 'NewOrder', () => {
 			}
 			return Promise.resolve( { number: 13 } );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <NewOrder onCreated={ jest.fn() } onBack={ jest.fn() } /> );
 
-		await user.type(
+		await fill(
+			user,
 			screen.getByLabelText( 'Email' ),
 			'buyer@example.com'
 		);
-		await user.type( screen.getByLabelText( 'Add a product' ), 'Lam' );
+		await fill( user, screen.getByLabelText( 'Add a product' ), 'Lam' );
 		await user.click(
 			await screen.findByRole( 'option', { name: 'Lamp' } )
 		);
 		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
 
-		await user.type( screen.getByLabelText( 'VAT number' ), 'DE000' );
+		await fill( user, screen.getByLabelText( 'VAT number' ), 'DE000' );
 		expect(
-			await screen.findByText( 'VIES does not know this VAT number.' )
+			await screen.findByText( 'VIES does not know this VAT number.', {
+				selector: '.components-notice__content',
+			} )
 		).toBeVisible();
 
 		await user.clear( screen.getByLabelText( 'VAT number' ) );
-		await user.type( screen.getByLabelText( 'VAT number' ), 'DE123456789' );
+		await fill(
+			user,
+			screen.getByLabelText( 'VAT number' ),
+			'DE123456789'
+		);
 		expect(
 			await screen.findByText( /Reverse charge: the customer accounts/ )
 		).toBeVisible();
@@ -315,5 +328,27 @@ describe( 'NewOrder', () => {
 		expect( created?.[ 0 ].data ).toEqual(
 			expect.objectContaining( { vat_number: 'DE123456789' } )
 		);
+	} );
+
+	it( 'asks before going back with an order half entered', async () => {
+		mockedFetch.mockImplementation( () =>
+			Promise.resolve( { customers: [], total: 0, page: 1, pages: 1 } )
+		);
+		const onBack = jest.fn();
+		const user = userEvent.setup( { delay: null } );
+		render( <NewOrder onCreated={ jest.fn() } onBack={ onBack } /> );
+
+		await fill( user, screen.getByLabelText( 'Email' ), 'ada@example.com' );
+		await user.click(
+			screen.getByRole( 'button', { name: /All orders/ } )
+		);
+
+		expect( onBack ).not.toHaveBeenCalled();
+		await user.click(
+			within( screen.getByRole( 'dialog' ) ).getByRole( 'button', {
+				name: 'Leave without saving',
+			} )
+		);
+		expect( onBack ).toHaveBeenCalled();
 	} );
 } );

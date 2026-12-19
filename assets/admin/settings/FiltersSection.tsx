@@ -1,18 +1,22 @@
 import { Button, Notice } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import { useConfirm } from '../shared/useConfirm';
 import { FilterModal } from './FilterModal';
 import {
 	deleteFilter,
 	fetchAttributeNames,
 	fetchFilters,
+	filterKeys,
 	type SearchFilter,
 } from './filters';
 import { EmptyState, notify, Section, Skeleton } from '../shared/ui';
+
+const NO_NAMES: string[] = [];
 
 /**
  * In the shop's order, as the storefront lists them.
@@ -29,27 +33,25 @@ const ordered = ( filters: SearchFilter[] ): SearchFilter[] =>
  * edited in a dialog and saved there.
  */
 export function FiltersSection() {
-	const [ filters, setFilters ] = useState< SearchFilter[] | null >( null );
-	const [ names, setNames ] = useState< string[] >( [] );
+	const [ error, setError ] = useState< string | null >( null );
+	const fail = ( reason: unknown ) => setError( errorMessage( reason ) );
+	const loaded = useServer( filterKeys.filters, fetchFilters, {
+		onError: fail,
+	} ).data;
+	const filters = loaded === undefined ? null : ordered( loaded );
+	const names =
+		useServer( filterKeys.attributeNames, fetchAttributeNames, {
+			onError: fail,
+		} ).data ?? NO_NAMES;
+	const setFilters = ( next: SearchFilter[] ) =>
+		remember( filterKeys.filters, next );
 	/** The filter being edited, null for a new one; undefined when the dialog is closed. */
 	const [ editing, setEditingNow ] = useState< SearchFilter | null >();
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
 	const setEditing = ( next: Parameters< typeof setEditingNow >[ 0 ] ) =>
 		next !== editing && guard( () => setEditingNow( next ) );
-	const [ error, setError ] = useState< string | null >( null );
 	const [ confirmation, confirm ] = useConfirm();
-
-	useEffect( () => {
-		Promise.all( [ fetchFilters(), fetchAttributeNames() ] )
-			.then( ( [ loaded, attributeNames ] ) => {
-				setFilters( ordered( loaded ) );
-				setNames( attributeNames );
-			} )
-			.catch( ( reason: unknown ) => setError( errorMessage( reason ) ) );
-	}, [] );
-
-	const fail = ( reason: unknown ) => setError( errorMessage( reason ) );
 
 	return (
 		<Section
@@ -143,22 +145,28 @@ export function FiltersSection() {
 													),
 													filter.label
 												),
-												() =>
-													void deleteFilter(
-														filter.id
-													)
-														.then( () =>
-															setFilters(
-																filters.filter(
+												async () => {
+													try {
+														await deleteFilter(
+															filter.id
+														);
+														remember<
+															SearchFilter[]
+														>(
+															filterKeys.filters,
+															( list ) =>
+																list?.filter(
 																	(
 																		current
 																	) =>
 																		current.id !==
 																		filter.id
 																)
-															)
-														)
-														.catch( fail ),
+														);
+													} catch ( reason ) {
+														fail( reason );
+													}
+												},
 												__( 'Remove', 'orillacart' )
 											)
 										}

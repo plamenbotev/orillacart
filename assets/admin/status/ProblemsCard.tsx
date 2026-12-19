@@ -5,13 +5,14 @@ import {
 	CardHeader,
 	Notice,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { shopDateTime } from '../shared/dates';
 import { errorMessage } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
-import { clearProblems, fetchProblems, type ProblemPage } from './api';
+import { reload, useServer } from '../shared/query';
+import { clearProblems, fetchProblems, statusKeys } from './api';
 
 /**
  * What went wrong that the shop should hear of: a payment or refund it could not record, an email that did not
@@ -20,20 +21,16 @@ import { clearProblems, fetchProblems, type ProblemPage } from './api';
  */
 export function ProblemsCard() {
 	const [ page, setPage ] = useState( 1 );
-	const [ problems, setProblems ] = useState< ProblemPage | null >( null );
-	const [ error, setError ] = useState< string | null >( null );
+	const read = useServer(
+		statusKeys.problems( page ),
+		() => fetchProblems( page ),
+		{ keepPrevious: true }
+	);
+	const problems = read.data ?? null;
+	const [ failed, setError ] = useState< string | null >( null );
+	const error =
+		failed ?? ( read.error === null ? null : errorMessage( read.error ) );
 	const [ confirmation, confirm ] = useConfirm();
-	const load = () =>
-		fetchProblems( page )
-			.then( setProblems )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-
-	useEffect( () => {
-		void load();
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- loads again for each page
-	}, [ page ] );
 
 	const pages =
 		problems === null
@@ -131,7 +128,9 @@ export function ProblemsCard() {
 											void clearProblems()
 												.then( () => {
 													setPage( 1 );
-													return load();
+													return reload(
+														statusKeys.allProblems
+													);
 												} )
 												.catch( ( failure: unknown ) =>
 													setError(

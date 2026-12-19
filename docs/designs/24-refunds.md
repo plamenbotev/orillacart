@@ -12,6 +12,22 @@ Status: built (2026-10-18). Fitted to the extension API (27): the contract is `R
   tries it again (same idempotency key) or gives it up, and PayPal's webhook completes it if it arrives. One the
   provider accepted to finish later is accepted, and checked every hour (`ChecksRefunds`, `Refunds::reconcile`)
   until it is done or failed; another refund of the order waits until then.
+- What a provider answers is sorted in one place per gateway (`ProviderAnswer`, PLAN 1077): a no fails the
+  refund; the provider away, busy, or still working on the same idempotency key (HTTP 409) leaves it pending.
+- A provider keeps an idempotency key for a while only (Stripe a day). A pending refund first sent 20 hours ago or
+  more is looked up at the provider by the shop's id before it is sent again (`FindsRefunds`, PLAN 1078), and
+  the hourly check looks up every pending refund that waited a quarter of an hour: what the provider made is
+  recorded, never made twice. A gateway that cannot look one up does not send it again after 20 hours; the shop
+  checks at the provider and gives it up. The hourly check takes the least recently checked refunds first, each
+  marked as checked before its provider is asked (`checked_at`, PLAN 1081).
+- The id a refund is sent under (`RefundRequest::$id`, the idempotency key) carries the site's mark, as a
+  payment's does, and is kept with the refund (`request_key`): a copy of the shop on the same PayPal or Stripe
+  account never gets this shop's answer for its own refund. Refunds first sent before keep the id they were sent
+  with ("orillacart-refund-12"), so none is ever sent under a second id.
+- The order's money is given back from the payment that paid it (`PaymentThatPaid`, PLAN 1076): the payment of
+  the transaction the order was marked paid with. Another payment that completed for the paid order (a payment
+  left open and finished after paying again) is surplus: a refund of it made at the provider is recorded against
+  that payment, up to what it had, and leaves the order as it is (no status, downloads or credit note change).
 - Owed (backordered) items are refunded first, as they never left the stockroom; the stock the rest took goes
   back, from the last stockroom first, when the shop puts the items back in stock.
 - Paid orders are no longer cancelled or moved to Refunded from the status list: they leave by refunding, so the

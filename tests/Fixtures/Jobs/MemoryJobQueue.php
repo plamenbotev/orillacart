@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Jobs;
 
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
+use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
@@ -42,6 +43,16 @@ final class MemoryJobQueue implements JobQueue
             }
             $this->jobs[$this->nextId++] = ['queue' => $job->queue, 'type' => $job->type, 'key' => $job->uniqueKey, 'payload' => $job->payload, 'version' => 1, 'attempts' => 0, 'at' => $job->availableAt, 'lockedUntil' => null, 'error' => null];
         }
+    }
+
+    public function add(NewJob $job, \DateTimeImmutable $now): bool
+    {
+        if ($job->uniqueKey !== null && $this->find($job->type, $job->uniqueKey) !== null) {
+            return false;
+        }
+        $this->push([$job], $now);
+
+        return true;
     }
 
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool

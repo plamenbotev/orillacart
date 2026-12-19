@@ -16,7 +16,6 @@ import {
 	BaseControl,
 	Button,
 	ColorPalette,
-	ComboboxControl,
 	PanelBody,
 	Placeholder,
 	SelectControl,
@@ -24,12 +23,13 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
 import { attach } from '../extension-frame/host';
-import { fetchProducts, fetchTerms, type Named } from '../shared/CatalogTokens';
+import { useTerms } from './choices';
+import { ProductChooser } from './ProductChooser';
 
 type Kind =
 	| 'text'
@@ -88,32 +88,12 @@ function ProductSetting( {
 	value: number;
 	onChange: ( id: number | undefined ) => void;
 } ) {
-	const [ found, setFound ] = useState< Named[] >( [] );
-	useEffect( () => {
-		if ( value > 0 ) {
-			fetchProducts( { include: [ value ] } )
-				.then( setFound )
-				.catch( () => setFound( [] ) );
-		}
-	}, [ value ] );
 	return (
-		<ComboboxControl
-			__next40pxDefaultSize
+		<ProductChooser
 			label={ label }
 			help={ help }
-			value={ value > 0 ? String( value ) : null }
-			options={ found.map( ( product ) => ( {
-				label: product.name,
-				value: String( product.id ),
-			} ) ) }
-			onFilterValueChange={ ( search ) => {
-				if ( search.trim().length >= 2 ) {
-					fetchProducts( { search } )
-						.then( setFound )
-						.catch( () => setFound( [] ) );
-				}
-			} }
-			onChange={ ( id ) => onChange( Number( id ) || undefined ) }
+			value={ value }
+			onChange={ ( id ) => onChange( id || undefined ) }
 		/>
 	);
 }
@@ -138,12 +118,7 @@ function CategorySetting( {
 	value: number;
 	onChange: ( id: number | undefined ) => void;
 } ) {
-	const [ terms, setTerms ] = useState< Named[] >( [] );
-	useEffect( () => {
-		fetchTerms( CATEGORIES )
-			.then( setTerms )
-			.catch( () => setTerms( [] ) );
-	}, [] );
+	const terms = useTerms( CATEGORIES );
 	return (
 		<SelectControl
 			__next40pxDefaultSize

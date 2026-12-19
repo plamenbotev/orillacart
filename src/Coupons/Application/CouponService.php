@@ -16,7 +16,9 @@ use OrillaCart\Coupons\Domain\CouponNotFound;
 use OrillaCart\Coupons\Domain\CouponRepository;
 use OrillaCart\Coupons\Domain\CouponRuleViolation;
 use OrillaCart\Coupons\Domain\CouponTerms;
+use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Application\ContentTranslations;
 use OrillaCart\Translations\Application\TranslationPackages;
@@ -35,6 +37,7 @@ final readonly class CouponService
         private Transactions $transactions,
         private TranslationPackages $packages,
         private ProductContent $content,
+        private ShopCalendar $calendar,
     ) {}
 
     public function coupons(CouponQuery $query): CouponPageView
@@ -172,7 +175,7 @@ final readonly class CouponService
         // Products picked in the admin's language are their originals, the products (design 51).
         $products = fn(array $ids): array => $this->translations->originals(array_values(array_map(intval(...), array_filter($ids, is_numeric(...)))));
         $money = static fn(?string $amount): ?Money => $amount === null || $amount === '' ? null : Money::of($amount);
-        $moment = static fn(?string $at): ?\DateTimeImmutable => $at === null || $at === '' ? null : new \DateTimeImmutable($at)->setTimezone(new \DateTimeZone('UTC'));
+        $moment = fn(?string $at): ?\DateTimeImmutable => $at === null || $at === '' ? null : ShopTime::moment($at, $this->calendar->timezone());
         $ids = static fn(array $ids): array => array_values(array_map(intval(...), array_filter($ids, is_numeric(...))));
 
         return new CouponTerms(

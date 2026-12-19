@@ -1,6 +1,25 @@
 import apiFetch from '@wordpress/api-fetch';
 
+import { paymentMethodsKey } from '../payments/api';
+import { geographyKeys } from '../shared/geography';
+
 const BASE = '/orillacart/v1/setup';
+
+/** The keys of the setup's data in the page's cache (shared/query). */
+export const setupKeys = {
+	answers: [ 'setup', 'answers' ] as const,
+	profile: ( country: string ) =>
+		[ 'setup', 'country-profile', country ] as const,
+	sampleData: [ 'setup', 'sample-data' ] as const,
+	readiness: [ 'setup', 'readiness' ] as const,
+	opening: [ 'setup', 'opening' ] as const,
+	zones: [ 'setup', 'shipping-zones' ] as const,
+	shippingMethods: [ 'shipping', 'methods' ] as const,
+	countries: geographyKeys.countries,
+	states: geographyKeys.states,
+	paymentMethods: paymentMethodsKey,
+	taxProviders: [ 'setup', 'tax-providers' ] as const,
+};
 
 export function fetchSetup(): Promise< { finished: boolean } > {
 	return apiFetch( { path: BASE } );
@@ -213,4 +232,18 @@ export function sendTestEmail(): Promise< { to: string; sent: boolean } > {
 		method: 'POST',
 		data: {},
 	} );
+}
+
+/** A tax provider the shop can ask for rates, as the tax settings list them. */
+export interface TaxProvider {
+	id: string;
+	label: string;
+}
+
+/** The tax providers the shop can ask for rates. */
+export function fetchTaxProviders(): Promise< TaxProvider[] > {
+	return apiFetch< { providers: TaxProvider[] } >( {
+		path: '/orillacart/v1/tax/settings',
+		// A site whose settings name none offers none.
+	} ).then( ( settings ) => settings.providers ?? [] );
 }

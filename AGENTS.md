@@ -85,7 +85,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   provider's error means, how a list cell is written), find its owner and call it; if two places decide it, make
   one call the other in the same change. A fix goes to the owner, never to the copy where the bug showed.
 - **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
-  them optional (a PHPStan rule); more is a request object with named constructors.
+  them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
+  (`wp_mail`, `get_the_title`, `set_role`, the default zone): PHPStan refuses them elsewhere.
 - **Nothing leaves inside a transaction.** Mail sent in one is queued with it; an outbound request in one is a
   broken contract. Ask a provider before the transaction that records its answer, or after it.
 - **Every change runs in a transaction, and is checked before it starts.** Parse and refuse first, then change.
@@ -99,7 +100,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 - **A view names the right it needs** (`#[Shows]`); the route's right is not enough.
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
   output; a host limit is not catchable by the script.
-- **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock.
+- **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock, and
+  read text through `ShopTime` (a PHPStan rule refuses a date made from text without its zone).
 - **Contracts and invariants.** Data that must hold (money, stock) is an invariant that always throws. A rule
   of the code is `Contract::holds()`: it throws in tests and with `WP_DEBUG`, and logs in production. Do not
   use PHP's `assert()` for either: production servers switch it off.

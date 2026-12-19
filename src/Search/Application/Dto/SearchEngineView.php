@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Search\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The search engine as the settings screen shows it, with how far behind the index is and what the last change
  * found. The password never leaves the server; password_set says whether one is saved.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class SearchEngineView
 {
     /**

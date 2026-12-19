@@ -7,12 +7,15 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\CarrierRepository;
 use OrillaCart\Shipping\Domain\ShippingRate;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
  * Keeps carriers in memory and numbers carriers and rates on save, as the database does.
  */
 final class InMemoryCarrierRepository implements CarrierRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, Carrier> */
     private array $carriers = [];
     private int $nextCarrierId = 1;
@@ -33,6 +36,7 @@ final class InMemoryCarrierRepository implements CarrierRepository
 
     public function save(Carrier $carrier): void
     {
+        $this->written('A carrier');
         $id = new \ReflectionProperty(Carrier::class, 'id');
         if ($id->getValue($carrier) === null) {
             $id->setValue($carrier, $this->nextCarrierId++);
@@ -48,6 +52,7 @@ final class InMemoryCarrierRepository implements CarrierRepository
 
     public function remove(Carrier $carrier): void
     {
+        $this->written('A carrier');
         unset($this->carriers[$carrier->id()]);
     }
 }

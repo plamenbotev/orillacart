@@ -4,9 +4,10 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { remember, useServer } from '../shared/query';
 import { useConfirm } from '../shared/useConfirm';
 import {
 	type Download,
@@ -15,6 +16,8 @@ import {
 	removeDownload,
 	uploadDownload,
 } from '../catalog/api';
+
+const STORAGE = [ 'download-storage' ];
 
 interface DownloadsPanelProps {
 	productId: number;
@@ -51,13 +54,11 @@ export function DownloadsPanel( {
 	onChanged,
 	onError,
 }: DownloadsPanelProps ) {
-	const [ storage, setStorage ] = useState< DownloadStorage | null >( null );
 	const [ uploading, setUploading ] = useState( false );
 	const [ confirmation, confirm ] = useConfirm();
-
-	useEffect( () => {
-		fetchDownloadStorage().then( setStorage ).catch( onError );
-	}, [ onError ] );
+	const storage =
+		useServer( STORAGE, () => fetchDownloadStorage(), { onError } ).data ??
+		null;
 
 	const number = ( value: string ) => {
 		const parsed = Number.parseInt( value, 10 );
@@ -78,7 +79,12 @@ export function DownloadsPanel( {
 						variant="secondary"
 						onClick={ () =>
 							fetchDownloadStorage( true )
-								.then( setStorage )
+								.then( ( checked ) =>
+									remember< DownloadStorage >(
+										STORAGE,
+										checked
+									)
+								)
 								.catch( onError )
 						}
 					>

@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\References;
  * An add-on's mark on an order, such as "sent to the warehouse": recorded when it happens, so the Orders screen
  * filters by it in the database however many orders have it. Gone with the order.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'order_marks')]
 #[ORM\UniqueConstraint(name: 'order_mark', columns: ['order_id', 'mark'])]
 #[ORM\Index(name: 'mark_order', columns: ['mark', 'order_id'])]

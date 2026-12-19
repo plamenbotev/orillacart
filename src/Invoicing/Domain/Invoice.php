@@ -13,7 +13,7 @@ use OrillaCart\Shared\Domain\References;
  * in the same transaction as the payment or the refund, from a series that never skips a number. It keeps the
  * seller's details as they were then; the rest it shows comes from the order.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'invoices')]
 #[ORM\UniqueConstraint(name: 'invoice_number', columns: ['number'])]
 #[ORM\Index(name: 'invoice_order', columns: ['order_id'])]

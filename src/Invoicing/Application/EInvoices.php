@@ -16,6 +16,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 
 /**
  * Invoices and credit notes as EN 16931 XML, the EU's semantic model of an electronic invoice, in one of its two
@@ -387,7 +388,7 @@ final readonly class EInvoices
     /** The day of a moment as the shop's calendar has it: an invoice issued at 00:30 in Sofia is of that day, not the one before. */
     private function day(string $moment): string
     {
-        return new \DateTimeImmutable($moment)->setTimezone($this->calendar->timezone())->format('Y-m-d');
+        return ShopTime::kept($moment)->setTimezone($this->calendar->timezone())->format('Y-m-d');
     }
 
     /**

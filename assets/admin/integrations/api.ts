@@ -1,5 +1,18 @@
 import apiFetch from '@wordpress/api-fetch';
 
+/** The keys of the integrations' data in the page's cache (shared/query). */
+export const integrationKeys = {
+	apiKeys: [ 'api-keys' ] as const,
+	keyRoles: [ 'api-key-roles' ] as const,
+	catalogue: [ 'assistant-catalogue' ] as const,
+	agentCommerce: [ 'agent-commerce' ] as const,
+	webhooks: [ 'webhooks' ] as const,
+	deliveries: ( id: number ) => [ 'webhooks', id, 'deliveries' ] as const,
+	assistant: ( id: number ) => [ 'api-keys', id, 'assistant' ] as const,
+	allowances: ( id: number ) =>
+		[ 'api-keys', id, 'assistant', 'allowances' ] as const,
+};
+
 export interface ApiKey {
 	id: number;
 	name: string;

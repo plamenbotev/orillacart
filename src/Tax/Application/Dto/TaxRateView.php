@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
 use OrillaCart\Tax\Domain\TaxRate;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class TaxRateView
 {
     public function __construct(

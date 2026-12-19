@@ -20,6 +20,7 @@ use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shipping\Tracking;
 use OrillaCart\Extension\Shipping\TracksShipments;
 use OrillaCart\Extension\TestsSettings;
+use OrillaCart\Tests\Fixtures\Outbound;
 
 /**
  * A courier's method as an add-on writes it, with every capability: services priced by weight (economy,
@@ -72,6 +73,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function quote(Shipment $shipment, Settings $settings): array
     {
+        Outbound::asked('The courier');
         ++$this->quotes;
         if ($shipment->postcode === '9999') {
             throw new ProviderUnavailable('Test Ship', 'The courier is down.');
@@ -91,6 +93,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function pickupPoints(PickupQuery $query, Settings $settings): array
     {
+        Outbound::asked('The courier');
         return $query->country !== 'BG' ? [] : [
             new PickupPoint('SOF-1', 'Office Vitosha', '12 Vitosha Blvd, 1000 Sofia', 'Mon–Fri 9–18'),
             new PickupPoint('SOF-2', 'Locker Mall', '101 Bulgaria Blvd, 1404 Sofia'),
@@ -99,6 +102,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function createShipment(ShipmentRequest $request, Settings $settings): BookedShipment
     {
+        Outbound::asked('The courier');
         if ($request->street === 'Bug Street') {
             throw new \TypeError('An add-on bug.');
         }
@@ -113,11 +117,13 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function label(string $shipmentNumber, Settings $settings): Label
     {
+        Outbound::asked('The courier');
         return new Label('%PDF-1.4 label of ' . $shipmentNumber);
     }
 
     public function cancelShipment(string $shipmentNumber, Settings $settings): void
     {
+        Outbound::asked('The courier');
         if (\in_array($shipmentNumber, $this->pickedUp, true)) {
             throw new ProviderUnavailable('Test Ship', 'The courier has picked it up.');
         }
@@ -125,6 +131,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function track(string $shipmentNumber, Settings $settings): Tracking
     {
+        Outbound::asked('The courier');
         if ($shipmentNumber === $this->trackingDown) {
             throw new ProviderUnavailable('Test Ship', 'The tracking service is down.');
         }

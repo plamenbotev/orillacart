@@ -7,12 +7,14 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { shopDateTime } from '../shared/dates';
 import { errorMessage } from '../shared/api';
+import { reload, useServer } from '../shared/query';
 import { useConfirm } from '../shared/useConfirm';
+import { useForm } from '../shared/useForm';
 import { AssistantModal } from './AssistantModal';
 import { ConnectAssistant } from './ConnectAssistant';
 import {
@@ -21,6 +23,7 @@ import {
 	createApiKey,
 	fetchApiKeys,
 	fetchKeyRoles,
+	integrationKeys,
 	revokeApiKey,
 	type StaffRole,
 } from './api';
@@ -29,6 +32,13 @@ const SCOPES = [
 	{ value: 'read', label: __( 'Read only', 'orillacart' ) },
 	{ value: 'read_write', label: __( 'Read and change', 'orillacart' ) },
 ];
+
+const NO_ROLES: StaffRole[] = [];
+const NEW_KEY: { name: string; scope: ApiKey[ 'scope' ]; role: string } = {
+	name: '',
+	scope: 'read',
+	role: '',
+};
 
 interface Props {
 	/** The assistant's endpoint and tools, to choose each key's from; null until read. */
@@ -44,22 +54,20 @@ interface Props {
  */
 export function ApiKeysCard( { catalogue }: Props ) {
 	const [ choosing, setChoosing ] = useState< ApiKey | null >( null );
-	const [ keys, setKeys ] = useState< ApiKey[] | null >( null );
-	const [ name, setName ] = useState( '' );
-	const [ scope, setScope ] = useState< ApiKey[ 'scope' ] >( 'read' );
-	const [ roles, setRoles ] = useState< StaffRole[] >( [] );
-	// No role is chosen for the manager: what a key may touch is theirs to say.
-	const [ role, setRole ] = useState( '' );
 	const [ made, setMade ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ confirmation, confirm ] = useConfirm();
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
-	const load = () => fetchApiKeys().then( setKeys ).catch( fail );
-
-	useEffect( () => {
-		fetchApiKeys().then( setKeys ).catch( fail );
-		fetchKeyRoles().then( setRoles ).catch( fail );
-	}, [] );
+	const keys =
+		useServer( integrationKeys.apiKeys, fetchApiKeys, { onError: fail } )
+			.data ?? null;
+	const roles =
+		useServer( integrationKeys.keyRoles, fetchKeyRoles, { onError: fail } )
+			.data ?? NO_ROLES;
+	const load = () => reload( integrationKeys.apiKeys );
+	// No role is chosen for the manager: what a key may touch is theirs to say.
+	const form = useForm( NEW_KEY, { onError: fail } );
+	const { name, scope, role } = form.draft;
 
 	return (
 		<Card className="orillacart-card">
@@ -211,13 +219,22 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					className="orillacart-api-keys__new"
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						createApiKey( name, scope, role )
+						void form
+							.save(
+								( key ) =>
+									createApiKey(
+										key.name,
+										key.scope,
+										key.role
+									),
+								{ form: () => NEW_KEY }
+							)
 							.then( ( created ) => {
-								setMade( created.key );
-								setName( '' );
-								return load();
-							} )
-							.catch( fail );
+								if ( created !== undefined ) {
+									setMade( created.key );
+									void load();
+								}
+							} );
 					} }
 				>
 					<TextControl
@@ -228,7 +245,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 							'orillacart'
 						) }
 						value={ name }
-						onChange={ setName }
+						onChange={ ( value ) => form.edit( 'name', value ) }
 					/>
 					<SelectControl
 						__next40pxDefaultSize
@@ -236,7 +253,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 						value={ scope }
 						options={ SCOPES }
 						onChange={ ( value ) =>
-							setScope( value as ApiKey[ 'scope' ] )
+							form.edit( 'scope', value as ApiKey[ 'scope' ] )
 						}
 					/>
 					<SelectControl
@@ -257,12 +274,15 @@ export function ApiKeysCard( { catalogue }: Props ) {
 								value: found.slug,
 							} ) ),
 						] }
-						onChange={ setRole }
+						onChange={ ( value ) => form.edit( 'role', value ) }
 					/>
 					<Button
 						variant="secondary"
 						type="submit"
-						disabled={ name.trim() === '' || role === '' }
+						disabled={
+							name.trim() === '' || role === '' || form.busy
+						}
+						isBusy={ form.busy }
 					>
 						{ __( 'Make the key', 'orillacart' ) }
 					</Button>

@@ -187,7 +187,7 @@ fn f() { return [g(1), g(1, 5, "z"), RATE, ZONES.eu[1], ZONES.fee + 1, ZONES.low
     public function testAMapFieldTakesAnEmptyMap(): void
     {
         // `{}`, written so or what a filter left of a map: once refused as "takes a map, not a map".
-        $checked = ObjectDefinitions::check(['extra' => ['map', []]], ['extra' => EmptyMap::value()], false);
+        $checked = ObjectDefinitions::check(['extra' => ['map', []]], ['extra' => EmptyMap::value()], false, new \DateTimeImmutable());
         self::assertSame('{"extra":{}}', json_encode($checked));
     }
 
@@ -227,6 +227,6 @@ fn f() { return [g(1), g(1, 5, "z"), RATE, ZONES.eu[1], ZONES.fee + 1, ZONES.low
     {
         $catalog = self::catalog();
 
-        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'third_' . substr(md5($source), 0, 12), $budget);
+        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'third_' . substr(md5($source), 0, 12), \OrillaCart\Scripting\Application\Dto\RunSetup::within($budget));
     }
 }

@@ -35,6 +35,7 @@ final readonly class CreateCustomerAction implements RequestHandlerInterface
         private Authorization $authorization,
         private RequestMapper $input,
         private JsonResponder $responder,
+        private CustomerPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -50,6 +51,6 @@ final readonly class CreateCustomerAction implements RequestHandlerInterface
             $customer = $this->customers->customer($customer->id);
         }
 
-        return $this->responder->ok($customer, 201);
+        return $this->responder->ok($this->presenter->forStaff($customer), 201);
     }
 }

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * What a check said of an address the customer entered: the address corrected, or that it was not found.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class AddressSuggestionView
 {
     /**

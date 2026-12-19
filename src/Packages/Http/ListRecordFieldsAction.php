@@ -16,8 +16,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * The fields the enabled extensions declare on products, orders or customers: one section per extension, with
  * each field's kind, label, help, choices and whether it is required or read-only. The admin builds the
- * "Extensions" section of the record's screen from it; a record's values are in its own view under
- * extensions.<id>. Nothing changes.
+ * "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff
+ * answer that is the record: its view, and the answers to its changes alike. Nothing changes.
  */
 #[Route('/record-fields/{kind}', methods: ['GET'], capability: Capability::STAFF, requirements: ['kind' => 'products|orders|customers'])]
 final readonly class ListRecordFieldsAction implements RequestHandlerInterface

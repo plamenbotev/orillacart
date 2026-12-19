@@ -12,7 +12,7 @@ use OrillaCart\Shared\Domain\Money;
  * never read the orders themselves. Only paid orders count as sales; the others are kept to count them too.
  * Its day is the shop's calendar day it was placed on.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'report_orders')]
 #[ORM\Index(name: 'report_order_day', columns: ['counted', 'currency', 'day'])]
 #[ORM\Index(name: 'report_order_first', columns: ['customer_key', 'counted', 'placed_at'])]

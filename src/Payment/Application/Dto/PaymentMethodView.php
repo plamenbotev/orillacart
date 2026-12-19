@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application\Dto;
 
 use OrillaCart\Extension\Setting;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A payment method as the admin screen shows it. Secret settings come back empty; secrets_set names the
  * secrets that are saved.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class PaymentMethodView
 {
     /**

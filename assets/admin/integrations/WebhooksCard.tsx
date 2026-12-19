@@ -7,7 +7,7 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { shopDateTime } from '../shared/dates';
@@ -17,6 +17,7 @@ import {
 	deleteWebhook,
 	fetchDeliveries,
 	fetchWebhooks,
+	integrationKeys,
 	newWebhookSecret,
 	pingWebhook,
 	saveWebhook,
@@ -25,7 +26,8 @@ import {
 	type WebhookInput,
 } from './api';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { useForm } from '../shared/useForm';
+import { reload, useServer } from '../shared/query';
 
 const EMPTY: WebhookInput = {
 	name: '',
@@ -80,21 +82,19 @@ function outcome( delivery: WebhookDelivery | null ): string {
 			);
 }
 
+const NO_TOPICS: Record< string, string > = {};
+
 /**
  * Addresses the shop tells of its events, each POSTed as signed JSON by the background jobs and tried again when
  * it fails.
  */
 export function WebhooksCard() {
-	const [ webhooks, setWebhooks ] = useState< Webhook[] | null >( null );
-	const [ topics, setTopics ] = useState< Record< string, string > >( {} );
-	const [ editing, setEditing ] = useState< {
-		id: number | null;
-		webhook: WebhookInput;
-	} | null >( null );
-	const [ opened, setOpened ] = useState< {
-		id: number;
-		deliveries: WebhookDelivery[];
-	} | null >( null );
+	// The webhook being edited: its id, or null for a new one.
+	const [ editing, setEditing ] = useState< { id: number | null } | null >(
+		null
+	);
+	// The webhook whose deliveries are shown.
+	const [ opened, setOpened ] = useState< number | null >( null );
 	const [ message, setMessage ] = useState< {
 		status: 'success' | 'error';
 		text: string;
@@ -112,19 +112,17 @@ export function WebhooksCard() {
 	};
 	const fail = ( failure: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( failure ) } );
-	const load = () =>
-		fetchWebhooks()
-			.then( ( loaded ) => {
-				setWebhooks( loaded.webhooks );
-				setTopics( loaded.topics );
-			} )
-			.catch( fail );
-
-	useEffect( () => {
-		void load();
-		// Once, when the screen opens; changes load again themselves.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
+	const loaded = useServer( integrationKeys.webhooks, fetchWebhooks, {
+		onError: fail,
+	} ).data;
+	const webhooks = loaded?.webhooks ?? null;
+	const topics = loaded?.topics ?? NO_TOPICS;
+	const load = () => reload( integrationKeys.webhooks );
+	const deliveries: WebhookDelivery[] | undefined = useServer(
+		integrationKeys.deliveries( opened ?? 0 ),
+		() => fetchDeliveries( opened ?? 0 ),
+		{ enabled: opened !== null, onError: fail }
+	).data;
 
 	// What the form opened with: the webhook as saved, or an empty one.
 	const savedInput = ( id: number | null ): WebhookInput => {
@@ -140,23 +138,6 @@ export function WebhooksCard() {
 				};
 	};
 	const [ leaving, guard, , scope ] = useLeaveGuard();
-	useUnsavedChanges(
-		editing !== null &&
-			differs( editing.webhook, savedInput( editing.id ) ),
-		scope
-	);
-
-	const field = < K extends keyof WebhookInput >(
-		key: K,
-		value: WebhookInput[ K ]
-	) =>
-		setEditing(
-			( current ) =>
-				current && {
-					...current,
-					webhook: { ...current.webhook, [ key ]: value },
-				}
-		);
 
 	return (
 		<Card className="orillacart-card">
@@ -264,9 +245,6 @@ export function WebhooksCard() {
 												guard( () =>
 													setEditing( {
 														id: webhook.id,
-														webhook: savedInput(
-															webhook.id
-														),
 													} )
 												)
 											}
@@ -275,19 +253,22 @@ export function WebhooksCard() {
 										</Button>{ ' ' }
 										<Button
 											variant="link"
-											onClick={ () =>
-												pingWebhook( webhook.id )
-													.then( () =>
-														setMessage( {
-															status: 'success',
-															text: __(
-																'A test is on its way: see the deliveries in a moment.',
-																'orillacart'
-															),
-														} )
-													)
-													.catch( fail )
-											}
+											onClick={ async () => {
+												try {
+													await pingWebhook(
+														webhook.id
+													);
+													setMessage( {
+														status: 'success',
+														text: __(
+															'A test is on its way: see the deliveries in a moment.',
+															'orillacart'
+														),
+													} );
+												} catch ( failure ) {
+													fail( failure );
+												}
+											} }
 										>
 											{ __(
 												'Send a test',
@@ -296,16 +277,14 @@ export function WebhooksCard() {
 										</Button>{ ' ' }
 										<Button
 											variant="link"
-											onClick={ () =>
-												fetchDeliveries( webhook.id )
-													.then( ( deliveries ) =>
-														setOpened( {
-															id: webhook.id,
-															deliveries,
-														} )
+											onClick={ () => {
+												setOpened( webhook.id );
+												void reload(
+													integrationKeys.deliveries(
+														webhook.id
 													)
-													.catch( fail )
-											}
+												);
+											} }
 										>
 											{ __( 'Deliveries', 'orillacart' ) }
 										</Button>{ ' ' }
@@ -336,14 +315,14 @@ export function WebhooksCard() {
 						</tbody>
 					</table>
 				) }
-				{ opened !== null && (
+				{ opened !== null && deliveries !== undefined && (
 					<div className="orillacart-webhook__deliveries">
 						<h3>{ __( 'Latest deliveries', 'orillacart' ) }</h3>
-						{ opened.deliveries.length === 0 ? (
+						{ deliveries.length === 0 ? (
 							<p>{ __( 'Nothing sent yet.', 'orillacart' ) }</p>
 						) : (
 							<ul>
-								{ opened.deliveries.map( ( delivery ) => (
+								{ deliveries.map( ( delivery ) => (
 									<li
 										key={ `${ delivery.event }-${ delivery.attempt }` }
 									>
@@ -372,135 +351,180 @@ export function WebhooksCard() {
 				{ editing === null ? (
 					<Button
 						variant="secondary"
-						onClick={ () =>
-							setEditing( { id: null, webhook: EMPTY } )
-						}
+						onClick={ () => setEditing( { id: null } ) }
 					>
 						{ __( 'Add a webhook', 'orillacart' ) }
 					</Button>
 				) : (
-					<form
-						className="orillacart-webhook__form"
-						onSubmit={ ( event ) => {
-							event.preventDefault();
-							saveWebhook( editing.id, editing.webhook )
-								.then( ( saved ) => {
-									show( saved );
-									setEditing( null );
-									return load();
-								} )
-								.catch( fail );
+					<WebhookForm
+						key={ editing.id ?? 'new' }
+						id={ editing.id }
+						saved={ savedInput( editing.id ) }
+						topics={ topics }
+						scope={ scope }
+						onSaved={ ( made ) => {
+							show( made );
+							setEditing( null );
+							void load();
 						} }
-					>
-						<TextControl
-							__next40pxDefaultSize
-							label={ __( 'Name', 'orillacart' ) }
-							value={ editing.webhook.name }
-							onChange={ ( value ) => field( 'name', value ) }
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							type="url"
-							label={ __( 'Address', 'orillacart' ) }
-							help={ __(
-								'https://…; http:// only for an address on this computer.',
-								'orillacart'
-							) }
-							value={ editing.webhook.url }
-							onChange={ ( value ) => field( 'url', value ) }
-						/>
-						<fieldset>
-							<legend>{ __( 'Tells of', 'orillacart' ) }</legend>
-							{ Object.entries( topics ).map(
-								( [ topic, label ] ) => (
-									<CheckboxControl
-										key={ topic }
-										label={ `${ label } (${ topic })` }
-										checked={ editing.webhook.topics.includes(
-											topic
-										) }
-										onChange={ ( on ) =>
-											field(
-												'topics',
-												on
-													? [
-															...editing.webhook
-																.topics,
-															topic,
-														]
-													: editing.webhook.topics.filter(
-															( other ) =>
-																other !== topic
-														)
-											)
-										}
-									/>
-								)
-							) }
-						</fieldset>
-						<CheckboxControl
-							label={ __( 'On', 'orillacart' ) }
-							checked={ editing.webhook.active }
-							onChange={ ( on ) => field( 'active', on ) }
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							type="number"
-							min={ 0 }
-							max={ 1000 }
-							label={ __(
-								'Switch off after this many failed events in a row',
-								'orillacart'
-							) }
-							help={ __(
-								'An event fails once every try of it did. 0: never switch it off.',
-								'orillacart'
-							) }
-							value={ String( editing.webhook.failure_limit ) }
-							onChange={ ( value ) =>
-								field(
-									'failure_limit',
-									Math.max(
-										0,
-										Math.floor( Number( value ) ) || 0
-									)
-								)
-							}
-						/>
-						{ editing.id !== null && (
-							<p>
-								{ __(
-									'The secret was shown when it was made. A new one replaces it at once: the receiver needs it to check what the shop sends.',
-									'orillacart'
-								) }{ ' ' }
-								<Button
-									variant="link"
-									onClick={ () =>
-										editing.id !== null &&
-										newWebhookSecret( editing.id )
-											.then( ( made ) => {
-												show( made );
-												return load();
-											} )
-											.catch( fail )
-									}
-								>
-									{ __( 'New secret', 'orillacart' ) }
-								</Button>
-							</p>
-						) }
-						<Button variant="primary" type="submit">
-							{ __( 'Save the webhook', 'orillacart' ) }
-						</Button>{ ' ' }
-						<Button
-							variant="tertiary"
-							onClick={ () => guard( () => setEditing( null ) ) }
-						>
-							{ __( 'Cancel', 'orillacart' ) }
-						</Button>
-					</form>
+						onSecret={ ( made ) => {
+							show( made );
+							void load();
+						} }
+						onCancel={ () => guard( () => setEditing( null ) ) }
+						onError={ fail }
+					/>
 				) }
 			</CardBody>
 		</Card>
+	);
+}
+
+interface WebhookFormProps {
+	id: number | null;
+	saved: WebhookInput;
+	topics: Record< string, string >;
+	scope: symbol;
+	onSaved: ( made: Webhook ) => void;
+	onSecret: ( made: Webhook ) => void;
+	onCancel: () => void;
+	onError: ( error: unknown ) => void;
+}
+
+/**
+ * A webhook's form: unsaved changes ask before the form closes or the page is left, and it is saved once however
+ * often Save is pressed.
+ *
+ * @param props
+ * @param props.id       The webhook's id; null for a new one.
+ * @param props.saved    The webhook as saved, or an empty one.
+ * @param props.topics   The events it may tell of, with their words.
+ * @param props.scope    The leave guard's part.
+ * @param props.onSaved  Receives the webhook saved.
+ * @param props.onSecret Receives the webhook with its new secret.
+ * @param props.onCancel Closes the form, through the guard.
+ * @param props.onError  Receives a failure.
+ */
+function WebhookForm( {
+	id,
+	saved,
+	topics,
+	scope,
+	onSaved,
+	onSecret,
+	onCancel,
+	onError,
+}: WebhookFormProps ) {
+	const form = useForm( saved, { onError, scope } );
+	const { draft: webhook, busy } = form;
+	return (
+		<form
+			className="orillacart-webhook__form"
+			onSubmit={ ( event ) => {
+				event.preventDefault();
+				void form
+					.save( ( sent ) => saveWebhook( id, sent ), {
+						form: ( _made, sent ) => sent,
+					} )
+					.then( ( made ) => {
+						if ( made !== undefined ) {
+							onSaved( made );
+						}
+					} );
+			} }
+		>
+			<TextControl
+				__next40pxDefaultSize
+				label={ __( 'Name', 'orillacart' ) }
+				value={ webhook.name }
+				onChange={ ( value ) => form.edit( 'name', value ) }
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				type="url"
+				label={ __( 'Address', 'orillacart' ) }
+				help={ __(
+					'https://…; http:// only for an address on this computer.',
+					'orillacart'
+				) }
+				value={ webhook.url }
+				onChange={ ( value ) => form.edit( 'url', value ) }
+			/>
+			<fieldset>
+				<legend>{ __( 'Tells of', 'orillacart' ) }</legend>
+				{ Object.entries( topics ).map( ( [ topic, label ] ) => (
+					<CheckboxControl
+						key={ topic }
+						label={ `${ label } (${ topic })` }
+						checked={ webhook.topics.includes( topic ) }
+						onChange={ ( on ) =>
+							form.set( ( current ) => ( {
+								...current,
+								topics: on
+									? [ ...current.topics, topic ]
+									: current.topics.filter(
+											( other ) => other !== topic
+										),
+							} ) )
+						}
+					/>
+				) ) }
+			</fieldset>
+			<CheckboxControl
+				label={ __( 'On', 'orillacart' ) }
+				checked={ webhook.active }
+				onChange={ ( on ) => form.edit( 'active', on ) }
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				type="number"
+				min={ 0 }
+				max={ 1000 }
+				label={ __(
+					'Switch off after this many failed events in a row',
+					'orillacart'
+				) }
+				help={ __(
+					'An event fails once every try of it did. 0: never switch it off.',
+					'orillacart'
+				) }
+				value={ String( webhook.failure_limit ) }
+				onChange={ ( value ) =>
+					form.edit(
+						'failure_limit',
+						Math.max( 0, Math.floor( Number( value ) ) || 0 )
+					)
+				}
+			/>
+			{ id !== null && (
+				<p>
+					{ __(
+						'The secret was shown when it was made. A new one replaces it at once: the receiver needs it to check what the shop sends.',
+						'orillacart'
+					) }{ ' ' }
+					<Button
+						variant="link"
+						onClick={ () =>
+							newWebhookSecret( id )
+								.then( onSecret )
+								.catch( onError )
+						}
+					>
+						{ __( 'New secret', 'orillacart' ) }
+					</Button>
+				</p>
+			) }
+			<Button
+				variant="primary"
+				type="submit"
+				isBusy={ busy }
+				disabled={ busy }
+			>
+				{ __( 'Save the webhook', 'orillacart' ) }
+			</Button>{ ' ' }
+			<Button variant="tertiary" onClick={ onCancel }>
+				{ __( 'Cancel', 'orillacart' ) }
+			</Button>
+		</form>
 	);
 }

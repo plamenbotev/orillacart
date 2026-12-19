@@ -14,7 +14,9 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Transactions;
+use Psr\Clock\ClockInterface;
 
 /**
  * `objects.<type>` and `fields`: the extension's own records and its fields on the shop's. Every call is for the
@@ -26,7 +28,8 @@ use OrillaCart\Shared\Persistence\Transactions;
  */
 final readonly class ObjectFunctions implements HostNamespace
 {
-    public function __construct(private ObjectStore $store, private ObjectDefinitions $definitions, private Accounts $accounts, private Transactions $transactions) {}
+    /** @param ClockInterface $clock the shop's (ShopTimeClock): its zone is what a date without one is read in */
+    public function __construct(private ObjectStore $store, private ObjectDefinitions $definitions, private Accounts $accounts, private Transactions $transactions, private ClockInterface $clock) {}
 
     /** The most records one delete_where or update_where changes: more is a job's work, page by page. */
     public const int MOST_CHANGED = 200;
@@ -38,21 +41,21 @@ final readonly class ObjectFunctions implements HostNamespace
                 $checked = $this->checked($c, $type, $data, true);
                 $indexed = $this->definitions->indexed($c->grant->extension, $type);
 
-                return self::out($this->transactions->run(fn(): array => $this->store->create($c->grant->extension, $type, $checked, $indexed)));
+                return $this->out($this->transactions->run(fn(): array => $this->store->create($c->grant->extension, $type, $checked, $indexed)));
             }, 1, 1, 'objects.<type>.create(data): a new record of the declared kind; answers it with its id', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => self::out($this->store->find($c->grant->extension, $type, Ops::integer($id))), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => $this->out($this->store->find($c->grant->extension, $type, Ops::integer($id))), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.update', function (Context $c, string $type, mixed $id, mixed $data): ?array {
                 $checked = $this->checked($c, $type, $data, false);
                 $indexed = $this->definitions->indexed($c->grant->extension, $type);
 
-                return self::out($this->transactions->run(fn(): ?array => $this->store->update($c->grant->extension, $type, Ops::integer($id), $checked, $indexed)));
+                return $this->out($this->transactions->run(fn(): ?array => $this->store->update($c->grant->extension, $type, Ops::integer($id), $checked, $indexed)));
             }, 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->transactions->run(fn(): bool => $this->store->delete($c->grant->extension, $type, Ops::integer($id))), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured(self::out($this->store->query($c->grant->extension, $type, $this->query($c, $type, $query)))), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured($this->out($this->store->query($c->grant->extension, $type, $this->query($c, $type, $query)))), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.page', function (Context $c, string $type, mixed $query = []): array {
                 $page = $this->store->page($c->grant->extension, $type, $this->query($c, $type, $query));
 
-                return $c->measured(['records' => self::out($page['records']), 'next' => $page['next'], 'has_more' => $page['has_more']]);
+                return $c->measured(['records' => $this->out($page['records']), 'next' => $page['next'], 'has_more' => $page['has_more']]);
             }, 0, 1, 'objects.<type>.page(query): as query, with where the next page starts: { records, next, has_more }; give `after: page.next` for the next', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.count', fn(Context $c, string $type, mixed $query = []): int => $this->store->count($c->grant->extension, $type, $this->query($c, $type, $query)), 0, 1, 'objects.<type>.count({ where }): how many match', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.delete_where', function (Context $c, string $type, mixed $where): int {
@@ -100,11 +103,11 @@ final readonly class ObjectFunctions implements HostNamespace
                 if ($found !== []) {
                     $checked = $this->checked($c, $type, $map, false);
 
-                    return self::out($this->transactions->run(fn(): ?array => $this->store->update($c->grant->extension, $type, self::id($found[0]), $checked, $indexed))) ?? [];
+                    return $this->out($this->transactions->run(fn(): ?array => $this->store->update($c->grant->extension, $type, self::id($found[0]), $checked, $indexed))) ?? [];
                 }
                 $checked = $this->checked($c, $type, $map, true);
 
-                return self::out($this->transactions->run(fn(): array => $this->store->create($c->grant->extension, $type, $checked, $indexed)));
+                return $this->out($this->transactions->run(fn(): array => $this->store->create($c->grant->extension, $type, $checked, $indexed)));
             }, 2, 2, 'objects.<type>.upsert(field, data): changes the record whose indexed field has the data\'s value, or makes one; answers it', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.increment', function (Context $c, string $type, mixed $id, mixed $field, mixed $by = 1): ?array {
                 $name = Ops::text($field);
@@ -119,14 +122,14 @@ final readonly class ObjectFunctions implements HostNamespace
 
                 $indexed = $this->definitions->indexed($c->grant->extension, $type);
 
-                return self::out($this->transactions->run(fn(): ?array => $this->store->increment($c->grant->extension, $type, Ops::integer($id), $name, $amount, $indexed)));
+                return $this->out($this->transactions->run(fn(): ?array => $this->store->increment($c->grant->extension, $type, Ops::integer($id), $name, $amount, $indexed)));
             }, 2, 3, 'objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null', null, HostFunction::QUERY, writes: true),
             new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => Ops::unpack($this->store->fieldValue($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id), Ops::text($field))), 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => self::out($this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), Ops::integer($id))), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => $this->out($this->store->fieldsOf($c->grant->extension, $this->owner($c, $kind, null), Ops::integer($id))), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $owner = $this->owner($c, $kind, Ops::text($field));
                 $declared = $this->definitions->fields($c->grant->extension, $owner);
-                $checked = $this->referencesExist(ObjectDefinitions::check($declared, [Ops::text($field) => $value], false));
+                $checked = $this->referencesExist(ObjectDefinitions::check($declared, [Ops::text($field) => $value], false, $this->clock->now()));
                 $ownerId = Ops::integer($id);
                 // A value is written on a record of the shop's; clearing one where there is none does nothing.
                 if ($checked[Ops::text($field)] !== null && !$this->exists($owner, $ownerId)) {
@@ -140,7 +143,8 @@ final readonly class ObjectFunctions implements HostNamespace
     }
 
     /**
-     * The records a script reads: money as money again, in its currency.
+     * The records a script reads: money as money again, in its currency; when it was made and changed in the shop's
+     * zone, as time.now() writes a moment (the store keeps them in UTC).
      *
      * @template T of array<mixed>|null
      *
@@ -148,13 +152,42 @@ final readonly class ObjectFunctions implements HostNamespace
      *
      * @return T
      */
-    private static function out(?array $records): ?array
+    private function out(?array $records): ?array
     {
         $unpacked = $records === null ? null : Ops::unpack($records);
         \assert($unpacked === null || \is_array($unpacked));
+        if (\is_array($unpacked)) {
+            $zone = $this->clock->now()->getTimezone();
+            // One record, or a list of them; a map of fields (fields.of) has no moments of the store's.
+            if (\array_key_exists('id', $unpacked)) {
+                $unpacked = self::inZone($unpacked, $zone);
+            } elseif (array_is_list($unpacked)) {
+                $unpacked = array_map(static fn(mixed $record): mixed => \is_array($record) ? self::inZone($record, $zone) : $record, $unpacked);
+            }
+        }
 
         /** @var T $unpacked */
         return $unpacked;
+    }
+
+    /**
+     * @param array<mixed> $record
+     *
+     * @return array<mixed>
+     */
+    private static function inZone(array $record, \DateTimeZone $zone): array
+    {
+        foreach (['created_at', 'updated_at'] as $moment) {
+            if (\is_string($record[$moment] ?? null)) {
+                try {
+                    $record[$moment] = ShopTime::kept($record[$moment])->setTimezone($zone)->format(\DATE_ATOM);
+                } catch (\Exception) {
+                    // Not one the store wrote: given as it is.
+                }
+            }
+        }
+
+        return $record;
     }
 
     /** @param array<string, mixed> $record */
@@ -166,12 +199,12 @@ final readonly class ObjectFunctions implements HostNamespace
     /** @return array<string, mixed> */
     private function checked(Context $c, string $type, mixed $data, bool $whole): array
     {
-        return $this->referencesExist(ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), $whole));
+        return $this->referencesExist(ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), $whole, $this->clock->now()));
     }
 
     private function query(Context $c, string $type, mixed $query): ObjectQuery
     {
-        return ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type));
+        return ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type), $this->clock->now());
     }
 
     /**

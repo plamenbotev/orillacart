@@ -8,7 +8,9 @@ use OrillaCart\Forms\Application\FormTranslations;
 use OrillaCart\Forms\Domain\FieldChoice;
 use OrillaCart\Forms\Domain\Form;
 use OrillaCart\Forms\Domain\FormField;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class FormView
 {
     /**

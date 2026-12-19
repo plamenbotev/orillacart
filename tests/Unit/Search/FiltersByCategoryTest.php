@@ -12,13 +12,13 @@ use OrillaCart\Search\Application\Dto\SearchFilterView;
 use OrillaCart\Search\Application\SearchFilters;
 use OrillaCart\Search\Application\ShopSearch;
 use OrillaCart\Search\Domain\CategoryFilters;
-use OrillaCart\Search\Domain\CategoryFiltersRepository;
 use OrillaCart\Search\Domain\SearchFilter;
-use OrillaCart\Search\Domain\SearchFilterRepository;
 use OrillaCart\Search\Domain\SearchRuleViolation;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Search\InMemoryCategoryFilters;
+use OrillaCart\Tests\Fixtures\Search\InMemorySearchFilters;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -34,14 +34,19 @@ final class FiltersByCategoryTest extends TestCase
 
     protected function setUp(): void
     {
+        $transactions = new ImmediateTransactions();
         $this->repository = new InMemorySearchFilters();
-        $this->repository->save(new SearchFilter('Colour', 'colour', ['Colour'], 1));
-        $this->repository->save(new SearchFilter('Size', 'size', ['Size'], 2));
-        $this->repository->save(new SearchFilter('Wattage', 'wattage', ['Wattage'], 3));
+        $this->repository->transactions = $transactions;
+        $transactions->run(function (): void {
+            $this->repository->save(new SearchFilter('Colour', 'colour', ['Colour'], 1));
+            $this->repository->save(new SearchFilter('Size', 'size', ['Size'], 2));
+            $this->repository->save(new SearchFilter('Wattage', 'wattage', ['Wattage'], 3));
+        });
         $this->categories = new InMemoryCategoryFilters();
+        $this->categories->transactions = $transactions;
         $this->shop = $shop = new TestShop();
         $this->search = new ShopSearch(self::createStub(CatalogSearch::class), $this->repository, $this->categories, $shop->contentLanguages);
-        $this->filters = new SearchFilters($this->repository, new ProductLookup($shop->productRecords, $shop->content), $this->categories, $shop->contentTranslations, new ImmediateTransactions(), $shop->translationPackages);
+        $this->filters = new SearchFilters($this->repository, new ProductLookup($shop->productRecords, $shop->content), $this->categories, $shop->contentTranslations, $transactions, $shop->translationPackages);
     }
 
     public function testACategoryWithoutAChoiceOffersEveryFilterInTheShopsOrder(): void
@@ -81,7 +86,7 @@ final class FiltersByCategoryTest extends TestCase
             }
         };
         $search = new ShopSearch(self::createStub(CatalogSearch::class), $this->repository, $this->categories, $this->shop->contentLanguages, $translations);
-        $filters = new SearchFilters($this->repository, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->categories, $this->shop->contentTranslations, new ImmediateTransactions(), $this->shop->translationPackages, $translations);
+        $filters = new SearchFilters($this->repository, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->categories, $this->shop->contentTranslations, $this->repository->transactions ?? new ImmediateTransactions(), $this->shop->translationPackages, $translations);
         $keys = static fn(?int $category, int ...$above): array => array_map(static fn(SearchFilterView $filter): string => $filter->key, $search->filters($category, array_values($above)));
 
         $filters->choose(10, [2]);
@@ -98,9 +103,9 @@ final class FiltersByCategoryTest extends TestCase
     {
         $this->shop->contentLanguages->languages = [new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch')];
 
-        $filter = $this->filters->create(new SaveSearchFilter('Size', 'size', ['Size'], translations: ['de_DE' => 'Größe']));
+        $filter = $this->filters->create(new SaveSearchFilter('Fit', 'fit', ['Fit'], translations: ['de_DE' => 'Größe']));
         self::assertSame(['de_DE' => 'Größe'], $filter->translations);
-        $kept = $this->filters->update($filter->id, new SaveSearchFilter('Size', 'size', ['Size', 'Größe']));
+        $kept = $this->filters->update($filter->id, new SaveSearchFilter('Fit', 'fit', ['Fit', 'Größe']));
         self::assertSame(['de_DE' => 'Größe'], $kept->translations, 'a save without them keeps them');
         $this->shop->languageOfRequest->locale = 'de_DE';
         self::assertSame([$filter->id => 'Größe'], $this->shop->contentTranslations->translated('search_filter', [$filter->id], 'label'));
@@ -119,64 +124,5 @@ final class FiltersByCategoryTest extends TestCase
     private function keys(?int $categoryId, int ...$above): array
     {
         return array_map(static fn(SearchFilterView $filter): string => $filter->key, $this->search->filters($categoryId, array_values($above)));
-    }
-}
-
-final class InMemoryCategoryFilters implements CategoryFiltersRepository
-{
-    /** @var array<int, CategoryFilters> */
-    private array $chosen = [];
-
-    public function ofCategories(array $categoryIds): array
-    {
-        return array_intersect_key($this->chosen, array_flip($categoryIds));
-    }
-
-    public function save(CategoryFilters $filters): void
-    {
-        $this->chosen[$filters->categoryId()] = $filters;
-    }
-
-    public function remove(int $categoryId): void
-    {
-        unset($this->chosen[$categoryId]);
-    }
-}
-
-final class InMemorySearchFilters implements SearchFilterRepository
-{
-    /** @var array<int, SearchFilter> */
-    private array $filters = [];
-
-    public function all(): array
-    {
-        $all = array_values($this->filters);
-        usort($all, static fn(SearchFilter $a, SearchFilter $b): int => [$a->position(), $a->label()] <=> [$b->position(), $b->label()]);
-
-        return $all;
-    }
-
-    public function find(int $id): ?SearchFilter
-    {
-        return $this->filters[$id] ?? null;
-    }
-
-    public function isKeyTaken(string $key, ?int $exceptId = null): bool
-    {
-        return false;
-    }
-
-    public function save(SearchFilter $filter): void
-    {
-        $id = new \ReflectionProperty(SearchFilter::class, 'id');
-        if ($id->getValue($filter) === null) {
-            $id->setValue($filter, \count($this->filters) + 1);
-        }
-        $this->filters[$filter->id()] = $filter;
-    }
-
-    public function remove(SearchFilter $filter): void
-    {
-        unset($this->filters[$filter->id()]);
     }
 }

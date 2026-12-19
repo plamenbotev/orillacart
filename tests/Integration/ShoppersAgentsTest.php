@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
+use OrillaCart\Agents\Application\AgentErrors;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
@@ -16,11 +17,13 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
 
@@ -98,6 +101,7 @@ final class ShoppersAgentsTest extends RestTestCase
         delete_option(OptionSigningKeyStore::OPTION);
         delete_option(OptionAgentErrors::OPTION);
         $this->db()->query("DELETE FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform LIKE '%agent.example'");
+        $this->db()->query("DELETE FROM {$this->db()->options} WHERE option_name LIKE '\\_orillacart\\_ucp\\_sig\\_%'");
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
         }
@@ -469,7 +473,8 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertIsInt($brass);
         self::assertSame(201, $this->request('POST', "/products/{$post}/variations", ['option_ids' => [$green], 'price' => '30', 'stock_mode' => 'always_available'], nonce: true)->get_status());
         self::assertSame(201, $this->request('POST', "/products/{$post}/variations", ['option_ids' => [$brass], 'price' => '34', 'stock_mode' => 'unavailable'], nonce: true)->get_status());
-        $names = ['Agent lighting ' . uniqid(), 'Desk lamps ' . uniqid()];
+        // Names with what a path is written with, and what WordPress keeps encoded (PLAN 1102).
+        $names = ['Agent lighting & co ' . uniqid(), 'Desk > lamps ' . uniqid()];
         $parent = wp_insert_term($names[0], ProductCategoryTaxonomy::NAME);
         self::assertIsArray($parent);
         $child = wp_insert_term($names[1], ProductCategoryTaxonomy::NAME, ['parent' => max(0, (int) $parent['term_id'])]);
@@ -480,7 +485,7 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertInstanceOf(JobRunner::class, $runner);
             while ($runner->work(['search'], 100, 'test')->count() > 0);
             wp_set_current_user(0);
-            $path = implode(' > ', $names);
+            $path = TermNames::path($names);
 
             $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/search', ['filters' => ['categories' => [$path], 'in_stock' => true]]));
             $product = self::at($found, 'products', 0);
@@ -697,12 +702,29 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
             $id = $this->body($made)['id'] ?? null;
             self::assertIsString($id);
-            self::assertSame(200, $this->signedRequest($agent, 'GET', '/ucp/checkout-sessions/' . $id)->get_status(), 'a read is signed without a body');
+            self::assertSame(200, $this->signedRequest($agent, 'GET', '/ucp/checkout-sessions/' . $id, made: $copy)->get_status(), 'a read is signed without a body');
+            // PLAN 1093: the same signed request sent again, by whoever saw it on the way, is not the agent's.
+            self::assertInstanceOf(\WP_REST_Request::class, $copy);
+            $again = rest_do_request($copy);
+            self::assertSame([401, 'signature_invalid'], [$again->get_status(), $this->body($again)['code'] ?? null], 'a copy of a signed request');
 
             $changed = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body, sent: ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 50]]]);
             self::assertSame([400, 'digest_mismatch'], [$changed->get_status(), $this->body($changed)['code'] ?? null], 'another body than the one signed');
             $elsewhere = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions/' . $id . '/cancel', [], signedFor: '/ucp/checkout-sessions/' . $id);
             self::assertSame([401, 'signature_invalid'], [$elsewhere->get_status(), $this->body($elsewhere)['code'] ?? null], 'signed for another address');
+            // PLAN 1093: what is signed is this shop's address, whatever Host the request names: a signature copied
+            // from the platform's traffic with another shop is no good here; nor one too old, nor one that says not
+            // when it was made.
+            $copied = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body, host: 'other-shop.example');
+            self::assertSame([401, 'signature_invalid'], [$copied->get_status(), $this->body($copied)['code'] ?? null], 'signed for another shop');
+            $agent->at = time() - 600;
+            $old = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body);
+            $agent->at = null;
+            self::assertSame([401, 'signature_invalid'], [$old->get_status(), $this->body($old)['code'] ?? null], 'made ten minutes ago, with no end said');
+            $agent->undated = true;
+            $undated = $this->signedRequest($agent, 'POST', '/ucp/checkout-sessions', $body);
+            $agent->undated = false;
+            self::assertSame([401, 'signature_invalid'], [$undated->get_status(), $this->body($undated)['code'] ?? null], 'no created');
             $forged = $this->signedRequest(new SigningAgent($agent->keyId), 'POST', '/ucp/checkout-sessions', $body);
             self::assertSame([401, 'signature_invalid'], [$forged->get_status(), $this->body($forged)['code'] ?? null], 'another key under the agent\'s key id');
             $unknown = $this->signedRequest(new SigningAgent('nobody'), 'POST', '/ucp/checkout-sessions', $body);
@@ -733,24 +755,51 @@ final class ShoppersAgentsTest extends RestTestCase
     }
 
     /**
+     * PLAN 1092: anyone may name any platform unsigned, so what such a caller met is kept under no platform's name,
+     * once a minute at most, and never pushes off what proven platforms met.
+     */
+    public function testAnUnsignedCallersErrorsAreKeptUnderNoPlatformAndSeldom(): void
+    {
+        $was = get_option(OptionAgentCommerceSwitch::SIGNATURES);
+        update_option(OptionAgentCommerceSwitch::SIGNATURES, 'required');
+        try {
+            foreach (range(1, 8) as $i) {
+                $refused = $this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => []], 'key-' . uniqid(), 'https://platform-' . $i . '.example/profile');
+                self::assertSame('signature_missing', $this->body($refused)['code'] ?? null);
+            }
+            $kept = get_option(OptionAgentErrors::OPTION, []);
+            self::assertIsArray($kept);
+            self::assertSame([[AgentErrors::UNPROVEN, 'signature_missing']], array_map(static fn(mixed $error): array => \is_array($error) ? [$error['platform'] ?? null, $error['code'] ?? null] : [], $kept), 'one, under no platform: eight writes were one');
+        } finally {
+            $was === false ? delete_option(OptionAgentCommerceSwitch::SIGNATURES) : update_option(OptionAgentCommerceSwitch::SIGNATURES, $was);
+            delete_option(OptionAgentErrors::OPTION);
+        }
+    }
+
+    /**
      * A request as the agent signs and sends it, the server told of its address as a web server tells it.
      *
      * @param array<string, mixed>      $body
      * @param array<string, mixed>|null $sent      the body that arrives, when not the one signed
      * @param string|null               $signedFor the route it was signed for, when not the one it goes to
+     * @param string|null               $host      the host it was signed for and names, when not the shop's own
+     *
+     * @param-out \WP_REST_Request $made the request as it was sent, to send again
      */
-    private function signedRequest(SigningAgent $agent, string $method, string $route, array $body = [], ?array $sent = null, ?string $signedFor = null, bool $idempotent = true): \WP_REST_Response
+    private function signedRequest(SigningAgent $agent, string $method, string $route, array $body = [], ?array $sent = null, ?string $signedFor = null, bool $idempotent = true, ?string $host = null, ?\WP_REST_Request &$made = null): \WP_REST_Response
     {
         $target = static fn(string $route): string => '/' . rest_get_url_prefix() . self::NAMESPACE . $route;
         $headers = ['UCP-Agent' => 'profile="' . self::AGENT . '"'] + ($method === 'GET' ? [] : ['Content-Type' => 'application/json'] + ($idempotent ? ['Idempotency-Key' => 'key-' . uniqid()] : []));
         $encode = static fn(array $body): string => $method === 'GET' ? '' : (string) wp_json_encode($body === [] ? new \stdClass() : $body);
-        $headers += $agent->sign($method, 'shop.example', $target($signedFor ?? $route), $headers, $encode($body));
+        // Signed for the shop's own address, which is what counts: the Host the request names is not read.
+        $headers += $agent->sign($method, $host ?? SignedMessage::authorityOf(rest_url()), $target($signedFor ?? $route), $headers, $encode($body));
         $request = new \WP_REST_Request($method, self::NAMESPACE . $route);
-        foreach ($headers + ['Host' => 'shop.example', 'Request-Id' => 'req-' . uniqid()] as $name => $value) {
+        foreach ($headers + ['Host' => $host ?? 'shop.example', 'Request-Id' => 'req-' . uniqid()] as $name => $value) {
             $request->set_header($name, $value);
         }
         $request->set_body($encode($sent ?? $body));
         $_SERVER['REQUEST_URI'] = $target($route);
+        $made = $request;
 
         return rest_do_request($request);
     }

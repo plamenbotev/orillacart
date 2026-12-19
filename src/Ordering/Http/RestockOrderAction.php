@@ -29,10 +29,11 @@ final readonly class RestockOrderAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->orderRefunds->restock(PathParameter::id($request), $this->input->body($request, RestockItems::class), $this->authorization->userId()));
+        return $this->responder->ok($this->presenter->forStaff($this->orderRefunds->restock(PathParameter::id($request), $this->input->body($request, RestockItems::class), $this->authorization->userId())));
     }
 }

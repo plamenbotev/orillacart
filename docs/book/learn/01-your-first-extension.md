@@ -147,7 +147,8 @@ Tests run whether the extension is enabled or not, and they never touch the real
 - `fn name(things) { … return value }` makes a function; `let` makes a variable; `~` joins text; `money("…")` is
   an amount.
 - **Save file** checks the scripts and shows findings with their lines. Findings must be gone before an extension
-  can be enabled.
+  can be enabled. Opening another file, adding one or going back with changes not saved asks first; **Add file**
+  with the name of a file the extension has opens that file, never empties it.
 - The **Console** runs one function with the arguments you type. **Run tests** runs the extension's own tests.
 
 ## Exercises

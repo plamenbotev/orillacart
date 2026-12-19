@@ -12,7 +12,6 @@ use OrillaCart\Search\Application\Dto\DocumentVariant;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
-use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 
 /**
  * Keeps documents in the database engine's tables: one row per product and language it has words in, one per
@@ -68,8 +67,6 @@ final readonly class MysqlSearchIndex implements SearchIndex
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
             $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels', 'price', 'in_stock'], $values);
         });
-        // Once the rows are there: recorded before them, a listing made in between was kept as the new index's.
-        IndexChanges::record();
     }
 
     /** A price as the sort from the dearest reads it: "12.50" is "-12.50". */
@@ -91,7 +88,6 @@ final readonly class MysqlSearchIndex implements SearchIndex
     {
         if ($productIds !== []) {
             $this->tables->connection()->transactional(fn(Connection $connection) => $this->delete($connection, $productIds));
-            IndexChanges::record();
         }
     }
 

@@ -6,10 +6,12 @@ namespace OrillaCart\Catalog\Application\Dto;
 
 use OrillaCart\Shared\Files\DeliveryCheck;
 use OrillaCart\Shared\Files\DeliverySettings;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * How download files are sent, and what the last test found when there was one.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class DownloadDeliveryView
 {
     /**

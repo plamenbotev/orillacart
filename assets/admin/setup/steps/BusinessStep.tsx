@@ -1,5 +1,5 @@
 import { Button, SelectControl, TextControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -8,8 +8,12 @@ import {
 	fetchStates,
 	type State,
 } from '../../shared/geography';
-import { fetchCountryProfile } from '../api';
+import { useServer } from '../../shared/query';
+import { fetchCountryProfile, setupKeys } from '../api';
 import { answered, text, type StepProps } from './types';
+
+const NO_COUNTRIES: Country[] = [];
+const NO_STATES: State[] = [];
 
 /**
  * Who sells and from where: asked once for the shop's settings and its invoices.
@@ -33,38 +37,42 @@ export function BusinessStep( { answers, save, fail }: StepProps ) {
 		company_number: text( given, 'company_number' ),
 		currency: text( given, 'currency' ),
 	} );
-	const [ countries, setCountries ] = useState< Country[] >( [] );
-	const [ states, setStates ] = useState< State[] >( [] );
-	const [ currencies, setCurrencies ] = useState< string[] >( [] );
 	const [ busy, setBusy ] = useState( false );
 	const change = ( changed: Partial< typeof form > ) =>
 		setForm( ( current ) => ( { ...current, ...changed } ) );
 
-	useEffect( () => {
-		fetchCountries().then( setCountries ).catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-	useEffect( () => {
-		if ( form.country === '' ) {
-			return;
-		}
-		fetchStates( form.country )
-			.then( setStates )
-			.catch( () => setStates( [] ) );
-		fetchCountryProfile( form.country )
-			.then( ( profile ) => {
-				setCurrencies( profile.currencies );
-				// A new country starts with its own currency.
-				setForm( ( current ) =>
-					current.currency === '' ||
-					current.country !== text( given, 'country' )
-						? { ...current, currency: profile.currency ?? 'EUR' }
-						: current
-				);
-			} )
-			.catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ form.country ] );
+	const countries =
+		useServer( setupKeys.countries, fetchCountries, { onError: fail } )
+			.data ?? NO_COUNTRIES;
+	const chosen = form.country !== '';
+	// A country without states, or whose states could not be read, takes none.
+	const states =
+		useServer(
+			setupKeys.states( form.country ),
+			() => fetchStates( form.country ),
+			{ enabled: chosen }
+		).data ?? NO_STATES;
+	const profile = useServer(
+		setupKeys.profile( form.country ),
+		() => fetchCountryProfile( form.country ),
+		{ enabled: chosen, onError: fail }
+	).data;
+	const currencies = chosen ? ( profile?.currencies ?? [] ) : [];
+	// A new country starts with its own currency, once its profile is read.
+	const [ currencyOf, setCurrencyOf ] = useState( '' );
+	if (
+		profile !== undefined &&
+		profile.country === form.country &&
+		currencyOf !== form.country
+	) {
+		setCurrencyOf( form.country );
+		setForm( ( current ) =>
+			current.currency === '' ||
+			current.country !== text( given, 'country' )
+				? { ...current, currency: profile.currency ?? 'EUR' }
+				: current
+		);
+	}
 
 	return (
 		<form

@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\Money;
  * An order line as the reports count it, with its order's day and whether the order counts, so product reports
  * read this table alone.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'report_order_lines')]
 #[ORM\Index(name: 'report_line_day', columns: ['counted', 'currency', 'day', 'product_id'])]
 #[ORM\Index(name: 'report_line_order', columns: ['order_id'])]

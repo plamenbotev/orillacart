@@ -102,7 +102,9 @@ furniture.
 - **Days to choose among**: how far ahead they may pick.
 - **The customer must choose a day**: or it stays optional.
 - **Add a time slot**: slots **from** and **to** an hour, each with a limit of **orders a day**. A full slot
-  is no longer offered.
+  is no longer offered. The place is taken as the order is placed, so two customers who press **Place order**
+  at once for the last place cannot both have it: the second is asked to choose another time. A cancelled,
+  failed or refunded order gives its place back; a test order takes none.
 
 The chosen day is on the order, and the orders list can be filtered by delivery day: tomorrow's deliveries in
 one view.

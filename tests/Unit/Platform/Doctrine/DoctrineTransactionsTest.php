@@ -9,8 +9,10 @@ use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\DriverException as DbalDriverException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use PHPUnit\Framework\TestCase;
 
@@ -60,6 +62,41 @@ final class DoctrineTransactionsTest extends TestCase
 
         $this->expectException(Contention::class);
         $transactions->runRetrying(static fn() => throw self::changedSinceRead());
+    }
+
+    /**
+     * PLAN 1070: a save of a record someone else changed meanwhile (its version moved) is the database giving way:
+     * run again, the work reads the record as it is now. Outside runRetrying(), it is a refusal to look again (409).
+     */
+    public function testASaveOfARecordChangedMeanwhileRunsOnceMore(): void
+    {
+        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
+        $tries = 0;
+
+        $result = $transactions->runRetrying(function () use (&$tries): string {
+            if (++$tries === 1) {
+                throw OptimisticLockException::lockFailed(new \stdClass());
+            }
+
+            return 'saved';
+        });
+        self::assertSame(['saved', 2], [$result, $tries]);
+    }
+
+    public function testARecordChangedUnderEveryTryIsARefusalToLookAgainNotABusyDatabase(): void
+    {
+        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
+
+        $this->expectExceptionObject(new ChangedMeanwhile());
+        $transactions->runRetrying(static fn() => throw OptimisticLockException::lockFailed(new \stdClass()));
+    }
+
+    public function testOutsideRunRetryingARecordChangedMeanwhileIsARefusal(): void
+    {
+        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
+
+        $this->expectExceptionObject(new ChangedMeanwhile());
+        $transactions->run(static fn() => throw OptimisticLockException::lockFailed(new \stdClass()));
     }
 
     public function testAnotherFailureIsNotTriedAgain(): void

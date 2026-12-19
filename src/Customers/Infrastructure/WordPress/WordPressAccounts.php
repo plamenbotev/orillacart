@@ -262,16 +262,22 @@ final readonly class WordPressAccounts implements Accounts, LifecycleListener, R
 
     public function uninstall(): void
     {
-        // Customers keep their WordPress accounts, as subscribers; the shop's data about them goes.
+        // Customers keep their WordPress accounts and every other role they have (a forum's, an editor's); only the
+        // shop's role goes, and one left with no role at all is a subscriber, so the account still works.
         foreach (get_users(['role' => self::ROLE]) as $user) {
             if ($user instanceof \WP_User) {
-                $user->set_role('subscriber');
+                $user->remove_role(self::ROLE);
+                if ($user->roles === []) {
+                    $user->add_role('subscriber');
+                }
             }
         }
         remove_role(self::ROLE);
+        // The shop's data about them goes.
         delete_metadata('user', 0, self::key(self::ADDRESSES), '', true);
         delete_metadata('user', 0, self::key(self::NO_CART_REMINDERS), '', true);
         delete_metadata('user', 0, self::key(self::WISHLIST), '', true);
+        delete_metadata('user', 0, self::key(self::TEST), '', true);
     }
 
     /**

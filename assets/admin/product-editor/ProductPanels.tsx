@@ -20,11 +20,11 @@ import {
 	type Product,
 	type ProductInput,
 } from '../catalog/api';
-import { fetchStockrooms, type Stockroom } from '../inventory/api';
+import { fetchStockrooms, STOCKROOMS, type Stockroom } from '../inventory/api';
 import { errorMessage, type FieldLabels } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
 import { fetchShippingClasses, type ShippingClass } from '../shipping/api';
-import { fetchGroups, type TaxGroup } from '../tax/api';
+import { fetchGroups, taxKeys, type TaxGroup } from '../tax/api';
 import {
 	fromDateField,
 	fromLastDayField,
@@ -42,11 +42,18 @@ import { VariationsPanel } from './VariationsPanel';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
 import { MoneyControl } from '../shared/MoneyControl';
 import { useEditorHost } from './host';
+import { recordKey } from '../shared/extensionFieldsApi';
+import { reload, remember, remembered, useServer } from '../shared/query';
 import {
 	ExtensionFieldBlocks,
 	useRecordFields,
 } from '../shared/ExtensionFields';
 import { ProductSections, Section } from './ProductSections';
+
+const NO_SETS: AttributeSet[] = [];
+const NO_GROUPS: TaxGroup[] = [];
+const NO_STOCKROOMS: Stockroom[] = [];
+const NO_CLASSES: ShippingClass[] = [];
 
 /**
  * The product's data box, below the post in either editor, for what the shop sells the product as. The details
@@ -59,12 +66,6 @@ export function ProductPanels() {
 
 	const [ product, setProduct ] = useState< Product | null >( null );
 	const [ draft, setDraft ] = useState< ProductInput | null >( null );
-	const [ sets, setSets ] = useState< AttributeSet[] >( [] );
-	const [ taxGroups, setTaxGroups ] = useState< TaxGroup[] >( [] );
-	const [ shippingClasses, setShippingClasses ] = useState< ShippingClass[] >(
-		[]
-	);
-	const [ stockrooms, setStockrooms ] = useState< Stockroom[] >( [] );
 	const [ loadError, setLoadError ] = useState< string | null >( null );
 	const [ saving, setSaving ] = useState( false );
 	// The product as another save left it, when ours was refused for it (409): shown until reloaded or saved over.
@@ -80,12 +81,76 @@ export function ProductPanels() {
 			host.notify( { status: 'error', message: refusal( error ) } ),
 		[ host ]
 	);
+	const notLoaded = ( error: unknown ) =>
+		setLoadError( errorMessage( error ) );
 
-	const show = ( loaded: Product ) => {
+	const current = useRef( { product, draft } );
+	current.current = { product, draft };
+
+	// The product is the page's one copy (shared/query), under the key the extensions' blocks save to: a save of
+	// the details, or of an extension's fields, shows in every box.
+	const key = recordKey( 'products', postId ?? 0 );
+	const loaded = useServer( key, () => fetchProduct( postId ?? 0 ), {
+		enabled: postId !== null,
+		// Read anew and failed: the details stay as typed, and the failure shows as a notice.
+		onError: ( error ) =>
+			current.current.product === null
+				? notLoaded( error )
+				: fail( error ),
+	} ).data;
+	const sets =
+		useServer( [ 'catalog', 'attribute-sets' ], fetchAttributeSets, {
+			onError: notLoaded,
+		} ).data ?? NO_SETS;
+	const taxGroups =
+		useServer( taxKeys.groups, fetchGroups, { onError: notLoaded } ).data ??
+		NO_GROUPS;
+	const stockrooms =
+		useServer( STOCKROOMS, fetchStockrooms, { onError: notLoaded } ).data ??
+		NO_STOCKROOMS;
+	const shippingClasses =
+		useServer( [ 'shipping', 'classes' ], fetchShippingClasses, {
+			onError: notLoaded,
+		} ).data ?? NO_CLASSES;
+
+	// The copies of the product this box has shown already: one seen again (an older render) changes nothing.
+	const seen = useRef( new WeakSet< Product >() );
+	const show = useCallback(
+		( shown: Product ) => {
+			const at = recordKey( 'products', postId ?? 0 );
+			// An answer without the extensions' values keeps those shown (they are saved on their own).
+			const record = {
+				...shown,
+				extensions:
+					shown.extensions ??
+					remembered< Product >( at )?.extensions ??
+					null,
+			};
+			seen.current.add( record );
+			setProduct( record );
+			setDraft( toProductInput( record ) );
+			setMeanwhile( null );
+			remember( at, record );
+		},
+		[ postId ]
+	);
+
+	// The product read anew (after a variation or a download was saved, or another box saved it): the lists, and
+	// whatever else is new, come from the shop, and the details being edited and not yet saved stay as typed.
+	useEffect( () => {
+		if ( loaded === undefined || seen.current.has( loaded ) ) {
+			return;
+		}
+		seen.current.add( loaded );
+		const { product: before, draft: typed } = current.current;
 		setProduct( loaded );
-		setDraft( toProductInput( loaded ) );
-		setMeanwhile( null );
-	};
+		setDraft(
+			before === null || typed === null
+				? toProductInput( loaded )
+				: keepEdits( typed, before, loaded )
+		);
+	}, [ loaded ] );
+	const reloadProduct = () => void reload( key );
 
 	/**
 	 * A save refused because the product was saved since it was loaded: the owner is shown so, with what is
@@ -101,57 +166,6 @@ export function ProductPanels() {
 		}
 		return now !== null;
 	};
-
-	// After a variation or a download was saved: their lists, and whatever else is new, come from the shop, and
-	// the details being edited and not yet saved stay as typed.
-	const current = useRef( { product, draft } );
-	current.current = { product, draft };
-	const reload = useCallback( () => {
-		if ( postId !== null ) {
-			fetchProduct( postId )
-				.then( ( loaded ) => {
-					const { product: before, draft: typed } = current.current;
-					setProduct( loaded );
-					setDraft(
-						before === null || typed === null
-							? toProductInput( loaded )
-							: keepEdits( typed, before, loaded )
-					);
-				} )
-				.catch( fail );
-		}
-	}, [ postId, fail ] );
-
-	useEffect( () => {
-		if ( postId === null ) {
-			return;
-		}
-		Promise.all( [
-			fetchProduct( postId ),
-			fetchAttributeSets(),
-			fetchGroups(),
-			fetchStockrooms(),
-			fetchShippingClasses(),
-		] )
-			.then(
-				( [
-					loaded,
-					loadedSets,
-					groups,
-					loadedStockrooms,
-					classes,
-				] ) => {
-					show( loaded );
-					setSets( loadedSets );
-					setTaxGroups( groups );
-					setStockrooms( loadedStockrooms );
-					setShippingClasses( classes );
-				}
-			)
-			.catch( ( error: unknown ) =>
-				setLoadError( errorMessage( error ) )
-			);
-	}, [ postId ] );
 
 	/**
 	 * @param over The product as it is now, to save over: its updated_at is sent in place of the one loaded.
@@ -177,7 +191,7 @@ export function ProductPanels() {
 				} )
 				.finally( () => setSaving( false ) );
 		},
-		[ postId, draft, product, fail, host ]
+		[ postId, draft, product, fail, host, show ]
 	);
 
 	// The details go with the post: after it in the block editor, before the classic screen sends it, which a
@@ -202,7 +216,7 @@ export function ProductPanels() {
 			}
 			throw new Error( refusal( error ) );
 		}
-	}, [ postId, draft, product ] );
+	}, [ postId, draft, product, show ] );
 	host.useSaveWithPost( saveWithPost );
 
 	if ( loadError !== null ) {
@@ -655,7 +669,7 @@ export function ProductPanels() {
 							limit={ draft.download_limit }
 							expiryDays={ draft.download_expiry_days }
 							onTermsChange={ change }
-							onChanged={ reload }
+							onChanged={ reloadProduct }
 							onError={ fail }
 						/>
 					) : (
@@ -702,7 +716,7 @@ export function ProductPanels() {
 							attributes={ product.offered }
 							variations={ product.variations }
 							stockrooms={ stockrooms }
-							onChanged={ reload }
+							onChanged={ reloadProduct }
 							onError={ fail }
 						/>
 					) : (

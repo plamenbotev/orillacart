@@ -11,6 +11,8 @@ use OrillaCart\Invoicing\Domain\InvoiceKind;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
+use OrillaCart\Notifications\Application\Dto\EmailRegarding;
+use OrillaCart\Notifications\Application\Dto\ResentEmailView;
 use OrillaCart\Notifications\Application\Dto\SendOrderEmail;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailRules;
@@ -22,6 +24,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Application\ReceiptLinks;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Settings\Application\LegalSettingsService;
+use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shipping\Application\ShipmentTracking;
 use Psr\Log\LoggerInterface;
 
@@ -155,27 +158,30 @@ final readonly class OrderEmails
     }
 
     /**
-     * Sends an order's email again; the shop asks from the order's screen.
+     * Sends an order's email again; the shop asks from the order's screen. The answer says whether it went, and
+     * when it did not, why: an email the order no longer has a reason for is not sent, as when it is queued.
      *
      * @throws OrderNotFound
-     *
-     * @return bool whether the mail system accepted it
      */
-    public function resend(int $orderId, SendOrderEmail $command): bool
+    public function resend(int $orderId, SendOrderEmail $command): ResentEmailView
     {
-        $this->orders->order($orderId);
+        $kind = EmailKind::from($command->kind);
+        $unsent = self::unsent($this->orders->order($orderId), $kind, null);
+        if ($unsent !== null) {
+            return new ResentEmailView(false, $unsent);
+        }
 
         try {
-            $this->send($orderId, EmailKind::from($command->kind));
+            $this->send($orderId, $kind);
         } catch (EmailNotWritten) {
-            return false;
+            return new ResentEmailView(false, new Text('The email\'s template failed as it was written. Fix it under Settings, Emails, then send it again.'));
         } catch (EmailNotSent $e) {
             $this->logger->warning($e->getMessage());
 
-            return false;
+            return new ResentEmailView(false, new Text('The mail system did not take the email. Check the shop\'s email settings, then send it again.'));
         }
 
-        return true;
+        return new ResentEmailView(true);
     }
 
     /**
@@ -193,25 +199,15 @@ final readonly class OrderEmails
     public function send(int $orderId, EmailKind $kind, ?int $noteId = null, ?array $refund = null): void
     {
         $order = $this->orders->order($orderId);
-        if ($order->anonymised && !$kind->isForShop()) {
-            // Erased since it was queued: there is no one to write to any more.
-            return;
-        }
-        $note = match ($kind) {
-            EmailKind::CustomerNote => self::noteText($order, $noteId),
-            EmailKind::OrderAttention => $order->attention,
-            default => '',
-        };
-        if ($note === null) {
-            // The note is gone, as with an order made anonymous, or the shop handled what needed attention.
-            return;
-        }
-        if ($kind === EmailKind::PaymentReminder && ($order->status !== 'on_hold' || $order->paidAt !== null)) {
-            // Paid or called off since it was queued.
+        if (self::unsent($order, $kind, $noteId) !== null) {
             return;
         }
         try {
-            $email = $this->write($order, $kind, $note, $refund);
+            $email = $this->write($order, $kind, match ($kind) {
+                EmailKind::CustomerNote => self::noteText($order, $noteId) ?? '',
+                EmailKind::OrderAttention => $order->attention ?? '',
+                default => '',
+            }, $refund);
         } catch (EmailNotWritten $e) {
             $this->logger->error('The {kind} email of order {order} could not be written: {message}', ['kind' => $kind->value, 'order' => $orderId, 'message' => $e->getMessage(), 'exception' => $e]);
 
@@ -261,7 +257,7 @@ final readonly class OrderEmails
         if ($refund !== null) {
             $lines = [];
             foreach ($refund['quantities'] as $refunded) {
-                $line = $order->lines[$refunded['line']] ?? null;
+                $line = $order->lineAt($refunded['line']);
                 if ($line !== null) {
                     $lines[] = ['name' => $line->name, 'quantity' => $refunded['quantity']];
                 }
@@ -281,9 +277,9 @@ final readonly class OrderEmails
 
         // The customer reads it in the language they ordered in; the shop in the site's.
         if ($kind->isForShop()) {
-            return $this->writer->write($kind->template(), $kind->value, $this->writer->shopAddress(), null, $context, $order->email, $order->number);
+            return $this->writer->write($kind->template(), $kind->value, $this->writer->shopAddress(), null, $context, EmailRegarding::order($order->number, $order->email));
         }
-        $email = $this->writer->write($kind->template(), $kind->value, $order->email, $order->locale, $context, null, $order->number);
+        $email = $this->writer->write($kind->template(), $kind->value, $order->email, $order->locale, $context, EmailRegarding::order($order->number));
         $files = match ($kind) {
             EmailKind::OrderProcessing, EmailKind::OrderCompleted => $this->attachments->files($order->number, InvoiceKind::Invoice, $order->locale),
             EmailKind::OrderRefunded => $this->attachments->files($order->number, InvoiceKind::CreditNote, $order->locale, $refund['credit_note'] ?? null),
@@ -321,6 +317,26 @@ final readonly class OrderEmails
         }
 
         return false;
+    }
+
+    /**
+     * Why an order's email is no longer to be sent, in words for the shop; null when it is. The one owner of these
+     * reasons: the queued email and the one the shop sends again both ask here.
+     */
+    private static function unsent(OrderView $order, EmailKind $kind, ?int $noteId): ?Text
+    {
+        if ($order->anonymised && !$kind->isForShop()) {
+            // Erased since it was queued: there is no one to write to any more.
+            return new Text('The order was made anonymous: there is no one to write to any more.');
+        }
+
+        return match (true) {
+            $kind === EmailKind::CustomerNote && self::noteText($order, $noteId) === null => new Text('The note this email brings is gone, so there is nothing to send. Add a note for the customer to send one.'),
+            $kind === EmailKind::OrderAttention && $order->attention === null => new Text('The order no longer needs attention, so there is nothing to tell.'),
+            // Paid or called off since it was queued.
+            $kind === EmailKind::PaymentReminder && ($order->status !== 'on_hold' || $order->paidAt !== null) => new Text('The order is paid or no longer waits for payment, so there is nothing to remind the customer of.'),
+            default => null,
+        };
     }
 
     private static function noteText(OrderView $order, ?int $noteId): ?string

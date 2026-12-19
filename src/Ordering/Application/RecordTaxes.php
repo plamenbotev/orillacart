@@ -19,7 +19,9 @@ use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Tax\Application\TaxServices;
 use OrillaCart\Tax\Domain\TaxRefundReport;
 use OrillaCart\Tax\Domain\TaxRefundReports;
@@ -44,6 +46,7 @@ final readonly class RecordTaxes implements JobHandler
         private SettingsService $settings,
         private TaxRefundReports $refundReports,
         private ClockInterface $clock,
+        private ShopCalendar $calendar,
     ) {}
 
     public static function type(): string
@@ -175,7 +178,8 @@ final readonly class RecordTaxes implements JobHandler
         return new TaxedOrder(
             $order->number,
             $order->currency,
-            new \DateTimeImmutable($order->placedAt)->format('Y-m-d'),
+            // The day of the sale as the shop lives it, as its invoices date it.
+            ShopTime::kept($order->placedAt)->setTimezone($this->calendar->timezone())->format('Y-m-d'),
             new ExtensionTaxAddress($shop->shopCountry ?? '', $shop->shopState, $shop->shopPostcode ?? ''),
             new ExtensionTaxAddress($to->country, $to->state, $to->postcode, $to->city, $to->street),
             $lines,

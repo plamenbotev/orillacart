@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Invoicing\Application\Dto;
 
 use OrillaCart\Invoicing\Domain\InvoiceSettings;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class InvoiceSettingsView
 {
     public function __construct(

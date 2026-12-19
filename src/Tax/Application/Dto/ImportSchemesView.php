@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The import schemes there are, with what the law sets, and those the shop sells under.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ImportSchemesView
 {
     /**

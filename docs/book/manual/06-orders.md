@@ -64,6 +64,11 @@ opens the detail an accountant asks for.
 - **Price changes**: lower or raise the price, on the whole order or on one line. A negative amount lowers
   it. You give the words the customer sees and, separately, the reason for your own records.
 
+Each change prices the order again from what it holds: whatever you leave alone stays as it was, items a
+discount gave, add-on prices, answers at checkout, the VAT reverse charge and an import scheme's decision
+included. A unit price you set stands; the import scheme is decided again only when the items change, on what
+the customer pays for them.
+
 The customer is not emailed about these changes. If they should know, send them the *Order received* email
 again (see *Emails* below). Once an order is paid its items are settled; from then on money moves by refund.
 

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * What a product is, as its page lists it: its attributes with their options, in the shopper's language, and its
  * weight and size in the shop's units; and whether it ships, for the delivery estimate.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class ProductSpecificationsView
 {
     /**

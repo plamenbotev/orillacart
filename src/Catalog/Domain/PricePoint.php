@@ -11,7 +11,7 @@ use OrillaCart\Shared\Domain\Money;
  * A product's or variation's price for everyone, from the moment it was first seen: kept so a sale can say the
  * lowest price of the 30 days before it, as the EU's Omnibus directive asks.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'price_history')]
 #[ORM\Index(name: 'price_item', columns: ['item', 'recorded_at'])]
 class PricePoint

@@ -116,3 +116,32 @@ export function money( amount: string, currency: string ): string {
 			return `${ digits } ${ sign }`;
 	}
 }
+
+/**
+ * An amount or a measure as a person typed it, read in the ways it is known to be written and no other, as the
+ * server reads it (Catalog's AmountText): whole (1299), with a decimal point (1299.5), or with a decimal comma
+ * followed by one, two or four digits (19,90). A comma followed by three digits ("1,299") is refused: it is a
+ * thousands separator as often as a decimal one. Grouped digits ("1.299,00", "1 299") are refused too.
+ *
+ * @param text     What was typed.
+ * @param negative Whether a minus is taken.
+ * @return The amount with a decimal point; null when it is not written in a known way.
+ */
+export function readAmount( text: string, negative = false ): string | null {
+	const trimmed = text.trim();
+	const sign = negative && trimmed.startsWith( '-' ) ? '-' : '';
+	const digits = trimmed.slice( sign.length );
+	if ( /^\d+(\.\d+)?$/.test( digits ) ) {
+		return sign + digits;
+	}
+	const comma = /^(\d+),(\d{1,2}|\d{4})$/.exec( digits );
+	return comma === null ? null : `${ sign }${ comma[ 1 ] }.${ comma[ 2 ] }`;
+}
+
+/**
+ * Whether what was typed could be a whole number with a thousands separator as well as a decimal one: "1,299".
+ *
+ * @param text What was typed.
+ */
+export const ambiguousAmount = ( text: string ): boolean =>
+	/^-?\d{1,3}(,\d{3})+$/.test( text.trim() );

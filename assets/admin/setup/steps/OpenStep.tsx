@@ -1,5 +1,5 @@
 import { Button, Notice } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../../shared/api';
@@ -8,9 +8,10 @@ import {
 	fetchReadiness,
 	finishSetup,
 	openShop,
-	type ReadinessReport,
 	sendTestEmail,
+	setupKeys,
 } from '../api';
+import { remember, useServer } from '../../shared/query';
 import type { StepProps } from './types';
 import { Skeleton } from '../../shared/ui';
 
@@ -21,19 +22,22 @@ import { Skeleton } from '../../shared/ui';
  * @param root0.fail
  */
 export function OpenStep( { fail }: StepProps ) {
-	const [ report, setReport ] = useState< ReadinessReport | null >( null );
-	const [ opensSoon, setOpensSoon ] = useState< boolean | null >( null );
+	const readiness = useServer( setupKeys.readiness, fetchReadiness, {
+		onError: fail,
+	} );
+	const opening = useServer( setupKeys.opening, fetchOpening, {
+		onError: fail,
+	} );
+	// While the check runs again, it shows as loading, not as the answer before.
+	const report = readiness.fetching ? null : ( readiness.data ?? null );
+	const opensSoon = opening.data?.opens_soon ?? null;
 	const [ email, setEmail ] = useState< string | null >( null );
 	const [ busy, setBusy ] = useState( false );
 
 	const check = () => {
-		setReport( null );
-		fetchReadiness().then( setReport ).catch( fail );
-		fetchOpening()
-			.then( ( opening ) => setOpensSoon( opening.opens_soon ) )
-			.catch( fail );
+		readiness.reload();
+		opening.reload();
 	};
-	useEffect( check, [] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 	if ( report === null || opensSoon === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -89,29 +93,28 @@ export function OpenStep( { fail }: StepProps ) {
 				</Button>{ ' ' }
 				<Button
 					variant="secondary"
-					onClick={ () =>
-						sendTestEmail()
-							.then( ( sent ) =>
-								setEmail(
-									sent.sent
-										? sprintf(
-												/* translators: %s: an email address */
-												__(
-													'A test order confirmation went to %s: see that it arrived, and not in spam.',
-													'orillacart'
-												),
-												sent.to
-											)
-										: __(
-												'The site could not send the test email: it needs a working mail setup, such as an SMTP plugin.',
-												'orillacart'
-											)
-								)
-							)
-							.catch( ( error: unknown ) =>
-								setEmail( errorMessage( error ) )
-							)
-					}
+					onClick={ async () => {
+						let said: string;
+						try {
+							const sent = await sendTestEmail();
+							said = sent.sent
+								? sprintf(
+										/* translators: %s: an email address */
+										__(
+											'A test order confirmation went to %s: see that it arrived, and not in spam.',
+											'orillacart'
+										),
+										sent.to
+									)
+								: __(
+										'The site could not send the test email: it needs a working mail setup, such as an SMTP plugin.',
+										'orillacart'
+									);
+						} catch ( error ) {
+							said = errorMessage( error );
+						}
+						setEmail( said );
+					} }
 				>
 					{ __( 'Send a test email', 'orillacart' ) }
 				</Button>
@@ -137,7 +140,11 @@ export function OpenStep( { fail }: StepProps ) {
 							setBusy( true );
 							openShop()
 								.then( finishSetup )
-								.then( () => setOpensSoon( false ) )
+								.then( () =>
+									remember( setupKeys.opening, {
+										opens_soon: false,
+									} )
+								)
 								.catch( fail )
 								.finally( () => setBusy( false ) );
 						} }

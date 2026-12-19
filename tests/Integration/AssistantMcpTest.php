@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Assistant\Application\AssistantKeys;
 use OrillaCart\Assistant\Application\AssistantTools;
+use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
@@ -601,7 +602,7 @@ final class AssistantMcpTest extends RestTestCase
 
         // An approval spent twice, as by two retries: only the first spends it.
         $approvals = new TransientCallApprovals($claims);
-        $approval = $approvals->ask(new Caller(1, null, false), 'digest', 'Refund order', 'Money moves.', 'Gives 5.00 back.', 60);
+        $approval = $approvals->ask(new Caller(1, null, false), new ApprovalRequest('digest', 'Refund order', 'Money moves.', 'Gives 5.00 back.'), 60);
         $approvals->answer($approval, true);
         self::assertTrue($approvals->spend($approval));
         self::assertFalse($approvals->spend($approval));

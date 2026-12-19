@@ -7,6 +7,7 @@ namespace OrillaCart\Payment\Application\PayPal;
 use OrillaCart\Extension\Payment\ChecksPayments;
 use OrillaCart\Extension\Payment\ChecksRefunds;
 use OrillaCart\Extension\Payment\ClosesPayments;
+use OrillaCart\Extension\Payment\FindsRefunds;
 use OrillaCart\Extension\Payment\HandlesReturns;
 use OrillaCart\Extension\Payment\InvalidNotification;
 use OrillaCart\Extension\Payment\NamesAccounts;
@@ -32,6 +33,7 @@ use OrillaCart\Payment\Application\Dto\PayPalNotification;
 use OrillaCart\Payment\Application\Dto\PayPalOrderRequest;
 use OrillaCart\Payment\Application\Dto\PayPalRefund;
 use OrillaCart\Payment\Application\PaymentUrls;
+use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -45,7 +47,7 @@ use Psr\Log\LoggerInterface;
  * never collides with the shop. A webhook verified against PayPal's certificate settles payments whose
  * customer never came back, and tells of refunds made in PayPal's own dashboard. Refunds go back to the capture. Built on the extension API, as an add-on's gateway would be.
  */
-final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedPayments, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, TestsSettings, ClosesPayments
+final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, HandlesReturns, NamesNotifiedPayments, NamesNotifiedEvents, ChecksPayments, ChecksRefunds, FindsRefunds, TestsSettings, ClosesPayments
 {
     public const string ID = 'paypal';
 
@@ -186,12 +188,40 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
         if (!$amount->rounded($decimals)->equals($amount)) {
             throw new RefundRefused("The amount {$amount} has more decimals than PayPal takes in {$request->currency}.");
         }
-        $refund = $this->call(fn() => $this->api->refundCapture(self::credentials($settings), $request->transactionId, $request->id, $amount->format($decimals), $request->currency, $request->reason));
-        if (\in_array($refund->status, ['CANCELLED', 'FAILED'], true)) {
-            throw new RefundRefused("PayPal answered the refund with {$refund->status}.");
+        try {
+            $refund = $this->call(fn() => $this->api->refundCapture(self::credentials($settings), $request->transactionId, $request->id, $amount->format($decimals), $request->currency, $request->reason));
+        } catch (PayPalRefused $e) {
+            throw new RefundRefused(match ($e->issue) {
+                'CAPTURE_FULLY_REFUNDED' => 'The payment was refunded in full already.',
+                'REFUND_AMOUNT_EXCEEDED' => 'The amount is more than is left of the payment.',
+                'REFUND_TIME_LIMIT_EXCEEDED' => 'The payment is too old to refund through PayPal.',
+                'INSUFFICIENT_FUNDS' => 'The PayPal account does not have the money to refund.',
+                '' => $e->getMessage(),
+                default => $e->issue,
+            }, 0, $e);
         }
 
-        return $refund->status === 'PENDING' ? RefundResult::pending($refund->id) : RefundResult::done($refund->id);
+        return self::refundResult($refund);
+    }
+
+    /**
+     * Among the refunds PayPal lists on the payment's order, the one sent with the shop's id for it (its custom id).
+     */
+    public function findRefund(RefundRequest $request, Settings $settings): ?RefundResult
+    {
+        $order = $request->reference;
+        if ($order === null || $order === '') {
+            return null;
+        }
+        $account = self::credentials($settings);
+        foreach ($this->call(fn(): array => $this->api->refundsOf($account, $order)) as $id) {
+            $refund = $this->call(fn(): PayPalRefund => $this->api->refund($account, $id));
+            if ($refund->customId === $request->id) {
+                return self::refundResult($refund);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -224,12 +254,21 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
 
     public function checkRefund(string $reference, Settings $settings): RefundResult
     {
-        $refund = $this->call(fn(): PayPalRefund => $this->api->refund(self::credentials($settings), $reference));
-        if (\in_array($refund->status, ['CANCELLED', 'FAILED'], true)) {
-            throw new RefundRefused("PayPal gave up on the refund: {$refund->status}.");
-        }
+        return self::refundResult($this->call(fn(): PayPalRefund => $this->api->refund(self::credentials($settings), $reference)));
+    }
 
-        return $refund->status === 'COMPLETED' ? RefundResult::done($refund->id) : RefundResult::pending($refund->id);
+    /**
+     * How a refund PayPal made stands, however the shop learnt of it: done, still on its way, or given up.
+     *
+     * @throws RefundRefused for one PayPal gave up on
+     */
+    private static function refundResult(PayPalRefund $refund): RefundResult
+    {
+        return match ($refund->status) {
+            'COMPLETED' => RefundResult::done($refund->id),
+            'CANCELLED', 'FAILED' => throw new RefundRefused("PayPal gave up on the refund: {$refund->status}."),
+            default => RefundResult::pending($refund->id),
+        };
     }
 
     /**
@@ -446,7 +485,9 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
     }
 
     /**
-     * Runs a call to PayPal, reporting its failure as the extension API does.
+     * Runs a call to PayPal: the one place its answers are sorted (ProviderAnswer). PayPal away, busy, or still
+     * working on the same request id is ProviderUnavailable, and what was asked waits to be asked again; a refusal
+     * stays a PayPalRefused, for the caller to say what it means for what it asked.
      *
      * @template T
      *
@@ -455,6 +496,7 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
      * @return T
      *
      * @throws ProviderUnavailable
+     * @throws PayPalRefused only for a refusal
      */
     private function call(\Closure $call): mixed
     {
@@ -462,6 +504,13 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
             return $call();
         } catch (PaymentProviderUnavailable $e) {
             throw new ProviderUnavailable('PayPal', $e->detail, $e);
+        } catch (PayPalRefused $e) {
+            $answer = ProviderAnswer::of($e->status);
+            if ($answer === ProviderAnswer::Refused) {
+                throw $e;
+            }
+
+            throw new ProviderUnavailable('PayPal', $answer->why('PayPal') . ' ' . $e->getMessage(), $e);
         }
     }
 

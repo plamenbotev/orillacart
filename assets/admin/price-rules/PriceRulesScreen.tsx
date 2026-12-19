@@ -12,7 +12,7 @@ import {
 	TextControl,
 } from '@wordpress/components';
 import { DataViews, type Field, type View } from '@wordpress/dataviews';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { type Coupon, deleteCoupon, fetchAllCoupons } from '../coupons/api';
@@ -37,6 +37,7 @@ import {
 	fetchGroups,
 	fetchRules,
 	NEW_RULE,
+	priceRuleKeys,
 	type PriceRule,
 	type PriceRuleFields,
 	saveRule,
@@ -44,10 +45,17 @@ import {
 	type TierKind,
 	TIER_KINDS,
 } from './api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
+import { reload, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { customerKeys } from '../customers/api';
 import { Badge, EmptyState, Page } from '../shared/ui';
+import { termsKey } from '../shared/catalogChoices';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
+
+const NO_GROUPS: CustomerGroup[] = [];
+const NO_TERMS: Named[] = [];
 
 const KIND_LABELS: Record< TierKind, string > = {
 	percent: __( 'Percentage off', 'orillacart' ),
@@ -106,8 +114,6 @@ export function tiersLabel( tiers: Tier[] ): string {
  */
 export function PriceRulesScreen() {
 	const [ confirmation, confirm ] = useConfirm();
-	const [ rules, setRules ] = useState< PriceRule[] | null >( null );
-	const [ groups, setGroups ] = useState< CustomerGroup[] >( [] );
 	const [ editing, setEditingNow ] = useState< PriceRule | 'new' | null >(
 		null
 	);
@@ -137,14 +143,13 @@ export function PriceRulesScreen() {
 				'tiers[].min_quantity': __( 'From', 'orillacart' ),
 			} ),
 		} );
-	const load = () => {
-		fetchRules().then( setRules ).catch( fail );
-	};
-	useEffect( () => {
-		void load();
-		fetchGroups().then( setGroups ).catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
+	const rules =
+		useServer( priceRuleKeys.rules, fetchRules, { onError: fail } ).data ??
+		null;
+	const groups =
+		useServer( customerKeys.groups, fetchGroups, { onError: fail } ).data ??
+		NO_GROUPS;
+	const load = () => void reload( priceRuleKeys.rules );
 
 	const groupName = ( id: number ) =>
 		groups.find( ( group ) => group.id === id )?.name ?? `#${ id }`;
@@ -353,7 +358,6 @@ function AutomaticDiscounts( {
 	onMessage: ( text: string ) => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ discounts, setDiscounts ] = useState< Coupon[] | null >( null );
 	const [ discountConfirmation, confirmDiscount ] = useConfirm();
 	const [ editing, setEditingNow ] = useState< Coupon | 'new' | null >(
 		null
@@ -362,14 +366,13 @@ function AutomaticDiscounts( {
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
 	const setEditing = ( next: Parameters< typeof setEditingNow >[ 0 ] ) =>
 		next !== editing && guard( () => setEditingNow( next ) );
-	const load = () =>
-		fetchAllCoupons( { automatic: true } )
-			.then( setDiscounts )
-			.catch( onError );
-	useEffect( () => {
-		void load();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
+	const discounts =
+		useServer(
+			priceRuleKeys.automatic,
+			() => fetchAllCoupons( { automatic: true } ),
+			{ onError }
+		).data ?? null;
+	const load = () => reload( priceRuleKeys.automatic );
 
 	return (
 		<Card className="orillacart-card">
@@ -474,27 +477,22 @@ function RuleForm( {
 	onSaved,
 	onError,
 }: RuleFormProps ) {
-	const [ fields, setFields ] = useState< PriceRuleFields >(
-		rule ?? NEW_RULE
-	);
-	const [ opened ] = useState( fields );
-	useUnsavedChanges( differs( fields, opened ) );
-	const [ categories, setCategories ] = useState< Named[] >( [] );
-	const [ brands, setBrands ] = useState< Named[] >( [] );
-	const [ busy, setBusy ] = useState( false );
+	const form = useForm< PriceRuleFields >( rule ?? NEW_RULE, { onError } );
+	const { draft: fields, busy } = form;
+	const categories =
+		useServer(
+			termsKey( 'orillacart_category' ),
+			() => fetchTerms( 'orillacart_category' ),
+			{ onError }
+		).data ?? NO_TERMS;
+	const brands =
+		useServer(
+			termsKey( 'orillacart_brand' ),
+			() => fetchTerms( 'orillacart_brand' ),
+			{ onError }
+		).data ?? NO_TERMS;
 
-	useEffect( () => {
-		fetchTerms( 'orillacart_category' )
-			.then( setCategories )
-			.catch( onError );
-		fetchTerms( 'orillacart_brand' ).then( setBrands ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-
-	const set = < K extends keyof PriceRuleFields >(
-		name: K,
-		value: PriceRuleFields[ K ]
-	) => setFields( { ...fields, [ name ]: value } );
+	const set = form.edit;
 	const setTier = ( index: number, tier: Partial< Tier > ) =>
 		set(
 			'tiers',
@@ -533,11 +531,14 @@ function RuleForm( {
 				<form
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						setBusy( true );
-						saveRule( rule?.id ?? null, fields )
-							.then( onSaved )
-							.catch( onError )
-							.finally( () => setBusy( false ) );
+						void form
+							.save(
+								( sent ) => saveRule( rule?.id ?? null, sent ),
+								{
+									form: ( saved ) => saved,
+								}
+							)
+							.then( ( saved ) => saved && onSaved( saved ) );
 					} }
 				>
 					<TextControl
@@ -590,18 +591,26 @@ function RuleForm( {
 								/>
 							</FlexItem>
 							<FlexItem>
-								<TextControl
-									__next40pxDefaultSize
-									label={
-										tier.kind === 'percent'
-											? __( 'Percentage', 'orillacart' )
-											: __( 'Amount', 'orillacart' )
-									}
-									value={ tier.value }
-									onChange={ ( value ) =>
-										setTier( index, { value } )
-									}
-								/>
+								{ tier.kind === 'percent' ? (
+									<DecimalControl
+										label={ __(
+											'Percentage',
+											'orillacart'
+										) }
+										value={ tier.value }
+										onChange={ ( value ) =>
+											setTier( index, { value } )
+										}
+									/>
+								) : (
+									<MoneyControl
+										label={ __( 'Amount', 'orillacart' ) }
+										value={ tier.value }
+										onChange={ ( value ) =>
+											setTier( index, { value } )
+										}
+									/>
+								) }
 							</FlexItem>
 							{ fields.tiers.length > 1 && (
 								<FlexItem>

@@ -12,7 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
  * version, so a burst of changes is done once, and a change made while a worker runs it is done again. Workers
  * claim jobs with FOR UPDATE SKIP LOCKED; the SQL lives in the infrastructure, this mapping makes the table.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'jobs')]
 #[ORM\UniqueConstraint(name: 'job_unique', columns: ['type', 'unique_key'])]
 #[ORM\Index(name: 'job_due', columns: ['queue', 'available_at'])]

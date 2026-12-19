@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Customers\Infrastructure\WordPress\OptionCustomerSettingsRepository;
+use OrillaCart\Customers\Infrastructure\WordPress\WordPressAccounts;
 use OrillaCart\Jobs\Infrastructure\WordPress\RunJobs;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
@@ -15,6 +17,8 @@ use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
 use OrillaCart\Shared\Files\StorageCheck;
 use OrillaCart\Shared\Security\Capability;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+use Symfony\Component\Serializer\Serializer;
 
 /**
  * Deleting the plugin, on the wp-env site: its data stays unless the shop asked for it to go.
@@ -82,6 +86,30 @@ final class UninstallTest extends TestCase
             wp_delete_user($clerk);
             remove_role($made);
             $roles->restore($desk);
+        }
+    }
+
+    /** PLAN 1113: a customer keeps every role of theirs but the shop's, and the shop's marks on them go. */
+    public function testDeletingThePluginTakesOnlyItsOwnRoleFromCustomers(): void
+    {
+        $writer = wp_insert_user(['user_login' => 'writer' . bin2hex(random_bytes(3)), 'user_pass' => wp_generate_password(), 'user_email' => 'writer' . bin2hex(random_bytes(3)) . '@example.com', 'role' => 'author']);
+        $buyer = wp_insert_user(['user_login' => 'buyer' . bin2hex(random_bytes(3)), 'user_pass' => wp_generate_password(), 'user_email' => 'buyer' . bin2hex(random_bytes(3)) . '@example.com', 'role' => WordPressAccounts::ROLE]);
+        self::assertIsInt($writer);
+        self::assertIsInt($buyer);
+        new \WP_User($writer)->add_role(WordPressAccounts::ROLE);
+        update_user_meta($buyer, WordPressAccounts::key(WordPressAccounts::TEST), '1');
+        $serializer = new Serializer([new ObjectNormalizer()]);
+        try {
+            // As when the shop asked for its data to go with it; the rest of the shop stays for the other tests.
+            new WordPressAccounts($serializer, $serializer, new OptionCustomerSettingsRepository())->uninstall();
+
+            self::assertSame(['author'], array_values(new \WP_User($writer)->roles), 'the author stays an author');
+            self::assertSame(['subscriber'], array_values(new \WP_User($buyer)->roles), 'one with no other role is a subscriber');
+            self::assertSame('', get_user_meta($buyer, WordPressAccounts::key(WordPressAccounts::TEST), true), 'the test mark goes with the shop');
+        } finally {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($writer);
+            wp_delete_user($buyer);
         }
     }
 

@@ -17,6 +17,11 @@ use OrillaCart\Shared\Domain\TaxJurisdiction;
 #[ORM\Index(name: 'order_tax_jurisdiction', columns: ['country', 'region', 'code'])]
 class OrderTax
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

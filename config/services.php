@@ -17,6 +17,7 @@ use OrillaCart\Agents\Application\LinkCodes;
 use OrillaCart\Agents\Application\LinkEndpoints;
 use OrillaCart\Agents\Application\PlatformProfiles;
 use OrillaCart\Agents\Application\SigningKeyStore;
+use OrillaCart\Agents\Application\UsedSignatures;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Agents\Domain\AgentLinkRepository;
 use OrillaCart\Agents\Infrastructure\Doctrine\DbalAgentActivityLog;
@@ -24,6 +25,7 @@ use OrillaCart\Agents\Infrastructure\Doctrine\DoctrineAgentCheckoutRepository;
 use OrillaCart\Agents\Infrastructure\Doctrine\DoctrineAgentLinkRepository;
 use OrillaCart\Agents\Infrastructure\WordPress\AgentCheckoutPrefills;
 use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
+use OrillaCart\Agents\Infrastructure\WordPress\DatabaseUsedSignatures;
 use OrillaCart\Agents\Infrastructure\WordPress\HttpPlatformProfiles;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
@@ -171,6 +173,8 @@ use OrillaCart\Notifications\Application\ExemptionEmails;
 use OrillaCart\Notifications\Application\GiftCardEmails;
 use OrillaCart\Notifications\Application\GuardedMailer;
 use OrillaCart\Notifications\Application\Mailer;
+use OrillaCart\Notifications\Application\OutboxMailer;
+use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Notifications\Application\Site;
 use OrillaCart\Notifications\Application\Undeliverable;
 use OrillaCart\Notifications\Domain\AlertedStock;
@@ -376,11 +380,13 @@ use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Shared\View\EditedTemplates;
 use OrillaCart\Shared\View\TemplateEditing;
 use OrillaCart\Shared\View\TemplateRenderer;
+use OrillaCart\Shipping\Application\DeliveryBookings;
 use OrillaCart\Shipping\Application\RateCache;
 use OrillaCart\Shipping\Application\ShippingClassService;
 use OrillaCart\Shipping\Domain\CarrierRepository;
 use OrillaCart\Shipping\Domain\ConsignmentRepository;
 use OrillaCart\Shipping\Domain\ShippingClassRepository;
+use OrillaCart\Shipping\Infrastructure\Doctrine\DbalDeliveryBookings;
 use OrillaCart\Shipping\Infrastructure\Doctrine\DoctrineCarrierRepository;
 use OrillaCart\Shipping\Infrastructure\Doctrine\DoctrineConsignmentRepository;
 use OrillaCart\Shipping\Infrastructure\Doctrine\DoctrineShippingClassRepository;
@@ -498,6 +504,7 @@ return static function (ContainerConfigurator $container): void {
     $services->remove(\OrillaCart\Catalog\Application\ProductChangedMeanwhile::class);
     $services->remove(\OrillaCart\Inventory\Application\StockChangedMeanwhile::class);
     $services->remove(StripeRefused::class);
+    $services->remove(\OrillaCart\Payment\Application\PayPal\PayPalRefused::class);
 
     // The shop's own payment gateways, in this order; add-ons register theirs after them (WordPressExtensions).
     $services->set(CashOnDelivery::class)->tag(WordPressExtensions::GATEWAY_TAG, ['priority' => 40]);
@@ -567,6 +574,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AgentEndpoints::class, WordPressAgentEndpoints::class);
     $services->alias(PlatformProfiles::class, HttpPlatformProfiles::class);
     $services->alias(IdempotentAnswers::class, DatabaseIdempotentAnswers::class);
+    $services->alias(UsedSignatures::class, DatabaseUsedSignatures::class);
     $services->alias(AgentCatalog::class, ShopAgentCatalog::class);
     $services->alias(CheckoutPrefills::class, AgentCheckoutPrefills::class);
     $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
@@ -595,6 +603,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(StaffRoleStore::class, WordPressStaffRoles::class);
     $services->alias(BackInStockRequests::class, DoctrineBackInStockRequests::class);
     $services->alias(CarrierRepository::class, DoctrineCarrierRepository::class);
+    $services->alias(DeliveryBookings::class, DbalDeliveryBookings::class);
     $services->alias(ShippingClassRepository::class, DoctrineShippingClassRepository::class);
     $services->alias(PaymentMethodRepository::class, DoctrinePaymentMethodRepository::class);
     $services->alias(PaymentRepository::class, DoctrinePaymentRepository::class);
@@ -624,7 +633,10 @@ return static function (ContainerConfigurator $container): void {
     // The shop's emails go through the guard (design 62), which hands the rest to WordPress's mail.
     $services->set(GuardedMailer::class)->arg('$mailer', service(WordPressMailer::class));
     $services->alias(Undeliverable::class, WordPressUndeliverable::class);
-    $services->alias(Mailer::class, GuardedMailer::class);
+    // Sent inside a transaction, an email is queued with it and sent once it is kept (design 79, PLAN 1072).
+    $services->set(OutboxMailer::class)->arg('$mailer', service(GuardedMailer::class));
+    $services->set(SendQueuedEmail::class)->arg('$mailer', service(GuardedMailer::class));
+    $services->alias(Mailer::class, OutboxMailer::class);
     $services->alias(Site::class, WordPressSite::class);
     $services->alias(Accounts::class, WordPressAccounts::class);
     $services->alias(CustomerSettingsRepository::class, OptionCustomerSettingsRepository::class);
@@ -723,10 +735,14 @@ return static function (ContainerConfigurator $container): void {
 
     // Time (PSR-20): use cases ask the clock, so tests can fix "now".
     $services->set(ClockInterface::class, NativeClock::class);
-    // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now".
+    // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
+    // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).
     $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);
     foreach ([TimeFunctions::class, JobFunctions::class, ScriptTests::class] as $reader) {
         $services->set($reader)->arg('$clock', service(ShopTimeClock::class));
+    }
+    foreach ([\OrillaCart\Packages\Application\Host\ObjectFunctions::class, ExtensionFields::class] as $reader) {
+        $services->get($reader)->arg('$clock', service(ShopTimeClock::class));
     }
 
     // Database

@@ -92,10 +92,17 @@ final readonly class ShownPrices
      * A line of the bill as shown: its unit price (the total shared by the quantity), total and discount. The tax is on what the line costs after its
      * discount; the discount shown changes by the same share.
      *
+     * @param array{unit_price: string, quantity: int, total: Money, discount: Money, tax: Money, ...} $line a line as priced (OrderPricing)
+     *
      * @return array{string, string, string}
      */
-    public static function line(string $unitPrice, int $quantity, string $total, string $discount, string $tax, bool $includesTax, bool $withTax): array
+    public static function line(array $line, bool $includesTax, bool $withTax): array
     {
+        $unitPrice = $line['unit_price'];
+        $quantity = $line['quantity'];
+        $total = (string) $line['total'];
+        $discount = (string) $line['discount'];
+        $tax = (string) $line['tax'];
         if ($withTax === $includesTax) {
             return [$unitPrice, $total, $discount];
         }

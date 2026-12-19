@@ -14,11 +14,14 @@ use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderNote;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\TaxLine;
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * An order as its receipt shows it. The shop's view also has the notes only the shop sees, and the statuses
  * the order can move to.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class OrderView
 {
     /**
@@ -128,6 +131,15 @@ final readonly class OrderView
     ) {}
 
     /**
+     * The item or charge at a place of the order, as refunds, returns and withdrawals name them: the items first, at
+     * their places, then the charges (a deposit) at theirs. The one owner of what a place names.
+     */
+    public function lineAt(int $position): ?OrderLineView
+    {
+        return $this->lines[$position] ?? array_find($this->charges, static fn(OrderLineView $line): bool => $line->type === 'charge' && $line->position === $position);
+    }
+
+    /**
      * The same with the extensions' fields on it.
      *
      * @param array<string, array<string, mixed>> $extensions
@@ -138,12 +150,20 @@ final readonly class OrderView
     }
 
     /**
+     * The order as the shop's lists show it: in the shop's words, without download links, and not to be paid from.
+     */
+    public static function listed(Order $order): self
+    {
+        return self::fromOrder($order, true, null, null, null);
+    }
+
+    /**
      * @param (\Closure(string): string)|null $downloadUrl the link of a download token; without it, no downloads are listed
      * @param bool|null                       $shopWords   in the shop's own words, where the customer read another language
      *                                                     (design 51); null for the shop's when it is the shop's view
      * @param \DateTimeImmutable|null         $now         for whether it can be paid now; without it a failed order cannot
      */
-    public static function fromOrder(Order $order, bool $forShop = false, ?\Closure $downloadUrl = null, ?bool $shopWords = null, ?\DateTimeImmutable $now = null): self
+    public static function fromOrder(Order $order, bool $forShop, ?\Closure $downloadUrl, ?bool $shopWords, ?\DateTimeImmutable $now): self
     {
         $words = $shopWords ?? $forShop;
         $shippingAddress = $order->shippingAddress();

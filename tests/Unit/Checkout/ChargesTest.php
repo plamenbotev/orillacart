@@ -112,6 +112,34 @@ final class ChargesTest extends TestCase
         self::assertSame([['Bottle', 1], ['Bottle deposit', 1]], array_map(static fn($item): array => [$item->name, $item->quantity], $more->items), 'counted with the return before');
     }
 
+    public function testAWithdrawalsAcknowledgementNamesTheDepositsGoingBack(): void
+    {
+        $this->shop->settings->save(new \OrillaCart\Settings\Domain\StoreSettings(new \OrillaCart\Shared\Domain\Currency('EUR'), 2, \OrillaCart\Settings\Domain\WeightUnit::Kilogram, \OrillaCart\Settings\Domain\DimensionUnit::Centimetre, 'BG', returnDays: 30));
+        $this->deposit();
+        $number = $this->place($this->cart(6));
+        $this->shop->orderPayments->markPaid($number, null);
+
+        $this->shop->returns->withdraw(new \OrillaCart\Returns\Application\Dto\DeclareWithdrawal($number, 'ada@example.com', 'Ada Lovelace', 'ada@example.com', [new \OrillaCart\Returns\Application\Dto\ReturnItem(0, 2)]));
+
+        $acknowledged = $this->shop->mail->ofKind('withdrawal_received');
+        self::assertNotSame([], $acknowledged);
+        self::assertStringContainsString('2 × Bottle deposit', $acknowledged[0]->html ?? '', 'the deposit has its name, as the return lists it');
+    }
+
+    public function testARefundEmailNamesTheDepositsGivenBack(): void
+    {
+        $this->deposit();
+        $number = $this->place($this->cart(6));
+        $this->shop->orderPayments->markPaid($number, null);
+        $deposit = array_values(array_filter($this->shop->orders->order($number)->charges, static fn(OrderLineView $line): bool => $line->type === 'charge'))[0];
+
+        $this->shop->refunds->refund($number, new MakeRefund('6.5', [new RefundLine(0, 2), new RefundLine($deposit->position, 2)]), 7);
+
+        $refunded = [...$this->shop->mail->ofKind('order_refunded'), ...$this->shop->mail->ofKind('refund_made')];
+        self::assertNotSame([], $refunded);
+        self::assertStringContainsString('<li>Bottle deposit × 2</li>', $refunded[\count($refunded) - 1]->html ?? '', 'the refund lists the deposits it gives back');
+    }
+
     public function testAChargesShareIsWholeAndNeverMoreThanItHolds(): void
     {
         self::assertSame([2, 1, 4, 1], [\OrillaCart\Ordering\Domain\Charge::share(2, 6, 6), \OrillaCart\Ordering\Domain\Charge::share(3, 6, 2), \OrillaCart\Ordering\Domain\Charge::share(9, 6, 4), \OrillaCart\Ordering\Domain\Charge::share(5, 6, 2)]);

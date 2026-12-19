@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
  * A change someone of the shop made through the shop's API: who, when, which route, and what they sent, with
  * secrets blanked out.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'change_log')]
 #[ORM\Index(name: 'change_log_when', columns: ['made_at'])]
 #[ORM\Index(name: 'change_log_area', columns: ['area', 'made_at'])]

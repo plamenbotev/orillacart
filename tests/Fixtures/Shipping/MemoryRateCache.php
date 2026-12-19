@@ -12,6 +12,8 @@ final class MemoryRateCache implements RateCache
     public array $rows = [];
     /** @var array<string, int> how long each was kept for */
     public array $seconds = [];
+    /** Whether it keeps nothing, as when every answer expired before it was read again. */
+    public bool $forgets = false;
 
     public function get(string $key): ?array
     {
@@ -20,6 +22,9 @@ final class MemoryRateCache implements RateCache
 
     public function put(string $key, array $rows, int $seconds): void
     {
+        if ($this->forgets) {
+            return;
+        }
         $this->rows[$key] = $rows;
         $this->seconds[$key] = $seconds;
     }

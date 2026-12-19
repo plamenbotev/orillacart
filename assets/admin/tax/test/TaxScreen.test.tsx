@@ -147,7 +147,7 @@ describe( 'TaxScreen', () => {
 			} )
 		);
 		serve( write );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <TaxScreen /> );
 		const untaxed =
 			'There is no default tax group: products and shipping rates without their own group are sold without tax.';
@@ -203,7 +203,7 @@ describe( 'TaxScreen', () => {
 			},
 		} );
 		serve( write );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <TaxScreen /> );
 
 		await user.click(
@@ -231,7 +231,8 @@ describe( 'TaxScreen', () => {
 			data: {
 				country: 'DE',
 				state: null,
-				percent: '19,5',
+				// A decimal comma is taken as the point (PLAN 1111).
+				percent: '19.5',
 				name: '',
 				priority: 0,
 				postcodes: [],
@@ -246,7 +247,7 @@ describe( 'TaxScreen', () => {
 	it( 'asks before deleting a group', async () => {
 		const write = jest.fn( () => Promise.resolve( null ) );
 		serve( write );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <TaxScreen /> );
 
 		await user.click(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Infrastructure\WordPress;
 
+use OrillaCart\Jobs\Application\Dto\Heartbeat;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 use OrillaCart\Jobs\Application\WorkerRegistry;
 use OrillaCart\Jobs\Infrastructure\Doctrine\JobTables;
@@ -24,13 +25,13 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
 
     public function __construct(private JobTables $tables) {}
 
-    public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, \DateTimeImmutable $now, ?string $working, int $jobsDone, int $memory): void
+    public function heartbeat(Heartbeat $beat): void
     {
         $this->tables->connection()->executeStatement(
             "INSERT INTO {$this->tables->workers()} (name, queues, started_at, seen_at, working, jobs_done, memory) VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE queues = VALUES(queues), started_at = VALUES(started_at), seen_at = VALUES(seen_at),
                  working = VALUES(working), jobs_done = VALUES(jobs_done), memory = VALUES(memory)",
-            [mb_substr($worker, 0, 100), mb_substr(implode(',', $queues), 0, 255), $startedAt->format(self::MOMENT), $now->format(self::MOMENT), $working, $jobsDone, $memory],
+            [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), $beat->startedAt->format(self::MOMENT), $beat->now->format(self::MOMENT), $beat->working, $beat->jobsDone, $beat->memory],
         );
     }
 

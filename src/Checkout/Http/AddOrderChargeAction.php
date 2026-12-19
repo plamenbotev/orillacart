@@ -6,6 +6,7 @@ namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Checkout\Application\Dto\AddOrderCharge;
 use OrillaCart\Checkout\Application\OrderEditing;
+use OrillaCart\Ordering\Http\OrderPresenter;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -27,10 +28,11 @@ final readonly class AddOrderChargeAction implements RequestHandlerInterface
         private RequestMapper $input,
         private Authorization $authorization,
         private JsonResponder $responder,
+        private OrderPresenter $presenter,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok($this->editing->addCharge(PathParameter::id($request), $this->input->body($request, AddOrderCharge::class), $this->authorization->userId()), 201);
+        return $this->responder->ok($this->presenter->forStaff($this->editing->addCharge(PathParameter::id($request), $this->input->body($request, AddOrderCharge::class), $this->authorization->userId())), 201);
     }
 }

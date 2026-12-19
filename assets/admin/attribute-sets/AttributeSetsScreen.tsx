@@ -8,7 +8,7 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
@@ -22,6 +22,7 @@ import {
 	type AttributeSetInput,
 } from '../catalog/api';
 import { errorMessage } from '../shared/api';
+import { remember, useServer } from '../shared/query';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { useUnsavedChanges } from '../shared/useUnsavedChanges';
 import { Page, Skeleton } from '../shared/ui';
@@ -29,33 +30,28 @@ import { Page, Skeleton } from '../shared/ui';
 type Message = { status: 'success' | 'error'; text: string } | null;
 
 const NEW = 'new';
+const SETS = [ 'catalog', 'attribute-sets' ];
 
 /**
  * The Shop → Attribute sets screen: attributes that several products share.
  */
 export function AttributeSetsScreen() {
-	const [ sets, setSets ] = useState< AttributeSet[] | null >( null );
-	const [ selected, setSelectedNow ] = useState< number | typeof NEW | null >(
-		null
-	);
+	const [ message, setMessage ] = useState< Message >( null );
+	const fail = ( error: unknown ) => {
+		setMessage( { status: 'error', text: errorMessage( error ) } );
+	};
+	const sets =
+		useServer( SETS, fetchAttributeSets, { onError: fail } ).data ?? null;
+	const setSets = ( next: AttributeSet[] ) => remember( SETS, next );
+	// Undefined until the owner chooses: the first set, once they are loaded.
+	const [ chosen, setSelectedNow ] = useState<
+		number | typeof NEW | null | undefined
+	>( undefined );
+	const selected = chosen === undefined ? ( sets?.[ 0 ]?.id ?? NEW ) : chosen;
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
 	const setSelected = ( next: Parameters< typeof setSelectedNow >[ 0 ] ) =>
 		next !== selected && guard( () => setSelectedNow( next ) );
-	const [ message, setMessage ] = useState< Message >( null );
-
-	const fail = ( error: unknown ) => {
-		setMessage( { status: 'error', text: errorMessage( error ) } );
-	};
-
-	useEffect( () => {
-		fetchAttributeSets()
-			.then( ( loaded ) => {
-				setSets( loaded );
-				setSelectedNow( loaded[ 0 ]?.id ?? NEW );
-			} )
-			.catch( fail );
-	}, [] );
 
 	if ( sets === null ) {
 		return (

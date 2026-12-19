@@ -16,6 +16,9 @@ export interface DownloadDelivery {
 
 const PATH = '/orillacart/v1/download-delivery';
 
+/** The way downloads are sent: its key in the page's cache (shared/query). */
+export const downloadDeliveryKey = [ 'download-delivery' ] as const;
+
 export function fetchDownloadDelivery(): Promise< DownloadDelivery > {
 	return apiFetch< DownloadDelivery >( { path: PATH } );
 }

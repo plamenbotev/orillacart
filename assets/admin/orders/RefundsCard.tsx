@@ -9,12 +9,13 @@ import {
 	RadioControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchRefunds,
 	giveUpRefund,
+	orderKeys,
 	type Order,
 	type OrderLine,
 	type OrderRefunds,
@@ -25,7 +26,8 @@ import {
 import { currencyDecimals, money, roundDecimal } from '../shared/money';
 import { when } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
-import { useLatest } from '../shared/useLatest';
+import { reload, remember, useServer } from '../shared/query';
+import { useUnsavedChanges } from '../shared/useUnsavedChanges';
 import { MoneyControl } from '../shared/MoneyControl';
 import { Skeleton } from '../shared/ui';
 import { may } from '../shared/rights';
@@ -160,7 +162,14 @@ export function RefundsCard( {
 	onRefunded,
 	onError,
 }: RefundsCardProps ) {
-	const [ state, setState ] = useState< OrderRefunds | null >( null );
+	// One of the order's parts: read again whenever the order is saved.
+	const refundsKey = orderKeys.part( order.number, 'refunds' );
+	const state =
+		useServer< OrderRefunds >(
+			refundsKey,
+			() => fetchRefunds( order.number ),
+			{ onError }
+		).data ?? null;
 	const [ quantities, setQuantities ] = useState< Record< number, number > >(
 		{}
 	);
@@ -175,13 +184,13 @@ export function RefundsCard( {
 	const [ busy, setBusy ] = useState( false );
 	const [ confirmation, confirm ] = useConfirm();
 
-	const latest = useLatest();
-	useEffect( () => {
-		latest( fetchRefunds( order.number ) )
-			.then( setState )
-			.catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ order.number, order.refunded_total ] );
+	// A refund begun and not made: leaving asks first.
+	useUnsavedChanges(
+		Object.values( quantities ).some( ( count ) => count > 0 ) ||
+			shipping ||
+			amount !== null ||
+			reason.trim() !== ''
+	);
 
 	if ( state === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -203,7 +212,7 @@ export function RefundsCard( {
 	const run = ( work: Promise< OrderRefunds >, message: string ) => {
 		setBusy( true );
 		work.then( ( fresh ) => {
-			setState( fresh );
+			remember( refundsKey, fresh );
 			setQuantities( {} );
 			setShipping( false );
 			setAmount( null );
@@ -212,9 +221,7 @@ export function RefundsCard( {
 		} )
 			.catch( ( error: unknown ) => {
 				// A refund that waits for the provider shows in the list.
-				latest( fetchRefunds( order.number ) )
-					.then( setState )
-					.catch( onError );
+				void reload( refundsKey );
 				onError( error );
 			} )
 			.finally( () => setBusy( false ) );

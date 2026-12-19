@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Scripting;
+
+use OrillaCart\Scripting\Application\CompiledScript;
+use OrillaCart\Scripting\Application\Compiler;
+use OrillaCart\Scripting\Application\Dto\Budget;
+use OrillaCart\Scripting\Application\Dto\RunSetup;
+use OrillaCart\Scripting\Application\Host\Builtins;
+use OrillaCart\Scripting\Application\Host\RegexFunctions;
+use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A pattern that looks ahead over a long run of letters from every place in a text takes the square of the text's
+ * length inside one PCRE call, which neither the backtracking ceiling nor the run's clock interrupts: 200 KB of
+ * "a" took seconds whatever the budget (PLAN 1086). The run now stops before the call that would outlast it.
+ */
+final class RegexTimeTest extends TestCase
+{
+    /** @return iterable<string, array{string}> */
+    public static function slowCalls(): iterable
+    {
+        yield 'text matches' => ['return text matches "/(?=(a*)[bc])/"'];
+        yield 'regex.find' => ['return regex.find(text, "/(?=(a*)[bc])/")'];
+        yield 'regex.find_all' => ['return len(regex.find_all(text, "/(?=(a*))/"))'];
+        yield 'regex.replace' => ['return len(regex.replace(text, "/(?=(a*))/", "$1"))'];
+        yield 'regex.replace with a function' => ['return len(regex.replace(text, "/(?=(a*)[bc])/", fn(m) { return "x" }))'];
+        yield 'regex.split' => ['return len(regex.split(text, "/(?=(a*)[bc])/"))'];
+    }
+
+    #[DataProvider('slowCalls')]
+    public function testAPatternThatWouldOutlastTheRunStopsItFirst(string $body): void
+    {
+        $script = self::load("fn f(text) {\n  {$body}\n}");
+        $at = hrtime(true);
+        try {
+            $script->run('fn_f', str_repeat('a', 200_000));
+            self::fail('The pattern ran on to the end.');
+        } catch (BudgetExceeded $e) {
+            self::assertStringContainsString('than the script has left', $e->getMessage());
+        }
+        self::assertLessThan(1.0, (hrtime(true) - $at) / 1e9, 'stopped within about the run\'s half second');
+    }
+
+    public function testAQuickPatternOnALongTextRunsWhole(): void
+    {
+        $script = self::load("fn f(text) {\n  return [len(regex.split(text, \"/,/\")), regex.replace(text, \"/b/\", \"c\") == text, text matches \"/z\$/\"]\n}");
+
+        self::assertSame([1000, true, true], $script->run('fn_f', str_repeat('a', 2_000_000) . str_repeat(',a', 999) . 'z'));
+    }
+
+    private static function load(string $source): CompiledScript
+    {
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new RegexFunctions()->functions()]);
+
+        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'regex_time_' . substr(md5($source), 0, 12), RunSetup::within(new Budget(seconds: 0.5)));
+    }
+}

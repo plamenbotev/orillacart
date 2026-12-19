@@ -23,6 +23,6 @@ final class OrderAddresses
      */
     public static function address(AddressData $data): Address
     {
-        return Address::of($data->firstName, $data->lastName, $data->street, $data->city, $data->postcode, $data->country, $data->state, $data->phone);
+        return new Address($data->firstName, $data->lastName, $data->street, $data->city, $data->postcode, $data->country, $data->state, $data->phone);
     }
 }

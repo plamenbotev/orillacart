@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A coupon code the customer entered: what it takes off, or why it does not hold.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CheckoutCouponView
 {
     /**

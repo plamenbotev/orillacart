@@ -10,16 +10,18 @@ import {
 	TextareaControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { EMAIL_LABELS } from '../orders/labels';
 import { errorMessage } from '../shared/api';
 import { useBusy } from '../shared/useBusy';
 import { useConfirm } from '../shared/useConfirm';
-import { useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { useOtherLanguages } from '../shared/Translations';
 import {
+	emailKeys,
 	type EmailPreview,
 	type EmailTemplateSource,
 	fetchEmailTemplate,
@@ -49,10 +51,6 @@ interface TemplateEditorProps {
  * @param props.onClose Goes back to the list.
  */
 export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
-	const [ template, setTemplate ] = useState< EmailTemplateSource | null >(
-		null
-	);
-	const [ source, setSource ] = useState( '' );
 	const [ kind, setKind ] = useState< string | null >( null );
 	const [ order, setOrder ] = useState( '' );
 	const languages = useOtherLanguages();
@@ -66,15 +64,14 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
 
-	useEffect( () => {
-		fetchEmailTemplate( name, locale )
-			.then( ( loaded ) => {
-				setTemplate( loaded );
-				setSource( loaded.source );
-			} )
-			.catch( fail );
-	}, [ name, locale ] );
-	useUnsavedChanges( template !== null && source !== template.source );
+	const key = emailKeys.template( name, locale );
+	const template =
+		useServer( key, () => fetchEmailTemplate( name, locale ), {
+			onError: fail,
+		} ).data ?? null;
+	// The source as typed; leaving with it changed asks first.
+	const form = useForm( template?.source ?? '', { onError: fail } );
+	const source = form.draft;
 
 	if ( template === null ) {
 		return message === null ? (
@@ -93,18 +90,24 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 		locale,
 	} );
 	const loaded = ( saved: EmailTemplateSource, text: string ) => {
-		setTemplate( saved );
-		setSource( saved.source );
+		remember( key, saved );
+		form.reset( saved.source );
 		setMessage( { status: 'success', text } );
 	};
 	const save = () =>
-		run( () =>
-			saveEmailTemplate( name, source, locale )
-				.then( ( saved ) =>
-					loaded( saved, __( 'Template saved.', 'orillacart' ) )
-				)
-				.catch( fail )
-		);
+		void form
+			.save( ( sent ) => saveEmailTemplate( name, sent, locale ), {
+				form: ( saved ) => saved.source,
+			} )
+			.then( ( saved ) => {
+				if ( saved !== undefined ) {
+					remember( key, saved );
+					setMessage( {
+						status: 'success',
+						text: __( 'Template saved.', 'orillacart' ),
+					} );
+				}
+			} );
 	const show = () =>
 		run( () =>
 			previewEmail( name, input( true ) )
@@ -120,7 +123,7 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 	const test = () =>
 		run( () =>
 			sendTestEmail( name, input( true ) )
-				.then( ( sent ) =>
+				.then( ( sent ) => {
 					setMessage(
 						sent.sent
 							? {
@@ -138,8 +141,8 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 										'orillacart'
 									),
 								}
-					)
-				)
+					);
+				} )
 				.catch( fail )
 		);
 	const reset = () =>
@@ -178,7 +181,7 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 				),
 			__( 'Reset', 'orillacart' )
 		);
-	const changed = source !== template.source;
+	const changed = form.dirty;
 
 	return (
 		<>
@@ -224,7 +227,6 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 								} ) ),
 							] }
 							onChange={ ( value ) => {
-								setTemplate( null );
 								setPreview( null );
 								setLocale( value );
 							} }
@@ -269,7 +271,7 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 						) }
 						rows={ 24 }
 						value={ source }
-						onChange={ setSource }
+						onChange={ form.set }
 					/>
 					<Flex justify="flex-start" wrap>
 						{ isPart( name ) && (
@@ -300,8 +302,8 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 						<Button
 							variant="primary"
 							onClick={ save }
-							isBusy={ busy }
-							disabled={ busy || ! changed }
+							isBusy={ busy || form.busy }
+							disabled={ busy || form.busy || ! changed }
 						>
 							{ __( 'Save', 'orillacart' ) }
 						</Button>

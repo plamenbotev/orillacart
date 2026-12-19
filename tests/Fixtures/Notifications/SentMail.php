@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Notifications;
 
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Mailer;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 
 /**
- * Keeps every email instead of sending it.
+ * Keeps every email instead of sending it. Given the test's transactions, it keeps the shop's rule (design 79,
+ * OutboxMailer): an email sent inside a transaction is queued with it, so it is kept once the transaction is and
+ * never when it is rolled back, and the caller is told it was taken.
  */
 final class SentMail implements Mailer
 {
@@ -20,8 +23,27 @@ final class SentMail implements Mailer
     public ?string $breaksFor = null;
     /** A recipient the mail system refuses, as a bounced or blocked address. */
     public ?string $refusesFor = null;
+    /** The test's transactions, when it keeps the rule above. */
+    public ?ImmediateTransactions $transactions = null;
 
     public function send(Email $email): bool
+    {
+        if ($this->transactions?->isOpen() === true) {
+            $this->transactions->whenKept(function () use ($email): void {
+                try {
+                    $this->deliver($email);
+                } catch (\RuntimeException) {
+                    // The queued mail's job fails and is tried again, not the work that sent it.
+                }
+            });
+
+            return true;
+        }
+
+        return $this->deliver($email);
+    }
+
+    private function deliver(Email $email): bool
     {
         if ($this->breaksFor !== null && $email->to === $this->breaksFor) {
             throw new \RuntimeException('The mail system broke.');

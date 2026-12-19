@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Assistant;
 
 use OrillaCart\Assistant\Application\CallApprovals;
+use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
 
@@ -35,11 +36,11 @@ final class MemoryCallApprovals implements CallApprovals
         return $this->approvals[$token] ?? null;
     }
 
-    public function ask(Caller $caller, string $call, string $title, string $risk, string $what, int $seconds, string $tool = '', int $allowFor = 0): CallApproval
+    public function ask(Caller $caller, ApprovalRequest $request, int $seconds): CallApproval
     {
         $token = str_pad((string) (\count($this->approvals) + 1), 32, '0', STR_PAD_LEFT);
 
-        return $this->approvals[$token] = new CallApproval($token, $caller->userId, $caller->keyId, $call, $title, $risk, $what, CallApproval::WAITING, time() + $seconds, $tool, $allowFor);
+        return $this->approvals[$token] = new CallApproval($token, $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, time() + $seconds, $request->tool, $request->allowFor);
     }
 
     public function answer(CallApproval $approval, bool $yes, ?int $allowedUntil = null): void

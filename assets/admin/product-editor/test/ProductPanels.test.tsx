@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch, select } from '@wordpress/data';
@@ -227,7 +227,7 @@ describe( 'ProductPanels', () => {
 
 	it( 'lists its sections as tabs beside the one open, keeping what is typed in the others', async () => {
 		serve( () => Promise.resolve( product ) );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		const price = await screen.findByLabelText( 'Price' );
@@ -260,7 +260,7 @@ describe( 'ProductPanels', () => {
 		serve( ( request ) =>
 			Promise.resolve( { ...product, ...( request.data as object ) } )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		const price = await screen.findByLabelText( 'Price' );
@@ -289,7 +289,7 @@ describe( 'ProductPanels', () => {
 		serve( ( request ) =>
 			Promise.resolve( { ...product, ...( request.data as object ) } )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		// Typed and put back: the same details.
@@ -323,7 +323,7 @@ describe( 'ProductPanels', () => {
 					} )
 				: Promise.resolve( { ...now, ...( request.data as object ) } );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		const price = await screen.findByLabelText( 'Price' );
@@ -379,7 +379,7 @@ describe( 'ProductPanels', () => {
 				data: { status: 409, product: now },
 			} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		const price = await screen.findByLabelText( 'Price' );
@@ -436,7 +436,7 @@ describe( 'ProductPanels', () => {
 			}
 			return Promise.resolve( [] );
 		} );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		const price = await screen.findByLabelText( 'Price' );
@@ -457,6 +457,78 @@ describe( 'ProductPanels', () => {
 		expect( screen.queryByText( 'manual.pdf' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'keeps the extensions’ values after the details are saved, and saves them as they are', async () => {
+		const leadTime = {
+			name: 'lead_time',
+			kind: 'number',
+			label: 'Lead time',
+			help: null,
+			required: false,
+			default: null,
+			of: [],
+			readonly: false,
+			filter: false,
+			column: false,
+		};
+		const writes: Request[] = [];
+		serve( ( request ) => {
+			writes.push( request );
+			// The save of the details answers without the extensions' values.
+			return Promise.resolve(
+				request.path.includes( '/extensions/' )
+					? { fields: request.data && { lead_time: 3 } }
+					: { ...product, extensions: null }
+			);
+		} );
+		const read = mockedFetch.getMockImplementation();
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path === '/orillacart/v1/record-fields/products' ) {
+				return Promise.resolve( {
+					sections: [
+						{
+							extension: 'lead_times',
+							name: 'Lead times',
+							fields: [ leadTime ],
+						},
+					],
+				} );
+			}
+			if (
+				request.path === '/orillacart/v1/products/10' &&
+				! request.method
+			) {
+				return Promise.resolve( {
+					...product,
+					extensions: { lead_times: { lead_time: 3 } },
+				} );
+			}
+			return read?.( options ) as Promise< unknown >;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+
+		await user.click(
+			await screen.findByRole( 'button', {
+				name: 'Save product details',
+			} )
+		);
+		await waitFor( () =>
+			expect( notices() ).toContain( 'Product details saved.' )
+		);
+		await user.click( screen.getByRole( 'tab', { name: 'Extensions' } ) );
+
+		expect( screen.getByLabelText( 'Lead time' ) ).toHaveValue( 3 );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save Lead times' } )
+		);
+		expect( writes.pop() ).toEqual(
+			expect.objectContaining( {
+				data: { fields: { lead_time: 3 } },
+			} )
+		);
+	} );
+
 	it( 'names a refused field as the box does', async () => {
 		serve( () =>
 			Promise.reject( {
@@ -473,7 +545,7 @@ describe( 'ProductPanels', () => {
 				},
 			} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		await user.click(
@@ -504,7 +576,7 @@ describe( 'ProductPanels', () => {
 				},
 			} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <ProductPanels /> );
 
 		await user.click(
@@ -551,7 +623,7 @@ describe( 'ProductPanels', () => {
 			serve( ( request ) =>
 				Promise.resolve( { ...product, ...( request.data as object ) } )
 			);
-			const user = userEvent.setup();
+			const user = userEvent.setup( { delay: null } );
 			classic();
 
 			const price = await screen.findByLabelText( 'Price' );
@@ -589,7 +661,7 @@ describe( 'ProductPanels', () => {
 						} )
 					: Promise.resolve( product )
 			);
-			const user = userEvent.setup();
+			const user = userEvent.setup( { delay: null } );
 			classic();
 
 			const price = await screen.findByLabelText( 'Price' );

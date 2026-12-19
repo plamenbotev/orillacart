@@ -9,18 +9,21 @@ import {
 	RadioControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchReturns,
 	type ItemReturn,
 	moveReturn,
+	orderKeys,
 	type Order,
 	type OrderReturns,
 } from './api';
 import { money } from '../shared/money';
 import { useConfirm } from '../shared/useConfirm';
+import { useServer } from '../shared/query';
+import { useUnsavedChanges } from '../shared/useUnsavedChanges';
 
 const STATUS: Record< ItemReturn[ 'status' ], string > = {
 	requested: __( 'Asked for', 'orillacart' ),
@@ -53,12 +56,14 @@ export function ReturnsCard( {
 	onChanged: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ state, setState ] = useState< OrderReturns | null >( null );
+	// One of the order's parts: read again whenever the order is saved or read again.
+	const returns = useServer< OrderReturns >(
+		orderKeys.part( order.number, 'returns' ),
+		() => fetchReturns( order.number ),
+		{ onError }
+	);
+	const state = returns.data ?? null;
 	const [ busy, setBusy ] = useState( false );
-	const load = () =>
-		fetchReturns( order.number ).then( setState ).catch( onError );
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	useEffect( () => void load(), [ order.number ] );
 
 	if ( state === null || state.returns.length === 0 ) {
 		return null;
@@ -67,7 +72,7 @@ export function ReturnsCard( {
 		setBusy( true );
 		work.then( () => {
 			onChanged();
-			return load();
+			returns.reload();
 		} )
 			.catch( onError )
 			.finally( () => setBusy( false ) );
@@ -106,6 +111,10 @@ function ReturnRow( {
 } ) {
 	const currency = order.currency;
 	const [ answer, setAnswer ] = useState( '' );
+	// An answer typed and not sent: leaving asks first.
+	useUnsavedChanges(
+		itemReturn.status === 'requested' && answer.trim() !== ''
+	);
 	const [ how, setHow ] = useState< 'provider' | 'outside' | 'store_credit' >(
 		'provider'
 	);

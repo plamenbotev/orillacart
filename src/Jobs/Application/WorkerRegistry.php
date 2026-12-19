@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application;
 
+use OrillaCart\Jobs\Application\Dto\Heartbeat;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 
 /**
@@ -12,8 +13,7 @@ use OrillaCart\Jobs\Application\Dto\WorkerView;
  */
 interface WorkerRegistry
 {
-    /** @param list<string> $queues */
-    public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, \DateTimeImmutable $now, ?string $working, int $jobsDone, int $memory): void;
+    public function heartbeat(Heartbeat $beat): void;
 
     public function forget(string $worker): void;
 

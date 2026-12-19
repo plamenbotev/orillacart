@@ -10,6 +10,7 @@ use OrillaCart\Agents\Domain\AgentLink;
 use OrillaCart\Agents\Domain\AgentLinkRepository;
 use OrillaCart\Integrations\Application\OAuthServer;
 use OrillaCart\Integrations\Domain\OAuthError;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Storefront\Application\LinkedAssistants;
@@ -240,7 +241,7 @@ final readonly class AgentLinks implements LinkedAssistants
     {
         $token = \is_string($form['token'] ?? null) ? $form['token'] : '';
         $clientId = \is_string($form['client_id'] ?? null) ? $form['client_id'] : '';
-        $hash = hash('sha256', $token);
+        $hash = IssuedTokens::digest($token);
         $this->transactions->run(function () use ($token, $hash, $clientId): void {
             $link = match (true) {
                 preg_match(self::ACCESS, $token) === 1 => $this->links->withAccessHash($hash),
@@ -262,7 +263,7 @@ final readonly class AgentLinks implements LinkedAssistants
         if (preg_match(self::ACCESS, $accessToken) !== 1 || !$this->on()) {
             return null;
         }
-        $link = $this->links->withAccessHash(hash('sha256', $accessToken));
+        $link = $this->links->withAccessHash(IssuedTokens::digest($accessToken));
         $now = $this->clock->now();
         if ($link === null || $link->accessExpiresAt() <= $now || !\in_array($link->platform(), $this->settings->platforms(), true) || !$this->linkable($link->customerId())) {
             return null;
@@ -364,17 +365,7 @@ final readonly class AgentLinks implements LinkedAssistants
             // Allowed again for more, the link keeps what it had (incremental authorization).
             $had = $this->links->forPair($grant['customer'], $clientId)?->scopes() ?? [];
             $scopes = array_values(array_intersect(self::SCOPES, [...$had, ...$grant['scopes']]));
-            $this->links->grant(
-                $grant['customer'],
-                $clientId,
-                $platform,
-                $scopes,
-                hash('sha256', $access),
-                $now->modify('+' . self::ACCESS_SECONDS . ' seconds'),
-                hash('sha256', $refresh),
-                $now->modify('+' . self::REFRESH_SECONDS . ' seconds'),
-                $now,
-            );
+            $this->links->grant($grant['customer'], $clientId, $platform, $scopes, IssuedTokens::issued($access, $refresh, $now, self::ACCESS_SECONDS, self::REFRESH_SECONDS), $now);
 
             return $scopes;
         });
@@ -394,7 +385,7 @@ final readonly class AgentLinks implements LinkedAssistants
         if (preg_match(self::REFRESH, $given) !== 1) {
             throw $unknown;
         }
-        $hash = hash('sha256', $given);
+        $hash = IssuedTokens::digest($given);
         // The link's row is locked until the answer is written, so two refreshes run one after the other; a
         // refusal is returned, not thrown, so what the transaction ended is kept.
         $answer = $this->transactions->run(function () use ($hash, $clientId, $unknown): array|OAuthError {
@@ -416,7 +407,7 @@ final readonly class AgentLinks implements LinkedAssistants
                 return $unknown;
             }
             [$access, $refresh] = [self::secret('ual_'), self::secret('url_')];
-            $link->rotate(hash('sha256', $access), $now->modify('+' . self::ACCESS_SECONDS . ' seconds'), hash('sha256', $refresh), $now->modify('+' . self::REFRESH_SECONDS . ' seconds'), $now);
+            $link->rotate(IssuedTokens::issued($access, $refresh, $now, self::ACCESS_SECONDS, self::REFRESH_SECONDS), $now);
             $this->links->save($link);
 
             return self::answer($access, $refresh, $link->scopes());

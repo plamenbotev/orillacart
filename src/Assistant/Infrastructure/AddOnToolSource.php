@@ -10,6 +10,7 @@ use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Assistant\Application\McpServer;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
@@ -81,7 +82,7 @@ final class AddOnToolSource implements ToolSource
         }
         if (!$tool->readOnly) {
             try {
-                $this->log->record($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments, RouteDefinition::VIA_ASSISTANT, $caller->keyName);
+                $this->log->record(RecordedChange::by($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments)->via(RouteDefinition::VIA_ASSISTANT, $caller->keyName));
             } catch (\Throwable $e) {
                 $this->logger->error('The change log could not record the add-on tool {tool}: {message}', ['tool' => $tool->name, 'message' => $e->getMessage()]);
             }

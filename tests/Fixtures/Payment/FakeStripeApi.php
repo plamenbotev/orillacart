@@ -7,35 +7,50 @@ namespace OrillaCart\Tests\Fixtures\Payment;
 use OrillaCart\Payment\Application\Stripe\StripeApi;
 use OrillaCart\Payment\Application\Stripe\StripeRefused;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
+use OrillaCart\Tests\Fixtures\Outbound;
+use Psr\Clock\ClockInterface;
 
 /**
- * Plays Stripe: opens Checkout Sessions, which the test pays or lets lapse, and takes refunds.
+ * Plays Stripe: opens Checkout Sessions, which the test pays or lets lapse, and takes refunds. As Stripe, it answers
+ * a refund asked again under the same idempotency key as it did the first time, for a day, and forgets the key then.
  */
 final class FakeStripeApi implements StripeApi
 {
+    /** How long Stripe keeps an idempotency key. */
+    public const int KEPT_HOURS = 24;
+
     /** @var list<array{method: string, path: string, params: array<string, mixed>, key: ?string}> every request, in order */
     public array $requests = [];
     /** @var array<string, array<string, mixed>> the sessions opened, by id */
     public array $sessions = [];
+    /** How many sessions Stripe opened. */
+    private int $opened = 0;
     /** @var array<string, array<string, mixed>> the refunds taken, by id */
     public array $refunds = [];
     public bool $reachable = true;
-    /** @var array{request: string, code: string, message: string}|null Stripe refusing the next requests of a kind ("POST /v1/refunds"): its code and message */
+    /** @var array{request: string, code: string, message: string, status?: int}|null Stripe refusing the next requests of a kind ("POST /v1/refunds"): its code and message, and the HTTP status (400 unless given) */
     public ?array $refuses = null;
+    /** Stripe takes the next refunds, but the answer is lost on the way. */
+    public bool $answerLost = false;
+    /** @var array<string, array{refund: string, at: \DateTimeImmutable}> the refunds' idempotency keys Stripe keeps */
+    private array $keys = [];
+
+    public function __construct(private readonly ?ClockInterface $clock = null) {}
     /** Stripe's status of the refunds it takes: succeeded, pending, failed. */
     public string $refundStatus = 'succeeded';
 
     public function request(string $secretKey, string $method, string $path, array $params = [], ?string $idempotencyKey = null): array
     {
         $this->requests[] = ['method' => $method, 'path' => $path, 'params' => $params, 'key' => $idempotencyKey];
+        Outbound::asked("Stripe ({$method} {$path})");
         if (!$this->reachable) {
             throw new PaymentProviderUnavailable('Stripe', 'Stripe could not be reached.');
         }
         if ($this->refuses !== null && $this->refuses['request'] === "{$method} {$path}") {
-            throw new StripeRefused($this->refuses['message'], $this->refuses['code']);
+            throw new StripeRefused($this->refuses['message'], $this->refuses['code'], $this->refuses['status'] ?? 400);
         }
         if ($method === 'POST' && $path === '/v1/checkout/sessions') {
-            $id = 'cs_test_' . (\count($this->sessions) + 1);
+            $id = 'cs_test_' . ++$this->opened;
             /** @var list<array{quantity: int, price_data: array{currency: string, unit_amount: int}}> $lines */
             $lines = $params['line_items'];
             $total = array_sum(array_map(static fn(array $line): int => $line['price_data']['unit_amount'] * $line['quantity'], $lines));
@@ -57,10 +72,25 @@ final class FakeStripeApi implements StripeApi
             return $session;
         }
         if ($method === 'POST' && $path === '/v1/refunds') {
-            $id = 're_' . (\count($this->refunds) + 1);
-            $this->refunds[$id] = ['id' => $id, 'object' => 'refund', 'amount' => $params['amount'], 'currency' => 'eur', 'payment_intent' => $params['payment_intent'], 'status' => $this->refundStatus, 'metadata' => $params['metadata']];
+            $now = $this->clock?->now() ?? new \DateTimeImmutable();
+            $kept = $idempotencyKey === null ? null : ($this->keys[$idempotencyKey] ?? null);
+            if ($kept !== null && $kept['at'] > $now->modify('-' . self::KEPT_HOURS . ' hours')) {
+                $id = $kept['refund'];
+            } else {
+                $id = 're_' . (\count($this->refunds) + 1);
+                $this->refunds[$id] = ['id' => $id, 'object' => 'refund', 'amount' => $params['amount'], 'currency' => 'eur', 'payment_intent' => $params['payment_intent'], 'status' => $this->refundStatus, 'metadata' => $params['metadata']];
+                if ($idempotencyKey !== null) {
+                    $this->keys[$idempotencyKey] = ['refund' => $id, 'at' => $now];
+                }
+            }
+            if ($this->answerLost) {
+                throw new PaymentProviderUnavailable('Stripe', 'Stripe could not be reached: timed out.');
+            }
 
             return $this->refunds[$id];
+        }
+        if ($method === 'GET' && $path === '/v1/refunds') {
+            return ['object' => 'list', 'data' => array_values(array_filter($this->refunds, static fn(array $refund): bool => $refund['payment_intent'] === ($params['payment_intent'] ?? null)))];
         }
         if (preg_match('#^/v1/refunds/(re_\w+)$#', $path, $match) === 1) {
             $this->refunds[$match[1]]['status'] = $this->refundStatus;

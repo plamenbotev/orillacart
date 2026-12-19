@@ -89,10 +89,13 @@ On the same screen as the accounts:
   can sign up an address that is not theirs, and you can show that each subscriber agreed, as the GDPR
   expects.
 - **What customers agree to**: the words beside the box they tick. The box starts unticked, and each sign-up
-  keeps the words it agreed to.
+  keeps the words it agreed to. A sign-up still waiting for its link keeps what was agreed to, where and when,
+  however often the box is ticked again; ticking it again elsewhere sends the link once more. In the account,
+  the box shows ticked while the sign-up waits, and saving the form leaves it as it is.
 
 Without an add-on for a mailing service, the shop keeps the sign-ups, and **Download them (CSV)** gives you
-the list.
+the list. A mailing list you turn on (again) hears of everyone subscribed and of everyone who unsubscribed,
+also while it was off, so nobody who left is mailed by it.
 
 ## A person's data
 

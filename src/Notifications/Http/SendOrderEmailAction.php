@@ -16,7 +16,11 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Sends one of an order's emails again, such as when the customer lost it; answers whether the mail system took it. */
+/**
+ * Sends one of an order's emails again, such as when the customer lost it; answers whether it went, and when it did
+ * not, why (`reason`): the order no longer has a reason for it (a reminder of payment for a paid order, an order made
+ * anonymous), its template failed, or the mail system did not take it.
+ */
 #[Tool(risk: Tool::CUSTOMERS)]
 #[Route('/orders/{id}/emails', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class SendOrderEmailAction implements RequestHandlerInterface
@@ -29,6 +33,6 @@ final readonly class SendOrderEmailAction implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->ok(['sent' => $this->emails->resend(PathParameter::id($request), $this->input->body($request, SendOrderEmail::class))]);
+        return $this->responder->ok($this->emails->resend(PathParameter::id($request), $this->input->body($request, SendOrderEmail::class)));
     }
 }

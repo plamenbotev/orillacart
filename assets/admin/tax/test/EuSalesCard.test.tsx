@@ -63,7 +63,9 @@ describe( 'EuSalesCard', () => {
 		render( <EuSalesCard onSaved={ jest.fn() } onError={ jest.fn() } /> );
 
 		expect(
-			await screen.findByText( /Your sales passed the threshold/ )
+			await screen.findByText( /Your sales passed the threshold/, {
+				selector: '.components-notice__content',
+			} )
 		).toBeInTheDocument();
 		expect( screen.getByText( 'France' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'No rate' ) ).toBeInTheDocument();

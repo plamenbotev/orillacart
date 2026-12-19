@@ -98,6 +98,15 @@ export type Choice = { ids: string[] } | { all: true };
 
 const BASE = '/orillacart/v1';
 
+/** The keys of the jobs screen's data in the page's cache (shared/query). */
+export const jobsKeys = {
+	overview: [ 'jobs', 'overview' ] as const,
+	failed: (
+		query: Parameters< typeof fetchFailedJobs >[ 0 ],
+		...again: unknown[]
+	) => [ 'jobs', 'failed', query, ...again ] as const,
+};
+
 export function fetchOverview(): Promise< Overview > {
 	return apiFetch< Overview >( { path: `${ BASE }/jobs` } );
 }

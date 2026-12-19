@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A fee in the checkout's totals, such as for the way to pay: before tax, or including it when prices do.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CheckoutFeeView
 {
     public function __construct(

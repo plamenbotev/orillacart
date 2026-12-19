@@ -77,7 +77,7 @@ describe( 'AttributeSetsScreen', () => {
 
 	it( 'shows the first set with its attributes and options, folded until opened', async () => {
 		serve( [ clothing ] );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 
 		render( <AttributeSetsScreen /> );
 
@@ -113,7 +113,7 @@ describe( 'AttributeSetsScreen', () => {
 		serve( [ clothing ], ( request ) =>
 			Promise.resolve( { ...clothing, ...( request.data as object ) } )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AttributeSetsScreen /> );
 
 		await screen.findByLabelText( 'Set name' );
@@ -192,7 +192,7 @@ describe( 'AttributeSetsScreen', () => {
 					...( request.data as object ),
 				} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AttributeSetsScreen /> );
 
 		await screen.findByLabelText( 'Set name' );
@@ -225,7 +225,7 @@ describe( 'AttributeSetsScreen', () => {
 		serve( [], () =>
 			Promise.resolve( { ...clothing, id: 4, name: 'Mugs' } )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AttributeSetsScreen /> );
 
 		await user.type( await screen.findByLabelText( 'Set name' ), 'Mugs' );
@@ -233,7 +233,7 @@ describe( 'AttributeSetsScreen', () => {
 			screen.getByRole( 'button', { name: 'Save attribute set' } )
 		);
 
-		expect( mockedFetch ).toHaveBeenLastCalledWith(
+		expect( lastWrite( mockedFetch ) ).toEqual(
 			expect.objectContaining( {
 				path: '/orillacart/v1/attribute-sets',
 				method: 'POST',
@@ -254,7 +254,7 @@ describe( 'AttributeSetsScreen', () => {
 				data: { status: 422 },
 			} )
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <AttributeSetsScreen /> );
 
 		await user.click(

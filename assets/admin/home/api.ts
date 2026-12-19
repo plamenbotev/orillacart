@@ -41,6 +41,9 @@ export interface Home {
 	tiles: Tile[];
 }
 
+/** The key of the home screen's figures in the page's cache (shared/query). */
+export const homeKey = [ 'home' ] as const;
+
 export function fetchHome(): Promise< Home > {
 	return apiFetch< Home >( { path: '/orillacart/v1/home' } );
 }

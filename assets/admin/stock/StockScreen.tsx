@@ -18,11 +18,10 @@ import {
 	fetchCategories,
 	fetchStockSheet,
 	type StockItemRef,
-	type StockSheet,
 	type StockSheetQuery,
 } from './api';
-import { useLatest } from '../shared/useLatest';
-import { useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { reload, useSearch, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { Skeleton } from '../shared/ui';
 
 const MODES: Record< string, string > = {
@@ -43,6 +42,11 @@ type Edits = Record<
 /** Cells whose level moved since they were loaded, as they are now, by cell. */
 type Moved = Record< string, number | null >;
 
+const NO_EDITS: Edits = {};
+const NO_CATEGORIES: { id: number; name: string; depth: number }[] = [];
+const NO_PARENTS: { id: number; title: string }[] = [];
+const SHEETS = [ 'stock-sheet' ];
+
 const cellKey = ( kind: string, id: number, stockroom: number ) =>
 	`${ kind }:${ id }:${ stockroom }`;
 
@@ -60,27 +64,46 @@ export function StockScreen() {
 		page: 1,
 	} );
 	const [ search, setSearch ] = useState( '' );
-	const [ sheet, setSheet ] = useState< StockSheet | null >( null );
-	const [ categories, setCategories ] = useState<
-		{ id: number; name: string; depth: number }[]
-	>( [] );
-	const [ parents, setParents ] = useState< { id: number; title: string }[] >(
-		[]
-	);
 	const [ parentSearch, setParentSearch ] = useState( '' );
-	const [ edits, setEdits ] = useState< Edits >( {} );
-	useUnsavedChanges( Object.keys( edits ).length > 0 );
 	const [ status, setStatus ] = useState<
-		| { kind: 'idle' | 'saving' | 'saved' }
+		| { kind: 'idle' | 'saved' }
 		| { kind: 'error'; message: string }
 		| { kind: 'moved'; message: string; moved: Moved }
 	>( { kind: 'idle' } );
+	const failed = ( error: unknown ) =>
+		setStatus( { kind: 'error', message: errorMessage( error ) } );
+	const form = useForm< Edits >( NO_EDITS, {
+		onError: ( error ) => {
+			const changedNow = changedLevels( error );
+			if ( changedNow === null ) {
+				failed( error );
+				return;
+			}
+			// Nothing was saved: what was typed stays, the cells that moved say what they hold now, and the sheet
+			// shows the levels as they are.
+			setStatus( {
+				kind: 'moved',
+				message: errorMessage( error ),
+				moved: Object.fromEntries(
+					changedNow.map( ( level ) => [
+						cellKey( level.kind, level.id, level.stockroom_id ),
+						level.quantity,
+					] )
+				),
+			} );
+			void reload( SHEETS );
+		},
+	} );
+	const edits = form.draft;
 
-	useEffect( () => {
-		fetchCategories()
-			.then( setCategories )
-			.catch( () => setCategories( [] ) );
-	}, [] );
+	// Without categories the filter offers none; the sheet works without it.
+	const categories =
+		useServer( [ 'stock-categories' ], fetchCategories ).data ??
+		NO_CATEGORIES;
+	const parents =
+		useSearch( [ 'stock-parents' ], parentSearch, searchProducts, {
+			delay: 250,
+		} ).data ?? NO_PARENTS;
 
 	// The search waits for a pause in typing.
 	useEffect( () => {
@@ -96,27 +119,10 @@ export function StockScreen() {
 		return () => window.clearTimeout( timer );
 	}, [ search ] );
 
-	useEffect( () => {
-		const timer = window.setTimeout( () => {
-			searchProducts( parentSearch )
-				.then( setParents )
-				.catch( () => setParents( [] ) );
-		}, 250 );
-		return () => window.clearTimeout( timer );
-	}, [ parentSearch ] );
-
-	const latest = useLatest();
-	useEffect( () => {
-		setSheet( null );
-		latest( fetchStockSheet( query ) )
-			.then( setSheet )
-			.catch( ( error: unknown ) =>
-				setStatus( {
-					kind: 'error',
-					message: errorMessage( error ),
-				} )
-			);
-	}, [ query, latest ] );
+	const sheet =
+		useServer( [ ...SHEETS, query ], () => fetchStockSheet( query ), {
+			onError: failed,
+		} ).data ?? null;
 
 	const filter = ( change: Partial< StockSheetQuery > ) =>
 		setQuery( ( current ) => ( {
@@ -130,55 +136,36 @@ export function StockScreen() {
 		( edit ) => edit.text !== '' && ! /^\d+$/.test( edit.text )
 	);
 
-	const save = ( sending: Edits = edits ) => {
-		setStatus( { kind: 'saving' } );
-		changeLevels(
-			Object.values( sending ).map( ( edit ) => ( {
-				...edit.change,
-				quantity: edit.text === '' ? null : Number( edit.text ),
-				was: edit.was,
-			} ) )
-		)
-			.then( () => {
-				setEdits( {} );
-				setStatus( { kind: 'saved' } );
-				setQuery( ( current ) => ( { ...current } ) );
-			} )
-			.catch( ( error: unknown ) => {
-				const changedNow = changedLevels( error );
-				if ( changedNow === null ) {
-					setStatus( {
-						kind: 'error',
-						message: errorMessage( error ),
-					} );
-					return;
+	/**
+	 * Saves the cells typed; what is typed while the save runs stays, not saved yet.
+	 *
+	 * @param moved The levels that moved, which the owner saw and saves over.
+	 */
+	const save = ( moved: Moved = {} ) => {
+		setStatus( { kind: 'idle' } );
+		void form
+			.save(
+				( sending ) =>
+					// The answer has no body: true says it was saved.
+					changeLevels(
+						Object.entries( sending ).map( ( [ key, edit ] ) => ( {
+							...edit.change,
+							quantity:
+								edit.text === '' ? null : Number( edit.text ),
+							was:
+								key in moved
+									? ( moved[ key ] ?? null )
+									: edit.was,
+						} ) )
+					).then( () => true ),
+				{ form: () => NO_EDITS }
+			)
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					setStatus( { kind: 'saved' } );
+					void reload( SHEETS );
 				}
-				// Nothing was saved: what was typed stays, the cells that moved say what they hold now, and the
-				// sheet shows the levels as they are.
-				setStatus( {
-					kind: 'moved',
-					message: errorMessage( error ),
-					moved: Object.fromEntries(
-						changedNow.map( ( level ) => [
-							cellKey( level.kind, level.id, level.stockroom_id ),
-							level.quantity,
-						] )
-					),
-				} );
-				setQuery( ( current ) => ( { ...current } ) );
 			} );
-	};
-
-	// The owner has seen the levels that moved and keeps what they typed: those cells are saved over the new levels.
-	const saveOverMoved = ( moved: Moved ) => {
-		const rebased = Object.fromEntries(
-			Object.entries( edits ).map( ( [ key, edit ] ) => [
-				key,
-				key in moved ? { ...edit, was: moved[ key ] ?? null } : edit,
-			] )
-		);
-		setEdits( rebased );
-		save( rebased );
 	};
 
 	const stockroomName = ( id: number ) =>
@@ -233,7 +220,7 @@ export function StockScreen() {
 					</ul>
 					<Button
 						variant="secondary"
-						onClick={ () => saveOverMoved( status.moved ) }
+						onClick={ () => save( status.moved ) }
 					>
 						{ __( 'Save what I typed anyway', 'orillacart' ) }
 					</Button>
@@ -506,7 +493,7 @@ export function StockScreen() {
 													onChange={ ( event ) => {
 														const value =
 															event.target.value.trim();
-														setEdits(
+														form.set(
 															( current ) => {
 																const next = {
 																	...current,
@@ -566,11 +553,9 @@ export function StockScreen() {
 							<Button
 								variant="primary"
 								disabled={
-									changed === 0 ||
-									invalid ||
-									status.kind === 'saving'
+									changed === 0 || invalid || form.busy
 								}
-								isBusy={ status.kind === 'saving' }
+								isBusy={ form.busy }
 								onClick={ () => save() }
 							>
 								{ changed === 0
@@ -589,7 +574,7 @@ export function StockScreen() {
 							{ changed > 0 && (
 								<Button
 									variant="tertiary"
-									onClick={ () => setEdits( {} ) }
+									onClick={ () => form.set( NO_EDITS ) }
 								>
 									{ __( 'Undo changes', 'orillacart' ) }
 								</Button>

@@ -24,7 +24,7 @@ describe( 'PagesScreen', () => {
 
 	it( 'saves the page each part of the shop is on, and only that', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PagesScreen /> );
 
 		const cart = await screen.findByRole( 'combobox', { name: 'Cart' } );
@@ -53,7 +53,7 @@ describe( 'PagesScreen', () => {
 
 	it( 'chooses the legal pages and what checkout asks', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PagesScreen /> );
 
 		await user.selectOptions(
@@ -94,7 +94,7 @@ describe( 'PagesScreen', () => {
 
 	it( 'asks before leaving the page with a choice changed', async () => {
 		serve( mockedFetch );
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PagesScreen /> );
 
 		const shop = await screen.findByRole( 'combobox', { name: 'Shop' } );
@@ -113,7 +113,7 @@ describe( 'PagesScreen', () => {
 					} )
 				: undefined
 		);
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render( <PagesScreen /> );
 
 		await user.selectOptions(

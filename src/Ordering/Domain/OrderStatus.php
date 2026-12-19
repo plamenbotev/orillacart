@@ -31,6 +31,15 @@ enum OrderStatus: string
         return $this === self::PendingPayment || $this === self::OnHold;
     }
 
+    /**
+     * The order holds the stock its lines took, in the shop, whatever its payment: it waits for the money, or it is
+     * being prepared. Shipped or completed, the goods left (sold); closed, they were given back. See Order::stockHeld().
+     */
+    public function holdsStock(): bool
+    {
+        return $this->isOpen() || $this === self::Processing;
+    }
+
     /** Being fulfilled or fulfilled. Whether it is paid is another matter: see Order::isPaid(). */
     public function isFulfilling(): bool
     {

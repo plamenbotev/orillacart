@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Ordering\Application\Dto;
 
 use OrillaCart\Ordering\Domain\DownloadGrant;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * A file the buyer may download, with its link and what is left of it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class OrderDownloadView
 {
     public function __construct(

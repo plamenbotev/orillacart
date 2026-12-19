@@ -9,23 +9,26 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+
 import { __, sprintf } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
-import { useBusy } from '../shared/useBusy';
-import { useSavedCopy } from '../shared/useUnsavedChanges';
+import { MoneyControl } from '../shared/MoneyControl';
+import { reload, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { fetchStates, type State } from '../shared/geography';
 import {
 	fetchNexusReport,
 	fetchNexusThresholds,
-	type NexusReport,
 	type NexusThreshold,
 	type NexusThresholds,
 	type NexusWindow,
 	saveNexusThresholds,
+	taxKeys,
 } from './api';
 import { Skeleton } from '../shared/ui';
+
+const NO_STATES: State[] = [];
 
 /**
  * Where the shop may owe US states sales tax: its sales and orders in each state against the thresholds it
@@ -41,29 +44,21 @@ export function NexusCard( {
 	onSaved: () => void;
 	onError: ( error: unknown ) => void;
 } ) {
-	const [ report, setReport ] = useState< NexusReport | null >( null );
-	const [ draft, setDraft ] = useState< NexusThresholds | null >( null );
-	const [ states, setStates ] = useState< State[] >( [] );
-	const [ busy, run ] = useBusy();
-	const loaded = useSavedCopy( draft );
-	// Loaded once: the screen's handler is a new function on each render.
-	const failed = useRef( onError );
-	failed.current = onError;
-
-	useEffect( () => {
-		Promise.all( [
-			fetchNexusReport(),
-			fetchNexusThresholds(),
-			fetchStates( 'US' ),
-		] )
-			.then( ( [ loadedReport, loadedThresholds, loadedStates ] ) => {
-				setReport( loadedReport );
-				setDraft( loadedThresholds );
-				loaded( loadedThresholds );
-				setStates( loadedStates );
-			} )
-			.catch( ( error: unknown ) => failed.current( error ) );
-	}, [ loaded ] );
+	const report =
+		useServer( taxKeys.nexusReport, fetchNexusReport, { onError } ).data ??
+		null;
+	const thresholds =
+		useServer( taxKeys.nexusThresholds, fetchNexusThresholds, {
+			onError,
+		} ).data ?? null;
+	const states: State[] =
+		useServer( taxKeys.states( 'US' ), () => fetchStates( 'US' ), {
+			onError,
+		} ).data ?? NO_STATES;
+	const form = useForm< NexusThresholds | null >( thresholds, { onError } );
+	const draft = form.draft;
+	const setDraft = form.set;
+	const busy = form.busy;
 
 	if ( report === null || draft === null ) {
 		return (
@@ -119,13 +114,12 @@ export function NexusCard( {
 	const fields = ( threshold: NexusThreshold, index: number | null ) => (
 		<>
 			<FlexItem isBlock>
-				<TextControl
-					__next40pxDefaultSize
+				<MoneyControl
 					label={ __( 'Sales in a year', 'orillacart' ) }
 					value={ threshold.sales ?? '' }
 					onChange={ ( sales ) =>
 						change( index, {
-							sales: sales.trim() === '' ? null : sales.trim(),
+							sales: sales === '' ? null : sales,
 						} )
 					}
 				/>
@@ -312,18 +306,18 @@ export function NexusCard( {
 						isBusy={ busy }
 						disabled={ busy }
 						onClick={ () =>
-							run( () =>
-								saveNexusThresholds( draft )
-									.then( ( saved ) => {
-										setDraft( saved );
-										loaded( saved );
+							void form
+								.save(
+									( sent ) =>
+										saveNexusThresholds( sent ?? draft ),
+									{ form: ( saved ) => saved }
+								)
+								.then( ( saved ) => {
+									if ( saved !== undefined ) {
 										onSaved();
-										return fetchNexusReport().then(
-											setReport
-										);
-									} )
-									.catch( onError )
-							)
+										void reload( taxKeys.nexusReport );
+									}
+								} )
 						}
 					>
 						{ __( 'Save thresholds', 'orillacart' ) }

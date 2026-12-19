@@ -52,6 +52,10 @@ final class Ops
     public const int ROOM = 16 * 1024 * 1024;
     /** How deep a value may nest for `json` and the host: deeper is a script's mistake, or a value built to blow up. */
     public const int DEPTH = 64;
+    /** What reading JSON nested as deep as it may takes, whatever its length: the parser's own stack. */
+    private const int JSON_NESTING = 65536;
+    /** The bytes JSON writes escaped: the control characters, the quote and the backslash. */
+    private const string JSON_ESCAPED = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\"\\";
     /** The decimals `number`, `amount` and `round` take, either way. */
     public const int DECIMALS = 20;
     /** The filters that give a list for a list and a map for a map. */
@@ -641,6 +645,19 @@ final class Ops
     }
 
     /**
+     * Stops the run before work that may take up to so many bytes while it runs (PHP's own work, made in one call:
+     * reading JSON, the groups of a match), when PHP has not that much left beside what it keeps clear. What the
+     * work gives is counted against the run's bytes after; this keeps the request alive until then.
+     */
+    public static function mayTake(int $bytes): void
+    {
+        $left = self::serverHasLeft();
+        if ($left !== PHP_INT_MAX && $bytes > $left - self::SPARE) {
+            throw new BudgetExceeded('The server has too little memory left for the script to go on');
+        }
+    }
+
+    /**
      * Stops the run before work on large values could take PHP past its own memory: a sort, a merge or a join
      * takes a few times what its values hold while it works, and PHP ends the whole request when it has no more.
      * Small values are not looked at, so this costs nothing where there is no risk.
@@ -725,7 +742,9 @@ final class Ops
     /** `text matches "/pattern/flags"`: whether the regular expression finds something in the text. */
     public static function matches(mixed $text, mixed $pattern): bool
     {
-        return self::regex(static fn(string $php): int|false => preg_match($php, self::text($text)), $pattern) === 1;
+        $subject = self::text($text);
+
+        return self::regex(static fn(string $php): int|false => preg_match($php, $subject), $pattern, $subject, true) === 1;
     }
 
     /**
@@ -733,13 +752,22 @@ final class Ops
      * i, m, s, x (and u, always on: patterns and texts are UTF-8), and with a ceiling on the work it may do, so a
      * pattern that backtracks without end (`/(a+)+$/`) is the script's error rather than a stalled request.
      *
+     * That ceiling counts backtracking, not time: a pattern that looks ahead over a long run of letters from every
+     * place in the text (`/(?=(a*)[bc])/`) backtracks little and takes the square of the text's length, in one
+     * PCRE call that nothing interrupts (PLAN 1086). So a long text is first tried by halves: the pattern runs on
+     * its start, then on twice as much, and each time it is timed; once what the next try would take, at the
+     * growth seen so far (at least twice, at most eight times as long for twice the text), is more than the run
+     * has left, the run stops there, before the call that would outlast it.
+     *
      * @template T
      *
      * @param \Closure(string): T $run
+     * @param string              $subject the text it searches, to try first when it is long
+     * @param bool                $first   whether it stops at the first match (a search) or goes through the text
      *
      * @return T
      */
-    public static function regex(\Closure $run, mixed $pattern): mixed
+    public static function regex(\Closure $run, mixed $pattern, string $subject, bool $first = false): mixed
     {
         $written = self::text($pattern);
         if (preg_match('~^/(.*)/([imsxu]*)$~s', $written, $parts) !== 1 || \strlen($written) > 1000) {
@@ -757,6 +785,9 @@ final class Ops
                 return true;
             });
             try {
+                if ($warning === null) {
+                    self::tried($php, $written, $subject, $first);
+                }
                 $result = $run($php);
             } finally {
                 restore_error_handler();
@@ -774,6 +805,67 @@ final class Ops
         }
 
         return $result;
+    }
+
+    /** From so many bytes on, a text is tried by halves before a pattern runs on it whole (Ops::regex). */
+    public const int TRIED_FROM = 16 * 1024;
+
+    /** @var (\Closure(): float)|null says the seconds the running script has left; null outside a run */
+    private static ?\Closure $left = null;
+
+    /**
+     * Sets who says the seconds the run has left, and gives who did: set and put back as watched() is.
+     *
+     * @param (\Closure(): float)|null $left
+     *
+     * @return (\Closure(): float)|null
+     */
+    public static function timed(?\Closure $left): ?\Closure
+    {
+        $was = self::$left;
+        self::$left = $left;
+
+        return $was;
+    }
+
+    /**
+     * Tries a pattern on a long text's start, then on twice as much, timing each, and stops the run when the next
+     * try (the whole text last) would take longer than it has left. A try that fails (a pattern PCRE refuses, a
+     * text that is not UTF-8) ends the tries: the whole call then says why.
+     */
+    private static function tried(string $php, string $written, string $subject, bool $first): void
+    {
+        $length = \strlen($subject);
+        $left = self::$left;
+        if ($left === null || $length <= self::TRIED_FROM) {
+            return;
+        }
+        $before = null;
+        for ($size = self::TRIED_FROM; $size < $length; $size *= 2) {
+            $start = self::startOf($subject, $size);
+            $at = hrtime(true);
+            $found = $first ? preg_match($php, $start) : preg_match_all($php, $start);
+            $took = (hrtime(true) - $at) / 1e9;
+            if ($found === false) {
+                return;
+            }
+            $growth = $before === null || $before <= 0.0 ? 4.0 : max(2.0, min(8.0, $took / $before));
+            $next = min($size * 2, $length);
+            if ($took * $growth ** log($next / $size, 2) > $left()) {
+                throw new BudgetExceeded(\sprintf('The pattern %s would take longer on a text of %d bytes than the script has left', mb_strimwidth($written, 0, 60, '…'), $length));
+            }
+            $before = $took;
+        }
+    }
+
+    /** The text's first bytes, at most so many, ending where a character ends. */
+    private static function startOf(string $subject, int $bytes): string
+    {
+        while ($bytes > 0 && (\ord($subject[$bytes]) & 0xC0) === 0x80) {
+            --$bytes;
+        }
+
+        return substr($subject, 0, $bytes);
     }
 
     public static function endsWith(mixed $a, mixed $b): bool
@@ -1430,6 +1522,13 @@ final class Ops
         // A decimal by the fewest digits that read back the same, whatever the server's setting says.
         $precision = ini_set('serialize_precision', '-1');
         try {
+            // The text JSON writes is longer than the value: quotes, keys, and escapes (a control character takes
+            // six bytes): counted before it is written, so it is never made past the room.
+            $size = 0;
+            self::measure($value, $room, $size, 0);
+            $length = 0;
+            self::jsonLength($value, $room, $length, 0);
+
             return (string) json_encode(self::plain($value, $room), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new ScriptError('Cannot write JSON: ' . $e->getMessage());
@@ -1438,6 +1537,50 @@ final class Ops
                 ini_set('serialize_precision', $precision);
             }
         }
+    }
+
+    /**
+     * Adds the most bytes the value takes as JSON to the length, and stops at the room or the depth, walking no
+     * further than the room: a text its quotes and escapes (six bytes for a control character, three for a byte
+     * that is no UTF-8), a key the same with its colon, a number or another value at most 32, each item a comma.
+     */
+    private static function jsonLength(mixed $value, int $room, int &$length, int $depth): void
+    {
+        if ($value instanceof NumberedMap) {
+            $value = $value->items;
+        }
+        if (\is_string($value)) {
+            self::fits($length += self::jsonTextLength($value), $room);
+        } elseif (\is_array($value)) {
+            if ($depth >= self::DEPTH) {
+                throw new BudgetExceeded(\sprintf('A value nests deeper than %d levels', self::DEPTH));
+            }
+            self::fits($length += 2 + \count($value), $room);
+            self::walked(\count($value));
+            foreach ($value as $key => $item) {
+                if (\is_string($key)) {
+                    self::fits($length += 1 + self::jsonTextLength($key), $room);
+                }
+                self::jsonLength($item, $room, $length, $depth + 1);
+            }
+        } else {
+            self::fits($length += 32, $room);
+        }
+    }
+
+    /** The most bytes a text takes as a JSON string: its quotes, and each escape the encoder may write. */
+    private static function jsonTextLength(string $text): int
+    {
+        $length = \strlen($text);
+        if (strcspn($text, self::JSON_ESCAPED) === $length && ($length < 128 ? preg_match('//u', $text) === 1 : mb_check_encoding($text, 'UTF-8'))) {
+            return 2 + $length;
+        }
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            // Each byte that breaks it may be written as U+FFFD, and a control character as six.
+            return 2 + 6 * $length;
+        }
+
+        return 2 + $length + 5 * (int) preg_match_all('/[\x00-\x1f]/', $text) + substr_count($text, '"') + substr_count($text, '\\');
     }
 
     /**
@@ -1454,6 +1597,9 @@ final class Ops
      */
     public static function fromJson(string $text): mixed
     {
+        // PHP reads JSON in one call that takes many times the text while it works (a list of `[1]` about a hundred
+        // and twenty times): what it may take, from what the text holds, is asked of the server first.
+        self::mayTake(self::JSON_NESTING + \strlen($text) + 1024 * substr_count($text, '{') + 512 * substr_count($text, '[') + 64 * (substr_count($text, ',') + substr_count($text, ':')) + 48 * substr_count($text, '"'));
         try {
             return self::maps(json_decode($text, false, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING));
         } catch (\JsonException $e) {

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application\Dto;
 
 use OrillaCart\Packages\Domain\PackageFile;
+use OrillaCart\Shared\Security\Shows;
 
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class PackageFileView
 {
     /**

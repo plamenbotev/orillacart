@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { reload, remember, useServer } from '../shared/query';
 import {
 	TranslationFields,
 	type ContentLanguage,
@@ -27,10 +28,14 @@ import {
 	notify,
 	type Tone,
 } from '../shared/ui';
+import { useForm } from '../shared/useForm';
+import { useLeaveGuard } from '../shared/useLeaveGuard';
 import {
 	checkExtension,
 	checkFiles,
+	createFile,
 	deleteFile,
+	extensionKeys,
 	deleteRecording,
 	disableExtension,
 	enableExtension,
@@ -102,30 +107,24 @@ fn hello(name) {
  * one of its functions, and the buttons that enable, disable, export and uninstall it.
  */
 export function ExtensionsScreen() {
-	const [ extensions, setExtensions ] = useState< Extension[] | null >(
-		null
-	);
 	const [ error, setError ] = useState< string | null >( null );
 	const [ open, setOpen ] = useState< Extension | null >( null );
 	const [ adding, setAdding ] = useState( false );
 
 	const fail = ( e: unknown ) => setError( errorMessage( e ) );
-	const reload = () => fetchExtensions().then( setExtensions ).catch( fail );
-
-	useEffect( () => {
-		void reload();
-	}, [] ); // eslint-disable-line react-hooks/exhaustive-deps
+	const extensions =
+		useServer( extensionKeys.all, fetchExtensions, { onError: fail } )
+			.data ?? null;
+	const readAgain = () => void reload( extensionKeys.all );
 
 	const show = ( answered: Extension ) => {
 		// An answer to a save carries the saved file's content only: the others are as this screen read them.
 		const extension = withContents( answered, open );
 		setOpen( extension );
-		setExtensions( ( list ) =>
-			list === null
-				? list
-				: list.map( ( item ) =>
-						item.id === extension.id ? extension : item
-					)
+		remember< Extension[] >( extensionKeys.all, ( list ) =>
+			list?.map( ( item ) =>
+				item.id === extension.id ? extension : item
+			)
 		);
 	};
 
@@ -136,11 +135,11 @@ export function ExtensionsScreen() {
 				onChange={ show }
 				onBack={ () => {
 					setOpen( null );
-					void reload();
+					readAgain();
 				} }
 				onRemoved={ () => {
 					setOpen( null );
-					void reload();
+					readAgain();
 				} }
 			/>
 		);
@@ -476,8 +475,9 @@ function ExtensionEditor( {
 } ) {
 	const files = useMemo( () => extension.files ?? [], [ extension.files ] );
 	const [ path, setPath ] = useState( files[ 0 ]?.path ?? '' );
-	const [ content, setContent ] = useState( files[ 0 ]?.content ?? '' );
 	const [ error, setError ] = useState< string | null >( null );
+	// Switching file, adding one and going back ask first while the open file has changes not saved.
+	const [ leaveDialog, guard, , scope ] = useLeaveGuard();
 	const [ busy, setBusy ] = useState( false );
 	const [ newPath, setNewPath ] = useState( '' );
 	const [ granting, setGranting ] = useState< string[] | null >( null );
@@ -492,7 +492,13 @@ function ExtensionEditor( {
 		setRecorded( ( count ) => count + 1 );
 	};
 	const current = files.find( ( file ) => file.path === path );
-	const dirty = current !== undefined && current.content !== content;
+	// The open file: what is typed, against the file as saved; a save keeps what is typed while it runs.
+	const buffer = useForm( current?.content ?? '', {
+		onError: ( e ) => setError( errorMessage( e ) ),
+		scope,
+	} );
+	const content = buffer.draft;
+	const dirty = current !== undefined && buffer.dirty;
 	// The files as saved with this buffer in place of its file: what the check and the tests run over.
 	const edited = useMemo( () => {
 		const sources: Record< string, string > = {};
@@ -523,23 +529,71 @@ function ExtensionEditor( {
 		return () => clearTimeout( timer );
 	}, [ path, dirty, edited, extension.id ] );
 
-	const act = ( work: Promise< Extension >, message?: string ) => {
+	/**
+	 * Runs a change of the extension and shows what it answers.
+	 *
+	 * @param work    The change.
+	 * @param message What the toast says once it is done.
+	 * @return Whether it was done.
+	 */
+	const act = async (
+		work: Promise< Extension >,
+		message?: string
+	): Promise< boolean > => {
 		setBusy( true );
-		return work
-			.then( ( next ) => {
-				onChange( next );
-				if ( message ) {
-					notify( message );
-				}
-			} )
-			.catch( ( e ) => setError( errorMessage( e ) ) )
-			.finally( () => setBusy( false ) );
+		try {
+			onChange( await work );
+			if ( message ) {
+				notify( message );
+			}
+			return true;
+		} catch ( e ) {
+			setError( errorMessage( e ) );
+			return false;
+		} finally {
+			setBusy( false );
+		}
 	};
 
-	const openFile = ( next: string ) => {
-		const file = files.find( ( item ) => item.path === next );
+	const openFile = ( next: string, text?: string ) => {
 		setPath( next );
-		setContent( file?.content ?? '' );
+		buffer.reset(
+			text ?? files.find( ( item ) => item.path === next )?.content ?? ''
+		);
+	};
+
+	const saveFile = () => {
+		const saving = path;
+		void buffer
+			.save( ( text ) => writeFile( extension.id, saving, text ), {
+				form: ( _answer, sent ) => sent,
+				saved: __( 'File saved.', 'orillacart' ),
+			} )
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					onChange( answer );
+				}
+			} );
+	};
+
+	// A path the extension has opens that file: "Add file" never writes over one.
+	const addFile = () => {
+		const added = newPath.trim();
+		if ( files.some( ( file ) => file.path === added ) ) {
+			guard( () => {
+				openFile( added );
+				setNewPath( '' );
+			} );
+			return;
+		}
+		guard( () => {
+			void act( createFile( extension.id, added ) ).then( ( made ) => {
+				if ( made ) {
+					openFile( added, '' );
+					setNewPath( '' );
+				}
+			} );
+		} );
 	};
 
 	const state = STATES[ extension.state ];
@@ -551,7 +605,10 @@ function ExtensionEditor( {
 			onDismissError={ () => setError( null ) }
 			actions={
 				<>
-					<Button variant="tertiary" onClick={ onBack }>
+					<Button
+						variant="tertiary"
+						onClick={ () => guard( onBack ) }
+					>
 						{ __( 'All extensions', 'orillacart' ) }
 					</Button>
 					<Button
@@ -611,6 +668,7 @@ function ExtensionEditor( {
 				</>
 			}
 		>
+			{ leaveDialog }
 			<h2>{ extension.name }</h2>
 			<p className="oc-muted">
 				<code>{ extension.id }</code>{ ' ' }
@@ -689,7 +747,9 @@ function ExtensionEditor( {
 										)
 									: file.path,
 							} ) ) }
-							onChange={ openFile }
+							onChange={ ( next ) =>
+								guard( () => openFile( next ) )
+							}
 						/>
 					</Field>
 					<Field size="m">
@@ -704,15 +764,8 @@ function ExtensionEditor( {
 					<Field size="xs" className="oc-field--aligned">
 						<Button
 							variant="secondary"
-							disabled={ newPath === '' || busy }
-							onClick={ () =>
-								act(
-									writeFile( extension.id, newPath, '' )
-								).then( () => {
-									openFile( newPath );
-									setNewPath( '' );
-								} )
-							}
+							disabled={ newPath.trim() === '' || busy }
+							onClick={ addFile }
 						>
 							{ __( 'Add file', 'orillacart' ) }
 						</Button>
@@ -722,7 +775,7 @@ function ExtensionEditor( {
 					<CodeEditor
 						label={ path || __( 'Contents', 'orillacart' ) }
 						value={ content }
-						onChange={ setContent }
+						onChange={ ( text ) => buffer.set( text ) }
 						path={ path }
 						findings={ ( live ?? [] ).filter(
 							( finding ) => finding.file === path
@@ -735,13 +788,9 @@ function ExtensionEditor( {
 				<div className="oc-actions">
 					<Button
 						variant="primary"
-						disabled={ ! dirty || busy }
-						onClick={ () =>
-							act(
-								writeFile( extension.id, path, content ),
-								__( 'File saved.', 'orillacart' )
-							)
-						}
+						disabled={ ! dirty || busy || buffer.busy }
+						isBusy={ buffer.busy }
+						onClick={ saveFile }
 					>
 						{ __( 'Save file', 'orillacart' ) }
 					</Button>
@@ -757,11 +806,13 @@ function ExtensionEditor( {
 						isDestructive
 						disabled={ current === undefined || busy }
 						onClick={ () =>
-							act( deleteFile( extension.id, path ) ).then( () =>
-								openFile(
-									files.find( ( f ) => f.path !== path )
-										?.path ?? ''
-								)
+							act( deleteFile( extension.id, path ) ).then(
+								( deleted ) =>
+									deleted &&
+									openFile(
+										files.find( ( f ) => f.path !== path )
+											?.path ?? ''
+									)
 							)
 						}
 					>
@@ -902,17 +953,8 @@ function describeFinding( finding: Finding ): string {
 
 /** The site's script reference, fetched once per screen; null until it arrives or when it cannot. */
 function useReference(): Reference | null {
-	const [ reference, setReference ] = useState< Reference | null >( null );
-	useEffect( () => {
-		let live = true;
-		fetchReference()
-			.then( ( answer ) => live && setReference( answer ) )
-			.catch( () => undefined );
-		return () => {
-			live = false;
-		};
-	}, [] );
-	return reference;
+	// The editor works without it: a failure shows none.
+	return useServer( extensionKeys.reference, fetchReference ).data ?? null;
 }
 
 function Findings( {
@@ -1019,25 +1061,23 @@ function SettingsSection( {
 	onError: ( message: string ) => void;
 } ) {
 	const declared = extension.settings ?? [];
-	const [ values, setValues ] = useState<
-		Record< string, string | boolean >
-	>( () => initial( declared ) );
-	const [ busy, setBusy ] = useState( false );
-	useEffect(
-		() => setValues( initial( declared ) ),
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[ extension.id, extension.updated_at ]
-	);
+	const form = useForm( initial( declared ), {
+		onError: ( e ) => onError( errorMessage( e ) ),
+	} );
+	const values = form.draft;
+	const busy = form.busy;
 
 	const save = () => {
-		setBusy( true );
-		saveSettings( extension.id, values )
-			.then( ( next ) => {
-				onChange( next );
-				notify( __( 'Settings saved.', 'orillacart' ) );
+		void form
+			.save( ( sent ) => saveSettings( extension.id, sent ), {
+				form: ( next ) => initial( next.settings ?? [] ),
+				saved: __( 'Settings saved.', 'orillacart' ),
 			} )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
-			.finally( () => setBusy( false ) );
+			.then( ( next ) => {
+				if ( next !== undefined ) {
+					onChange( next );
+				}
+			} );
 	};
 
 	return (
@@ -1053,9 +1093,7 @@ function SettingsSection( {
 					key={ setting.key }
 					setting={ setting }
 					value={ values[ setting.key ] }
-					onChange={ ( value ) =>
-						setValues( { ...values, [ setting.key ]: value } )
-					}
+					onChange={ ( value ) => form.edit( setting.key, value ) }
 				/>
 			) ) }
 			<div className="oc-actions">
@@ -1184,12 +1222,16 @@ function Console( {
 		null
 	);
 
-	const test = () => {
+	const test = async () => {
 		setTesting( true );
-		runTests( extension.id, files )
-			.then( ( answer ) => setTests( answer.tests ) )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
-			.finally( () => setTesting( false ) );
+		try {
+			const answer = await runTests( extension.id, files );
+			setTests( answer.tests );
+		} catch ( e ) {
+			onError( errorMessage( e ) );
+		} finally {
+			setTesting( false );
+		}
 	};
 
 	// One test again over the same files, recorded: its result replaces the list's and its recording opens.
@@ -1496,14 +1538,21 @@ function Override( {
 	file: ExtensionFile;
 	edited: string;
 } ) {
-	const [ original, setOriginal ] = useState< string | null | undefined >(
-		undefined
+	// The file the comparison was asked for: the answer shown is always this file's.
+	const [ asked, setAsked ] = useState< string | null >( null );
+	const comparing = asked === `${ extension.id }/${ file.path }`;
+	const answer = useServer(
+		extensionKeys.original( extension.id, file.path ),
+		() => fetchOriginal( extension.id, file.path ),
+		{ enabled: comparing }
 	);
-	useEffect( () => setOriginal( undefined ), [ extension.id, file.path ] );
-	const compare = () =>
-		fetchOriginal( extension.id, file.path )
-			.then( ( answer ) => setOriginal( answer.original ) )
-			.catch( () => setOriginal( null ) );
+	const compare = () => setAsked( `${ extension.id }/${ file.path }` );
+	let original: string | null | undefined;
+	if ( comparing && answer.error !== null ) {
+		original = null;
+	} else if ( comparing && answer.data !== undefined ) {
+		original = answer.data.original;
+	}
 	let compared;
 	if ( original === undefined ) {
 		compared = (
@@ -1565,31 +1614,29 @@ function Versions( {
 	onChange: ( extension: Extension ) => void;
 	onError: ( message: string ) => void;
 } ) {
-	const [ versions, setVersions ] = useState< ExtensionVersion[] | null >(
-		null
-	);
+	const versions =
+		useServer(
+			extensionKeys.versions( extension.id, extension.updated_at ),
+			() => fetchVersions( extension.id ),
+			{ onError: ( e ) => onError( errorMessage( e ) ) }
+		).data?.versions ?? null;
 	const [ busy, setBusy ] = useState( false );
-	useEffect( () => {
-		setVersions( null );
-		fetchVersions( extension.id )
-			.then( ( answer ) => setVersions( answer.versions ) )
-			.catch( ( e ) => onError( errorMessage( e ) ) );
-	}, [ extension.id, extension.updated_at, onError ] );
-	const restore = ( number: number ) => {
+	const restore = async ( number: number ) => {
 		setBusy( true );
-		restoreVersion( extension.id, number )
-			.then( ( restored ) => {
-				onChange( restored );
-				notify(
-					sprintf(
-						/* translators: %d: a version's number */
-						__( 'Version %d restored.', 'orillacart' ),
-						number
-					)
-				);
-			} )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
-			.finally( () => setBusy( false ) );
+		try {
+			onChange( await restoreVersion( extension.id, number ) );
+			notify(
+				sprintf(
+					/* translators: %d: a version's number */
+					__( 'Version %d restored.', 'orillacart' ),
+					number
+				)
+			);
+		} catch ( e ) {
+			onError( errorMessage( e ) );
+		} finally {
+			setBusy( false );
+		}
 	};
 	return (
 		<Section
@@ -1677,25 +1724,19 @@ function Translations( {
 	extension: Extension;
 	onError: ( message: string ) => void;
 } ) {
-	const [ shown, setShown ] = useState< ExtensionWords | null >( null );
-	const [ edited, setEdited ] = useState<
-		Record< string, Record< string, string[] > >
-	>( {} );
-	const [ busy, setBusy ] = useState( false );
-	const show = ( answer: ExtensionWords ) => {
-		setShown( answer );
-		setEdited(
-			Object.fromEntries(
-				answer.words.map( ( word ) => [ word.key, word.translations ] )
-			)
-		);
-	};
-	useEffect( () => {
-		setShown( null );
-		fetchTranslations( extension.id )
-			.then( show )
-			.catch( ( e ) => onError( errorMessage( e ) ) );
-	}, [ extension.id, extension.updated_at, onError ] );
+	const key = extensionKeys.translations(
+		extension.id,
+		extension.updated_at
+	);
+	const shown =
+		useServer( key, () => fetchTranslations( extension.id ), {
+			onError: ( e ) => onError( errorMessage( e ) ),
+		} ).data ?? null;
+	const words = useForm( translationsOf( shown ), {
+		onError: ( e ) => onError( errorMessage( e ) ),
+	} );
+	const edited = words.draft;
+	const busy = words.busy;
 	if (
 		shown === null ||
 		shown.languages.length === 0 ||
@@ -1704,14 +1745,16 @@ function Translations( {
 		return null;
 	}
 	const save = () => {
-		setBusy( true );
-		saveTranslations( extension.id, edited )
-			.then( ( answer ) => {
-				show( answer );
-				notify( __( 'Translations saved.', 'orillacart' ) );
+		void words
+			.save( ( sent ) => saveTranslations( extension.id, sent ), {
+				form: ( answer ) => translationsOf( answer ),
+				saved: __( 'Translations saved.', 'orillacart' ),
 			} )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
-			.finally( () => setBusy( false ) );
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					remember( key, answer );
+				}
+			} );
 	};
 	const languages = ( forms: number ): ContentLanguage[] =>
 		shown.languages
@@ -1747,7 +1790,7 @@ function Translations( {
 			forms[ form ] = value[ language.locale ] ?? '';
 			next[ language.locale ] = forms;
 		}
-		setEdited( { ...edited, [ word.key ]: next } );
+		words.edit( word.key, next );
 	};
 	const mostForms = Math.max(
 		...shown.languages.map( ( language ) => language.forms )
@@ -1825,6 +1868,22 @@ function Translations( {
 	);
 }
 
+/**
+ * The words' translations as the form holds them, by word.
+ *
+ * @param words The extension's words; null while they load.
+ */
+function translationsOf(
+	words: ExtensionWords | null
+): Record< string, Record< string, string[] > > {
+	return Object.fromEntries(
+		( words?.words ?? [] ).map( ( word ) => [
+			word.key,
+			word.translations,
+		] )
+	);
+}
+
 const LOG_TONES: Record< ExtensionRun[ 'log' ][ number ][ 'level' ], Tone > = {
 	info: 'neutral',
 	warn: 'warning',
@@ -1846,14 +1905,12 @@ const OUTCOME_TONES: Record< ExtensionRun[ 'outcome' ], Tone > = {
  * @param props.extension The extension.
  */
 function Runs( { extension }: { extension: Extension } ) {
-	const [ runs, setRuns ] = useState< ExtensionRun[] | null >( null );
-	const load = () => {
-		setRuns( null );
+	const read = useServer( extensionKeys.runs( extension.id ), () =>
 		fetchRuns( extension.id )
-			.then( ( answer ) => setRuns( answer.runs ) )
-			.catch( () => setRuns( [] ) );
-	};
-	useEffect( load, [ extension.id ] );
+	);
+	// A failure shows none.
+	const runs = read.error !== null ? [] : ( read.data?.runs ?? null );
+	const load = read.reload;
 	return (
 		<Section
 			title={ __( 'Recent runs', 'orillacart' ) }
@@ -1959,29 +2016,25 @@ function Recordings( {
 	onOpen: ( recording: Recording ) => void;
 	onError: ( message: string ) => void;
 } ) {
-	const [ recordings, setRecordings ] = useState< RecordingSummary[] | null >(
-		null
-	);
-	const [ capture, setCapture ] = useState< Capture | null >( null );
+	const key = extensionKeys.recordings( extension.id );
+	const listed = [ ...key, recorded ];
+	const read = useServer( listed, () => fetchRecordings( extension.id ), {
+		onError: ( e ) => onError( errorMessage( e ) ),
+	} );
+	const recordings =
+		read.error !== null ? [] : ( read.data?.recordings ?? null );
+	const capture: Capture | null = read.data?.capture ?? null;
 	const [ what, setWhat ] = useState( '' );
 	const [ runs, setRuns ] = useState( '5' );
 	const [ minutes, setMinutes ] = useState( '15' );
 	const [ busy, setBusy ] = useState( false );
 	const [ opening, setOpening ] = useState< number | null >( null );
 
-	const load = () => {
-		fetchRecordings( extension.id )
-			.then( ( answer ) => {
-				setRecordings( answer.recordings );
-				setCapture( answer.capture );
-			} )
-			.catch( ( e ) => {
-				setRecordings( [] );
-				onError( errorMessage( e ) );
-			} );
-	};
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	useEffect( load, [ extension.id, recorded ] );
+	const load = () => void reload( key );
+	type Listed = Awaited< ReturnType< typeof fetchRecordings > >;
+	// The list as the server now has it, after a change it answered.
+	const change = ( next: ( answer: Listed ) => Listed ) =>
+		remember< Listed >( listed, ( answer ) => answer && next( answer ) );
 
 	const open = ( id: number ) => {
 		setOpening( id );
@@ -1994,9 +2047,12 @@ function Recordings( {
 		setBusy( true );
 		deleteRecording( extension.id, id )
 			.then( () => {
-				setRecordings( ( list ) =>
-					( list ?? [] ).filter( ( item ) => item.id !== id )
-				);
+				change( ( answer ) => ( {
+					...answer,
+					recordings: answer.recordings.filter(
+						( item ) => item.id !== id
+					),
+				} ) );
 				notify( __( 'Recording deleted.', 'orillacart' ) );
 			} )
 			.catch( ( e ) => onError( errorMessage( e ) ) )
@@ -2009,8 +2065,11 @@ function Recordings( {
 			runs: clamp( runs, 1, 20, 5 ),
 			minutes: clamp( minutes, 1, 60, 15 ),
 		} )
-			.then( ( answer ) => {
-				setCapture( answer.capture );
+			.then( ( started ) => {
+				change( ( answer ) => ( {
+					...answer,
+					capture: started.capture,
+				} ) );
 				notify( __( 'Recording the next runs.', 'orillacart' ) );
 			} )
 			.catch( ( e ) => onError( errorMessage( e ) ) )
@@ -2020,7 +2079,7 @@ function Recordings( {
 		setBusy( true );
 		stopCapture( extension.id )
 			.then( () => {
-				setCapture( null );
+				change( ( answer ) => ( { ...answer, capture: null } ) );
 				notify( __( 'Live recording stopped.', 'orillacart' ) );
 			} )
 			.catch( ( e ) => onError( errorMessage( e ) ) )

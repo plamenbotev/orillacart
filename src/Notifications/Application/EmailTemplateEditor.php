@@ -20,7 +20,9 @@ use OrillaCart\Notifications\Domain\EmailTemplateRepository;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateEditing;
 use OrillaCart\Shared\View\TemplateRejected;
 use OrillaCart\Translations\Application\ContentTranslations;
@@ -53,6 +55,7 @@ final readonly class EmailTemplateEditor
         private ClockInterface $clock,
         private ContentTranslations $languages,
         private Transactions $transactions,
+        private Authorization $authorization,
         private ?TranslationPackages $packages = null,
     ) {}
 
@@ -177,7 +180,7 @@ final readonly class EmailTemplateEditor
     {
         $email = $this->write($name, $command);
 
-        return new EmailPreviewView($email->to, $email->subject, $email->html, $email->text);
+        return new EmailPreviewView($email->to, $email->subject, $email->html, $email->text, $email->orderNumber);
     }
 
     /**
@@ -267,6 +270,11 @@ final readonly class EmailTemplateEditor
      */
     private function orderEmail(EmailKind $kind, ?int $orderId): Email
     {
+        // An order's email shows a real order, the customer's address and what they bought: the editor's right
+        // (Settings) is not the orders' right, so a preview or a test of one is for those who may look at orders.
+        if (!$this->authorization->isGranted(Capability::VIEW_ORDERS)) {
+            throw new EmailRuleViolation('Order emails show a real order, and your role in the shop does not include looking at orders. Ask a shop manager to preview or test this one.', 'orillacart_order_email_right');
+        }
         $orderId ??= $this->orders->orders(new OrderQuery(perPage: 1), forShop: true)->orders[0]->number ?? null;
         if ($orderId === null) {
             throw new EmailRuleViolation('Order emails show with an order: the shop has none yet.', 'orillacart_no_order_to_preview');

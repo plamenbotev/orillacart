@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Application\PayPal;
 
+use OrillaCart\Shared\Domain\ShopTime;
+
 /**
  * The five headers PayPal signs a webhook with, checked before anything is asked of PayPal: the certificate on
  * PayPal's own hosts, the one algorithm it uses, a time PayPal could have sent it at. The signature is then
@@ -59,7 +61,7 @@ final readonly class PayPalWebhookSignature
             return null;
         }
         try {
-            $sent = new \DateTimeImmutable($time);
+            $sent = ShopTime::kept($time);
         } catch (\Exception) {
             return null;
         }

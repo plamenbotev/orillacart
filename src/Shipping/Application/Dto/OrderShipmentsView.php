@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * An order's shipments, what is left to send, and how the shop can send it: booked with its carrier's courier,
  * or sent by the shop itself with tracking numbers it enters.
  */
+#[Shows(Capability::VIEW_ORDERS)]
 final readonly class OrderShipmentsView
 {
     /**

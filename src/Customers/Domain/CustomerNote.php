@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * What the shop noted about a customer, for itself: the customer never sees it.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'customer_notes')]
 #[ORM\Index(name: 'customer_notes_of', columns: ['customer_id'])]
 class CustomerNote

@@ -411,6 +411,68 @@ describe( 'add to cart', () => {
 		expect( button.disabled ).toBe( true );
 	} );
 
+	it( 'orders the file chosen last, and keeps Add to cart off until every file is sent', async () => {
+		document.body.innerHTML = `
+			<form data-orillacart-add-to-cart data-variations="[]">
+				<input type="hidden" name="product_id" value="9">
+				<p><input type="file" id="logo" data-orillacart-upload="logo"><input type="hidden" name="fields.logo"><span data-orillacart-upload-status></span></p>
+				<button type="submit">Add</button>
+			</form>`;
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		bindAddToCart( form );
+		window.orillacartStorefront = {
+			api: 'https://shop.test/wp-json/orillacart/v1',
+			nonce: 'n',
+		};
+		// The first file's answer comes after the second's.
+		const answers: ( ( token: string ) => void )[] = [];
+		window.fetch = jest.fn(
+			() =>
+				new Promise< Response >( ( resolve ) => {
+					answers.push( ( token ) =>
+						resolve( {
+							status: 201,
+							ok: true,
+							json: () =>
+								Promise.resolve( {
+									token,
+									name: `${ token }.png`,
+								} ),
+						} as Response )
+					);
+				} )
+		) as typeof fetch;
+		const upload = form.querySelector(
+			'[data-orillacart-upload]'
+		) as HTMLInputElement;
+		const pick = ( name: string ) => {
+			Object.defineProperty( upload, 'files', {
+				value: [ new File( [ 'x' ], name ) ],
+				configurable: true,
+			} );
+			upload.dispatchEvent( new Event( 'change' ) );
+		};
+		const button = form.querySelector( 'button' ) as HTMLButtonElement;
+		const answer = form.querySelector< HTMLInputElement >(
+			'[name="fields.logo"]'
+		);
+
+		pick( 'first.png' );
+		pick( 'second.png' );
+		await flush();
+		answers[ 1 ]?.( 'second' );
+		await flush();
+		await flush();
+		expect( answer?.value ).toBe( 'second' );
+		expect( button.disabled ).toBe( true );
+
+		answers[ 0 ]?.( 'first' );
+		await flush();
+		await flush();
+		expect( answer?.value ).toBe( 'second' );
+		expect( button.disabled ).toBe( false );
+	} );
+
 	it( 'sends the choices and shows the new count', async () => {
 		const form = page();
 		const calls = serve( [

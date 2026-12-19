@@ -10,17 +10,25 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { type Customer, fetchCustomers } from '../customers/api';
 import { type Address, EMPTY_ADDRESS } from '../shared/address';
 import { AddressFields } from '../shared/AddressFields';
 import { errorMessage } from '../shared/api';
-import { createOrder, type OrderQuote, quoteOrder } from './api';
+import {
+	createOrder,
+	orderKeys,
+	type OrderQuote,
+	type QuoteQuery,
+	quoteOrder,
+} from './api';
 import { type ItemRow, ItemRows } from './ItemRows';
 import { money } from '../shared/money';
-import { useLatest } from '../shared/useLatest';
+import { useSearch, useServer, useSettled } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { Page } from '../shared/ui';
 
 interface NewOrderProps {
@@ -28,154 +36,184 @@ interface NewOrderProps {
 	onBack: () => void;
 }
 
+/** What the shop enters for the order. */
+interface Draft {
+	customerId: number | null;
+	email: string;
+	billing: Address;
+	shipping: Address | null;
+	rows: ItemRow[];
+	shippingOption: string | null;
+	payment: string;
+	paid: boolean;
+	emailCustomer: boolean;
+	test: boolean;
+	pickupPoint: string;
+	note: string;
+	vatNumber: string;
+}
+
+const EMPTY: Draft = {
+	customerId: null,
+	email: '',
+	billing: EMPTY_ADDRESS,
+	shipping: null,
+	rows: [],
+	shippingOption: null,
+	payment: '',
+	paid: false,
+	emailCustomer: false,
+	test: false,
+	pickupPoint: '',
+	note: '',
+	vatNumber: '',
+};
+
 /**
  * The shop takes an order itself, as on the phone: for a customer's account or a guest, priced as checkout
- * prices it while the items and addresses are entered.
+ * prices it while the items and addresses are entered. Leaving with something entered asks first.
  *
  * @param props           What to do when the order is created, or when the shop goes back.
  * @param props.onCreated Receives the new order's number.
  * @param props.onBack    Goes back to the list.
  */
 export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
-	const [ customers, setCustomers ] = useState< Customer[] >( [] );
-	const [ search, setSearch ] = useState( '' );
-	const [ customerId, setCustomerId ] = useState< number | null >( null );
-	const [ email, setEmail ] = useState( '' );
-	const [ billing, setBilling ] = useState< Address >( EMPTY_ADDRESS );
-	const [ shipping, setShipping ] = useState< Address | null >( null );
-	const [ rows, setRows ] = useState< ItemRow[] >( [] );
-	const [ shippingOption, setShippingOption ] = useState< string | null >(
-		null
-	);
-	const [ payment, setPayment ] = useState( '' );
-	const [ paid, setPaid ] = useState( false );
-	const [ emailCustomer, setEmailCustomer ] = useState( false );
-	const [ test, setTest ] = useState( false );
-	const [ pickupPoint, setPickupPoint ] = useState( '' );
-	const [ note, setNote ] = useState( '' );
-	const [ vatNumber, setVatNumber ] = useState( '' );
-	const vat = vatNumber.trim() === '' ? null : vatNumber.trim();
-	const [ quote, setQuote ] = useState< OrderQuote | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ saving, setSaving ] = useState( false );
-
-	const latestCustomers = useLatest();
-	const latestQuote = useLatest();
-	useEffect( () => {
-		const timer = window.setTimeout( () => {
-			latestCustomers(
+	const [ leaving, guard, , scope ] = useLeaveGuard();
+	const form = useForm( EMPTY, {
+		onError: ( reason ) => setError( errorMessage( reason ) ),
+		scope,
+	} );
+	const { draft, edit } = form;
+	const {
+		customerId,
+		email,
+		billing,
+		shipping,
+		rows,
+		shippingOption,
+		payment,
+		paid,
+		emailCustomer,
+		test,
+		pickupPoint,
+		note,
+	} = draft;
+	const vat = draft.vatNumber.trim() === '' ? null : draft.vatNumber.trim();
+	const [ search, setSearch ] = useState( '' );
+	// Only the answer for the words typed last shows.
+	const customers: Customer[] =
+		useSearch(
+			orderKeys.customerSearch,
+			search,
+			( words ) =>
 				fetchCustomers( {
-					search: search || undefined,
+					search: words || undefined,
 					page: 1,
 					per_page: 20,
-				} )
-			)
-				.then( ( page ) => setCustomers( page.customers ) )
-				.catch( () => setCustomers( [] ) );
-		}, 250 );
-		return () => window.clearTimeout( timer );
-	}, [ search, latestCustomers ] );
+				} ),
+			{ delay: 250 }
+		).data?.customers ?? [];
 
 	const items = rows.map( ( row ) => row.item );
 	const shipsTo = shipping ?? billing;
-	const quoteKey = JSON.stringify( [
+	const asked: QuoteQuery = {
 		items,
-		billing,
-		shipping,
-		shippingOption,
-		customerId,
-		email,
-		payment,
-		vat,
-	] );
-	useEffect( () => {
-		if ( items.length === 0 ) {
-			// Drops a quote still on its way for the items there were.
-			void latestQuote( Promise.resolve( null ) ).then( setQuote );
-			return undefined;
-		}
-		const timer = window.setTimeout( () => {
-			// Only the quote of the latest inputs is used: an older one arriving late would price other items.
-			latestQuote(
-				quoteOrder( {
-					items,
-					billing_country: billing.country || null,
-					billing_state: billing.state,
-					billing_postcode: billing.postcode || null,
-					shipping_country: shipsTo.country || null,
-					shipping_state: shipsTo.state,
-					shipping_postcode: shipsTo.postcode || null,
-					shipping_option: shippingOption,
-					customer_id: customerId,
-					email: email || null,
-					payment: payment === '' ? null : payment,
-					vat_number: vat,
-				} )
-			)
-				.then( ( priced ) => {
-					setQuote( priced );
-					setError( null );
-				} )
-				.catch( ( reason: unknown ) =>
-					setError( errorMessage( reason ) )
-				);
-		}, 300 );
-		return () => window.clearTimeout( timer );
-		// The key stands for the inputs, which are new objects on every render.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ quoteKey ] );
+		billing_country: billing.country || null,
+		billing_state: billing.state,
+		billing_postcode: billing.postcode || null,
+		shipping_country: shipsTo.country || null,
+		shipping_state: shipsTo.state,
+		shipping_postcode: shipsTo.postcode || null,
+		shipping_option: shippingOption,
+		customer_id: customerId,
+		email: email || null,
+		payment: payment === '' ? null : payment,
+		vat_number: vat,
+	};
+	// Priced once the inputs have been still a moment; only the quote of the latest inputs is used: an older one
+	// arriving late would price other items.
+	const settled = useSettled( JSON.stringify( asked ), 300 );
+	const quoted = useServer(
+		orderKeys.quote( settled ),
+		() => quoteOrder( JSON.parse( settled ) as QuoteQuery ),
+		{ enabled: items.length > 0, keepPrevious: true }
+	);
+	const quote: OrderQuote | null =
+		items.length === 0 ? null : ( quoted.data ?? null );
+	const quoteError =
+		items.length > 0 && quoted.error !== null
+			? errorMessage( quoted.error )
+			: null;
 
 	const chooseCustomer = ( id: number | null ) => {
-		setCustomerId( id );
 		const customer = customers.find( ( found ) => found.id === id );
-		if ( customer !== undefined ) {
-			setEmail( customer.email );
-			setBilling( customer.billing ?? EMPTY_ADDRESS );
-			setShipping( customer.shipping_address );
-		}
+		form.set( ( current ) =>
+			customer === undefined
+				? { ...current, customerId: id }
+				: {
+						...current,
+						customerId: id,
+						email: customer.email,
+						billing: customer.billing ?? EMPTY_ADDRESS,
+						shipping: customer.shipping_address,
+					}
+		);
 	};
 
 	const create = () => {
-		setSaving( true );
-		createOrder( {
-			email,
-			billing,
-			shipping_address: shipping,
-			items,
-			customer_id: customerId,
-			shipping_option: quote?.needs_shipping
-				? quote.shipping_option
-				: null,
-			payment: payment === '' ? null : payment,
-			paid,
-			note,
-			// A test order emails no one, whatever was ticked before.
-			email_customer: emailCustomer && ! test,
-			pickup_point:
-				( quote?.pickup_points.length ?? 0 ) > 0 && pickupPoint !== ''
-					? pickupPoint
-					: null,
-			vat_number: vat,
-			test,
-		} )
-			.then( ( order ) => onCreated( order.number ) )
-			.catch( ( reason: unknown ) => {
-				setSaving( false );
-				setError( errorMessage( reason ) );
+		setError( null );
+		void form
+			.save(
+				( sent ) =>
+					createOrder( {
+						email: sent.email,
+						billing: sent.billing,
+						shipping_address: sent.shipping,
+						items: sent.rows.map( ( row ) => row.item ),
+						customer_id: sent.customerId,
+						shipping_option: quote?.needs_shipping
+							? quote.shipping_option
+							: null,
+						payment: sent.payment === '' ? null : sent.payment,
+						paid: sent.paid,
+						note: sent.note,
+						// A test order emails no one, whatever was ticked before.
+						email_customer: sent.emailCustomer && ! sent.test,
+						pickup_point:
+							( quote?.pickup_points.length ?? 0 ) > 0 &&
+							sent.pickupPoint !== ''
+								? sent.pickupPoint
+								: null,
+						vat_number:
+							sent.vatNumber.trim() === ''
+								? null
+								: sent.vatNumber.trim(),
+						test: sent.test,
+					} ),
+				// Created: what was entered is saved, and leaving asks nothing.
+				{ form: ( _order, sent ) => sent }
+			)
+			.then( ( order ) => {
+				if ( order !== undefined ) {
+					onCreated( order.number );
+				}
 			} );
 	};
+	const shownError = error ?? quoteError;
 
 	return (
 		<Page
 			title={ __( 'New order', 'orillacart' ) }
 			back={ {
 				label: __( 'All orders', 'orillacart' ),
-				onClick: onBack,
+				onClick: () => guard( onBack ),
 			} }
 		>
-			{ error !== null && (
+			{ leaving }
+			{ shownError !== null && (
 				<Notice status="error" onRemove={ () => setError( null ) }>
-					{ error }
+					{ shownError }
 				</Notice>
 			) }
 			<Card className="orillacart-card">
@@ -207,7 +245,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 						type="email"
 						label={ __( 'Email', 'orillacart' ) }
 						value={ email }
-						onChange={ setEmail }
+						onChange={ ( value ) => edit( 'email', value ) }
 					/>
 					<TextControl
 						__next40pxDefaultSize
@@ -217,13 +255,13 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 							'orillacart'
 						) }
 						maxLength={ 20 }
-						value={ vatNumber }
-						onChange={ setVatNumber }
+						value={ draft.vatNumber }
+						onChange={ ( value ) => edit( 'vatNumber', value ) }
 					/>
 					<h3>{ __( 'Billing address', 'orillacart' ) }</h3>
 					<AddressFields
 						address={ billing }
-						onChange={ setBilling }
+						onChange={ ( value ) => edit( 'billing', value ) }
 					/>
 					<CheckboxControl
 						label={ __(
@@ -232,7 +270,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 						) }
 						checked={ shipping !== null }
 						onChange={ ( checked ) =>
-							setShipping( checked ? EMPTY_ADDRESS : null )
+							edit( 'shipping', checked ? EMPTY_ADDRESS : null )
 						}
 					/>
 					{ shipping !== null && (
@@ -240,7 +278,9 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 							<h3>{ __( 'Shipping address', 'orillacart' ) }</h3>
 							<AddressFields
 								address={ shipping }
-								onChange={ setShipping }
+								onChange={ ( value ) =>
+									edit( 'shipping', value )
+								}
 							/>
 						</>
 					) }
@@ -251,7 +291,10 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 					<h2>{ __( 'Items', 'orillacart' ) }</h2>
 				</CardHeader>
 				<CardBody>
-					<ItemRows rows={ rows } onChange={ setRows } />
+					<ItemRows
+						rows={ rows }
+						onChange={ ( value ) => edit( 'rows', value ) }
+					/>
 				</CardBody>
 			</Card>
 			{ quote !== null && (
@@ -279,7 +322,9 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 											value: rate.id,
 										} )
 									) }
-									onChange={ setShippingOption }
+									onChange={ ( value ) =>
+										edit( 'shippingOption', value )
+									}
 								/>
 							) ) }
 						{ quote.pickup_points.length > 0 && (
@@ -297,7 +342,9 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 										value: point.id,
 									} ) ),
 								] }
-								onChange={ setPickupPoint }
+								onChange={ ( value ) =>
+									edit( 'pickupPoint', value )
+								}
 							/>
 						) }
 						<SelectControl
@@ -314,7 +361,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 									value: option.gateway,
 								} ) ),
 							] }
-							onChange={ setPayment }
+							onChange={ ( value ) => edit( 'payment', value ) }
 						/>
 						<CheckboxControl
 							label={ __( 'Already paid', 'orillacart' ) }
@@ -323,7 +370,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 								'orillacart'
 							) }
 							checked={ paid }
-							onChange={ setPaid }
+							onChange={ ( value ) => edit( 'paid', value ) }
 						/>
 						<CheckboxControl
 							label={ __( 'A test order', 'orillacart' ) }
@@ -332,7 +379,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 								'orillacart'
 							) }
 							checked={ test }
-							onChange={ setTest }
+							onChange={ ( value ) => edit( 'test', value ) }
 						/>
 						{ ! test && (
 							<CheckboxControl
@@ -345,7 +392,9 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 									'orillacart'
 								) }
 								checked={ emailCustomer }
-								onChange={ setEmailCustomer }
+								onChange={ ( value ) =>
+									edit( 'emailCustomer', value )
+								}
 							/>
 						) }
 						<TextareaControl
@@ -354,7 +403,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 								'orillacart'
 							) }
 							value={ note }
-							onChange={ setNote }
+							onChange={ ( value ) => edit( 'note', value ) }
 						/>
 						<p>
 							{ sprintf(
@@ -415,8 +464,8 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 						) ) }
 						<Button
 							variant="primary"
-							isBusy={ saving }
-							disabled={ saving || email === '' }
+							isBusy={ form.busy }
+							disabled={ form.busy || email === '' }
 							onClick={ create }
 						>
 							{ __( 'Create the order', 'orillacart' ) }

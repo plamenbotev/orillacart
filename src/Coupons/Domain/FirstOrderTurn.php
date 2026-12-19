@@ -12,7 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
  * with SQL; this mapping makes the migrations create the table. Keyed by a hash of the account or the email, it
  * keeps nobody's address.
  */
-#[ORM\Entity]
+#[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'coupon_first_order_turns')]
 class FirstOrderTurn
 {

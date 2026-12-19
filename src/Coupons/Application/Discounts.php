@@ -62,6 +62,12 @@ final readonly class Discounts
         $words = $this->texts->translated(CouponTranslations::TYPE, array_map(static fn(Coupon $coupon): int => $coupon->id(), [...$automatic, ...array_values($found)]), 'description');
         $email = $request->email ?? '';
         $firstOrder = null;
+        // An order priced again gives its own uses back when it is (release()): they do not count against it, so
+        // it prices the same before its transaction as in it.
+        $ownUses = [];
+        foreach ($request->orderId === null ? [] : $this->redemptions->ofOrder($request->orderId) as $redemption) {
+            $ownUses[$redemption->couponId()] = ($ownUses[$redemption->couponId()] ?? 0) + 1;
+        }
         $left = array_map(static fn(DiscountItem $item): Money => Money::of($item->total), $request->items);
         // Items a coupon made free are its own: the next neither counts them, takes money off them nor gives them
         // again, as with a line a coupon gave. Seen as a share of what is left, a gift after buy-get on the same
@@ -141,7 +147,7 @@ final readonly class Discounts
                 $firstOrder,
                 $subtotal,
             );
-            $refusal = $coupon->refusal($basket, $now, $known ? $this->redemptions->countByCustomer($coupon->id(), $request->customerId, $email) : 0);
+            $refusal = $coupon->refusal($basket, $now, $known ? $this->redemptions->countByCustomer($coupon->id(), $request->customerId, $email) : 0, $ownUses[$coupon->id()] ?? 0);
             if ($refusal !== null) {
                 if (!$silent) {
                     $refused[$code] = $refusal;
@@ -233,11 +239,11 @@ final readonly class Discounts
         $ordered = $firstOrder && ($this->redemptions->countByCustomer($firstOrderIds, $customerId, $email, true) > 0 || $this->orders->hasOrdered($customerId, $email, $orderId));
         foreach ($coupons as $applied) {
             $coupon = $locked[$applied->code] ?? throw new CouponRuleViolation('The code %s is no longer valid.', 'orillacart_coupon_refused', values: [$applied->code]);
-            if ($this->usedUp($coupon, $customerId, $email)) {
-                throw new CouponRuleViolation('The code %s was just used up. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
-            }
-            if ($coupon->terms()->firstOrderOnly && $ordered) {
-                throw new CouponRuleViolation('The code %s is for a first order only. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
+            $refusal = $this->usedUp($coupon) ? Coupon::USED_BY_CUSTOMER : $this->customerRefusal($coupon, $customerId, $email, !$ordered);
+            if ($refusal !== null) {
+                throw $refusal === Coupon::NOT_FIRST_ORDER
+                    ? new CouponRuleViolation('The code %s is for a first order only. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()])
+                    : new CouponRuleViolation('The code %s was just used up. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
             }
             $coupon->use();
             $this->coupons->save($coupon);
@@ -268,12 +274,12 @@ final readonly class Discounts
                 // Deleted since: nothing left to count.
                 continue;
             }
-            if ($order->paidAt === null && $this->usedUp($coupon, $order->customerId, $order->email)) {
-                throw new CouponRuleViolation('The code %s was used up since this order failed, so it cannot be paid now. Order again from the shop.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
-            }
             if ($order->paidAt === null) {
                 // Paid now, it must hold now: on, not ended, and a first order's code for the customer's first.
                 $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId);
+                if ($this->usedUp($coupon) || $this->customerRefusal($coupon, $order->customerId, $order->email, $firstOrder) === Coupon::USED_BY_CUSTOMER) {
+                    throw new CouponRuleViolation('The code %s was used up since this order failed, so it cannot be paid now. Order again from the shop.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
+                }
                 $basket = new Basket([], $order->currency, $order->exchangeRate ?? '1', null, $order->customerId, $order->email, $firstOrder);
                 $refusal = $coupon->unavailable($basket, $this->clock->now(), $this->redemptions->countByCustomer($coupon->id(), $order->customerId, $order->email, true));
                 if ($refusal !== null) {
@@ -286,15 +292,23 @@ final readonly class Discounts
         }
     }
 
-    /**
-     * Whether a locked coupon has no use left: in all, or for this customer, counted as they stand now.
-     */
-    private function usedUp(Coupon $coupon, ?int $customerId, string $email): bool
+    /** Whether a locked coupon has no use left in all, counted as the uses stand now. */
+    private function usedUp(Coupon $coupon): bool
     {
-        $terms = $coupon->terms();
+        $limit = $coupon->terms()->usageLimit;
 
-        return $terms->usageLimit !== null && $coupon->uses() >= $terms->usageLimit
-            || $terms->perCustomerLimit !== null && $this->redemptions->countByCustomer($coupon->id(), $customerId, $email, true) >= $terms->perCustomerLimit;
+        return $limit !== null && $coupon->uses() >= $limit;
+    }
+
+    /**
+     * Why the coupon does not hold for this customer (Coupon::customerRefusal()), their uses counted as they stand
+     * now; null when it does.
+     */
+    public function customerRefusal(Coupon $coupon, ?int $customerId, string $email, bool $firstOrder): ?string
+    {
+        $uses = $coupon->terms()->perCustomerLimit === null ? 0 : $this->redemptions->countByCustomer($coupon->id(), $customerId, $email, true);
+
+        return $coupon->customerRefusal($uses, $firstOrder);
     }
 
     /**

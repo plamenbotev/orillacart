@@ -177,6 +177,38 @@ final class ScriptedObjectsTest extends RestTestCase
         self::assertSame(5, $this->call('count_open'));
     }
 
+    public function testAChangeDoesNotUndoAnIncrementMadeMeanwhile(): void
+    {
+        // PLAN 1088: this request read the record when it made it; another adds to it before this one changes it.
+        $ticket = $this->record($this->call('open', ['Counted', 1]));
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $added = $wpdb->prepare("UPDATE %i SET data = JSON_SET(data, '\$.priority', 8) WHERE id = %d", $wpdb->prefix . 'orillacart_extension_objects', $ticket['id']);
+        self::assertIsString($added);
+        $wpdb->query($added);
+
+        $closed = $this->record($this->call('close', [$ticket['id']]));
+
+        self::assertSame(['closed', 8], [$closed['state'], $closed['priority']], 'the change keeps what the other added');
+    }
+
+    public function testDatesWithoutAZoneAreTheShopsAndCompareAsMoments(): void
+    {
+        // PLAN 1087: the test site's shop is in Sofia, two hours ahead of UTC (tests/bootstrap.php); a moment
+        // without a zone read as UTC's was two hours off.
+        $shop = wp_timezone();
+        self::assertNotSame(0, $shop->getOffset(new \DateTimeImmutable()), 'a shop whose zone is not UTC\'s');
+        $this->call('open', ['Now', 1]);
+        $aMinuteAgo = new \DateTimeImmutable('-1 minute')->setTimezone($shop)->format('Y-m-d H:i:s');
+        $inAMinute = new \DateTimeImmutable('+1 minute')->setTimezone($shop)->format('Y-m-d H:i:s');
+        self::assertSame([1, 0], [$this->call('since', [$aMinuteAgo]), $this->call('since', [$inAMinute])], 'the shop\'s wall clock, not UTC\'s');
+        $all = $this->call('urgent_all');
+        $made = $this->record(\is_array($all) ? $all[0] ?? null : null);
+        $created = \is_string($made['created_at'] ?? null) ? $made['created_at'] : '';
+        self::assertSame($shop->getOffset(new \DateTimeImmutable()), new \DateTimeImmutable($created)->getOffset(), 'given in the shop\'s zone, as time.now() writes a moment');
+        self::assertSame([1, 0], [$this->call('since', [$created]), $this->call('since', [new \DateTimeImmutable($created)->modify('+1 second')->format(\DATE_ATOM)])]);
+    }
+
     public function testFieldsOnAProductAreKeptPerExtension(): void
     {
         // A product's id: the fields are kept apart from the product, under the extension's name.
@@ -271,6 +303,9 @@ final class ScriptedObjectsTest extends RestTestCase
             self::assertSame(422, $this->request('PUT', "/products/{$id}/extensions/other", ['fields' => []], nonce: true)->get_status(), 'no such extension');
             $before = $this->shown($id);
             self::assertSame(['lead_time' => 3, 'note' => null, 'material' => 'wool', 'score' => null], $before);
+            $resaved = $this->request('PUT', "/products/{$id}", ['price' => '31', 'type' => 'virtual', 'updated_at' => $this->data($saved)['updated_at'] ?? null], nonce: true);
+            self::assertSame(200, $resaved->get_status(), (string) wp_json_encode($resaved->get_data()));
+            self::assertSame($before, $this->assoc($this->assoc($this->data($resaved)['extensions'] ?? null)['tickets'] ?? null), 'a save answers with the record as its view shows it: the screen keeping the answer keeps the fields');
             $this->call('lead', [$id, 5]);
             $after = $this->shown($id);
             self::assertSame(5, $after['lead_time'] ?? null, 'what a script writes is what the view shows');

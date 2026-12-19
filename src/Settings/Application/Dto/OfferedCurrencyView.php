@@ -6,11 +6,13 @@ namespace OrillaCart\Settings\Application\Dto;
 
 use OrillaCart\Settings\Domain\OfferedCurrency;
 use OrillaCart\Settings\Domain\PriceRounding;
+use OrillaCart\Shared\Security\Shows;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * A currency the shop offers besides its own; also what the shop saves for one.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class OfferedCurrencyView
 {
     public function __construct(

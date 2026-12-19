@@ -7,6 +7,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 
 import { api } from './api';
+import { dropAnswer, send } from './send';
 
 type Input = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -90,8 +91,11 @@ export function bindUploads( scope: HTMLElement, productId: number ): void {
 			if ( ! answer || ! status ) {
 				return;
 			}
+			const key = `upload:${ input.name || input.id }`;
 			input.addEventListener( 'change', async () => {
 				answer.value = '';
+				// A file on its way is not the answer any more, whatever comes next.
+				dropAnswer( scope, key );
 				const file = input.files?.[ 0 ];
 				if ( file === undefined ) {
 					status.textContent = '';
@@ -112,20 +116,16 @@ export function bindUploads( scope: HTMLElement, productId: number ): void {
 				body.append( 'field', input.dataset.orillacartUpload ?? '' );
 				body.append( 'file', file );
 				status.textContent = __( 'Sending the file…', 'orillacart' );
-				// Only the buttons the upload turns off come back on: Add to cart stays off for a combination not
-				// sold.
-				const buttons = Array.from(
-					scope.querySelectorAll< HTMLButtonElement >(
-						'button[type="submit"]'
-					)
-				).filter( ( button ) => ! button.disabled );
-				buttons.forEach( ( button ) => ( button.disabled = true ) );
-				const result = await api< SentUpload >(
-					'POST',
-					'/form-uploads',
-					body
+				// The form's buttons stay off until every file chosen is sent; a file chosen again replaces the one
+				// on its way, whose answer, should it come later, is dropped (it is not the file the shopper chose).
+				const result = await send(
+					scope,
+					() => api< SentUpload >( 'POST', '/form-uploads', body ),
+					{ input: key }
 				);
-				buttons.forEach( ( button ) => ( button.disabled = false ) );
+				if ( result === null ) {
+					return;
+				}
 				if ( result.ok ) {
 					answer.value = result.data.token;
 					status.textContent = sprintf(

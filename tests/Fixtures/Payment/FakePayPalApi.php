@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Payment;
 
-use OrillaCart\Extension\Payment\RefundRefused;
 use OrillaCart\Payment\Application\Dto\PayPalAccount;
 use OrillaCart\Payment\Application\Dto\PayPalCapture;
 use OrillaCart\Payment\Application\Dto\PayPalNotification;
@@ -12,7 +11,9 @@ use OrillaCart\Payment\Application\Dto\PayPalOrder;
 use OrillaCart\Payment\Application\Dto\PayPalOrderRequest;
 use OrillaCart\Payment\Application\Dto\PayPalRefund;
 use OrillaCart\Payment\Application\PayPal\PayPalApi;
+use OrillaCart\Payment\Application\PayPal\PayPalRefused;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
+use OrillaCart\Tests\Fixtures\Outbound;
 
 /**
  * Plays PayPal: records the orders asked for and answers captures as the test sets them up.
@@ -41,6 +42,8 @@ final class FakePayPalApi implements PayPalApi
     public array $refunds = [];
     /** Why PayPal refuses the next refunds; null: it takes them. */
     public ?string $refuses = null;
+    /** The HTTP status it refuses them with: 422 a no, 409 still working on the same request id. */
+    public int $refusalStatus = 422;
     /** PayPal takes the refund but the answer is lost on the way. */
     public bool $answerLost = false;
     /** PayPal's status of the refunds it takes, and as it later tells of them: COMPLETED, PENDING, FAILED. */
@@ -59,6 +62,8 @@ final class FakePayPalApi implements PayPalApi
     public ?\Closure $whileCreating = null;
     /** @var (\Closure(): void)|null what else happens while PayPal captures, such as its webhook arriving */
     public ?\Closure $whileCapturing = null;
+    /** @var (\Closure(): void)|null what else happens while PayPal tells how an order stands, such as the customer's return capturing it */
+    public ?\Closure $whileTelling = null;
     /** Where PayPal sends the buyer instead of its own page, such as an address that is not https. */
     public ?string $approveUrl = null;
 
@@ -94,7 +99,7 @@ final class FakePayPalApi implements PayPalApi
     {
         $this->reach();
         if ($this->refuses !== null) {
-            throw new RefundRefused($this->refuses);
+            throw new PayPalRefused($this->refusalStatus, '', $this->refuses);
         }
         // PayPal refunds once per request id.
         $this->refunds[$requestId] ??= ['capture' => $captureId, 'amount' => $amount, 'currency' => $currency];
@@ -126,6 +131,11 @@ final class FakePayPalApi implements PayPalApi
     {
         $this->reach();
         $status = $this->orderStatus[$orderId] ?? null;
+        if ($this->whileTelling !== null) {
+            $while = $this->whileTelling;
+            $this->whileTelling = null;
+            $while();
+        }
         if ($status === null) {
             return null;
         }
@@ -136,8 +146,28 @@ final class FakePayPalApi implements PayPalApi
     public function refund(PayPalAccount $account, string $refundId): PayPalRefund
     {
         $this->reach();
+        // One the shop asked for, as PayPal keeps it; any other as the test says.
+        $requestId = array_keys($this->refunds)[(int) substr($refundId, \strlen('REFUND-')) - 1] ?? null;
+        if (str_starts_with($refundId, 'REFUND-') && $requestId !== null) {
+            $refund = $this->refunds[$requestId];
+
+            return new PayPalRefund($refundId, $this->refundStatus, $refund['amount'], $refund['currency'], $refund['capture'], $requestId);
+        }
 
         return new PayPalRefund($refundId, $this->refundStatus, $this->refundedAmount, $this->refundedCurrency, $this->refundedCapture, $this->refundedCustomId);
+    }
+
+    public function refundsOf(PayPalAccount $account, string $orderId): array
+    {
+        $this->reach();
+        $ids = [];
+        foreach (array_values($this->refunds) as $at => $refund) {
+            if ($refund['capture'] === "CAPTURE-{$orderId}") {
+                $ids[] = 'REFUND-' . ($at + 1);
+            }
+        }
+
+        return $ids;
     }
 
     public function verifyNotification(PayPalAccount $account, PayPalNotification $notification): bool
@@ -158,6 +188,7 @@ final class FakePayPalApi implements PayPalApi
 
     private function reach(): void
     {
+        Outbound::asked('PayPal');
         if ($this->breaks !== null) {
             throw $this->breaks;
         }

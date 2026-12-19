@@ -40,7 +40,7 @@ describe( 'NewsletterCard', () => {
 			} );
 		} );
 		const onSaved = jest.fn();
-		const user = userEvent.setup();
+		const user = userEvent.setup( { delay: null } );
 		render(
 			<NewsletterCard
 				onSaved={ onSaved }

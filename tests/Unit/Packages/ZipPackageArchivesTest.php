@@ -51,13 +51,15 @@ final class ZipPackageArchivesTest extends TestCase
             'payfast-main/assets/portal.js' => 'x',
             'payfast-main/webpack.config.js' => 'x',
             'payfast-main/LICENSE' => 'MIT',
+            // A tool's picture beside the docs: of a kind a package holds, but not where it holds it (PLAN 1090).
+            'payfast-main/docs/assets/diagram.svg' => '<svg/>',
             'payfast-main/.DS_Store' => "\0\1",
             'payfast-main/.git/config' => '[core]',
             '__MACOSX/payfast-main/._main.ocs' => "\0",
         ]));
 
         self::assertSame(['assets/portal.js', 'main.ocs', 'readme.md', 'templates/x.html.twig'], array_keys($archive->files), 'paths are lowercase');
-        self::assertSame(['payfast-main/webpack.config.js', 'payfast-main/LICENSE'], $archive->skipped, 'hidden files go without a word; a script outside assets/ is a tool\'s');
+        self::assertSame(['payfast-main/webpack.config.js', 'payfast-main/LICENSE', 'payfast-main/docs/assets/diagram.svg'], $archive->skipped, 'hidden files go without a word; a script outside assets/ is a tool\'s, and is left out, not the whole zip refused');
         self::assertNull($archive->manifest);
     }
 

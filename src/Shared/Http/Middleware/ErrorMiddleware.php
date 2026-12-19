@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Http\Middleware;
 
+use OrillaCart\Shared\Domain\Conflict;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -11,6 +12,7 @@ use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -47,6 +49,12 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
             return \is_int($details['retry_after'] ?? null) ? $response->withHeader('Retry-After', (string) $details['retry_after']) : $response;
         } catch (NotFound $e) {
             return $this->responder->error(404, $e->errorCode, $this->translations->text($e->text));
+        } catch (ChangedMeanwhile $e) {
+            // Saving would have undone someone else's change (design 79): look again.
+            return $this->responder->error(409, $e->errorCode, $this->translations->text($e->text));
+        } catch (Conflict $e) {
+            // What the change would make is there already, and is kept.
+            return $this->responder->error(409, $e->errorCode, $this->translations->text($e->text), $e->details());
         } catch (InvalidFields $e) {
             return $this->responder->error(422, $e->errorCode, $this->translations->text($e->text), ['violations' => $this->violations($e->violations)]);
         } catch (RuleViolation $e) {

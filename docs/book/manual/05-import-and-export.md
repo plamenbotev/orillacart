@@ -18,6 +18,13 @@ first row names the columns.
 - **An empty cell clears the value**, where the value may be empty. An empty `sale_price` ends the sale.
 - **A row that finds nothing adds a product.**
 - Variations are *made* on the product's screen; the file *changes* them.
+- **Amounts** are written as `1299`, `1299.50` or `1299,50`. A comma before exactly three digits (`1,299`)
+  could be a thousands separator or a decimal comma, so such a row is refused rather than guessed: write
+  `1299` or `1.299`. Thousands separators (`1.299,00`, `1 299`) are refused too.
+- **Categories, brands and tags** are listed with ` | ` between them, and a category with its parents as
+  `Lighting > Desk lamps`. A name that holds one of these characters is written with a backslash before it:
+  the tag *A | B* is `A \| B`, and a backslash itself is `\\`. The export writes them so, and an exported file
+  imported again keeps every name as it was.
 
 ### An import, step by step
 

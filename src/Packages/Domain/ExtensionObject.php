@@ -20,6 +20,11 @@ use OrillaCart\Shared\Domain\References;
 #[ORM\Index(name: 'extension_object_customer', columns: ['customer_id'])]
 class ExtensionObject
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]

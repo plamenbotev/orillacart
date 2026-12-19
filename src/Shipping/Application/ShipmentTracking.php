@@ -36,7 +36,7 @@ final readonly class ShipmentTracking
 
         return array_values(array_map(
             static fn(Consignment $consignment): ConsignmentView => ConsignmentView::fromConsignment($consignment, $names),
-            array_filter($this->consignments->forOrder($orderId), static fn(Consignment $consignment): bool => $consignment->status() !== ConsignmentStatus::Cancelled),
+            array_filter($this->consignments->forOrder($orderId), static fn(Consignment $consignment): bool => $consignment->status() !== ConsignmentStatus::Cancelled && $consignment->status() !== ConsignmentStatus::Booking),
         ));
     }
 }

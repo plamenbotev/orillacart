@@ -43,13 +43,19 @@ final class InMemoryRefundRepository implements RefundRepository
         return array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->orderId() === $orderId));
     }
 
-    public function accepted(int $limit): array
+    public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array
     {
-        return \array_slice(array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->status() === RefundStatus::Accepted)), 0, $limit);
+        $open = array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->status() === RefundStatus::Accepted || ($refund->status() === RefundStatus::Pending && $refund->createdAt() <= $sentBefore)));
+        // As the database sorts them: never checked first (NULL first ascending), then the longest ago, then by id.
+        $checked = new \ReflectionProperty(Refund::class, 'checkedAt');
+        usort($open, static fn(Refund $a, Refund $b): int => [$checked->getValue($a) !== null, $checked->getValue($a), $a->id()] <=> [$checked->getValue($b) !== null, $checked->getValue($b), $b->id()]);
+
+        return \array_slice($open, 0, $limit);
     }
 
     public function save(Refund $refund): void
     {
+        $this->transactions?->written('A refund');
         MappedKeys::refuseDuplicate($refund, $this->refunds);
         $id = new \ReflectionProperty(Refund::class, 'id');
         if ($id->getValue($refund) === null) {

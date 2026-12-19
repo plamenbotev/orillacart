@@ -8,10 +8,14 @@ use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\EngineSettingsRepository;
 use OrillaCart\Search\Infrastructure\Doctrine\MysqlSearchIndex;
 use OrillaCart\Search\Infrastructure\OpenSearch\OpenSearchIndex;
+use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 
 /**
  * Keeps documents in the database's tables always (the fallback, and the facets' labels), and in OpenSearch too
- * when the shop chose it. When OpenSearch fails, the job fails and is built again later, both together.
+ * when the shop chose it. When OpenSearch fails, the job fails and is built again later, both together. The
+ * index's generation (IndexChanges) moves here alone, once both writes answered, failed or not: the database's
+ * committed, OpenSearch's searchable (OpenSearchIndex::BULK). Moved before them, a listing made in between was kept
+ * as the new generation's for a minute (PLAN 1100).
  */
 final readonly class EngineSearchIndex implements SearchIndex
 {
@@ -23,9 +27,16 @@ final readonly class EngineSearchIndex implements SearchIndex
 
     public function put(array $documents): void
     {
-        $this->database->put($documents);
-        if ($this->settings->load()->indexesOpenSearch()) {
-            $this->openSearch->put($documents);
+        if ($documents === []) {
+            return;
+        }
+        try {
+            $this->database->put($documents);
+            if ($this->settings->load()->indexesOpenSearch()) {
+                $this->openSearch->put($documents);
+            }
+        } finally {
+            IndexChanges::record();
         }
     }
 
@@ -41,9 +52,16 @@ final readonly class EngineSearchIndex implements SearchIndex
 
     public function remove(array $productIds): void
     {
-        $this->database->remove($productIds);
-        if ($this->settings->load()->indexesOpenSearch()) {
-            $this->openSearch->remove($productIds);
+        if ($productIds === []) {
+            return;
+        }
+        try {
+            $this->database->remove($productIds);
+            if ($this->settings->load()->indexesOpenSearch()) {
+                $this->openSearch->remove($productIds);
+            }
+        } finally {
+            IndexChanges::record();
         }
     }
 }
