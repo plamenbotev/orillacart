@@ -6,7 +6,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
@@ -16,24 +16,26 @@ import {
 	type Violation,
 	violationOf,
 } from '../shared/api';
-import { fetchCountries, type Country } from '../shared/geography';
+import { fetchCountries, geographyKeys } from '../shared/geography';
 import { LocationFields } from '../shared/LocationFields';
 import { MoneyControl } from '../shared/MoneyControl';
 import { CurrenciesSection } from './CurrenciesSection';
 import { SettingsFileSection } from './SettingsFileSection';
 import {
 	type CurrencySettings,
+	currenciesKey,
 	fetchCurrencies,
 	saveCurrencies,
 } from './currencies';
 import {
 	fetchSettings,
 	saveSettings,
-	type Settings,
 	type SettingsInput,
 	settingsInput,
+	settingsKey,
 } from './api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { reload, remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	Field,
 	More,
@@ -44,12 +46,6 @@ import {
 	Section,
 	Skeleton,
 } from '../shared/ui';
-
-type Status =
-	| { kind: 'idle' }
-	| { kind: 'saving' }
-	| { kind: 'saved' }
-	| { kind: 'error'; message: string };
 
 /**
  * The choices of price decimals: the currency's own, or fewer.
@@ -88,44 +84,38 @@ const POSITIONS: Record< string, string > = {
  * The Shop → Settings screen: loads the settings from the REST API and saves them back.
  */
 export function SettingsScreen() {
-	const [ settings, setSettings ] = useState< Settings | null >( null );
-	const [ countries, setCountries ] = useState< Country[] >( [] );
-	const [ form, setForm ] = useState< SettingsInput | null >( null );
-	/** The other currencies as saved, and as the form holds them: part of this form, saved with it. */
-	const [ currencies, setCurrencies ] = useState< CurrencySettings | null >(
-		null
-	);
-	const [ offered, setOffered ] = useState< CurrencySettings | null >( null );
 	const [ violations, setViolations ] = useState< Violation[] >( [] );
-	const [ status, setStatus ] = useState< Status >( { kind: 'idle' } );
-	// Counts the settings files imported: each loads the screen's settings anew, so a save after it does not put
-	// back what the file changed.
-	const [ imports, setImports ] = useState( 0 );
-	const dirty =
-		( form !== null &&
-			settings !== null &&
-			differs( form, settingsInput( settings ) ) ) ||
-		( offered !== null &&
-			currencies !== null &&
-			differs( offered, currencies, [ 'rate' ] ) );
-	useUnsavedChanges( dirty );
-
-	useEffect( () => {
-		Promise.all( [ fetchSettings(), fetchCountries(), fetchCurrencies() ] )
-			.then( ( [ loaded, list, others ] ) => {
-				setSettings( loaded );
-				setCountries( list );
-				setForm( settingsInput( loaded ) );
-				setCurrencies( others );
-				setOffered( others );
-			} )
-			.catch( ( error: unknown ) =>
-				setStatus( {
-					kind: 'error',
-					message: errorMessage( error ),
-				} )
-			);
-	}, [ imports ] );
+	const [ error, setError ] = useState< string | null >( null );
+	const failLoad = ( failure: unknown ) =>
+		setError( errorMessage( failure ) );
+	const failSave = ( failure: unknown ) => {
+		const apiError = toApiError( failure );
+		setViolations( apiError.data?.violations ?? [] );
+		setError( apiError.message );
+	};
+	const settings =
+		useServer( settingsKey, fetchSettings, { onError: failLoad } ).data ??
+		null;
+	const countries =
+		useServer( geographyKeys.countries, fetchCountries, {
+			once: true,
+			onError: failLoad,
+		} ).data ?? [];
+	const currencies =
+		useServer( currenciesKey, fetchCurrencies, { onError: failLoad } )
+			.data ?? null;
+	const input = useForm( settings && settingsInput( settings ), {
+		onError: failSave,
+	} );
+	/** The other currencies: part of this form, saved with it. */
+	const others = useForm< CurrencySettings | null >( currencies, {
+		onError: failSave,
+		decimals: [ 'rate' ],
+	} );
+	const form = input.draft;
+	const setForm = input.set;
+	const offered = others.draft;
+	const dirty = input.dirty || others.dirty;
 
 	const fieldError = ( field: keyof SettingsInput ) =>
 		violationOf( violations, field );
@@ -135,33 +125,41 @@ export function SettingsScreen() {
 		value: SettingsInput[ K ]
 	) => setForm( ( current ) => current && { ...current, [ field ]: value } );
 
+	/**
+	 * Saves the settings, then the other currencies when they changed: the toast once both are saved.
+	 *
+	 * @param typed The settings as the form holds them.
+	 */
+	const save = async ( typed: SettingsInput ) => {
+		const saved = await input.save(
+			( sent ) => saveSettings( sent ?? typed ),
+			{ form: settingsInput }
+		);
+		if ( saved === undefined ) {
+			return;
+		}
+		remember( settingsKey, saved );
+		if ( others.dirty && offered !== null ) {
+			const kept = await others.save(
+				( sent ) => saveCurrencies( sent ?? offered ),
+				{ form: ( answer ) => answer }
+			);
+			if ( kept === undefined ) {
+				return;
+			}
+			remember( currenciesKey, kept );
+		}
+		notify( __( 'Settings saved.', 'orillacart' ) );
+	};
+
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( form === null ) {
 			return;
 		}
-		setStatus( { kind: 'saving' } );
+		setError( null );
 		setViolations( [] );
-		saveSettings( form )
-			.then( async ( saved ) => {
-				setSettings( saved );
-				setForm( settingsInput( saved ) );
-				if (
-					offered !== null &&
-					differs( offered, currencies, [ 'rate' ] )
-				) {
-					const others = await saveCurrencies( offered );
-					setCurrencies( others );
-					setOffered( others );
-				}
-				setStatus( { kind: 'saved' } );
-				notify( __( 'Settings saved.', 'orillacart' ) );
-			} )
-			.catch( ( error: unknown ) => {
-				const apiError = toApiError( error );
-				setViolations( apiError.data?.violations ?? [] );
-				setStatus( { kind: 'error', message: apiError.message } );
-			} );
+		void save( form );
 	};
 
 	return (
@@ -176,13 +174,13 @@ export function SettingsScreen() {
 				</Button>
 			}
 		>
-			{ status.kind === 'error' && (
+			{ error !== null && (
 				<Notice status="error" isDismissible={ false }>
-					{ status.message }
+					{ error }
 				</Notice>
 			) }
 			{ settings === null || form === null ? (
-				status.kind !== 'error' && (
+				error === null && (
 					<Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />
 				)
 			) : (
@@ -339,7 +337,7 @@ export function SettingsScreen() {
 							currency={ form.currency }
 							offered={ offered.offered }
 							onChange={ ( list ) =>
-								setOffered( { offered: list } )
+								others.set( { offered: list } )
 							}
 						/>
 					) }
@@ -775,13 +773,20 @@ export function SettingsScreen() {
 			{ form !== null && settings !== null && (
 				<SaveBar
 					dirty={ dirty }
-					busy={ status.kind === 'saving' }
+					busy={ input.busy || others.busy }
 					form="orillacart-settings"
 					label={ __( 'Save settings', 'orillacart' ) }
 				/>
 			) }
 			<SettingsFileSection
-				onImported={ () => setImports( ( count ) => count + 1 ) }
+				onImported={ () => {
+					// The file's settings replace what was typed, so a save after it does not put back what the
+					// file changed.
+					input.reset();
+					others.reset();
+					void reload( settingsKey );
+					void reload( currenciesKey );
+				} }
 			/>
 		</Page>
 	);

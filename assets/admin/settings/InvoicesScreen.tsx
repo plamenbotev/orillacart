@@ -4,26 +4,20 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../shared/api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import {
 	fetchInvoiceSettings,
 	type InvoiceSettings,
+	invoiceSettingsKey,
 	saveInvoiceSettings,
 } from './invoices';
-import {
-	Field,
-	Page,
-	Row,
-	SaveBar,
-	Section,
-	Skeleton,
-	useSave,
-} from '../shared/ui';
+import { Field, Page, Row, SaveBar, Section, Skeleton } from '../shared/ui';
 
 const FORM_ID = 'orillacart-invoices';
 
@@ -32,30 +26,21 @@ const FORM_ID = 'orillacart-invoices';
  * A paid order gets the next number; a refund gets a credit note from its own series.
  */
 export function InvoicesScreen() {
-	const [ saved, setSaved ] = useState< InvoiceSettings | null >( null );
-	const [ form, setForm ] = useState< InvoiceSettings | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ busy, save ] = useSave( ( failure ) =>
-		setError( errorMessage( failure ) )
-	);
-	const dirty = form !== null && saved !== null && differs( form, saved );
-	useUnsavedChanges( dirty );
-
-	useEffect( () => {
-		fetchInvoiceSettings()
-			.then( ( found ) => {
-				setSaved( found );
-				setForm( found );
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const loaded =
+		useServer( invoiceSettingsKey, fetchInvoiceSettings, { onError: fail } )
+			.data ?? null;
+	const settings = useForm( loaded, { onError: fail } );
+	const form = settings.draft;
 
 	const field = < K extends keyof InvoiceSettings >(
 		key: K,
 		value: InvoiceSettings[ K ]
-	) => setForm( ( current ) => current && { ...current, [ key ]: value } );
+	) =>
+		settings.set(
+			( current ) => current && { ...current, [ key ]: value }
+		);
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
@@ -63,14 +48,16 @@ export function InvoicesScreen() {
 			return;
 		}
 		setError( null );
-		void save(
-			async () => {
-				const next = await saveInvoiceSettings( form );
-				setSaved( next );
-				setForm( next );
-			},
-			__( 'Invoice settings saved.', 'orillacart' )
-		);
+		void settings
+			.save( ( sent ) => saveInvoiceSettings( sent ?? form ), {
+				form: ( answer ) => answer,
+				saved: __( 'Invoice settings saved.', 'orillacart' ),
+			} )
+			.then(
+				( answer ) =>
+					answer !== undefined &&
+					remember( invoiceSettingsKey, answer )
+			);
 	};
 
 	const year = new Date().getFullYear();
@@ -353,8 +340,8 @@ export function InvoicesScreen() {
 			) }
 			{ form !== null && (
 				<SaveBar
-					dirty={ dirty }
-					busy={ busy }
+					dirty={ settings.dirty }
+					busy={ settings.busy }
 					form={ FORM_ID }
 					label={ __( 'Save invoice settings', 'orillacart' ) }
 				/>

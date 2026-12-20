@@ -16,7 +16,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { moreVertical } from '@wordpress/icons';
 
@@ -1065,21 +1065,18 @@ function Summary( { order }: { order: Order } ) {
  * @param props.order
  */
 function InvoicesList( { order }: { order: Order } ) {
-	const [ invoices, setInvoices ] = useState< Invoice[] >( [] );
-
-	useEffect( () => {
-		let current = true;
-		fetchInvoices( order.number )
-			.then(
-				( loaded ) =>
-					current &&
-					setInvoices( Array.isArray( loaded ) ? loaded : [] )
-			)
-			.catch( () => current && setInvoices( [] ) );
-		return () => {
-			current = false;
-		};
-	}, [ order.number, order.paid_at, order.refunded_total ] );
+	// Read anew when the order is paid or refunded: each makes an invoice or a credit note. None while they load,
+	// or when they could not be read.
+	const loaded = useServer(
+		orderKeys.part(
+			order.number,
+			'invoices',
+			order.paid_at,
+			order.refunded_total
+		),
+		() => fetchInvoices( order.number )
+	).data;
+	const invoices: Invoice[] = Array.isArray( loaded ) ? loaded : [];
 
 	if ( invoices.length === 0 ) {
 		return null;

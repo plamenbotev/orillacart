@@ -34,7 +34,7 @@ final readonly class DbalReportQueries implements ReportQueries
             "SELECT COUNT(*) AS orders, COALESCE(SUM(o.items), 0) AS items, COALESCE(SUM(o.gross), 0) AS gross,
                     COALESCE(SUM(o.discount), 0) AS discounts, COALESCE(SUM(o.shipping_total), 0) AS shipping,
                     COALESCE(SUM(o.tax), 0) AS taxes, COALESCE(SUM(o.total), 0) AS total,
-                    COUNT(DISTINCT o.customer_key) AS customers, COALESCE(SUM({$this->isFirst('o')}), 0) AS new_customers
+                    COUNT(DISTINCT o.customer_key) AS customers, COALESCE(SUM(o.first_paid), 0) AS new_customers
              FROM {$orders} o
              WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?",
             [$currency, ...$this->days($period)],
@@ -202,13 +202,12 @@ final readonly class DbalReportQueries implements ReportQueries
     public function customerSeries(Period $period, Interval $interval, string $currency): array
     {
         $series = [];
-        // Grouped where an order is told new or returning, so each is told once: summed four ways over a query
-        // within, the database asked it of every order four times.
+        // A customer's first paid order is marked as the store writes it: nothing of their other orders is read.
         foreach ($this->tables->connection()->fetchAllAssociative(
-            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, {$this->isFirst('o')} AS first, COUNT(*) AS orders, SUM(o.total) AS total
+            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, o.first_paid AS first, COUNT(*) AS orders, SUM(o.total) AS total
              FROM {$this->tables->orders()} o
              WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
-             GROUP BY bucket, first",
+             GROUP BY bucket, o.first_paid",
             [$currency, ...$this->days($period)],
         ) as $row) {
             $bucket = self::string($row['bucket']);
@@ -293,22 +292,6 @@ final readonly class DbalReportQueries implements ReportQueries
         $row = $row === false ? [] : $row;
 
         return [self::money($row['amount'] ?? 0), self::money($row['items'] ?? 0)];
-    }
-
-    /**
-     * 1 for an order that is its customer's first paid one, else 0. The first is the one the
-     * (customer_key, counted, placed_at) index starts the customer's paid orders with: one entry of it is read for
-     * an order, whichever of the customer's many it is, and no order's row. The ORDER BY names the index's columns
-     * from the first: MySQL 8.4 otherwise read every entry of the customer for each order (3 000 for one with
-     * 3 000 orders, review OC-007), where MariaDB read one.
-     */
-    private function isFirst(string $alias): string
-    {
-        return "(CASE WHEN {$alias}.order_id = (
-                    SELECT earliest.order_id FROM {$this->tables->orders()} earliest
-                    WHERE earliest.customer_key = {$alias}.customer_key AND earliest.counted = 1
-                    ORDER BY earliest.customer_key, earliest.counted, earliest.placed_at, earliest.order_id LIMIT 1
-                ) THEN 1 ELSE 0 END)";
     }
 
     /** The first day of the group a day is in, as Y-m-d; weeks start on Monday. */

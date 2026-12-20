@@ -7,6 +7,7 @@ namespace OrillaCart\Cart\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 
@@ -22,19 +23,19 @@ final readonly class DoctrineCartRepository implements CartRepository
     public function findByToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart
     {
         if ($lock) {
-            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.tokenHash = :hash')->setParameter('hash', Cart::hash($token)));
+            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.tokenHash = :hash')->setParameter('hash', IssuedTokens::digest($token)));
         }
 
-        return $this->entityManager->getRepository(Cart::class)->findOneBy(['tokenHash' => Cart::hash($token)]);
+        return $this->entityManager->getRepository(Cart::class)->findOneBy(['tokenHash' => IssuedTokens::digest($token)]);
     }
 
     public function findByRecoverToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart
     {
         if ($lock) {
-            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.recoverHash = :hash')->setParameter('hash', Cart::hash($token)));
+            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.recoverHash = :hash')->setParameter('hash', IssuedTokens::digest($token)));
         }
 
-        return $this->entityManager->getRepository(Cart::class)->findOneBy(['recoverHash' => Cart::hash($token)]);
+        return $this->entityManager->getRepository(Cart::class)->findOneBy(['recoverHash' => IssuedTokens::digest($token)]);
     }
 
     public function findByCustomer(int $customerId, bool $lock = false): ?Cart

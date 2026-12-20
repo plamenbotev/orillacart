@@ -24,6 +24,7 @@ use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\Validation;
 
 /**
  * PLAN 1133: what refunding some items is worth is the returns' answer (ReturnAmounts), asked of the server, not
@@ -74,6 +75,24 @@ final class ItemRefundsTest extends TestCase
         self::assertSame(['6.25', [['line' => 0, 'quantity' => 2], ['line' => $deposit, 'quantity' => 1]]], [$worth->amount, $worth->lines]);
     }
 
+    public function testADepositSetToNothingIsKeptBackNotAddedAgain(): void
+    {
+        $this->deposit();
+        $number = $this->paid($this->cart([10, 6]), "rate:{$this->rate}");
+        $deposit = array_values(array_filter($this->shop->orders->order($number)->charges, static fn(OrderLineView $line): bool => $line->type === 'charge'))[0]->position;
+        // A request says what it means: the deposit left out goes with the bottles; named at 0, none of it does.
+        $named = [new RefundLine(0, 2), new RefundLine($deposit, 0)];
+        self::assertCount(0, Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate(new MakeRefund(lines: $named)), 'a charge named at 0 is a request the shop may make');
+
+        $worth = $this->shop->itemRefunds->worth($number, new RefundWorthQuery($named));
+        self::assertSame(['6', [['line' => 0, 'quantity' => 2]]], [$worth->amount, $worth->lines], 'two bottles at 3, their deposits kept (PLAN 1158)');
+
+        $this->shop->itemRefunds->refund($number, new MakeRefund(lines: $named), 7);
+
+        $refund = $this->shop->refunds->forOrder($number)->refunds[0];
+        self::assertSame(['6', [['line' => 0, 'quantity' => 2]]], [$refund->amount, $refund->lines]);
+    }
+
     public function testALinesRefundsAddUpToWhatItPaidToTheLastCent(): void
     {
         $this->shop->coupons->create(new SaveCoupon('OFF', 'order_amount', '5'));
@@ -103,6 +122,41 @@ final class ItemRefundsTest extends TestCase
         $worth = $this->shop->itemRefunds->worth($number, new RefundWorthQuery([new RefundLine(0, 1)]));
 
         self::assertSame('10', $worth->amount, 'the lamp paid 15; the lamp kept is 20 of a 30 minimum, so the 5 of the code it had back');
+    }
+
+    public function testTheCouponsShareARefundByHandKeptBackIsRememberedAndGivenWithTheRest(): void
+    {
+        $number = $this->twoLampsWithABigCode();
+
+        $this->shop->itemRefunds->refund($number, new MakeRefund(lines: [new RefundLine(0, 1)]), 7);
+        self::assertSame(['10', '5'], [$this->shop->refunds->forOrder($number)->refunds[0]->amount, $this->shop->refunds->forOrder($number)->refunds[0]->couponsTaken], 'the first lamp kept back the code\'s 5, and says so');
+
+        $worth = $this->shop->itemRefunds->worth($number, new RefundWorthQuery([new RefundLine(0, 1)]));
+        self::assertSame('20', $worth->amount, 'the last lamp gives its 15 and the 5 the first kept back: all 30 that was paid (PLAN 1157)');
+        $this->shop->itemRefunds->refund($number, new MakeRefund(lines: [new RefundLine(0, 1)]), 7);
+        self::assertSame('refunded', $this->shop->orders->order($number)->status);
+    }
+
+    public function testARefundByHandOfANamedAmountKeepsBackOnlyWhatItDidNotGive(): void
+    {
+        $number = $this->twoLampsWithABigCode();
+
+        // The shop gave the lamp's whole 15, the code's share with it.
+        $this->shop->itemRefunds->refund($number, new MakeRefund('15', [new RefundLine(0, 1)]), 7);
+        self::assertSame('0', $this->shop->refunds->forOrder($number)->refunds[0]->couponsTaken);
+
+        self::assertSame('15', $this->shop->itemRefunds->worth($number, new RefundWorthQuery([new RefundLine(0, 1)]))->amount, 'nothing of the code is owed again');
+    }
+
+    private function twoLampsWithABigCode(): int
+    {
+        $this->shop->coupons->create(new SaveCoupon('BIG', 'order_amount', '10', minSubtotal: '30'));
+        $owner = $this->cart([30, 2]);
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('BIG'));
+        $number = $this->paid($owner, null);
+        self::assertSame('30', $this->shop->orders->order($number)->total);
+
+        return $number;
     }
 
     /**

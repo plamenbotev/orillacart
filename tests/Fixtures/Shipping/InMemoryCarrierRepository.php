@@ -25,7 +25,8 @@ final class InMemoryCarrierRepository implements CarrierRepository
     public function all(): array
     {
         $carriers = array_values($this->carriers);
-        usort($carriers, static fn(Carrier $a, Carrier $b): int => [$a->position(), $a->name(), $a->id()] <=> [$b->position(), $b->name(), $b->id()]);
+        // By place, then by name as MySQL's collation orders it (PLAN 1160).
+        usort($carriers, static fn(Carrier $a, Carrier $b): int => [$a->position(), MappedKeys::order($a->name(), $b->name()), $a->id()] <=> [$b->position(), 0, $b->id()]);
 
         return $carriers;
     }

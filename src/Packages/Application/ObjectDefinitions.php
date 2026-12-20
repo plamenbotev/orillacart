@@ -410,6 +410,10 @@ final class ObjectDefinitions
                     throw $wrong($kind === 'list' ? 'a list' : 'a map');
                 }
                 $packed = Ops::pack($value);
+                // Walked before it is written: a value many times the cap is never written whole only to be refused.
+                if (Ops::jsonOver($packed, self::MOST_BYTES)) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, and this takes far more: keep long lists in records of their own.', $field, self::MOST_BYTES));
+                }
                 $json = json_encode($packed);
                 if ($json === false) {
                     throw new ScriptError(\sprintf('The field "%s" cannot be kept: %s.', $field, json_last_error_msg()));

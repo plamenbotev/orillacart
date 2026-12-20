@@ -22,15 +22,27 @@ final class InMemoryRefundRepository implements RefundRepository
     {
         if ($lock) {
             $this->transactions?->locked("refund:{$id}");
-        }
 
-        return $this->refunds[$id] ?? null;
+            return $this->refunds[$id] ?? null;
+        }
+        $refund = $this->refunds[$id] ?? null;
+
+        return $refund === null ? null : $this->read($refund);
     }
 
+    /** A refund read without a lock, as the transactions keep it: locked later in the same one is refused (PLAN 1127). */
+    private function read(Refund $refund): Refund
+    {
+        $this->transactions?->read("refund:{$refund->id()}");
+
+        return $refund;
+    }
+
+    /** Letter case aside, as the column's _ci collation compares (PLAN 1160). */
     public function findByProviderReference(string $gateway, string $reference): ?Refund
     {
         foreach ($this->refunds as $refund) {
-            if ($refund->gateway() === $gateway && $refund->providerReference() === $reference) {
+            if ($refund->gateway() !== null && $refund->providerReference() !== null && MappedKeys::same($refund->gateway(), $gateway) && MappedKeys::same($refund->providerReference(), $reference)) {
                 return $refund;
             }
         }
@@ -40,7 +52,10 @@ final class InMemoryRefundRepository implements RefundRepository
 
     public function ofOrder(int $orderId): array
     {
-        return array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->orderId() === $orderId));
+        $found = array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->orderId() === $orderId));
+        usort($found, static fn(Refund $a, Refund $b): int => $a->id() <=> $b->id());
+
+        return $found;
     }
 
     public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array

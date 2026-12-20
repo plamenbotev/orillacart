@@ -36,6 +36,8 @@ final readonly class RefundView
         public array $taxes = [],
         /** Whether it gave back a second payment the order did not need: the order is as it was (PLAN 1124). */
         public bool $surplus = false,
+        /** What of the items' worth a refund made outside a return kept back for the coupons they no longer earn. */
+        public string $couponsTaken = '0',
     ) {}
 
     /** @param bool $surplus whether it gives back a payment that did not pay the order (PaymentThatPaid) */
@@ -63,6 +65,7 @@ final readonly class RefundView
             (string) $refund->tax(),
             $refund->taxes(),
             $surplus,
+            (string) $refund->couponsTaken(),
         );
     }
 }

@@ -7,7 +7,7 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useRef, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
@@ -18,7 +18,7 @@ import {
 } from '../catalog/api';
 import { fetchProducts, type Named } from '../shared/catalogChoices';
 import { recordKey } from '../shared/extensionFieldsApi';
-import { ask, useSearch } from '../shared/query';
+import { useSearch, useServer } from '../shared/query';
 
 const NONE: Named[] = [];
 
@@ -89,11 +89,52 @@ export function BundlePanel( {
 		{ enabled: words.trim().length >= 2, onError }
 	).data;
 	const found = words.trim().length >= 2 ? ( searched ?? NONE ) : NONE;
-	// The latest product chosen: the details of one chosen before it, coming late, are dropped.
-	const choosing = useRef( 0 );
-	const [ picked, setPicked ] = useState< Product | null >( null );
+	// The product chosen, by its id: only the latest one's details show, never those of one chosen before it
+	// that came late.
+	const [ pickedId, setPicked ] = useState< number | null >( null );
+	const read = useServer(
+		recordKey( 'products', pickedId ?? 0 ),
+		() => fetchProduct( pickedId ?? 0 ),
+		{ enabled: pickedId !== null, onError }
+	).data;
+	const picked = pickedId !== null && read?.id === pickedId ? read : null;
 	const [ variations, setVariations ] = useState< number[] >( [] );
 	const [ known, setKnown ] = useState< Record< string, string > >( names );
+
+	const add = ( product: Product, variationIds: number[] ) => {
+		if ( bundle === null ) {
+			return;
+		}
+		const item: BundleItem = {
+			product_id: product.id,
+			variation_ids: variationIds,
+			quantity: 1,
+			optional: false,
+		};
+		const label = bundleItemLabel(
+			product.name,
+			variationIds.map(
+				( id ) =>
+					product.variations.find( ( v ) => v.id === id )?.label ?? ''
+			)
+		);
+		setKnown( { ...known, [ key( item ) ]: label } );
+		if (
+			! bundle.items.some( ( current ) => key( current ) === key( item ) )
+		) {
+			onChange( { ...bundle, items: [ ...bundle.items, item ] } );
+		}
+		setPicked( null );
+		setVariations( [] );
+	};
+	// A product without variations goes in as soon as it is read; one with them waits for the owner's choice.
+	const adding = useRef( add );
+	adding.current = add;
+	useEffect( () => {
+		if ( picked !== null && picked.variations.length === 0 ) {
+			adding.current( picked, [] );
+		}
+	}, [ picked ] );
 
 	if ( hasVariations ) {
 		return (
@@ -124,30 +165,6 @@ export function BundlePanel( {
 	if ( bundle === null ) {
 		return toggle;
 	}
-
-	const add = ( product: Product, variationIds: number[] ) => {
-		const item: BundleItem = {
-			product_id: product.id,
-			variation_ids: variationIds,
-			quantity: 1,
-			optional: false,
-		};
-		const label = bundleItemLabel(
-			product.name,
-			variationIds.map(
-				( id ) =>
-					product.variations.find( ( v ) => v.id === id )?.label ?? ''
-			)
-		);
-		setKnown( { ...known, [ key( item ) ]: label } );
-		if (
-			! bundle.items.some( ( current ) => key( current ) === key( item ) )
-		) {
-			onChange( { ...bundle, items: [ ...bundle.items, item ] } );
-		}
-		setPicked( null );
-		setVariations( [] );
-	};
 
 	const change = ( index: number, changes: Partial< BundleItem > ) =>
 		onChange( {
@@ -224,24 +241,8 @@ export function BundlePanel( {
 					} ) ) }
 				onFilterValueChange={ setWords }
 				onChange={ ( value ) => {
-					choosing.current += 1;
-					const ticket = choosing.current;
-					if ( ! value ) {
-						return;
-					}
-					const id = Number( value );
-					ask( recordKey( 'products', id ), () => fetchProduct( id ) )
-						.then( ( product ) => {
-							if ( ticket !== choosing.current ) {
-								return;
-							}
-							if ( product.variations.length === 0 ) {
-								add( product, [] );
-							} else {
-								setPicked( product );
-							}
-						} )
-						.catch( onError );
+					setVariations( [] );
+					setPicked( value ? Number( value ) : null );
 				} }
 			/>
 			{ picked !== null && (

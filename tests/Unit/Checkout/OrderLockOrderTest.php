@@ -76,6 +76,23 @@ final class OrderLockOrderTest extends TestCase
         self::assertSame('order', explode(':', $paths['an edit'][0][1], 2)[0], 'an edit locks its order first');
     }
 
+    public function testMoneyForAClosedOrderLocksItsStockBeforeItsCoupons(): void
+    {
+        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $this->sofia, payment: 'bank_transfer'));
+        $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
+
+        $mark = \count($this->shop->transactions->locks);
+        self::assertNull($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'));
+        $locks = \array_slice($this->shop->transactions->locks, $mark);
+
+        $kinds = array_map(static fn(array $lock): string => explode(':', $lock[1], 2)[0], $locks);
+        self::assertContains('stock', $kinds, 'the money takes the stock again');
+        self::assertContains('coupon', $kinds, 'and counts the coupon again');
+        self::assertSame('order', $kinds[0], 'it locks its order first');
+        self::assertSame([], self::outOfOrder($locks), 'money that came late locks the rows in the one order (PLAN 1155)');
+    }
+
     /**
      * The locks taken after one of a later kind in the same transaction: a row first locked once rows of a kind
      * that comes after it are held.

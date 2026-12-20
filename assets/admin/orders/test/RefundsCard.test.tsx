@@ -140,6 +140,96 @@ describe( 'RefundsCard', () => {
 		} );
 	} );
 
+	it( 'sends a deposit set to 0 as 0, so the server keeps it back rather than adding it again', async () => {
+		const bottles = {
+			...order,
+			lines: [
+				{
+					product_id: 10,
+					name: 'Bottle',
+					quantity: 6,
+					total: '18',
+					tax: '0',
+					refunded_quantity: 0,
+				},
+			],
+			charges: [
+				{
+					type: 'charge',
+					position: 1,
+					name: 'Bottle deposit',
+					quantity: 6,
+					total: '1.5',
+					tax: '0',
+					refunded_quantity: 0,
+					charge: {
+						source: 'add_on:deposit',
+						taxable: false,
+						tax_group_id: null,
+						for_product_ids: [ 10 ],
+					},
+				},
+			],
+		} as unknown as Order;
+		const requests: Request[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			requests.push( request );
+			if ( request.path.endsWith( '/refunds/worth' ) ) {
+				const kept = JSON.stringify( request.data ).includes(
+					'{"line":1,"quantity":0}'
+				);
+				return Promise.resolve( {
+					amount: kept ? '6' : '6.5',
+					lines: kept
+						? [ { line: 0, quantity: 2 } ]
+						: [
+								{ line: 0, quantity: 2 },
+								{ line: 1, quantity: 2 },
+							],
+					shipping: false,
+				} );
+			}
+			return Promise.resolve( { ...refunds, refunds: [] } );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render(
+			<RefundsCard
+				order={ bottles }
+				onRefunded={ jest.fn() }
+				onError={ jest.fn() }
+			/>
+		);
+
+		const items = await screen.findByLabelText(
+			'Bottle: items to refund (of 6)'
+		);
+		await user.clear( items );
+		await user.type( items, '2' );
+		await screen.findByDisplayValue( '6.50' );
+		const deposit = screen.getByLabelText(
+			'Bottle deposit: items to refund (of 6)'
+		);
+		await user.clear( deposit );
+		await user.type( deposit, '0' );
+
+		expect(
+			await screen.findByDisplayValue( '6.00' )
+		).toHaveAccessibleName( 'Amount to refund' );
+		expect( deposit ).toHaveValue( 0 );
+		expect( requests ).toContainEqual( {
+			path: '/orillacart/v1/orders/7/refunds/worth',
+			method: 'POST',
+			data: {
+				lines: [
+					{ line: 0, quantity: 2 },
+					{ line: 1, quantity: 0 },
+				],
+				shipping: false,
+			},
+		} );
+	} );
+
 	it( 'gives a second payment the order did not need back, and labels its refund', async () => {
 		const requests: Request[] = [];
 		mockedFetch.mockImplementation( ( options ) => {

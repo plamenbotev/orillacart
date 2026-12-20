@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\GiftCards\Domain;
 
+use OrillaCart\Shared\Domain\IssuedTokens;
+
 /**
  * A gift card's code: sixteen characters in groups of four, "7KQ2-M9XD-…", from letters and digits that cannot
  * be mistaken for one another. Dashes, spaces and case do not matter when it is typed.
@@ -33,9 +35,10 @@ final readonly class GiftCardCode implements \Stringable
         return preg_match('/^[' . self::ALPHABET . ']{' . self::LENGTH . '}$/', $code) === 1 ? new self($code) : null;
     }
 
+    /** How the code is kept, and looked up: by the one digest of what the shop hands out (PLAN 1164). */
     public function hash(): string
     {
-        return hash('sha256', $this->code);
+        return IssuedTokens::digest($this->code);
     }
 
     public function end(): string

@@ -60,6 +60,19 @@ final class MappedKeys
         return self::collated($one) === self::collated($other);
     }
 
+    /** Whether `LIKE '%part%'` finds the part in the text under a _ci collation: letter case and accents aside. */
+    public static function contains(string $text, string $part): bool
+    {
+        // The part's own trailing spaces are searched for: LIKE does not pad.
+        return str_contains(self::collated($text . '.'), substr(self::collated($part . '.'), 0, -1));
+    }
+
+    /** Which of two texts MySQL's _ci collations sort first, as `ORDER BY` does: "apple", "bulky", "Fragile". */
+    public static function order(string $one, string $other): int
+    {
+        return self::collated($one) <=> self::collated($other);
+    }
+
     /**
      * @param class-string $class
      *

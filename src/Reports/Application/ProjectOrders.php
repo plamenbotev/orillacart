@@ -7,6 +7,7 @@ namespace OrillaCart\Reports\Application;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\KeepsFailures;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -33,7 +34,7 @@ use OrillaCart\Shared\Security\Signatures;
  * deleted, an order is written again from scratch, so the facts never drift from it. Every job of the batch is
  * reported once the write is in.
  */
-final readonly class ProjectOrders implements KeepsFailures
+final readonly class ProjectOrders implements KeepsFailures, ShowsPayload
 {
     public const string TYPE = 'reports.order';
     private const string GUEST_PURPOSE = 'report-guest';
@@ -95,6 +96,16 @@ final readonly class ProjectOrders implements KeepsFailures
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return [];
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

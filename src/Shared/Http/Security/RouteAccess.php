@@ -41,17 +41,19 @@ final readonly class RouteAccess
      * own account and the public routes prove whose record it is themselves, so this holds for staff routes.
      *
      * @param list<string> $rights the rights the answer's views need
+     * @param int          $status the answer's: an error's details are held to the same rights (PLAN 1165)
      *
      * @throws HttpException 403
      */
-    public function checkShown(RouteDefinition $route, string $method, array $rights): void
+    public function checkShown(RouteDefinition $route, string $method, array $rights, int $status = 200): void
     {
         if (!$route->isStaff() || $this->granted($rights)) {
             return;
         }
         // A route that changes something first and then shows what its right does not cover is made wrong: it
-        // should have refused before the change (or answer without the view, as mayShow() lets it).
-        Contract::holds($route->isSafe($method) || !$route->changes, \sprintf('%s %s changed something, then answered with a view its right does not cover; check the right before the change.', $method, $route->path));
+        // should have refused before the change (or answer without the view, as mayShow() lets it). An error
+        // changed nothing: what it did was rolled back.
+        Contract::holds($status >= 400 || $route->isSafe($method) || !$route->changes, \sprintf('%s %s changed something, then answered with a view its right does not cover; check the right before the change.', $method, $route->path));
 
         throw HttpException::missingRight();
     }

@@ -1,10 +1,10 @@
 import { Flex, FlexItem, TextControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import type { Address } from './address';
-import { knownCountries, type Country } from './geography';
+import { fetchCountries, geographyKeys } from './geography';
 import { LocationFields } from './LocationFields';
+import { useServer } from './query';
 
 /**
  * The fields of a postal address, as orders and customer accounts keep it: the country and its state chosen from
@@ -21,20 +21,12 @@ export function AddressFields( {
 	address: Address;
 	onChange: ( address: Address ) => void;
 } ) {
-	const [ countries, setCountries ] = useState< Country[] >( [] );
-	useEffect( () => {
-		let current = true;
-		knownCountries()
-			.then(
-				( loaded ) =>
-					current &&
-					setCountries( Array.isArray( loaded ) ? loaded : [] )
-			)
-			.catch( () => undefined );
-		return () => {
-			current = false;
-		};
-	}, [] );
+	// Read once for the page: every address form of a screen shares them. Without them the country is a list
+	// with nothing to choose, as it was before they came.
+	const loaded = useServer( geographyKeys.countries, fetchCountries, {
+		once: true,
+	} ).data;
+	const countries = Array.isArray( loaded ) ? loaded : [];
 	const field = ( key: Exclude< keyof Address, 'state' >, label: string ) => (
 		<TextControl
 			__next40pxDefaultSize

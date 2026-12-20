@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use OrillaCart\Platform\Doctrine\SealedJsonType;
 use OrillaCart\Platform\Doctrine\SealedStringType;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\HoldsSealedValues;
 use OrillaCart\Shared\Security\Secrets;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -28,6 +29,7 @@ final readonly class SealedValues
         private Secrets $secrets,
         #[AutowireIterator(HoldsSealedValues::SEALED_VALUES_TAG)]
         private iterable $holders,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -92,6 +94,20 @@ final readonly class SealedValues
         if ($columns === [] || $metadata->isMappedSuperclass || !$connection->createSchemaManager()->tablesExist([$table])) {
             return [0, 0];
         }
+        // A table's values sealed again together, in the shop's transaction (PLAN 1159).
+        return $this->transactions->run(fn(): array => $this->walkTable($metadata, $columns, $write));
+    }
+
+    /**
+     * @param ClassMetadata<object> $metadata
+     * @param array<string, string> $columns  the sealed columns and their types
+     *
+     * @return array{int, int} stale, unreadable
+     */
+    private function walkTable(ClassMetadata $metadata, array $columns, bool $write): array
+    {
+        $connection = $this->entityManager->getConnection();
+        $table = $metadata->getTableName();
         $identifier = $metadata->getIdentifierColumnNames();
         $version = $metadata->isVersioned && $metadata->versionField !== null ? $metadata->getColumnName($metadata->versionField) : null;
         $quoted = array_map($connection->quoteIdentifier(...), [...$identifier, ...array_keys($columns)]);

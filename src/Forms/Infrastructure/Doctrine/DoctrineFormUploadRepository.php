@@ -7,6 +7,7 @@ namespace OrillaCart\Forms\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Forms\Domain\FormUpload;
 use OrillaCart\Forms\Domain\FormUploadRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 final readonly class DoctrineFormUploadRepository implements FormUploadRepository
 {
@@ -19,7 +20,7 @@ final readonly class DoctrineFormUploadRepository implements FormUploadRepositor
 
     public function withToken(#[\SensitiveParameter] string $token): ?FormUpload
     {
-        return $this->entityManager->getRepository(FormUpload::class)->findOneBy(['tokenHash' => FormUpload::hash($token)]);
+        return $this->entityManager->getRepository(FormUpload::class)->findOneBy(['tokenHash' => IssuedTokens::digest($token)]);
     }
 
     public function withTokenHash(string $hash): ?FormUpload

@@ -19,7 +19,10 @@ import ServerSideRender from '@wordpress/server-side-render';
 import { TermTokens } from '../shared/CatalogTokens';
 import { useServer } from '../shared/query';
 import { useTerms } from './choices';
-import { fetchStorefrontSettings } from '../settings/storefront';
+import {
+	fetchStorefrontSettings,
+	storefrontSettingsKey,
+} from '../settings/storefront';
 
 type ProgressAttributes = { showBar: boolean };
 
@@ -144,7 +147,7 @@ export function PromotionProgressEdit( {
 export function StoreNoticeEdit() {
 	// Read only by those who may: for others the block says what it is for.
 	const settings =
-		useServer( [ 'storefront-settings' ], fetchStorefrontSettings ).data ??
+		useServer( storefrontSettingsKey, fetchStorefrontSettings ).data ??
 		null;
 	const shown =
 		settings !== null && settings.notice && settings.notice_text !== '';

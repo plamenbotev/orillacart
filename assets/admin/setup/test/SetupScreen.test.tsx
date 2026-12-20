@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -124,6 +124,8 @@ function serve(
 				return Promise.resolve( { opens_soon: method !== 'PUT' } );
 			case '/orillacart/v1/setup':
 				return Promise.resolve( { finished: method === 'PUT' } );
+			case '/orillacart/v1/email-templates/order-received/test':
+				return Promise.resolve( { to: 'owner@shop.test', sent: true } );
 			default:
 				return Promise.resolve(
 					path.startsWith( '/orillacart/v1/states' ) ? [] : {}
@@ -261,6 +263,39 @@ describe( 'SetupScreen', () => {
 		} );
 	} );
 
+	it( 'asks for the plan anew with the opening as the owner chose it', async () => {
+		const answers: Answers = {
+			business,
+			selling: {},
+			tax: {},
+			shipping: {},
+			payments: {},
+			legal: {},
+			emails: {},
+		};
+		serve( answers );
+		const user = userEvent.setup( { delay: null } );
+		render( <SetupScreen /> );
+		const plans = () =>
+			mockedFetch.mock.calls.filter(
+				( [ request ] ) => request.path === '/orillacart/v1/setup/plan'
+			).length;
+
+		const soon = await screen.findByRole( 'checkbox', {
+			name: 'Visitors see “Opening soon” until I open the shop',
+		} );
+		expect( plans() ).toBe( 1 );
+		await user.click( soon );
+
+		await waitFor( () => expect( plans() ).toBe( 2 ) );
+		expect( answers.opening ).toEqual( { opens_soon: false } );
+		expect(
+			await screen.findByRole( 'checkbox', {
+				name: 'Visitors see “Opening soon” until I open the shop',
+			} )
+		).not.toBeChecked();
+	} );
+
 	it( 'opens the shop only once nothing stops it from selling', async () => {
 		serve(
 			{
@@ -306,5 +341,33 @@ describe( 'SetupScreen', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Open the shop' } )
 		).toBeDisabled();
+	} );
+
+	it( 'sends a test email and says where it went', async () => {
+		serve( {
+			business,
+			selling: {},
+			tax: {},
+			shipping: {},
+			payments: {},
+			legal: {},
+			emails: {},
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <SetupScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Open' } )
+		);
+
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Send a test email' } )
+		);
+
+		expect(
+			await screen.findByText(
+				'A test order confirmation went to owner@shop.test: see that it arrived, and not in spam.',
+				{ selector: '.components-notice__content' }
+			)
+		).toBeVisible();
 	} );
 } );

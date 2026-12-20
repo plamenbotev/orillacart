@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\Doctrine;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\MigratorConfiguration;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Platform\Doctrine\StrictMysqli\WritesInTransaction;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
 
@@ -25,12 +26,19 @@ final readonly class DatabaseMigrator implements LifecycleListener, RemovesShopD
      */
     public function migrate(): array
     {
+        return WritesInTransaction::apart($this->migrateApart(...));
+    }
+
+    /** @return list<string> */
+    private function migrateApart(): array
+    {
         $this->migrations->getMetadataStorage()->ensureInitialized();
 
         $latest = $this->migrations->getVersionAliasResolver()->resolveVersionAlias('latest');
         $plan = $this->migrations->getMigrationPlanCalculator()->getPlanUntilVersion($latest);
 
-        // MySQL commits DDL implicitly, so one transaction around all migrations would only pretend.
+        // MySQL commits DDL implicitly, so one transaction around all migrations would only pretend: they run apart
+        // from the shop's transactions, the rows a migration moves with them (PLAN 1159).
         $configuration = new MigratorConfiguration()->setAllOrNothing(false);
         $this->migrations->getMigrator()->migrate($plan, $configuration);
 
@@ -47,7 +55,8 @@ final readonly class DatabaseMigrator implements LifecycleListener, RemovesShopD
      */
     public function pending(): array
     {
-        $this->migrations->getMetadataStorage()->ensureInitialized();
+        // The table of versions run is made where it is missing: a change to the schema (PLAN 1159).
+        WritesInTransaction::apart(fn() => $this->migrations->getMetadataStorage()->ensureInitialized());
 
         return array_values(array_map(static fn($migration): string => (string) $migration->getVersion(), $this->migrations->getMigrationStatusCalculator()->getNewMigrations()->getItems()));
     }
@@ -74,9 +83,12 @@ final readonly class DatabaseMigrator implements LifecycleListener, RemovesShopD
 
         $connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
         try {
-            foreach ($tables as $table) {
-                $schemaManager->dropTable($table);
-            }
+            // A change to the schema, which no transaction holds (PLAN 1159).
+            WritesInTransaction::apart(static function () use ($tables, $schemaManager): void {
+                foreach ($tables as $table) {
+                    $schemaManager->dropTable($table);
+                }
+            });
         } finally {
             $connection->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
         }

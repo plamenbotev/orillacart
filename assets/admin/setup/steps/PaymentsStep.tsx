@@ -15,8 +15,8 @@ import {
 } from '../../payments/api';
 import { errorMessage } from '../../shared/api';
 import { SettingFields, type SettingValues } from '../../shared/SettingFields';
-import { remember, useServer } from '../../shared/query';
-import { type SettingsTest, setupKeys, testPaymentSettings } from '../api';
+import { remember, useAction, useServer } from '../../shared/query';
+import { setupKeys, testOutcome, testPaymentSettings } from '../api';
 import { answered, flag, text, type StepProps } from './types';
 
 /** The ways to pay that need no account elsewhere, which the plan sets up. */
@@ -173,9 +173,13 @@ export function PaymentsStep( { answers, profile, save, fail }: StepProps ) {
  */
 function GatewaySetup( { method: saved }: { method: PaymentMethod } ) {
 	const [ values, setValues ] = useState< SettingValues >( saved.settings );
-	const [ test, setTest ] = useState< SettingsTest | null >( null );
+	const tested = useAction( ( settings: SettingValues ) =>
+		testOutcome( testPaymentSettings( saved.gateway, settings ) )
+	);
+	const test = tested.result ?? null;
 	const [ problem, setProblem ] = useState< string | null >( null );
-	const [ busy, setBusy ] = useState( false );
+	const [ storing, setBusy ] = useState( false );
+	const busy = storing || tested.busy;
 
 	const store = ( active: boolean ) => {
 		setBusy( true );
@@ -245,23 +249,7 @@ function GatewaySetup( { method: saved }: { method: PaymentMethod } ) {
 					variant="secondary"
 					isBusy={ busy }
 					disabled={ busy }
-					onClick={ async () => {
-						setBusy( true );
-						try {
-							setTest(
-								await testPaymentSettings(
-									saved.gateway,
-									values
-								)
-							);
-						} catch ( error ) {
-							setTest( {
-								works: false,
-								problem: errorMessage( error ),
-							} );
-						}
-						setBusy( false );
-					} }
+					onClick={ () => void tested.run( values ) }
 				>
 					{ __( 'Test the keys', 'orillacart' ) }
 				</Button>

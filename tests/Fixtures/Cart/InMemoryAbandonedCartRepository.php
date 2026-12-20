@@ -112,20 +112,24 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function ofEmail(string $email): array
     {
-        return array_values(array_filter($this->abandoned, static fn(AbandonedCart $cart): bool => $cart->email() === $email));
+        // As MySQL's _ci collation compares the emails, the earliest left first.
+        $found = array_values(array_filter($this->abandoned, static fn(AbandonedCart $cart): bool => $cart->email() !== null && MappedKeys::same($cart->email(), $email)));
+        usort($found, static fn(AbandonedCart $a, AbandonedCart $b): int => $a->abandonedAt() <=> $b->abandonedAt());
+
+        return $found;
     }
 
     public function forgetEmail(string $email): int
     {
         $forgotten = 0;
         foreach ($this->carts->carts as $cart) {
-            if ($cart->contactEmail() === $email) {
+            if ($cart->contactEmail() !== null && MappedKeys::same($cart->contactEmail(), $email)) {
                 $cart->forgetContact();
                 ++$forgotten;
             }
         }
         foreach ($this->abandoned as $left) {
-            if ($left->email() === $email) {
+            if ($left->email() !== null && MappedKeys::same($left->email(), $email)) {
                 $left->forgetEmail();
                 ++$forgotten;
             }

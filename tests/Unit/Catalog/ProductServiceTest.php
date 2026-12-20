@@ -113,7 +113,8 @@ final class ProductServiceTest extends TestCase
         self::assertSame(['21', 'virtual', 'always_available', null, null], [$again->price, $again->type, $again->stockMode, $again->sku, $again->sale]);
         self::assertSame(['XL'], array_map(static fn($option): string => $option->name, $again->attributes[0]->options));
         self::assertSame($view->attributes[0]->options[1]->id, $again->attributes[0]->options[0]->id);
-        self::assertEquals([new ProductChanged(10), new ProductChanged(10), new CatalogItemsRemoved(optionIds: [$view->attributes[0]->options[0]->id])], $this->events->events);
+        // The options removed are forgotten in the save's transaction, before the news of the change (PLAN 1159).
+        self::assertEquals([new ProductChanged(10), new CatalogItemsRemoved(optionIds: [$view->attributes[0]->options[0]->id]), new ProductChanged(10)], $this->events->events);
     }
 
     public function testASaveFromWhatWasLoadedBeforeAnotherSaveIsRefused(): void
@@ -221,7 +222,8 @@ final class ProductServiceTest extends TestCase
 
         $this->events->events = [];
         $this->products->removeVariation(10, $variation->id);
-        self::assertEquals([new ProductChanged(10), new CatalogItemsRemoved(variationIds: [$variation->id])], $this->events->events);
+        // What was kept of the variation goes in its removal's transaction, before the news (PLAN 1159).
+        self::assertEquals([new CatalogItemsRemoved(variationIds: [$variation->id]), new ProductChanged(10)], $this->events->events);
         $this->sets->delete($set->id);
     }
 

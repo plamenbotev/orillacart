@@ -34,6 +34,8 @@ final class AgentCheckoutsTest extends TestCase
     private AgentCheckouts $checkouts;
     private InMemoryAgentCheckouts $sessions;
     private CountingAgentActivityLog $activity;
+    /** What the fake translations put before a sentence: the language the request is answered in. */
+    private string $language = '';
 
     protected function setUp(): void
     {
@@ -80,10 +82,13 @@ final class AgentCheckoutsTest extends TestCase
                     return 'https://shop.example/continue/' . $checkoutId;
                 }
             },
-            new class implements Translations {
+            new class (fn(): string => $this->language) implements Translations {
+                /** @param \Closure(): string $language put before every translated sentence */
+                public function __construct(private \Closure $language) {}
+
                 public function text(Text|string $text): string
                 {
-                    return (string) $text;
+                    return ($this->language)() . (\is_string($text) ? $text : Text::format($text->template, $text->values));
                 }
 
                 public function message(string $template, array $parameters = [], ?int $count = null): string
@@ -218,6 +223,29 @@ final class AgentCheckoutsTest extends TestCase
         $this->shop->products->save(12, new SaveProduct('5', 'virtual'));
 
         return $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(12, 1)], test: $test), 7)->number;
+    }
+
+    /**
+     * PLAN 1017: the shop's words in a session's messages are translated, into the language the request is answered
+     * in, as the storefront's are; text of the shop's own (a product's name) is not translated again.
+     */
+    public function testTheMessagesAreInTheLanguageTheRequestIsAnsweredIn(): void
+    {
+        $this->language = '[de] ';
+
+        $answer = $this->checkouts->create(['line_items' => [['item' => ['id' => 'prod_10'], 'quantity' => 1], ['item' => ['id' => 'prod_999999'], 'quantity' => 1]]], self::AGENT);
+
+        $said = [];
+        foreach (\is_array($answer['messages'] ?? null) ? $answer['messages'] : [] as $message) {
+            self::assertIsArray($message);
+            $said[] = $message['content'] ?? null;
+        }
+        self::assertContains('[de] The buyer\'s email is required.', $said);
+        self::assertContains('[de] Where it ships is required: an address with its country.', $said);
+        foreach ($said as $content) {
+            self::assertIsString($content);
+            self::assertStringStartsWith('[de] ', $content, 'every message is the shop\'s words, translated');
+        }
     }
 
     private function started(): string

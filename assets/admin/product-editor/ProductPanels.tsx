@@ -23,7 +23,11 @@ import {
 import { fetchStockrooms, STOCKROOMS, type Stockroom } from '../inventory/api';
 import { errorMessage, type FieldLabels } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
-import { fetchShippingClasses, type ShippingClass } from '../shipping/api';
+import {
+	fetchShippingClasses,
+	type ShippingClass,
+	shippingKeys,
+} from '../shipping/api';
 import { fetchGroups, taxKeys, type TaxGroup } from '../tax/api';
 import {
 	fromDateField,
@@ -109,12 +113,19 @@ export function ProductPanels() {
 		useServer( STOCKROOMS, fetchStockrooms, { onError: notLoaded } ).data ??
 		NO_STOCKROOMS;
 	const shippingClasses =
-		useServer( [ 'shipping', 'classes' ], fetchShippingClasses, {
+		useServer( shippingKeys.classes, fetchShippingClasses, {
 			onError: notLoaded,
 		} ).data ?? NO_CLASSES;
 
 	// The copies of the product this box has shown already: one seen again (an older render) changes nothing.
 	const seen = useRef( new WeakSet< Product >() );
+	// The product this box saved, or chose to load as it is now: the details become it whole when it shows.
+	const adopting = useRef< Product | null >( null );
+	/**
+	 * Puts the product the shop answered in the page's one copy; the box shows it from there, as every box does.
+	 *
+	 * @param shown The product as the shop has it.
+	 */
 	const show = useCallback(
 		( shown: Product ) => {
 			const at = recordKey( 'products', postId ?? 0 );
@@ -126,26 +137,37 @@ export function ProductPanels() {
 					remembered< Product >( at )?.extensions ??
 					null,
 			};
-			seen.current.add( record );
-			setProduct( record );
-			setDraft( toProductInput( record ) );
 			setMeanwhile( null );
+			if ( ! differs( remembered< Product >( at ), record ) ) {
+				// Already the page's copy, so it shows nothing new: the details go back to it here.
+				const same = current.current.product;
+				adopting.current = null;
+				if ( same !== null ) {
+					setDraft( toProductInput( same ) );
+				}
+				return;
+			}
+			adopting.current = record;
 			remember( at, record );
 		},
 		[ postId ]
 	);
 
 	// The product read anew (after a variation or a download was saved, or another box saved it): the lists, and
-	// whatever else is new, come from the shop, and the details being edited and not yet saved stay as typed.
+	// whatever else is new, come from the shop, and the details being edited and not yet saved stay as typed. The
+	// product this box saved replaces the details whole: they are what was saved.
 	useEffect( () => {
 		if ( loaded === undefined || seen.current.has( loaded ) ) {
 			return;
 		}
 		seen.current.add( loaded );
 		const { product: before, draft: typed } = current.current;
+		const adopted =
+			adopting.current !== null && ! differs( loaded, adopting.current );
+		adopting.current = null;
 		setProduct( loaded );
 		setDraft(
-			before === null || typed === null
+			adopted || before === null || typed === null
 				? toProductInput( loaded )
 				: keepEdits( typed, before, loaded )
 		);

@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Cart;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartLine;
 use OrillaCart\Cart\Domain\CartRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
@@ -45,7 +46,7 @@ final class InMemoryCartRepository implements CartRepository
 
     public function findByToken(string $token, bool $lock = false): ?Cart
     {
-        $hash = Cart::hash($token);
+        $hash = IssuedTokens::digest($token);
         foreach ($this->carts as $cart) {
             if (new \ReflectionProperty(Cart::class, 'tokenHash')->getValue($cart) === $hash) {
                 return $this->seen($cart, $lock);
@@ -58,7 +59,7 @@ final class InMemoryCartRepository implements CartRepository
     public function findByRecoverToken(string $token, bool $lock = false): ?Cart
     {
         foreach ($this->carts as $cart) {
-            if (new \ReflectionProperty(Cart::class, 'recoverHash')->getValue($cart) === Cart::hash($token)) {
+            if (new \ReflectionProperty(Cart::class, 'recoverHash')->getValue($cart) === IssuedTokens::digest($token)) {
                 return $this->seen($cart, $lock);
             }
         }
@@ -68,9 +69,10 @@ final class InMemoryCartRepository implements CartRepository
 
     public function findByCustomer(int $customerId, bool $lock = false): ?Cart
     {
+        // The one changed last, the newer of two changed at once, as the real query orders them.
         $found = null;
         foreach ($this->carts as $cart) {
-            if ($cart->customerId() === $customerId) {
+            if ($cart->customerId() === $customerId && ($found === null || [$cart->updatedAt(), $cart->id()] > [$found->updatedAt(), $found->id()])) {
                 $found = $cart;
             }
         }
@@ -117,11 +119,13 @@ final class InMemoryCartRepository implements CartRepository
 
     public function removeOfCustomer(int $customerId): void
     {
+        $this->transactions?->written('A cart');
         $this->carts = array_filter($this->carts, static fn(Cart $cart): bool => $cart->customerId() !== $customerId);
     }
 
     public function removeUnchangedSince(\DateTimeImmutable $before): int
     {
+        $this->transactions?->written('A cart');
         $removed = 0;
         foreach ($this->carts as $id => $cart) {
             if (new \ReflectionProperty(Cart::class, 'updatedAt')->getValue($cart) < $before) {

@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\LeavesNoFailedJob;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
@@ -24,7 +25,7 @@ use Psr\Log\NullLogger;
  * another (PLAN 1004); one the files no longer declare fails the job. A handler that says unavailable is tried again later; one that broke is a failure of the
  * extension and the job fails.
  */
-final readonly class ExtensionJobHandler implements JobHandler, LeavesNoFailedJob
+final readonly class ExtensionJobHandler implements JobHandler, LeavesNoFailedJob, ShowsPayload
 {
     public const string TYPE = 'extension.run';
     public const string QUEUE = 'extensions';
@@ -151,6 +152,17 @@ final readonly class ExtensionJobHandler implements JobHandler, LeavesNoFailedJo
     public function leavesNoFailedJob(QueuedJob $job): bool
     {
         return ($job->payload[self::ERASURE] ?? false) === true;
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['extension' => true, 'what' => true, self::DECLARED => true, self::ERASURE => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        // The extension and its job; what follows is the key its script chose, which may name anyone.
+        return implode(':', \array_slice(explode(':', $uniqueKey, 4), 0, 3));
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

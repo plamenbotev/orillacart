@@ -23,7 +23,8 @@ final class InMemoryShippingClassRepository implements ShippingClassRepository
     public function all(): array
     {
         $classes = array_values($this->classes);
-        usort($classes, static fn(ShippingClass $a, ShippingClass $b): int => [$a->name(), $a->id()] <=> [$b->name(), $b->id()]);
+        // By name as MySQL's collation orders it (PLAN 1160).
+        usort($classes, static fn(ShippingClass $a, ShippingClass $b): int => [MappedKeys::order($a->name(), $b->name()), $a->id()] <=> [0, $b->id()]);
 
         return $classes;
     }
@@ -36,7 +37,7 @@ final class InMemoryShippingClassRepository implements ShippingClassRepository
     public function isNameTaken(string $name, ?int $exceptId = null): bool
     {
         foreach ($this->classes as $id => $class) {
-            if ($id !== $exceptId && $class->name() === trim($name)) {
+            if ($id !== $exceptId && MappedKeys::same($class->name(), trim($name))) {
                 return true;
             }
         }

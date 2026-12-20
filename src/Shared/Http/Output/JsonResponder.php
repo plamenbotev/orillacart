@@ -65,13 +65,17 @@ final readonly class JsonResponder
     }
 
     /**
-     * The error shape WordPress uses for REST errors, so admin screens handle both alike.
+     * The error shape WordPress uses for REST errors, so admin screens handle both alike. Its details are held to
+     * the rights of the views in them as an answer is (PLAN 1165): the record that conflicted is a view too.
      *
      * @param array<string, mixed> $details
      */
     public function error(int $status, string $code, string $message, array $details = []): ResponseInterface
     {
-        return $this->json(['code' => $code, 'message' => $message, 'data' => ['status' => $status] + $details], $status);
+        $response = $this->json(['code' => $code, 'message' => $message, 'data' => ['status' => $status] + $details], $status);
+        $rights = ShownRights::of($details);
+
+        return $rights === [] ? $response : $response->withHeader(self::SHOWS, implode(',', $rights));
     }
 
     /**
@@ -84,6 +88,16 @@ final readonly class JsonResponder
         $rights = ShownRights::of($payload);
 
         return $rights === [] ? $response : $response->withHeader(self::SHOWS, implode(',', $rights));
+    }
+
+    /**
+     * The rights an answer named (SHOWS), for the middleware that holds the caller to them.
+     *
+     * @return list<string>
+     */
+    public static function shows(ResponseInterface $response): array
+    {
+        return array_values(array_filter(explode(',', $response->getHeaderLine(self::SHOWS)), static fn(string $right): bool => $right !== ''));
     }
 
     private function json(mixed $payload, int $status): ResponseInterface

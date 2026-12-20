@@ -29,7 +29,7 @@ final class ShopProblemsTest extends TestCase
             new LoggedProblem('c', 'error', 'An add-on wrote about jane@example.com itself', 1, $now, $now),
             new LoggedProblem('d', 'error', 'The courier did not answer', 9, $now, $now),
         ]);
-        $shop = new ShopProblems($problems, new MockClock($now), $signatures);
+        $shop = new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures);
 
         self::assertSame(2, $shop->forgetPerson('Jane@Example.com'));
         self::assertSame(['b', 'd'], $problems->fingerprints());
@@ -49,7 +49,7 @@ final class ShopProblemsTest extends TestCase
             new LoggedProblem('c', 'warning', 'About nobody', 1, $now, $now),
         ]);
         $records = self::createStub(ChangeRecordRepository::class);
-        $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now), new ImmediateTransactions()), new ShopProblems($problems, new MockClock($now), $signatures));
+        $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now), new ImmediateTransactions()), new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures));
 
         $eraser->erasedFromOrder(12, 'jane@example.com');
         self::assertSame(['b', 'c'], $problems->fingerprints());

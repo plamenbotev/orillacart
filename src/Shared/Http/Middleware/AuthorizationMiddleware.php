@@ -28,7 +28,7 @@ final readonly class AuthorizationMiddleware implements MiddlewareInterface
         if (!$response->hasHeader(JsonResponder::SHOWS)) {
             return $response;
         }
-        $this->access->checkShown($route, $request->getMethod(), array_values(array_filter(explode(',', $response->getHeaderLine(JsonResponder::SHOWS)), static fn(string $right): bool => $right !== '')));
+        $this->access->checkShown($route, $request->getMethod(), JsonResponder::shows($response), $response->getStatusCode());
 
         return $response->withoutHeader(JsonResponder::SHOWS);
     }

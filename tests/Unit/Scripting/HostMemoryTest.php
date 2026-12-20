@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Scripting;
 
 use OrillaCart\Packages\Application\Host\ContractFunctions;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\Host\CryptoFunctions;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
@@ -14,8 +12,7 @@ use OrillaCart\Scripting\Application\Host\RegexFunctions;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Application\Host\WebhookFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Catchable;
+use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -26,8 +23,6 @@ use Symfony\Component\Clock\MockClock;
  */
 final class HostMemoryTest extends TestCase
 {
-    private const int MB = 1024 * 1024;
-
     /** The cases whose input could make many times its size: these must stop the run, not answer. */
     private const array STOPPED = [
         'json.parse of small lists', 'json.parse of small lists, a megabyte', 'json.text of control characters',
@@ -40,35 +35,7 @@ final class HostMemoryTest extends TestCase
 
     public function testEveryHostFunctionStopsWithinItsBudgetInA128MegabytePhp(): void
     {
-        $code = 'require ' . var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true) . '; ' . self::class . '::child();';
-        $process = proc_open([PHP_BINARY, '-d', 'memory_limit=128M', '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        self::assertIsResource($process);
-        $out = (string) stream_get_contents($pipes[1]);
-        $err = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exit = proc_close($process);
-
-        $outcomes = [];
-        $last = null;
-        foreach (explode("\n", trim($out)) as $line) {
-            if (str_starts_with($line, 'case ')) {
-                $last = substr($line, 5);
-            } elseif (str_starts_with($line, 'done ') && $last !== null) {
-                $outcomes[$last] = substr($line, 5);
-                $last = null;
-            }
-        }
-        self::assertNull($last, \sprintf("PHP ended in \"%s\":\n%s%s", $last, $out, $err));
-        self::assertSame(0, $exit, $out . $err);
-        self::assertContains('finished', explode("\n", trim($out)), $out . $err);
-        foreach (self::STOPPED as $case) {
-            self::assertArrayHasKey($case, $outcomes, $out);
-            self::assertStringStartsWith('budget', $outcomes[$case], $case . ': ' . $outcomes[$case]);
-        }
-        foreach ($outcomes as $case => $outcome) {
-            self::assertMatchesRegularExpression('/^(budget|error|ok)/', $outcome, $case);
-        }
+        HostMemory::check([self::class, 'child'], self::STOPPED);
     }
 
     /**
@@ -77,40 +44,13 @@ final class HostMemoryTest extends TestCase
      */
     public function testEveryHostFunctionHereHasACase(): void
     {
-        $covered = array_unique(array_column(self::cases(), 0));
-        $missing = [];
-        foreach (self::catalog()->all() as $name => $function) {
-            if ($function->mostArguments !== 0 && !\in_array($name, $covered, true)) {
-                $missing[] = $name;
-            }
-        }
-
-        self::assertSame([], $missing, 'give each host function a case of its largest input');
+        self::assertSame([], HostMemory::uncovered(self::catalog(), self::cases()), 'give each host function a case of its largest input');
     }
 
-    /** Runs in the child PHP: each case, its name before and its outcome after, so one that ends PHP is named. */
+    /** Runs in the child PHP. */
     public static function child(): void
     {
-        $catalog = self::catalog();
-        foreach (self::cases() as $name => [$function, $make]) {
-            foreach (['' => 16 * self::MB - 64 * 1024, ', a megabyte' => self::MB] as $suffix => $size) {
-                echo 'case ', $name, $suffix, "\n";
-                $context = new Context($catalog, new Budget(seconds: 20.0));
-                $args = $make($size);
-                try {
-                    $result = $context->call($function, $args);
-                    $outcome = 'ok ' . get_debug_type($result);
-                } catch (BudgetExceeded $e) {
-                    $outcome = 'budget ' . $e->getMessage();
-                } catch (Catchable $e) {
-                    $outcome = 'error ' . $e->getMessage();
-                }
-                unset($args, $result, $context);
-                gc_collect_cycles();
-                echo 'done ', $outcome, "\n";
-            }
-        }
-        echo "finished\n";
+        HostMemory::run(self::catalog(), self::cases());
     }
 
     /** The host's own functions and the extensions' contract helpers, on a fixed clock. */

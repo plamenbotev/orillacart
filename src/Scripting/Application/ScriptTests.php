@@ -106,8 +106,8 @@ final readonly class ScriptTests
                 }
                 $options = HostRules::httpOptions('http.' . $method, $options);
                 // The headers and the body are made as the shop makes them, so what it refuses is refused here.
-                HostRules::httpSent($options);
-                $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
+                HostRules::httpSent($options, $c->room());
+                $url = EncodingFunctions::withQuery($url, $options['query'] ?? null, $c->room());
                 $answer = self::answer($answers, strtoupper($method), $url);
                 $http[] = ['method' => strtoupper($method), 'url' => $url, 'status' => $answer['status']];
 

@@ -11,11 +11,13 @@ use OrillaCart\Jobs\Infrastructure\Doctrine\JobTables;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Workers in the job_workers table, a row each, so many workers never write the same row; the restart request and
  * WP-Cron's last run in options, read straight from the database: WordPress caches options for the life of a
- * process, and a worker lives for hours.
+ * process, and a worker lives for hours. A worker's row is written in a transaction of its own (PLAN 1159), kept
+ * at once whatever its jobs do.
  */
 final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleListener, RemovesShopData
 {
@@ -23,21 +25,21 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
     public const string CRON = 'orillacart_jobs_cron';
     public const string LEFT_OUT = 'orillacart_jobs_left_out';
 
-    public function __construct(private JobTables $tables) {}
+    public function __construct(private JobTables $tables, private Transactions $transactions) {}
 
     public function heartbeat(Heartbeat $beat): void
     {
-        $this->tables->connection()->executeStatement(
+        $this->transactions->run(fn() => $this->tables->connection()->executeStatement(
             "INSERT INTO {$this->tables->workers()} (name, queues, started_at, seen_at, working, jobs_done, memory) VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE queues = VALUES(queues), started_at = VALUES(started_at), seen_at = VALUES(seen_at),
                  working = VALUES(working), jobs_done = VALUES(jobs_done), memory = VALUES(memory)",
             [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), UtcDateTimeType::text($beat->startedAt), UtcDateTimeType::text($beat->now), $beat->working, $beat->jobsDone, $beat->memory],
-        );
+        ));
     }
 
     public function forget(string $worker): void
     {
-        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE name = ?", [$worker]);
+        $this->transactions->run(fn() => $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE name = ?", [$worker]));
     }
 
     public function workers(\DateTimeImmutable $since): array
@@ -60,7 +62,7 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
 
     public function prune(\DateTimeImmutable $before): void
     {
-        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE seen_at < ?", [UtcDateTimeType::text($before)]);
+        $this->transactions->run(fn() => $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE seen_at < ?", [UtcDateTimeType::text($before)]));
     }
 
     public function restartRequestedAt(): ?\DateTimeImmutable

@@ -1,8 +1,9 @@
 import { Button, CheckboxControl, Notice } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../../shared/api';
+import { useAction, useServer } from '../../shared/query';
 import {
 	applyPlan,
 	fetchOpening,
@@ -10,7 +11,7 @@ import {
 	fetchSetup,
 	type Plan,
 	saveAnswers,
-	type SetupResult,
+	setupKeys,
 } from '../api';
 import { answered, flag, type StepProps } from './types';
 import { Skeleton } from '../../shared/ui';
@@ -35,45 +36,55 @@ const STEP_NAMES: Record< string, string > = {
  * @param root0.fail
  */
 export function ReviewStep( { answers, next, fail }: StepProps ) {
-	const [ soon, setSoon ] = useState< boolean | null >(
+	// The owner's answer on opening; null while the step's own suggestion stands.
+	const [ chosen, setChosen ] = useState< boolean | null >(
 		answers.opening
 			? flag( answered( answers, 'opening' ), 'opens_soon', true )
 			: null
 	);
-	const [ plan, setPlan ] = useState< Plan | null >( null );
-	const [ replace, setReplace ] = useState< string[] >( [] );
-	const [ result, setResult ] = useState< SetupResult | null >( null );
-	const [ busy, setBusy ] = useState( false );
-
-	const load = ( opensSoon: boolean ) => {
-		setPlan( null );
-		saveAnswers( 'opening', { opens_soon: opensSoon } )
-			.then( fetchPlan )
-			.then( ( found ) => {
-				setPlan( found );
-				setReplace(
-					found.changes
-						.filter( ( change ) => change.replace )
-						.map( ( change ) => change.key )
-				);
-			} )
-			.catch( fail );
-	};
-	useEffect( () => {
-		if ( soon !== null ) {
-			load( soon );
-			return;
+	// Each choice, and each plan the shop moved on from, asks for the plan anew: only the latest one shows.
+	const [ turn, setTurn ] = useState( 0 );
+	// What the owner ticked to replace, for the plan they ticked it in.
+	const [ ticked, setTicked ] = useState< {
+		fingerprint: string;
+		keys: string[];
+	} | null >( null );
+	const setup = useServer( setupKeys.setup, fetchSetup, {
+		enabled: chosen === null,
+		onError: fail,
+	} ).data;
+	const opening = useServer( setupKeys.opening, fetchOpening, {
+		enabled: chosen === null,
+		onError: fail,
+	} ).data;
+	// Not asked yet: "Opening soon" for a shop not set up and open already.
+	const suggested =
+		setup === undefined || opening === undefined
+			? null
+			: ! setup.finished || opening.opens_soon;
+	const soon = chosen ?? suggested;
+	const plan: Plan | null =
+		useServer(
+			setupKeys.plan( soon ?? false, turn ),
+			() =>
+				saveAnswers( 'opening', { opens_soon: soon ?? false } ).then(
+					fetchPlan
+				),
+			{ enabled: soon !== null, onError: fail }
+		).data ?? null;
+	const apply = useAction(
+		( chosenPlan: { fingerprint: string; replace: string[] } ) =>
+			applyPlan( chosenPlan.fingerprint, chosenPlan.replace ),
+		{
+			onError: ( error: unknown ) => {
+				// A plan the shop moved on from: show the new one.
+				fail( errorMessage( error ) );
+				setTurn( ( at ) => at + 1 );
+			},
 		}
-		// Not asked yet: "Opening soon" for a shop not set up and open already.
-		Promise.all( [ fetchSetup(), fetchOpening() ] )
-			.then( ( [ setup, opening ] ) => {
-				const first = ! setup.finished || opening.opens_soon;
-				setSoon( first );
-				load( first );
-			} )
-			.catch( fail );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
+	);
+	const result = apply.result ?? null;
+	const busy = apply.busy;
 
 	if ( plan === null || soon === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
@@ -84,6 +95,17 @@ export function ReviewStep( { answers, next, fail }: StepProps ) {
 	const warnings = plan.changes.filter(
 		( change ) => change.warning !== null
 	).length;
+	const replace =
+		ticked?.fingerprint === plan.fingerprint
+			? ticked.keys
+			: plan.changes
+					.filter( ( change ) => change.replace )
+					.map( ( change ) => change.key );
+	const setReplace = ( change: ( current: string[] ) => string[] ) =>
+		setTicked( {
+			fingerprint: plan.fingerprint,
+			keys: change( replace ),
+		} );
 
 	return (
 		<>
@@ -94,8 +116,8 @@ export function ReviewStep( { answers, next, fail }: StepProps ) {
 				) }
 				checked={ soon }
 				onChange={ ( on ) => {
-					setSoon( on );
-					load( on );
+					setChosen( on );
+					setTurn( ( at ) => at + 1 );
 				} }
 			/>
 			{ plan.changes.length === 0 ? (
@@ -205,20 +227,13 @@ export function ReviewStep( { answers, next, fail }: StepProps ) {
 						next();
 						return;
 					}
-					setBusy( true );
-					applyPlan( plan.fingerprint, replace )
+					void apply
+						.run( { fingerprint: plan.fingerprint, replace } )
 						.then( ( applied ) => {
-							setResult( applied );
-							if ( applied.refused === null ) {
+							if ( applied?.refused === null ) {
 								next();
 							}
-						} )
-						.catch( ( error: unknown ) => {
-							// A plan the shop moved on from: show the new one.
-							fail( errorMessage( error ) );
-							load( soon );
-						} )
-						.finally( () => setBusy( false ) );
+						} );
 				} }
 			>
 				{ plan.changes.length === 0

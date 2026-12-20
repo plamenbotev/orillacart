@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Domain\EngineSettingsRepository;
 use OrillaCart\Search\Domain\SearchEngine;
@@ -18,7 +19,7 @@ use OrillaCart\Search\Domain\SearchEngine;
  * content read in a few queries, and one write for all of them, after which every job of the batch is reported. A
  * product with a sale ahead is built again when the sale starts or ends.
  */
-final readonly class IndexProducts implements JobHandler
+final readonly class IndexProducts implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'search.index';
 
@@ -95,6 +96,16 @@ final readonly class IndexProducts implements JobHandler
             }
             $this->index->put($documents);
         }
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return [];
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

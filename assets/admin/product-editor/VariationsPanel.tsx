@@ -6,7 +6,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -15,6 +15,7 @@ import {
 	saveVariation,
 	saveVariationContent,
 	type VariationContent,
+	variationContentKey,
 	type Attribute,
 	type Variation,
 	type VariationInput,
@@ -25,6 +26,8 @@ import { GalleryField, ImageField } from '../catalog/MediaFields';
 import { StockLevels } from './StockLevels';
 import { useConfirm } from '../shared/useConfirm';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { MoneyControl } from '../shared/MoneyControl';
 
 interface Props {
@@ -144,34 +147,42 @@ function VariationRow( {
 		variationInput( variation )
 	);
 	const [ confirmation, confirm ] = useConfirm();
-	const [ content, setContent ] = useState< VariationContent >( NO_CONTENT );
-	const [ savedContent, setSavedContent ] =
-		useState< VariationContent >( NO_CONTENT );
 	// Prices and sizes compare as numbers: "2.5" typed is "2.50" saved.
 	useUnsavedChanges(
-		differs( draft, variationInput( variation ), VARIATION_DECIMALS ) ||
-			differs( content, savedContent )
+		differs( draft, variationInput( variation ), VARIATION_DECIMALS )
 	);
 	const variationId = variation?.id;
-	useEffect( () => {
-		if ( variationId !== undefined ) {
-			fetchVariationContent( variationId )
-				.then( ( loaded ) => {
-					setContent( loaded );
-					setSavedContent( loaded );
-				} )
-				.catch( onError );
-		}
-	}, [ variationId, onError ] );
+	const loadedContent =
+		useServer(
+			variationContentKey( variationId ?? 0 ),
+			() => fetchVariationContent( variationId ?? 0 ),
+			{ enabled: variationId !== undefined, onError }
+		).data ?? NO_CONTENT;
+	// The text and pictures as typed; leaving with them changed asks first.
+	const text = useForm( loadedContent, { onError } );
+	const content = text.draft;
+	const setContent = text.set;
 	const save = () =>
-		saveVariation( productId, variation?.id ?? null, draft )
-			.then( ( saved ) => saveVariationContent( saved.id, content ) )
-			.then( () => {
+		void text
+			.save(
+				( sent ) =>
+					saveVariation(
+						productId,
+						variation?.id ?? null,
+						draft
+					).then( ( saved ) =>
+						saveVariationContent( saved.id, sent ).then(
+							() => saved.id
+						)
+					),
 				// What was typed is now what is saved: nothing left to ask about.
-				setSavedContent( content );
-				onChanged();
-			} )
-			.catch( onError );
+				{ form: ( _id, sent ) => sent }
+			)
+			.then( ( savedId ) => {
+				if ( savedId !== undefined ) {
+					onChanged();
+				}
+			} );
 
 	const chosen = ( attribute: Attribute ) =>
 		attribute.options.find( ( option ) =>

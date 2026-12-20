@@ -17,6 +17,8 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Payment\Domain\PaymentStatus;
+use OrillaCart\Shared\Domain\ProviderId;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Payment\PayPalNotifications;
 use PHPUnit\Framework\TestCase;
@@ -168,6 +170,26 @@ final class LateMoneyTest extends TestCase
         $order = $this->shop->orders->order($placed->number);
         self::assertCount(\count($notes), $order->notes);
         self::assertNull($order->attention);
+    }
+
+    public function testANotificationWithAnEventIdLongerThanTheShopKeepsIsRefusedBeforeItIsActedOn(): void
+    {
+        $placed = $this->place('stripe');
+        $session = $this->shop->stripeApi->complete('cs_test_1');
+        $session['payment_intent'] = 'pi_1';
+        $body = (string) json_encode(['id' => 'evt_' . str_repeat('1', ProviderId::LENGTH), 'object' => 'event', 'type' => 'checkout.session.completed', 'data' => ['object' => $session]]);
+        $time = $this->shop->clock->now()->getTimestamp();
+        $locks = $this->shop->transactions->locks;
+
+        try {
+            $this->shop->outcomes->notified('stripe', new Notification(['stripe-signature' => "t={$time},v1=" . hash_hmac('sha256', "{$time}.{$body}", self::STRIPE_SECRET)], $body));
+            self::fail('An event id the shop cannot keep was cut, or kept.');
+        } catch (RuleViolation $e) {
+            self::assertSame('orillacart_provider_id_too_long', $e->errorCode);
+        }
+
+        self::assertSame($locks, $this->shop->transactions->locks, 'refused before anything was locked, let alone changed (PLAN 1168)');
+        self::assertSame('pending_payment', $this->shop->orders->order($placed->number)->status);
     }
 
     private function place(string $gateway, int $quantity = 1): PlacedOrderView

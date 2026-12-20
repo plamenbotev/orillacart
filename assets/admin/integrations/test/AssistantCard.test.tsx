@@ -1,4 +1,6 @@
-import { render } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { AssistantCard } from '../AssistantCard';
 import type { AssistantCatalogue } from '../api';
@@ -37,5 +39,38 @@ describe( 'AssistantCard', () => {
 		expect( text ).not.toContain( 'Claude (claude.ai, Claude Desktop)' );
 		expect( text ).toContain( 'Authorization: Bearer oc_…' );
 		expect( text ).toContain( 'mcp-remote' );
+	} );
+
+	it( 'checks the connection, and says what the check found', async () => {
+		const fetched = jest.fn( () =>
+			Promise.resolve( {
+				status: 401,
+				json: () => Promise.resolve( {} ),
+			} as Response )
+		);
+		const before = window.fetch;
+		window.fetch = fetched;
+		try {
+			const user = userEvent.setup( { delay: null } );
+			render(
+				<AssistantCard catalogue={ catalogue( true ) } error={ null } />
+			);
+
+			await user.click(
+				screen.getByRole( 'button', { name: 'Check the connection' } )
+			);
+
+			expect(
+				await screen.findByText(
+					/the server drops the Authorization header/,
+					{
+						selector: '.components-notice__content',
+					}
+				)
+			).toBeVisible();
+			expect( fetched ).toHaveBeenCalledTimes( 1 );
+		} finally {
+			window.fetch = before;
+		}
 	} );
 } );

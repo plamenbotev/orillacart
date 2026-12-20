@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\AgentErrors;
+use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Agents\Infrastructure\WordPress\DatabaseIdempotentAnswers;
@@ -17,15 +18,18 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Platform\WordPress\Languages\WordPressContentLanguages;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Tests\Fixtures\Agents\SigningAgent;
+use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 
 /**
  * Design 75: a shopper's agent buys through UCP. It reads the shop's profile, finds a product as shoppers find it,
@@ -592,6 +596,62 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertIsString($content);
         self::assertStringContainsString((string) get_permalink($post), $content, 'where the buyer orders it');
         self::assertSame(['prod_' . $this->product], array_map(static fn(mixed $line): mixed => self::at($line, 'item', 'id'), self::list($made['line_items'] ?? null)), 'the rest of the cart is made');
+
+        // PLAN 1021: the catalogue says so before the agent tries, of that product alone, with where it is ordered.
+        $found = $this->body($this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $this->product, 'prod_' . $post]]));
+        self::assertNull(UcpSchemas::wrongAnswer('/ucp/catalog/lookup', $this->ucpRequest('POST', '/ucp/catalog/lookup', ['ids' => ['prod_' . $post]])), 'the messages are in UCP\'s shape');
+        $mug = array_search('prod_' . $post, array_column(self::list($found['products'] ?? null), 'id'), true);
+        self::assertIsInt($mug);
+        $told = self::list($found['messages'] ?? null);
+        self::assertCount(1, $told, 'nothing is said of a product an agent can order');
+        self::assertSame(['info', 'buyer_input_required', '$.products[' . $mug . ']'], [self::at($told, 0, 'type'), self::at($told, 0, 'code'), self::at($told, 0, 'path')]);
+        $said = self::at($told, 0, 'content');
+        self::assertIsString($said);
+        self::assertStringContainsString((string) get_permalink($post), $said);
+    }
+
+    /**
+     * PLAN 1017: an agent that says which language the buyer reads (UCP's context.language, else Accept-Language) is
+     * answered in it where the shop has it: the products' names from their translations, the shop's words in the
+     * messages. A language the shop has not is answered in the shop's own. Polylang or WPML is the fake one of the
+     * unit tests, put where the site's would be.
+     */
+    public function testTheAgentIsAnsweredInTheLanguageTheBuyerReadsWhereTheShopHasIt(): void
+    {
+        $german = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Agentenführer', 'post_status' => 'publish']);
+        self::assertIsInt($german);
+        $this->posts[] = $german;
+        $languages = new FakeContentLanguages();
+        $languages->translate(['en' => $this->product, 'de' => $german]);
+        $container = self::kernel()->container();
+        $ucp = $container->get(UcpService::class);
+        self::assertInstanceOf(UcpService::class, $ucp);
+        $translations = $container->get(ProductTranslations::class);
+        self::assertInstanceOf(ProductTranslations::class, $translations);
+        $content = new \ReflectionProperty(ProductTranslations::class, 'languages')->getValue($translations);
+        self::assertInstanceOf(WordPressContentLanguages::class, $content);
+        $plugin = new \ReflectionProperty(WordPressContentLanguages::class, 'plugin');
+        $was = $plugin->getValue($content);
+        $plugin->setValue($content, $languages);
+        $words = static fn(string $translated, string $text): string => determine_locale() === 'de_DE' && $text === 'The buyer\'s email is required.' ? 'Die E-Mail-Adresse des Käufers fehlt.' : $translated;
+        add_filter('gettext_orillacart', $words, 10, 2);
+        $call = static fn(string $operation, array $arguments, string $accept = ''): array => $ucp->call(new UcpRequest($operation, $arguments, self::AGENT, $operation === 'create_checkout' ? 'key-' . uniqid() : null, (string) wp_json_encode($arguments), new SignedMessage('POST', 'shop.example', '/ucp', '', [], ''), null, $accept))['body'];
+        $title = static fn(array $body): string => \is_string($named = self::at($body, 'products', 0, 'title')) ? $named : '';
+        try {
+            $ids = ['ids' => ['prod_' . $this->product]];
+            self::assertSame('Agentenführer', $title($call('lookup_catalog', $ids, 'de-CH, de;q=0.9, en;q=0.5')), 'by Accept-Language');
+            self::assertSame('Agentenführer', $title($call('lookup_catalog', $ids + ['context' => ['language' => 'de']], 'en')), 'context.language stands over Accept-Language');
+            self::assertStringStartsWith('Agent guide', $title($call('lookup_catalog', $ids + ['context' => ['language' => 'ja']], 'de')), 'a language the shop has not: the shop\'s own, not Accept-Language either');
+            self::assertStringStartsWith('Agent guide', $title($call('lookup_catalog', $ids)), 'none asked: the shop\'s own');
+
+            $session = $call('create_checkout', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'context' => ['language' => 'de-DE']]);
+            self::assertSame('Agentenführer', self::at($session, 'line_items', 0, 'item', 'title'));
+            self::assertContains('Die E-Mail-Adresse des Käufers fehlt.', array_column(self::list($session['messages'] ?? null), 'content'));
+            self::assertSame('en_US', determine_locale(), 'the request\'s language is the site\'s again after the call');
+        } finally {
+            remove_filter('gettext_orillacart', $words, 10);
+            $plugin->setValue($content, $was);
+        }
     }
 
     /**

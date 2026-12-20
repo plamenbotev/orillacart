@@ -141,6 +141,13 @@ export interface ShippingMethod {
 
 const BASE = '/orillacart/v1';
 
+/** The keys of the shipping data in the page's cache (shared/query). */
+export const shippingKeys = {
+	carriers: [ 'shipping', 'carriers' ] as const,
+	classes: [ 'shipping', 'classes' ] as const,
+	methods: [ 'shipping', 'methods' ] as const,
+};
+
 export function fetchCarriers(): Promise< Carrier[] > {
 	return apiFetch< Carrier[] >( { path: `${ BASE }/carriers` } );
 }

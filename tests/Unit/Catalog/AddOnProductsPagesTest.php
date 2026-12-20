@@ -23,7 +23,7 @@ final class AddOnProductsPagesTest extends TestCase
                 $shop->products->save($id, new SaveProduct('5'));
             }
         }
-        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products);
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
 
         $first = $products->found(words: 'Mug', limit: 10, page: 1);
         self::assertCount(9, $first->products);
@@ -48,7 +48,7 @@ final class AddOnProductsPagesTest extends TestCase
             $shop->content->add($en + 2, 'Mug fr ' . $n);
             $shop->contentLanguages->translate(['en' => $en, 'de' => $en + 1, 'fr' => $en + 2]);
         }
-        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products);
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
 
         $ids = [];
         $page = 1;

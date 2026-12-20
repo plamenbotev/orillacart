@@ -7,6 +7,7 @@ namespace OrillaCart\Cart\Domain;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Domain\Money;
 
 /**
@@ -105,14 +106,9 @@ class Cart
         private ?int $customerId,
         \DateTimeImmutable $now,
     ) {
-        $this->tokenHash = self::hash($token);
+        $this->tokenHash = IssuedTokens::digest($token);
         $this->lines = new ArrayCollection();
         $this->updatedAt = $now;
-    }
-
-    public static function hash(#[\SensitiveParameter] string $token): string
-    {
-        return hash('sha256', $token);
     }
 
     public function id(): int
@@ -129,12 +125,12 @@ class Cart
     /** Whether the token is the cart's now: a cart a customer took has a new one. */
     public function isKeyedBy(#[\SensitiveParameter] string $token): bool
     {
-        return hash_equals($this->tokenHash, self::hash($token));
+        return hash_equals($this->tokenHash, IssuedTokens::digest($token));
     }
 
     public function rekey(#[\SensitiveParameter] string $token): void
     {
-        $this->tokenHash = self::hash($token);
+        $this->tokenHash = IssuedTokens::digest($token);
     }
 
     /** A customer who logged in keeps the cart they filled as a visitor. */
@@ -527,13 +523,13 @@ class Cart
     /** A new token for the reminder's link; the one before stops working. */
     public function recoverWith(#[\SensitiveParameter] string $token): void
     {
-        $this->recoverHash = self::hash($token);
+        $this->recoverHash = IssuedTokens::digest($token);
     }
 
     /** Whether the reminder's link with this token still opens the cart: it does until it brought the cart back. */
     public function hasRecoverToken(#[\SensitiveParameter] string $token): bool
     {
-        return $this->recoverHash !== null && hash_equals($this->recoverHash, self::hash($token));
+        return $this->recoverHash !== null && hash_equals($this->recoverHash, IssuedTokens::digest($token));
     }
 
     /**

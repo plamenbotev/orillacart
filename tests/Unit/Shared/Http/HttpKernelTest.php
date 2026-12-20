@@ -240,7 +240,7 @@ final class HttpKernelTest extends TestCase
         $responder = new JsonResponder(new SerializerFactory()->create(), $psr17, $psr17);
 
         return new HttpKernel(
-            new ErrorMiddleware($responder, $this->logger, new GettextTranslations()),
+            new ErrorMiddleware($responder, $this->logger, new GettextTranslations(), new RouteAccess($this->authorization)),
             new AuthorizationMiddleware(new RouteAccess($this->authorization)),
             new CsrfMiddleware($this->csrf),
             [],

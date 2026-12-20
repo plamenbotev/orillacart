@@ -29,10 +29,11 @@ final class InMemoryPaymentRepository implements PaymentRepository
         return $lock || $payment === null ? $payment : $this->read($payment);
     }
 
+    /** Letter case aside, as the column's _ci collation compares (PLAN 1160). */
     public function findByReference(string $gateway, string $reference): ?Payment
     {
         foreach ($this->payments as $payment) {
-            if ($payment->gateway() === $gateway && $payment->reference() === $reference) {
+            if (MappedKeys::same($payment->gateway(), $gateway) && $payment->reference() !== null && MappedKeys::same($payment->reference(), $reference)) {
                 return $this->read($payment);
             }
         }
@@ -43,7 +44,7 @@ final class InMemoryPaymentRepository implements PaymentRepository
     public function findByTransaction(string $gateway, string $transactionId): ?Payment
     {
         foreach ($this->payments as $payment) {
-            if ($payment->gateway() === $gateway && $payment->transactionId() === $transactionId) {
+            if (MappedKeys::same($payment->gateway(), $gateway) && $payment->transactionId() !== null && MappedKeys::same($payment->transactionId(), $transactionId)) {
                 return $this->read($payment);
             }
         }

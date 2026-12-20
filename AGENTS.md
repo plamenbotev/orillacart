@@ -96,6 +96,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   A request says what it means: "all" is a field left out, never an empty list; a create refuses what exists.
   Only `Transactions::run()` opens one (a repository never does); what must be kept whatever the outcome (a
   failure counted, a run log) waits for `Transactions::afterwards()`, and a file is deleted through `OnceKept`.
+  A write statement of the plugin outside one breaks a contract (`WritesInTransaction`); only migrations and
+  uninstall run `apart()`. An event whose listeners write is sent inside the transaction.
 - **Two writers:** an entity changed after it is made carries `#[ORM\Version]`, one that is only added is
   `readOnly`; a statement past the entities moves the version. A limit shared by buyers is a conditional update
   or a unique key, never a count read before the change. What a transaction will change is read locked at its
@@ -104,23 +106,28 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 - **The fakes are as strict as the real thing.** An in-memory store of an entity with a unique key calls
   `MappedKeys::refuseDuplicate()` (it reads the mapping, refuses text longer than its column and compares keys as
   MySQL's `_ci` collation does), one without keys `refuseTooLong()`; a port with a real and a fake implementation
-  has one contract test run on both. The test transactions roll back what the stores wrote and refuse a lock
-  after an unlocked read of the same row.
-- **A view names the right it needs** (`#[Shows]`); the route's right is not enough. A job's payload shows in the
-  jobs screens only as far as its handler's `ShowsPayload` allow-list says.
+  has one contract test run on both (`PortContractsTest` finds the pairs and names those not held yet: take one
+  off its list, never add one). The test transactions roll back what the stores wrote and refuse a lock after
+  an unlocked read of the same row.
+- **A view names the right it needs** (`#[Shows]`); the route's right is not enough, and an error's details are
+  checked as an answer is. A job's payload and key show in the jobs screens only as far as its handler's
+  `ShowsPayload` says; its `describe()` is always shown and names no one.
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
-  output; a host limit is not catchable by the script.
+  output; what is sent on (an HTTP body, a route's answer) is held to the room the run has left, and a value kept
+  with a cap is walked before it is written (`Ops::jsonOver`). A host limit is not catchable by the script.
 - **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock, and
   read text through `ShopTime` (a PHPStan rule refuses a date made from text without its zone). Every stored moment
   is written in UTC (`UtcDateTimeType`); SQL written by hand passes moments through `UtcDateTimeType::text()`.
 - **Money:** a shop's decimals have one owner (`SettingsView::decimalsOf()`); a payment API's minor units go
   through `MinorUnits`. What refunding items is worth is the returns' answer (`ItemRefunds`), never a screen's.
+  A measure in other units has one owner (`MeasureConversion`); the SQL is written from it.
 - **Contracts and invariants.** Data that must hold (money, stock) is an invariant that always throws. A rule
   of the code is `Contract::holds()`: it throws in tests and with `WP_DEBUG`, and logs in production. Do not
   use PHP's `assert()` for either: production servers switch it off.
 - **Admin scripts** load and save through TanStack Query and `useForm` (`orillacart/latest-answer` refuses a
-  server's answer put into state by hand); pickers keep ids; amounts are `MoneyControl`. **Storefront** forms send
-  through `send()`.
+  server's answer put into state by hand, following the answer through every value made from it); what an action
+  answers once goes through `useAction()`; pickers keep ids; amounts are `MoneyControl`. **Storefront** forms
+  send through `send()`.
 
 **Tests**
 

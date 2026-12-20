@@ -19,7 +19,6 @@ import {
 	Page,
 	Row,
 	Section,
-	useSave,
 } from '../shared/ui';
 import {
 	fetchPaymentMethods,
@@ -29,7 +28,7 @@ import {
 	type PaymentTranslations,
 	savePaymentMethod,
 } from './api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { useForm } from '../shared/useForm';
 import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { remember, useServer } from '../shared/query';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
@@ -174,13 +173,13 @@ const inputOf = ( method: PaymentMethod ): PaymentMethodInput => ( {
 } );
 
 function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
-	const [ draft, setDraft ] = useState< PaymentMethodInput >(
-		inputOf( method )
-	);
 	// The fees compare as numbers: "2.5" typed is "2.50" saved.
-	useUnsavedChanges(
-		differs( draft, inputOf( method ), [ 'fee', 'fee_percent' ] )
-	);
+	const form = useForm( inputOf( method ), {
+		onError,
+		decimals: [ 'fee', 'fee_percent' ],
+	} );
+	const draft = form.draft;
+	const setDraft = form.set;
 	const languages = useOtherLanguages();
 	const translate = (
 		field: keyof PaymentTranslations,
@@ -203,37 +202,32 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 	const [ countries, setCountries ] = useState(
 		method.countries.join( ', ' )
 	);
-	const [ busy, save ] = useSave( onError );
+	const busy = form.busy;
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		void save(
-			() =>
-				savePaymentMethod( method.gateway, {
-					...draft,
-					fee: draft.fee.trim() === '' ? '0' : draft.fee.trim(),
-					fee_percent:
-						draft.fee_percent.trim() === ''
-							? '0'
-							: draft.fee_percent.trim(),
-				} ),
-			( saved ) =>
-				sprintf(
-					/* translators: %s: payment method name */
-					__( '%s saved.', 'orillacart' ),
-					saved.name
-				)
-		).then( ( saved ) => {
-			if ( saved ) {
-				setDraft( {
-					...draft,
-					settings: saved.settings,
-					fee: saved.fee,
-					fee_percent: saved.fee_percent,
-				} );
-				onSaved( saved );
-			}
-		} );
+		void form
+			.save(
+				( sent ) =>
+					savePaymentMethod( method.gateway, {
+						...sent,
+						fee: sent.fee.trim() === '' ? '0' : sent.fee.trim(),
+						fee_percent:
+							sent.fee_percent.trim() === ''
+								? '0'
+								: sent.fee_percent.trim(),
+					} ),
+				{
+					form: inputOf,
+					saved: ( saved ) =>
+						sprintf(
+							/* translators: %s: payment method name */
+							__( '%s saved.', 'orillacart' ),
+							saved.name
+						),
+				}
+			)
+			.then( ( saved ) => saved && onSaved( saved ) );
 	};
 	const setSetting = ( key: string, value: string | boolean ) =>
 		setDraft( {

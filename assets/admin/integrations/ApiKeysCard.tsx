@@ -12,7 +12,7 @@ import { __ } from '@wordpress/i18n';
 
 import { shopDateTime } from '../shared/dates';
 import { errorMessage } from '../shared/api';
-import { reload, useServer } from '../shared/query';
+import { reload, useAction, useServer } from '../shared/query';
 import { useConfirm } from '../shared/useConfirm';
 import { useForm } from '../shared/useForm';
 import { AssistantModal } from './AssistantModal';
@@ -54,7 +54,6 @@ interface Props {
  */
 export function ApiKeysCard( { catalogue }: Props ) {
 	const [ choosing, setChoosing ] = useState< ApiKey | null >( null );
-	const [ made, setMade ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ confirmation, confirm ] = useConfirm();
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
@@ -68,6 +67,14 @@ export function ApiKeysCard( { catalogue }: Props ) {
 	// No role is chosen for the manager: what a key may touch is theirs to say.
 	const form = useForm( NEW_KEY, { onError: fail } );
 	const { name, scope, role } = form.draft;
+	// A new key shows once, from the answer that made it.
+	const create = useAction(
+		( key: typeof NEW_KEY ) =>
+			createApiKey( key.name, key.scope, key.role ),
+		{ onError: fail }
+	);
+	const made = create.result?.key ?? null;
+	const busy = create.busy;
 
 	return (
 		<Card className="orillacart-card">
@@ -95,7 +102,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					</Notice>
 				) }
 				{ made !== null && (
-					<Notice status="success" onRemove={ () => setMade( null ) }>
+					<Notice status="success" onRemove={ create.clear }>
 						<p>
 							{ __(
 								'Copy the key now: it is not shown again.',
@@ -219,22 +226,13 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					className="orillacart-api-keys__new"
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						void form
-							.save(
-								( key ) =>
-									createApiKey(
-										key.name,
-										key.scope,
-										key.role
-									),
-								{ form: () => NEW_KEY }
-							)
-							.then( ( created ) => {
-								if ( created !== undefined ) {
-									setMade( created.key );
-									void load();
-								}
-							} );
+						setError( null );
+						void create.run( form.draft ).then( ( created ) => {
+							if ( created !== undefined ) {
+								form.reset( NEW_KEY );
+								void load();
+							}
+						} );
 					} }
 				>
 					<TextControl
@@ -279,10 +277,8 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					<Button
 						variant="secondary"
 						type="submit"
-						disabled={
-							name.trim() === '' || role === '' || form.busy
-						}
-						isBusy={ form.busy }
+						disabled={ name.trim() === '' || role === '' || busy }
+						isBusy={ busy }
 					>
 						{ __( 'Make the key', 'orillacart' ) }
 					</Button>

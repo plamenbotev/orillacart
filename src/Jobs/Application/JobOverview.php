@@ -74,7 +74,7 @@ final readonly class JobOverview
             $runner,
             $cronRanAt?->format(\DATE_ATOM),
             $this->failed->count(),
-            array_map(fn(ScheduledJobView $job): ScheduledJobView => $job->shown($this->about($job->type, $job->payload, $job->uniqueKey), $this->shownPayload($job->type, $job->payload)), $this->queue->scheduled($now, self::SCHEDULED)),
+            array_map(fn(ScheduledJobView $job): ScheduledJobView => $job->shown($this->about($job->type, $job->payload, $job->uniqueKey), ...$this->shownPayload($job->type, $job->payload, $job->uniqueKey)), $this->queue->scheduled($now, self::SCHEDULED)),
             $hours,
             self::byDay($this->queue->history($now->setTime(0, 0)->modify('-29 days'))),
             $now->format(\DATE_ATOM),
@@ -89,7 +89,7 @@ final readonly class JobOverview
         $type = $query->type === '' ? null : $query->type;
         $total = $this->failed->count($type);
         $jobs = array_map(
-            fn(FailedJobView $job): FailedJobView => $job->shown($this->about($job->type, $job->payload, $job->uniqueKey), $this->shownPayload($job->type, $job->payload)),
+            fn(FailedJobView $job): FailedJobView => $job->shown($this->about($job->type, $job->payload, $job->uniqueKey), ...$this->shownPayload($job->type, $job->payload, $job->uniqueKey)),
             $this->failed->list($type, $query->perPage, ($query->page - 1) * $query->perPage),
         );
 
@@ -127,23 +127,26 @@ final readonly class JobOverview
     }
 
     /**
-     * The part of a job's payload the screens may show (PLAN 1148): they are open to staff who may only see the
-     * settings, and a payload can hold an address, a name, a code or a whole email. Only a handler that says what of
-     * its payload is plain (ShowsPayload) has any of it shown; null leaves the payload and the unique key out.
+     * The part of a job's payload and unique key the screens may show (PLAN 1148, 1163): they are open to staff who
+     * may only see the settings, and a payload or a key can hold an address, a name, a code or a whole email. Only
+     * a handler that says what of them is plain (ShowsPayload) has any of it shown; a null payload leaves both out.
      *
      * @param array<string, mixed> $payload
      *
-     * @return array<string, mixed>|null
+     * @return array{array<string, mixed>|null, string|null} the payload shown, and the key
      */
-    private function shownPayload(string $type, array $payload): ?array
+    private function shownPayload(string $type, array $payload, ?string $uniqueKey): array
     {
         try {
             $handler = $this->handlers->get($type);
         } catch (\LogicException) {
-            return null;
+            return [null, null];
+        }
+        if (!$handler instanceof ShowsPayload) {
+            return [null, null];
         }
 
-        return $handler instanceof ShowsPayload ? $handler->shownPayload($payload) : null;
+        return [$handler->shownPayload($payload), $uniqueKey === null ? null : $handler->shownKey($uniqueKey)];
     }
 
     /**

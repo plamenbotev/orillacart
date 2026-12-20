@@ -12,6 +12,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /**
@@ -19,7 +20,7 @@ use OrillaCart\Shared\Extension\InstalledExtensions;
  * a country's platform), one job for each, in the background, and reports each as it is handed on. A sender that
  * fails is tried again later, then the job is failed for the shop to look at.
  */
-final readonly class SendEInvoices implements JobHandler
+final readonly class SendEInvoices implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'invoice.send';
 
@@ -76,6 +77,16 @@ final readonly class SendEInvoices implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['number' => true, 'sender' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

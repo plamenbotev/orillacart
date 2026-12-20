@@ -12,7 +12,8 @@ index, so a report over a year of a busy shop stays quick, and placing orders ne
 
 - `report_orders`: one row per order: its day on the shop's calendar (site time zone), status, whether it counts
   (processing, shipped, completed, refunded), customer key (account, or guest email), country, payment, shipping,
-  items, gross, discount, shipping, tax and total.
+  items, gross, discount, shipping, tax and total, and whether it is its customer's first paid order (`first_paid`,
+  kept by the store whenever it writes any order of the customer, PLAN 1034).
 - `report_order_lines`: product, variation, quantity and net (line total less its discount).
 - `report_order_coupons`: code (an automatic discount by its description) and amount.
 - `report_refunds`: money given back, on the day it went back, not the order's day.
@@ -24,8 +25,11 @@ changing the site's time zone.
 ## Figures
 
 Net sales = gross − discounts − refunds. Total sales = what customers paid − refunds. Average order = what customers
-paid ÷ orders. A new customer's order is their first paid one (by account, or by email for guests); the query asks
-the `(customer_key, placed_at)` index. Figures are in the shop's currency; orders paid in others are left out and
+paid ÷ orders. A new customer's order is their first paid one (by account, or by email for guests; the earliest
+placed, the lower number first on the same second). The store marks it as it writes the orders' facts: with the
+orders of the batch it reads every paid order of the customers they were and are of, locked, through the
+`(customer_key, counted, placed_at)` index, so a cancelled, refunded, erased, deleted or test order moves the mark,
+and two workers writing one customer's orders wait for each other. The reports only sum the mark. Figures are in the shop's currency; orders paid in others are left out and
 named. Categories are the products' current ones; a product in two categories counts in both.
 
 ## Screen (Shop → Reports)

@@ -87,6 +87,22 @@ final class CartServiceTest extends TestCase
         $this->shop->carts->add(new CartOwner(null), new AddToCart(10, [99999]));
     }
 
+    /**
+     * PLAN 1021: whether a product goes in a cart only with a choice made is asked as adding it asks, so a shopper's
+     * agent is told before it tries.
+     */
+    public function testWhetherAProductWantsAChoiceIsAskedAsAddingItAsks(): void
+    {
+        $this->shop->content->add(30, 'Engraved mug');
+        $this->shop->products->save(30, new SaveProduct('12', attributes: [new SaveAttribute('Engraving', [new SaveOption('Initials'), new SaveOption('Name')], required: true)]));
+
+        self::assertFalse($this->shop->carts->wantsChoices(10), 'an option that may be left out');
+        self::assertTrue($this->shop->carts->wantsChoices(30), 'an option that must be chosen');
+        self::assertSame([], $this->shop->carts->cart(new CartOwner(null))->cart->lines, 'asking changes nothing');
+        $this->expectException(InvalidSelection::class);
+        $this->shop->carts->add(new CartOwner(null), new AddToCart(30));
+    }
+
     public function testALineThatCanNoLongerBeOrderedIsShownWithItsProblem(): void
     {
         $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 4))->newToken);

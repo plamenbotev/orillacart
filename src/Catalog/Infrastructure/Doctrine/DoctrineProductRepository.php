@@ -22,6 +22,7 @@ use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Catalog\Domain\Variation;
+use OrillaCart\Shared\Domain\MeasureConversion;
 
 final readonly class DoctrineProductRepository implements ProductRepository
 {
@@ -483,8 +484,8 @@ final readonly class DoctrineProductRepository implements ProductRepository
      * Statements over the two tables instead of an entity each: they keep within one transaction and a request's
      * time on a catalog of tens of thousands. Each row they change moves its version, as a save would (design 79),
      * so a copy loaded before is refused when saved, and each product's updatedAt, so the editor open on one says
-     * it changed meanwhile rather than save its measures in the old unit. ROUND to four decimals, as measuredIn().
-     * The copies the request loaded already are read again.
+     * it changed meanwhile rather than save its measures in the old unit. Converted by MeasureConversion's rule, as measuredIn()
+     * converts one product (MeasureSql). The copies the request loaded already are read again.
      */
     public function convertMeasures(float $weightFactor, float $lengthFactor, \DateTimeImmutable $at): void
     {
@@ -492,10 +493,10 @@ final readonly class DoctrineProductRepository implements ProductRepository
         foreach ([Product::class, Variation::class] as $entity) {
             $metadata = $this->entityManager->getClassMetadata($entity);
             $column = static fn(string $field): string => $connection->quoteSingleIdentifier($metadata->getColumnName($field));
-            $sides = array_map(static fn(string $field): string => \sprintf('%1$s = ROUND(%1$s * :length, 4)', $column($field)), ['length', 'width', 'height']);
-            $set = [\sprintf('%1$s = ROUND(%1$s * :weight, 4)', $column('weight')), ...$sides, \sprintf('%1$s = %1$s + 1', $column('version'))];
+            $sides = array_map(static fn(string $field): string => $column($field) . ' = ' . MeasureSql::scaled($column($field), 'length'), ['length', 'width', 'height']);
+            $set = [$column('weight') . ' = ' . MeasureSql::scaled($column('weight'), 'weight'), ...$sides, \sprintf('%1$s = %1$s + 1', $column('version'))];
             $measured = implode(' OR ', array_map(static fn(string $field): string => $column($field) . ' IS NOT NULL', ['weight', 'length', 'width', 'height']));
-            $parameters = ['weight' => $weightFactor, 'length' => $lengthFactor];
+            $parameters = ['weight' => MeasureConversion::factor($weightFactor), 'length' => MeasureConversion::factor($lengthFactor)];
             if ($entity === Product::class) {
                 // Every product, as a variation's measures are its product's details too.
                 $set[] = \sprintf('%1$s = GREATEST(:at, %1$s + 1)', $column('updatedAt'));

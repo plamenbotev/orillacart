@@ -7,6 +7,7 @@ namespace OrillaCart\Audit\Application;
 use OrillaCart\Audit\Application\Dto\ProblemPage;
 use OrillaCart\Audit\Application\Dto\ProblemView;
 use OrillaCart\Audit\Domain\LoggedProblemRepository;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\LoggedText;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Clock\ClockInterface;
@@ -24,6 +25,7 @@ final readonly class ShopProblems
     public function __construct(
         private LoggedProblemRepository $problems,
         private ClockInterface $clock,
+        private Transactions $transactions,
         private ?Signatures $signatures = null,
     ) {}
 
@@ -43,13 +45,13 @@ final readonly class ShopProblems
     /** The shop looked at them: the list starts again. */
     public function clear(): void
     {
-        $this->problems->clear();
+        $this->transactions->run(fn() => $this->problems->clear());
     }
 
     /** Daily: forgets what was last seen more than a month ago. */
     public function forgetOld(): void
     {
-        $this->problems->forgetBefore($this->clock->now()->sub(new \DateInterval(self::KEPT)));
+        $this->transactions->run(fn() => $this->problems->forgetBefore($this->clock->now()->sub(new \DateInterval(self::KEPT))));
     }
 
     /**

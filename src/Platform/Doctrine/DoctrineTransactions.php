@@ -9,6 +9,7 @@ use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
+use OrillaCart\Platform\Doctrine\StrictMysqli\WritesInTransaction;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -79,8 +80,14 @@ final readonly class DoctrineTransactions implements Transactions
         // What WordPress had run when the handle's outermost transaction began: whether it wrote in it (PLAN 1137).
         $wordPressAt = $this->isOpen() ? null : RolledBackObjectCache::mark();
         $connection->beginTransaction();
-        // Only the shop's transactions satisfy FlushInTransaction, not one a repository begins itself (PLAN 1149).
+        // Only the shop's transactions satisfy FlushInTransaction, not one a repository begins itself (PLAN 1149), and
+        // only they let a statement written by hand change the database (PLAN 1159), on the handle they run on.
         FlushInTransaction::begun($connection);
+        $handle = $connection->getNativeConnection();
+        $handle = \is_object($handle) ? $handle : null;
+        if ($handle !== null) {
+            WritesInTransaction::begun($handle);
+        }
         $this->afterCommit->begin();
         try {
             $result = $work();
@@ -88,6 +95,9 @@ final readonly class DoctrineTransactions implements Transactions
             $connection->commit();
         } catch (\Throwable $e) {
             FlushInTransaction::ended($connection);
+            if ($handle !== null) {
+                WritesInTransaction::ended($handle);
+            }
             try {
                 // A commit that failed has ended the transaction already: rolling back then would throw in its place.
                 if ($connection->isTransactionActive()) {
@@ -114,6 +124,9 @@ final readonly class DoctrineTransactions implements Transactions
             throw $e instanceof OptimisticLockException ? new ChangedMeanwhile($e) : $e;
         }
         FlushInTransaction::ended($connection);
+        if ($handle !== null) {
+            WritesInTransaction::ended($handle);
+        }
         $this->afterCommit->commit();
 
         return $result;

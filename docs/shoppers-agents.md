@@ -59,8 +59,10 @@ only agents that sign their requests (see Signed requests).
   (`out_of_stock`, `item_unavailable`), never as an order changed silently.
 - **Products that need choices.** A product ordered with a choice or an answer (an option that is no variation,
   a bundle's parts, a text to print) is not put in a cart by an agent: its line comes back `item_unavailable`
-  with the shop's reason and the product's page, where the buyer orders it. The other lines are taken. An agent
-  cannot give those choices yet (PLAN 1021).
+  with the shop's reason and the product's page, where the buyer orders it. The other lines are taken. A search
+  or a lookup says so before the agent tries: a message for each such product, `type: info`,
+  `code: buyer_input_required`, `path: $.products[n]`, with its page; the shop asks as its cart asks (a product,
+  or its first variation, added with nothing chosen). An agent cannot give those choices yet (PLAN 1021).
 - **What else the checkout asks.** Questions the shop's checkout asks besides (an add-on's field, a checkout
   form's: a gift note, a VAT number) come back on a checkout session as messages, one each: `type: info`,
   `code: buyer_input_required`, `severity: requires_buyer_input`, saying the question, whether it must be
@@ -227,8 +229,14 @@ An agent may send hints with a search, a lookup or a session (UCP's `context`), 
   what brought the buyer: …"). Whether it is sent or not changes no answer.
 - The hints and the attribution are sealed with the session, are part of the buyer's export, and go when the
   buyer is erased.
-- Not read yet: `context.language` and `Accept-Language` (PLAN 1017): names come in the shop's main language.
-  `intent`, `eligibility`, `location` and `payment` are ignored.
+- `context.language`, else the request's `Accept-Language` (BCP 47 tags, with their `q` weights; REST and MCP
+  alike): the answer is in the first of them the shop has (PLAN 1017), as a storefront page in that language
+  answers (`RequestLanguage`, design 51): products' names and descriptions from their translations, the shop's
+  words in `messages`. A tag is matched whole (`fr-CA` to `fr_CA`) before its language alone (`fr` to `fr_FR`).
+  Only a language of the shop's Polylang or WPML is ever chosen; any other, or a shop with one language, is
+  answered in the shop's own. It is read on each request, not kept with the session: an agent sends it every time.
+  Protocol errors (a 4xx's `content`) stay in English, for the agent's developer.
+- `intent`, `eligibility`, `location` and `payment` are ignored.
 
 ## Which orders came through an agent
 

@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * Failed jobs in the failed_jobs table. A retry moves them back in one transaction; a unique job whose key is
- * already pending again is merged into that one.
+ * already pending again is merged into that one. Every change runs in the shop's transaction (PLAN 1159): the
+ * work's own when one is open, else one of its own.
  */
 final readonly class DbalFailedJobs implements FailedJobs
 {
-    public function __construct(private JobTables $tables) {}
+    public function __construct(private JobTables $tables, private Transactions $transactions) {}
 
     public function list(?string $type, int $limit, int $offset = 0): array
     {
@@ -65,7 +66,9 @@ final readonly class DbalFailedJobs implements FailedJobs
         $failed = $this->tables->failed();
         $moment = UtcDateTimeType::text($now);
 
-        return $this->tables->connection()->transactional(static function (Connection $connection) use ($ids, $jobs, $failed, $moment): int {
+        $connection = $this->tables->connection();
+
+        return $this->transactions->run(static function () use ($connection, $ids, $jobs, $failed, $moment): int {
             [$where, $params] = self::which($ids);
             $connection->executeStatement(
                 "INSERT INTO {$jobs} (queue, type, unique_key, payload, available_at, created_at, version, attempts)
@@ -85,7 +88,7 @@ final readonly class DbalFailedJobs implements FailedJobs
         }
         [$where, $params] = self::which($ids);
 
-        return (int) $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()}{$where}", $params);
+        return $this->transactions->run(fn(): int => (int) $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()}{$where}", $params));
     }
 
     public function forgetMentioning(string $text): int
@@ -106,25 +109,25 @@ final readonly class DbalFailedJobs implements FailedJobs
                 $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
             }
         }
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $connection->executeStatement("DELETE FROM {$this->tables->failed()} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
-        }
+        $failed = $this->tables->failed();
+        $this->transactions->run(static function () use ($connection, $ids, $failed): void {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $connection->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
+            }
+        });
 
         return \count($ids);
     }
 
     public function prune(\DateTimeImmutable $before, array $keep = []): void
     {
-        if ($keep === []) {
-            $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE failed_at < ?", [UtcDateTimeType::text($before)]);
-
-            return;
-        }
-        $this->tables->connection()->executeStatement(
-            "DELETE FROM {$this->tables->failed()} WHERE failed_at < ? AND type NOT IN (?)",
-            [UtcDateTimeType::text($before), $keep],
-            [ParameterType::STRING, ArrayParameterType::STRING],
-        );
+        $this->transactions->run(fn() => $keep === []
+            ? $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE failed_at < ?", [UtcDateTimeType::text($before)])
+            : $this->tables->connection()->executeStatement(
+                "DELETE FROM {$this->tables->failed()} WHERE failed_at < ? AND type NOT IN (?)",
+                [UtcDateTimeType::text($before), $keep],
+                [ParameterType::STRING, ArrayParameterType::STRING],
+            ));
     }
 
     /**

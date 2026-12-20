@@ -11,7 +11,7 @@ import {
 	sendTestEmail,
 	setupKeys,
 } from '../api';
-import { remember, useServer } from '../../shared/query';
+import { remember, useAction, useServer } from '../../shared/query';
 import type { StepProps } from './types';
 import { Skeleton } from '../../shared/ui';
 
@@ -31,7 +31,28 @@ export function OpenStep( { fail }: StepProps ) {
 	// While the check runs again, it shows as loading, not as the answer before.
 	const report = readiness.fetching ? null : ( readiness.data ?? null );
 	const opensSoon = opening.data?.opens_soon ?? null;
-	const [ email, setEmail ] = useState< string | null >( null );
+	// What the latest test email came to: sent, refused, or why it could not be asked.
+	const [ unsent, setUnsent ] = useState< string | null >( null );
+	const emailed = useAction(
+		() =>
+			sendTestEmail().then( ( sent ) =>
+				sent.sent
+					? sprintf(
+							/* translators: %s: an email address */
+							__(
+								'A test order confirmation went to %s: see that it arrived, and not in spam.',
+								'orillacart'
+							),
+							sent.to
+						)
+					: __(
+							'The site could not send the test email: it needs a working mail setup, such as an SMTP plugin.',
+							'orillacart'
+						)
+			),
+		{ onError: ( error ) => setUnsent( errorMessage( error ) ) }
+	);
+	const email = emailed.result ?? unsent;
 	const [ busy, setBusy ] = useState( false );
 
 	const check = () => {
@@ -93,27 +114,9 @@ export function OpenStep( { fail }: StepProps ) {
 				</Button>{ ' ' }
 				<Button
 					variant="secondary"
-					onClick={ async () => {
-						let said: string;
-						try {
-							const sent = await sendTestEmail();
-							said = sent.sent
-								? sprintf(
-										/* translators: %s: an email address */
-										__(
-											'A test order confirmation went to %s: see that it arrived, and not in spam.',
-											'orillacart'
-										),
-										sent.to
-									)
-								: __(
-										'The site could not send the test email: it needs a working mail setup, such as an SMTP plugin.',
-										'orillacart'
-									);
-						} catch ( error ) {
-							said = errorMessage( error );
-						}
-						setEmail( said );
+					onClick={ () => {
+						setUnsent( null );
+						void emailed.run( undefined );
 					} }
 				>
 					{ __( 'Send a test email', 'orillacart' ) }

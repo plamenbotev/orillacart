@@ -53,7 +53,8 @@ final readonly class RouteDocumentation
 
         `{"code": "orillacart_…", "message": "…", "data": {"status": 422}}`, with `data.violations`
         (`[{"field", "message"}]`) for fields that are not valid. 401: log in, or a key the shop has not;
-        403: not allowed, or the nonce is missing or expired; 404: no such thing; 409: changed since it was loaded,
+        403: not allowed, or the nonce is missing or expired (also an error whose details would show staff a record
+        of a right they do not hold); 404: no such thing; 409: changed since it was loaded,
         nothing saved (`orillacart_stock_changed` lists the levels as they are now in `data.changed`,
         `orillacart_product_changed` has the product in `data.product`): show it and save again; 422: refused, as
         the message says; 429: too many tries, see `Retry-After`.

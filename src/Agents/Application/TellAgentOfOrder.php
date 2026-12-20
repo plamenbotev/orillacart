@@ -10,6 +10,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -20,7 +21,7 @@ use Psr\Clock\ClockInterface;
  * sent it. Nothing goes unsigned. An answer other than 2xx is tried again later. A platform whose profile names no
  * address is told nothing: it asks (get_order).
  */
-final readonly class TellAgentOfOrder implements JobHandler
+final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'agents.order_update';
     /** An https address, written with the characters an address has: no name and password, no fragment. */
@@ -71,6 +72,17 @@ final readonly class TellAgentOfOrder implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['order' => true, 'event' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): ?string
+    {
+        // Its key names the agent's session.
+        return null;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

@@ -278,7 +278,7 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
     {
         $event = json_decode($notification->body, true);
 
-        return \is_array($event) && \is_string($event['id'] ?? null) && $event['id'] !== '' ? mb_substr($event['id'], 0, 100) : null;
+        return \is_array($event) && \is_string($event['id'] ?? null) && $event['id'] !== '' ? $event['id'] : null;
     }
 
     public function paymentReference(Notification $notification): ?string

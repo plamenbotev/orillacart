@@ -36,6 +36,7 @@ use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -102,7 +103,7 @@ final readonly class AgentCheckouts
             [$token, $messages] = $this->fill(null, $lines);
             $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
             if ($token === null || $cartId === null) {
-                return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+                return ['error' => true, 'messages' => $messages !== [] ? $messages : [$this->message('error', 'item_unavailable', new Text('None of the items can be ordered.'), 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
             }
             $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $agent, $this->clock->now());
             if ($linked !== null) {
@@ -165,7 +166,7 @@ final readonly class AgentCheckouts
             [$token, $messages] = $this->fill(null, $lines);
             $cartId = $token === null ? null : $this->carts->contents(new CartOwner($token))?->cartId;
             if ($token === null || $cartId === null) {
-                return ['error' => true, 'messages' => $messages !== [] ? $messages : [self::message('error', 'item_unavailable', 'None of the items can be ordered.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+                return ['error' => true, 'messages' => $messages !== [] ? $messages : [$this->message('error', 'item_unavailable', new Text('None of the items can be ordered.'), 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
             }
             $session = AgentCheckout::cart($cartId, $token, $agent, $this->clock->now());
             if ($linked !== null) {
@@ -207,7 +208,7 @@ final readonly class AgentCheckouts
             $this->priceFor($context ?? $session->context());
             // Only while the cart is still the agent's: a buyer who logged in with it has it now.
             if ($session->isClaimed() || !$this->carts->clearVisitors($session->cartToken())) {
-                return new AgentReply($session->id(), [self::message('error', 'checkout_closed', 'The buyer has this cart in their account at the shop: it changes there.', 'requires_buyer_input')]);
+                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this cart in their account at the shop: it changes there.'), 'requires_buyer_input')]);
             }
             [, $messages] = $this->fill($session->cartToken(), $lines);
             $session->hinted($context, self::attribution($cart), $this->clock->now());
@@ -258,7 +259,7 @@ final readonly class AgentCheckouts
     /** @return Answer UCP answers a cart that is not there as an outcome, not as a missing page */
     private function noCart(): array
     {
-        return ['error' => true, 'messages' => [self::message('error', 'not_found', 'There is no such cart: it was ordered, cancelled, or ran out.', 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
+        return ['error' => true, 'messages' => [$this->message('error', 'not_found', new Text('There is no such cart: it was ordered, cancelled, or ran out.'), 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
     }
 
     /**
@@ -318,10 +319,10 @@ final readonly class AgentCheckouts
         return $this->replied($this->transactions->run(function () use ($id, $checkout, $linked, $lines): AgentReply {
             $session = $this->find($id, $linked);
             if ($session->isFinal() || $session->status($this->clock->now()) === AgentCheckout::CANCELED) {
-                return new AgentReply($session->id(), [self::message('error', 'checkout_closed', 'The checkout session is ' . $session->status($this->clock->now()) . '.', 'unrecoverable')]);
+                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', Text::of('The checkout session is %s.', $session->status($this->clock->now())), 'unrecoverable')]);
             }
             if ($session->isClaimed()) {
-                return new AgentReply($session->id(), [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
+                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout in their account at the shop: it changes there.'), 'requires_buyer_input')]);
             }
             $messages = [];
             $context = $this->context($checkout, $session->context());
@@ -329,7 +330,7 @@ final readonly class AgentCheckouts
             if ($lines !== null) {
                 // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
                 if (!$this->carts->clearVisitors($session->cartToken())) {
-                    return new AgentReply($session->id(), [self::message('error', 'checkout_closed', 'The buyer has this checkout in their account at the shop: it changes there.', 'requires_buyer_input')]);
+                    return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout in their account at the shop: it changes there.'), 'requires_buyer_input')]);
                 }
                 [, $messages] = $this->fill($session->cartToken(), $lines);
             }
@@ -463,9 +464,11 @@ final readonly class AgentCheckouts
             }
         });
 
-        $this->activity->forgetBefore($this->clock->now()->modify('-400 days'));
+        return $this->transactions->run(function () use ($before): int {
+            $this->activity->forgetBefore($this->clock->now()->modify('-400 days'));
 
-        return $this->sessions->forgetOlderThan($before);
+            return $this->sessions->forgetOlderThan($before);
+        });
     }
 
     /** An order deleted takes its sessions along. */
@@ -643,7 +646,7 @@ final readonly class AgentCheckouts
         foreach ($lines as $index => [$itemId, $quantity]) {
             $path = '$.line_items[' . $index . ']';
             if (preg_match(self::ITEM, $itemId, $match) !== 1) {
-                $messages[] = self::message('error', 'item_unavailable', \sprintf('"%s" is not an item of this shop.', $itemId), 'recoverable', $path);
+                $messages[] = $this->message('error', 'item_unavailable', Text::of('"%s" is not an item of this shop.', $itemId), 'recoverable', $path);
                 continue;
             }
             $productId = (int) $match[1];
@@ -652,7 +655,7 @@ final readonly class AgentCheckouts
                 if (isset($match[2])) {
                     $variation = array_values(array_filter($this->catalog->offer($productId)->variations, static fn(OfferedVariation $v): bool => $v->id === (int) $match[2]))[0] ?? null;
                     if ($variation === null) {
-                        $messages[] = self::message('error', 'item_unavailable', \sprintf('"%s" is not an item of this shop.', $itemId), 'recoverable', $path);
+                        $messages[] = $this->message('error', 'item_unavailable', Text::of('"%s" is not an item of this shop.', $itemId), 'recoverable', $path);
                         continue;
                     }
                     $optionIds = $variation->optionIds;
@@ -665,7 +668,7 @@ final readonly class AgentCheckouts
                 // print) is the buyer's to order on its page: an agent cannot give those yet, and it is never
                 // added without them (PLAN 678).
                 $page = $e instanceof InvalidSelection || $e instanceof InvalidFields ? $this->endpoints->product($productId) : null;
-                $messages[] = self::message('error', $stock ? 'out_of_stock' : 'item_unavailable', $this->translations->text($e->text) . ($page === null ? '' : ' It is ordered with choices an agent cannot make yet: the buyer orders it on its page, ' . $page), 'recoverable', $path);
+                $messages[] = $this->message('error', $stock ? 'out_of_stock' : 'item_unavailable', $page === null ? $e->text : Text::of('%1$s It is ordered with choices an agent cannot make yet: the buyer orders it on its page, %2$s', $e->text, $page), 'recoverable', $path);
             }
         }
 
@@ -811,7 +814,7 @@ final readonly class AgentCheckouts
                     billingCity: $address['address_locality'] ?? null,
                 ));
             } catch (RuleViolation $e) {
-                $messages[] = self::message('error', 'checkout_unavailable', $this->translations->text($e->text), 'recoverable', '$.line_items');
+                $messages[] = $this->message('error', 'checkout_unavailable', $e->text, 'recoverable', '$.line_items');
             }
         }
 
@@ -837,7 +840,7 @@ final readonly class AgentCheckouts
         foreach ($cart->lines as $index => $line) {
             $lines[] = $this->line($line, $view?->lines[$index] ?? null, $currency);
             if ($line->problem !== null) {
-                $messages[] = self::message($line->problem === CartLineView::CHANGED ? 'warning' : 'error', match ($line->problem) {
+                $messages[] = $this->message($line->problem === CartLineView::CHANGED ? 'warning' : 'error', match ($line->problem) {
                     CartLineView::INSUFFICIENT_STOCK => 'out_of_stock',
                     CartLineView::CHANGED => 'quantity_adjusted',
                     default => 'item_unavailable',
@@ -852,7 +855,7 @@ final readonly class AgentCheckouts
             // can tell the buyer before handing over (PLAN 670): theirs to answer there, and no lack of the session.
             // A cart is not yet anyone's to buy, and is asked nothing.
             foreach ($session->isCart() ? [] : $view->fields ?? [] as $field) {
-                $messages[] = self::message('info', 'buyer_input_required', self::question($field), 'requires_buyer_input');
+                $messages[] = $this->message('info', 'buyer_input_required', self::question($field), 'requires_buyer_input');
             }
         }
 
@@ -897,7 +900,7 @@ final readonly class AgentCheckouts
         $answer = ['id' => $session->id(), 'status' => $status] + ($session->shown() ?? ['currency' => $this->currencies->current(), 'line_items' => [], 'totals' => self::NOTHING]);
         if (!\in_array($status, [AgentCheckout::COMPLETED, AgentCheckout::CANCELED], true)) {
             $answer['status'] = AgentCheckout::REQUIRES_ESCALATION;
-            $messages[] = self::message('error', 'payment_required', 'The buyer has this checkout in their account at the shop, where they review and pay.', 'requires_buyer_input');
+            $messages[] = $this->message('error', 'payment_required', new Text('The buyer has this checkout in their account at the shop, where they review and pay.'), 'requires_buyer_input');
         }
         $answer += ['messages' => $messages, 'links' => [], 'expires_at' => $session->expiresAt()->format(\DATE_ATOM)];
         if ($session->buyer() !== []) {
@@ -922,15 +925,15 @@ final readonly class AgentCheckouts
     {
         $missing = $view === null || $lines === [];
         if (($session->buyer()['email'] ?? null) === null) {
-            $messages[] = self::message('error', 'field_required', 'The buyer\'s email is required.', 'recoverable', '$.buyer.email');
+            $messages[] = $this->message('error', 'field_required', new Text('The buyer\'s email is required.'), 'recoverable', '$.buyer.email');
             $missing = true;
         }
         if ($view !== null && $view->needsShipping) {
             if ($session->address() === null) {
-                $messages[] = self::message('error', 'field_required', 'Where it ships is required: an address with its country.', 'recoverable', '$.fulfillment.methods[0].destinations');
+                $messages[] = $this->message('error', 'field_required', new Text('Where it ships is required: an address with its country.'), 'recoverable', '$.fulfillment.methods[0].destinations');
                 $missing = true;
             } elseif ($session->shippingOption() === null || !\in_array($session->shippingOption(), array_map(static fn(ShippingChoiceView $o): string => $o->id, $view->shippingOptions), true)) {
-                $messages[] = self::message('error', 'field_required', $view->shippingOptions === [] ? 'The shop does not ship there.' : 'Choose one of the ways to ship.', 'recoverable', '$.fulfillment.methods[0].groups[0].selected_option_id');
+                $messages[] = $this->message('error', 'field_required', new Text($view->shippingOptions === [] ? 'The shop does not ship there.' : 'Choose one of the ways to ship.'), 'recoverable', '$.fulfillment.methods[0].groups[0].selected_option_id');
                 $missing = true;
             }
         }
@@ -940,7 +943,7 @@ final readonly class AgentCheckouts
         if ($missing) {
             return AgentCheckout::INCOMPLETE;
         }
-        $messages[] = self::message('error', 'payment_required', 'The buyer pays at the shop\'s checkout: open continue_url for them to review and pay.', 'requires_buyer_input');
+        $messages[] = $this->message('error', 'payment_required', new Text('The buyer pays at the shop\'s checkout: open continue_url for them to review and pay.'), 'requires_buyer_input');
 
         return AgentCheckout::REQUIRES_ESCALATION;
     }
@@ -1102,22 +1105,27 @@ final readonly class AgentCheckouts
     }
 
     /** A question of the shop's checkout in words: what it asks, whether it must be answered, what may be chosen. */
-    private static function question(AskedField $field): string
+    private static function question(AskedField $field): Text
     {
         $choices = array_map(static fn(array $choice): string => $choice['label'], \array_slice($field->choices, 0, 20));
+        $what = $field->label . ($field->help === '' ? '' : ' (' . $field->help . ')');
+        if ($choices !== []) {
+            $what = Text::of('%1$s. One of: %2$s', $what, implode(', ', $choices));
+        }
 
-        return \sprintf(
-            'At the shop\'s checkout the buyer is also asked%s: %s%s%s',
-            $field->required ? ' (required)' : ' (optional)',
-            $field->label,
-            $field->help === '' ? '' : ' (' . $field->help . ')',
-            $choices === [] ? '' : '. One of: ' . implode(', ', $choices),
-        );
+        return $field->required
+            ? Text::of('At the shop\'s checkout the buyer is also asked (required): %s', $what)
+            : Text::of('At the shop\'s checkout the buyer is also asked (optional): %s', $what);
     }
 
-    /** @return array<string, string> */
-    private static function message(string $type, string $code, string $content, string $severity, ?string $path = null): array
+    /**
+     * A message of UCP's, in the language the request is answered in (PLAN 1017): the shop's words translated,
+     * text of the shop's own (a line's name, the problem a cart found) as it is.
+     *
+     * @return array<string, string>
+     */
+    private function message(string $type, string $code, Text|string $content, string $severity, ?string $path = null): array
     {
-        return ['type' => $type, 'code' => $code, 'content' => $content, 'severity' => $severity] + ($path === null ? [] : ['path' => $path]);
+        return ['type' => $type, 'code' => $code, 'content' => $content instanceof Text ? $this->translations->text($content) : $content, 'severity' => $severity] + ($path === null ? [] : ['path' => $path]);
     }
 }

@@ -38,11 +38,12 @@ final readonly class FailedJobView
      * As the jobs screens show it: with what it is for, and only the part of its payload its handler allows.
      *
      * @param array<string, mixed>|null $payload null: neither the payload nor the unique key is shown
+     * @param string|null               $key     the unique key as its handler shows it, null: not at all
      */
-    public function shown(string $about, ?array $payload): self
+    public function shown(string $about, ?array $payload, ?string $key): self
     {
         return $payload === null
             ? new self($this->id, $this->queue, $this->type, null, [], $this->error, $this->attempts, $this->failedAt, $about, false)
-            : new self($this->id, $this->queue, $this->type, $this->uniqueKey, $payload, $this->error, $this->attempts, $this->failedAt, $about);
+            : new self($this->id, $this->queue, $this->type, $key, $payload, $this->error, $this->attempts, $this->failedAt, $about);
     }
 }

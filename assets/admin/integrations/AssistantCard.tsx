@@ -5,10 +5,9 @@ import {
 	CardHeader,
 	Notice,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { useBusy } from '../shared/useBusy';
+import { useAction } from '../shared/query';
 import { ConnectAssistant } from './ConnectAssistant';
 import type { AssistantCatalogue } from './api';
 
@@ -27,12 +26,10 @@ interface Props {
  * @param props.error     Why they could not be read.
  */
 export function AssistantCard( { catalogue, error }: Props ) {
-	const [ check, setCheck ] = useState< {
-		status: 'success' | 'warning' | 'error';
-		text: string;
-	} | null >( null );
 	// One check at a time: a second click waits for the first's answer.
-	const [ checking, run ] = useBusy();
+	const checked = useAction( checkConnection );
+	const check = checked.result ?? null;
+	const checking = checked.busy;
 	const count =
 		catalogue?.areas.reduce(
 			( sum, area ) => sum + area.tools.length,
@@ -111,13 +108,7 @@ export function AssistantCard( { catalogue, error }: Props ) {
 								disabled={ checking }
 								isBusy={ checking }
 								onClick={ () =>
-									run( async () =>
-										setCheck(
-											await checkConnection(
-												catalogue.endpoint
-											)
-										)
-									)
+									void checked.run( catalogue.endpoint )
 								}
 							>
 								{ __( 'Check the connection', 'orillacart' ) }
@@ -126,7 +117,7 @@ export function AssistantCard( { catalogue, error }: Props ) {
 						{ check !== null && (
 							<Notice
 								status={ check.status }
-								onRemove={ () => setCheck( null ) }
+								onRemove={ checked.clear }
 							>
 								{ check.text }
 							</Notice>

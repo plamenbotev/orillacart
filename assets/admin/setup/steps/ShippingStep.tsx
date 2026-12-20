@@ -16,12 +16,12 @@ import {
 	type ShippingMethod,
 } from '../../shipping/api';
 import { DecimalControl, MoneyControl } from '../../shared/MoneyControl';
-import { useServer } from '../../shared/query';
+import { useAction, useServer } from '../../shared/query';
 import {
 	fetchShippingZones,
-	type SettingsTest,
 	setupKeys,
 	type ShippingZone,
+	testOutcome,
 	testShippingSettings,
 } from '../api';
 import { answered, text, type StepProps } from './types';
@@ -336,9 +336,13 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
  */
 function CourierSetup( { method }: { method: ShippingMethod } ) {
 	const [ values, setValues ] = useState< SettingValues >( {} );
-	const [ test, setTest ] = useState< SettingsTest | null >( null );
+	const tested = useAction( ( settings: SettingValues ) =>
+		testOutcome( testShippingSettings( method.id, settings, null ) )
+	);
+	const test = tested.result ?? null;
 	const [ status, setStatus ] = useState< string | null >( null );
-	const [ busy, setBusy ] = useState( false );
+	const [ saving, setBusy ] = useState( false );
+	const busy = saving || tested.busy;
 
 	return (
 		<fieldset className="orillacart-setup__zone">
@@ -374,24 +378,7 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 					variant="secondary"
 					isBusy={ busy }
 					disabled={ busy }
-					onClick={ async () => {
-						setBusy( true );
-						try {
-							setTest(
-								await testShippingSettings(
-									method.id,
-									values,
-									null
-								)
-							);
-						} catch ( error ) {
-							setTest( {
-								works: false,
-								problem: errorMessage( error ),
-							} );
-						}
-						setBusy( false );
-					} }
+					onClick={ () => void tested.run( values ) }
 				>
 					{ __( 'Test', 'orillacart' ) }
 				</Button>
@@ -416,17 +403,18 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 						delivery_min_days: null,
 						delivery_max_days: null,
 					} )
-						.then( () =>
-							__(
-								'Saved as a carrier: checkout offers its prices.',
-								'orillacart'
-							)
+						.then(
+							() =>
+								setStatus(
+									__(
+										'Saved as a carrier: checkout offers its prices.',
+										'orillacart'
+									)
+								),
+							( error: unknown ) =>
+								setStatus( errorMessage( error ) )
 						)
-						.catch( ( error: unknown ) => errorMessage( error ) )
-						.then( ( said ) => {
-							setStatus( said );
-							setBusy( false );
-						} );
+						.finally( () => setBusy( false ) );
 				} }
 			>
 				{ __( 'Ship with it', 'orillacart' ) }

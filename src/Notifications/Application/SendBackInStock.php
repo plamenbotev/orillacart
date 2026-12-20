@@ -75,6 +75,11 @@ final readonly class SendBackInStock implements JobHandler, ShowsPayload
         return array_intersect_key($payload, ['item' => true]);
     }
 
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
+    }
+
     public function describe(array $payload, ?string $uniqueKey): string
     {
         return \sprintf('Back in stock emails for %s', \is_string($payload['item'] ?? null) ? $payload['item'] : '?');

@@ -137,7 +137,9 @@ names the right it needs with `#[Shows(Capability::VIEW_ORDERS)]` (orders, invoi
 property holds something (an email preview of an order). `JsonResponder` names the rights of every view in the
 answer, however deep, in an answer written as given (`exact()`) too, where a view made plain by `normalized()`
 keeps the rights it needed (`NormalizedView`, PLAN 1152), and `AuthorizationMiddleware` refuses the answer (403) to a member of staff without them,
-whichever route made it, so a route under Settings cannot hand out an order. A customer's own account and the
+whichever route made it, so a route under Settings cannot hand out an order. An error's details (the record that
+conflicted) are held to the same rights (PLAN 1165): `error()` names them too, and `ErrorMiddleware` checks those
+of an error thrown past the route's checks, answering 403 to staff without them. A customer's own account and the
 public routes prove whose record it is themselves, so the check holds for staff routes. A route that changes
 something first asks `RouteAccess::mayShow()` before it answers with a view; `ShownViewsTest` fails for a view
 that names no right.
@@ -209,9 +211,15 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   Only the answer for the key asked now shows, never an older one that came back late. The keys come from the
   data modules; a product, order or customer is `recordKey(kind, id)` on every screen, and a save puts its answer
   there (`remember`) or asks a list again (`reload`), so the record shows saved wherever it is shown. The server
-  answers a read and a save of a record in one shape. Only `.ts` data modules import `apiFetch`; a request's
-  answer is never put straight into state (`.then(setX)`, or `.then(show)` where `show` sets state: the
-  `orillacart/latest-answer` rule in `tools/eslint/latest-answer.cjs`).
+  answers a read and a save of a record in one shape. What an action answers once, not data kept under a key (a
+  test run, a connection checked, a key made and shown only now, what a removal left), shows through
+  `useAction(work)`: a second run while one is on its way starts nothing, so only the latest run's answer shows.
+  A read that depends on a click (an email's preview) keys what was asked, with a turn for each click. Only `.ts`
+  data modules import `apiFetch`; a request's answer is never put straight into state, in any admin script: the
+  `orillacart/latest-answer` rule (`tools/eslint/latest-answer.cjs`, its cases in `tools/eslint/test`) refuses a
+  setter given an answer or a value made from one: from `.then()` (its handler's parameter, whatever the handler's
+  body), from `await` (`const x = await …`, `x = await …`), or through a function of the file that puts what it is
+  given into state. Only the data layer itself (`shared/query.ts`, `useForm`, `useIntent`) keeps answers.
 - **Forms** use `useForm(loaded, …)` (`shared/useForm.ts`): the draft, the saved copy, the leave guard and the
   busy flag. A save keeps what was typed while it ran, and the record loaded anew replaces the draft only when
   nothing was typed. A control that saves at once (a group ticked) uses `useIntent`: it keeps the owner's intent
@@ -252,7 +260,16 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
 - **Every change in a transaction** (design 79, PLAN 1064–1067): Doctrine's `onFlush` listener
   (`FlushInTransaction`) holds a `Contract` that a save runs inside `Transactions::run()`: only the shop's own
-  transactions count, as `DoctrineTransactions` marks them, not one a repository begins itself (PLAN 1149). Changing
+  transactions count, as `DoctrineTransactions` marks them, not one a repository begins itself (PLAN 1149). A
+  statement written by hand is held to the same (PLAN 1159): the strict connection asks `StrictMysqli\WritesInTransaction`
+  of every statement, and one from the plugin's code (`src/`) that is not known to change nothing (a read, a `SET`,
+  the transactions' own) breaks the contract when no transaction of the shop's is open on the handle. A store whose
+  change is a unit of its own (the job queue's claim, hold and settling, a worker's row, the search index, the
+  report tables, the translations) runs it in `Transactions::run()`: the work's transaction when one is open, else
+  one of its own; the daily forgetting runs each history in a transaction of its own (`ForgetOldHistory`). Only the
+  migrations and the uninstall change the schema apart (`WritesInTransaction::apart()`), as MySQL commits around a
+  change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own; the shop's
+  problems log waits for the transaction to end before it writes (`ShopLogger`). Changing
   the weight or size unit saves the unit last, in the transaction that converts the catalog (a few statements over
   the products' and variations' tables, each row's version moved) and the carriers' ranges, so a failure leaves
   both as they were (PLAN 1136); a settings file is checked and written in one transaction too (PLAN 1139). A contract is a rule of
@@ -276,7 +293,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   it (`AfterCommit`), so the second container sees it open (`Transactions::isOpen()`: nothing leaves the shop), its
   work after commit waits for the first one's commit, and a deadlock in it refuses the first one's work too. A
   rollback of the outermost transaction in which WordPress ran queries lets go of WordPress's object cache, which
-  kept what WordPress wrote in it (`RolledBackObjectCache`, PLAN 1137). What must be kept whatever the work's
+  kept what WordPress wrote in it (`RolledBackObjectCache`, PLAN 1137), a commit the database refused as much as a
+  rollback (`SettingsCommitFailsTest`, PLAN 1166). What must be kept whatever the work's
   outcome (an extension's failure counted towards stopping it, its run's log line) waits for the outermost
   transaction to end, committed or not (`Transactions::afterwards()`, PLAN 1144), except inside the extension's own
   test run, whose failures are the test's report and leave the live extension's count alone (`ExtensionTestRun`); files are deleted once the
@@ -330,8 +348,9 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   outside a transaction and inside one queues the email as a job (`SendQueuedEmail`, the `mail` lane) in the same
   transaction, so a rollback takes the email with the data it was about (`MailOutboxTest`). The email is kept
   sealed in its own row (`QueuedMail`, a `sealed_json` column) and the job holds only the row's id (PLAN 1148);
-  the jobs screens show a job's payload only as its handler allows (`ShowsPayload`, an allow-list of keys), and
-  leave the payload and the unique key of any other type out (`QueuedMailShownTest`). An outbound HTTP
+  the jobs screens show a job's payload only as its handler allows (`ShowsPayload`, an allow-list of keys, and
+  its unique key only where that names no one), which every handler of the shop's declares (`JobsShowPayloadTest`),
+  and leave the payload and the unique key of any other type out (`QueuedMailShownTest`). An outbound HTTP
   request inside a transaction breaks a `Contract` (`RequestsOutsideTransactions`, on `pre_http_request`); the
   unit fakes of couriers, VAT registers and mailing lists ask the same (`Outbound::asked()`), and their mail fakes
   keep what was sent until the transaction is kept. A courier is booked in three steps: the shipment is reserved
@@ -346,7 +365,15 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   `tests/Unit` and on the real side in `tests/Integration`; `PortContractsTest` fails for a contract that misses
   a side, and for one of those ports without a contract. The search index's contract runs on OpenSearch's side too,
   alone and within the shop's index, against a server in memory behind WordPress's HTTP API
-  (`FakeOpenSearchServer`, PLAN 1126).
+  (`FakeOpenSearchServer`, PLAN 1126). Every port with a real side in `src` and a fake in `tests/Fixtures` is
+  held so (PLAN 1160): the orders and download grants, the stock, the payments, refunds and payment methods, the
+  coupons and their uses, the carts, the customers' groups, notes and pending accounts, and the carriers, shipments
+  and shipping classes have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
+  new one without a contract. The pairs not held yet are named there (`NOT_YET_HELD`), as the work left.
+- **Measures in other units** (PLAN 1167): `MeasureConversion` owns the rule (the exact product of the measure and
+  the factor, rounded half away from zero to four decimals); the catalog's statement that converts every product
+  when the shop's units change is written from it (`MeasureSql`, the factor bound as an exact `DECIMAL`), and
+  `MeasureConversionInSqlTest` holds the two alike for every pair of units.
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
 - **Static**, all in one command: `bin/check` runs what follows in CI's order and lists what failed; CI runs the
   same command, a group to a job (`bin/check php`, `js`, `repo`), so what passes here passes there. `bin/check site`

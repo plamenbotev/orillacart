@@ -60,8 +60,9 @@ final readonly class HttpFunctions implements HostNamespace
             throw new ScriptError('Calls out of the shop go over https.');
         }
         $options = HostRules::httpOptions('http.' . strtolower($method), $options);
-        $url = EncodingFunctions::withQuery($url, $options['query'] ?? null);
-        [$headers, $body] = HostRules::httpSent($options);
+        // What is sent is made no larger than the room the run has left (PLAN 1161).
+        $url = EncodingFunctions::withQuery($url, $options['query'] ?? null, $c->room());
+        [$headers, $body] = HostRules::httpSent($options, $c->room());
         $timeout = isset($options['timeout']) ? min(self::MOST_SECONDS, max(1, Ops::integer($options['timeout']))) : self::MOST_SECONDS;
         // A call waits no longer than the run has left.
         $timeout = min((float) $timeout, $c->secondsLeft());

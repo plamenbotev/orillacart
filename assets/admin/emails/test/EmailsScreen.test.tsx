@@ -210,6 +210,90 @@ describe( 'EmailsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'sends a test, and says so when the mail system refused it', async () => {
+		let sent = true;
+		serve( ( request ) => {
+			switch ( request.path ) {
+				case '/orillacart/v1/email-templates':
+					return [ shipped ];
+				case '/orillacart/v1/email-templates/order-shipped':
+					return shipped;
+				case '/orillacart/v1/email-templates/order-shipped/test':
+					return { to: 'owner@shop.test', sent };
+				default:
+					return settings;
+			}
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <EmailsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Edit' } )
+		);
+		const send = await screen.findByRole( 'button', {
+			name: 'Send me a test',
+		} );
+
+		await user.click( send );
+		expect(
+			await screen.findByText( 'Test sent to owner@shop.test.', {
+				selector: '.components-snackbar__content',
+			} )
+		).toBeVisible();
+
+		sent = false;
+		await waitFor( () => expect( send ).toBeEnabled() );
+		await user.click( send );
+		expect(
+			await screen.findByText( 'The mail system refused the test.', {
+				selector: '.components-notice__content',
+			} )
+		).toBeVisible();
+	} );
+
+	it( 'shows the preview asked for last, not an older one that came late', async () => {
+		const answers: ( ( value: unknown ) => void )[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			switch ( request.path ) {
+				case '/orillacart/v1/email-templates':
+					return Promise.resolve( [ shipped ] );
+				case '/orillacart/v1/email-templates/order-shipped':
+					return Promise.resolve( shipped );
+				case '/orillacart/v1/email-templates/order-shipped/preview':
+					return new Promise( ( resolve ) =>
+						answers.push( resolve )
+					);
+				default:
+					return Promise.resolve( settings );
+			}
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <EmailsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Edit' } )
+		);
+		const source = await screen.findByLabelText( 'Template (Twig)' );
+		const preview = ( html: string ) => ( {
+			to: 'ada@example.com',
+			subject: 'On its way',
+			html,
+			text: html,
+		} );
+
+		await user.click( screen.getByRole( 'button', { name: 'Preview' } ) );
+		await waitFor( () => expect( answers ).toHaveLength( 1 ) );
+		await act( async () => answers[ 0 ]?.( preview( '<p>first</p>' ) ) );
+		await user.type( source, ' again' );
+		await user.click( screen.getByRole( 'button', { name: 'Preview' } ) );
+		await waitFor( () => expect( answers ).toHaveLength( 2 ) );
+		await act( async () => answers[ 1 ]?.( preview( '<p>second</p>' ) ) );
+
+		expect( await screen.findByTitle( 'Preview' ) ).toHaveAttribute(
+			'srcdoc',
+			'<p>second</p>'
+		);
+	} );
+
 	it( 'says why an order email cannot be previewed without the right to look at orders', async () => {
 		const refusal =
 			'Order emails show a real order, and your role in the shop does not include looking at orders. Ask a shop manager to preview or test this one.';

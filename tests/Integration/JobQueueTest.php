@@ -7,7 +7,9 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Infrastructure\Doctrine\DbalJobQueue;
 use OrillaCart\Jobs\Infrastructure\Doctrine\JobTables;
+use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
+use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\PluginContext;
 
@@ -25,7 +27,7 @@ final class JobQueueTest extends RestTestCase
         parent::setUp();
         $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
         $tables = new JobTables($entityManager);
-        $this->queue = new DbalJobQueue($tables);
+        $this->queue = new DbalJobQueue($tables, new DoctrineTransactions($entityManager, new AfterCommit()));
         $this->now = new \DateTimeImmutable('2030-01-01 12:00:00');
         $this->clean();
     }

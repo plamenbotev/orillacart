@@ -132,6 +132,11 @@ final readonly class SendOrderEmails implements JobHandler, ShowsPayload
         return array_intersect_key($payload, ['order' => true, 'kind' => true, 'note' => true]);
     }
 
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
+    }
+
     public function describe(array $payload, ?string $uniqueKey): string
     {
         $kind = EmailKind::tryFrom(\is_string($payload['kind'] ?? null) ? $payload['kind'] : '');

@@ -9,13 +9,14 @@ use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 
 /**
  * Emails a guest the link that confirms their email for ordering (EmailConfirmations::send()), from
  * templates/emails/email-confirmation.html.twig, in the language they order in. One the mail system refused is
  * tried again.
  */
-final readonly class SendEmailConfirmation implements JobHandler
+final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
 {
     public const string KIND = 'email_confirmation';
 
@@ -70,6 +71,17 @@ final readonly class SendEmailConfirmation implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['locale' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): ?string
+    {
+        // Its key is drawn from the email.
+        return null;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

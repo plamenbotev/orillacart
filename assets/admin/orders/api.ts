@@ -271,6 +271,8 @@ export interface Refund {
 	settled_at: string | null;
 	/** It gave back a second payment the order did not need: the order is as it was. */
 	surplus?: boolean;
+	/** What a refund of items made outside a return kept back for the coupons they no longer earn. */
+	coupons_taken?: string;
 }
 
 /** A second payment that completed for an order another payment paid: money the order never asked for. */

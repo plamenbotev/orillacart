@@ -7,6 +7,7 @@ namespace OrillaCart\Returns\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Returns\Domain\Event\WithdrawalDeclared;
@@ -19,7 +20,7 @@ use Psr\Log\LoggerInterface;
  * acknowledgement email answers, goes out from here, in a job of the mail lane, not from inside the order's lock.
  * The job keeps what the consumer declared; the order and the return say the rest, in the customer's words.
  */
-final readonly class SendWithdrawalAcknowledgements implements JobHandler
+final readonly class SendWithdrawalAcknowledgements implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'mail.withdrawal';
 
@@ -99,6 +100,16 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['order' => true, 'return' => true, 'declared_at' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

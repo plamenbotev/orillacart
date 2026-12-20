@@ -1,6 +1,8 @@
 import apiFetch from '@wordpress/api-fetch';
 
 import { paymentMethodsKey } from '../payments/api';
+import { shippingKeys } from '../shipping/api';
+import { errorMessage } from '../shared/api';
 import { geographyKeys } from '../shared/geography';
 
 const BASE = '/orillacart/v1/setup';
@@ -13,8 +15,17 @@ export const setupKeys = {
 	sampleData: [ 'setup', 'sample-data' ] as const,
 	readiness: [ 'setup', 'readiness' ] as const,
 	opening: [ 'setup', 'opening' ] as const,
+	setup: [ 'setup', 'state' ] as const,
+	/**
+	 * The plan for an answer on opening; each time it is asked anew is a turn of its own.
+	 *
+	 * @param opensSoon Whether visitors see "Opening soon".
+	 * @param turn      How many times it was asked before.
+	 */
+	plan: ( opensSoon: boolean, turn: number ) =>
+		[ 'setup', 'plan', opensSoon, turn ] as const,
 	zones: [ 'setup', 'shipping-zones' ] as const,
-	shippingMethods: [ 'shipping', 'methods' ] as const,
+	shippingMethods: shippingKeys.methods,
 	countries: geographyKeys.countries,
 	states: geographyKeys.states,
 	paymentMethods: paymentMethodsKey,
@@ -187,6 +198,20 @@ export function fetchOpening(): Promise< { opens_soon: boolean } > {
 export interface SettingsTest {
 	works: boolean;
 	problem: string | null;
+}
+
+/**
+ * A test of settings as the step shows it: one that could not be asked does not work, and says why.
+ *
+ * @param asked The test asked.
+ */
+export function testOutcome(
+	asked: Promise< SettingsTest >
+): Promise< SettingsTest > {
+	return asked.catch( ( error: unknown ) => ( {
+		works: false,
+		problem: errorMessage( error ),
+	} ) );
 }
 
 /**

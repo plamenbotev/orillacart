@@ -14,6 +14,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\Dto\LineTaxView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -33,7 +34,7 @@ use Psr\Clock\ClockInterface;
  * reports it once), and a recorded order cancelled. Each job is reported as it is done. A service that fails is
  * tried again later, then the job is failed for the shop to look at.
  */
-final readonly class RecordTaxes implements JobHandler
+final readonly class RecordTaxes implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'tax.record';
     public const string COMMIT = 'commit';
@@ -82,6 +83,16 @@ final readonly class RecordTaxes implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['order' => true, 'action' => true, 'amount' => true, 'tax' => true, 'full' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

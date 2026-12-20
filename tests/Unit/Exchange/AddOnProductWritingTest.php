@@ -45,7 +45,7 @@ final class AddOnProductWritingTest extends TestCase
             $this->posts,
             $lookup,
             $this->shop->stockrooms,
-            new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products),
+            new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products, $this->shop->transactions),
             new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()),
             $this->shop->transactions,
         );

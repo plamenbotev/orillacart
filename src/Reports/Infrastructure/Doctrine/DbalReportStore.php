@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Infrastructure\Doctrine;
 
+use Doctrine\DBAL\ArrayParameterType;
 use OrillaCart\Reports\Application\ReportStore;
 use OrillaCart\Reports\Domain\CollectedTax;
 use OrillaCart\Reports\Domain\GivenRefund;
@@ -11,17 +12,20 @@ use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldLine;
 use OrillaCart\Reports\Domain\UsedCoupon;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Writes a batch of orders' facts in a few statements: one delete per table for the whole batch, then multi-row
- * inserts, all in one transaction, so a report never sees an order half written.
+ * inserts, all in one transaction, so a report never sees an order half written. It also keeps which order is each
+ * customer's first paid one (PLAN 1034), for the customers they had and have now: the reports read that mark
+ * instead of telling every order of a period from the customer's others.
  */
 final readonly class DbalReportStore implements ReportStore
 {
     private const int CHUNK = 500;
     private const string DAY = 'Y-m-d';
 
-    public function __construct(private ReportTables $tables) {}
+    public function __construct(private ReportTables $tables, private Transactions $transactions) {}
 
     public function replace(array $orderIds, array $facts): void
     {
@@ -29,9 +33,15 @@ final readonly class DbalReportStore implements ReportStore
             return;
         }
         $connection = $this->tables->connection();
-        $connection->transactional(function () use ($connection, $orderIds, $facts): void {
+        // In the shop's transaction (PLAN 1159): the work's own when one is open, else one of its own.
+        $this->transactions->run(function () use ($connection, $orderIds, $facts): void {
+            // Whose first paid order may change: the customers the orders were of, and those they are of now.
+            $customers = array_map(static fn(OrderFacts $facts): string => $facts->order->customerKey, $facts);
             foreach (array_chunk($orderIds, self::CHUNK) as $ids) {
                 $in = implode(', ', array_fill(0, \count($ids), '?'));
+                foreach ($connection->fetchFirstColumn("SELECT customer_key FROM {$this->tables->orders()} WHERE order_id IN ({$in}) FOR UPDATE", $ids) as $key) {
+                    $customers[] = \is_scalar($key) ? (string) $key : '';
+                }
                 foreach ([$this->tables->orders(), $this->tables->lines(), $this->tables->coupons(), $this->tables->refunds(), $this->tables->taxes()] as $table) {
                     $connection->executeStatement("DELETE FROM {$table} WHERE order_id IN ({$in})", $ids);
                 }
@@ -72,7 +82,48 @@ final readonly class DbalReportStore implements ReportStore
             $this->insert($this->tables->taxes(), ['order_id', 'day', 'counted', 'currency', 'country', 'region', 'level', 'code', 'jurisdiction', 'percent', 'kind', 'taxable', 'amount', 'refunded', 'exempt'], array_map(static fn(CollectedTax $tax): array => [
                 $tax->orderId, $tax->day->format(self::DAY), (int) $tax->counted, $tax->currency, $tax->country, $tax->region, $tax->level, $tax->code, $tax->jurisdiction, $tax->percent, $tax->kind, $tax->taxable, $tax->amount, $tax->refunded, (int) $tax->exempt,
             ], array_merge(...array_map(static fn(OrderFacts $facts): array => $facts->taxes, $facts))));
+            $this->markFirstPaid($customers);
         });
+    }
+
+    /**
+     * Marks each customer's first paid order, the earliest placed (the lower number first on the same second), and
+     * no other of theirs. Their paid orders are read locked, so a batch writing an order of the same customer at
+     * the same time waits for this one and then sees its orders. A key is letters and digits ("c42", "e" and a
+     * hash, "o" and a number), so the database's order of them groups each customer's orders together.
+     *
+     * @param list<string> $customers
+     */
+    private function markFirstPaid(array $customers): void
+    {
+        $customers = array_values(array_unique($customers));
+        sort($customers);
+        $connection = $this->tables->connection();
+        foreach (array_chunk($customers, self::CHUNK) as $keys) {
+            $set = $clear = [];
+            $previous = null;
+            foreach ($connection->fetchAllAssociative(
+                "SELECT order_id, customer_key, first_paid FROM {$this->tables->orders()}
+                 WHERE customer_key IN (?) AND counted = 1
+                 ORDER BY customer_key, counted, placed_at, order_id FOR UPDATE",
+                [$keys],
+                [ArrayParameterType::STRING],
+            ) as $row) {
+                $first = $row['customer_key'] !== $previous;
+                $previous = $row['customer_key'];
+                $marked = (bool) $row['first_paid'];
+                if ($first && !$marked) {
+                    $set[] = $row['order_id'];
+                } elseif (!$first && $marked) {
+                    $clear[] = $row['order_id'];
+                }
+            }
+            foreach ([1 => $set, 0 => $clear] as $value => $ids) {
+                if ($ids !== []) {
+                    $connection->executeStatement("UPDATE {$this->tables->orders()} SET first_paid = {$value} WHERE order_id IN (?)", [$ids], [ArrayParameterType::INTEGER]);
+                }
+            }
+        }
     }
 
     /**

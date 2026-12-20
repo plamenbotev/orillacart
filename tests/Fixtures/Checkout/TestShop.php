@@ -598,7 +598,7 @@ final class TestShop
         $this->refunds = new Refunds($this->refundRecords, $this->paymentRecords, $methodRecords, $gateways, $this->orders, $this->orderRefunds, $this->clock, $this->logger, $this->transactions, $this->giftCards, $this->events, $urls);
         $this->outcomes = new PaymentOutcomes($this->paymentRecords, $methodRecords, $gateways, $this->events, $this->clock, $this->logger, $this->refunds, $this->transactions, $links, $this->signatures, $this->notifiedEvents = new InMemoryNotifiedEvents());
         $this->downloadFiles = new DownloadService($productRecords, $this->files, $this->events, $this->productTranslations, $this->transactions);
-        $this->downloads = new Downloads(new InMemoryDownloadGrantRepository($this->orderRecords), $this->files, $links, $this->clock, $this->logger, $this->transactions);
+        $this->downloads = new Downloads(new InMemoryDownloadGrantRepository($this->orderRecords), $this->files, $links, $this->clock, $this->logger, $this->transactions, $this->transactions);
         $this->events->addListener(DownloadRemoved::class, new ForgetRemovedDownloads($this->downloads)(...));
         $this->customerSettings = new InMemoryCustomerSettingsRepository();
         $this->pendingAccounts = new InMemoryPendingAccounts();

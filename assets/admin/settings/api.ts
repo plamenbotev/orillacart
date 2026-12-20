@@ -116,6 +116,9 @@ export function settingsInput( settings: Settings ): SettingsInput {
 
 const PATH = '/orillacart/v1/settings';
 
+/** The shop's settings in the admin's cache of server data. */
+export const settingsKey = [ 'settings' ] as const;
+
 export function fetchSettings(): Promise< Settings > {
 	return apiFetch< Settings >( { path: PATH } );
 }

@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
+use OrillaCart\Shared\I18n\AskedLanguage;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -40,6 +41,7 @@ final readonly class UcpService
         private ClockInterface $clock,
         private AgentLinks $links,
         private LinkEndpoints $linkEndpoints,
+        private AskedLanguage $language,
     ) {}
 
     public function on(): bool
@@ -101,7 +103,11 @@ final readonly class UcpService
     {
         $proven = false;
         try {
-            $answer = $this->answered($request, $proven);
+            // In the language the buyer reads, where the shop has it (PLAN 1017): the products' names and the
+            // messages, as the storefront answers a shopper in theirs.
+            $answer = $this->language->in(self::languages($request), function () use ($request, &$proven): array {
+                return $this->answered($request, $proven);
+            });
         } catch (UcpError $e) {
             $this->met($request, $proven, $e->ucpCode, $e->getMessage());
 
@@ -116,6 +122,23 @@ final readonly class UcpService
         }
 
         return $answer;
+    }
+
+    /**
+     * The languages the buyer reads: UCP's context.language where the operation names it, which stands over the
+     * request's Accept-Language, as UCP says.
+     */
+    private static function languages(UcpRequest $request): string
+    {
+        $arguments = $request->arguments;
+        foreach ([$arguments, $arguments['checkout'] ?? null, $arguments['cart'] ?? null] as $given) {
+            $context = \is_array($given) && \is_array($given['context'] ?? null) ? $given['context'] : [];
+            if (\is_string($context['language'] ?? null) && trim($context['language']) !== '') {
+                return $context['language'];
+            }
+        }
+
+        return $request->languages;
     }
 
     /**
@@ -238,7 +261,7 @@ final readonly class UcpService
 
         return match ($operation) {
             'search_catalog' => ['status' => 200, 'body' => $this->search($arguments, self::pricedFor($buyer))],
-            'lookup_catalog' => ['status' => 200, 'body' => ['products' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))), self::pricedFor($buyer))]],
+            'lookup_catalog' => ['status' => 200, 'body' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))), self::pricedFor($buyer))],
             'create_checkout' => self::created($this->checkouts->create($checkout, $agent, $buyer)),
             'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id, $buyer)],
             'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout, $buyer)],

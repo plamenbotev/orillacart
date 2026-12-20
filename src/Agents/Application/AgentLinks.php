@@ -310,19 +310,19 @@ final readonly class AgentLinks implements LinkedAssistants
     /** Ends every link of an account: its password changed, or it is gone. */
     public function endOf(int $customerId): int
     {
-        return $this->links->removeOfCustomer($customerId);
+        return $this->transactions->run(fn(): int => $this->links->removeOfCustomer($customerId));
     }
 
     /** Ends the links of platforms the owner no longer names. */
     public function keepOnly(): int
     {
-        return $this->links->removeOutside($this->settings->platforms());
+        return $this->transactions->run(fn(): int => $this->links->removeOutside($this->settings->platforms()));
     }
 
     /** Daily: forgets the links nothing can use any more, their refresh token having run out. */
     public function forgetOld(): int
     {
-        return $this->links->removeExpired($this->clock->now());
+        return $this->transactions->run(fn(): int => $this->links->removeExpired($this->clock->now()));
     }
 
     /**

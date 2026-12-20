@@ -17,6 +17,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { money } from '../shared/money';
 import { errorMessage } from '../shared/api';
+import { useServer } from '../shared/query';
 import { shopDateTime, shopToday } from '../shared/dates';
 import {
 	type CartsReport,
@@ -29,6 +30,7 @@ import {
 	type CouponRow,
 	type ProductRow,
 	rebuildReports,
+	reportKey,
 	type ReportQuery,
 	type Reports,
 	type SalesReport,
@@ -123,37 +125,19 @@ export function ReportsScreen() {
 	const [ initial ] = useState( () => fromAddress( today ) );
 	const [ tab, setTab ] = useState< Tab >( initial.tab );
 	const [ query, setQuery ] = useState< ReportQuery >( initial.query );
-	const [ report, setReport ] = useState< Reports[ Tab ] | null >( null );
-	const [ loading, setLoading ] = useState( true );
-	const [ error, setError ] = useState< string | null >( null );
+	const [ failed, setError ] = useState< string | null >( null );
 	const [ notice, setNotice ] = useState< string | null >( null );
-	const [ reload, setReload ] = useState( 0 );
 
-	useEffect( () => {
-		toAddress( tab, query );
-		let current = true;
-		setLoading( true );
-		setError( null );
-		fetchReport( tab, query )
-			.then( ( data ) => {
-				if ( current ) {
-					setReport( data );
-				}
-			} )
-			.catch( ( caught: unknown ) => {
-				if ( current ) {
-					setError( errorMessage( caught ) );
-				}
-			} )
-			.finally( () => {
-				if ( current ) {
-					setLoading( false );
-				}
-			} );
-		return () => {
-			current = false;
-		};
-	}, [ tab, query, reload ] );
+	useEffect( () => toAddress( tab, query ), [ tab, query ] );
+	// Only the report for the tab and days asked last shows; the one before stays while it loads.
+	const read = useServer(
+		reportKey( tab, query ),
+		(): Promise< Reports[ Tab ] > => fetchReport( tab, query ),
+		{ keepPrevious: true }
+	);
+	const report = read.data ?? null;
+	const loading = read.fetching;
+	const error = read.error !== null ? errorMessage( read.error ) : failed;
 
 	const update = ( changes: Partial< ReportQuery > ) =>
 		setQuery( { ...query, ...changes } );
@@ -330,7 +314,7 @@ export function ReportsScreen() {
 				{ report !== null && (
 					<FrameNotices
 						frame={ report.frame }
-						onRefresh={ () => setReload( reload + 1 ) }
+						onRefresh={ read.reload }
 						onRebuild={ () =>
 							rebuildReports()
 								.then( () => {
@@ -340,7 +324,7 @@ export function ReportsScreen() {
 											'orillacart'
 										)
 									);
-									setReload( reload + 1 );
+									read.reload();
 								} )
 								.catch( ( caught: unknown ) =>
 									setError( errorMessage( caught ) )
@@ -355,7 +339,6 @@ export function ReportsScreen() {
 					initialTabName={ tab }
 					onSelect={ ( name ) => {
 						if ( name !== tab ) {
-							setReport( null );
 							setTab( name as Tab );
 						}
 					} }

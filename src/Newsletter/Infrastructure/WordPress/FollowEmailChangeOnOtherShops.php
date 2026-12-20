@@ -6,6 +6,7 @@ namespace OrillaCart\Newsletter\Infrastructure\WordPress;
 
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Shared\WordPress\OtherShops;
 use Psr\Container\ContainerInterface;
@@ -15,7 +16,7 @@ use Psr\Container\ContainerInterface;
  * background. Each shop is run as its site, so doing this in the request that changed the email would build every
  * shop's container there, and bring up those behind an update.
  */
-final readonly class FollowEmailChangeOnOtherShops implements JobHandler
+final readonly class FollowEmailChangeOnOtherShops implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'newsletter.follow_email';
 
@@ -63,6 +64,17 @@ final readonly class FollowEmailChangeOnOtherShops implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return [];
+    }
+
+    public function shownKey(string $uniqueKey): ?string
+    {
+        // It carries two emails and nothing else.
+        return null;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

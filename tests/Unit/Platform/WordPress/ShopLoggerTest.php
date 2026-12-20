@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Platform\WordPress;
 
+use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 use OrillaCart\Platform\WordPress\Logging\DebugLogLogger;
 use OrillaCart\Platform\WordPress\Logging\ShopLogger;
 use OrillaCart\Shared\Security\LoggedText;
@@ -102,6 +103,29 @@ final class ShopLoggerTest extends TestCase
         $logger->flush();
 
         self::assertCount(1, $this->database->written);
+    }
+
+    /**
+     * PLAN 1159: a busy request wrote what waited once fifty problems did, in the transaction of the work going on;
+     * on WordPress's handle the rows went with it when it rolled back. They wait for it to end.
+     */
+    public function testWhatWaitsIsNotWrittenInsideATransaction(): void
+    {
+        $handle = new \stdClass();
+        $this->database->onHandle($handle);
+        $logger = $this->logger();
+        LostTransaction::on($handle)->began();
+        try {
+            for ($i = 0; $i < 60; ++$i) {
+                $logger->warning('Problem ' . str_repeat('a', $i));
+            }
+            self::assertSame([], $this->database->written, 'nothing written while the transaction is open');
+        } finally {
+            LostTransaction::on($handle)->ended();
+        }
+
+        $logger->warning('One more');
+        self::assertCount(61, $this->inserts(), 'written once it ended');
     }
 
     /** @return list<array{0: string, 1: list<mixed>}> */

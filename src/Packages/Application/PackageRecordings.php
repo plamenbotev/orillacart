@@ -164,7 +164,7 @@ final readonly class PackageRecordings
     /** A recording is kept a day, whenever it is asked for: not until the next one is saved or the day's task runs. */
     private function forgetTheOld(): void
     {
-        $this->recordings->forgetBefore($this->clock->now()->sub(new \DateInterval('PT' . Recordings::KEPT_HOURS . 'H')));
+        $this->transactions->run(fn() => $this->recordings->forgetBefore($this->clock->now()->sub(new \DateInterval('PT' . Recordings::KEPT_HOURS . 'H'))));
     }
 
     private function recording(string $slug, int $id): ExtensionRecording

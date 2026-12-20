@@ -91,6 +91,13 @@ midnight.
   Measured by PLAN 738 at 107 000 orders in a year: the year's sales report takes under half a second and the
   customers report under one, after PLAN 1033 took out what read more than the period (a customer's first paid
   order is one index entry, the four breakdowns one reading, the currencies a lookup each, names asked last).
+  PLAN 1034 then took out the order-by-order telling of new customers from returning ones: the store marks each
+  customer's first paid order as it writes the facts (design 29), and the reports sum the mark. Measured on the
+  queries alone, a year of 90 000 paid orders out of 321 000 over three years: the customers report's two readings
+  of the year (its series and its totals) went from 0.32 s and 0.48 s to 0.15 s each on MariaDB 11.4, and from
+  1.04 s and 1.07 s to 0.57 s and 0.77 s on MySQL 8.4, now the cost of reading the period's rows alone; writing a batch of 500 orders' facts reads their
+  customers' paid orders once more, about 20–30 ms. Set-based queries in place of the mark (a window over the
+  customers' orders, a grouped first per customer joined back) were slower than the order-by-order telling on both.
 - **Read replicas for the shop.** Design 54: every shop query goes to the tenant's primary, by design.
 
 ## Proof

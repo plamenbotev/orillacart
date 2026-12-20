@@ -1,21 +1,24 @@
 import { CheckboxControl, SelectControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../shared/api';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { differs } from '../shared/useUnsavedChanges';
 import {
 	fetchLegalSettings,
 	fetchPageChoices,
 	fetchShopPages,
 	type LegalSettings,
 	type PageChoice,
+	pagesKeys,
 	saveLegalSettings,
 	saveShopPages,
 	type ShopPages,
 } from './pages';
-import { Field, Page, SaveBar, Section, Skeleton, useSave } from '../shared/ui';
+import { Field, Page, SaveBar, Section, Skeleton } from '../shared/ui';
 
 const PARTS: { key: keyof ShopPages; label: string; help: string }[] = [
 	{
@@ -113,37 +116,38 @@ const FORM_ID = 'orillacart-pages';
  * checkout asks before an order. One form: its button saves whichever part changed.
  */
 export function PagesScreen() {
-	const [ saved, setSaved ] = useState< Form | null >( null );
-	const [ form, setForm ] = useState< Form | null >( null );
-	/** Published pages for the shop's parts; drafts too for the legal ones, written before they are published. */
-	const [ choices, setChoices ] = useState< {
-		published: PageChoice[];
-		all: PageChoice[];
-	} >( { published: [], all: [] } );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ busy, save ] = useSave( ( failure ) =>
-		setError( errorMessage( failure ) )
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const pages = useServer( pagesKeys.shopPages, fetchShopPages, {
+		onError: fail,
+	} ).data;
+	const legal = useServer( pagesKeys.legal, fetchLegalSettings, {
+		onError: fail,
+	} ).data;
+	/** Published pages for the shop's parts; drafts too for the legal ones, written before they are published. */
+	const published = useServer(
+		pagesKeys.choices( false ),
+		() => fetchPageChoices(),
+		{ onError: fail }
+	).data;
+	const all = useServer(
+		pagesKeys.choices( true ),
+		() => fetchPageChoices( true ),
+		{ onError: fail }
+	).data;
+	const choices = { published: published ?? [], all: all ?? [] };
+	// The form shows once every part and both lists of choices are read.
+	const settings = useForm< Form | null >(
+		pages === undefined ||
+			legal === undefined ||
+			published === undefined ||
+			all === undefined
+			? null
+			: { pages, legal },
+		{ onError: fail }
 	);
-	const dirty = form !== null && saved !== null && differs( form, saved );
-	useUnsavedChanges( dirty );
-
-	useEffect( () => {
-		Promise.all( [
-			fetchShopPages(),
-			fetchLegalSettings(),
-			fetchPageChoices(),
-			fetchPageChoices( true ),
-		] )
-			.then( ( [ pages, legal, published, all ] ) => {
-				const loaded = { pages, legal };
-				setSaved( loaded );
-				setForm( loaded );
-				setChoices( { published, all } );
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const form = settings.draft;
+	const setForm = settings.set;
 
 	const options = ( list: PageChoice[] ) => [
 		{ label: __( '— None —', 'orillacart' ), value: '' },
@@ -158,24 +162,35 @@ export function PagesScreen() {
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
+		const saved = settings.saved;
 		if ( form === null || saved === null ) {
 			return;
 		}
 		setError( null );
-		void save(
-			async () => {
-				const pages = differs( form.pages, saved.pages )
-					? await saveShopPages( form.pages )
-					: saved.pages;
-				const legal = differs( form.legal, saved.legal )
-					? await saveLegalSettings( form.legal )
-					: saved.legal;
-				const next = { pages, legal };
-				setSaved( next );
-				setForm( next );
-			},
-			__( 'Pages saved.', 'orillacart' )
-		);
+		void settings
+			.save(
+				async ( sent ) => {
+					const sending = sent ?? form;
+					return {
+						pages: differs( sending.pages, saved.pages )
+							? await saveShopPages( sending.pages )
+							: saved.pages,
+						legal: differs( sending.legal, saved.legal )
+							? await saveLegalSettings( sending.legal )
+							: saved.legal,
+					};
+				},
+				{
+					form: ( answer ) => answer,
+					saved: __( 'Pages saved.', 'orillacart' ),
+				}
+			)
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					remember( pagesKeys.shopPages, answer.pages );
+					remember( pagesKeys.legal, answer.legal );
+				}
+			} );
 	};
 
 	return (
@@ -300,8 +315,8 @@ export function PagesScreen() {
 			) }
 			{ form !== null && (
 				<SaveBar
-					dirty={ dirty }
-					busy={ busy }
+					dirty={ settings.dirty }
+					busy={ settings.busy }
 					form={ FORM_ID }
 					label={ __( 'Save pages', 'orillacart' ) }
 				/>

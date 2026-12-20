@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
+use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Infrastructure\Doctrine\DbalTranslationRepository;
 
 /**
@@ -16,12 +19,16 @@ use OrillaCart\Translations\Infrastructure\Doctrine\DbalTranslationRepository;
 final class TranslationsTest extends RestTestCase
 {
     private DbalTranslationRepository $translations;
+    private Transactions $transactions;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->translations = new DbalTranslationRepository(new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create());
-        $this->translations->forget('attribute', [901, 902]);
+        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        // A forgetting runs in the work that removed what it was about, in the shop's transaction (PLAN 1159).
+        $this->transactions = new DoctrineTransactions($entities, new AfterCommit());
+        $this->translations = new DbalTranslationRepository($entities, $this->transactions);
+        $this->transactions->run(fn() => $this->translations->forget('attribute', [901, 902]));
     }
 
     public function testATranslationIsKeptByObjectFieldAndLocale(): void
@@ -43,7 +50,7 @@ final class TranslationsTest extends RestTestCase
         $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbton', 'it_IT' => ''], 'pickup.shop.hours' => []]);
         self::assertSame([901 => ['name' => ['de_DE' => 'Farbton']], 902 => ['name' => ['de_DE' => 'Größe']]], $this->translations->all('attribute', [901, 902]));
 
-        $this->translations->forget('attribute', [901]);
+        $this->transactions->run(fn() => $this->translations->forget('attribute', [901]));
         self::assertSame([902], array_keys($this->translations->all('attribute', [901, 902])));
     }
 
@@ -53,7 +60,7 @@ final class TranslationsTest extends RestTestCase
         $this->translations->keepServiceCopies('attribute', 901, ['name' => ['de_DE' => 'Die Farbe', 'fr_FR' => 'Couleur']]);
 
         self::assertSame([901 => ['name' => ['de_DE' => 'Die Farbe', 'fr_FR' => 'Couleur']]], $this->translations->serviceCopies('attribute', [901, 902]));
-        $this->translations->forget('attribute', [901]);
+        $this->transactions->run(fn() => $this->translations->forget('attribute', [901]));
         self::assertSame([], $this->translations->serviceCopies('attribute', [901]));
     }
 

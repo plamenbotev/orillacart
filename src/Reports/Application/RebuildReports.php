@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\OrderService;
 
 /**
@@ -15,7 +16,7 @@ use OrillaCart\Ordering\Application\OrderService;
  * run queues the next thousand orders and the run after them, so it walks a million orders without holding a
  * request or a worker for long.
  */
-final readonly class RebuildReports implements JobHandler
+final readonly class RebuildReports implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'reports.rebuild';
     /** Every step is the same job, so there is one rebuild at a time. */
@@ -62,6 +63,16 @@ final readonly class RebuildReports implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['after' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

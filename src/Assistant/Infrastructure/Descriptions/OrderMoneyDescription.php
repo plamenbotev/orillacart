@@ -72,7 +72,7 @@ final readonly class OrderMoneyDescription implements CallDescription
         // the owner weighs what will go, as ItemRefunds will make it.
         $named = [];
         foreach (\is_array($arguments['lines'] ?? null) ? $arguments['lines'] : [] as $line) {
-            if (\is_array($line) && \is_int($line['line'] ?? null) && $line['line'] >= 0 && \is_int($line['quantity'] ?? null) && $line['quantity'] > 0) {
+            if (\is_array($line) && \is_int($line['line'] ?? null) && $line['line'] >= 0 && \is_int($line['quantity'] ?? null) && $line['quantity'] >= 0) {
                 $named[] = new RefundLine($line['line'], $line['quantity']);
             }
         }

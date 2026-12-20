@@ -39,12 +39,14 @@ use OrillaCart\Extension\Cart\CheckedCart;
 use OrillaCart\Extension\Cart\CheckedLine;
 use OrillaCart\Extension\Cart\KeptCharge;
 use OrillaCart\Extension\Cart\KeptItem;
+use OrillaCart\Forms\Application\Dto\GivenAnswer;
 use OrillaCart\Forms\Application\FieldAnswers;
 use OrillaCart\Forms\Application\FormUploads;
 use OrillaCart\Forms\Application\ShopForms;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\EmailAddress;
+use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -144,6 +146,43 @@ final readonly class CartService
     }
 
     /**
+     * Whether the product is put in a cart only with choices made or questions answered (PLAN 1021): an option
+     * that is no variation, a bundle's parts, a form's required question. Asked as add() asks, of a product added
+     * with none (as the variation of these options, for one sold in variations), and nothing is changed.
+     *
+     * @param list<int> $optionIds
+     *
+     * @throws ProductNotFound
+     */
+    public function wantsChoices(int $productId, array $optionIds = []): bool
+    {
+        try {
+            $this->asked(new AddToCart($this->translations->original($productId), $optionIds));
+        } catch (InvalidSelection|InvalidFields) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * The answers to the product's forms and its price with the choices made: what add() checks before the cart
+     * changes. Only the questions the product's forms ask are read; files by the token their sender was given.
+     *
+     * @return array{list<GivenAnswer>, ItemQuote}
+     *
+     * @throws ProductNotFound
+     * @throws InvalidSelection
+     * @throws InvalidFields
+     */
+    private function asked(AddToCart $command): array
+    {
+        $answers = $this->forms->productAnswers($command->productId, $this->content->termIds($command->productId)['categories'], $command->personalisation);
+
+        return [$answers, $this->quotes->quote(new QuoteRequest($command->productId, $command->optionIds, bundleChoices: $command->bundleChoices, extra: (string) FieldAnswers::price($answers)))];
+    }
+
+    /**
      * @throws ProductNotFound
      * @throws InvalidSelection   for options the product does not offer, or required ones missing
      * @throws CartRuleViolation  for a product not for sale, more than the stock allows, an add-on's cart rule, or a
@@ -162,10 +201,8 @@ final readonly class CartService
             bundleChoices: $command->bundleChoices,
             personalisation: $command->personalisation,
         );
-        // Only the questions the product's forms ask are read; files by the token their sender was given.
-        $answers = $this->forms->productAnswers($command->productId, $this->content->termIds($command->productId)['categories'], $command->personalisation);
+        [$answers, $quote] = $this->asked($command);
         $values = FieldAnswers::values($answers);
-        $quote = $this->quotes->quote(new QuoteRequest($command->productId, $command->optionIds, bundleChoices: $command->bundleChoices, extra: (string) FieldAnswers::price($answers)));
         if (!$quote->forSale) {
             throw new CartRuleViolation('%s is not for sale right now.', 'orillacart_not_for_sale', values: [$quote->name]);
         }
@@ -585,7 +622,8 @@ final readonly class CartService
      */
     public function forgetAbandoned(): int
     {
-        return $this->carts->removeUnchangedSince($this->clock->now()->sub(new \DateInterval(self::KEEP_FOR)));
+        // A change, in a transaction as every change is (design 79).
+        return $this->transactions->run(fn(): int => $this->carts->removeUnchangedSince($this->clock->now()->sub(new \DateInterval(self::KEEP_FOR))));
     }
 
     /**

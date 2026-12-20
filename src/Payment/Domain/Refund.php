@@ -67,6 +67,14 @@ class Refund
     private array $taxes = [];
 
     /**
+     * What a refund of items the shop made outside a return kept back of the coupons whose least order what was
+     * kept no longer met; less than nothing when it gave back what earlier refunds kept. The returns' to count
+     * (ReturnAmounts), as a return keeps its own (PLAN 1157).
+     */
+    #[ORM\Column(type: 'decimal', precision: Money::PRECISION, scale: Money::DECIMALS, options: ['default' => '0.0000'])]
+    private string $couponsTaken = '0';
+
+    /**
      * @param array<int, int> $quantities items it covers, by order line position
      */
     public function __construct(
@@ -155,6 +163,17 @@ class Refund
     {
         $this->tax = $tax->toFixed();
         $this->taxes = $taxes;
+    }
+
+    public function couponsTaken(): Money
+    {
+        return Money::of($this->couponsTaken);
+    }
+
+    /** What of the items' worth it kept back for the coupons they no longer earn: set as it is made, before it is saved. */
+    public function keptForCoupons(Money $taken): void
+    {
+        $this->couponsTaken = $taken->toFixed();
     }
 
     public function currency(): string

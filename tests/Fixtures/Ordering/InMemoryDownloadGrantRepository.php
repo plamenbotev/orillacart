@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Ordering;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\DownloadGrantRepository;
 use OrillaCart\Ordering\Domain\Order;
+use OrillaCart\Ordering\Domain\OrderStatus;
 
 /**
  * Finds grants through the orders that hold them, numbering new ones as the database does.
@@ -64,7 +65,12 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 
     public function ofCustomer(int $customerId): array
     {
-        return array_values(array_filter($this->all(), static fn(DownloadGrant $grant): bool => $grant->order()->customerId() === $customerId && $grant->order()->isPaid()));
+        // As MySQL's: orders being fulfilled or done, newest first, then each grant in its order's lines.
+        $grants = array_values(array_filter($this->all(), static fn(DownloadGrant $grant): bool => $grant->order()->customerId() === $customerId
+            && \in_array($grant->order()->status(), [OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Completed], true)));
+        usort($grants, static fn(DownloadGrant $a, DownloadGrant $b): int => [$b->order()->id(), $a->linePosition(), $a->id()] <=> [$a->order()->id(), $b->linePosition(), $b->id()]);
+
+        return $grants;
     }
 
     public function isStorageKeyUsed(string $storageKey): bool

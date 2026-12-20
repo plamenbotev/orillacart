@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -20,7 +21,7 @@ use Psr\Clock\ClockInterface;
  * finished its job ("pull_one:{kind}:{id}"), and one object's translations to the service, when its save had too many
  * to send then. Each job is reported as it is done.
  */
-final readonly class SyncTranslationPackages implements JobHandler
+final readonly class SyncTranslationPackages implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'translations.packages';
     public const string REGISTER = 'register';
@@ -131,6 +132,16 @@ final readonly class SyncTranslationPackages implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['kind' => true, 'id' => true, 'after' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

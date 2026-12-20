@@ -7,13 +7,14 @@ namespace OrillaCart\Translations\Infrastructure\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Domain\ServiceCopy;
 use OrillaCart\Translations\Domain\Translation;
 use OrillaCart\Translations\Domain\TranslationRepository;
 
 final readonly class DbalTranslationRepository implements TranslationRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private Transactions $transactions) {}
 
     public function values(string $type, array $ids, string $field, string $locale): array
     {
@@ -74,8 +75,10 @@ final readonly class DbalTranslationRepository implements TranslationRepository
         if ($fields === []) {
             return;
         }
-        // All or none: a half-saved set of languages would mix the old and the new.
-        $this->connection()->transactional(function (Connection $connection) use ($type, $id, $fields): void {
+        // All or none: a half-saved set of languages would mix the old and the new; in the shop's transaction, the
+        // work's own when one is open (PLAN 1159).
+        $connection = $this->connection();
+        $this->transactions->run(function () use ($connection, $type, $id, $fields): void {
             $connection->executeStatement(
                 "DELETE FROM {$this->table()} WHERE object_type = ? AND object_id = ? AND field IN (?)",
                 [$type, $id, array_keys($fields)],
@@ -115,7 +118,8 @@ final readonly class DbalTranslationRepository implements TranslationRepository
 
     public function keepServiceCopies(string $type, int $id, array $fields): void
     {
-        $this->connection()->transactional(function (Connection $connection) use ($type, $id, $fields): void {
+        $connection = $this->connection();
+        $this->transactions->run(function () use ($connection, $type, $id, $fields): void {
             foreach ($fields as $field => $locales) {
                 foreach ($locales as $locale => $value) {
                     $connection->executeStatement("DELETE FROM {$this->copies()} WHERE object_type = ? AND object_id = ? AND field = ? AND locale = ?", [$type, $id, $field, $locale]);

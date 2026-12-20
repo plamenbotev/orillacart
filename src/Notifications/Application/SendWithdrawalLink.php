@@ -7,6 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
@@ -18,7 +19,7 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  * templates/emails/withdrawal-link.html.twig, in the order's language. A test order is never emailed; one the mail
  * system refused is tried again.
  */
-final readonly class SendWithdrawalLink implements JobHandler
+final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 {
     public const string KIND = 'withdrawal_link';
 
@@ -84,6 +85,16 @@ final readonly class SendWithdrawalLink implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['order' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

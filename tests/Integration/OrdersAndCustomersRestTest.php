@@ -458,7 +458,7 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             self::assertSame([], $store->fieldsOf('privacy-test', 'order', $placed['number']), 'its fields on the order');
             self::assertSame([], $this->rows($this->data($this->request('GET', '/orders?search=txn_erased_' . $placed['number']))['orders']), 'the transaction id stays, but finds no erased order');
         } finally {
-            $store->forgetExtension('privacy-test');
+            self::saved($container, static fn() => $store->forgetExtension('privacy-test'));
         }
     }
 

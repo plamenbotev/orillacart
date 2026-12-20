@@ -16,6 +16,7 @@ use OrillaCart\Notifications\Domain\EmailRuleViolation;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -40,6 +41,7 @@ final readonly class BackInStock
         private Site $site,
         private Jobs $jobs,
         private ClockInterface $clock,
+        private Transactions $transactions,
         private ?RateLimiter $limits = null,
     ) {}
 
@@ -150,6 +152,6 @@ final readonly class BackInStock
     /** Forgets requests half a year old, daily. */
     public function forgetOld(): int
     {
-        return $this->requests->forgetBefore($this->clock->now()->sub(new \DateInterval(self::KEEP)));
+        return $this->transactions->run(fn(): int => $this->requests->forgetBefore($this->clock->now()->sub(new \DateInterval(self::KEEP))));
     }
 }

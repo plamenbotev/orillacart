@@ -448,6 +448,14 @@ type VariationPost = {
 
 const VARIATION_POSTS = '/wp/v2/orillacart-variations';
 
+/**
+ * A variation's text and pictures in the page's cache (shared/query).
+ *
+ * @param id The variation's id.
+ */
+export const variationContentKey = ( id: number ) =>
+	[ 'variation-content', id ] as const;
+
 export async function fetchVariationContent(
 	id: number
 ): Promise< VariationContent > {

@@ -7,6 +7,7 @@ namespace OrillaCart\Payment\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 
 /**
  * Gives back money that came for an order which closed unpaid and could not open again (see
@@ -14,7 +15,7 @@ use OrillaCart\Jobs\Application\JobProgress;
  * payment, with nothing locked. A refund the provider did not answer waits on the order screen to be tried again.
  * Each job is reported as its provider answered.
  */
-final readonly class GiveBackLatePayments implements JobHandler
+final readonly class GiveBackLatePayments implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'payment.give_back';
 
@@ -61,6 +62,16 @@ final readonly class GiveBackLatePayments implements JobHandler
         }
 
         return [];
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['payment' => true, 'reason' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

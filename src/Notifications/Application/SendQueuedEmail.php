@@ -194,6 +194,11 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
         return array_intersect_key($payload, ['mail' => true, 'kind' => true, 'order' => true]);
     }
 
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
+    }
+
     public function describe(array $payload, ?string $uniqueKey): string
     {
         $kind = \is_string($payload['kind'] ?? null) ? str_replace('_', ' ', $payload['kind']) : 'shop';

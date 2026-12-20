@@ -16,6 +16,13 @@ export interface PageChoice {
 
 const PATH = '/orillacart/v1/shop-pages';
 
+/** The pages screen's data in the admin's cache of server data. */
+export const pagesKeys = {
+	shopPages: [ 'shop-pages' ] as const,
+	legal: [ 'legal-settings' ] as const,
+	choices: ( drafts: boolean ) => [ 'page-choices', drafts ] as const,
+};
+
 export function fetchShopPages(): Promise< ShopPages > {
 	return apiFetch< ShopPages >( { path: PATH } );
 }

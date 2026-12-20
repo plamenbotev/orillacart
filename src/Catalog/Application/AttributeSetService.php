@@ -88,14 +88,15 @@ final readonly class AttributeSetService
         $set->rename($command->name);
         $set->activate($command->active);
         $set->replaceAttributes($drafts);
-        $this->transactions->run(function () use ($set, $texts, $attributesBefore, $optionsBefore): void {
+        $this->transactions->run(function () use ($set, $texts, $attributesBefore, $optionsBefore, $removed): void {
             $this->sets->save($set);
             $this->texts->write($texts, $set->ownAttributes(), $attributesBefore, $optionsBefore);
+            // What other areas kept of the options removed goes with them, or stays (PLAN 1159).
+            if ($removed !== []) {
+                $this->events->dispatch(new CatalogItemsRemoved(optionIds: $removed));
+            }
         });
         $this->packages->changed(AttributePackages::KIND, $id);
-        if ($removed !== []) {
-            $this->events->dispatch(new CatalogItemsRemoved(optionIds: $removed));
-        }
         // What the products using the set offer changed with it.
         foreach ($this->products->idsUsingSet($id) as $productId) {
             $this->events->dispatch(new ProductChanged($productId));
@@ -111,7 +112,7 @@ final readonly class AttributeSetService
     public function delete(int $id): void
     {
         // Checked and removed with its names' translations in one transaction: all of it, or none.
-        [$optionIds, $users] = $this->transactions->run(function () use ($id): array {
+        $users = $this->transactions->run(function () use ($id): array {
             $set = $this->get($id);
             if ($this->products->isSetUsedByVariations($set)) {
                 throw new CatalogRuleViolation('Product variations use options of "%s"; change or remove them first.', 'orillacart_attribute_set_in_use', values: [$set->name()]);
@@ -121,13 +122,14 @@ final readonly class AttributeSetService
             [$attributeIds, $translatedOptions] = AttributeTexts::ids($set->ownAttributes());
             $this->sets->remove($set);
             $this->texts->forget($attributeIds, $translatedOptions);
+            // What other areas kept of its options goes with the set (PLAN 1159).
+            if ($optionIds !== []) {
+                $this->events->dispatch(new CatalogItemsRemoved(optionIds: array_values($optionIds)));
+            }
 
-            return [$optionIds, $users];
+            return $users;
         });
         $this->packages->removed(AttributePackages::KIND, $id);
-        if ($optionIds !== []) {
-            $this->events->dispatch(new CatalogItemsRemoved(optionIds: array_values($optionIds)));
-        }
         foreach ($users as $productId) {
             $this->events->dispatch(new ProductChanged($productId));
         }

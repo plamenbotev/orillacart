@@ -30,7 +30,7 @@ final readonly class PriceHistory
     /** Deletes the prices older than the shop keeps its history (a setting), each item's current one kept; how many went. */
     public function forgetBefore(\DateTimeImmutable $before): int
     {
-        return $this->points->forgetBefore($before);
+        return $this->transactions->run(fn(): int => $this->points->forgetBefore($before));
     }
 
     /**

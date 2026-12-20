@@ -1,8 +1,8 @@
 import { SelectControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { fetchStates, type Country, type State } from './geography';
+import { fetchStates, geographyKeys, type Country } from './geography';
+import { useServer } from './query';
 
 export interface Location {
 	country: string | null;
@@ -38,25 +38,17 @@ export function LocationFields( {
 	countryError,
 	stateError,
 }: Props ) {
-	const [ states, setStates ] = useState< State[] >( [] );
 	const hasStates =
 		countries.find( ( country ) => country.code === value.country )
 			?.has_states ?? false;
-
-	useEffect( () => {
-		setStates( [] );
-		if ( value.country === null || ! hasStates ) {
-			return;
-		}
-		let current = true;
-		fetchStates( value.country )
-			.then( ( loaded ) => current && setStates( loaded ) )
-			.catch( () => current && setStates( [] ) );
-
-		return () => {
-			current = false;
-		};
-	}, [ value.country, hasStates ] );
+	const chosen = value.country ?? '';
+	// Only the states of the country chosen now show; none while they load, or when they could not be read.
+	const states =
+		useServer(
+			geographyKeys.states( chosen ),
+			() => fetchStates( chosen ),
+			{ enabled: chosen !== '' && hasStates, once: true }
+		).data ?? [];
 
 	const countryOptions = countries.map( ( country ) => ( {
 		label: country.name,

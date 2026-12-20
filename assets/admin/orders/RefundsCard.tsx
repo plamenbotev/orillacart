@@ -78,14 +78,23 @@ function itemsAlone(
 	order: Order,
 	quantities: Record< number, number >
 ): Record< number, number > {
-	const charges = byQuantity( order )
-		.filter( ( { line } ) => line.type === 'charge' )
-		.map( ( { position } ) => position );
+	const charges = chargePositions( order );
 	return Object.fromEntries(
 		Object.entries( quantities ).filter(
 			( [ position ] ) => ! charges.includes( Number( position ) )
 		)
 	);
+}
+
+/**
+ * The places of the order's charges (a deposit, gift wrapping).
+ *
+ * @param order The order.
+ */
+function chargePositions( order: Order ): number[] {
+	return byQuantity( order )
+		.filter( ( { line } ) => line.type === 'charge' )
+		.map( ( { position } ) => position );
 }
 
 const METHOD_LABELS: Record< Refund[ 'method' ], string > = {
@@ -140,14 +149,20 @@ export function RefundsCard( {
 			reason.trim() !== ''
 	);
 
-	// The items chosen, and any charge set by hand; the server adds the charges that go with the items.
+	// The items chosen, and any charge set by hand, at 0 too: the server adds the charges that go with the items
+	// unless they are named, so a charge set to 0 is sent as 0, to be kept back (PLAN 1158).
+	const charges = chargePositions( order );
 	const named = Object.entries( quantities )
-		.filter( ( [ , count ] ) => count > 0 )
+		.filter(
+			( [ position, count ] ) =>
+				count > 0 || charges.includes( Number( position ) )
+		)
 		.map( ( [ line, count ] ) => ( {
 			line: Number( line ),
 			quantity: count,
 		} ) );
-	const chosen = named.length > 0 || shipping;
+	const items = named.some( ( { quantity } ) => quantity > 0 );
+	const chosen = items || shipping;
 	// What they are worth is the server's answer, as a return of them would give back (PLAN 1133).
 	const worth = useServer< RefundWorth >(
 		orderKeys.part( order.number, 'refund-worth', named, shipping ),
@@ -175,7 +190,11 @@ export function RefundsCard( {
 	// What goes back of a line: as chosen, or for a charge not set by hand, as much as goes with its items.
 	const going = ( position: number ) => {
 		const set = quantities[ position ] ?? 0;
-		if ( set > 0 || ! chosen ) {
+		if (
+			set > 0 ||
+			! chosen ||
+			( position in quantities && charges.includes( position ) )
+		) {
 			return set;
 		}
 		return (
@@ -183,7 +202,6 @@ export function RefundsCard( {
 			0
 		);
 	};
-	const items = named.length > 0;
 	const throughProvider = state.provider !== null && how === 'provider';
 
 	const run = ( work: Promise< OrderRefunds >, message: string ) => {

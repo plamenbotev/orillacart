@@ -482,6 +482,92 @@ describe( 'ProductPanels', () => {
 		expect( screen.getByLabelText( 'Price' ) ).toHaveValue( '15' );
 	} );
 
+	it( 'loads a variation’s name, and saves it with the variation', async () => {
+		const red = {
+			id: 20,
+			option_ids: [ 5 ],
+			label: 'Red',
+			price: '12',
+			sale: null,
+			sku: null,
+			stock_mode: 'tracked',
+			backorders: null,
+			backorder_limit: null,
+			low_stock_threshold: null,
+			weight: null,
+			length: null,
+			width: null,
+			height: null,
+		};
+		const withVariation = {
+			...product,
+			offered: [
+				{
+					id: 1,
+					name: 'Colour',
+					required: true,
+					price_hidden: false,
+					in_specifications: true,
+					options: [ { id: 5, name: 'Red' } ],
+					set_id: null,
+					translations: {},
+				},
+			],
+			variations: [ red ],
+		};
+		const writes: Request[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.method !== undefined ) {
+				writes.push( request );
+				return Promise.resolve(
+					request.path.startsWith( '/wp/v2/' ) ? {} : red
+				);
+			}
+			if ( request.path === '/orillacart/v1/products/10' ) {
+				return Promise.resolve( withVariation );
+			}
+			if ( request.path.startsWith( '/orillacart/v1/stock/' ) ) {
+				return Promise.resolve( {
+					item: 'variation:20',
+					levels: [],
+					available: 0,
+				} );
+			}
+			if (
+				request.path.startsWith( '/wp/v2/orillacart-variations/20' )
+			) {
+				return Promise.resolve( {
+					title: { raw: 'Red mug' },
+					excerpt: { raw: '' },
+					featured_media: 0,
+					meta: {},
+				} );
+			}
+			return Promise.resolve( [] );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+
+		await user.click(
+			await screen.findByRole( 'tab', { name: 'Variations' } )
+		);
+		const name = await screen.findByDisplayValue( 'Red mug' );
+		await user.clear( name );
+		await user.type( name, 'Scarlet mug' );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save variation' } )
+		);
+
+		await waitFor( () =>
+			expect( writes.map( ( write ) => write.path ) ).toEqual( [
+				'/orillacart/v1/products/10/variations/20',
+				'/wp/v2/orillacart-variations/20',
+			] )
+		);
+		expect( writes[ 1 ]?.data ).toMatchObject( { title: 'Scarlet mug' } );
+	} );
+
 	it( 'keeps the details typed and not saved when a download is removed', async () => {
 		let removed = false;
 		const withFile = {

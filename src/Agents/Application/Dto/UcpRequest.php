@@ -19,6 +19,8 @@ final readonly class UcpRequest
      * @param string        $body      what the request carried, as sent: a key reused with another is a conflict
      * @param SignedMessage $message   the request as it came, for the signatures it may carry
      * @param string|null   $bearer    the buyer's link (design 76), when the request carries one
+     * @param string        $languages the request's Accept-Language: the languages the buyer reads, unless the
+     *                                 operation's context names one (PLAN 1017)
      */
     public function __construct(
         public string $operation,
@@ -29,5 +31,6 @@ final readonly class UcpRequest
         public SignedMessage $message,
         #[\SensitiveParameter]
         public ?string $bearer = null,
+        public string $languages = '',
     ) {}
 }

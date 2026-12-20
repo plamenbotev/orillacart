@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Ordering;
 use OrillaCart\Ordering\Domain\Address;
 use OrillaCart\Ordering\Domain\MarkedOrder;
 use OrillaCart\Ordering\Domain\Order;
+use OrillaCart\Ordering\Domain\OrderFacet;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
@@ -25,6 +26,8 @@ final class InMemoryOrderRepository implements OrderRepository
 
     /** @var array<int, Order> */
     public array $orders = [];
+    /** @var array<string, true> the values the Orders screen's filters offer, "kind|value": kept as orders are saved, as MySQL keeps them */
+    private array $facets = [];
     /** @var array<int, array<string, true>> add-ons' marks, by order */
     private array $marks = [];
     private int $nextId = 1;
@@ -111,7 +114,8 @@ final class InMemoryOrderRepository implements OrderRepository
             if ($customer === null || $order->isTest() || !\in_array($customer, $customerIds, true) || \in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)) {
                 continue;
             }
-            $was = $spend[$customer] ?? ['paid_orders' => 0, 'paid' => '0', 'refunded' => '0', 'first' => null, 'last' => null];
+            // Sums of amounts, written as MySQL writes them: '0.0000' where none was paid in the currency.
+            $was = $spend[$customer] ?? ['paid_orders' => 0, 'paid' => Money::zero()->toFixed(), 'refunded' => Money::zero()->toFixed(), 'first' => null, 'last' => null];
             $paid = $order->paidAt() !== null && $order->currency() === $currency;
             $spend[$customer] = [
                 'paid_orders' => $was['paid_orders'] + ($paid ? 1 : 0),
@@ -127,6 +131,10 @@ final class InMemoryOrderRepository implements OrderRepository
 
     public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null, bool $current = false): bool
     {
+        if ($current) {
+            // A locking read, as MySQL's: only inside a transaction.
+            $this->transactions?->requireOpen();
+        }
         foreach ($this->orders as $order) {
             if ($order->id() !== $exceptOrderId && !$order->isTest() && !\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)
                 && (EmailAddress::key($order->email()) === EmailAddress::key($email) || ($customerId !== null && $order->customerId() === $customerId))) {
@@ -215,37 +223,11 @@ final class InMemoryOrderRepository implements OrderRepository
 
     public function facets(): array
     {
-        $shipping = [];
-        $countries = [];
-        $currencies = [];
-        $sources = [];
-        foreach ($this->orders as $order) {
-            if (($order->shopShippingName() ?? '') !== '') {
-                $shipping[] = (string) $order->shopShippingName();
-            }
-            $countries[] = $order->billing()->country();
-            if ($order->shippingAddress() !== null) {
-                $countries[] = $order->shippingAddress()->country();
-            }
-            $currencies[] = $order->currency();
-            if ($order->source() !== null) {
-                $sources[] = $order->source();
-            }
-        }
-        return ['shipping' => self::each($shipping), 'countries' => self::each($countries), 'currencies' => self::each($currencies), 'sources' => self::each($sources)];
-    }
+        $kept = $this->facets;
+        ksort($kept);
+        $of = static fn(string $kind): array => array_values(array_map(static fn(string $key): string => substr($key, \strlen($kind) + 1), array_filter(array_keys($kept), static fn(string $key): bool => str_starts_with($key, "{$kind}|"))));
 
-    /**
-     * @param list<string> $values
-     *
-     * @return list<string> each once, in order
-     */
-    private static function each(array $values): array
-    {
-        $values = array_values(array_unique(array_filter($values, static fn(string $value): bool => $value !== '')));
-        sort($values);
-
-        return $values;
+        return ['shipping' => $of(OrderFacet::SHIPPING), 'countries' => $of(OrderFacet::COUNTRY), 'currencies' => $of(OrderFacet::CURRENCY), 'sources' => $of(OrderFacet::SOURCE)];
     }
 
     private static function matches(Order $order, OrderSearch $search): bool
@@ -338,6 +320,9 @@ final class InMemoryOrderRepository implements OrderRepository
             $id->setValue($order, $this->nextId++);
         }
         $this->orders[$order->id()] = $order;
+        foreach (OrderFacet::of($order) as $facet) {
+            $this->facets["{$facet->kind}|{$facet->value}"] = true;
+        }
     }
 
     public function countChargesTaxedBy(int $taxGroupId): int

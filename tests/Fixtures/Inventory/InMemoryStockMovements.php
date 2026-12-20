@@ -8,6 +8,7 @@ use OrillaCart\Inventory\Domain\MovementSearch;
 use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockMovement;
 use OrillaCart\Inventory\Domain\StockMovementRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryStockMovements implements StockMovementRepository
 {
@@ -35,22 +36,30 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function search(MovementSearch $search, int $offset, int $limit): array
     {
-        $found = array_reverse($this->matching($search));
+        // Newest first by when they moved, then the one made last, as the database pages them (PLAN 1160).
+        $found = $this->matching($search);
+        usort($found, static fn(StockMovement $a, StockMovement $b): int => [$b->at(), $b->id()] <=> [$a->at(), $a->id()]);
 
         return [\array_slice($found, $offset, $limit), \count($found)];
     }
 
     public function totals(MovementSearch $search): array
     {
+        // By stockroom id and reason, under the greatest name the stockroom had, sorted by that name and the
+        // reason, as the database groups and sorts them (PLAN 1160): a stockroom renamed meanwhile is still one.
         $totals = [];
         foreach ($this->matching($search) as $movement) {
-            $key = $movement->stockroom() . '|' . $movement->reason()->value;
+            $key = $movement->stockroomId() . '|' . $movement->reason()->value;
             $totals[$key] ??= ['reason' => $movement->reason(), 'stockroomId' => $movement->stockroomId(), 'stockroom' => $movement->stockroom(), 'in' => 0, 'out' => 0];
+            if (MappedKeys::order($movement->stockroom(), $totals[$key]['stockroom']) > 0) {
+                $totals[$key]['stockroom'] = $movement->stockroom();
+            }
             $totals[$key][$movement->delta() > 0 ? 'in' : 'out'] += abs($movement->delta());
         }
-        ksort($totals);
+        $totals = array_values($totals);
+        usort($totals, static fn(array $a, array $b): int => [MappedKeys::order($a['stockroom'], $b['stockroom']), $a['reason']->value] <=> [0, $b['reason']->value]);
 
-        return array_values($totals);
+        return $totals;
     }
 
     /** @return list<StockMovement> */

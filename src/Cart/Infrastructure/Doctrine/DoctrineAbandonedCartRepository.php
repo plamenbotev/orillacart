@@ -167,7 +167,11 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
 
     public function forgetBefore(\DateTimeImmutable $before): int
     {
-        return self::int($this->entityManager->createQuery('DELETE FROM ' . AbandonedCart::class . ' a WHERE a.abandonedAt < :before')->setParameter('before', $before)->execute());
+        $gone = self::int($this->entityManager->createQuery('DELETE FROM ' . AbandonedCart::class . ' a WHERE a.abandonedAt < :before')->setParameter('before', $before)->execute());
+        // The statement went past what this request loaded: a record it deleted is not found again.
+        $this->loaded->reread(AbandonedCart::class);
+
+        return $gone;
     }
 
     public function forgetEmailsBefore(\DateTimeImmutable $before): int

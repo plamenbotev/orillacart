@@ -1540,6 +1540,40 @@ final class Ops
     }
 
     /**
+     * Stops the run when the value, written as JSON, could take more than the room: checked before what is handed
+     * on to be written so (a route's answer) is made, by a walk that writes nothing.
+     */
+    public static function jsonFits(mixed $value, int $room): void
+    {
+        $length = 0;
+        self::jsonLength($value, $room, $length, 0);
+    }
+
+    /**
+     * Whether the value, written as JSON, certainly takes more than $most bytes, found by a walk that writes
+     * nothing and stops a little past what could still fit (a number may be counted 33 times what it writes). A
+     * value kept with a cap (a cached value, a job's payload, a record's field) is refused so before it is written,
+     * whatever its size (PLAN 1161); false says only that writing it is cheap, and the caller measures what it wrote.
+     */
+    public static function jsonOver(mixed $value, int $most): bool
+    {
+        $ceiling = 33 * $most + 64;
+        $length = 0;
+        try {
+            self::jsonLength($value, $ceiling, $length, 0);
+        } catch (BudgetExceeded $e) {
+            if ($length <= $ceiling) {
+                // Too deep, not too long: the run's own limit.
+                throw $e;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Adds the most bytes the value takes as JSON to the length, and stops at the room or the depth, walking no
      * further than the room: a text its quotes and escapes (six bytes for a control character, three for a byte
      * that is no UTF-8), a key the same with its colon, a number or another value at most 32, each item a comma.

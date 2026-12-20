@@ -39,7 +39,8 @@ final class InMemoryCouponRepository implements CouponRepository
         }
         $found = [];
         foreach ($this->coupons as $coupon) {
-            if (\in_array($coupon->code(), $codes, true)) {
+            // As MySQL's _ci collation compares the codes: accents and letter case aside.
+            if (array_filter($codes, static fn(string $code): bool => MappedKeys::same($code, $coupon->code())) !== []) {
                 $found[$coupon->code()] = $coupon;
             }
         }
@@ -59,7 +60,10 @@ final class InMemoryCouponRepository implements CouponRepository
 
     public function search(?string $search, int $page, int $perPage, bool $automatic = false): array
     {
-        $found = array_values(array_filter(array_reverse($this->coupons), static fn(Coupon $coupon): bool => $coupon->isAutomatic() === $automatic && ($search === null || str_contains($coupon->code(), strtoupper($search)))));
+        // As the database's LIKE finds it, in the code or the description; nothing to search for finds them all.
+        $search = $search === null ? '' : trim($search);
+        $found = array_values(array_filter(array_reverse($this->coupons), static fn(Coupon $coupon): bool => $coupon->isAutomatic() === $automatic
+            && ($search === '' || MappedKeys::contains($coupon->code(), $search) || MappedKeys::contains($coupon->description(), $search))));
 
         return [\array_slice($found, ($page - 1) * $perPage, $perPage), \count($found)];
     }

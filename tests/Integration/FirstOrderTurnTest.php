@@ -13,6 +13,7 @@ use OrillaCart\Coupons\Infrastructure\Doctrine\DoctrineRedemptionRepository;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
+use OrillaCart\Platform\Doctrine\StrictMysqli\WritesInTransaction;
 use OrillaCart\Platform\PluginContext;
 use PHPUnit\Framework\TestCase;
 
@@ -38,6 +39,9 @@ final class FirstOrderTurnTest extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->first->getConnection()->isTransactionActive()) {
+            WritesInTransaction::ended(self::handle($this->first));
+        }
         foreach ([$this->first, $this->second] as $entityManager) {
             if ($entityManager->getConnection()->isTransactionActive()) {
                 $entityManager->getConnection()->rollBack();
@@ -49,7 +53,7 @@ final class FirstOrderTurnTest extends TestCase
     public function testTheSameCustomersSecondFirstOrderWaitsForTheFirst(): void
     {
         $email = 'turn-' . bin2hex(random_bytes(4)) . '@example.com';
-        $this->first->getConnection()->beginTransaction();
+        $this->beginTheShops();
         new DoctrineRedemptionRepository($this->first, new DoctrineLoadedEntities($this->first))->takeFirstOrderTurn(null, $email);
         $this->second->getConnection()->beginTransaction();
 
@@ -58,7 +62,7 @@ final class FirstOrderTurnTest extends TestCase
 
     public function testAnotherCustomersFirstOrderDoesNotWait(): void
     {
-        $this->first->getConnection()->beginTransaction();
+        $this->beginTheShops();
         new DoctrineRedemptionRepository($this->first, new DoctrineLoadedEntities($this->first))->takeFirstOrderTurn(7, 'turn-' . bin2hex(random_bytes(4)) . '@example.com');
         $this->second->getConnection()->beginTransaction();
         $started = microtime(true);
@@ -67,6 +71,24 @@ final class FirstOrderTurnTest extends TestCase
     }
 
     /** It waited for the first's lock until its timeout, a second (which plain mysqli may not throw for). */
+    /**
+     * The first checkout's transaction, held open across the test's steps: the shop's, as DoctrineTransactions marks
+     * it, so the turn is taken where the shop takes it (PLAN 1159).
+     */
+    private function beginTheShops(): void
+    {
+        $this->first->getConnection()->beginTransaction();
+        WritesInTransaction::begun(self::handle($this->first));
+    }
+
+    private static function handle(EntityManagerInterface $entities): object
+    {
+        $handle = $entities->getConnection()->getNativeConnection();
+        self::assertIsObject($handle);
+
+        return $handle;
+    }
+
     private function assertWaits(\Closure $take): void
     {
         $started = microtime(true);

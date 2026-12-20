@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Platform\Domain\RateLimitWindow;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\Persistence\Transactions;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
@@ -126,10 +127,13 @@ final readonly class TransientRateLimiter implements RateLimiter
     /**
      * @param \Closure(): EntityManagerInterface $entityManager late: a site with an object cache never opens it
      *                                                       for this, and the HTTP kernel builds without a database
+     * @param \Closure(): Transactions          $transactions  late, as the entity manager
      */
     public function __construct(
         #[AutowireServiceClosure(EntityManagerInterface::class)]
         private \Closure $entityManager,
+        #[AutowireServiceClosure(Transactions::class)]
+        private \Closure $transactions,
     ) {}
 
     public function hit(string $guard, string $caller, ?array $limit = null): ?int
@@ -196,7 +200,8 @@ final readonly class TransientRateLimiter implements RateLimiter
         $shared = $entityManager->getConnection();
         $table = $entityManager->getClassMetadata(RateLimitWindow::class)->getTableName();
         if (!$shared->isTransactionActive()) {
-            return self::count($shared, $table, $bucket, $ends, $now);
+            // A transaction of its own, the shop's (PLAN 1159), kept at once.
+            return ($this->transactions)()->run(static fn(): int => self::count($shared, $table, $bucket, $ends, $now));
         }
         // The shop's connection is WordPress's, whose transaction would hold the count: a link of its own, made
         // from the site's database settings without the shop's driver, commits it at once. Where the site's tables

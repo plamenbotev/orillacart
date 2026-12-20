@@ -232,6 +232,20 @@ export const createFile = ( id: string, path: string ) =>
  */
 export const extensionKeys = {
 	all: [ 'extensions' ] as const,
+	/**
+	 * One extension with its files' contents, as its editor shows it.
+	 *
+	 * @param id The extension's id.
+	 */
+	one: ( id: string ) => [ 'extensions', id ] as const,
+	/**
+	 * The static check of files as typed.
+	 *
+	 * @param id    The extension's id.
+	 * @param files The files by path, as typed.
+	 */
+	check: ( id: string, files: Record< string, string > ) =>
+		[ 'extensions', id, 'check', files ] as const,
 	versions: ( id: string, saved: string ) =>
 		[ 'extensions', id, 'versions', saved ] as const,
 	translations: ( id: string, saved: string ) =>

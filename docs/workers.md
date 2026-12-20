@@ -72,8 +72,10 @@ change (a gift card's code with the payment that bought it, say) waits in the `m
 saved with that change: if the change is undone, so is the email, and none reaches the customer. The email itself
 waits sealed in its own row (`queued_mail`) and the job names only that row, its kind and its order; the row goes
 once the email is sent, or a month after its job was given up. The jobs screen shows of a job's payload only what
-its type allows (`ShowsPayload`): a confirmation link's token, an address or a whole email is left out, as the
-screen is open to staff who may only see the settings. After its
+its type allows (`ShowsPayload`, which every handler of the shop's implements): its ids, kinds and figures, and its
+unique key where that names no one; a confirmation link's token, an address, a name, a whole email or what an
+extension's job carries is left out, as the screen is open to staff who may only see the settings. What a job is for
+is always shown, so it names no one either (`JobsShowPayloadTest`). After its
 last attempt (five for the search index and emails) it is **failed**: kept with its error
 for thirty days, until the shop retries or deletes it.
 

@@ -23,6 +23,7 @@ use OrillaCart\Ordering\Domain\OrderSearch;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ShopTime;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Orders as the extension API shows them to add-ons, and the marks add-ons put on them for their filters.
@@ -32,6 +33,7 @@ final readonly class OrderSummaries implements Orders
     public function __construct(
         private OrderService $orders,
         private OrderRepository $records,
+        private Transactions $transactions,
     ) {}
 
     public function mark(int $number, string $filterId): bool
@@ -40,12 +42,12 @@ final readonly class OrderSummaries implements Orders
             throw new \InvalidArgumentException(\sprintf('"%s" is not an order filter\'s id: lowercase letters, digits and underscores, up to 40.', $filterId));
         }
 
-        return $this->records->mark($number, $filterId);
+        return $this->transactions->run(fn(): bool => $this->records->mark($number, $filterId));
     }
 
     public function unmark(int $number, string $filterId): void
     {
-        $this->records->unmark($number, $filterId);
+        $this->transactions->run(fn() => $this->records->unmark($number, $filterId));
     }
 
     public function isMarked(int $number, string $filterId): bool

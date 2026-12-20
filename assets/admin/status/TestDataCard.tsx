@@ -11,7 +11,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { errorMessage } from '../shared/api';
 import { useConfirm } from '../shared/useConfirm';
 import { may } from '../shared/rights';
-import { reload, useServer } from '../shared/query';
+import { reload, useAction, useServer } from '../shared/query';
 import {
 	fetchTestData,
 	removeTestData,
@@ -67,24 +67,16 @@ export function TestDataCard() {
 	const [ failed, setError ] = useState< string | null >( null );
 	const error =
 		failed ?? ( read.error === null ? null : errorMessage( read.error ) );
-	const [ removing, setRemoving ] = useState( false );
-	const [ held, setHeld ] = useState< NonNullable< TestData[ 'held' ] > >(
-		[]
+	// What the latest removal left, and why.
+	const removal = useAction(
+		() => removeTestData().finally( () => reload( statusKeys.testData ) ),
+		{ onError: ( failure ) => setError( errorMessage( failure ) ) }
 	);
+	const removing = removal.busy;
+	const held = removal.result?.held ?? [];
 	const [ confirmation, confirm ] = useConfirm();
 
-	const remove = () => {
-		setRemoving( true );
-		void removeTestData()
-			.then( ( removed ) => {
-				setHeld( removed.held ?? [] );
-				return reload( statusKeys.testData );
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			)
-			.finally( () => setRemoving( false ) );
-	};
+	const remove = () => void removal.run( undefined );
 
 	const some = data !== null && data.orders + data.customers > 0;
 

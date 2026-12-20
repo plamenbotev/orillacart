@@ -13,6 +13,7 @@ use OrillaCart\Ordering\Application\Dto\OrderSummaryView;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Shared\Domain\ContractBroken;
+use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Middleware\AuthorizationMiddleware;
 use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
@@ -45,6 +46,8 @@ final class ShownViewsTest extends TestCase
     private object|array $answer = [];
     /** Whether the action writes its answer as given, the view normalized inside it (JsonResponder::exact()). */
     private bool $exact = false;
+    /** How the action fails with the view in its error's details: thrown, answered, or not at all. */
+    private ?string $fails = null;
 
     protected function setUp(): void
     {
@@ -118,6 +121,42 @@ final class ShownViewsTest extends TestCase
         self::assertStringContainsString('12 Analytical Way', (string) $allowed->getBody());
     }
 
+    /**
+     * PLAN 1165: an error's details (the record that conflicted, what was refused) were never held to the rights of
+     * the views in them: a route of the settings could hand out an order in a 409. They pass the same check as an
+     * answer, thrown or answered.
+     */
+    public function testAnErrorsDetailsAreHeldToTheRightsOfTheViewsInThem(): void
+    {
+        $this->answer = new EmailPreviewView('ada@example.com', 'Your order #1001', '<p>Ada Lovelace, 12 Analytical Way</p>', '', 1001);
+        foreach (['thrown', 'answered'] as $fails) {
+            $this->fails = $fails;
+            $this->authorization = new FakeAuthorization(true, [Capability::STAFF, Capability::SETTINGS, Capability::VIEW_SETTINGS], 7);
+
+            $refused = $this->send('POST', $this->route(['POST'], Capability::SETTINGS));
+            self::assertSame(403, $refused->getStatusCode(), $fails);
+            self::assertStringNotContainsString('Ada', (string) $refused->getBody(), $fails);
+            self::assertFalse($refused->hasHeader(JsonResponder::SHOWS), $fails);
+
+            $this->authorization->capabilities[] = Capability::VIEW_ORDERS;
+            $allowed = $this->send('POST', $this->route(['POST'], Capability::SETTINGS));
+            self::assertSame(409, $allowed->getStatusCode(), $fails);
+            self::assertStringContainsString('12 Analytical Way', (string) $allowed->getBody(), $fails);
+            self::assertFalse($allowed->hasHeader(JsonResponder::SHOWS), $fails . ': the header stays inside the shop');
+        }
+    }
+
+    public function testAnErrorWithoutViewsInItsDetailsNeedsNoRight(): void
+    {
+        $this->fails = 'thrown';
+        $this->answer = ['field' => 'name'];
+
+        $response = $this->send('POST', $this->route(['POST'], Capability::SETTINGS));
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertStringContainsString('"field":"name"', (string) $response->getBody());
+    }
+
     public function testACustomersOwnOrderAndAPublicReceiptProveWhoseRecordItIsThemselves(): void
     {
         $this->authorization = new FakeAuthorization(true, [Capability::ACCOUNT], 9);
@@ -162,26 +201,32 @@ final class ShownViewsTest extends TestCase
         $psr17 = new Psr17Factory();
         $responder = new JsonResponder(new SerializerFactory()->create(), $psr17, $psr17);
         $kernel = new HttpKernel(
-            new ErrorMiddleware($responder, new MemoryLogger(), new GettextTranslations()),
+            new ErrorMiddleware($responder, new MemoryLogger(), new GettextTranslations(), new RouteAccess($this->authorization)),
             new AuthorizationMiddleware(new RouteAccess($this->authorization)),
             new CsrfMiddleware(new FakeCsrfProtection(['wp_rest' => 'good-token'])),
             [],
-            new ActionDispatcher(new ServiceLocator(['shown' => fn(): RequestHandlerInterface => $this->action($responder, $this->exact)])),
+            new ActionDispatcher(new ServiceLocator(['shown' => fn(): RequestHandlerInterface => $this->action($responder, $this->exact, $this->fails)])),
         );
 
         return $kernel->handle($request);
     }
 
-    /** An action that answers with the view it is given. */
-    private function action(JsonResponder $responder, bool $exact): RequestHandlerInterface
+    /** An action that answers with the view it is given, or fails with it in its error's details. */
+    private function action(JsonResponder $responder, bool $exact, ?string $fails): RequestHandlerInterface
     {
-        return new readonly class ($responder, $this->answer, $exact) implements RequestHandlerInterface {
+        return new readonly class ($responder, $this->answer, $exact, $fails) implements RequestHandlerInterface {
             /** @param object|array<string, mixed> $answer */
-            public function __construct(private JsonResponder $responder, private object|array $answer, private bool $exact) {}
+            public function __construct(private JsonResponder $responder, private object|array $answer, private bool $exact, private ?string $fails) {}
 
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
-                return $this->exact ? $this->responder->exact(['view' => $this->responder->normalized($this->answer)]) : $this->responder->ok($this->answer);
+                $details = ['current' => $this->responder->normalized($this->answer)];
+
+                return match ($this->fails) {
+                    'thrown' => throw new HttpException(409, 'orillacart_changed', 'It was changed meanwhile.', $details),
+                    'answered' => $this->responder->error(409, 'orillacart_changed', 'It was changed meanwhile.', $details),
+                    default => $this->exact ? $this->responder->exact(['view' => $this->responder->normalized($this->answer)]) : $this->responder->ok($this->answer),
+                };
             }
         };
     }

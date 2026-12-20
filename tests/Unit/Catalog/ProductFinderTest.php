@@ -161,7 +161,7 @@ final class ProductFinderTest extends TestCase
                 }
             },
         ];
-        $products = new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products);
+        $products = new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products, $this->shop->transactions);
         $finder = $this->shop->productFinder;
 
         self::assertTrue($products->mark(self::CAMERA, 'marketplace'));

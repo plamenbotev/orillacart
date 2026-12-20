@@ -33,6 +33,8 @@ use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ProviderId;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Clock\ClockInterface;
@@ -193,7 +195,9 @@ final readonly class PaymentOutcomes
         }
         // The same event once: a provider retrying, or a notification replayed, changes nothing again. Asked only
         // once the signature held, so an unsigned request learns nothing of which events the shop has seen.
-        $eventId = $gateway instanceof NamesNotifiedEvents ? $gateway->eventId($notification) : null;
+        // Its id checked before anything is asked or changed: one longer than the shop keeps was refused only once
+        // the notification was acted on, and all of it rolled back (PLAN 1168).
+        $eventId = ProviderId::keptOrNull($gateway instanceof NamesNotifiedEvents ? $gateway->eventId($notification) : null);
         if ($eventId !== null && $this->handled->wasHandled($gatewayId, $eventId)) {
             return;
         }
@@ -205,6 +209,9 @@ final readonly class PaymentOutcomes
         // (PLAN 1127). A read before the lock fixes what the transaction sees of every row, so the order's other
         // payments, read after waiting for the lock, were read as they were before it.
         $paymentId = $this->paymentOf($gatewayId, $confirmed);
+        if ($paymentId !== null) {
+            self::keptIds($confirmed);
+        }
         $this->transactions->run(function () use ($gatewayId, $gateway, $confirmed, $eventId, $paymentId): void {
             $this->act($gatewayId, $gateway, $confirmed, $paymentId === null ? null : $this->payments->find($paymentId, true));
             if ($eventId !== null) {
@@ -236,6 +243,19 @@ final readonly class PaymentOutcomes
         }
 
         return $checked->reference === $reference ? $checked : null;
+    }
+
+    /**
+     * Refuses an outcome for a payment of the shop whose ids it would record (its transaction's, a refund's) are
+     * longer than the shop keeps: before the transaction that acts on it, not once it acted (PLAN 1168). Its
+     * reference is the one the shop gave, or names no payment of the shop's.
+     *
+     * @throws RuleViolation for an id longer than the shop keeps
+     */
+    private static function keptIds(?PaymentOutcome $outcome): void
+    {
+        ProviderId::keptOrNull($outcome?->transactionId);
+        ProviderId::keptOrNull($outcome?->refundId);
     }
 
     /** The payment the provider's word is about: by the shop's reference, or a refund's or dispute's by its transaction. */
@@ -323,7 +343,12 @@ final readonly class PaymentOutcomes
                 $this->logger->warning('Payment {payment} could not be checked at {gateway}: {message}', ['payment' => $payment->id(), 'gateway' => $payment->gateway(), 'message' => $e->getMessage()]);
                 continue;
             }
-            $this->settle($payment, $outcome);
+            try {
+                $this->settle($payment, $outcome);
+            } catch (RuleViolation $e) {
+                // An id the shop cannot keep: refused before anything changed; the others are still asked about.
+                $this->logger->warning('Payment {payment} could not be settled from {gateway}\'s answer: {message}', ['payment' => $payment->id(), 'gateway' => $payment->gateway(), 'message' => $e->getMessage()]);
+            }
         }
 
         return $asked;
@@ -331,6 +356,7 @@ final readonly class PaymentOutcomes
 
     private function settle(Payment $found, PaymentOutcome $outcome, bool $givenUp = false): void
     {
+        self::keptIds($outcome);
         $this->transactions->run(function () use ($found, $outcome, $givenUp): void {
             $payment = $this->payments->find($found->id(), true);
             if ($payment !== null) {
@@ -426,6 +452,6 @@ final readonly class PaymentOutcomes
     /** Forgets the providers' events handled more than a month ago, daily: longer than any provider retries. */
     public function forgetOldEvents(): void
     {
-        $this->handled->forgetBefore($this->clock->now()->modify('-30 days'));
+        $this->transactions->run(fn() => $this->handled->forgetBefore($this->clock->now()->modify('-30 days')));
     }
 }

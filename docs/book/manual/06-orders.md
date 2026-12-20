@@ -131,8 +131,10 @@ A paid order has a **Refunds** section. A refund is built from what you are givi
 2. Whether to **refund the shipping**.
 3. The **Amount to refund** is what the items and shipping you chose are worth, as a return of them would give
    back: tax included, a coupon's share taken off, and the last item of a line taking the last cent. A deposit
-   for bottles goes back with the bottles by itself. Change the amount to keep a fee, or type an amount alone to
-   refund as a goodwill gesture.
+   for bottles goes back with the bottles by itself; set its items to 0 to keep it back. A coupon's share a
+   refund keeps back (what is kept no longer reaches the coupon's least order) is remembered: a later refund or
+   return gives it back with the rest, and never keeps it twice. Change the amount to keep a fee, or type an
+   amount alone to refund as a goodwill gesture.
 4. A **Reason (for the history)**.
 5. **Put the refunded items back in stock**, if they are sellable.
 6. **How the money goes back**:

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Forms;
 
 use OrillaCart\Forms\Domain\FormUpload;
 use OrillaCart\Forms\Domain\FormUploadRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
@@ -25,7 +26,7 @@ final class InMemoryFormUploadRepository implements FormUploadRepository
     public function withToken(string $token): ?FormUpload
     {
         foreach ($this->uploads as $upload) {
-            if ($upload->tokenHash() === FormUpload::hash($token)) {
+            if ($upload->tokenHash() === IssuedTokens::digest($token)) {
                 return $upload;
             }
         }

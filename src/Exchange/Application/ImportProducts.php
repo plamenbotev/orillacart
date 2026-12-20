@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -16,7 +17,7 @@ use Psr\Clock\ClockInterface;
  * back for the next at once, so other jobs are not kept waiting behind a large file. Each job is reported as its
  * batch is imported. A batch that fails is tried again; on its last attempt the import ends as failed.
  */
-final readonly class ImportProducts implements JobHandler
+final readonly class ImportProducts implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'exchange.import_products';
 
@@ -84,6 +85,16 @@ final readonly class ImportProducts implements JobHandler
         }
 
         return JobOutcome::done();
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['import' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

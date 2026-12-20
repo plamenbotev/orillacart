@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
@@ -26,7 +27,7 @@ use Psr\Log\LoggerInterface;
  * webhook goes on only while the shop manager it was saved by manages the shop. Each delivery is reported as it is
  * done, and the lock covers one of them, extended as the batch goes on.
  */
-final readonly class DeliverWebhook implements JobHandler
+final readonly class DeliverWebhook implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'webhook.deliver';
 
@@ -157,6 +158,16 @@ final readonly class DeliverWebhook implements JobHandler
         if ($off) {
             $this->logger->error('Webhook "{name}" (#{id}) was switched off: {url} took none of the last {count} events, each tried {tries} times. Switch it on again once the address takes them.', ['name' => $webhook->name(), 'id' => $webhook->id(), 'url' => self::server($webhook->url()), 'count' => $webhook->failedInARow(), 'tries' => $this->maxAttempts()]);
         }
+    }
+
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['webhook' => true, 'topic' => true, 'event' => true, 'at' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

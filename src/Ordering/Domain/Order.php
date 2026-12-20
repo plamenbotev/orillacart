@@ -1506,6 +1506,17 @@ class Order
     }
 
     /**
+     * The items whose stock the lines gave back, as reopenPaid() and awaitPayment() take it again ("product:12"):
+     * what is locked first, before anything else the opening asks about (PLAN 1155).
+     *
+     * @return list<string>
+     */
+    public function stockGivenBack(): array
+    {
+        return array_values(array_unique(array_merge([], ...array_map(static fn(OrderLine $line): array => array_map(strval(...), array_keys($line->stockReleased())), array_values($this->lines->toArray())))));
+    }
+
+    /**
      * The money came after the order was cancelled or failed unpaid, as when a customer approves at the provider
      * after the payment window closed: the order opens again, paid, taking back the stock its lines gave back.
      *

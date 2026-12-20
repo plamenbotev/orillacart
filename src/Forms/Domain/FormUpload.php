@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Forms\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * A file a shopper sent to answer a file field, kept among the shop's private files. Its token is a secret only
@@ -57,14 +58,9 @@ class FormUpload
         private \DateTimeImmutable $createdAt,
         string $sender = '',
     ) {
-        $this->tokenHash = self::hash($token);
+        $this->tokenHash = IssuedTokens::digest($token);
         $this->sender = $sender;
         $this->filename = CleanText::filename($filename);
-    }
-
-    public static function hash(#[\SensitiveParameter] string $token): string
-    {
-        return hash('sha256', $token);
     }
 
     public function id(): int

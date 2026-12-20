@@ -23,6 +23,9 @@ use Psr\Log\LogLevel;
  */
 final readonly class ExtensionFunctions implements HostNamespace
 {
+    /** The most bytes of a logged value's JSON written for its line, which shows 500 characters of it. */
+    private const int LOGGED_DATA = 4096;
+
     public function __construct(
         private ExtensionCache $cache,
         private LoggerInterface $logger,
@@ -80,7 +83,9 @@ final readonly class ExtensionFunctions implements HostNamespace
             }, 2, 2, 'settings.set(key, value): saves one of the extension\'s declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once', null, HostFunction::QUERY, writes: true),
             ...array_map(fn(string $level): HostFunction => new HostFunction('log.' . $level, function (Context $c, mixed $message, mixed $data = null) use ($level): null {
                 // The extension's secrets never reach the run's record or the shop's log, whole or cut (PLAN 1006).
-                $text = mb_strimwidth($c->grant->hidden(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data))), 0, 500, '…');
+                // The data is written only where it is short enough to show: the line keeps 500 characters (PLAN 1161).
+                $shown = $data === null ? '' : ' ' . (Ops::jsonOver($data, self::LOGGED_DATA) ? \sprintf('(%s too long to show)', Ops::kind($data)) : Ops::json($data));
+                $text = mb_strimwidth($c->grant->hidden(Ops::text($message) . $shown), 0, 500, '…');
                 // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it. The
                 // first one past them is said once, so the shop knows there was more.
                 $kept = $c->logged($level, $text);
@@ -91,7 +96,7 @@ final readonly class ExtensionFunctions implements HostNamespace
                 }
 
                 return null;
-            }, 1, 2, \sprintf('log.%s(message, data?): a line in the run\'s record, with the data as JSON (500 characters at most; a run keeps 20 lines of log.info and 20 of log.warn and log.error)%s', $level, $level === 'info' ? '' : '; also in the shop\'s log, where the shop manager sees problems'), null, writes: false, takesValues: true), ['info', 'warn', 'error']),
+            }, 1, 2, \sprintf('log.%s(message, data?): a line in the run\'s record, with the data as JSON (500 characters at most, a value too long to show named instead; a run keeps 20 lines of log.info and 20 of log.warn and log.error)%s', $level, $level === 'info' ? '' : '; also in the shop\'s log, where the shop manager sees problems'), null, writes: false, takesValues: true), ['info', 'warn', 'error']),
         ];
     }
 }

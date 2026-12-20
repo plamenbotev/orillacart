@@ -87,7 +87,10 @@ final readonly class ScriptDocumentation
             A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
             (a search counts one more for every five records it reads, and what a shop function gives counts against
             the values). A function checks the room left before it makes what it gives, so a value too large for
-            the budget stops the run before it is made. A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
+            the budget stops the run before it is made: what a function sends on too (an HTTP call's body and query,
+            a route's answer, written as JSON once the run ended) is held to the room the run has left, and a value kept
+            with a cap (a cached value, a job's payload, a record's list or map field) is refused before it is written
+            when it takes far more than its cap. A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
             reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked (from a courier's
             `create_shipment`, the sure word that it did not book the shipment: the shop lets its items go; any other
             failure there leaves the shipment unanswered, its items held until staff checked with the courier), any other failure is

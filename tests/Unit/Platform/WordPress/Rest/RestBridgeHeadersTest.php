@@ -57,7 +57,7 @@ final class RestBridgeHeadersTest extends TestCase
         $responder = new JsonResponder(new SerializerFactory()->create(), $psr17, $psr17);
 
         return new HttpKernel(
-            new ErrorMiddleware($responder, $logger, new GettextTranslations()),
+            new ErrorMiddleware($responder, $logger, new GettextTranslations(), new RouteAccess(new FakeAuthorization())),
             new AuthorizationMiddleware(new RouteAccess(new FakeAuthorization())),
             new CsrfMiddleware(new FakeCsrfProtection([])),
             [],

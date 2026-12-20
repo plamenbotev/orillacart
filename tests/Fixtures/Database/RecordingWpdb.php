@@ -18,6 +18,20 @@ final class RecordingWpdb extends \wpdb
 
     public function __construct() {} // @phpstan-ignore constructor.missingParentCall
 
+    /** The database handle WordPress holds, which the shop's transactions share. */
+    private ?object $handle = null;
+
+    public function onHandle(object $handle): void
+    {
+        $this->handle = $handle;
+    }
+
+    /** @param string $name */
+    public function __get($name): mixed
+    {
+        return $name === 'dbh' ? $this->handle : parent::__get($name);
+    }
+
     /**
      * @param bool $suppress
      *

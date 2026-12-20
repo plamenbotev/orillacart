@@ -17,7 +17,8 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
     public function all(): array
     {
         $groups = array_values($this->groups);
-        usort($groups, static fn(CustomerGroup $a, CustomerGroup $b): int => $a->name() <=> $b->name());
+        // By name as MySQL's collation orders it (PLAN 1160).
+        usort($groups, static fn(CustomerGroup $a, CustomerGroup $b): int => MappedKeys::order($a->name(), $b->name()));
 
         return $groups;
     }
@@ -30,7 +31,7 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
     public function findByName(string $name): ?CustomerGroup
     {
         foreach ($this->groups as $group) {
-            if (strcasecmp($group->name(), trim($name)) === 0) {
+            if (MappedKeys::same($group->name(), trim($name))) {
                 return $group;
             }
         }
@@ -55,7 +56,10 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
     {
         $counts = [];
         foreach ($this->groups as $group) {
-            $counts[$group->id()] = \count($group->customerIds());
+            // Counted from the members, as the database counts them: a group without any is left out (PLAN 1160).
+            if ($group->customerIds() !== []) {
+                $counts[$group->id()] = \count($group->customerIds());
+            }
         }
 
         return $counts;

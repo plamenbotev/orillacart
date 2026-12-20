@@ -23,6 +23,7 @@ final class Connection extends AbstractConnectionMiddleware
 
     public function prepare(string $sql): StatementInterface
     {
+        WritesInTransaction::check($this->handle(), $sql);
         $transaction = $this->transaction();
 
         return new Statement($transaction->during(fn(): StatementInterface => StrictErrors::run(fn(): StatementInterface => parent::prepare($sql))), $transaction);
@@ -30,6 +31,8 @@ final class Connection extends AbstractConnectionMiddleware
 
     public function query(string $sql): ResultInterface
     {
+        WritesInTransaction::check($this->handle(), $sql);
+
         return new Result($this->transaction()->during(fn(): ResultInterface => StrictErrors::run(fn(): ResultInterface => parent::query($sql))));
     }
 
@@ -37,6 +40,7 @@ final class Connection extends AbstractConnectionMiddleware
     {
         // The database rolled the whole transaction back, this savepoint with it: there is nothing left to undo,
         // and nothing to mark (the work's next statement is refused with the error).
+        WritesInTransaction::check($this->handle(), $sql);
         $transaction = $this->transaction();
         if ($transaction->isLost() && preg_match('/^(ROLLBACK TO )?SAVEPOINT \w+$/', $sql) === 1) {
             return 0;
@@ -83,10 +87,15 @@ final class Connection extends AbstractConnectionMiddleware
     /** The transaction of the handle this connection runs on, which other connections may share (PLAN 1150). */
     private function transaction(): LostTransaction
     {
+        return LostTransaction::on($this->handle());
+    }
+
+    /** The handle this connection runs on: a mysqli connection; one without a handle of its own shares nothing. */
+    private function handle(): object
+    {
         $native = $this->getNativeConnection();
 
-        // A mysqli connection; one without a handle of its own shares nothing.
-        return LostTransaction::on(\is_object($native) ? $native : $this);
+        return \is_object($native) ? $native : $this;
     }
 
     /**

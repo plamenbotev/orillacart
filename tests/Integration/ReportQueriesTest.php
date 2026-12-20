@@ -6,7 +6,9 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
+use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Reports\Domain\CollectedTax;
@@ -40,9 +42,10 @@ final class ReportQueriesTest extends RestTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $tables = new ReportTables(new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create());
+        $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $tables = new ReportTables($entityManager);
         $this->tables = $tables;
-        $this->store = new DbalReportStore($tables);
+        $this->store = new DbalReportStore($tables, new DoctrineTransactions($entityManager, new AfterCommit()));
         $this->queries = new DbalReportQueries($tables);
         $this->store->replace(self::ORDERS, []);
         $this->product = (int) wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Report lamp', 'post_status' => 'publish']);
@@ -135,13 +138,13 @@ final class ReportQueriesTest extends RestTestCase
         // A customer of 3 000 paid orders, a minute apart; the period holds the first of them alone.
         $connection = $this->tables->connection();
         $orders = $this->tables->orders();
-        $digits = '(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
+        $ids = range(5000000, 5002999);
         try {
-            $connection->executeStatement(
-                "INSERT INTO {$orders} (order_id, day, placed_at, counted, status, currency, customer_key, customer_name, country, payment, shipping, items, gross, discount, shipping_total, tax, total)
-                 SELECT 5000000 + numbers.n, IF(numbers.n = 0, '2031-01-01', '2031-01-02'), '2031-01-01 23:59:00' + INTERVAL numbers.n MINUTE, 1, 'processing', 'EUR', 'eregular@example.com', 'Regular', 'BG', 'Bank transfer', '', 1, 10, 0, 0, 0, 10
-                 FROM (SELECT a.n + b.n * 10 + c.n * 100 + d.n * 1000 AS n FROM {$digits} a, {$digits} b, {$digits} c, {$digits} d) numbers WHERE numbers.n < 3000",
-            );
+            $this->store->replace($ids, array_map(static function (int $id): OrderFacts {
+                $placed = new \DateTimeImmutable('2031-01-01 23:59:00')->modify('+' . ($id - 5000000) . ' minutes');
+
+                return new OrderFacts(new SoldOrder($id, new \DateTimeImmutable($id === 5000000 ? '2031-01-01' : '2031-01-02'), $placed, true, 'processing', 'EUR', 'eregular@example.com', null, 'Regular', 'BG', 'Bank transfer', '', 1, '10', '0', '0', '0', '10'));
+            }, $ids));
             $connection->executeStatement("ANALYZE TABLE {$orders}");
             $first = new Period(new \DateTimeImmutable('2031-01-01'), new \DateTimeImmutable('2031-01-01'));
             $rest = new Period(new \DateTimeImmutable('2031-01-02'), new \DateTimeImmutable('2031-01-02'));
@@ -163,7 +166,7 @@ final class ReportQueriesTest extends RestTestCase
             self::assertLessThan(10000, $this->rowsRead() - $before, 'each of 2 999 orders was told new or returning more than once');
             self::assertSame([['customer_id' => null, 'name' => 'Regular', 'orders' => 2999, 'total' => '29990']], $this->queries->topCustomers($rest, 'EUR', 3));
         } finally {
-            $connection->executeStatement("DELETE FROM {$orders} WHERE order_id >= 5000000 AND order_id < 5003000");
+            $this->store->replace($ids, []);
         }
     }
 

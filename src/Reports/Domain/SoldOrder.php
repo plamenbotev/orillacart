@@ -78,4 +78,11 @@ class SoldOrder
         #[ORM\Column(length: 100, options: ['default' => ''])]
         public readonly string $source = '',
     ) {}
+
+    /**
+     * Whether it is its customer's first paid order. The store keeps it over each customer's paid orders, so the
+     * reports count new customers without comparing every order of a period with the customer's others (PLAN 1034).
+     */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $firstPaid = false;
 }

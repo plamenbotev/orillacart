@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom';
 import apiFetch from '@wordpress/api-fetch';
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -176,19 +177,16 @@ describe( 'StatusScreen', () => {
 		);
 	} );
 
-	it( 'counts the test data and removes it when asked', async () => {
-		let data = { orders: 2, customers: 1 };
-		const removed: string[] = [];
+	/**
+	 * The status screen's server, with the test data as the test has it.
+	 *
+	 * @param testData Answers the test data's requests, by method.
+	 */
+	function serveWithTestData( testData: ( method: string ) => unknown ) {
 		mockedFetch.mockImplementation( ( options ) => {
 			const path = String( options.path );
 			if ( path === '/orillacart/v1/test-data' ) {
-				if ( options.method === 'DELETE' ) {
-					removed.push( path );
-					const gone = data;
-					data = { orders: 0, customers: 0 };
-					return Promise.resolve( gone );
-				}
-				return Promise.resolve( data );
+				return Promise.resolve( testData( options.method ?? 'GET' ) );
 			}
 			if ( path.startsWith( '/orillacart/v1/problems' ) ) {
 				return Promise.resolve( {
@@ -209,21 +207,67 @@ describe( 'StatusScreen', () => {
 			}
 			return Promise.resolve( status );
 		} );
+	}
 
-		render( <StatusScreen /> );
-
-		await screen.findByText( '2 test orders and 1 test customer.' );
+	const removeTestData = async () => {
 		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Remove the test data' } )
+			await screen.findByRole( 'button', {
+				name: 'Remove the test data',
+			} )
 		);
 		fireEvent.click(
 			await screen.findByRole( 'button', { name: 'Remove them' } )
 		);
+	};
+
+	it( 'counts the test data and removes it when asked', async () => {
+		let data = { orders: 2, customers: 1 };
+		const removed: string[] = [];
+		serveWithTestData( ( method ) => {
+			if ( method === 'DELETE' ) {
+				removed.push( method );
+				const gone = data;
+				data = { orders: 0, customers: 0 };
+				return gone;
+			}
+			return data;
+		} );
+
+		render( <StatusScreen /> );
+
+		await screen.findByText( '2 test orders and 1 test customer.' );
+		await removeTestData();
 
 		await screen.findByText( 'The shop has no test data.' );
 		expect( removed ).toHaveLength( 1 );
 		expect(
 			screen.queryByRole( 'button', { name: 'Remove the test data' } )
 		).toBeNull();
+	} );
+
+	it( 'says which test orders stayed, and why', async () => {
+		let data = { orders: 2, customers: 0 };
+		serveWithTestData( ( method ) => {
+			if ( method === 'DELETE' ) {
+				data = { orders: 1, customers: 0 };
+				return {
+					orders: 1,
+					customers: 0,
+					held: [ { number: 1042, reason: 'It is being paid.' } ],
+				};
+			}
+			return data;
+		} );
+
+		render( <StatusScreen /> );
+		await screen.findByText( '2 test orders.' );
+		await removeTestData();
+
+		expect(
+			await screen.findByText( '#1042: It is being paid.' )
+		).toBeInTheDocument();
+		expect(
+			await screen.findByText( '1 test order.' )
+		).toBeInTheDocument();
 	} );
 } );

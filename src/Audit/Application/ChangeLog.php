@@ -78,7 +78,7 @@ final readonly class ChangeLog
     /** @return int how many records older than KEEP_DAYS went */
     public function forgetOld(): int
     {
-        return $this->records->removeOlderThan($this->clock->now()->modify('-' . self::KEEP_DAYS . ' days'));
+        return $this->transactions->run(fn(): int => $this->records->removeOlderThan($this->clock->now()->modify('-' . self::KEEP_DAYS . ' days')));
     }
 
     /**

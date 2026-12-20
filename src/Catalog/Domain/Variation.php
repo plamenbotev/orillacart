@@ -7,6 +7,7 @@ namespace OrillaCart\Catalog\Domain;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\MeasureConversion;
 
 /**
  * One combination of a product's options that is sold as its own item, such as the hoodie in size M,
@@ -215,15 +216,9 @@ class Variation
     /** The shop measures in other units now: its weight and sides in them. */
     public function measuredIn(float $weightFactor, float $lengthFactor): void
     {
-        $this->weight = self::scaled($this->weight, $weightFactor);
-        $this->length = self::scaled($this->length, $lengthFactor);
-        $this->width = self::scaled($this->width, $lengthFactor);
-        $this->height = self::scaled($this->height, $lengthFactor);
-    }
-
-    /** A measure in other units, to four decimals; none stays none. */
-    private static function scaled(?string $value, float $factor): ?string
-    {
-        return $value === null ? null : number_format((float) $value * $factor, 4, '.', '');
+        $this->weight = MeasureConversion::scaled($this->weight, $weightFactor);
+        $this->length = MeasureConversion::scaled($this->length, $lengthFactor);
+        $this->width = MeasureConversion::scaled($this->width, $lengthFactor);
+        $this->height = MeasureConversion::scaled($this->height, $lengthFactor);
     }
 }

@@ -23,6 +23,9 @@ export interface StorefrontSettings {
 
 const PATH = '/orillacart/v1/storefront-settings';
 
+/** The storefront's settings in the admin's cache of server data, as the shop answers them. */
+export const storefrontSettingsKey = [ 'storefront-settings' ] as const;
+
 export function fetchStorefrontSettings(): Promise< StorefrontSettings > {
 	return apiFetch< StorefrontSettings >( { path: PATH } );
 }

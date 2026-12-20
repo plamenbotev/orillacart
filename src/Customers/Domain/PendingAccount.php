@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Customers\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * An account asked for and not made yet: the visitor gets a link by email, and the account is made, with the
@@ -68,7 +69,7 @@ class PendingAccount
         #[\SensitiveParameter]
         string $token,
     ) {
-        $this->tokenHash = self::hash($token);
+        $this->tokenHash = IssuedTokens::digest($token);
         $this->expiresAt = $createdAt->modify(self::VALID_FOR);
     }
 
@@ -82,11 +83,6 @@ class PendingAccount
         $token = bin2hex(random_bytes(32));
 
         return [new self(mb_strtolower(trim($email)), trim($firstName), trim($lastName), array_values(array_unique($orderIds)), $now, $token), $token];
-    }
-
-    public static function hash(#[\SensitiveParameter] string $token): string
-    {
-        return hash('sha256', $token);
     }
 
     public function id(): int
@@ -151,7 +147,7 @@ class PendingAccount
     public function renew(\DateTimeImmutable $now): string
     {
         $token = bin2hex(random_bytes(32));
-        $this->tokenHash = self::hash($token);
+        $this->tokenHash = IssuedTokens::digest($token);
         $this->createdAt = $now;
         $this->expiresAt = $now->modify($this->isInvitation() ? self::INVITATION_VALID_FOR : self::VALID_FOR);
 

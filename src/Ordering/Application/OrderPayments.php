@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Application;
 
+use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Inventory\Application\Dto\TakenStock;
 use OrillaCart\Inventory\Application\StockService;
@@ -163,10 +164,16 @@ final readonly class OrderPayments
     {
         try {
             return $this->changes->changing($id, function (Order $order) use ($id, $transactionId, $note, $amount): ?string {
+                $closedUnpaid = \in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true) && $order->paidAt() === null;
+                // The stock it takes again is locked before what the questions lock (its coupons), as every order
+                // takes its locks: the order, its stock sorted, the first-order turn, the coupons (PLAN 1155).
+                if ($closedUnpaid) {
+                    $this->stock->lock(array_map(StockItemRef::fromString(...), $order->stockGivenBack()));
+                }
                 // Asked with the order locked, and what is asked about locked in turn: a card spent between the
                 // question and the opening would leave the order paid in part.
                 // Only of an order that closed unpaid: any other is refused below, as it was, not answered with "no".
-                foreach (\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true) && $order->paidAt() === null ? $this->givenBack : [] as $given) {
+                foreach ($closedUnpaid ? $this->givenBack : [] as $given) {
                     $refusal = $given->refusal($id);
                     if ($refusal !== null) {
                         return $refusal;

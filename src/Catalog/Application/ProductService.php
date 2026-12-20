@@ -87,20 +87,23 @@ final readonly class ProductService
         $id = $this->translations->original($id);
 
         $name = $this->name($id);
-        [$product, $removedOptions] = $this->transactions->run(function () use ($id, $command, $asLoaded): array {
+        [$product] = $this->transactions->run(function () use ($id, $command, $asLoaded): array {
             // Checked before anything changes: the product loaded meanwhile stays as the database has it.
             if (($asLoaded || $command->updatedAt !== null) && $this->products->lockedUpdatedAt($id) !== $command->updatedAt) {
                 throw new ProductChangedMeanwhile($id);
             }
 
-            return $this->saveDetails($id, $command);
+            $saved = $this->saveDetails($id, $command);
+            // What other areas kept of the options removed goes with them, or stays with them (PLAN 1159).
+            if ($saved[1] !== []) {
+                $this->events->dispatch(new CatalogItemsRemoved(optionIds: $saved[1]));
+            }
+
+            return $saved;
         });
         $this->packages->changed(ProductAttributePackages::KIND, $id);
 
         $this->events->dispatch(new ProductChanged($id));
-        if ($removedOptions !== []) {
-            $this->events->dispatch(new CatalogItemsRemoved(optionIds: $removedOptions));
-        }
 
         return ProductView::fromProduct($product, $name, $this->itemName(...), $this->texts->of($product->attributes()));
     }
@@ -231,16 +234,17 @@ final readonly class ProductService
         $files = $product->downloads();
         $variationIds = array_map(static fn(Variation $variation): int => $variation->id(), $product->variations());
         [$attributeIds, $optionIds] = AttributeTexts::ids($product->ownAttributes());
-        // The details and their names' translations together, or neither; the variations' posts are WordPress's.
-        $this->transactions->run(function () use ($product, $attributeIds, $optionIds): void {
+        // The details, their names' translations and what other areas kept of the items (their stock, past prices,
+        // requests to hear when back) together, or none of it (PLAN 1159); the variations' posts are WordPress's.
+        $this->transactions->run(function () use ($product, $attributeIds, $optionIds, $removed): void {
             $this->products->remove($product);
             $this->texts->forget($attributeIds, $optionIds);
+            $this->events->dispatch($removed);
         });
         $this->packages->removed(ProductAttributePackages::KIND, $id);
         foreach ($variationIds as $variationId) {
             $this->content->deleteVariation($variationId);
         }
-        $this->events->dispatch($removed);
         foreach ($files as $file) {
             $this->events->dispatch(new DownloadRemoved($file->storageKey()));
         }
@@ -372,9 +376,10 @@ final readonly class ProductService
             $product->removeVariation($variationId);
             $this->products->save($product);
             $this->content->deleteVariation($variationId);
+            // What other areas kept of the variation (its stock, past prices) goes with it (PLAN 1159).
+            $this->events->dispatch(new CatalogItemsRemoved(variationIds: [$variationId]));
         });
         $this->events->dispatch(new ProductChanged($productId));
-        $this->events->dispatch(new CatalogItemsRemoved(variationIds: [$variationId]));
     }
 
     /**

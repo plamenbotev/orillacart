@@ -10,13 +10,13 @@ import {
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../shared/api';
 import { SettingFields } from '../shared/SettingFields';
-import { fetchGroups, type TaxGroup } from '../tax/api';
+import { fetchGroups, taxKeys, type TaxGroup } from '../tax/api';
 import {
 	type Carrier,
 	type CarrierInput,
@@ -32,11 +32,13 @@ import {
 	type ShippingClass,
 	type ShippingMethod,
 	type ShippingRateInput,
+	shippingKeys,
 	WITHOUT_CLASS,
 } from './api';
 import { DeliveryScheduleFields } from './DeliveryScheduleFields';
 import { ShippingClassesCard } from './ShippingClassesCard';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
 import { MoneyControl } from '../shared/MoneyControl';
 import {
 	TranslationFields,
@@ -93,11 +95,7 @@ const MEASURE_LABELS: Record< Measure, string > = {
  * regions and limits take the order.
  */
 export function ShippingScreen() {
-	const [ carriers, setCarriers ] = useState< Carrier[] | null >( null );
 	const [ editing, setEditing ] = useState< number | 'new' | null >( null );
-	const [ groups, setGroups ] = useState< TaxGroup[] >( [] );
-	const [ classes, setClasses ] = useState< ShippingClass[] >( [] );
-	const [ methods, setMethods ] = useState< ShippingMethod[] >( [] );
 	const [ message, setMessage ] = useState< Message >( null );
 
 	const fail = ( error: unknown ) =>
@@ -125,23 +123,22 @@ export function ShippingScreen() {
 			} ),
 		} );
 
-	useEffect( () => {
-		Promise.all( [
-			fetchCarriers(),
-			fetchGroups(),
-			fetchShippingClasses(),
-			fetchShippingMethods(),
-		] )
-			.then(
-				( [ loaded, taxGroups, shippingClasses, shippingMethods ] ) => {
-					setCarriers( loaded );
-					setGroups( taxGroups );
-					setClasses( shippingClasses );
-					setMethods( shippingMethods );
-				}
-			)
-			.catch( fail );
-	}, [] );
+	const loaded = useServer( shippingKeys.carriers, fetchCarriers, {
+		onError: fail,
+	} ).data;
+	const groups = useServer( taxKeys.groups, fetchGroups, {
+		onError: fail,
+	} ).data;
+	const classes = useServer( shippingKeys.classes, fetchShippingClasses, {
+		onError: fail,
+	} ).data;
+	const methods = useServer( shippingKeys.methods, fetchShippingMethods, {
+		onError: fail,
+	} ).data;
+	const setCarriers = ( list: Carrier[] ) =>
+		remember( shippingKeys.carriers, list );
+	const setClasses = ( list: ShippingClass[] ) =>
+		remember( shippingKeys.classes, list );
 
 	const notice = message !== null && (
 		<Notice status={ message.status } onRemove={ () => setMessage( null ) }>
@@ -149,7 +146,13 @@ export function ShippingScreen() {
 		</Notice>
 	);
 
-	if ( carriers === null ) {
+	// The screen shows once all four are read, as a carrier's form needs every list.
+	if (
+		loaded === undefined ||
+		groups === undefined ||
+		classes === undefined ||
+		methods === undefined
+	) {
 		return (
 			<Page title={ __( 'Shipping', 'orillacart' ) }>
 				{ message !== null ? (
@@ -161,6 +164,7 @@ export function ShippingScreen() {
 		);
 	}
 
+	const carriers = loaded;
 	const replace = ( saved: Carrier ) =>
 		setCarriers(
 			[
@@ -388,10 +392,9 @@ function CarrierCard( {
 	onDeleted,
 	onError,
 }: CarrierCardProps ) {
-	const [ draft, setDraft ] = useState< CarrierInput >(
-		carrier ?? NEW_CARRIER
-	);
-	useUnsavedChanges( differs( draft, carrier ?? NEW_CARRIER ) );
+	const form = useForm< CarrierInput >( carrier ?? NEW_CARRIER, { onError } );
+	const draft = form.draft;
+	const setDraft = form.set;
 	const method = methods.find( ( found ) => found.id === draft.method );
 	const languages = useOtherLanguages();
 	const [ confirming, setConfirming ] = useState( false );
@@ -410,28 +413,39 @@ function CarrierCard( {
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
 		// Only the fields the API takes: a loaded carrier also has its id.
-		saveCarrier( carrier?.id ?? null, {
-			name: draft.name,
-			active: draft.active,
-			position: draft.position,
-			rates: draft.method === null && ! pickup ? draft.rates : [],
-			method: pickup ? null : draft.method,
-			method_settings:
-				draft.method === null || pickup ? {} : draft.method_settings,
-			method_taxable: draft.method_taxable,
-			method_tax_group_id: draft.method_tax_group_id,
-			pickup_locations: pickup ? draft.pickup_locations : [],
-			delivery_schedule: draft.delivery_schedule,
-			classes_kept_to_their_rates: draft.classes_kept_to_their_rates,
-			delivery_min_days: pickup ? null : draft.delivery_min_days,
-			delivery_max_days: pickup ? null : draft.delivery_max_days,
-			...( draft.translations && { translations: draft.translations } ),
-		} )
-			.then( ( saved ) => {
-				setDraft( saved );
-				onSaved( saved );
-			} )
-			.catch( onError );
+		void form
+			.save(
+				( sent ) =>
+					saveCarrier( carrier?.id ?? null, {
+						name: sent.name,
+						active: sent.active,
+						position: sent.position,
+						rates:
+							sent.method === null && ! pickup ? sent.rates : [],
+						method: pickup ? null : sent.method,
+						method_settings:
+							sent.method === null || pickup
+								? {}
+								: sent.method_settings,
+						method_taxable: sent.method_taxable,
+						method_tax_group_id: sent.method_tax_group_id,
+						pickup_locations: pickup ? sent.pickup_locations : [],
+						delivery_schedule: sent.delivery_schedule,
+						classes_kept_to_their_rates:
+							sent.classes_kept_to_their_rates,
+						delivery_min_days: pickup
+							? null
+							: sent.delivery_min_days,
+						delivery_max_days: pickup
+							? null
+							: sent.delivery_max_days,
+						...( sent.translations && {
+							translations: sent.translations,
+						} ),
+					} ),
+				{ form: ( saved ) => saved }
+			)
+			.then( ( saved ) => saved && onSaved( saved ) );
 	};
 	const setRate = ( index: number, rate: ShippingRateInput ) =>
 		setDraft( {

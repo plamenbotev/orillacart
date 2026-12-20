@@ -7,6 +7,7 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 use OrillaCart\Agents\Application\AgentCatalog;
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\Dto\CatalogSearch;
+use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\OptionView;
@@ -21,6 +22,8 @@ use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductCards;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
 
@@ -37,6 +40,8 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private ShopListing $listing,
         private ProductCards $cards,
         private Currencies $currencies,
+        private CartService $carts,
+        private Translations $translations,
     ) {}
 
     public function search(CatalogSearch $search, ?int $customer = null): array
@@ -69,10 +74,11 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             'view' => '',
         ];
         $result = $this->listing->search($choices, ($page - 1) * $limit, $limit, false);
-        $products = $this->products($result->ids, $currency, $customer);
+        $choosy = [];
+        $products = $this->products($result->ids, $currency, $customer, $choosy);
         $more = $page * $limit < $result->total;
 
-        return ['products' => $products, 'pagination' => ['has_next_page' => $more, 'total_count' => $result->total] + ($more ? ['cursor' => 'p' . ($page + 1)] : [])];
+        return ['products' => $products, 'pagination' => ['has_next_page' => $more, 'total_count' => $result->total] + ($more ? ['cursor' => 'p' . ($page + 1)] : [])] + $this->told($products, $choosy);
     }
 
     public function lookup(array $ids, ?int $customer = null): array
@@ -85,7 +91,8 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             }
         }
         $products = [];
-        foreach ($this->products(array_keys($asked), $this->currencies->current(), $customer) as $product) {
+        $choosy = [];
+        foreach ($this->products(array_keys($asked), $this->currencies->current(), $customer, $choosy) as $product) {
             $own = \is_string($product['id'] ?? null) ? $product['id'] : '';
             $wanted = $asked[(int) substr($own, 5)] ?? [];
             $variants = [];
@@ -105,15 +112,41 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             }
         }
 
-        return $products;
+        return ['products' => $products] + $this->told($products, $choosy);
     }
 
     /**
-     * @param list<int> $ids
+     * What the agent is told of the products the buyer orders with choices it cannot make (PLAN 1021): one message
+     * each, with where the buyer orders it. A line of such a product is refused at checkout (AgentCheckouts).
+     *
+     * @param list<array<string, mixed>> $products
+     * @param array<string, true>        $choosy   the ids of the products that want choices
+     *
+     * @return array{messages?: list<array<string, string>>}
+     */
+    private function told(array $products, array $choosy): array
+    {
+        $messages = [];
+        foreach ($products as $index => $product) {
+            if (\is_string($product['id'] ?? null) && isset($choosy[$product['id']])) {
+                $messages[] = ['type' => 'info', 'code' => 'buyer_input_required', 'path' => '$.products[' . $index . ']', 'content' => $this->translations->text(Text::of(
+                    '"%1$s" is ordered with choices an agent cannot make yet (an option to choose, a bundle\'s parts, a text to give): the buyer orders it on its page, %2$s',
+                    \is_string($product['title'] ?? null) ? $product['title'] : '',
+                    \is_string($product['url'] ?? null) ? $product['url'] : '',
+                ))];
+            }
+        }
+
+        return $messages === [] ? [] : ['messages' => $messages];
+    }
+
+    /**
+     * @param list<int>           $ids
+     * @param array<string, true> $choosy given the ids of the products the buyer orders with choices an agent cannot make
      *
      * @return list<array<string, mixed>>
      */
-    private function products(array $ids, string $currency, ?int $customer): array
+    private function products(array $ids, string $currency, ?int $customer, array &$choosy): array
     {
         $products = [];
         foreach ($this->cards->cards($ids, true, $customer) as $card) {
@@ -122,6 +155,10 @@ final readonly class ShopAgentCatalog implements AgentCatalog
                 continue;
             }
             $products[] = $this->product($offer, \is_string($card['url'] ?? null) ? $card['url'] : '', \is_string($card['excerpt'] ?? null) ? $card['excerpt'] : '', $currency, ($card['rating'] ?? null) instanceof RatingView ? $card['rating'] : null);
+            // Asked as a cart asks, of the product (or its first variation) with nothing chosen.
+            if ($this->carts->wantsChoices($offer->id, $offer->variations === [] ? [] : $offer->variations[0]->optionIds)) {
+                $choosy['prod_' . $offer->id] = true;
+            }
         }
 
         return $products;

@@ -41,7 +41,7 @@ final readonly class ItemRefunds
         $order = $this->orders->order($orderId);
         $lines = $this->withCharges($order, $query->lines);
 
-        return new RefundWorthView((string) $this->amount($order, $lines, $query->shipping), self::listed($lines), $query->shipping);
+        return new RefundWorthView((string) $this->amount($order, $lines, $query->shipping)['amount'], self::listed($lines), $query->shipping);
     }
 
     /**
@@ -56,24 +56,39 @@ final readonly class ItemRefunds
     {
         $order = $this->orders->order($orderId);
         $lines = $this->withCharges($order, $command->lines);
+        $worth = $this->amount($order, $lines, $command->shipping);
+        // What it keeps back of the coupons, remembered so a later refund or return does not keep it back again
+        // (PLAN 1157): all the share when it gives what the items are worth; of an amount the shop named, only
+        // what it gave less than they are worth with the share.
+        $taken = $command->amount === null ? $worth['taken'] : self::between($worth['whole']->subtract(Money::of($command->amount)), $worth['taken']);
 
         return $this->refunds->refund($orderId, new MakeRefund(
-            $command->amount ?? (string) $this->amount($order, $lines, $command->shipping),
+            $command->amount ?? (string) $worth['amount'],
             array_map(static fn(int $line, int $quantity): RefundLine => new RefundLine($line, $quantity), array_keys($lines), array_values($lines)),
             $command->shipping,
             $command->restock,
             $command->reason,
             $command->outside,
             $command->storeCredit,
-        ), $userId);
+        ), $userId, couponsTaken: $taken);
+    }
+
+    /** The part of the coupons' share an amount short of the whole worth kept back: from nothing to all of the share. */
+    private static function between(Money $short, Money $taken): Money
+    {
+        [$low, $high] = $taken->isNegative() ? [$taken, Money::zero()] : [Money::zero(), $taken];
+
+        return $short->compare($low) < 0 ? $low : ($short->compare($high) > 0 ? $high : $short);
     }
 
     /**
-     * The items named with the charges that go with them; a charge the shop named itself stays as it named it.
+     * The items named with the charges that go with them; a charge the shop named itself stays as it named it, and
+     * one named at 0 is kept back whole: left out is what goes with the items, 0 is none (PLAN 1158). An item named
+     * at 0 is not refunded.
      *
      * @param list<RefundLine> $named
      *
-     * @return array<int, int> quantities by line position, in order
+     * @return array<int, int> quantities by line position, in order, none at 0
      */
     private function withCharges(OrderView $order, array $named): array
     {
@@ -82,30 +97,34 @@ final readonly class ItemRefunds
         foreach ($named as $line) {
             if ($order->lineAt($line->line)?->type === 'charge') {
                 $charges[$line->line] = ($charges[$line->line] ?? 0) + $line->quantity;
-            } else {
+            } elseif ($line->quantity > 0) {
                 $items[$line->line] = ($items[$line->line] ?? 0) + $line->quantity;
             }
         }
-        $lines = $charges + ($items === [] ? [] : $this->amounts->withCharges($order, $items));
+        $lines = array_filter($charges + ($items === [] ? [] : $this->amounts->withCharges($order, $items)), static fn(int $quantity): bool => $quantity > 0);
         ksort($lines);
 
         return $lines;
     }
 
     /**
-     * What the items and the shipping are worth, as a return of them would give back; no more than is left.
+     * What the items and the shipping are worth, as a return of them would give back, no more than is left; what of
+     * it the coupons they no longer earn keep back (ReturnAmounts::priced()); and what they are worth with that.
      *
      * @param array<int, int> $lines quantities by line position
+     *
+     * @return array{amount: Money, taken: Money, whole: Money}
      */
-    private function amount(OrderView $order, array $lines, bool $shipping): Money
+    private function amount(OrderView $order, array $lines, bool $shipping): array
     {
-        $amount = $lines === [] ? Money::zero() : $this->amounts->amount($order, $lines);
+        [$amount, $taken] = $lines === [] ? [Money::zero(), Money::zero()] : $this->amounts->priced($order, $lines);
         if ($shipping && !$order->shippingRefunded) {
             $amount = $amount->add(Money::of($order->shippingTotal))->add($order->pricesIncludeTax ? Money::zero() : Money::of($order->shippingTax));
         }
+        $whole = $amount->add($taken);
         $left = Money::of($order->refundable);
 
-        return $amount->compare($left) > 0 ? $left : $amount;
+        return ['amount' => $amount->compare($left) > 0 ? $left : $amount, 'taken' => $taken, 'whole' => $whole];
     }
 
     /**

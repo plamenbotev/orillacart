@@ -211,8 +211,8 @@ final readonly class ProductImports
             $import = clone $import;
             $import->finish($this->clock->now());
         }
-        // Blank lines at the batch's end, or the end itself.
-        $this->imports->progress($import);
+        // Blank lines at the batch's end, or the end itself; each count kept in a transaction (PLAN 1159).
+        $this->transactions->run(fn() => $this->imports->progress($import));
         if ($finished) {
             $this->forgetFile($import);
             $this->logged($import);
@@ -236,7 +236,7 @@ final readonly class ProductImports
     private function failed(ProductImport $import, string $why): void
     {
         $import->fail($why, $this->clock->now());
-        $this->imports->progress($import);
+        $this->transactions->run(fn() => $this->imports->progress($import));
         $this->forgetFile($import);
         $this->logged($import);
     }
@@ -323,7 +323,7 @@ final readonly class ProductImports
         $counted->reached($position, $next);
         if (\count($cells) !== \count($header)) {
             $counted->failedRow($line, \sprintf('The row has %1$d cells; the header names %2$d columns.', \count($cells), \count($header)));
-            $this->imports->progress($counted);
+            $this->transactions->run(fn() => $this->imports->progress($counted));
 
             return $counted;
         }
@@ -357,7 +357,7 @@ final readonly class ProductImports
         $counted = clone $import;
         $counted->reached($position, $next);
         $counted->failedRow($line, $why);
-        $this->imports->progress($counted);
+        $this->transactions->run(fn() => $this->imports->progress($counted));
 
         return $counted;
     }

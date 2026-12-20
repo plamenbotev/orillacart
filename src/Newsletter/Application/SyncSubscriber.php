@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -18,7 +19,7 @@ use Psr\Log\LoggerInterface;
  * that cannot be reached is asked again later; a list the shop no longer sends to is left alone. Each job is
  * reported as its list is told.
  */
-final readonly class SyncSubscriber implements JobHandler
+final readonly class SyncSubscriber implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'newsletter.sync';
 
@@ -92,8 +93,20 @@ final readonly class SyncSubscriber implements JobHandler
         return JobOutcome::done();
     }
 
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['list' => true, 'forget' => true]);
+    }
+
+    public function shownKey(string $uniqueKey): ?string
+    {
+        // Its key names the subscriber's email.
+        return null;
+    }
+
     public function describe(array $payload, ?string $uniqueKey): string
     {
-        return \sprintf('Tell the mailing list %s about %s', \is_string($payload['list'] ?? null) ? $payload['list'] : '?', \is_string($payload['email'] ?? null) ? $payload['email'] : '?');
+        // Shown to staff who may only see the settings: the list, not who signed up (PLAN 1163).
+        return \sprintf('Tell the mailing list %s about a subscriber', \is_string($payload['list'] ?? null) ? $payload['list'] : '?');
     }
 }

@@ -110,6 +110,9 @@ final readonly class Refunds
      * @param (\Closure(int): void)|null $recorded what goes with the refund, by its id, in the same transaction with the
      *                                           order locked, before the provider is asked: a return marking itself
      *                                           refunding. What it throws undoes the refund.
+     * @param Money|null                 $couponsTaken what of the items' worth it keeps back for the coupons they no
+     *                                                 longer earn, for a refund of items outside a return
+     *                                                 (ItemRefunds, PLAN 1157)
      *
      * @throws OrderNotFound
      * @throws OrderRuleViolation         for a refund the order does not allow
@@ -117,7 +120,7 @@ final readonly class Refunds
      *                                    or when the provider did not answer, and the refund waits to be tried again,
      *                                    or for no amount: the lines it names, and its amount, are as given
      */
-    public function refund(int $orderId, MakeRefund $command, ?int $userId, ?\Closure $recorded = null): OrderRefundsView
+    public function refund(int $orderId, MakeRefund $command, ?int $userId, ?\Closure $recorded = null, ?Money $couponsTaken = null): OrderRefundsView
     {
         if ($command->amount === null) {
             // What items are worth is the returns' to say (ItemRefunds): a refund here gives what it is told.
@@ -126,7 +129,7 @@ final readonly class Refunds
         $amount = Money::of($command->amount);
         // Checked and saved with the order locked: a second click, or a request tried again after a slow answer,
         // finds the first one pending and is refused, rather than both reaching the provider.
-        [$refund, $payment, $credit] = $this->orders->whileLocked($orderId, function () use ($orderId, $command, $amount, $userId, $recorded): array {
+        [$refund, $payment, $credit] = $this->orders->whileLocked($orderId, function () use ($orderId, $command, $amount, $userId, $recorded, $couponsTaken): array {
             $order = $this->orders->order($orderId);
             if ($command->storeCredit && $order->test) {
                 // Design 62: a test order issues nothing the customer could spend, as it issues no gift card.
@@ -162,6 +165,9 @@ final readonly class Refunds
                 $userId,
                 $this->clock->now(),
             );
+            if ($couponsTaken !== null) {
+                $refund->keptForCoupons($couponsTaken);
+            }
             // Saved before the provider is asked: an answer lost on the way leaves it pending, never forgotten.
             $this->refunds->save($refund);
             $this->named($refund);

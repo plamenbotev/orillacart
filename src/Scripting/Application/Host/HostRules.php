@@ -44,6 +44,10 @@ final class HostRules
             throw new ScriptError('null is not kept: cache.forget(key) drops a value');
         }
         $packed = Ops::pack($value);
+        // Walked before it is written: a value many times the cap is never written whole only to be refused.
+        if (Ops::jsonOver($packed, self::CACHE_BYTES)) {
+            throw new ScriptError(\sprintf('A kept value is at most %d bytes as JSON, and this one takes far more', self::CACHE_BYTES));
+        }
         $json = json_encode($packed);
         if ($json === false) {
             throw new ScriptError('The value cannot be kept: ' . json_last_error_msg());
@@ -102,9 +106,9 @@ final class HostRules
     /** The payload as the queue keeps it: money with its currency. */
     public static function jobPayload(mixed $payload): mixed
     {
-        $bytes = \strlen(Ops::json($payload));
-        if ($bytes > self::JOB_PAYLOAD_BYTES) {
-            throw new ScriptError(\sprintf('A job\'s payload is at most %d bytes as JSON, not %d: keep ids in it and look the rest up in the job', self::JOB_PAYLOAD_BYTES, $bytes));
+        $bytes = Ops::jsonOver($payload, self::JOB_PAYLOAD_BYTES) ? null : \strlen(Ops::json($payload));
+        if ($bytes === null || $bytes > self::JOB_PAYLOAD_BYTES) {
+            throw new ScriptError(\sprintf('A job\'s payload is at most %d bytes as JSON, not %s: keep ids in it and look the rest up in the job', self::JOB_PAYLOAD_BYTES, $bytes ?? 'far more'));
         }
 
         return Ops::pack($payload);
@@ -184,13 +188,14 @@ final class HostRules
 
     /**
      * What an http call sends: its headers and its body, checked as the shop checks them, so a test refuses the
-     * header and the body the shop would refuse.
+     * header and the body the shop would refuse. The body is made no larger than the room the run has left.
      *
      * @param array<mixed> $options as httpOptions() gave them
+     * @param int          $room    the bytes the run may still make (Context::room())
      *
      * @return array{array<string, string>, string|null} the headers and the body
      */
-    public static function httpSent(array $options): array
+    public static function httpSent(array $options, int $room = Ops::ROOM): array
     {
         $headers = [];
         foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
@@ -206,12 +211,12 @@ final class HostRules
         $typed = \in_array('content-type', array_map(strtolower(...), array_keys($headers)), true);
         $body = null;
         if (\array_key_exists('json', $options)) {
-            $body = Ops::json($options['json']);
+            $body = Ops::json($options['json'], $room);
             if (!$typed) {
                 $headers['Content-Type'] = 'application/json';
             }
         } elseif (\is_array($options['form'] ?? null)) {
-            $body = EncodingFunctions::query($options['form']);
+            $body = EncodingFunctions::query($options['form'], $room);
             if (!$typed) {
                 $headers['Content-Type'] = 'application/x-www-form-urlencoded';
             }

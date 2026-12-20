@@ -12,6 +12,7 @@ use OrillaCart\Ordering\Domain\DownloadUnavailable;
 use OrillaCart\Shared\Files\ByteRange;
 use OrillaCart\Shared\Files\PrivateFiles;
 use OrillaCart\Shared\Persistence\OnceKept;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -27,6 +28,7 @@ final readonly class Downloads
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private OnceKept $kept,
+        private Transactions $transactions,
     ) {}
 
     /**
@@ -62,7 +64,7 @@ final readonly class Downloads
         $least = $tracked ? $from + DownloadGrant::overlap($size) : \PHP_INT_MAX;
         // A range that cannot be served (416) sends nothing, so it neither counts nor takes a resume.
         $unsatisfiable = $part === false && $path !== null;
-        $resumes = !$unsatisfiable && ByteRange::resumes($range) && $grant->resumes($now, $by, $tracked ? $from : $before, $size) && $this->grants->resume($grant, $by, $least, $until);
+        $resumes = !$unsatisfiable && ByteRange::resumes($range) && $grant->resumes($now, $by, $tracked ? $from : $before, $size) && $this->transactions->run(fn(): bool => $this->grants->resume($grant, $by, $least, $until));
         $refusal = $resumes ? null : $grant->refusal($now);
         if ($refusal !== null) {
             throw new DownloadUnavailable($refusal);
@@ -72,7 +74,8 @@ final readonly class Downloads
 
             throw new DownloadUnavailable('The file is not available right now. Please contact the shop.');
         }
-        if (!$resumes && !$unsatisfiable && !$this->grants->consume($grant, $now, $by, $until)) {
+        // Counted at once, in a transaction of its own (PLAN 1159), before the file goes out.
+        if (!$resumes && !$unsatisfiable && !$this->transactions->run(fn(): bool => $this->grants->consume($grant, $now, $by, $until))) {
             throw new DownloadUnavailable('There are no downloads left for this file.');
         }
 
@@ -88,7 +91,7 @@ final readonly class Downloads
     {
         $grant = preg_match('/^[a-f0-9]{64}$/', $token) === 1 ? $this->grants->findByToken($token) : null;
         if ($grant !== null) {
-            $this->grants->sentOnly($grant, max($until, $sentBefore));
+            $this->transactions->run(fn() => $this->grants->sentOnly($grant, max($until, $sentBefore)));
         }
     }
 

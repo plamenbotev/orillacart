@@ -7,6 +7,7 @@ namespace OrillaCart\Customers\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 final readonly class DoctrinePendingAccountRepository implements PendingAccountRepository
 {
@@ -14,7 +15,7 @@ final readonly class DoctrinePendingAccountRepository implements PendingAccountR
 
     public function findByToken(#[\SensitiveParameter] string $token): ?PendingAccount
     {
-        return $this->entityManager->getRepository(PendingAccount::class)->findOneBy(['tokenHash' => PendingAccount::hash($token)]);
+        return $this->entityManager->getRepository(PendingAccount::class)->findOneBy(['tokenHash' => IssuedTokens::digest($token)]);
     }
 
     public function findByEmail(string $email): ?PendingAccount

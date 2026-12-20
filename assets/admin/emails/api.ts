@@ -36,6 +36,15 @@ export const emailKeys = {
 	templates: [ 'email-templates' ] as const,
 	template: ( name: string, locale: string ) =>
 		[ 'email-template', name, locale ] as const,
+	/**
+	 * A preview asked for: each click of Preview is a turn of its own, so it shows the shop as it is then.
+	 *
+	 * @param name  The template.
+	 * @param input What the preview shows.
+	 * @param turn  How many previews were asked before.
+	 */
+	preview: ( name: string, input: PreviewInput, turn: number ) =>
+		[ 'email-preview', name, input, turn ] as const,
 };
 
 export function fetchEmailSettings(): Promise< EmailSettings > {

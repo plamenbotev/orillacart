@@ -1,6 +1,7 @@
 import {
 	QueryClient,
 	QueryClientProvider,
+	useMutation,
 	useQuery,
 	type QueryKey,
 } from '@tanstack/react-query';
@@ -14,8 +15,8 @@ import type { ReactNode } from 'react';
  * older answer that came back late.
  *
  * A screen reads through useServer() and useSearch() with a key from its data module, and after a save puts the
- * saved record under its key (remember()) or asks for a list again (reload()). Only this module talks to
- * TanStack Query.
+ * saved record under its key (remember()) or asks for a list again (reload()). What an action answers once (a
+ * test's result, a key made, a check) shows through useAction(). Only this module talks to TanStack Query.
  */
 export const queryClient = new QueryClient( {
 	defaultOptions: {
@@ -192,18 +193,61 @@ export function reload( key: QueryKey ): Promise< void > {
 	return queryClient.invalidateQueries( { queryKey: key } );
 }
 
+export interface Action< A, T > {
+	/** What the latest run answered; undefined before one, while it runs, after it failed, or once cleared. */
+	result: T | undefined;
+	/** Whether a run is on its way. */
+	busy: boolean;
+	/**
+	 * Runs the action; while a run is on its way, another starts nothing (a key is made once however often the
+	 * button is pressed), so the result is always the latest run's.
+	 *
+	 * @param input What the run is given.
+	 * @return The answer, or undefined when the run failed (the failure went to onError) or did not start.
+	 */
+	run: ( input: A ) => Promise< T | undefined >;
+	/** Takes the result away (a notice dismissed, a choice changed). */
+	clear: () => void;
+}
+
 /**
- * Reads data for a key once, from the cache when it is there (a choice's details asked by a handler).
+ * An action the owner starts whose answer the screen shows for once, not server data kept under a key: a test
+ * run, a connection checked, a key made (shown only now), what a removal left. Only the latest run's answer shows.
  *
- * @param key  The key.
- * @param load Reads it.
+ * @param work            Runs it.
+ * @param options         Who hears of a failure.
+ * @param options.onError Receives a failure, once for each.
  */
-export function ask< T >(
-	key: QueryKey,
-	load: () => Promise< T >
-): Promise< T > {
-	return queryClient.fetchQuery( {
-		queryKey: key,
-		queryFn: () => answered( load ),
-	} );
+export function useAction< A, T >(
+	work: ( input: A ) => Promise< T >,
+	options: { onError?: ( error: unknown ) => void } = {}
+): Action< A, T > {
+	const handlers = useRef( options );
+	handlers.current = options;
+	// The flag in the mutation shows on a later render; the ref stops a second click before it.
+	const running = useRef( false );
+	const mutation = useMutation< T, unknown, A >(
+		{
+			mutationFn: work,
+			onError: ( error ) => handlers.current.onError?.( error ),
+		},
+		queryClient
+	);
+	return {
+		result: mutation.data,
+		busy: mutation.isPending,
+		run: ( input ) => {
+			if ( running.current ) {
+				return Promise.resolve( undefined );
+			}
+			running.current = true;
+			return mutation
+				.mutateAsync( input )
+				.catch( () => undefined )
+				.finally( () => {
+					running.current = false;
+				} );
+		},
+		clear: () => mutation.reset(),
+	};
 }

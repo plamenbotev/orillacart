@@ -26,6 +26,9 @@ export interface InvoiceSettings {
 
 const PATH = '/orillacart/v1/invoice-settings';
 
+/** The shop's invoice settings in the admin's cache of server data. */
+export const invoiceSettingsKey = [ 'invoice-settings' ] as const;
+
 export function fetchInvoiceSettings(): Promise< InvoiceSettings > {
 	return apiFetch< InvoiceSettings >( { path: PATH } );
 }

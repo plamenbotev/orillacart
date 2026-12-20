@@ -183,7 +183,7 @@ final class FindingOrdersTest extends TestCase
                 }
             },
         ];
-        $orders = new OrderSummaries($this->shop->orders, $this->shop->orderRecords);
+        $orders = new OrderSummaries($this->shop->orders, $this->shop->orderRecords, $this->shop->transactions);
         $shipped = $this->place(10, 'cy@example.com', self::address());
         self::assertSame("rate:{$this->rate}", $orders->find($shipped)?->shippingOption, 'an add-on reads which option it ships with, by id');
         self::assertNull($orders->find($first)?->shippingOption, 'nothing to ship');

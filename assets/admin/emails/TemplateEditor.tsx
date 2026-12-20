@@ -20,6 +20,7 @@ import { useConfirm } from '../shared/useConfirm';
 import { remember, useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
 import { useOtherLanguages } from '../shared/Translations';
+import { useSave } from '../shared/ui';
 import {
 	emailKeys,
 	type EmailPreview,
@@ -34,6 +35,14 @@ import {
 import { isPart, templateLabel } from './templates';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
+
+/** The key of a preview not asked for yet. */
+const NOT_ASKED: PreviewInput = {
+	source: null,
+	kind: null,
+	order: null,
+	locale: '',
+};
 
 interface TemplateEditorProps {
 	name: string;
@@ -57,12 +66,17 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 	// Empty for every language.
 	const [ locale, setLocale ] = useState( '' );
 	const language = languages.find( ( other ) => other.locale === locale );
-	const [ preview, setPreview ] = useState< EmailPreview | null >( null );
+	// The preview asked for last: only its answer shows, never one an earlier click got late.
+	const [ asked, setAsked ] = useState< {
+		input: PreviewInput;
+		turn: number;
+	} | null >( null );
 	const [ message, setMessage ] = useState< Message >( null );
-	const [ busy, run ] = useBusy();
+	const [ running, run ] = useBusy();
 	const [ dialog, confirm ] = useConfirm();
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
+	const [ testing, sendTest ] = useSave( fail );
 
 	const key = emailKeys.template( name, locale );
 	const template =
@@ -72,6 +86,14 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 	// The source as typed; leaving with it changed asks first.
 	const form = useForm( template?.source ?? '', { onError: fail } );
 	const source = form.draft;
+	const shown = useServer(
+		emailKeys.preview( name, asked?.input ?? NOT_ASKED, asked?.turn ?? 0 ),
+		() => previewEmail( name, asked?.input ?? NOT_ASKED ),
+		{ enabled: asked !== null, onError: fail }
+	);
+	const preview: EmailPreview | null =
+		asked === null ? null : ( shown.data ?? null );
+	const busy = running || testing || shown.fetching;
 
 	if ( template === null ) {
 		return message === null ? (
@@ -108,43 +130,34 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 					} );
 				}
 			} );
-	const show = () =>
-		run( () =>
-			previewEmail( name, input( true ) )
-				.then( ( shown ) => {
-					setPreview( shown );
-					setMessage( null );
-				} )
-				.catch( ( error: unknown ) => {
-					setPreview( null );
-					fail( error );
-				} )
-		);
-	const test = () =>
-		run( () =>
-			sendTestEmail( name, input( true ) )
-				.then( ( sent ) => {
-					setMessage(
-						sent.sent
-							? {
-									status: 'success',
-									text: sprintf(
-										/* translators: %s: email address */
-										__( 'Test sent to %s.', 'orillacart' ),
-										sent.to
-									),
-								}
-							: {
-									status: 'error',
-									text: __(
+	const show = () => {
+		setMessage( null );
+		setAsked( { input: input( true ), turn: ( asked?.turn ?? 0 ) + 1 } );
+	};
+	const test = () => {
+		setMessage( null );
+		void sendTest(
+			() =>
+				sendTestEmail( name, input( true ) ).then( ( sent ) =>
+					sent.sent
+						? sent
+						: Promise.reject(
+								new Error(
+									__(
 										'The mail system refused the test.',
 										'orillacart'
-									),
-								}
-					);
-				} )
-				.catch( fail )
+									)
+								)
+							)
+				),
+			( sent ) =>
+				sprintf(
+					/* translators: %s: email address */
+					__( 'Test sent to %s.', 'orillacart' ),
+					sent.to
+				)
 		);
+	};
 	const reset = () =>
 		confirm(
 			language === undefined
@@ -227,7 +240,7 @@ export function TemplateEditor( { name, onClose }: TemplateEditorProps ) {
 								} ) ),
 							] }
 							onChange={ ( value ) => {
-								setPreview( null );
+								setAsked( null );
 								setLocale( value );
 							} }
 						/>

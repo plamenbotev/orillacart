@@ -25,7 +25,8 @@ final class InMemoryStockroomRepository implements StockroomRepository
     public function all(): array
     {
         $stockrooms = array_values($this->stockrooms);
-        usort($stockrooms, static fn(Stockroom $a, Stockroom $b): int => [$a->details()->name, $a->id()] <=> [$b->details()->name, $b->id()]);
+        // By name as MySQL's _ci collation sorts it, letter case aside, then by id (PLAN 1160).
+        usort($stockrooms, static fn(Stockroom $a, Stockroom $b): int => [MappedKeys::order($a->details()->name, $b->details()->name), $a->id()] <=> [0, $b->id()]);
 
         return $stockrooms;
     }

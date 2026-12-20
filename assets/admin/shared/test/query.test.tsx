@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { remember, useSearch, useServer } from '../query';
+import { remember, useAction, useSearch, useServer } from '../query';
 
 function deferred< T >() {
 	let resolve: ( value: T ) => void = () => undefined;
@@ -60,5 +61,57 @@ describe( 'the server data', () => {
 		act( () => remember( [ 'test-record', 7 ], 'saved 7' ) );
 
 		expect( await screen.findAllByText( 'saved 7' ) ).toHaveLength( 2 );
+	} );
+
+	it( 'shows what an action answered, runs it once while it runs, and says why it failed', async () => {
+		const runs: ReturnType< typeof deferred< string > >[] = [];
+		const failures: unknown[] = [];
+		function Check() {
+			const check = useAction(
+				( what: string ) => {
+					const run = deferred< string >();
+					runs.push( run );
+					return run.promise.then( ( answer ) => {
+						if ( answer === 'fails' ) {
+							throw new Error( `${ what } failed` );
+						}
+						return `${ what }: ${ answer }`;
+					} );
+				},
+				{ onError: ( error ) => failures.push( error ) }
+			);
+			return (
+				<>
+					<button onClick={ () => void check.run( 'mail' ) }>
+						Check
+					</button>
+					<button onClick={ check.clear }>Clear</button>
+					<p>
+						{ check.busy ? 'checking' : ( check.result ?? 'none' ) }
+					</p>
+				</>
+			);
+		}
+		const user = userEvent.setup( { delay: null } );
+		render( <Check /> );
+
+		await user.click( screen.getByRole( 'button', { name: 'Check' } ) );
+		// A second click while the first runs starts nothing.
+		await user.click( screen.getByRole( 'button', { name: 'Check' } ) );
+		expect( runs ).toHaveLength( 1 );
+		expect( await screen.findByText( 'checking' ) ).toBeInTheDocument();
+		await act( async () => runs[ 0 ]?.resolve( 'works' ) );
+		expect( await screen.findByText( 'mail: works' ) ).toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'button', { name: 'Check' } ) );
+		await act( async () => runs[ 1 ]?.resolve( 'fails' ) );
+		expect( await screen.findByText( 'none' ) ).toBeInTheDocument();
+		expect( failures ).toEqual( [ new Error( 'mail failed' ) ] );
+
+		await user.click( screen.getByRole( 'button', { name: 'Check' } ) );
+		await act( async () => runs[ 2 ]?.resolve( 'works' ) );
+		expect( await screen.findByText( 'mail: works' ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Clear' } ) );
+		expect( await screen.findByText( 'none' ) ).toBeInTheDocument();
 	} );
 } );

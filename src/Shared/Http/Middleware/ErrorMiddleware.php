@@ -11,6 +11,8 @@ use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\JsonResponder;
+use OrillaCart\Shared\Http\Routing\RouteDefinition;
+use OrillaCart\Shared\Http\Security\RouteAccess;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use Psr\Http\Message\ResponseInterface;
@@ -29,12 +31,46 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
         private JsonResponder $responder,
         private LoggerInterface $logger,
         private Translations $translations,
+        private RouteAccess $access,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         try {
             return $handler->handle($request);
+        } catch (\Throwable $e) {
+            return $this->shown($request, $this->answer($request, $e));
+        }
+    }
+
+    /**
+     * An error thrown past the route's checks is held to the rights of the views in its details as an answer is
+     * (PLAN 1165): refused to a member of staff without them, as AuthorizationMiddleware refuses an answer. A
+     * request that reached no route is refused such details whoever asks.
+     */
+    private function shown(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        if (!$response->hasHeader(JsonResponder::SHOWS)) {
+            return $response;
+        }
+        $route = $request->getAttribute(RouteDefinition::ATTRIBUTE);
+        try {
+            if (!$route instanceof RouteDefinition) {
+                throw HttpException::missingRight();
+            }
+            $this->access->checkShown($route, $request->getMethod(), JsonResponder::shows($response), $response->getStatusCode());
+        } catch (HttpException $refused) {
+            return $this->responder->error($refused->status, $refused->errorCode, $this->translations->text($refused->text));
+        }
+
+        return $response->withoutHeader(JsonResponder::SHOWS);
+    }
+
+    /** The error's answer, by what was thrown: thrown again here, so the most particular kind is caught first. */
+    private function answer(ServerRequestInterface $request, \Throwable $thrown): ResponseInterface
+    {
+        try {
+            throw $thrown;
         } catch (HttpException $e) {
             $details = $e->details;
             if (isset($details['violations']) && \is_array($details['violations'])) {

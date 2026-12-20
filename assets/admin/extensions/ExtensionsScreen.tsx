@@ -7,11 +7,17 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
-import { reload, remember, useServer } from '../shared/query';
+import {
+	reload,
+	remember,
+	useAction,
+	useServer,
+	useSettled,
+} from '../shared/query';
 import {
 	TranslationFields,
 	type ContentLanguage,
@@ -108,27 +114,42 @@ fn hello(name) {
  */
 export function ExtensionsScreen() {
 	const [ error, setError ] = useState< string | null >( null );
-	const [ open, setOpen ] = useState< Extension | null >( null );
+	// The extension open in the editor, by its id: it is read, and kept, under its key.
+	const [ openId, setOpen ] = useState< string | null >( null );
 	const [ adding, setAdding ] = useState( false );
 
 	const fail = ( e: unknown ) => setError( errorMessage( e ) );
 	const extensions =
 		useServer( extensionKeys.all, fetchExtensions, { onError: fail } )
 			.data ?? null;
+	const open =
+		useServer(
+			extensionKeys.one( openId ?? '' ),
+			() => fetchExtension( openId ?? '' ),
+			{ enabled: openId !== null, onError: fail }
+		).data ?? null;
 	const readAgain = () => void reload( extensionKeys.all );
 
+	/**
+	 * Keeps an extension the shop answered where it is shown, and opens it.
+	 *
+	 * @param answered The extension as answered.
+	 */
 	const show = ( answered: Extension ) => {
+		const key = extensionKeys.one( answered.id );
 		// An answer to a save carries the saved file's content only: the others are as this screen read them.
-		const extension = withContents( answered, open );
-		setOpen( extension );
+		remember< Extension >( key, ( shown ) =>
+			withContents( answered, shown ?? null )
+		);
 		remember< Extension[] >( extensionKeys.all, ( list ) =>
 			list?.map( ( item ) =>
-				item.id === extension.id ? extension : item
+				item.id === answered.id ? withContents( answered, item ) : item
 			)
 		);
+		setOpen( answered.id );
 	};
 
-	if ( open !== null ) {
+	if ( openId !== null && open !== null ) {
 		return (
 			<ExtensionEditor
 				extension={ open }
@@ -197,11 +218,7 @@ export function ExtensionsScreen() {
 							render: ( row ) => (
 								<Button
 									variant="link"
-									onClick={ () =>
-										fetchExtension( row.id )
-											.then( show )
-											.catch( fail )
-									}
+									onClick={ () => setOpen( row.id ) }
 								>
 									{ row.name }
 								</Button>
@@ -482,7 +499,6 @@ function ExtensionEditor( {
 	const [ newPath, setNewPath ] = useState( '' );
 	const [ granting, setGranting ] = useState< string[] | null >( null );
 	const [ removing, setRemoving ] = useState( false );
-	const [ live, setLive ] = useState< Finding[] | null >( null );
 	const [ debugging, setDebugging ] = useState< Recording | null >( null );
 	// Counts the recordings made here, so the list reads them again.
 	const [ recorded, setRecorded ] = useState( 0 );
@@ -509,25 +525,18 @@ function ExtensionEditor( {
 		return sources;
 	}, [ files, path, content ] );
 
-	// The static check as the manager types: the files as saved with this buffer in place of its file.
-	const checking = useRef( 0 );
-	useEffect( () => {
-		if ( ! path.endsWith( '.ocs' ) || ! dirty ) {
-			setLive( null );
-			return undefined;
-		}
-		const run = ++checking.current;
-		const timer = setTimeout( () => {
-			checkFiles( edited, extension.id )
-				.then( ( answer ) => {
-					if ( checking.current === run ) {
-						setLive( answer.findings );
-					}
-				} )
-				.catch( () => undefined );
-		}, 400 );
-		return () => clearTimeout( timer );
-	}, [ path, dirty, edited, extension.id ] );
+	// The static check as the manager types: the files as saved with this buffer in place of its file, asked once
+	// the typing has been still for a moment; only the answer for the latest files shows.
+	const checkable = path.endsWith( '.ocs' ) && dirty;
+	const checked = useSettled( edited, 400 );
+	const checkedNow = useServer(
+		extensionKeys.check( extension.id, checked ),
+		() => checkFiles( checked, extension.id ),
+		{ enabled: checkable, keepPrevious: true }
+	).data;
+	const live: Finding[] | null = checkable
+		? ( checkedNow?.findings ?? null )
+		: null;
 
 	/**
 	 * Runs a change of the extension and shows what it answers.
@@ -1214,32 +1223,37 @@ function Console( {
 } ) {
 	const [ fn, setFn ] = useState( '' );
 	const [ args, setArgs ] = useState( '[]' );
-	const [ result, setResult ] = useState< RunResult | null >( null );
-	const [ busy, setBusy ] = useState( false );
-	const [ tests, setTests ] = useState< TestResult[] | null >( null );
-	const [ testing, setTesting ] = useState( false );
+	const failed = ( e: unknown ) => onError( errorMessage( e ) );
+	// What the latest run of a function answered.
+	const ran = useAction(
+		( call: { args: unknown[]; debug: boolean } ) =>
+			runFunction( extension.id, fn, call.args, call.debug ),
+		{ onError: failed }
+	);
+	const result: RunResult | null = ran.result ?? null;
+	const busy = ran.busy;
+	// The tests' outcomes from the latest run, of them all or of one recorded.
+	const tested = useAction(
+		( only: string | undefined ) => runTests( extension.id, files, only ),
+		{ onError: failed }
+	);
+	const tests: TestResult[] | null = tested.result?.tests ?? null;
 	const [ debuggingTest, setDebuggingTest ] = useState< string | null >(
 		null
 	);
+	const testing = tested.busy && debuggingTest === null;
 
-	const test = async () => {
-		setTesting( true );
-		try {
-			const answer = await runTests( extension.id, files );
-			setTests( answer.tests );
-		} catch ( e ) {
-			onError( errorMessage( e ) );
-		} finally {
-			setTesting( false );
-		}
-	};
+	const test = () => void tested.run( undefined );
 
 	// One test again over the same files, recorded: its result replaces the list's and its recording opens.
 	const debugTest = ( name: string ) => {
 		setDebuggingTest( name );
-		runTests( extension.id, files, name )
+		void tested
+			.run( name )
 			.then( ( answer ) => {
-				setTests( answer.tests );
+				if ( answer === undefined ) {
+					return;
+				}
 				const recording = answer.tests.find(
 					( t ) => t.name === name
 				)?.recording;
@@ -1254,7 +1268,6 @@ function Console( {
 					);
 				}
 			} )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
 			.finally( () => setDebuggingTest( null ) );
 	};
 
@@ -1280,23 +1293,21 @@ function Console( {
 			);
 			return;
 		}
-		setBusy( true );
-		runFunction( extension.id, fn, parsed, debug )
-			.then( ( answer ) => {
-				setResult( answer );
-				if ( debug && answer.recording ) {
-					onDebug( answer.recording );
-				} else if ( debug ) {
-					onError(
-						__(
-							'The function ran but left no recording to debug.',
-							'orillacart'
-						)
-					);
-				}
-			} )
-			.catch( ( e ) => onError( errorMessage( e ) ) )
-			.finally( () => setBusy( false ) );
+		void ran.run( { args: parsed, debug } ).then( ( answer ) => {
+			if ( answer === undefined || ! debug ) {
+				return;
+			}
+			if ( answer.recording ) {
+				onDebug( answer.recording );
+			} else {
+				onError(
+					__(
+						'The function ran but left no recording to debug.',
+						'orillacart'
+					)
+				);
+			}
+		} );
 	};
 
 	return (

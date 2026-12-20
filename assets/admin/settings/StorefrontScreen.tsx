@@ -4,24 +4,28 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../shared/api';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
-import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { remember, useServer } from '../shared/query';
+import { useForm } from '../shared/useForm';
+import { differs } from '../shared/useUnsavedChanges';
 import {
 	fetchReviewSettings,
 	type ReviewSettings,
+	reviewSettingsKey,
 	saveReviewSettings,
 } from './reviews';
 import {
 	fetchStorefrontSettings,
 	saveStorefrontSettings,
 	type StorefrontSettings,
+	storefrontSettingsKey,
 } from './storefront';
-import { Field, Page, SaveBar, Section, Skeleton, useSave } from '../shared/ui';
+import { Field, Page, SaveBar, Section, Skeleton } from '../shared/ui';
 
 const POLICIES = [
 	{
@@ -89,29 +93,22 @@ const loadedStorefront = (
  */
 export function StorefrontScreen() {
 	const others = useOtherLanguages();
-	const [ saved, setSaved ] = useState< Form | null >( null );
-	const [ form, setForm ] = useState< Form | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
-	const [ busy, save ] = useSave( ( failure ) =>
-		setError( errorMessage( failure ) )
+	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
+	const reviews = useServer( reviewSettingsKey, fetchReviewSettings, {
+		onError: fail,
+	} ).data;
+	const shop = useServer( storefrontSettingsKey, fetchStorefrontSettings, {
+		onError: fail,
+	} ).data;
+	const settings = useForm< Form | null >(
+		reviews === undefined || shop === undefined
+			? null
+			: { reviews, storefront: loadedStorefront( shop ) },
+		{ onError: fail }
 	);
-	const dirty = form !== null && saved !== null && differs( form, saved );
-	useUnsavedChanges( dirty );
-
-	useEffect( () => {
-		Promise.all( [ fetchReviewSettings(), fetchStorefrontSettings() ] )
-			.then( ( [ reviews, storefront ] ) => {
-				const loaded = {
-					reviews,
-					storefront: loadedStorefront( storefront ),
-				};
-				setSaved( loaded );
-				setForm( loaded );
-			} )
-			.catch( ( failure: unknown ) =>
-				setError( errorMessage( failure ) )
-			);
-	}, [] );
+	const form = settings.draft;
+	const setForm = settings.set;
 
 	const storefront = ( changed: Partial< StorefrontSettings > ) =>
 		setForm(
@@ -132,26 +129,42 @@ export function StorefrontScreen() {
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
+		const saved = settings.saved;
 		if ( form === null || saved === null ) {
 			return;
 		}
 		setError( null );
-		void save(
-			async () => {
-				const reviews = differs( form.reviews, saved.reviews )
-					? await saveReviewSettings( form.reviews )
-					: saved.reviews;
-				const shop = differs( form.storefront, saved.storefront )
-					? loadedStorefront(
-							await saveStorefrontSettings( form.storefront )
+		void settings
+			.save(
+				async ( sent ) => {
+					const sending = sent ?? form;
+					return {
+						reviews: differs( sending.reviews, saved.reviews )
+							? await saveReviewSettings( sending.reviews )
+							: saved.reviews,
+						storefront: differs(
+							sending.storefront,
+							saved.storefront
 						)
-					: saved.storefront;
-				const next = { reviews, storefront: shop };
-				setSaved( next );
-				setForm( next );
-			},
-			__( 'Storefront settings saved.', 'orillacart' )
-		);
+							? loadedStorefront(
+									await saveStorefrontSettings(
+										sending.storefront
+									)
+								)
+							: saved.storefront,
+					};
+				},
+				{
+					form: ( answer ) => answer,
+					saved: __( 'Storefront settings saved.', 'orillacart' ),
+				}
+			)
+			.then( ( answer ) => {
+				if ( answer !== undefined ) {
+					remember( reviewSettingsKey, answer.reviews );
+					remember( storefrontSettingsKey, answer.storefront );
+				}
+			} );
 	};
 
 	return (
@@ -421,8 +434,8 @@ export function StorefrontScreen() {
 			) }
 			{ form !== null && (
 				<SaveBar
-					dirty={ dirty }
-					busy={ busy }
+					dirty={ settings.dirty }
+					busy={ settings.busy }
 					form={ FORM_ID }
 					label={ __( 'Save storefront settings', 'orillacart' ) }
 				/>

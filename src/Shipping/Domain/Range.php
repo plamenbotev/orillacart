@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Shipping\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\MeasureConversion;
 
 /**
  * From a lowest to a highest value, both included; without a highest value the range has no end.
@@ -56,10 +57,10 @@ final class Range
         return $value->compare($this->min()) >= 0 && ($max === null || $value->compare($max) <= 0);
     }
 
-    /** The range in other units: both ends by the factor, to four decimals. */
+    /** The range in other units: both ends by the factor, as the catalog's measures are (MeasureConversion). */
     public function scaled(float $factor): self
     {
-        $scale = static fn(string $value): Measure => Measure::of(number_format((float) $value * $factor, Measure::DECIMALS, '.', ''));
+        $scale = static fn(string $value): Measure => Measure::of((string) MeasureConversion::scaled($value, $factor));
 
         return new self($scale($this->min), $this->max === null ? null : $scale($this->max));
     }

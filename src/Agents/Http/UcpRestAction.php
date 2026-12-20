@@ -93,7 +93,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (\is_string($id)) {
                 $arguments = ['id' => $id, 'checkout' => $arguments];
             }
-            $answer = $this->ucp->call(new UcpRequest($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request, $this->ucp->signedAuthority()), self::bearer($request->getHeaderLine('Authorization'))));
+            $answer = $this->ucp->call(new UcpRequest($operation, $arguments, self::agent($request->getHeaderLine('UCP-Agent')), $changes ? $key : null, $raw, SignedMessage::fromRequest($request, $this->ucp->signedAuthority()), self::bearer($request->getHeaderLine('Authorization')), $request->getHeaderLine('Accept-Language')));
         } catch (UcpError $e) {
             return $this->failed($e, $requestId);
         }

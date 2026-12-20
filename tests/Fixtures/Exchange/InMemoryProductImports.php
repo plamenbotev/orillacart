@@ -42,9 +42,17 @@ final class InMemoryProductImports implements ProductImportRepository
     /** @var int how many times progress was written */
     public int $progressed = 0;
 
-    /** Thrown by a progress written once this many more were, as a database gone away would. */
-    public ?\Throwable $breaks = null;
-    public int $breaksAfter = 0;
+    /**
+     * Thrown by a progress written once this many more were, as a database gone away would. The test's failure, not
+     * what the database holds: a rollback does not put it back (hooked, so ImmediateTransactions leaves it be), as
+     * the work's progress is written in a transaction (PLAN 1159).
+     */
+    public ?\Throwable $breaks = null {
+        set => $value;
+    }
+    public int $breaksAfter = 0 {
+        set => $value;
+    }
 
     public function progress(ProductImport $import): void
     {

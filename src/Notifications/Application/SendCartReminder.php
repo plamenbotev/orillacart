@@ -80,6 +80,11 @@ final readonly class SendCartReminder implements JobHandler, ShowsPayload
         return array_intersect_key($payload, ['abandoned' => true]);
     }
 
+    public function shownKey(string $uniqueKey): string
+    {
+        return $uniqueKey;
+    }
+
     public function describe(array $payload, ?string $uniqueKey): string
     {
         return \sprintf('Cart reminder for abandoned cart %s', \is_int($payload['abandoned'] ?? null) ? $payload['abandoned'] : '?');

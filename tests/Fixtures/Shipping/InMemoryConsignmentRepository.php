@@ -37,12 +37,21 @@ final class InMemoryConsignmentRepository implements ConsignmentRepository
 
     public function forOrder(int $orderId): array
     {
-        return array_values(array_filter($this->consignments, static fn(Consignment $consignment): bool => $consignment->orderId() === $orderId));
+        $found = array_values(array_filter($this->consignments, static fn(Consignment $consignment): bool => $consignment->orderId() === $orderId));
+        // Oldest first, as the database orders them (PLAN 1160): by when booked, not as saved.
+        usort($found, static fn(Consignment $a, Consignment $b): int => [$a->bookedAt(), $a->id()] <=> [$b->bookedAt(), $b->id()]);
+
+        return $found;
     }
 
     public function open(int $limit): array
     {
-        return \array_slice(array_values(array_filter($this->consignments, static fn(Consignment $consignment): bool => $consignment->status()->isOpen() && !$consignment->isSentByShop())), 0, $limit);
+        $open = array_values(array_filter($this->consignments, static fn(Consignment $consignment): bool => $consignment->status()->isOpen() && !$consignment->isSentByShop()));
+        // The least recently checked first, as the database orders them (PLAN 1160).
+        $checked = new \ReflectionProperty(Consignment::class, 'updatedAt');
+        usort($open, static fn(Consignment $a, Consignment $b): int => [$checked->getValue($a), $a->id()] <=> [$checked->getValue($b), $b->id()]);
+
+        return \array_slice($open, 0, $limit);
     }
 
     public function save(Consignment $consignment): void

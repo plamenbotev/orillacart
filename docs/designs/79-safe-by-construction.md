@@ -229,3 +229,26 @@ the case:
 What the review's checks could not close without a hand list (which AGENTS.md forbids) stays as PLAN rows: the
 real and fake pairs without a contract test, the screens that still put an answer into state by hand, and plain
 SQL writes outside the shop's transactions.
+
+## The third round (PLAN 1155–1168, 1017, 1021, 1034)
+
+- **Writes in the transaction.** Every write statement of the plugin passes `StrictMysqli\WritesInTransaction`:
+  outside `Transactions::run()` it breaks a contract; migrations and uninstall run `apart()`. Listeners that write
+  (`CatalogItemsRemoved`) are sent inside the transaction. A refused commit rolls the object cache back too (1166).
+- **Fakes held to the database.** `PortContractsTest` finds every real/fake pair and names the ones without a
+  contract; 24 are held, and the first contracts found 21 fakes that differed from MySQL and two real bugs. A row
+  removed by a statement is let go with the rows loaded under it (`DoctrineLoadedEntities`).
+- **One owner each:** measures in other units (`MeasureConversion`, the SQL written from it, 1167); a request's
+  language (`RequestLanguage`, reached through `AskedLanguage`; only a language the shop has, `LanguageTags`,
+  1017); whether a product needs choices (`CartService::wantsChoices()`, asked by adding and by the agents'
+  catalog, 1021); token digests (`IssuedTokens::digest()`, 1164); the one stock lock, also for money that arrives
+  for a closed order (1155).
+- **What a request says:** a charge named at 0 is 0 (1158); a provider's id is checked as it arrives, never cut
+  (1168); a refund by hand remembers the coupon share it kept back (1157).
+- **Shown only as far as allowed:** an error's details pass the same `#[Shows]` check as an answer (1165); each
+  job handler says what of its payload and key may be shown (1163).
+- **Bound before you build** now covers every package host function (1161).
+- **The latest-answer rule follows the answer**, not a setter's name; what an action answers once goes through
+  `useAction()` (1162).
+- **Reports** mark each customer's first paid order as they write its facts (1034); the mark is kept by a statement
+  inside the store's transaction, under the customer's locked orders.

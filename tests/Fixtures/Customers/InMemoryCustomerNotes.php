@@ -15,7 +15,11 @@ final class InMemoryCustomerNotes implements CustomerNoteRepository
 
     public function ofCustomer(int $customerId): array
     {
-        return array_values(array_reverse(array_filter($this->notes, static fn(CustomerNote $note): bool => $note->customerId() === $customerId)));
+        $notes = array_values(array_filter($this->notes, static fn(CustomerNote $note): bool => $note->customerId() === $customerId));
+        // Newest first by when written, as the database orders them, not as saved (PLAN 1160).
+        usort($notes, static fn(CustomerNote $a, CustomerNote $b): int => [$b->createdAt(), $b->id()] <=> [$a->createdAt(), $a->id()]);
+
+        return $notes;
     }
 
     public function find(int $id): ?CustomerNote

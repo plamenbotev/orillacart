@@ -190,6 +190,15 @@ export interface Reports {
 }
 
 /**
+ * A report in the admin's cache of server data: one for each tab and what it covers.
+ *
+ * @param tab   Which report.
+ * @param query What it covers.
+ */
+export const reportKey = ( tab: Tab, query: ReportQuery ) =>
+	[ 'reports', tab, query ] as const;
+
+/**
  * @param tab   Which report.
  * @param query What it covers.
  * @return The report, from GET /orillacart/v1/reports/{tab}.

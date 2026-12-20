@@ -8,9 +8,17 @@ use OrillaCart\Cart\Application\CartService;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Notifications\Application\CartReminders;
+use OrillaCart\Platform\Doctrine\AfterCommit;
+use OrillaCart\Platform\Doctrine\DatabaseConfig;
+use OrillaCart\Platform\Doctrine\DoctrineTransactions;
+use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
+use OrillaCart\Reports\Domain\OrderFacts;
+use OrillaCart\Reports\Domain\SoldOrder;
+use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
+use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
 
 /**
  * Requests sent to the shop at the same moment (PLAN 737): each runs in a PHP process of its own, with WordPress
@@ -20,14 +28,16 @@ use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
  *
  * together() starts a process per request, waits until every one has loaded WordPress and stands at a gate (a
  * database lock this process holds), then opens the gate: they run within a millisecond of each other. What a
- * process may be asked to do is the list here (a request to a route, claiming a cart, sending a cart's reminder),
+ * process may be asked to do is the list here (a request to a route, claiming a cart, sending a cart's reminder,
+ * writing the reports' facts of orders),
  * not whatever a test names. Mail is caught in each process and comes back with its answer. What the requests
  * wrote is in the site's database, which the class's tables are put back from (KeptDatabase).
  *
  * @phpstan-type RequestJob array{what: 'request', method: string, route: string, body: array<string, mixed>, cart: ?string, user: int, headers: array<string, string>, nonce: bool, paypal: bool}
  * @phpstan-type ClaimJob array{what: 'claim', token: string, customer: int}
  * @phpstan-type RemindJob array{what: 'remind', abandoned: int}
- * @phpstan-type Job RequestJob|ClaimJob|RemindJob
+ * @phpstan-type FactsJob array{what: 'facts', orders: list<array{int, string, string, bool}>}
+ * @phpstan-type Job RequestJob|ClaimJob|RemindJob|FactsJob
  * @phpstan-type Answer array{status: int, data: mixed, mails: list<string>, log: string}
  */
 final class AtOnce
@@ -71,6 +81,19 @@ final class AtOnce
     public static function remind(int $abandoned): array
     {
         return ['what' => 'remind', 'abandoned' => $abandoned];
+    }
+
+    /**
+     * A worker writes the reports' facts of orders, as the projection does: each an order's number, when it was
+     * placed (UTC, Y-m-d H:i:s), its customer's key and whether it is paid, in euros.
+     *
+     * @param list<array{int, string, string, bool}> $orders
+     *
+     * @return FactsJob
+     */
+    public static function facts(array $orders): array
+    {
+        return ['what' => 'facts', 'orders' => $orders];
     }
 
     /**
@@ -190,6 +213,15 @@ final class AtOnce
                 $reminders = $container->get(CartReminders::class);
                 \assert($reminders instanceof CartReminders);
                 $reminders->send($job['abandoned']);
+
+                return [200, null];
+            case 'facts':
+                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+                new DbalReportStore(new ReportTables($entityManager), new DoctrineTransactions($entityManager, new AfterCommit()))->replace(array_column($job['orders'], 0), array_map(static function (array $order): OrderFacts {
+                    $placed = new \DateTimeImmutable($order[1], new \DateTimeZone('UTC'));
+
+                    return new OrderFacts(new SoldOrder($order[0], $placed->setTime(0, 0), $placed, $order[3], 'processing', 'EUR', $order[2], null, 'At once', 'BG', 'Bank transfer', '', 1, '10', '0', '0', '0', '10'));
+                }, $job['orders']));
 
                 return [200, null];
             case 'request':

@@ -45,7 +45,7 @@ final class BackInStockTest extends TestCase
         $this->small = $this->shop->products->addVariation(11, new SaveVariation([$hoodie->attributes[0]->options[0]->id], '41'))->id;
         $this->shop->stock->setLevels(StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 0)]));
         $this->requests = new InMemoryBackInStockRequests();
-        $this->backInStock = new BackInStock($this->requests, $this->shop->catalog, $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->jobs->jobs, $this->shop->clock);
+        $this->backInStock = new BackInStock($this->requests, $this->shop->catalog, $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->jobs->jobs, $this->shop->clock, $this->shop->transactions);
         $this->shop->jobs->with(new SendBackInStock($this->backInStock, $this->shop->clock));
         $this->shop->events->addListener(StockChanged::class, new EmailWhenBackInStock($this->backInStock)->stockChanged(...));
     }

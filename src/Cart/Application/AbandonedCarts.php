@@ -130,13 +130,14 @@ final readonly class AbandonedCarts
      */
     public function claimReminder(int $abandonedId): bool
     {
-        return $this->abandoned->claimReminder($abandonedId, $this->clock->now());
+        // Kept at once, before the reminder is sent: of two workers, one sends it.
+        return $this->transactions->run(fn(): bool => $this->abandoned->claimReminder($abandonedId, $this->clock->now()));
     }
 
     /** A reminder that did not go out is sent again later. */
     public function releaseReminder(int $abandonedId): void
     {
-        $this->abandoned->releaseReminder($abandonedId);
+        $this->transactions->run(fn() => $this->abandoned->releaseReminder($abandonedId));
     }
 
     /**
@@ -186,12 +187,12 @@ final readonly class AbandonedCarts
     /** Deletes the records of carts left before the shop's history begins (a setting); how many went. */
     public function forgetBefore(\DateTimeImmutable $before): int
     {
-        return $this->abandoned->forgetBefore($before);
+        return $this->transactions->run(fn(): int => $this->abandoned->forgetBefore($before));
     }
 
     /** Forgets the emails of carts left longer ago than carts are kept, daily. */
     public function forgetOld(): int
     {
-        return $this->abandoned->forgetEmailsBefore($this->clock->now()->sub(new \DateInterval(CartService::KEEP_FOR)));
+        return $this->transactions->run(fn(): int => $this->abandoned->forgetEmailsBefore($this->clock->now()->sub(new \DateInterval(CartService::KEEP_FOR))));
     }
 }

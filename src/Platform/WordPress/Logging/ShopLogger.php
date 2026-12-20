@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Logging;
 
+use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 use OrillaCart\Shared\Security\LoggedText;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Log\AbstractLogger;
@@ -96,9 +97,19 @@ final class ShopLogger extends AbstractLogger
                 add_action('orillacart_jobs_worked', self::flushAll(...));
             }
         }
-        if (\count($this->waiting) >= self::FLUSH_AT || time() - $this->since >= self::FLUSH_AFTER_SECONDS) {
+        // Never inside a transaction: on WordPress's handle the rows would be rolled back with the work that failed.
+        if ((\count($this->waiting) >= self::FLUSH_AT || time() - $this->since >= self::FLUSH_AFTER_SECONDS) && !self::inTransaction()) {
             $this->flush();
         }
+    }
+
+    /** Whether a transaction of the shop's is open on WordPress's database handle, which the shop shares. */
+    private static function inTransaction(): bool
+    {
+        global $wpdb;
+        $handle = $wpdb instanceof \wpdb ? $wpdb->__get('dbh') : null;
+
+        return \is_object($handle) && LostTransaction::on($handle)->depth() > 0;
     }
 
     /**

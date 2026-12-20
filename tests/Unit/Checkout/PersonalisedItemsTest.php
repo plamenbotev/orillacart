@@ -240,7 +240,9 @@ final class PersonalisedItemsTest extends TestCase
         $this->shop->carts->add(new CartOwner(null, $ada), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]));
         self::assertCount(1, $this->shop->uploadRecords->uploads);
 
-        new ForgetDeletedCustomers($this->shop->cartRecords, $this->shop->abandonedCarts, $this->shop->uploads)->erased(new CustomerErased($ada));
+        // Heard in the erasing's transaction, as CustomerService dispatches it.
+        $forget = new ForgetDeletedCustomers($this->shop->cartRecords, $this->shop->abandonedCarts, $this->shop->uploads);
+        $this->shop->transactions->run(static fn() => $forget->erased(new CustomerErased($ada)));
 
         self::assertSame([], $this->shop->uploadRecords->uploads);
     }

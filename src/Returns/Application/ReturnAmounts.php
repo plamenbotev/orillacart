@@ -177,9 +177,19 @@ final readonly class ReturnAmounts
             $taken = $mine->couponsTaken();
         } else {
             $before = Money::zero();
+            $returnsRefunds = [];
             foreach ($this->returns->forOrder($order->number) as $other) {
+                if ($other->refundId() !== null) {
+                    $returnsRefunds[] = $other->refundId();
+                }
                 if ($other->id() !== $returnId && $other->refundId() !== null) {
                     $before = $before->add($other->couponsTaken());
+                }
+            }
+            // And what the refunds of items the shop made outside a return kept back (ItemRefunds, PLAN 1157).
+            foreach ($this->refunds->forOrder($order->number)->refunds as $refund) {
+                if ($refund->status !== 'failed' && !\in_array($refund->id, $returnsRefunds, true)) {
+                    $before = $before->add(Money::of($refund->couponsTaken));
                 }
             }
             $gone = array_map(static fn(OrderLineView $line, int $position): int => $line->refundedQuantity + ($items[$position] ?? 0), $order->lines, array_keys($order->lines));

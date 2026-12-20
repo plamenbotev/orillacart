@@ -12,12 +12,15 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class RefundLine
 {
     /**
-     * @param int $line the line's position, from 0
+     * @param int $line     the line's position, from 0
+     * @param int $quantity how many of its items; 0 for a charge the shop keeps back whole (a deposit), which left
+     *                      out would go back with its items (ItemRefunds, PLAN 1158). An order refuses 0 of a line
+     *                      refunded or restocked: whoever names it first decides what it means.
      */
     public function __construct(
         #[Assert\PositiveOrZero]
         public int $line,
-        #[Assert\Positive]
+        #[Assert\PositiveOrZero]
         public int $quantity,
     ) {}
 }

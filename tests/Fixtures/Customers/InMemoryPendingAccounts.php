@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryPendingAccounts implements PendingAccountRepository
@@ -18,7 +19,7 @@ final class InMemoryPendingAccounts implements PendingAccountRepository
     public function findByToken(string $token): ?PendingAccount
     {
         foreach ($this->accounts as $account) {
-            if (($this->hashes[spl_object_id($account)] ?? null) === PendingAccount::hash($token)) {
+            if (($this->hashes[spl_object_id($account)] ?? null) === IssuedTokens::digest($token)) {
                 return $account;
             }
         }

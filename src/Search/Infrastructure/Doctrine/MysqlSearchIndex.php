@@ -13,6 +13,7 @@ use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Keeps documents in the database engine's tables: one row per product and language it has words in, one per
@@ -25,7 +26,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
     private const int MAX_TEXT_BYTES = 65000;
     private const int CHUNK = 200;
 
-    public function __construct(private SearchTables $tables) {}
+    public function __construct(private SearchTables $tables, private Transactions $transactions) {}
 
     public function put(array $documents): void
     {
@@ -61,8 +62,9 @@ final readonly class MysqlSearchIndex implements SearchIndex
             }
             array_push($values, ...self::values($document));
         }
-        // The batch's rows go in a few statements, in one transaction.
-        $this->tables->connection()->transactional(function (Connection $connection) use ($documents, $products, $variants, $values): void {
+        // The batch's rows go in a few statements, in one transaction: the shop's (PLAN 1159).
+        $connection = $this->tables->connection();
+        $this->transactions->run(function () use ($connection, $documents, $products, $variants, $values): void {
             $this->delete($connection, array_map(static fn(SearchDocument $document): int => $document->productId, $documents));
             $this->insert($connection, $this->tables->documents(), ['product_id', 'locale', 'original', 'title', 'text', 'price_min', 'price_max', 'unpriced', 'price_down', 'in_stock', 'featured', 'on_sale', 'menu_order', 'published_at'], $products);
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
@@ -88,7 +90,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
     public function remove(array $productIds): void
     {
         if ($productIds !== []) {
-            $this->tables->connection()->transactional(fn(Connection $connection) => $this->delete($connection, $productIds));
+            $this->transactions->run(fn() => $this->delete($this->tables->connection(), $productIds));
         }
     }
 

@@ -13,6 +13,7 @@ use OrillaCart\Extension\Catalog\Products;
 use OrillaCart\Extension\Catalog\ProductsFound;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * The shop's products as the extension API gives them to add-ons: marked for their filters, read as shoppers
@@ -26,6 +27,7 @@ final readonly class AddOnProducts implements Products
         private ShopCatalog $catalog,
         private ProductContent $content,
         private ProductService $details,
+        private Transactions $transactions,
     ) {}
 
     /** At most this many found, whatever is asked. */
@@ -129,13 +131,13 @@ final readonly class AddOnProducts implements Products
             throw new \InvalidArgumentException(\sprintf('"%s" is not a product filter\'s id: lowercase letters, digits and underscores, up to 40.', $filterId));
         }
 
-        return $this->products->mark($productId, $filterId);
+        return $this->transactions->run(fn(): bool => $this->products->mark($productId, $filterId));
     }
 
     public function unmark(int $productId, string $filterId): void
     {
         $productId = $this->translations->original($productId);
-        $this->products->unmark($productId, $filterId);
+        $this->transactions->run(fn() => $this->products->unmark($productId, $filterId));
     }
 
     public function isMarked(int $productId, string $filterId): bool
