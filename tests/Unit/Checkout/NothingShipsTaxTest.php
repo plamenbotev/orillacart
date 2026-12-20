@@ -45,9 +45,9 @@ final class NothingShipsTaxTest extends TestCase
         $billing = new AddressData('Eve', 'Mallory', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000');
         // A country the shop has no rate for.
         $elsewhere = new AddressData('Eve', 'Mallory', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000');
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
 
-        $order = $shop->orders->order($shop->checkout->placeOrder($owner, new PlaceOrder('eve@example.com', $billing, $elsewhere, payment: 'bank_transfer'))->number);
+        $order = $shop->orders->order($shop->placement->placeOrder($owner, new PlaceOrder('eve@example.com', $billing, $elsewhere, payment: 'bank_transfer'))->number);
 
         self::assertSame(['20', null], [(string) (float) $order->tax, $order->shippingAddress?->country], 'taxed where it is billed, the only address it keeps');
     }

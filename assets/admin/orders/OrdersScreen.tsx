@@ -30,7 +30,14 @@ import {
 	type Status,
 	STATUSES,
 } from './api';
-import { ordersQuery, viewArgs, viewFromArgs } from './listView';
+import {
+	cursorTo,
+	ordersQuery,
+	type PageCursor,
+	viewArgs,
+	viewFromArgs,
+	withCursor,
+} from './listView';
 import { AGENT, sourceLabel } from './source';
 import { STATUS_LABELS } from './labels';
 import { money } from '../shared/money';
@@ -406,7 +413,9 @@ export function OrdersScreen() {
 	const [ exporting, setExporting ] = useState( false );
 	const [ error, setError ] = useState< string | null >( null );
 	const quickView = quickViewOf( view.filters );
-	const query = ordersQuery( view );
+	// The next or previous page goes on from the order shown last or first (PLAN 1179).
+	const [ cursor, setCursor ] = useState< PageCursor | null >( null );
+	const query = withCursor( ordersQuery( view ), cursor );
 	// Only the page of the view asked for last shows; the one before stays while it loads.
 	const page =
 		useServer( orderKeys.list( query ), () => fetchOrders( query ), {
@@ -522,7 +531,10 @@ export function OrdersScreen() {
 			/>
 			<DataViews< OrderSummary >
 				view={ view }
-				onChangeView={ setView }
+				onChangeView={ ( next ) => {
+					setCursor( cursorTo( view, next, page ) );
+					setView( next );
+				} }
 				fields={ fieldList }
 				data={ page?.orders ?? [] }
 				getItemId={ ( item ) => String( item.number ) }

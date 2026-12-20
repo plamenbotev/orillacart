@@ -23,8 +23,8 @@ final readonly class DoctrineConsignmentRepository implements ConsignmentReposit
         $ids = $this->entityManager->createQueryBuilder()
             ->select('DISTINCT c.orderId')
             ->from(Consignment::class, 'c')
-            // Parcels keep their numbers as JSON text: a number found in it is a parcel's.
-            ->where('c.number LIKE :text OR c.parcels LIKE :text')
+            // The parcels' numbers a line each, never their JSON (PLAN 1170): no number holds a line break.
+            ->where(str_contains($text, "\n") ? 'c.number LIKE :text' : 'c.number LIKE :text OR c.parcelNumbers LIKE :text')
             ->setParameter('text', '%' . addcslashes($text, '%_\\') . '%')
             ->setMaxResults($limit)
             ->getQuery()

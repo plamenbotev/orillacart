@@ -56,17 +56,17 @@ final class OrderFeesTest extends TestCase
         $owner = $this->cart(10);
 
         // 2 and 1 % of the lamp and shipping (38.33): 2.38, and 20 % VAT on it.
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', payment: 'cash_on_delivery'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', payment: 'cash_on_delivery'));
         self::assertSame(['cash_on_delivery', ['cash_on_delivery' => '2.38']], [$summary->paymentMethod, $summary->paymentFees]);
         self::assertEquals([new CheckoutFeeView('Cash on delivery fee', '2.38')], $summary->fees);
         self::assertSame(['0.48', '48.86'], [$summary->feesTax, $summary->total]);
         self::assertSame([['VAT', '8.15']], array_map(static fn($tax): array => [$tax->name, $tax->total], $summary->taxes));
 
-        $byTransfer = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', payment: 'bank_transfer'));
+        $byTransfer = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', payment: 'bank_transfer'));
         self::assertSame([[], '46'], [$byTransfer->fees, $byTransfer->total]);
-        self::assertSame('cash_on_delivery', $this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->paymentMethod, 'the first offered, as the form ticks it');
+        self::assertSame('cash_on_delivery', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->paymentMethod, 'the first offered, as the form ticks it');
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery', '48.86'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery', '48.86'));
         $order = $this->shop->orders->order($placed->number);
         self::assertEquals([new NewOrderFee('Cash on delivery fee', '2.38')], $order->fees);
         self::assertSame(['2.38', '0.48', '48.86'], [$order->feesTotal, $order->feesTax, $order->total]);
@@ -75,7 +75,7 @@ final class OrderFeesTest extends TestCase
 
     public function testAnOrderWithNothingToPayPaysNoFeeForPaying(): void
     {
-        $summary = $this->shop->checkout->summary($this->cart(30), new CheckoutDetails('BG', payment: 'cash_on_delivery'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(30), new CheckoutDetails('BG', payment: 'cash_on_delivery'));
 
         self::assertSame([[], '0', false], [$summary->fees, $summary->total, $summary->needsPayment]);
     }
@@ -105,11 +105,11 @@ final class OrderFeesTest extends TestCase
             }
         };
 
-        $summary = $this->shop->checkout->summary($this->cart(10, 2), new CheckoutDetails('BG', payment: 'bank_transfer'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(10, 2), new CheckoutDetails('BG', payment: 'bank_transfer'));
         self::assertEquals([new CheckoutFeeView('Heavy order', '3')], $summary->fees);
         self::assertSame(['0', '88.99'], [$summary->feesTax, $summary->total], 'untaxed: 66.66 + 13.33 VAT + 5 + 1 VAT + 3');
 
-        $placed = $this->shop->checkout->placeOrder($this->cart(10, 2), $this->order('bank_transfer', '88.99'));
+        $placed = $this->shop->placement->placeOrder($this->cart(10, 2), $this->order('bank_transfer', '88.99'));
         $notes = array_map(static fn($note): string => $note->text, $this->shop->orders->order($placed->number)->notes);
         self::assertContains('The order fee broken failed; the order was priced without it.', $notes);
         self::assertContains(['error', 'broken'], array_map(static fn(array $record): array => [$record['level'], $record['context']['fee'] ?? null], $this->shop->logger->records));
@@ -131,14 +131,14 @@ final class OrderFeesTest extends TestCase
 
         $this->expectException(CheckoutRuleViolation::class);
         $this->expectExceptionMessage('Some prices cannot be worked out right now.');
-        $this->shop->checkout->placeOrder($this->cart(10), $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder($this->cart(10), $this->order('bank_transfer'));
     }
 
     public function testPayPalIsToldTheFeesAsHandling(): void
     {
         $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, 3, settings: ['client_id' => 'id', 'client_secret' => 'secret', 'sandbox' => true], fee: '1'));
 
-        $placed = $this->shop->checkout->placeOrder($this->cart(10), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart(10), $this->order('paypal'));
         $start = StartPayment::forOrder($this->shop->orders->order($placed->number), 'paypal');
 
         self::assertSame(['33.33', '7.87', '5', '1', '47.2'], [$start->breakdown?->itemTotal, $start->breakdown?->tax, $start->breakdown?->shipping, $start->breakdown?->handling, $start->amount]);
@@ -147,7 +147,7 @@ final class OrderFeesTest extends TestCase
 
     public function testARefundOfTheWholeOrderGivesBackTheFeesTaxToo(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(10), $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(10), $this->order('cash_on_delivery'));
         $this->shop->orderPayments->markPaid($placed->number, null);
 
         $this->shop->refunds->refund($placed->number, new MakeRefund('48.86', outside: true), null);
@@ -164,7 +164,7 @@ final class OrderFeesTest extends TestCase
 
     public function testPayingLaterOffersTheWaysToPayThatCostTheSameFee(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(10), $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(10), $this->order('cash_on_delivery'));
 
         $methods = array_map(static fn($method): string => $method->gateway, $this->shop->payNow->methods($this->shop->orders->order($placed->number)));
 
@@ -173,7 +173,7 @@ final class OrderFeesTest extends TestCase
 
     public function testPayingLaterGoesByTheFeeTheOrderHasNotOneSetSince(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(10), $this->order('bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(10), $this->order('bank_transfer'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true, fee: '2'));
 
         $methods = array_map(static fn($method): string => $method->gateway, $this->shop->payNow->methods($this->shop->orders->order($placed->number)));
@@ -184,7 +184,7 @@ final class OrderFeesTest extends TestCase
 
     private function cart(int $product, int $quantity = 1): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart($product, quantity: $quantity))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($product, quantity: $quantity))->newToken);
     }
 
     private function order(string $payment, ?string $expectedTotal = null): PlaceOrder

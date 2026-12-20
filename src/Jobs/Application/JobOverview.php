@@ -10,10 +10,12 @@ use OrillaCart\Jobs\Application\Dto\FailedJobQuery;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\JobsOverview;
+use OrillaCart\Jobs\Application\Dto\JobsRunning;
 use OrillaCart\Jobs\Application\Dto\LaneView;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\TypeView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
+use OrillaCart\Jobs\Application\Dto\WorkerView;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -60,11 +62,7 @@ final readonly class JobOverview
         }, $types);
 
         $cronRanAt = $this->workers->cronRanAt();
-        $runner = match (true) {
-            $workers !== [] => 'workers',
-            $cronRanAt !== null && $now->getTimestamp() - $cronRanAt->getTimestamp() <= self::CRON_LATE_SECONDS => 'cron',
-            default => 'none',
-        };
+        $runner = self::runner($workers, $cronRanAt, $now);
         $hours = $this->queue->history($now->setTime((int) $now->format('H'), 0)->modify('-23 hours'));
 
         return new JobsOverview(
@@ -82,6 +80,30 @@ final readonly class JobOverview
             $this->workers->leftOutBy(),
             $this->sites !== null && $this->sites->network() ? $this->sites->apart() : [],
         );
+    }
+
+    /**
+     * Whether anything runs the jobs, and how many failed, for the status checks and Home: the workers and the
+     * failed jobs only, not the queue, whose counts a large reindex makes slow (PLAN 1180).
+     */
+    public function running(): JobsRunning
+    {
+        $workers = $this->workers->workers();
+        $cronRanAt = $this->workers->cronRanAt();
+
+        return new JobsRunning(self::runner($workers, $cronRanAt, $this->clock->now()), $workers, $cronRanAt?->format(\DATE_ATOM), $this->workers->cronDisabled(), $this->failed->count());
+    }
+
+    /** How many jobs are due now, in every lane. */
+    public function due(): int
+    {
+        return array_sum(array_map(static fn(WaitingJobs $waiting): int => $waiting->due, $this->queue->waitingByQueue($this->clock->now())));
+    }
+
+    /** How many jobs failed and wait for the shop to retry or delete them. */
+    public function failedCount(): int
+    {
+        return $this->failed->count();
     }
 
     public function failed(FailedJobQuery $query): FailedJobPage
@@ -147,6 +169,22 @@ final readonly class JobOverview
         }
 
         return [$handler->shownPayload($payload), $uniqueKey === null ? null : $handler->shownKey($uniqueKey)];
+    }
+
+    /**
+     * What runs the queue: workers, WP-Cron when it ran lately, or nothing.
+     *
+     * @param list<WorkerView> $workers
+     *
+     * @return 'workers'|'cron'|'none'
+     */
+    private static function runner(array $workers, ?\DateTimeImmutable $cronRanAt, \DateTimeImmutable $now): string
+    {
+        return match (true) {
+            $workers !== [] => 'workers',
+            $cronRanAt !== null && $now->getTimestamp() - $cronRanAt->getTimestamp() <= self::CRON_LATE_SECONDS => 'cron',
+            default => 'none',
+        };
     }
 
     /**

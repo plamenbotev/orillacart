@@ -29,8 +29,8 @@ final class UnitsTest extends TestCase
             new SaveShippingRate('Light', '5', regions: ['BG'], weight: new SaveRange('0', '3')),
             new SaveShippingRate('Short', '6', regions: ['BG'], length: new SaveRange('0', '45')),
         ]));
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $offered = static fn(): array => array_map(static fn($option): string => $option->name, $shop->checkout->summary($owner, new CheckoutDetails('BG'))->shippingOptions);
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $offered = static fn(): array => array_map(static fn($option): string => $option->name, $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->shippingOptions);
         self::assertSame(['Light', 'Short'], $offered());
 
         $shop->settingsService->update(new UpdateSettings('EUR', null, 'g', 'mm', 'BG', null));

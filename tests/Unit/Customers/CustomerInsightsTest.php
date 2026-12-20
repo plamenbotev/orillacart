@@ -81,8 +81,8 @@ final class CustomerInsightsTest extends TestCase
 
     private function place(int $customer, int $quantity): PlacedOrderView
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null, $customer), new AddToCart(20, quantity: $quantity))->newToken, $customer);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null, $customer), new AddToCart(20, quantity: $quantity))->newToken, $customer);
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
     }
 }

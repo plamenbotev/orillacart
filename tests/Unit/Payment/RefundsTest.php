@@ -398,8 +398,8 @@ final class RefundsTest extends TestCase
 
     public function testAnOfflinePaymentIsRefundedAsARecordOfMoneySentOutside(): void
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'));
         try {
             $this->shop->refunds->refund($placed->number, new MakeRefund('8'), 7);
             self::fail('not paid yet');
@@ -423,8 +423,8 @@ final class RefundsTest extends TestCase
 
     private function paidWithPayPal(int $quantity): int
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: $quantity))->newToken);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: $quantity))->newToken);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
         self::assertSame('processing', $this->shop->orders->order($placed->number)->status);
 

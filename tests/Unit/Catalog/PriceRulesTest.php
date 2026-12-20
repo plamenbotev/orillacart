@@ -42,9 +42,9 @@ final class PriceRulesTest extends TestCase
         self::assertSame([], $this->shop->catalog->offer(20)->tiers, 'not in the category');
         self::assertSame(['40', '36'], [$this->unit(10, 9), $this->unit(10, 10)]);
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 12))->newToken);
-        self::assertSame('432', $this->shop->carts->cart($owner)->cart->subtotal);
-        self::assertSame('432', $this->shop->checkout->summary($owner, new CheckoutDetails())->subtotal);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 12))->newToken);
+        self::assertSame('432', $this->shop->cartReads->cart($owner)->cart->subtotal);
+        self::assertSame('432', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->subtotal);
     }
 
     public function testAPercentageOffIsRoundedToTheShopsDecimalsWhereverThePriceShows(): void
@@ -55,8 +55,8 @@ final class PriceRulesTest extends TestCase
         // 10 % off 33.33 is 29.997: the page, the cart and the order all say 30.
         self::assertSame([['min_quantity' => 1, 'price' => '33.33'], ['min_quantity' => 10, 'price' => '30']], $this->shop->catalog->offer(10)->tiers);
         self::assertSame('30', $this->unit(10, 10));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 10))->newToken);
-        self::assertSame(['300', '300'], [$this->shop->carts->cart($owner)->cart->subtotal, $this->shop->checkout->summary($owner, new CheckoutDetails())->subtotal]);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 10))->newToken);
+        self::assertSame(['300', '300'], [$this->shop->cartReads->cart($owner)->cart->subtotal, $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->subtotal]);
     }
 
     public function testACustomerGroupSeesItsOwnPriceAndGuestsDoNot(): void
@@ -77,14 +77,14 @@ final class PriceRulesTest extends TestCase
         $customer = $this->shop->accounts->add('trade@example.com');
         $this->shop->customerGroups->setGroupsOf($customer, new SetCustomerGroups([$wholesale]));
         $this->rule('Wholesale', [new PriceTierData(1, 'amount_off', '8')], groupIds: [$wholesale]);
-        $token = $this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken;
+        $token = $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken;
 
         // Logged in through the API alone: no page of the storefront claimed the cart.
         $owner = new CartOwner($token, $customer);
-        self::assertSame('32', $this->shop->carts->cart($owner)->cart->subtotal, 'their price, read without claiming');
-        self::assertSame($customer, $this->shop->carts->contents($owner)?->customerId);
-        self::assertSame('40', $this->shop->carts->cart(new CartOwner($token))->cart->subtotal, 'still the visitor\'s cart');
-        self::assertSame('32', $this->shop->checkout->summary($owner, new CheckoutDetails())->subtotal);
+        self::assertSame('32', $this->shop->cartReads->cart($owner)->cart->subtotal, 'their price, read without claiming');
+        self::assertSame($customer, $this->shop->cartReads->contents($owner)?->customerId);
+        self::assertSame('40', $this->shop->cartReads->cart(new CartOwner($token))->cart->subtotal, 'still the visitor\'s cart');
+        self::assertSame('32', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->subtotal);
     }
 
     public function testTheLowestPriceWinsAndRulesLeaveSalesAloneUnlessTheySaySo(): void
@@ -121,17 +121,17 @@ final class PriceRulesTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('TEN', 'percent', '10', '10 % off'));
         $this->rule('Trade price', [new PriceTierData(1, 'fixed_price', '30')], productIds: [10], withCoupons: false);
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $this->shop->carts->add($owner, new AddToCart(20));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->shop->cartAdding->add($owner, new AddToCart(20));
         $summary = $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TEN'));
         self::assertSame(['0', '0.5'], [$summary->lines[0]->discount, $summary->lines[1]->discount], 'the lamp at its trade price keeps the code out; the bulb takes it');
 
         $this->shop->coupons->create(new SaveCoupon('', 'order_amount', '5', '5 off', automatic: true, combines: true));
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails());
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails());
         self::assertSame('0', $summary->lines[0]->discount, 'nor does an automatic discount come off it');
 
         // A code the shop made to apply even there (a staff code) comes off it.
-        $only = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $only = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
         $this->shop->coupons->create(new SaveCoupon('STAFF', 'percent', '20', 'Staff', overridesPriceRules: true));
         self::assertSame('6', $this->shop->checkoutCodes->applyCoupon($only, new CouponCode('STAFF'))->lines[0]->discount, '20 % of the trade price');
         $this->shop->checkoutCodes->removeCoupon($only, 'STAFF');
@@ -146,10 +146,10 @@ final class PriceRulesTest extends TestCase
         $this->rule('Ten off', [new PriceTierData(1, 'percent', '10')]);
         $this->rule('Members from 3', [new PriceTierData(3, 'percent', '5')], combines: true, withCoupons: false);
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
         self::assertSame('3.6', $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TEN'))->lines[0]->discount, 'one lamp: the members\' rule does not price it');
-        $this->shop->carts->add($owner, new AddToCart(10, quantity: 2));
-        self::assertSame('0', $this->shop->checkout->summary($owner, new CheckoutDetails())->lines[0]->discount, 'three: it does');
+        $this->shop->cartAdding->add($owner, new AddToCart(10, quantity: 2));
+        self::assertSame('0', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->lines[0]->discount, 'three: it does');
     }
 
     public function testARuleWaitsForItsDatesAndTheIndexLearnsWhenTheGuestPriceChanges(): void

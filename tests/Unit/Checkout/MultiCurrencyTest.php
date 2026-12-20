@@ -51,14 +51,14 @@ final class MultiCurrencyTest extends TestCase
     {
         $this->shop->chosenCurrency->currency = 'USD';
         $owner = $this->cart(2);
-        self::assertSame(['USD', '36.66', '73.32'], [$this->shop->carts->cart($owner)->cart->currency, $this->shop->carts->cart($owner)->cart->lines[0]->unitPrice, $this->shop->carts->cart($owner)->cart->subtotal]);
+        self::assertSame(['USD', '36.66', '73.32'], [$this->shop->cartReads->cart($owner)->cart->currency, $this->shop->cartReads->cart($owner)->cart->lines[0]->unitPrice, $this->shop->cartReads->cart($owner)->cart->subtotal]);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['USD', '73.32', '5.5', '15.76', '94.58'], [$summary->currency, $summary->subtotal, $summary->shipping, (string) ((float) $summary->itemsTax + (float) $summary->shippingTax), $summary->total]);
         self::assertSame(['36.66', '73.32'], [$summary->lines[0]->unitPrice, $summary->lines[0]->total], 'each in USD, as the cart page shows it, not the 33.33 EUR it costs in the shop');
         self::assertSame('36.68', $summary->freeShippingShort, 'free from 100 EUR, which is 110 USD');
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['USD', '94.58'], [$order->currency, $order->total]);
     }
@@ -66,7 +66,7 @@ final class MultiCurrencyTest extends TestCase
     public function testTheOrderKeepsItsExchangeRateAndItsInvoiceShowsTheTaxInTheShopsCurrency(): void
     {
         $this->shop->chosenCurrency->currency = 'USD';
-        $placed = $this->shop->checkout->placeOrder($this->cart(2), $this->order());
+        $placed = $this->shop->placement->placeOrder($this->cart(2), $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['EUR', '1.1'], [$order->shopCurrency, $order->exchangeRate]);
 
@@ -94,7 +94,7 @@ final class MultiCurrencyTest extends TestCase
     public function testAnOrderEditedIsPricedAgainInItsOwnCurrency(): void
     {
         $this->shop->chosenCurrency->currency = 'USD';
-        $placed = $this->shop->checkout->placeOrder($this->cart(2), $this->order());
+        $placed = $this->shop->placement->placeOrder($this->cart(2), $this->order());
         $this->shop->chosenCurrency->currency = null;
 
         $edited = $this->shop->editing->adjust($placed->number, new AdjustOrderPrice('-1', 'Goodwill'), 7);
@@ -104,7 +104,7 @@ final class MultiCurrencyTest extends TestCase
 
     public function testAnOrderInTheShopsCurrencyKeepsNoRate(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(1), $this->order());
+        $placed = $this->shop->placement->placeOrder($this->cart(1), $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([null, null], [$order->shopCurrency, $order->exchangeRate]);
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
@@ -130,7 +130,7 @@ final class MultiCurrencyTest extends TestCase
     public function testACurrencyTheShopNoLongerOffersIsTheShopsOwn(): void
     {
         $this->shop->chosenCurrency->currency = 'GBP';
-        self::assertSame('EUR', $this->shop->checkout->summary($this->cart(1), new CheckoutDetails('BG'))->currency);
+        self::assertSame('EUR', $this->shop->checkoutSummary->summary($this->cart(1), new CheckoutDetails('BG'))->currency);
 
         $this->expectException(RuleViolation::class);
         $this->shop->currencies->save(new CurrencySettingsView([new OfferedCurrencyView('EUR', '1')]));
@@ -143,7 +143,7 @@ final class MultiCurrencyTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('50', weight: '1'));
         $this->shop->chosenCurrency->currency = 'BGN';
 
-        $summary = $this->shop->checkout->summary($this->cart(1), new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(1), new CheckoutDetails('BG'));
 
         // 50 EUR is shown as 97.79 BGN; 97.79 BGN back is 49.9992 EUR, which is no less than the 50 it stands for.
         self::assertSame('97.79', $summary->subtotal);
@@ -152,7 +152,7 @@ final class MultiCurrencyTest extends TestCase
 
     private function cart(int $quantity): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $quantity))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $quantity))->newToken);
     }
 
     private function order(): PlaceOrder

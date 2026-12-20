@@ -30,7 +30,7 @@ final class FreeShippingProgressTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('20', weight: '1'));
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
-        $this->progress = new FreeShippingProgress($this->shop->checkout);
+        $this->progress = new FreeShippingProgress($this->shop->checkoutSummary);
     }
 
     public function testItSaysHowMuchMoreShipsTheCartFreeAndWhenItDoes(): void
@@ -80,6 +80,6 @@ final class FreeShippingProgressTest extends TestCase
 
     private function add(CartOwner $owner, int $product, int $quantity): CartOwner
     {
-        return new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+        return new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
     }
 }

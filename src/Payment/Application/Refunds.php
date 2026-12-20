@@ -414,7 +414,8 @@ final readonly class Refunds
      */
     private function record(Payment $payment, PaymentOutcome $outcome, string $refundId): void
     {
-        $known = $this->refunds->findByProviderReference($payment->gateway(), $refundId);
+        // Read locked the first time: completed() locks the refund it finds (PLAN 1169).
+        $known = $this->refunds->findByProviderReference($payment->gateway(), $refundId, true);
         if ($known !== null) {
             // One the provider accepted to finish later, now done; any other was recorded before.
             if ($known->status() === RefundStatus::Accepted) {
@@ -424,7 +425,7 @@ final readonly class Refunds
             return;
         }
         // One the shop asked for, whose answer it never heard: known by the id it sent, never by its amount.
-        foreach ($this->refunds->ofOrder($payment->orderId()) as $refund) {
+        foreach ($this->refunds->ofOrder($payment->orderId(), true) as $refund) {
             if ($refund->isOpen() && $refund->paymentId() === $payment->id() && $outcome->request !== null && $outcome->request === $refund->idempotencyKey()) {
                 $this->completed($refund, $refundId, null);
 

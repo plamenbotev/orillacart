@@ -75,6 +75,15 @@ final readonly class OrderQuery
         /** Where they came from: "agent" for every order an AI agent prepared, "agent:host" for one platform's. */
         #[Assert\Regex(pattern: OrderSource::PATTERN)]
         public ?string $source = null,
+        /**
+         * The number of the last order the list showed: the page is the orders after it, read from it rather than
+         * counted past the ones before (PLAN 1179). The page number is then what the list calls the page.
+         */
+        #[Assert\Positive]
+        public ?int $after = null,
+        /** The number of the first order the list showed: the page is the orders before it. */
+        #[Assert\Positive]
+        public ?int $before = null,
     ) {}
 
     /** The same query for another page: an export walks every page of it. */

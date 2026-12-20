@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\CartView;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
@@ -22,7 +22,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 final readonly class MiniCartBlock implements BlockDefinition
 {
     public function __construct(
-        private CartService $carts,
+        private CartReads $carts,
         private Shopper $shopper,
         private ShopLinks $links,
         private TemplateRenderer $templates,

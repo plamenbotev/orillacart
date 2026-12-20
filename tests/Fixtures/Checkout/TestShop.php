@@ -6,8 +6,20 @@ namespace OrillaCart\Tests\Fixtures\Checkout;
 
 use OrillaCart\Cart\Application\AbandonedCartPersonalData;
 use OrillaCart\Cart\Application\AbandonedCarts;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
+use OrillaCart\Cart\Application\CartAddOnLines;
+use OrillaCart\Cart\Application\CartChanges;
+use OrillaCart\Cart\Application\CartClearing;
+use OrillaCart\Cart\Application\CartCodes;
+use OrillaCart\Cart\Application\CartContacts;
+use OrillaCart\Cart\Application\CartJoins;
+use OrillaCart\Cart\Application\CartLineChanges;
+use OrillaCart\Cart\Application\CartPlacing;
+use OrillaCart\Cart\Application\CartReads;
+use OrillaCart\Cart\Application\CartRetention;
+use OrillaCart\Cart\Application\CartRules;
 use OrillaCart\Cart\Application\CartViews;
+use OrillaCart\Cart\Application\ProductChoices;
 use OrillaCart\Cart\Domain\Event\CartChanged;
 use OrillaCart\Cart\Infrastructure\Events\ForgetDeletedCustomers as ForgetDeletedCarts;
 use OrillaCart\Catalog\Application\AttributeNames;
@@ -32,21 +44,33 @@ use OrillaCart\Catalog\Infrastructure\Events\ConvertMeasures as ConvertProductMe
 use OrillaCart\Catalog\Infrastructure\Events\RecordPriceChanges;
 use OrillaCart\Checkout\Application\AddressChecks;
 use OrillaCart\Checkout\Application\AddressRules;
+use OrillaCart\Checkout\Application\CheckoutAccounts;
+use OrillaCart\Checkout\Application\CheckoutCart;
 use OrillaCart\Checkout\Application\CheckoutCodes;
+use OrillaCart\Checkout\Application\CheckoutEstimates;
 use OrillaCart\Checkout\Application\CheckoutFields;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Checkout\Application\ExtensionPriceChanges;
+use OrillaCart\Checkout\Application\GiftCardPlans;
 use OrillaCart\Checkout\Application\GivenItems;
 use OrillaCart\Checkout\Application\ManualOrders;
+use OrillaCart\Checkout\Application\MinimumOrder;
+use OrillaCart\Checkout\Application\NewOrders;
+use OrillaCart\Checkout\Application\OrderChecks;
 use OrillaCart\Checkout\Application\OrderEditing;
 use OrillaCart\Checkout\Application\OrderFees;
+use OrillaCart\Checkout\Application\OrderPaymentStart;
+use OrillaCart\Checkout\Application\OrderPlacement;
 use OrillaCart\Checkout\Application\OrderPricing;
+use OrillaCart\Checkout\Application\OrderRecording;
 use OrillaCart\Checkout\Application\PayNow;
 use OrillaCart\Checkout\Application\PricedOrderLines;
 use OrillaCart\Checkout\Application\PromotionProgress;
 use OrillaCart\Checkout\Application\Reorder;
+use OrillaCart\Checkout\Application\SeenPrices;
 use OrillaCart\Checkout\Application\ShownPrices;
+use OrillaCart\Checkout\Application\UnpaidOrderLimit;
 use OrillaCart\Checkout\Infrastructure\Events\KeepGivenItems;
 use OrillaCart\Coupons\Application\CouponOrders;
 use OrillaCart\Coupons\Application\CouponPackages;
@@ -394,7 +418,17 @@ final class TestShop
     public readonly InMemoryRedemptionRepository $redemptions;
     public readonly Refunds $refunds;
     public readonly InMemoryRefundRepository $refundRecords;
-    public readonly CartService $carts;
+    public readonly CartChanges $cartChanges;
+    public readonly CartAdding $cartAdding;
+    public readonly CartLineChanges $cartLines;
+    public readonly CartReads $cartReads;
+    public readonly CartCodes $cartCodes;
+    public readonly CartPlacing $cartPlacing;
+    public readonly CartClearing $cartClearing;
+    public readonly CartJoins $cartJoins;
+    public readonly CartContacts $cartContacts;
+    public readonly CartRetention $cartRetention;
+    public readonly ProductChoices $productChoices;
     public readonly InMemoryCartRepository $cartRecords;
     public readonly InMemoryAbandonedCartRepository $abandonedCartRecords;
     public readonly AbandonedCarts $abandonedCarts;
@@ -405,7 +439,10 @@ final class TestShop
     public readonly OrderRefunds $orderRefunds;
     public readonly ListedOrderLookups $orderLookups;
     public readonly InMemoryReturnRepository $returnRecords;
-    public readonly CheckoutService $checkout;
+    public readonly CheckoutSummary $checkoutSummary;
+    public readonly OrderPlacement $placement;
+    public readonly CheckoutCart $checkoutCart;
+    public readonly CheckoutEstimates $checkoutEstimates;
     public readonly CheckoutCodes $checkoutCodes;
     public readonly PayNow $payNow;
     public readonly FakeShopperLocks $shopperLocks;
@@ -552,13 +589,13 @@ final class TestShop
         $levelRecords = new InMemoryStockLevelRepository($this->transactions);
         $this->stockrooms = new StockroomService($stockroomRecords, $levelRecords, $this->events, $this->transactions);
         $this->stock = new StockService($levelRecords, $stockroomRecords, $this->events, $this->stockMovements = new InMemoryStockMovements(), $this->clock);
-        $this->priceRuleRecords = new InMemoryPriceRuleRepository();
+        $this->priceRuleRecords = new InMemoryPriceRuleRepository($this->transactions);
         $this->customerGroupRecords = new InMemoryCustomerGroupRepository();
         $prices = new PriceResolver($this->priceRuleRecords, new GroupsOfShoppers($this->customerGroupRecords), $this->clock, $extensions, $settings, $this->logger, $this->failures = new ExtensionFailures());
         $this->priceRules = new PriceRules($this->priceRuleRecords, $this->events, $this->productTranslations, $this->content, $this->transactions, new SofiaCalendar());
         $quotes = new ProductQuotes($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $this->productTranslations, $this->attributeNames);
         $this->quotes = $quotes;
-        $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory(), $this->clock, $this->transactions);
+        $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory($this->transactions), $this->clock, $this->transactions);
         $this->catalog = new ShopCatalog($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $quotes, $this->priceHistory, $this->productTranslations, $this->attributeNames);
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
         $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger);
@@ -577,8 +614,21 @@ final class TestShop
         $this->currencies = new Currencies($this->currencySettings, $settings, $this->chosenCurrency);
         $this->files = new TemporaryPrivateFiles();
         $this->uploads = new FormUploads($this->shopForms, $this->content, new SafeUploadInspector(), $this->files, $this->uploadRecords, $this->clock, $settings, $this->productTranslations, $this->transactions, $this->transactions);
-        $this->carts = new CartService($this->cartRecords, $this->abandonedCartRecords, $quotes, $this->clock, $settings, $extensions, $this->events, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->uploads, $this->productTranslations, new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures()), $this->transactions);
-        $this->abandonedCarts = new AbandonedCarts($this->cartRecords, $this->abandonedCartRecords, $this->carts, $settings, $this->clock, $this->transactions, $this->staff = new FakeAuthorization(true, [Capability::VIEW_REPORTS, Capability::VIEW_CUSTOMERS], 1), $this->accounts, $this->orderRecords);
+        $cartViews = new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures());
+        $addOnLines = new CartAddOnLines($quotes, $extensions, $settings, $this->logger, $this->clock);
+        $cartRules = new CartRules($extensions, $quotes, $cartViews, $settings);
+        $this->cartChanges = new CartChanges($this->cartRecords, $this->clock, $this->transactions, $this->uploads, $this->events, $addOnLines);
+        $this->productChoices = new ProductChoices($this->shopForms, $this->content, $quotes, $this->productTranslations);
+        $this->cartAdding = new CartAdding($this->cartChanges, $this->cartRecords, $this->productChoices, $cartRules, $addOnLines, $cartViews, $this->uploads, $settings, $this->clock);
+        $this->cartLines = new CartLineChanges($this->cartChanges, $this->cartRecords, $quotes, $cartRules, $addOnLines, $cartViews, $this->clock);
+        $this->cartReads = new CartReads($this->cartChanges, $this->cartRecords, $cartViews, $this->transactions);
+        $this->cartCodes = new CartCodes($this->cartChanges, $this->cartRecords, $this->clock);
+        $this->cartPlacing = new CartPlacing($this->cartChanges, $this->cartRecords, $this->uploads, $this->transactions, $this->events, $this->clock);
+        $this->cartClearing = new CartClearing($this->cartChanges, $this->cartRecords, $this->abandonedCartRecords, $this->currencies, $this->clock);
+        $this->cartJoins = new CartJoins($this->cartChanges, $this->cartRecords, $addOnLines, $this->uploads, $this->clock);
+        $this->cartContacts = new CartContacts($this->cartChanges, $this->cartRecords, $this->clock);
+        $this->cartRetention = new CartRetention($this->cartRecords, $this->clock, $this->transactions);
+        $this->abandonedCarts = new AbandonedCarts($this->cartRecords, $this->abandonedCartRecords, $this->cartReads, $settings, $this->clock, $this->transactions, $this->staff = new FakeAuthorization(true, [Capability::VIEW_REPORTS, Capability::VIEW_CUSTOMERS], 1), $this->accounts, $this->orderRecords);
         $this->receipts = new ReceiptLinks($this->signatures, $this->clock);
         $links = new FakeOrderLinks($this->receipts);
         $this->orderLookups = new ListedOrderLookups($this->extensions, $this->logger);
@@ -646,44 +696,36 @@ final class TestShop
         $this->editing = new OrderEditing($this->orders, $this->pricing, $orderLines, $this->transactions, $shippingQuotes, $this->discounts, $this->languages, $checkoutFields);
         $this->manualOrders = new ManualOrders($this->pricing, $orderLines, $this->orders, $this->orderPayments, $paymentOptions, new AddressRules($settings, $geography), $this->customers, $settings, $this->transactions, $this->discounts, $this->failures, $this->languages, $vatNumbers, $checkoutFields);
         $this->shopperLocks = new FakeShopperLocks();
-        $this->checkout = new CheckoutService(
-            $this->carts,
-            $this->pricing,
-            $orderLines,
-            $paymentOptions,
-            $payments,
-            $this->orders,
-            $this->orderPayments,
-            $links,
+        $this->deliveryDays = new DeliveryDays($carrierRecords, $this->deliveryBookings = new InMemoryDeliveryBookings($this->transactions), new SofiaCalendar(), $this->clock);
+        $this->addressChecks = new AddressChecks($extensions, $this->logger, $this->closedFailures);
+        $this->shownPrices = new ShownPrices($taxes, $this->customers, $settings);
+        $this->legal = new LegalSettingsService($this->legalRecords = new InMemoryLegalSettings(pages: [1, 2, 3, 4]));
+        $this->opening = new ShopOpening(new InMemoryOpening(), $this->visitor = new FakeAuthorization());
+        $this->givenItems = new GivenItems($this->cartReads, $this->cartCodes, $this->pricing, $quotes, $this->currencies, $this->discounts);
+        $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails());
+        $placingFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
+        $minimum = new MinimumOrder($settings, $this->currencies);
+        $giftCardPlans = new GiftCardPlans($this->giftCardPayments, $giftCardProducts);
+        $this->checkoutCart = new CheckoutCart($this->cartReads, $this->cartChanges);
+        $this->checkoutEstimates = new CheckoutEstimates($this->customers, $settings);
+        $this->checkoutSummary = new CheckoutSummary($this->checkoutCart, $this->checkoutEstimates, $this->pricing, $paymentOptions, $fees, $vatNumbers, $this->currencies, $this->givenItems, $giftCardPlans, $this->shownPrices, $this->customers, $placingFields, $this->deliveryDays, $minimum);
+        $this->placement = new OrderPlacement(
             $settings,
-            new AddressRules($settings, $geography),
-            $this->transactions,
-            $this->customers,
-            $this->logger,
-            $this->discounts,
-            new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers),
-            $vatNumbers,
-            $this->languages,
+            $this->opening,
+            $this->legal,
             $this->failures,
-            $fees,
-            $this->deliveryDays = new DeliveryDays($carrierRecords, $this->deliveryBookings = new InMemoryDeliveryBookings($this->transactions), new SofiaCalendar(), $this->clock),
-            $this->addressChecks = new AddressChecks($extensions, $this->logger, $this->closedFailures),
-            $this->newsletter,
-            $this->giftCardPayments,
-            $giftCardProducts,
-            $this->currencies,
-            $this->shownPrices = new ShownPrices($taxes, $this->customers, $settings),
-            $this->legal = new LegalSettingsService($this->legalRecords = new InMemoryLegalSettings(pages: [1, 2, 3, 4])),
-            $this->opening = new ShopOpening(new InMemoryOpening(), $this->visitor = new FakeAuthorization()),
-            $this->givenItems = new GivenItems($this->carts, $this->pricing, $quotes, $this->currencies, $this->discounts),
-            new CallerKeys($this->signatures),
-            $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails()),
-            $this->shopperLocks,
+            $this->cartChanges,
+            new OrderChecks($this->checkoutCart, new AddressRules($settings, $geography), $vatNumbers, $this->currencies, new SeenPrices($this->pricing, $this->discounts, $this->givenItems, $minimum, $this->currencies, $this->logger), $this->failures, $this->addressChecks, $minimum, $this->pricing, $this->deliveryDays, $giftCardPlans, $paymentOptions, $placingFields),
+            new CheckoutAccounts($this->customers, $this->newsletter, $this->logger),
+            new UnpaidOrderLimit($settings, $paymentOptions, $this->orders, new CallerKeys($this->signatures), $this->emailConfirmations, $this->shopperLocks, $this->languages),
+            new NewOrders($orderLines, $this->pricing, $paymentOptions, $this->languages, $settings, $this->currencies),
+            new OrderRecording($this->transactions, $this->cartPlacing, $this->orders, $this->discounts, $this->giftCardPayments, $this->orderPayments),
+            new OrderPaymentStart($this->orders, $this->orderPayments, $links, $payments, $vatNumbers, $this->cartPlacing, $this->cartClearing, $this->transactions),
         );
-        $this->checkoutCodes = new CheckoutCodes($this->carts, $this->pricing, $this->giftCardPayments, $this->currencies, $this->checkout, $this->transactions);
-        $this->events->addListener(CartChanged::class, new KeepGivenItems($this->givenItems, $this->checkout)->changed(...));
-        $this->promotionProgress = new PromotionProgress($this->checkout, $this->carts, $this->pricing, $this->promotions, $this->currencies, $quotes, $this->shownPrices);
-        $this->reorder = new Reorder($this->orders, $this->carts);
+        $this->checkoutCodes = new CheckoutCodes($this->cartCodes, $this->pricing, $this->giftCardPayments, $this->currencies, $this->checkoutCart, $this->checkoutSummary, $this->transactions);
+        $this->events->addListener(CartChanged::class, new KeepGivenItems($this->givenItems, $this->checkoutEstimates)->changed(...));
+        $this->promotionProgress = new PromotionProgress($this->checkoutEstimates, $this->cartReads, $this->pricing, $this->promotions, $this->currencies, $quotes, $this->shownPrices);
+        $this->reorder = new Reorder($this->orders, $this->cartAdding, $this->cartReads);
         $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)));
         $this->itemRefunds = new ItemRefunds($this->orders, $returnAmounts, $this->refunds);
         $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->events, $this->logger));

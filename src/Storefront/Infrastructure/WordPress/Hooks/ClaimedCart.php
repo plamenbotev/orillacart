@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartChanges;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\WordPress\AsHook;
@@ -12,14 +13,14 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 
 /**
  * A customer who logged in with a visitor's cart in the browser: on the first page they open, the cart becomes
- * theirs (CartService::claim()), and the browser gets its new token. Reading a cart changes nothing, so this is
+ * theirs (CartChanges::claim()), and the browser gets its new token. Reading a cart changes nothing, so this is
  * where it happens; after the reminder's and the agent's links (priority 0), which put a cart in the browser.
  */
 #[AsHook('template_redirect', priority: 2)]
 final readonly class ClaimedCart
 {
     public function __construct(
-        private CartService $carts,
+        private CartChanges $carts,
         private Shopper $shopper,
     ) {}
 
@@ -33,6 +34,6 @@ final readonly class ClaimedCart
         if ($token === null) {
             return;
         }
-        SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+        SiteCookies::send(CartOwner::COOKIE, $token, CartRetention::keepSeconds());
     }
 }

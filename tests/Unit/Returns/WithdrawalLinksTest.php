@@ -40,8 +40,8 @@ final class WithdrawalLinksTest extends TestCase
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', 'virtual', stockMode: 'always_available'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 2))->newToken);
-        $this->order = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 2))->newToken);
+        $this->order = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
         $this->shop->orderPayments->markPaid($this->order, null);
         $this->shop->jobs->runAll();
         $this->shop->mail->emails = [];
@@ -77,8 +77,8 @@ final class WithdrawalLinksTest extends TestCase
     {
         $this->shop->withdrawals->ask(new AskToWithdraw($this->order, 'eve@example.com'));
         $this->shop->withdrawals->ask(new AskToWithdraw(987654, 'ada@example.com'));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $unpaid = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $unpaid = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
         $this->shop->orders->changeStatus($unpaid, new ChangeOrderStatus('cancelled'), 7);
         $this->shop->jobs->runAll();
         $this->shop->mail->emails = [];

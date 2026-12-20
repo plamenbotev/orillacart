@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Cart;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartViews;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
@@ -89,10 +89,10 @@ final class CartRulesTest extends TestCase
         $shop->products->save(20, new SaveProduct('100', 'virtual'));
         $form = $shop->forms->create(new \OrillaCart\Forms\Application\Dto\SaveForm('Name', scope: 'categories', categoryIds: [4], fields: [new \OrillaCart\Forms\Application\Dto\SaveFormField('Name', key: 'name', price: $case === 'extra' ? '15' : null)]))->id;
         $shop->priceRules->create(new \OrillaCart\Catalog\Application\Dto\SavePriceRule('Three', [new \OrillaCart\Catalog\Application\Dto\PriceTierData(3, 'percent', '10')], productIds: [20]));
-        $first = $shop->carts->add(new CartOwner(null), new AddToCart(20, personalisation: ["f{$form}_name" => 'A']));
+        $first = $shop->cartAdding->add(new CartOwner(null), new AddToCart(20, personalisation: ["f{$form}_name" => 'A']));
         $owner = new CartOwner($first->newToken);
         if ($case === 'split') {
-            $shop->carts->add($owner, new AddToCart(20, personalisation: ["f{$form}_name" => 'B']));
+            $shop->cartAdding->add($owner, new AddToCart(20, personalisation: ["f{$form}_name" => 'B']));
         }
         // Two or more at over 95 each are refused.
         $rule = new class implements CartRule {
@@ -123,17 +123,17 @@ final class CartRulesTest extends TestCase
 
         try {
             $operation === 'change'
-                ? $shop->carts->changeQuantity($owner, $first->cart->lines[0]->id, new ChangeQuantity($quantity))
-                : $shop->carts->add($owner, new AddToCart(20, quantity: $quantity - 1, personalisation: ["f{$form}_name" => 'A']));
+                ? $shop->cartLines->changeQuantity($owner, $first->cart->lines[0]->id, new ChangeQuantity($quantity))
+                : $shop->cartAdding->add($owner, new AddToCart(20, quantity: $quantity - 1, personalisation: ["f{$form}_name" => 'A']));
             self::assertTrue($made, 'a change the cart then refuses was made');
         } catch (CartRuleViolation $e) {
             self::assertFalse($made, 'a change the cart allows was refused: ' . $e->getMessage());
-            self::assertSame(1, $shop->carts->cart($owner)->cart->lines[0]->quantity, 'the refused change was not saved');
+            self::assertSame(1, $shop->cartReads->cart($owner)->cart->lines[0]->quantity, 'the refused change was not saved');
         }
         self::assertSame($seen, $rule->seen[0]);
         if ($made) {
             $rule->seen = [];
-            $view = $shop->carts->cart($owner)->cart;
+            $view = $shop->cartReads->cart($owner)->cart;
             self::assertTrue($view->orderable);
             self::assertSame([$seen], $rule->seen, 'the same price once the cart has changed');
         }
@@ -143,16 +143,16 @@ final class CartRulesTest extends TestCase
     {
         $owner = $this->owner(new AddToCart(10, quantity: 3));
         try {
-            $this->shop->carts->add($owner, new AddToCart(10));
+            $this->shop->cartAdding->add($owner, new AddToCart(10));
             self::fail('a fourth mug');
         } catch (CartRuleViolation $e) {
             self::assertSame(['At most 3 mugs to an order.', 'orillacart_cart_refused'], [$e->getMessage(), $e->errorCode]);
         }
-        $line = $this->shop->carts->cart($owner)->cart->lines[0];
+        $line = $this->shop->cartReads->cart($owner)->cart->lines[0];
         self::assertSame(3, $line->quantity, 'nothing changed');
 
         $this->expectExceptionMessage('At most 3 mugs to an order.');
-        $this->shop->carts->changeQuantity($owner, $line->id, new ChangeQuantity(4));
+        $this->shop->cartLines->changeQuantity($owner, $line->id, new ChangeQuantity(4));
     }
 
     public function testTheCartShowsWhatIsRefusedAndCannotBeOrdered(): void
@@ -160,10 +160,10 @@ final class CartRulesTest extends TestCase
         $rules = $this->shop->extensions->cartRules;
         $this->shop->extensions->cartRules = [];
         $owner = $this->owner(new AddToCart(10, quantity: 4));
-        $this->shop->carts->add($owner, new AddToCart(20, quantity: 2));
+        $this->shop->cartAdding->add($owner, new AddToCart(20, quantity: 2));
         $this->shop->extensions->cartRules = $rules;
 
-        $cart = $this->shop->carts->cart($owner)->cart;
+        $cart = $this->shop->cartReads->cart($owner)->cart;
         self::assertSame([[CartLineView::REFUSED, 'At most 3 mugs to an order.'], [CartLineView::REFUSED, 'Log in to buy knives.']], array_map(static fn(CartLineView $line): array => [$line->problem, $line->message], $cart->lines));
         self::assertSame(['At most 5 items to an order.'], $cart->refusals);
         self::assertFalse($cart->orderable);
@@ -171,7 +171,7 @@ final class CartRulesTest extends TestCase
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->expectException(CheckoutRuleViolation::class);
         $this->expectExceptionMessage('At most 3 mugs to an order. Log in to buy knives. At most 5 items to an order.');
-        $this->shop->checkout->placeOrder($owner, new PlaceOrder('bob@example.com', new AddressData('Bob', 'Smith', '1 Main St', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $this->shop->placement->placeOrder($owner, new PlaceOrder('bob@example.com', new AddressData('Bob', 'Smith', '1 Main St', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
     }
 
     public function testARuleThatFailsIsLeftOutUnlessTheShopCannotDoWithoutIt(): void
@@ -188,7 +188,7 @@ final class CartRulesTest extends TestCase
                 throw new \RuntimeException('down');
             }
         };
-        self::assertTrue($this->shop->carts->cart($owner)->cart->orderable, 'one broken add-on does not stop every cart');
+        self::assertTrue($this->shop->cartReads->cart($owner)->cart->orderable, 'one broken add-on does not stop every cart');
         self::assertSame([], $this->shop->closedFailures->failed, 'and is a line of the log only');
 
         $this->shop->extensions->cartRules[] = new readonly class implements CartRule, FailsClosed {
@@ -202,22 +202,22 @@ final class CartRulesTest extends TestCase
                 throw new \RuntimeException('register down');
             }
         };
-        $cart = $this->shop->carts->cart($owner)->cart;
-        self::assertSame([CartService::UNCHECKED], $cart->refusals);
+        $cart = $this->shop->cartReads->cart($owner)->cart;
+        self::assertSame([CartViews::UNCHECKED], $cart->refusals);
         self::assertFalse($cart->orderable);
         $heard = $this->shop->closedFailures->since(new \DateTimeImmutable('-1 hour'));
         self::assertSame(['cart_rule:age_check'], array_column($heard, 'id'), 'the shop manager hears of a rule that stops every cart');
         self::assertStringContainsString('register down', $heard[0]['what'] ?? '');
         try {
-            $this->shop->carts->add($owner, new AddToCart(10));
+            $this->shop->cartAdding->add($owner, new AddToCart(10));
             self::fail('an addition the rule could not check');
         } catch (CartRuleViolation $e) {
-            self::assertSame(CartService::UNCHECKED, $e->getMessage());
+            self::assertSame(CartViews::UNCHECKED, $e->getMessage());
         }
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->expectException(CheckoutRuleViolation::class);
-        $this->expectExceptionMessage(CartService::UNCHECKED);
-        $this->shop->checkout->placeOrder($owner, new PlaceOrder('bob@example.com', new AddressData('Bob', 'Smith', '1 Main St', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $this->expectExceptionMessage(CartViews::UNCHECKED);
+        $this->shop->placement->placeOrder($owner, new PlaceOrder('bob@example.com', new AddressData('Bob', 'Smith', '1 Main St', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
     }
 
     public function testACustomerMayBuyWhatAGuestMayNot(): void
@@ -240,10 +240,10 @@ final class CartRulesTest extends TestCase
             });
         }
         $owner = $this->owner(new AddToCart(10, quantity: 2));
-        $line = $this->shop->carts->cart($owner)->cart->lines[0]->id;
-        $this->shop->carts->changeQuantity($owner, $line, new ChangeQuantity(3));
-        $this->shop->carts->changeQuantity($owner, $line, new ChangeQuantity(3));
-        $this->shop->carts->remove($owner, $line);
+        $line = $this->shop->cartReads->cart($owner)->cart->lines[0]->id;
+        $this->shop->cartLines->changeQuantity($owner, $line, new ChangeQuantity(3));
+        $this->shop->cartLines->changeQuantity($owner, $line, new ChangeQuantity(3));
+        $this->shop->cartLines->remove($owner, $line);
 
         self::assertSame([
             [CartItemAdded::class, [10, null, 2, null]],
@@ -254,6 +254,6 @@ final class CartRulesTest extends TestCase
 
     private function owner(AddToCart $command, ?int $customerId = null): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null, $customerId), $command)->newToken, $customerId);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null, $customerId), $command)->newToken, $customerId);
     }
 }

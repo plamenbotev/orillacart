@@ -39,7 +39,8 @@ An agent sees your shop as a visitor does: the prices a guest sees, the products
 
 **In the buyer's language.** An agent may say which language its buyer reads. If your shop is translated with
 Polylang or WPML and has that language, the agent gets your products' names and the shop's messages in it, as a
-visitor on that language's pages does. A language your shop does not have gets your shop's own.
+visitor on that language's pages does. A language your shop does not have gets your shop's own. The cart keeps
+the language: the link that hands it to the buyer opens your checkout page in that language too.
 
 **What the agent cannot choose for the buyer.** Some products are ordered with a choice an agent cannot make
 yet: an option that must be picked and is no variation, a bundle's parts, a text to print. The agent is told so

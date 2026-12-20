@@ -16,4 +16,11 @@ interface StatusReport
      * }
      */
     public function report(): array;
+
+    /**
+     * The checks' findings alone, as Home shows them: without what the shop runs on, which the report reads anew.
+     *
+     * @return list<array{id: string, check: string, status: string, finding: string, description: string, action_url: string, action_label: string}>
+     */
+    public function checks(): array;
 }

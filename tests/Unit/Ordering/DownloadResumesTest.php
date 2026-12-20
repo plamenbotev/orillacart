@@ -32,8 +32,8 @@ final class DownloadResumesTest extends TestCase
         $this->shop->products->save(20, new SaveProduct('8', 'virtual', downloadLimit: 1, downloadExpiryDays: 30));
         $this->shop->downloadFiles->add(20, new UploadDownload(TemporaryPrivateFiles::upload(str_repeat('x', self::SIZE)), 'guide.pdf'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $result = $this->shop->carts->add(new CartOwner(null), new AddToCart(20));
-        $order = $this->shop->checkout->placeOrder(new CartOwner($result->newToken, null), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $result = $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20));
+        $order = $this->shop->placement->placeOrder(new CartOwner($result->newToken, null), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
         $this->shop->orderPayments->markPaidByShop($order->number, '', 1);
         $this->token = substr($this->shop->orders->order($order->number)->downloads[0]->url, -64);
     }

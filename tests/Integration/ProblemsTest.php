@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\WordPress\Logging\DebugLogLogger;
+use OrillaCart\Platform\WordPress\Logging\DoctrineProblemRows;
+use OrillaCart\Platform\WordPress\Logging\ProblemRows;
 use OrillaCart\Platform\WordPress\Logging\ShopLogger;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 
@@ -27,7 +29,7 @@ final class ProblemsTest extends RestTestCase
         $lines = [];
         $logger = new ShopLogger(new DebugLogLogger(false, static function (string $line) use (&$lines): void {
             $lines[] = $line;
-        }));
+        }), self::rows());
         $logger->warning('Courier {courier} did not answer', ['courier' => 'DPD']);
         $logger->warning('Courier {courier} did not answer', ['courier' => 'DPD']);
         $logger->error('A refund went wrong', ['exception' => new \RuntimeException('PayPal said no')]);
@@ -55,7 +57,7 @@ final class ProblemsTest extends RestTestCase
         \assert($wpdb instanceof \wpdb);
         ShopLogger::flushAll();
         $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_problems");
-        $logger = new ShopLogger(new DebugLogLogger(false, static function (): void {}));
+        $logger = new ShopLogger(new DebugLogLogger(false, static function (): void {}), self::rows());
         $logger->warning('VIES could not be reached: {message}', ['message' => 'timeout 1']);
         $logger->flush();
         $logger->warning('VIES could not be reached: {message}', ['message' => 'timeout 2']);
@@ -81,7 +83,7 @@ final class ProblemsTest extends RestTestCase
         \assert($wpdb instanceof \wpdb);
         ShopLogger::flushAll();
         $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_problems");
-        $logger = new ShopLogger(new DebugLogLogger(false, static function (): void {}), SiteSignatures::create());
+        $logger = new ShopLogger(new DebugLogLogger(false, static function (): void {}), self::rows(), SiteSignatures::create());
         $logger->warning('The email {template} to {to} did not go: {reason}', ['template' => 'order_confirmation', 'to' => 'erased-problem@example.com', 'reason' => 'No mailbox for Ada Lovelace']);
         $logger->warning('The courier did not answer');
         $logger->flush();
@@ -115,12 +117,12 @@ final class ProblemsTest extends RestTestCase
         try {
             $quiet = new DebugLogLogger(false, static function (): void {});
             $wpdb->set_prefix($other);
-            $there = new ShopLogger($quiet);
+            $there = new ShopLogger($quiet, self::rows());
             $there->warning('On the other site');
             $wpdb->set_prefix($prefix);
             // The worker is done with that site's container, and its logger with it.
             unset($there);
-            new ShopLogger($quiet)->warning('On this site');
+            new ShopLogger($quiet, self::rows())->warning('On this site');
 
             ShopLogger::flushAll();
 
@@ -130,5 +132,35 @@ final class ProblemsTest extends RestTestCase
             $wpdb->set_prefix($prefix);
             $wpdb->query("DROP TABLE IF EXISTS {$other}orillacart_problems");
         }
+    }
+
+    /**
+     * PLAN 1172: what waited was written through WordPress's database, on the handle the shop's transaction holds,
+     * and a problem logged in work that failed went with the rollback. It is kept once the transaction has ended.
+     */
+    public function testAProblemLoggedInWorkThatFailedIsKept(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        ShopLogger::flushAll();
+        $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_problems");
+        $logger = new ShopLogger(new DebugLogLogger(false, static function (): void {}), self::rows());
+        try {
+            ShopDatabase::transactions()->run(static function () use ($logger): void {
+                $logger->error('The courier refused the booking');
+                $logger->flush();
+
+                throw new \RuntimeException('The work failed');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(['The courier refused the booking'], $wpdb->get_col("SELECT message FROM {$wpdb->prefix}orillacart_problems"));
+    }
+
+    /** @return \Closure(): ProblemRows */
+    private static function rows(): \Closure
+    {
+        return static fn(): ProblemRows => new DoctrineProblemRows(ShopDatabase::entities(), ShopDatabase::transactions());
     }
 }

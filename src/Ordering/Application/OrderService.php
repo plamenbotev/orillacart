@@ -54,6 +54,7 @@ use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSeek;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
 use OrillaCart\Ordering\Domain\ShippingChoice;
@@ -311,9 +312,24 @@ final readonly class OrderService
      */
     public function orders(OrderQuery $query, bool $forShop = false): OrderPageView
     {
-        [$orders, $total] = $this->orders->search($this->search($query, $forShop), ($query->page - 1) * $query->perPage, $query->perPage);
+        [$orders, $total] = $this->orders->searchPage($this->search($query, $forShop), $this->seek($query), $query->perPage);
 
         return new OrderPageView(array_map(static fn(Order $order): OrderSummaryView => OrderSummaryView::fromOrder($order, $forShop), $orders), $total, $query->page, max(1, (int) ceil($total / $query->perPage)));
+    }
+
+    /**
+     * Where the page starts: after or before an order the list showed, when it still is; else by its number.
+     */
+    private function seek(OrderQuery $query): OrderSeek
+    {
+        $anchor = $query->after ?? $query->before;
+        $order = $anchor === null ? null : $this->orders->find($anchor);
+
+        return match (true) {
+            $order === null => OrderSeek::page($query->page),
+            $query->after !== null => OrderSeek::after($order),
+            default => OrderSeek::before($order),
+        };
     }
 
     /**

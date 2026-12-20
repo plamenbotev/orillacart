@@ -15,9 +15,12 @@ use OrillaCart\Packages\Domain\ExtensionObject;
 use OrillaCart\Packages\Domain\ExtensionValue;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\LoadedEntities;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
@@ -27,7 +30,7 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class DoctrineObjectStore implements ObjectStore
 {
-    public function __construct(private EntityManagerInterface $entityManager, private ClockInterface $clock) {}
+    public function __construct(private EntityManagerInterface $entityManager, private ClockInterface $clock, private Transactions $transactions, private LoadedEntities $loaded) {}
 
     public function create(string $extension, string $type, array $data, array $indexed): array
     {
@@ -78,6 +81,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->remove($object);
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
             ->setParameter('e', $extension)->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $id)->execute();
+        $this->loaded->reread(ExtensionValue::class);
         $this->entityManager->flush();
 
         return true;
@@ -215,30 +219,30 @@ final readonly class DoctrineObjectStore implements ObjectStore
     {
         $connection = $this->entityManager->getConnection();
         $table = $this->entityManager->getClassMetadata(ExtensionObject::class)->getTableName();
-        $found = $connection->transactional(function () use ($connection, $table, $extension, $type, $id, $field, $by): bool {
-            // The row locked at the first read, while it is read and written: another run adding at once waits, then
-            // adds to this, and what is read after it (the object, its index rows) is as that run left it (PLAN 1070).
-            $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? AND extension = ? AND type = ? FOR UPDATE", [$id, $extension, $type]);
-            if ($json === false) {
-                return false;
-            }
-            $data = \is_string($json) ? json_decode($json, true) : null;
-            $data = \is_array($data) ? $data : [];
-            $current = $data[$field] ?? 0;
-            if (!\is_int($current) && !\is_float($current)) {
-                throw new ScriptError(\sprintf('"%s" is not a number to add to.', $field));
-            }
-            $sum = $current + $by;
-            if (\is_float($sum) && !is_finite($sum)) {
-                throw new ScriptError('The number is too large');
-            }
-            $data[$field] = $sum;
-            // The version moves with it, so a save of a copy read before this is refused, not written over it.
-            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), UtcDateTimeType::text($this->now()), $id]);
-
-            return true;
-        });
-        $object = $found ? $this->object($extension, $type, $id) : null;
+        // In the caller's transaction, the shop's (PLAN 1173): the row's lock holds until that work is kept or undone,
+        // and the sum is kept or undone with it. A transaction of its own here was a savepoint inside the caller's at
+        // best, and outside one a sum kept whatever became of the work it was part of.
+        Contract::holds($this->transactions->isOpen(), 'objects.increment() adds inside the shop\'s transaction: run it in Transactions::run().');
+        // The row locked at the first read, while it is read and written: another run adding at once waits, then
+        // adds to this, and what is read after it (the object, its index rows) is as that run left it (PLAN 1070).
+        $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? AND extension = ? AND type = ? FOR UPDATE", [$id, $extension, $type]);
+        if ($json === false) {
+            return null;
+        }
+        $data = \is_string($json) ? json_decode($json, true) : null;
+        $data = \is_array($data) ? $data : [];
+        $current = $data[$field] ?? 0;
+        if (!\is_int($current) && !\is_float($current)) {
+            throw new ScriptError(\sprintf('"%s" is not a number to add to.', $field));
+        }
+        $sum = $current + $by;
+        if (\is_float($sum) && !is_finite($sum)) {
+            throw new ScriptError('The number is too large');
+        }
+        $data[$field] = $sum;
+        // The version moves with it, so a save of a copy read before this is refused, not written over it.
+        $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), UtcDateTimeType::text($this->now()), $id]);
+        $object = $this->object($extension, $type, $id);
         if ($object === null) {
             return null;
         }
@@ -319,14 +323,25 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function isolated(callable $work): mixed
     {
-        $connection = $this->entityManager->getConnection();
-        $connection->beginTransaction();
+        // A transaction of the shop's (PLAN 1173), the only kind that opens one, undone whatever the work did: what
+        // the shop does at a rollback (the entity manager and WordPress's cache let go of what they held, the work
+        // for afterwards runs) is done for a test's too.
+        $done = null;
         try {
-            return $work();
+            $this->transactions->run(static function () use ($work, &$done): never {
+                $done = [$work()];
+
+                throw new UndoneOnPurpose();
+            });
+        } catch (UndoneOnPurpose) {
         } finally {
-            $connection->rollBack();
             $this->entityManager->clear();
         }
+        if ($done === null) {
+            throw new \LogicException('The isolated work was not run.');
+        }
+
+        return $done[0];
     }
 
     public function intact(): bool
@@ -365,18 +380,21 @@ final readonly class DoctrineObjectStore implements ObjectStore
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e')->setParameter('e', $extension)->execute();
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionObject::class . ' o WHERE o.extension = :e')->setParameter('e', $extension)->execute();
+        $this->loaded->reread(ExtensionValue::class, ExtensionObject::class);
     }
 
     public function forgetCustomer(int $customerId): void
     {
         $this->forgetReferring('customer', $customerId);
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :c')->setParameter('k', 'customer')->setParameter('c', $customerId)->execute();
+        $this->loaded->reread(ExtensionValue::class);
     }
 
     public function forgetOrder(int $orderId): void
     {
         $this->forgetReferring('order', $orderId);
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
+        $this->loaded->reread(ExtensionValue::class);
     }
 
     public function holdingEmail(string $extension, string $email): array
@@ -393,6 +411,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         foreach (array_chunk($ids, 500) as $chunk) {
             $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $values->getTableName() . ' WHERE id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
         }
+        $this->loaded->reread(ExtensionValue::class);
     }
 
     /**
@@ -451,6 +470,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
                 ->setParameter('e', $object->extension())->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $object->id())->execute();
             $this->entityManager->remove($object);
         }
+        $this->loaded->reread(ExtensionValue::class);
         $this->entityManager->flush();
     }
 

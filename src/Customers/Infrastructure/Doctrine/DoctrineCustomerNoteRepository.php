@@ -7,10 +7,11 @@ namespace OrillaCart\Customers\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Customers\Domain\CustomerNote;
 use OrillaCart\Customers\Domain\CustomerNoteRepository;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineCustomerNoteRepository implements CustomerNoteRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function ofCustomer(int $customerId): array
     {
@@ -39,5 +40,6 @@ final readonly class DoctrineCustomerNoteRepository implements CustomerNoteRepos
         $this->entityManager->createQueryBuilder()->delete(CustomerNote::class, 'n')
             ->where('n.customerId = :customer')->setParameter('customer', $customerId)
             ->getQuery()->execute();
+        $this->loaded->reread(CustomerNote::class);
     }
 }

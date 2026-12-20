@@ -46,8 +46,10 @@ final class AgentCheckoutsTest extends TestCase
         $this->shop->products->save(11, new SaveProduct('1', weight: '1', stockMode: 'always_available'));
         $this->checkouts = new AgentCheckouts(
             $this->sessions = new InMemoryAgentCheckouts($this->shop->transactions),
-            $this->shop->carts,
-            $this->shop->checkout,
+            $this->shop->cartReads,
+            $this->shop->cartAdding,
+            $this->shop->cartClearing,
+            $this->shop->checkoutSummary,
             $this->shop->catalog,
             $this->shop->currencies,
             new FakeOrderLinks($this->shop->receipts),

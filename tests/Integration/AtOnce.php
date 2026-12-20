@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartChanges;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Notifications\Application\CartReminders;
@@ -205,10 +205,10 @@ final class AtOnce
         $container = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container();
         switch ($job['what']) {
             case 'claim':
-                $carts = $container->get(CartService::class);
-                \assert($carts instanceof CartService);
+                $claims = $container->get(CartChanges::class);
+                \assert($claims instanceof CartChanges);
 
-                return [200, $carts->claim(new CartOwner($job['token'], $job['customer']))];
+                return [200, $claims->claim(new CartOwner($job['token'], $job['customer']))];
             case 'remind':
                 $reminders = $container->get(CartReminders::class);
                 \assert($reminders instanceof CartReminders);

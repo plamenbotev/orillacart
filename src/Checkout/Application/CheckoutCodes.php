@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartCodes;
 use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
@@ -27,11 +27,12 @@ use OrillaCart\Shared\Persistence\Transactions;
 final readonly class CheckoutCodes
 {
     public function __construct(
-        private CartService $carts,
+        private CartCodes $carts,
         private OrderPricing $pricing,
         private GiftCardPayments $giftCards,
         private Currencies $currencies,
-        private CheckoutService $checkout,
+        private CheckoutCart $cart,
+        private CheckoutSummary $checkout,
         private Transactions $transactions,
     ) {}
 
@@ -46,7 +47,7 @@ final readonly class CheckoutCodes
     private function change(CartOwner $owner, \Closure $change): CheckoutView
     {
         $this->transactions->run(function () use ($owner, $change): void {
-            $change($this->checkout->claimedContents($owner));
+            $change($this->cart->claimedContents($owner));
         });
 
         return $this->checkout->summary($owner, new CheckoutDetails());

@@ -56,13 +56,13 @@ final class ChargesTest extends TestCase
         $this->deposit();
         $owner = $this->cart(6);
 
-        $lines = $this->shop->carts->cart($owner)->cart->lines;
+        $lines = $this->shop->cartReads->cart($owner)->cart->lines;
         self::assertSame([['product', 10, 6, '18'], ['charge', 0, 6, '1.5']], array_map(static fn(CartLineView $line): array => [$line->type, $line->productId, $line->quantity, $line->total], $lines));
         self::assertSame(['Bottle deposit', false, false], [$lines[1]->name, $lines[1]->removable, $lines[1]->quantityChangeable]);
-        self::assertSame('19.5', $this->shop->carts->cart($owner)->cart->subtotal);
+        self::assertSame('19.5', $this->shop->cartReads->cart($owner)->cart->subtotal);
 
-        $this->shop->carts->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(2));
-        self::assertSame(2, $this->shop->carts->cart($owner)->cart->lines[1]->quantity, 'in step with the bottles');
+        $this->shop->cartLines->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(2));
+        self::assertSame(2, $this->shop->cartReads->cart($owner)->cart->lines[1]->quantity, 'in step with the bottles');
     }
 
     public function testCheckoutChargesItAndTheOrderKeepsItAsACharge(): void
@@ -70,7 +70,7 @@ final class ChargesTest extends TestCase
         $this->deposit();
         $owner = $this->cart(6);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame([['Bottle deposit', '1.5', 6, true]], array_map(static fn($fee): array => [$fee->label, $fee->amount, $fee->quantity, $fee->charge], $summary->fees));
         self::assertSame('24.5', $summary->total, '18 + 1.50 + 5 shipping');
 
@@ -200,7 +200,7 @@ final class ChargesTest extends TestCase
             }
         }];
 
-        $summary = $this->shop->checkout->summary($this->cart(1), new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(1), new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame([['Insurance', true, false]], array_map(static fn($fee): array => [$fee->label, $fee->asLine, $fee->charge], $summary->fees));
     }
 
@@ -210,9 +210,9 @@ final class ChargesTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('', 'buy_get', '100', 'Bottles: buy 2, get 1 free', productIds: [10], automatic: true, buyQuantity: 2, getQuantity: 1));
         $owner = $this->cart(2);
 
-        $lines = $this->shop->carts->cart($owner)->cart->lines;
+        $lines = $this->shop->cartReads->cart($owner)->cart->lines;
         self::assertSame([['product', '3'], ['given', '3']], array_map(static fn(CartLineView $line): array => [$line->type, $line->unitPrice], $lines), 'two bought: not three or more');
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['9', '3'], [$summary->subtotal, $summary->discount], 'three at 3, the given one free: 6 to pay');
     }
 
@@ -245,11 +245,11 @@ final class ChargesTest extends TestCase
 
     private function cart(int $bottles): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $bottles))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $bottles))->newToken);
     }
 
     private function place(CartOwner $owner): int
     {
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
     }
 }

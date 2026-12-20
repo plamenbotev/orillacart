@@ -16,6 +16,7 @@ use OrillaCart\Ordering\Domain\OrderFacet;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSeek;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
@@ -218,14 +219,8 @@ final readonly class DoctrineOrderRepository implements OrderRepository
     {
         $query = $this->filtered($search);
         $total = (int) (clone $query)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
-        $direction = $search->ascending ? 'ASC' : 'DESC';
-        if ($search->sortBy === OrderSearch::BY_TOTAL) {
-            $query->orderBy('o.total', $direction)->addOrderBy('o.id', $direction);
-        } else {
-            $query->orderBy('o.id', $direction);
-        }
         /** @var list<Order> $orders */
-        $orders = $query->select('o')
+        $orders = self::seeking($query, $search, null, false)->select('o')
             ->setFirstResult($offset)
             ->setMaxResults($limit)
             ->getQuery()
@@ -236,30 +231,61 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         return [$orders, $total];
     }
 
-    public function searchAfter(OrderSearch $search, ?Order $after, int $limit): array
+    public function searchPage(OrderSearch $search, OrderSeek $seek, int $limit): array
     {
         $query = $this->filtered($search);
-        $direction = $search->ascending ? 'ASC' : 'DESC';
-        $beyond = $search->ascending ? '>' : '<';
-        if ($search->sortBy === OrderSearch::BY_TOTAL) {
-            $query->orderBy('o.total', $direction)->addOrderBy('o.id', $direction);
-            if ($after !== null) {
-                $query->andWhere("o.total {$beyond} :afterTotal OR (o.total = :afterTotal AND o.id {$beyond} :afterId)")
-                    ->setParameter('afterTotal', $after->total()->toFixed())
-                    ->setParameter('afterId', $after->id());
-            }
-        } else {
-            $query->orderBy('o.id', $direction);
-            if ($after !== null) {
-                $query->andWhere("o.id {$beyond} :afterId")->setParameter('afterId', $after->id());
-            }
+        $total = (int) (clone $query)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
+        $plan = $seek->plan($total, $limit);
+        if ($plan['limit'] === 0) {
+            return [[], $total];
         }
         /** @var list<Order> $orders */
-        $orders = $query->select('o')->setMaxResults($limit)->getQuery()->getResult();
+        $orders = self::seeking($query, $search, $plan['anchor'], $plan['backwards'])
+            ->select('o')
+            ->setFirstResult($plan['skip'])
+            ->setMaxResults($plan['limit'])
+            ->getQuery()
+            ->getResult();
+        $orders = $plan['backwards'] ? array_reverse($orders) : $orders;
+        $this->load($orders, ['lines']);
+
+        return [$orders, $total];
+    }
+
+    public function searchAfter(OrderSearch $search, ?Order $after, int $limit): array
+    {
+        /** @var list<Order> $orders */
+        $orders = self::seeking($this->filtered($search), $search, $after, false)->select('o')->setMaxResults($limit)->getQuery()->getResult();
         $this->load($orders, ['lines', 'notes']);
         $this->loadLines($orders);
 
         return $orders;
+    }
+
+    /**
+     * The search in its order, or in its order turned round, from past the anchor in that direction: the rows
+     * after it, read by the index of the order rather than counted past (PLAN 1179).
+     */
+    private static function seeking(QueryBuilder $query, OrderSearch $search, ?Order $anchor, bool $backwards): QueryBuilder
+    {
+        $ascending = $search->ascending !== $backwards;
+        $direction = $ascending ? 'ASC' : 'DESC';
+        $beyond = $ascending ? '>' : '<';
+        if ($search->sortBy === OrderSearch::BY_TOTAL) {
+            $query->orderBy('o.total', $direction)->addOrderBy('o.id', $direction);
+            if ($anchor !== null) {
+                $query->andWhere("o.total {$beyond} :afterTotal OR (o.total = :afterTotal AND o.id {$beyond} :afterId)")
+                    ->setParameter('afterTotal', $anchor->total()->toFixed())
+                    ->setParameter('afterId', $anchor->id());
+            }
+        } else {
+            $query->orderBy('o.id', $direction);
+            if ($anchor !== null) {
+                $query->andWhere("o.id {$beyond} :afterId")->setParameter('afterId', $anchor->id());
+            }
+        }
+
+        return $query;
     }
 
     /**

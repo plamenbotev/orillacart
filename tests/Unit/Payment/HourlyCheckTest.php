@@ -36,8 +36,8 @@ final class HourlyCheckTest extends TestCase
                 $shop->paymentRecords->save($stuck);
             }
         });
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-        $placed = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'paypal'));
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $placed = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'paypal'));
         // The customer approved at PayPal and closed the window; no webhook came.
         $shop->payPalApi->orderStatus['PAYPAL-1'] = 'APPROVED';
         $shop->clock->modify('+16 minutes');

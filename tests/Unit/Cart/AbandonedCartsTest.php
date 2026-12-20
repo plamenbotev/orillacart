@@ -55,13 +55,13 @@ final class AbandonedCartsTest extends TestCase
         self::assertSame(1, preg_match('#href="https://shop\.test/cart\?cart=([a-f0-9]{64})"#', $html, $link));
 
         // Opened on another browser: the cart is there, and the old cookie no longer reaches it.
-        $token = $this->shop->carts->recover($link[1]);
+        $token = $this->shop->cartJoins->recover($link[1]);
         self::assertNotNull($token);
-        self::assertSame(1, $this->shop->carts->cart(new CartOwner($token))->cart->items);
-        self::assertSame(0, $this->shop->carts->cart($owner)->cart->items);
-        self::assertNull($this->shop->carts->recover($link[1]), 'the link works once: passed on, it does not let the sender back in');
+        self::assertSame(1, $this->shop->cartReads->cart(new CartOwner($token))->cart->items);
+        self::assertSame(0, $this->shop->cartReads->cart($owner)->cart->items);
+        self::assertNull($this->shop->cartJoins->recover($link[1]), 'the link works once: passed on, it does not let the sender back in');
 
-        $order = $this->shop->checkout->placeOrder(new CartOwner($token), new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
+        $order = $this->shop->placement->placeOrder(new CartOwner($token), new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
         [$from, $until] = $this->today();
         $report = $this->shop->abandonedCarts->report($from, $until, 'EUR', 10);
         self::assertSame(['abandoned' => 1, 'value' => '40', 'reminded' => 1, 'recovered' => 0, 'recovered_value' => '0', 'recovered_after_reminder' => 0], $report['totals'], 'ordered, not paid yet: nothing won back so far');
@@ -71,7 +71,7 @@ final class AbandonedCartsTest extends TestCase
         self::assertSame(['abandoned' => 1, 'value' => '40', 'reminded' => 1, 'recovered' => 1, 'recovered_value' => (string) Money::of($order->total), 'recovered_after_reminder' => 1], $report['totals'], 'recovered once its money came');
         self::assertSame($order->number, $report['latest'][0]->orderId);
         self::assertSame('ada@example.com', $report['latest'][0]->email);
-        self::assertNull($this->shop->carts->recover($link[1]), 'the cart was ordered: the link is done');
+        self::assertNull($this->shop->cartJoins->recover($link[1]), 'the cart was ordered: the link is done');
     }
 
     public function testAReminderGoesOnceThoughTwoWorkersSendItAndOneTheMailSystemRefusedIsTriedAgain(): void
@@ -111,13 +111,13 @@ final class AbandonedCartsTest extends TestCase
         self::assertSame(1, preg_match('#cart=([a-f0-9]{64})#', $this->shop->mail->emails[0]->html, $link));
 
         // This browser has a cart of its own, filled since.
-        $here = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
-        $token = $this->shop->carts->recover($link[1], $here);
+        $here = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
+        $token = $this->shop->cartJoins->recover($link[1], $here);
         self::assertNotNull($token);
-        self::assertSame(3, $this->shop->carts->cart(new CartOwner($token))->cart->items, 'its two, and the reminded one');
-        self::assertNull($this->shop->carts->recover($link[1], $here), 'the link works once');
+        self::assertSame(3, $this->shop->cartReads->cart(new CartOwner($token))->cart->items, 'its two, and the reminded one');
+        self::assertNull($this->shop->cartJoins->recover($link[1], $here), 'the link works once');
 
-        $order = $this->shop->checkout->placeOrder(new CartOwner($token), new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
+        $order = $this->shop->placement->placeOrder(new CartOwner($token), new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
         [$from, $until] = $this->today();
         self::assertSame(1, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['totals']['recovered'], 'the reminded cart counts as won back');
@@ -131,17 +131,17 @@ final class AbandonedCartsTest extends TestCase
 
             return \count($asked) <= 3;
         };
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
         foreach (range(1, 5) as $visit) {
-            $this->shop->carts->atCheckout($owner, new CheckoutContact('Ada@Example.com', true), null, $cap);
+            $this->shop->cartContacts->atCheckout($owner, new CheckoutContact('Ada@Example.com', true), null, $cap);
         }
         self::assertSame(['ada@example.com'], $asked, 'one cart, counted once however often its checkout is opened');
         $this->shop->clock->modify('+8 hours');
         self::assertSame(1, $this->shop->cartReminders->run(), 'and it is reminded');
 
         foreach (range(1, 3) as $cart) {
-            $other = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-            $this->shop->carts->atCheckout($other, new CheckoutContact('ada@example.com', true), null, $cap);
+            $other = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+            $this->shop->cartContacts->atCheckout($other, new CheckoutContact('ada@example.com', true), null, $cap);
         }
         self::assertCount(4, $asked);
         $this->shop->clock->modify('+8 hours');
@@ -152,7 +152,7 @@ final class AbandonedCartsTest extends TestCase
     {
         $owner = $this->atCheckout('ada@example.com', true);
         $this->shop->clock->modify('+3 hours');
-        $this->shop->carts->atCheckout($owner, new CheckoutContact('ada@example.com', true), null);
+        $this->shop->cartContacts->atCheckout($owner, new CheckoutContact('ada@example.com', true), null);
         $this->shop->clock->modify('+3 hours');
 
         self::assertSame(0, $this->shop->cartReminders->run());
@@ -211,7 +211,7 @@ final class AbandonedCartsTest extends TestCase
 
         // Ada's account is made a tester's after her cart was counted: her order is a test order, and wins nothing back.
         $this->shop->accounts->markTest($customer);
-        $order = $this->shop->checkout->placeOrder($ada, new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
+        $order = $this->shop->placement->placeOrder($ada, new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
         self::assertTrue($this->shop->orders->order($order->number)->test, 'a test order');
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
 
@@ -261,8 +261,8 @@ final class AbandonedCartsTest extends TestCase
 
     private function atCheckout(string $email, bool $remind, ?int $customerId = null): CartOwner
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null, $customerId), new AddToCart(20))->newToken, $customerId);
-        $this->shop->carts->atCheckout($owner, new CheckoutContact($email, $remind), 'de_DE');
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null, $customerId), new AddToCart(20))->newToken, $customerId);
+        $this->shop->cartContacts->atCheckout($owner, new CheckoutContact($email, $remind), 'de_DE');
 
         return $owner;
     }

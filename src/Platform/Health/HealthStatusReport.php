@@ -22,6 +22,22 @@ final readonly class HealthStatusReport implements StatusReport
 
     public function report(): array
     {
+        return [
+            'checks' => $this->checks(),
+            'sections' => [
+                ['title' => __('The shop', 'orillacart'), 'fields' => [
+                    ['label' => __('OrillaCart version', 'orillacart'), 'value' => $this->context->version],
+                    ...$this->counts(),
+                    ...array_values($this->health->info()),
+                ]],
+                ['title' => __('WordPress', 'orillacart'), 'fields' => self::wordpress()],
+                ['title' => __('Server', 'orillacart'), 'fields' => self::server()],
+            ],
+        ];
+    }
+
+    public function checks(): array
+    {
         $labels = $this->health->labels();
         $checks = [];
         foreach ($this->health->checkAll() as $id => $status) {
@@ -36,18 +52,7 @@ final readonly class HealthStatusReport implements StatusReport
             ];
         }
 
-        return [
-            'checks' => $checks,
-            'sections' => [
-                ['title' => __('The shop', 'orillacart'), 'fields' => [
-                    ['label' => __('OrillaCart version', 'orillacart'), 'value' => $this->context->version],
-                    ...$this->counts(),
-                    ...array_values($this->health->info()),
-                ]],
-                ['title' => __('WordPress', 'orillacart'), 'fields' => self::wordpress()],
-                ['title' => __('Server', 'orillacart'), 'fields' => self::server()],
-            ],
-        ];
+        return $checks;
     }
 
     /**

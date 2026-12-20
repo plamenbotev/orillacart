@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Infrastructure\WordPress\Admin;
 
-use OrillaCart\Jobs\Application\Dto\LaneView;
 use OrillaCart\Jobs\Application\JobOverview;
 use OrillaCart\Shared\WordPress\HealthCheck;
 use OrillaCart\Shared\WordPress\HealthStatus;
@@ -29,7 +28,7 @@ final readonly class JobsHealth implements HealthCheck
 
     public function check(): HealthStatus
     {
-        $overview = $this->jobs->overview();
+        $overview = $this->jobs->running();
         $screen = admin_url('admin.php?page=orillacart-jobs');
         $open = __('Open Background jobs', 'orillacart');
         if ($overview->runner === 'none') {
@@ -63,7 +62,7 @@ final readonly class JobsHealth implements HealthCheck
 
     public function info(): array
     {
-        $overview = $this->jobs->overview();
+        $overview = $this->jobs->running();
 
         return [
             'runner' => ['label' => __('Jobs run by', 'orillacart'), 'value' => match ($overview->runner) {
@@ -74,7 +73,7 @@ final readonly class JobsHealth implements HealthCheck
             'workers' => ['label' => __('Workers', 'orillacart'), 'value' => (string) \count($overview->workers)],
             'cron' => ['label' => __('WP-Cron last ran the jobs', 'orillacart'), 'value' => $overview->cronRanAt ?? __('never', 'orillacart')],
             'cron_disabled' => ['label' => 'DISABLE_WP_CRON', 'value' => $overview->cronDisabled ? 'true' : 'false'],
-            'due' => ['label' => __('Jobs due', 'orillacart'), 'value' => (string) array_sum(array_map(static fn(LaneView $lane): int => $lane->due, $overview->lanes))],
+            'due' => ['label' => __('Jobs due', 'orillacart'), 'value' => (string) $this->jobs->due()],
             'failed' => ['label' => __('Failed jobs', 'orillacart'), 'value' => (string) $overview->failed],
         ];
     }

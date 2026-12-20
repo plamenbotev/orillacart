@@ -47,7 +47,7 @@ final class FailedOrderPaidLaterTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             $owner = $this->cart();
             $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
-            $numbers[] = $number = $this->shop->checkout->placeOrder($owner, $this->order())->number;
+            $numbers[] = $number = $this->shop->placement->placeOrder($owner, $this->order())->number;
             $this->shop->orderPayments->fail($number, 'Declined.');
         }
 
@@ -126,7 +126,7 @@ final class FailedOrderPaidLaterTest extends TestCase
     {
         $owner = $this->cart();
         $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => 'whsec_shop']));
-        $number = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'stripe'))->number;
+        $number = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'stripe'))->number;
         $this->shop->clock->modify('+2 hours');
         $this->shop->orderPayments->fail($number, 'Declined.');
         $this->shop->payNow->pay($this->shop->receipts->issue($number), new PayOrder('stripe'));
@@ -155,7 +155,7 @@ final class FailedOrderPaidLaterTest extends TestCase
         if ($code !== null) {
             $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode($code));
         }
-        $number = $this->shop->checkout->placeOrder($owner, $this->order())->number;
+        $number = $this->shop->placement->placeOrder($owner, $this->order())->number;
         $this->shop->orderPayments->fail($number, 'Declined.');
 
         return $number;
@@ -165,7 +165,7 @@ final class FailedOrderPaidLaterTest extends TestCase
     {
         $owner = new CartOwner(null);
 
-        return new CartOwner($this->shop->carts->add($owner, new AddToCart(10))->newToken ?? $owner->token);
+        return new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(10))->newToken ?? $owner->token);
     }
 
     private function order(): PlaceOrder

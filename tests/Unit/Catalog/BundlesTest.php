@@ -55,8 +55,8 @@ final class BundlesTest extends TestCase
         self::assertSame([['Camera', 1], ['Battery', 2]], array_map(static fn($item): array => [$item->name, $item->quantity], $quote->contents));
         self::assertSame([['name' => 'Camera', 'quantity' => 1], ['name' => 'Battery', 'quantity' => 2]], $this->shop->catalog->offer(30)->contents);
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30, quantity: 2))->newToken);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, quantity: 2))->newToken);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
 
         self::assertSame([3, 3], [$this->available(10), $this->available(20)], 'two cameras and four batteries went');
         self::assertSame([['name' => 'Camera', 'quantity' => 1], ['name' => 'Battery', 'quantity' => 2]], $this->shop->orders->order($placed->number)->lines[0]->contents);
@@ -74,9 +74,9 @@ final class BundlesTest extends TestCase
         $this->shop->products->save(20, new SaveProduct('20', 'virtual', taxGroupId: $reduced));
         // 300 of camera and 2 × 20 of batteries: the 306 of the kit is 270 and 36 of them.
         $this->shop->products->save(30, new SaveProduct('306', 'virtual', taxGroupId: $standard, bundle: new SaveBundle([new SaveBundleItem(10, 1), new SaveBundleItem(20, 2)])));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30))->newToken);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
 
         self::assertSame('57.24', $summary->lines[0]->tax, '20 % of 270 and 9 % of 36');
         self::assertSame(['VAT' => '54', 'VAT 9 %' => '3.24'], array_column(array_map(static fn($tax): array => ['name' => $tax->name, 'amount' => $tax->items], $summary->taxes), 'amount', 'name'));
@@ -142,10 +142,10 @@ final class BundlesTest extends TestCase
             }
         }
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30, bundleChoices: [$brown, 20]))->newToken);
-        $this->shop->carts->add($owner, new AddToCart(30, bundleChoices: [$black]));
-        self::assertSame(['370', '330'], array_map(static fn($line): string => $line->unitPrice, $this->shop->carts->cart($owner)->cart->lines), 'other choices make another line');
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, bundleChoices: [$brown, 20]))->newToken);
+        $this->shop->cartAdding->add($owner, new AddToCart(30, bundleChoices: [$black]));
+        self::assertSame(['370', '330'], array_map(static fn($line): string => $line->unitPrice, $this->shop->cartReads->cart($owner)->cart->lines), 'other choices make another line');
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
 
         $line = $this->shop->orders->order($placed->number)->lines[0];
         self::assertSame([[20, $brown], ['Camera', 'Bag – Brown', 'Battery']], [$line->bundleChoices, array_map(static fn(array $item): string => $item['name'], $line->contents)]);

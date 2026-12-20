@@ -240,7 +240,7 @@ SQL writes outside the shop's transactions.
   removed by a statement is let go with the rows loaded under it (`DoctrineLoadedEntities`).
 - **One owner each:** measures in other units (`MeasureConversion`, the SQL written from it, 1167); a request's
   language (`RequestLanguage`, reached through `AskedLanguage`; only a language the shop has, `LanguageTags`,
-  1017); whether a product needs choices (`CartService::wantsChoices()`, asked by adding and by the agents'
+  1017); whether a product needs choices (`ProductChoices::wantsChoices()`, asked by adding and by the agents'
   catalog, 1021); token digests (`IssuedTokens::digest()`, 1164); the one stock lock, also for money that arrives
   for a closed order (1155).
 - **What a request says:** a charge named at 0 is 0 (1158); a provider's id is checked as it arrives, never cut
@@ -252,3 +252,20 @@ SQL writes outside the shop's transactions.
   `useAction()` (1162).
 - **Reports** mark each customer's first paid order as they write its facts (1034); the mark is kept by a statement
   inside the store's transaction, under the customer's locked orders.
+
+## The fourth round (PLAN 736, 1160 continued, 1169–1181, 1183, 1184)
+
+- **Small services.** `CartService` (15 collaborators) and `CheckoutService` (32) are gone: each job has its class
+  (`CartChanges` owns the locked first read, `ProductChoices` whether a product needs choices, `MinimumOrder` the
+  least order, `OrderRecording` the lock order). Callers use the class they need; there is no facade.
+- **Claims and problems on the shop's connection:** `KeptClaims` (a kernel interface, its Doctrine side in the
+  platform) and the problem log after `afterwards()` (1172). The object store opens no transaction of its own, and
+  an extension's test is a shop transaction always undone (1173).
+- **Tool answers** of the assistant pass the same `#[Shows]` check as REST answers (1174); a script error quotes its
+  input by an excerpt (1175).
+- **Statements past the entities** reread what the request loaded, keys of several columns too (1184); a refund is
+  read locked the first time (1169); a parcel's numbers have a column of their own, which the search reads (1170).
+- **Fakes:** 27 ports held by contracts; the coupon, price-rule and price-history fakes refuse writes outside a
+  transaction (1171); the contract setup is one trait that makes real orders instead of switching keys off (1183).
+- **Paging** from the order last shown, or from the nearer end (`OrderSeek`, 1179); Home reads no queue counts it
+  does not show (1180); the buyer's language is kept with the agent's session and carried to the handover (1177).

@@ -5,7 +5,13 @@
 import type { Filter, View } from '@wordpress/dataviews';
 
 import { fromLocal } from '../shared/dates';
-import { type OrderQuery, PAID, type Paid, STATUSES } from './api';
+import {
+	type OrderPage,
+	type OrderQuery,
+	PAID,
+	type Paid,
+	STATUSES,
+} from './api';
 
 /** The address's query arguments the list keeps, by the filter or setting they hold. */
 const ARGS = {
@@ -266,4 +272,77 @@ export function viewFromArgs( search: string, defaults: View ): View {
 			? { sort: { field: sort, direction } }
 			: {} ),
 	};
+}
+
+/**
+ * Where the next or the previous page goes on from: the order the list showed last, or first. The server then reads
+ * only that page, however deep in the list (PLAN 1179). A page picked by its number, or any other change of the
+ * view, has none: the server counts it from the nearer end of the list.
+ */
+export interface PageCursor {
+	/** The list the cursor belongs to: its query without the page. */
+	list: string;
+	page: number;
+	after?: number;
+	before?: number;
+}
+
+const listOf = ( query: OrderQuery ): string =>
+	JSON.stringify( { ...query, page: 0 } );
+
+/**
+ * The cursor for moving from the view shown to the next one: only to the page just after or before the one shown,
+ * with the same filters, search, sort and page size.
+ *
+ * @param shown The view shown.
+ * @param next  The view asked for.
+ * @param page  The page the server answered for the view shown; null while none has come.
+ */
+export function cursorTo(
+	shown: View,
+	next: View,
+	page: OrderPage | null
+): PageCursor | null {
+	const from = ordersQuery( shown );
+	const to = ordersQuery( next );
+	const first = page?.orders[ 0 ];
+	const last = page?.orders[ page.orders.length - 1 ];
+	if (
+		page?.page !== from.page ||
+		first === undefined ||
+		last === undefined ||
+		listOf( from ) !== listOf( to )
+	) {
+		return null;
+	}
+	const list = listOf( to );
+	if ( to.page === from.page + 1 ) {
+		return { list, page: to.page, after: last.number };
+	}
+	if ( to.page === from.page - 1 && to.page > 1 ) {
+		return { list, page: to.page, before: first.number };
+	}
+	return null;
+}
+
+/**
+ * The query, going on from the cursor when it is the cursor's list and page.
+ *
+ * @param query  The view's query.
+ * @param cursor The cursor kept from the last move.
+ */
+export function withCursor(
+	query: OrderQuery,
+	cursor: PageCursor | null
+): OrderQuery {
+	if (
+		cursor === null ||
+		cursor.page !== query.page ||
+		cursor.list !== listOf( query )
+	) {
+		return query;
+	}
+	return cursor.after === undefined
+		? { ...query, before: cursor.before }
+		: { ...query, after: cursor.after };
 }

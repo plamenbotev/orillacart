@@ -102,11 +102,15 @@ final readonly class UcpService
     public function call(UcpRequest $request): array
     {
         $proven = false;
+        $tags = self::languages($request);
+        // The session keeps the language with the cart (PLAN 1177): the shop's code for it, found here among the
+        // shop's own, in place of the tags the agent wrote; a language the shop has not is not kept.
+        $chosen = new UcpRequest($request->operation, self::keepingLanguage($request->arguments, $this->language->best($tags)?->code), $request->agent, $request->key, $request->body, $request->message, $request->bearer, $request->languages);
         try {
             // In the language the buyer reads, where the shop has it (PLAN 1017): the products' names and the
             // messages, as the storefront answers a shopper in theirs.
-            $answer = $this->language->in(self::languages($request), function () use ($request, &$proven): array {
-                return $this->answered($request, $proven);
+            $answer = $this->language->in($tags, function () use ($chosen, &$proven): array {
+                return $this->answered($chosen, $proven);
             });
         } catch (UcpError $e) {
             $this->met($request, $proven, $e->ucpCode, $e->getMessage());
@@ -122,6 +126,38 @@ final readonly class UcpService
         }
 
         return $answer;
+    }
+
+    /**
+     * The operation's checkout or cart with its context's language as the shop's code for it, or without one when
+     * the shop has none of those asked: AgentCheckouts keeps it with the session, and reads no tag of the agent's.
+     *
+     * @param array<mixed> $arguments
+     *
+     * @return array<mixed>
+     */
+    private static function keepingLanguage(array $arguments, ?string $code): array
+    {
+        $kept = static function (array $given) use ($code): array {
+            if (!\is_array($given['context'] ?? null) && $code === null) {
+                return $given;
+            }
+            $context = \is_array($given['context'] ?? null) ? $given['context'] : [];
+            unset($context['language']);
+            $given['context'] = $code === null ? $context : ['language' => $code] + $context;
+
+            return $given;
+        };
+        $nested = false;
+        foreach (['checkout', 'cart'] as $part) {
+            if (\is_array($arguments[$part] ?? null)) {
+                $arguments[$part] = $kept($arguments[$part]);
+                $nested = true;
+            }
+        }
+
+        // REST's body is the checkout or the cart itself.
+        return $nested ? $arguments : $kept($arguments);
     }
 
     /**

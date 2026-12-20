@@ -7,11 +7,15 @@ namespace OrillaCart\Assistant\Application;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
+use OrillaCart\Shared\Domain\Contract;
+use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Security\Authorization;
+use OrillaCart\Shared\Http\Security\RouteAccess;
 
 /**
  * The tools a caller is offered, from every source, sorted by name so clients can cache the list; and calling one.
- * A read-only key is offered only the tools that read, and nobody is offered a tool whose capability they lack.
+ * A read-only key is offered only the tools that read, and nobody is offered a tool whose capability they lack, nor
+ * shown a view in its answer whose right they lack.
  */
 final readonly class AssistantTools
 {
@@ -100,7 +104,7 @@ final readonly class AssistantTools
         foreach ($this->sources->all() as $source) {
             foreach ($source->tools() as $tool) {
                 if ($tool->name === $name) {
-                    return $this->offers($tool, $caller) ? $source->run($tool, $arguments, $caller) : null;
+                    return $this->offers($tool, $caller) ? $this->shown($tool, $source->run($tool, $arguments, $caller)) : null;
                 }
             }
         }
@@ -132,6 +136,24 @@ final readonly class AssistantTools
         }
 
         return null;
+    }
+
+    /**
+     * The outcome, if the caller may see every view in it (#[Shows]), its answer and a refusal's details alike, by the
+     * rule a REST answer is held to (RouteAccess, PLAN 1174): whichever way the tool is reached, the MCP server or
+     * WordPress's abilities, and whichever source answers. A tool that runs a route was held to it by the HTTP kernel
+     * already; the others' answers are held here, so a tool under one right cannot hand out records of another.
+     */
+    private function shown(ToolDefinition $tool, ToolOutcome $outcome): ToolOutcome
+    {
+        if (new RouteAccess($this->authorization)->mayShow($outcome->data)) {
+            return $outcome;
+        }
+        // A tool that changed something and then shows what its right does not cover is made wrong: it should have
+        // refused before the change. A refusal changed nothing.
+        Contract::holds($outcome->isError() || $tool->readOnly, \sprintf('The tool %s changed something, then answered with a view its right does not cover; check the right before the change.', $tool->name));
+
+        return ToolOutcome::refused(HttpException::missingRight()->getMessage());
     }
 
     private function offers(ToolDefinition $tool, Caller $caller): bool

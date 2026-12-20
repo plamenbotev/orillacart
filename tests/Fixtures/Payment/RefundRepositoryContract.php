@@ -19,13 +19,19 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class RefundRepositoryContract extends TestCase
 {
-    /** Orders no shop has: the tests' refunds belong to them. */
-    protected const int ORDER = 990_116_011;
+    /** The first of the tests' orders: the fakes need none to be there. */
+    private const int ORDER = 990_116_011;
 
     abstract protected function refunds(): RefundRepository;
 
     /** Runs the work as the shop does: in a transaction. */
     abstract protected function inTransaction(\Closure $work): mixed;
+
+    /** The test's n-th order, which its rows name: the real side makes a real one, as the order's key asks. */
+    protected function order(int $which = 0): int
+    {
+        return self::ORDER + $which;
+    }
 
     public function testWhatIsNotThereIsNullOrNone(): void
     {
@@ -33,12 +39,12 @@ abstract class RefundRepositoryContract extends TestCase
 
         self::assertNull($refunds->find(2_000_000_000));
         self::assertNull($refunds->findByProviderReference('contract', 'no-such-refund'));
-        self::assertSame([], $refunds->ofOrder(self::ORDER + 9));
+        self::assertSame([], $refunds->ofOrder($this->order()));
     }
 
     public function testARefundIsFoundByItsProviderReferenceWithinItsGateway(): void
     {
-        $refund = $this->saved(self::ORDER, '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->complete('Re-1160-a', new \DateTimeImmutable('2001-01-01 10:05:00')));
+        $refund = $this->saved($this->order(), '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->complete('Re-1160-a', new \DateTimeImmutable('2001-01-01 10:05:00')));
 
         self::assertSame($refund->id(), $this->refunds()->find($refund->id())?->id());
         self::assertSame($refund->id(), $this->refunds()->findByProviderReference('contract', 'Re-1160-a')?->id());
@@ -48,12 +54,12 @@ abstract class RefundRepositoryContract extends TestCase
 
     public function testAnOrdersRefundsComeOldestFirst(): void
     {
-        $first = $this->saved(self::ORDER, '2001-01-01 10:00:00');
-        $other = $this->saved(self::ORDER + 1, '2001-01-01 10:00:00');
-        $second = $this->saved(self::ORDER, '2001-01-01 09:00:00');
+        $first = $this->saved($this->order(), '2001-01-01 10:00:00');
+        $other = $this->saved($this->order(1), '2001-01-01 10:00:00');
+        $second = $this->saved($this->order(), '2001-01-01 09:00:00');
 
-        self::assertSame([$first->id(), $second->id()], self::ids($this->refunds()->ofOrder(self::ORDER)), 'by when they were saved');
-        self::assertSame([$other->id()], self::ids($this->refunds()->ofOrder(self::ORDER + 1)));
+        self::assertSame([$first->id(), $second->id()], self::ids($this->refunds()->ofOrder($this->order())), 'by when they were saved');
+        self::assertSame([$other->id()], self::ids($this->refunds()->ofOrder($this->order(1))));
     }
 
     public function testTheUnsettledComeNeverCheckedFirstThenTheLongestAgo(): void
@@ -61,13 +67,13 @@ abstract class RefundRepositoryContract extends TestCase
         $checked = static fn(string $at): \Closure => static function (Refund $refund) use ($at): void {
             $refund->checked(new \DateTimeImmutable($at, new \DateTimeZone('UTC')));
         };
-        $late = $this->saved(self::ORDER, '2001-01-01 10:00:00', $checked('2001-01-03 00:00:00'));
-        $accepted = $this->saved(self::ORDER, '2001-01-05 10:00:00', static fn(Refund $refund): bool => $refund->accept('acc-1160'));
-        $early = $this->saved(self::ORDER, '2001-01-01 11:00:00', $checked('2001-01-02 00:00:00'));
-        $this->saved(self::ORDER, '2001-01-01 12:00:00', static fn(Refund $refund): bool => $refund->complete('done-1160', new \DateTimeImmutable('2001-01-01 12:30:00')));
-        $this->saved(self::ORDER, '2001-01-01 12:00:00', static fn(Refund $refund): bool => $refund->fail('refused', new \DateTimeImmutable('2001-01-01 12:30:00')));
-        $this->saved(self::ORDER, '2001-01-02 00:00:01'); // sent after the moment: its answer may still come
-        $this->saved(self::ORDER, '2001-01-01 12:00:00', method: RefundMethod::Manual); // done when it is recorded
+        $late = $this->saved($this->order(), '2001-01-01 10:00:00', $checked('2001-01-03 00:00:00'));
+        $accepted = $this->saved($this->order(), '2001-01-05 10:00:00', static fn(Refund $refund): bool => $refund->accept('acc-1160'));
+        $early = $this->saved($this->order(), '2001-01-01 11:00:00', $checked('2001-01-02 00:00:00'));
+        $this->saved($this->order(), '2001-01-01 12:00:00', static fn(Refund $refund): bool => $refund->complete('done-1160', new \DateTimeImmutable('2001-01-01 12:30:00')));
+        $this->saved($this->order(), '2001-01-01 12:00:00', static fn(Refund $refund): bool => $refund->fail('refused', new \DateTimeImmutable('2001-01-01 12:30:00')));
+        $this->saved($this->order(), '2001-01-02 00:00:01'); // sent after the moment: its answer may still come
+        $this->saved($this->order(), '2001-01-01 12:00:00', method: RefundMethod::Manual); // done when it is recorded
         $sentBefore = new \DateTimeImmutable('2001-01-02 00:00:00');
         $mine = fn(int $limit): array => array_values(array_filter(self::ids($this->refunds()->unsettled($sentBefore, $limit)), static fn(int $id): bool => \in_array($id, [$late->id(), $accepted->id(), $early->id()], true)));
 
@@ -76,16 +82,16 @@ abstract class RefundRepositoryContract extends TestCase
 
     public function testAProviderReferenceIsOneRefundsInItsGateway(): void
     {
-        $this->saved(self::ORDER, '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('once-1160'));
-        $this->saved(self::ORDER, '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('ONCE-1160'), gateway: 'other');
+        $this->saved($this->order(), '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('once-1160'));
+        $this->saved($this->order(), '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('ONCE-1160'), gateway: 'other');
 
         $this->expectException(UniqueConstraintViolationException::class);
-        $this->saved(self::ORDER + 1, '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('Once-1160'));
+        $this->saved($this->order(1), '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('Once-1160'));
     }
 
     public function testALockingReadNeedsATransaction(): void
     {
-        $refund = $this->saved(self::ORDER, '2001-01-01 10:00:00');
+        $refund = $this->saved($this->order(), '2001-01-01 10:00:00');
         $refunds = $this->refunds();
 
         self::assertSame($refund->id(), $this->inTransaction(static fn(): ?int => $refunds->find($refund->id(), true)?->id()));
@@ -93,6 +99,20 @@ abstract class RefundRepositoryContract extends TestCase
 
         $this->expectException(\Throwable::class);
         $refunds->find($refund->id(), true);
+    }
+
+    /** A provider's notice reads them locked the first time (PLAN 1169): the same refunds, in a transaction only. */
+    public function testTheFindsByOrderAndReferenceReadLockedInATransaction(): void
+    {
+        $refund = $this->saved($this->order(), '2001-01-01 10:00:00', static fn(Refund $refund): bool => $refund->accept('lock-1160'));
+        $refunds = $this->refunds();
+        $order = $this->order();
+
+        self::assertSame($refund->id(), $this->inTransaction(static fn(): ?int => $refunds->findByProviderReference('contract', 'LOCK-1160', true)?->id()));
+        self::assertSame([$refund->id()], $this->inTransaction(static fn(): array => self::ids($refunds->ofOrder($order, true))));
+
+        $this->expectException(\Throwable::class);
+        $refunds->ofOrder($order, true);
     }
 
     /**

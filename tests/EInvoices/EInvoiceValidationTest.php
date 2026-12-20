@@ -94,18 +94,18 @@ final class EInvoiceValidationTest extends TestCase
             $customer = $this->shop->accounts->add('max@example.de');
             $this->shop->taxExemptions->add($customer, new SaveTaxExemption('resale', 'DE-RS-1'));
             $owner = new CartOwner(null, $customer);
-            $this->shop->carts->add($owner, new AddToCart(10, quantity: 3));
+            $this->shop->cartAdding->add($owner, new AddToCart(10, quantity: 3));
         } else {
-            $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 3))->newToken);
+            $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 3))->newToken);
         }
-        $this->shop->carts->add($owner, new AddToCart(11));
+        $this->shop->cartAdding->add($owner, new AddToCart(11));
         $address = match ($case) {
             'export' => new AddressData('Ann', 'Smith', '1 Main St', 'Austin', '73301', 'US', '+1 512 0000000', state: 'TX'),
             'not_subject' => new AddressData('Eleni', 'Papadopoulou', 'Odos 1', 'Athens', '10552', 'GR', '+30 21 0000000'),
             'business', 'business_credit_note' => new AddressData('Ivan', 'Petrov', '5 Rakovski St', 'Sofia', '1000', 'BG', '+359 2 111 1111'),
             default => new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'),
         };
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('max@example.de', $address, shippingOption: $this->shop->checkout->summary($owner, new CheckoutDetails($address->country))->shippingOption, payment: 'bank_transfer', vatNumber: match ($case) {
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('max@example.de', $address, shippingOption: $this->shop->checkoutSummary->summary($owner, new CheckoutDetails($address->country))->shippingOption, payment: 'bank_transfer', vatNumber: match ($case) {
             'reverse_charge' => 'DE123456789',
             'business', 'business_credit_note' => 'BG175074752',
             default => null,

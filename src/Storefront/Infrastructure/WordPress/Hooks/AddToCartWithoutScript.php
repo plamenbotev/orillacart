@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Domain\Cart;
@@ -30,7 +31,7 @@ final readonly class AddToCartWithoutScript
     public const string FIELD = 'orillacart_add_to_cart';
 
     public function __construct(
-        private CartService $carts,
+        private CartAdding $carts,
         private Shopper $shopper,
         private ShopLinks $links,
         private Translations $translations,
@@ -62,7 +63,7 @@ final readonly class AddToCartWithoutScript
         // A new cart's token, or again the one the browser has, for as long as the shop keeps carts.
         $token = $result->newToken ?? $this->shopper->cart()->token;
         if ($token !== null) {
-            SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+            SiteCookies::send(CartOwner::COOKIE, $token, CartRetention::keepSeconds());
         }
         wp_safe_redirect($this->links->pages()['cart'] ?? home_url('/'), 303);
         exit;

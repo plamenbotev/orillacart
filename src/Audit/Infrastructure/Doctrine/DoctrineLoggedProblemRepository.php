@@ -7,10 +7,11 @@ namespace OrillaCart\Audit\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Audit\Domain\LoggedProblem;
 use OrillaCart\Audit\Domain\LoggedProblemRepository;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineLoggedProblemRepository implements LoggedProblemRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function page(int $offset, int $limit): array
     {
@@ -36,12 +37,14 @@ final readonly class DoctrineLoggedProblemRepository implements LoggedProblemRep
     public function clear(): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . LoggedProblem::class . ' p')->execute();
+        $this->loaded->reread(LoggedProblem::class);
     }
 
     public function forgetBefore(\DateTimeImmutable $at): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . LoggedProblem::class . ' p WHERE p.lastAt < :at')
             ->setParameter('at', $at)->execute();
+        $this->loaded->reread(LoggedProblem::class);
     }
 
     public function forgetAbout(string $email, ?string $mark): int
@@ -62,6 +65,7 @@ final readonly class DoctrineLoggedProblemRepository implements LoggedProblemRep
         }
 
         $removed = $query->where(implode(' OR ', $conditions))->getQuery()->execute();
+        $this->loaded->reread(LoggedProblem::class);
 
         return \is_int($removed) ? $removed : 0;
     }

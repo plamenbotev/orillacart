@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Ordering;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSeek;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
@@ -231,6 +232,42 @@ abstract class OrderRepositoryContract extends TestCase
             $after = $batch === [] ? null : $batch[array_key_last($batch)];
         } while ($batch !== []);
         self::assertSame([$tie->id(), $large->id(), $test->id(), $small->id()], $walked, 'each once, in the search\'s order');
+    }
+
+    public function testAPageIsReadFromTheOrderItGoesOnFromOrFromTheNearerEnd(): void
+    {
+        $orders = $this->orders();
+        $placed = [];
+        foreach (['5.0000', '30.0000', '12.0000', '30.0000', '7.0000', '12.0000', '9.0000'] as $total) {
+            $placed[] = $this->place('kim', $total, customer: $this->customer);
+        }
+        $newest = array_reverse(self::ids($placed));
+        $mine = new OrderSearch(customerId: $this->customer);
+        $page = static fn(OrderSeek $seek, OrderSearch $search): array => $orders->searchPage($search, $seek, 3);
+        $pages = static fn(OrderSearch $search, int ...$numbers): array => array_map(static fn(int $number): array => self::ids($page(OrderSeek::page($number), $search)[0]), $numbers);
+
+        self::assertSame([\array_slice($newest, 0, 3), \array_slice($newest, 3, 3), \array_slice($newest, 6)], $pages($mine, 1, 2, 3), 'by number from either end, the short last page too');
+        self::assertSame(7, $page(OrderSeek::page(3), $mine)[1]);
+        self::assertSame([[]], $pages($mine, 4), 'past the last page');
+
+        $byTotal = new OrderSearch(customerId: $this->customer, sortBy: OrderSearch::BY_TOTAL);
+        [$all] = $orders->search($byTotal, 0, 10);
+        $sorted = self::ids($all);
+        self::assertSame([\array_slice($sorted, 0, 3), \array_slice($sorted, 3, 3), \array_slice($sorted, 6)], $pages($byTotal, 1, 2, 3), 'by total, ties by number, from either end');
+
+        $byId = [];
+        foreach ($placed as $order) {
+            $byId[$order->id()] = $order;
+        }
+        foreach ([$mine, $byTotal, new OrderSearch(customerId: $this->customer, sortBy: OrderSearch::BY_TOTAL, ascending: true)] as $search) {
+            [$all] = $orders->search($search, 0, 10);
+            $sorted = self::ids($all);
+            self::assertSame(\array_slice($sorted, 3, 3), self::ids($page(OrderSeek::after($byId[$sorted[2]]), $search)[0]), 'the next page, after the last shown');
+            self::assertSame(\array_slice($sorted, 6), self::ids($page(OrderSeek::after($byId[$sorted[5]]), $search)[0]));
+            self::assertSame(\array_slice($sorted, 3, 3), self::ids($page(OrderSeek::before($byId[$sorted[6]]), $search)[0]), 'the page before, in the list\'s order');
+            self::assertSame(\array_slice($sorted, 0, 2), self::ids($page(OrderSeek::before($byId[$sorted[2]]), $search)[0]));
+            self::assertSame(7, $page(OrderSeek::after($byId[$sorted[2]]), $search)[1], 'counted in all');
+        }
     }
 
     public function testMarksAreKeptOncePerOrderAndFilterTheSearch(): void

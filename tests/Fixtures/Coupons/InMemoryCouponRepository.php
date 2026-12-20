@@ -102,6 +102,7 @@ final class InMemoryCouponRepository implements CouponRepository
 
     public function save(Coupon $coupon): void
     {
+        $this->transactions?->written('A coupon');
         MappedKeys::refuseDuplicate($coupon, $this->coupons);
         $id = new \ReflectionProperty(Coupon::class, 'id');
         if ($id->getValue($coupon) === null) {
@@ -112,6 +113,7 @@ final class InMemoryCouponRepository implements CouponRepository
 
     public function delete(Coupon $coupon): void
     {
+        $this->transactions?->written('A coupon');
         unset($this->coupons[$coupon->id()]);
     }
 }

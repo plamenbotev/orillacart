@@ -95,8 +95,8 @@ final class AddOnPaymentTest extends TestCase
 
     private function place(int $product = 20): PlacedOrderView
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart($product))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($product))->newToken);
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: TestPayGateway::ID));
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: TestPayGateway::ID));
     }
 }

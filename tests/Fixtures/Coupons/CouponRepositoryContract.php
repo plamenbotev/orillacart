@@ -60,6 +60,26 @@ abstract class CouponRepositoryContract extends TestCase
         $coupons->findByCodes(['ZZCTLOCK'], true);
     }
 
+    /** A coupon is saved and deleted in one of the shop's transactions only, as the real store flushes (PLAN 1171). */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $coupons = $this->coupons();
+        $kept = $this->saved(new Coupon(self::terms('ZZCTWRITE')));
+        $id = $kept->id();
+        $refused = 0;
+        foreach ([static fn() => $coupons->save(new Coupon(self::terms('ZZCTOUTSIDE'))), static fn() => $coupons->delete($kept)] as $write) {
+            try {
+                $write();
+            } catch (\LogicException) {
+                ++$refused;
+            }
+        }
+
+        self::assertSame(2, $refused, 'a save and a delete outside a transaction are refused');
+        self::assertSame([], $coupons->findByCodes(['ZZCTOUTSIDE']), 'the refused save kept nothing');
+        self::assertSame($id, $coupons->findByCodes(['ZZCTWRITE'])['ZZCTWRITE']->id(), 'the refused delete took nothing away');
+    }
+
     public function testTheSearchFindsCodesAndDescriptionsNewestFirst(): void
     {
         $coupons = $this->coupons();

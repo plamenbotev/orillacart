@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Languages;
 
 use OrillaCart\Shared\I18n\AskedLanguage;
+use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\LanguageTags;
 use OrillaCart\Shared\Lifecycle\Languages;
 
@@ -54,9 +55,14 @@ final readonly class RequestLanguage implements AskedLanguage
      */
     public function in(string $tags, \Closure $work): mixed
     {
-        $language = $tags === '' || !$this->content->multilingual() ? null : LanguageTags::best($tags, $this->content->languages());
+        $language = $this->best($tags);
 
         return $language === null ? $work() : $this->around($language->locale, $work);
+    }
+
+    public function best(string $tags): ?Language
+    {
+        return $tags === '' || !$this->content->multilingual() ? null : LanguageTags::best($tags, $this->content->languages());
     }
 
     /**

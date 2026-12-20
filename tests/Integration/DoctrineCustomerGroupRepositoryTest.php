@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Customers\CustomerGroupRepositoryContract;
 /** The customer groups in MySQL, to the same contract as the tests' (InMemoryCustomerGroupRepositoryTest). */
 final class DoctrineCustomerGroupRepositoryTest extends CustomerGroupRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -31,6 +31,6 @@ final class DoctrineCustomerGroupRepositoryTest extends CustomerGroupRepositoryC
     private function clean(): void
     {
         // Their members go with them (the key's ON DELETE CASCADE).
-        $this->deleteOwn('customer_groups', "name LIKE 'Contract group %'");
+        $this->deleteOwn('customer_groups', 'name LIKE %s', 'Contract group %');
     }
 }

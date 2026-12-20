@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Shipping\ShippingClassRepositoryContract;
 /** The shipping classes in MySQL, to the same contract as the tests' (InMemoryShippingClassRepositoryTest). */
 final class DoctrineShippingClassRepositoryTest extends ShippingClassRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -30,6 +30,6 @@ final class DoctrineShippingClassRepositoryTest extends ShippingClassRepositoryC
 
     private function clean(): void
     {
-        $this->deleteOwn('shipping_classes', "name LIKE 'Contract class %'");
+        $this->deleteOwn('shipping_classes', 'name LIKE %s', 'Contract class %');
     }
 }

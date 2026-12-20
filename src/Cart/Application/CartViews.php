@@ -40,6 +40,11 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class CartViews
 {
+    /** Why a line whose answers no longer hold cannot be ordered. */
+    public const string CHANGED = 'Its choices changed: remove it and add it again.';
+    /** What a cart is told when a cart rule the shop cannot do without failed to check it. */
+    public const string UNCHECKED = 'Your cart cannot be checked right now. Try again in a moment.';
+
     public function __construct(
         private ProductQuotes $quotes,
         private SettingsService $settings,
@@ -81,7 +86,7 @@ final readonly class CartViews
             }
             $answers = $this->answersOf($line);
             if ($answers === null) {
-                $refusals[] = \sprintf('%s: %s', $this->content->name($line->productId()), CartService::CHANGED);
+                $refusals[] = \sprintf('%s: %s', $this->content->name($line->productId()), self::CHANGED);
                 $answers = [];
             }
             $lines[] = [
@@ -177,7 +182,7 @@ final readonly class CartViews
                 array_map(static fn(QuotedBundleItem $item): array => ['name' => $item->name, 'quantity' => $item->quantity], $quote->contents),
                 match ($problem) {
                     CartLineView::REFUSED => $message,
-                    CartLineView::CHANGED => CartService::CHANGED,
+                    CartLineView::CHANGED => self::CHANGED,
                     default => null,
                 },
                 array_map(fn(GivenAnswer $answer): array => ['label' => $answer->label, 'answer' => $answer->answer, 'price' => $answer->price === null ? null : (string) $this->currencies->price(Money::of($answer->price), $currency)], $answers ?? []),
@@ -238,7 +243,7 @@ final readonly class CartViews
                 $this->logger->error('The cart rule {rule} failed: {message}', ['rule' => $rule->id(), 'message' => $e->getMessage(), 'exception' => $e]);
                 if ($rule instanceof FailsClosed) {
                     $closed = true;
-                    $whole[] = CartService::UNCHECKED;
+                    $whole[] = self::UNCHECKED;
                     $this->closedFailures->failed('cart_rule:' . $rule->id(), \sprintf('The cart rule %s failed (%s): no cart can be ordered until it answers.', $rule->id(), mb_substr($e->getMessage(), 0, 200)));
                 }
                 continue;

@@ -36,7 +36,7 @@ final class GivenItemsCountTowardsNoMinimumTest extends TestCase
     public function testAFreeShadeDoesNotLiftALampPastAnotherCodesMinimum(): void
     {
         $owner = $this->cart(10);
-        self::assertCount(2, $this->shop->carts->cart($owner)->cart->lines, 'the shade is given');
+        self::assertCount(2, $this->shop->cartReads->cart($owner)->cart->lines, 'the shade is given');
 
         try {
             $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('BIG'));
@@ -80,9 +80,9 @@ final class GivenItemsCountTowardsNoMinimumTest extends TestCase
         $this->shop = $shop;
 
         $owner = $this->cart(10);
-        $summary = $shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
 
-        $lines = array_map(static fn($line): array => [$line->productId, $line->quantity], $shop->carts->cart($owner)->cart->lines);
+        $lines = array_map(static fn($line): array => [$line->productId, $line->quantity], $shop->cartReads->cart($owner)->cart->lines);
         self::assertSame([[10, 1], [20, 1]], $lines, 'the keychain is given');
         self::assertSame(['Keychain with a lamp'], array_map(static fn($coupon): string => $coupon->description, $summary->coupons), 'one lamp is not two items: no 20% off');
         self::assertSame(['102', '2'], [$summary->subtotal, $summary->discount], 'the lamp at its price, the keychain free');
@@ -92,7 +92,7 @@ final class GivenItemsCountTowardsNoMinimumTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($products as $product) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product))->newToken ?? $owner->token);
         }
 
         return $owner;

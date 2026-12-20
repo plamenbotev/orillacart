@@ -35,12 +35,9 @@ final readonly class DoctrineLoadedEntities implements LoadedEntities
             }
             // Doctrine's refresh() of a row that is gone changes nothing and says nothing (PLAN 1160): which rows
             // are still there is asked first, so a statement that deleted rows leaves no copy of them to be found.
-            $id = $metadata->getSingleIdentifierFieldName();
-            $kept = array_map(self::text(...), $this->entityManager->createQueryBuilder()->select("e.{$id}")->from($class, 'e')
-                ->where("e.{$id} IN (:ids)")->setParameter('ids', array_map(static fn(object $entity): mixed => $unitOfWork->getSingleIdentifierValue($entity), $loaded))
-                ->getQuery()->getSingleColumnResult());
-            foreach ($loaded as $entity) {
-                if (\in_array(self::text($unitOfWork->getSingleIdentifierValue($entity)), $kept, true)) {
+            $kept = $this->stillThere($class, $loaded);
+            foreach ($loaded as $index => $entity) {
+                if ($kept[$index]) {
                     $this->entityManager->refresh($entity);
                 } else {
                     // Its row is gone: saving it would write nothing, or bring it back.
@@ -48,6 +45,38 @@ final readonly class DoctrineLoadedEntities implements LoadedEntities
                 }
             }
         }
+    }
+
+    /**
+     * Whether each loaded entity's row is still there: asked in one query by a single id, one by one by a key of
+     * several columns (PLAN 1184), which a statement past the entities may have deleted as well.
+     *
+     * @param class-string $class
+     * @param list<object> $loaded
+     *
+     * @return list<bool>
+     */
+    private function stillThere(string $class, array $loaded): array
+    {
+        $unitOfWork = $this->entityManager->getUnitOfWork();
+        $metadata = $this->entityManager->getClassMetadata($class);
+        if (!$metadata->isIdentifierComposite) {
+            $id = $metadata->getSingleIdentifierFieldName();
+            $kept = array_map(self::text(...), $this->entityManager->createQueryBuilder()->select("e.{$id}")->from($class, 'e')
+                ->where("e.{$id} IN (:ids)")->setParameter('ids', array_map(static fn(object $entity): mixed => $unitOfWork->getSingleIdentifierValue($entity), $loaded))
+                ->getQuery()->getSingleColumnResult());
+
+            return array_map(static fn(object $entity): bool => \in_array(self::text($unitOfWork->getSingleIdentifierValue($entity)), $kept, true), $loaded);
+        }
+
+        return array_map(function (object $entity) use ($class, $unitOfWork): bool {
+            $query = $this->entityManager->createQueryBuilder()->select('COUNT(e)')->from($class, 'e');
+            foreach ($unitOfWork->getEntityIdentifier($entity) as $field => $value) {
+                $query->andWhere("e.{$field} = :{$field}")->setParameter($field, $value);
+            }
+
+            return (int) $query->getQuery()->getSingleScalarResult() > 0;
+        }, $loaded);
     }
 
     /**

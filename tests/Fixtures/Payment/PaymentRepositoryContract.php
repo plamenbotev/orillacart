@@ -18,13 +18,19 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class PaymentRepositoryContract extends TestCase
 {
-    /** Orders no shop has: the tests' payments belong to them. */
-    protected const int ORDER = 990_116_001;
+    /** The first of the tests' orders: the fakes need none to be there. */
+    private const int ORDER = 990_116_001;
 
     abstract protected function payments(): PaymentRepository;
 
     /** Runs the work as the shop does: in a transaction. */
     abstract protected function inTransaction(\Closure $work): mixed;
+
+    /** The test's n-th order, which its rows name: the real side makes a real one, as the order's key asks. */
+    protected function order(int $which = 0): int
+    {
+        return self::ORDER + $which;
+    }
 
     public function testWhatIsNotThereIsNullOrNone(): void
     {
@@ -33,13 +39,13 @@ abstract class PaymentRepositoryContract extends TestCase
         self::assertNull($payments->find(2_000_000_000));
         self::assertNull($payments->findByReference('contract', 'no-such-reference'));
         self::assertNull($payments->findByTransaction('contract', 'no-such-transaction'));
-        self::assertSame([], $payments->ofOrder(self::ORDER + 9));
+        self::assertSame([], $payments->ofOrder($this->order()));
     }
 
     public function testAPaymentIsFoundByItsReferenceAndTransactionWithinItsGateway(): void
     {
         $payments = $this->payments();
-        $payment = $this->saved(self::ORDER, '2001-01-01 10:00:00', 'Ref-1160-a');
+        $payment = $this->saved($this->order(), '2001-01-01 10:00:00', 'Ref-1160-a');
         $this->inTransaction(static function () use ($payments, $payment): void {
             $payment->complete('Txn-1160-a', new \DateTimeImmutable('2001-01-01 10:05:00'));
             $payments->save($payment);
@@ -55,24 +61,24 @@ abstract class PaymentRepositoryContract extends TestCase
 
     public function testAnOrdersPaymentsComeOldestFirst(): void
     {
-        $first = $this->saved(self::ORDER, '2001-01-01 10:00:00');
-        $other = $this->saved(self::ORDER + 1, '2001-01-01 10:00:00');
-        $second = $this->saved(self::ORDER, '2001-01-01 09:00:00');
+        $first = $this->saved($this->order(), '2001-01-01 10:00:00');
+        $other = $this->saved($this->order(1), '2001-01-01 10:00:00');
+        $second = $this->saved($this->order(), '2001-01-01 09:00:00');
 
-        self::assertSame([$first->id(), $second->id()], self::ids($this->payments()->ofOrder(self::ORDER)), 'by when they were saved, not by when they began');
-        self::assertSame([$other->id()], self::ids($this->payments()->ofOrder(self::ORDER + 1)));
+        self::assertSame([$first->id(), $second->id()], self::ids($this->payments()->ofOrder($this->order())), 'by when they were saved, not by when they began');
+        self::assertSame([$other->id()], self::ids($this->payments()->ofOrder($this->order(1))));
     }
 
     public function testTheOpenPaymentsOfATimeComeNeverCheckedFirstThenTheLongestAgo(): void
     {
         $payments = $this->payments();
-        $late = $this->saved(self::ORDER, '2001-01-01 10:00:00', 'open-1160-late', '2001-01-03 00:00:00');
-        $early = $this->saved(self::ORDER, '2001-01-01 11:00:00', 'open-1160-early', '2001-01-02 00:00:00');
-        $never = $this->saved(self::ORDER, '2001-01-01 12:00:00', 'open-1160-never');
-        $this->saved(self::ORDER, '2001-01-01 12:00:00'); // no reference: nothing to ask the provider about
-        $this->saved(self::ORDER, '2000-12-31 23:59:59', 'open-1160-before');
-        $this->saved(self::ORDER, '2001-01-02 00:00:01', 'open-1160-after');
-        $done = $this->saved(self::ORDER, '2001-01-01 12:00:00', 'open-1160-done');
+        $late = $this->saved($this->order(), '2001-01-01 10:00:00', 'open-1160-late', '2001-01-03 00:00:00');
+        $early = $this->saved($this->order(), '2001-01-01 11:00:00', 'open-1160-early', '2001-01-02 00:00:00');
+        $never = $this->saved($this->order(), '2001-01-01 12:00:00', 'open-1160-never');
+        $this->saved($this->order(), '2001-01-01 12:00:00'); // no reference: nothing to ask the provider about
+        $this->saved($this->order(), '2000-12-31 23:59:59', 'open-1160-before');
+        $this->saved($this->order(), '2001-01-02 00:00:01', 'open-1160-after');
+        $done = $this->saved($this->order(), '2001-01-01 12:00:00', 'open-1160-done');
         $this->inTransaction(static function () use ($payments, $done): void {
             $done->complete(null, new \DateTimeImmutable('2001-01-01 12:30:00'));
             $payments->save($done);
@@ -86,16 +92,16 @@ abstract class PaymentRepositoryContract extends TestCase
 
     public function testAReferenceIsOnePaymentsInItsGateway(): void
     {
-        $this->saved(self::ORDER, '2001-01-01 10:00:00', 'once-1160');
-        $this->saved(self::ORDER, '2001-01-01 10:00:00', 'ONCE-1160', gateway: 'other');
+        $this->saved($this->order(), '2001-01-01 10:00:00', 'once-1160');
+        $this->saved($this->order(), '2001-01-01 10:00:00', 'ONCE-1160', gateway: 'other');
 
         $this->expectException(UniqueConstraintViolationException::class);
-        $this->saved(self::ORDER + 1, '2001-01-01 10:00:00', 'Once-1160');
+        $this->saved($this->order(1), '2001-01-01 10:00:00', 'Once-1160');
     }
 
     public function testALockingReadNeedsATransaction(): void
     {
-        $payment = $this->saved(self::ORDER, '2001-01-01 10:00:00');
+        $payment = $this->saved($this->order(), '2001-01-01 10:00:00');
         $payments = $this->payments();
 
         self::assertSame($payment->id(), $this->inTransaction(static fn(): ?int => $payments->find($payment->id(), true)?->id()));

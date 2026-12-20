@@ -14,12 +14,14 @@ use OrillaCart\Inventory\Domain\StockLevel;
 use OrillaCart\Inventory\Domain\StockLevelRepository;
 use OrillaCart\Inventory\Domain\Stockroom;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Shared\Persistence\Transactions;
 
 final readonly class DoctrineStockLevelRepository implements StockLevelRepository
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private LoadedEntities $loaded,
         private Transactions $transactions,
     ) {}
 
@@ -116,6 +118,7 @@ final readonly class DoctrineStockLevelRepository implements StockLevelRepositor
         $query = $this->entityManager->createQueryBuilder()->delete(StockLevel::class, 'l');
         $this->matching($query, $items);
         $query->getQuery()->execute();
+        $this->loaded->reread(StockLevel::class);
     }
 
     /**

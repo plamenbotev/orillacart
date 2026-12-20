@@ -68,9 +68,9 @@ final class PriceAdjustersTest extends TestCase
     public function testPricesByQuantityCountEveryLineOfTheProduct(): void
     {
         $this->shop->priceRules->create(new SavePriceRule('Bulk', [new PriceTierData(10, 'percent', '10')]));
-        $plain = $this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 5));
+        $plain = $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 5));
         $owner = new CartOwner($plain->newToken);
-        $cart = $this->shop->carts->add($owner, new AddToCart(10, [$this->gold], 5))->cart;
+        $cart = $this->shop->cartAdding->add($owner, new AddToCart(10, [$this->gold], 5))->cart;
 
         self::assertSame(['9', '11.5'], array_map(static fn($line): string => $line->unitPrice, $cart->lines), 'five plain and five gold mugs are ten mugs');
     }
@@ -103,7 +103,7 @@ final class PriceAdjustersTest extends TestCase
         $this->shop->products->save(30, new SaveProduct('8', 'virtual'));
         $this->shop->extensions->adjusters[] = self::adjuster('failing', static fn(): string => throw new \RuntimeException('ERP down'));
 
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order());
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order());
 
         $notes = array_map(static fn(OrderNoteView $note): array => [$note->text, $note->forCustomer], $this->shop->orders->order($placed->number)->notes);
         self::assertContains(['The price adjuster failing failed for product 30; it was priced without it.', false], $notes);
@@ -121,7 +121,7 @@ final class PriceAdjustersTest extends TestCase
         }];
         $orders = \count($this->shop->orderRecords->orders);
         try {
-            $this->shop->checkout->placeOrder($this->cart(), $this->order());
+            $this->shop->placement->placeOrder($this->cart(), $this->order());
             self::fail('prices the shop cannot do without');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_prices_unavailable', $e->errorCode);
@@ -131,7 +131,7 @@ final class PriceAdjustersTest extends TestCase
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30))->newToken);
     }
 
     private function order(): PlaceOrder

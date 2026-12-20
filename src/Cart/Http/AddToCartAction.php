@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class AddToCartAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CartService $carts,
+        private CartAdding $carts,
         private CartCookie $cookie,
         private RequestMapper $input,
         private JsonResponder $responder,

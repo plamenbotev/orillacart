@@ -73,7 +73,7 @@ final readonly class ManualOrders
         $shipping = $query->shippingCountry === null ? null : new TaxAddress($query->shippingCountry, $query->shippingState, $query->shippingPostcode);
         $billing = $query->billingCountry === null ? $shipping : new TaxAddress($query->billingCountry, $query->billingState, $query->billingPostcode);
         // Priced as checkout prices it: services under the VAT number's reverse charge, goods as pricing decides.
-        $priced = $this->pricing->price(PricingRequest::forManual($query->items, $query->customerId, $query->email)->to($shipping ?? $billing, $billing)->shippedBy($query->shippingOption)->paidBy($query->payment)->answering(CheckoutService::fieldsAsText($query->fields))->underReverseCharge($this->vatNumbers->reverseCharge($billing?->country, $query->vatNumber)));
+        $priced = $this->pricing->price(PricingRequest::forManual($query->items, $query->customerId, $query->email)->to($shipping ?? $billing, $billing)->shippedBy($query->shippingOption)->paidBy($query->payment)->answering(CheckoutFields::asText($query->fields))->underReverseCharge($this->vatNumbers->reverseCharge($billing?->country, $query->vatNumber)));
         $reverse = $priced['reverse_charge'];
         $bill = $priced['bill'];
         $currency = $this->settings->current()->currency;
@@ -141,7 +141,7 @@ final readonly class ManualOrders
             )
             ->shippedBy($command->shippingOption)
             ->paidBy($command->payment)
-            ->answering(CheckoutService::fieldsAsText($command->fields))
+            ->answering(CheckoutFields::asText($command->fields))
             ->underReverseCharge($this->vatNumbers->reverseCharge($billingAddress->country, $command->vatNumber))
             ->answeredBy($answers);
         $first = $this->pricing->price($request);

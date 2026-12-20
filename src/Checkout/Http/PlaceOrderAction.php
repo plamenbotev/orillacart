@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Cart\Http\CartCookie;
-use OrillaCart\Checkout\Application\CheckoutService;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Application\EmailConfirmations;
+use OrillaCart\Checkout\Application\OrderPlacement;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -30,7 +30,7 @@ final readonly class PlaceOrderAction implements RequestHandlerInterface
     public const string LINKS_TO = 'email_confirmation_address';
 
     public function __construct(
-        private CheckoutService $checkout,
+        private OrderPlacement $checkout,
         private CartCookie $cookie,
         private RequestMapper $input,
         private JsonResponder $responder,

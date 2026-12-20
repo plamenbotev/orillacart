@@ -31,8 +31,8 @@ final class SendCartReminderTest extends TestCase
         $this->shop->content->add(20, 'Desk lamp');
         $this->shop->products->save(20, new SaveProduct('40', 'virtual'));
         foreach (['ada@example.com', 'grace@example.com'] as $email) {
-            $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-            $this->shop->carts->atCheckout($owner, new CheckoutContact($email, true), 'de_DE');
+            $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+            $this->shop->cartContacts->atCheckout($owner, new CheckoutContact($email, true), 'de_DE');
         }
         $this->shop->clock->modify('+5 hours');
         // Queued and refused: both wait, and can be sent by hand.

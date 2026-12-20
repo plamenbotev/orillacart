@@ -394,7 +394,9 @@ answer 503, Home says so, and a manager enables it again after reading the probl
 One success resets the count.
 
 `try … catch e { … }` catches a failure or an error. `e` is a map `{ kind, message, data }`, with `kind` one of
-`unavailable`, `refused`, `error` or `assertion`. A budget used up cannot be caught, nor a limit of the shop's
+`unavailable`, `refused`, `error` or `assertion`. An error's message quotes what the script gave as far as a line
+shows it: a long value is its first 60 characters and how long it was, and no message is longer than 1,000
+characters. A budget used up cannot be caught, nor a limit of the shop's
 across runs (the hourly emails or HTTP calls, a route's limit for its caller): the run stops there, so nothing
 after it writes or sends.
 

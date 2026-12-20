@@ -259,6 +259,7 @@ use OrillaCart\Payment\Infrastructure\Stripe\WordPressStripeApi;
 use OrillaCart\Payment\Infrastructure\WordPress\RestPaymentUrls;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
+use OrillaCart\Platform\Doctrine\DoctrineKeptClaims;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
@@ -289,6 +290,8 @@ use OrillaCart\Platform\WordPress\Files\LocalPrivateFiles;
 use OrillaCart\Platform\WordPress\Files\WebServerFileDelivery;
 use OrillaCart\Platform\WordPress\Languages\RequestLanguage;
 use OrillaCart\Platform\WordPress\Languages\WordPressContentLanguages;
+use OrillaCart\Platform\WordPress\Logging\DoctrineProblemRows;
+use OrillaCart\Platform\WordPress\Logging\ProblemRows;
 use OrillaCart\Platform\WordPress\Logging\ShopLogger;
 use OrillaCart\Platform\WordPress\NetworkJobSites;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
@@ -370,6 +373,7 @@ use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Lifecycle\AfterResponse;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Privacy\ErasesPersonalData;
@@ -729,6 +733,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Public: integration tests run their own writes through it, as the code does (design 79).
     $services->alias(Transactions::class, DoctrineTransactions::class)->public();
+    $services->alias(KeptClaims::class, DoctrineKeptClaims::class);
     // Public for the integration tests, which forget what earlier tests loaded as a new request would.
     $services->alias(LoadedEntities::class, DoctrineLoadedEntities::class)->public();
     $services->alias(AfterResponse::class, ShutdownWork::class);
@@ -792,6 +797,9 @@ return static function (ContainerConfigurator $container): void {
     // Logging (PSR-3): debug.log, and the problems the shop manager reads (Shop → Status)
     // Public for Plugin::boot(), which reports a broken contract of the code there on a live shop (Contract).
     $services->alias(LoggerInterface::class, ShopLogger::class)->public();
+    // Asked for when the problems are written: the database's own services log through the logger (PLAN 1172).
+    $services->get(ShopLogger::class)->arg('$rows', service_closure(ProblemRows::class));
+    $services->alias(ProblemRows::class, DoctrineProblemRows::class);
 
     // Storefront templates
     $services->set(Environment::class)

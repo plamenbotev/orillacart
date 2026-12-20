@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartContacts;
 use OrillaCart\Cart\Application\Dto\CheckoutContact;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Http\Input\RequestMapper;
@@ -25,7 +25,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class CheckoutContactAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CartService $carts,
+        private CartContacts $carts,
         private CartCookie $cookie,
         private RequestMapper $input,
         private JsonResponder $responder,

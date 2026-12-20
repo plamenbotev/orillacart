@@ -38,9 +38,9 @@ final class RepricingAtOneMomentTest extends TestCase
         $rate = $shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Bulgaria', '5', regions: ['BG'])]))->rates[0]->id;
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $shop->coupons->create(new SaveCoupon('LASTDAY', 'percent', '10', endsAt: '2026-10-17T23:59:59+03:00'));
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
         $shop->checkoutCodes->applyCoupon($owner, new CouponCode('LASTDAY'));
-        $order = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:' . $rate, payment: 'bank_transfer'));
+        $order = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:' . $rate, payment: 'bank_transfer'));
         self::assertSame(['LASTDAY'], array_map(static fn($discount): string => $discount->code, $shop->orders->order($order->number)->discounts));
 
         // Each pricing takes a moment: the first ends at midnight.

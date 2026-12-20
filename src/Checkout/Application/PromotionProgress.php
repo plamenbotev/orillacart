@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\ItemQuote;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
@@ -29,8 +29,8 @@ use OrillaCart\Tax\Application\Dto\TaxAddress;
 final readonly class PromotionProgress
 {
     public function __construct(
-        private CheckoutService $checkout,
-        private CartService $carts,
+        private CheckoutEstimates $checkout,
+        private CartReads $carts,
         private OrderPricing $pricing,
         private Promotions $promotions,
         private Currencies $currencies,

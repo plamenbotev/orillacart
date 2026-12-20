@@ -35,7 +35,7 @@ without its cache:
 - **Domain**: entities and value objects (`Cart`, `AgentCheckout`), repository interfaces, domain events
   (`CartOrdered`, `CartClaimed`). Only Doctrine's mapping attributes and collections, and the shared domain
   types: no WordPress, no container, no HTTP.
-- **Application**: the use cases (`CartService`, `CheckoutService`, `AgentCheckouts`) and their DTOs, and an
+- **Application**: the use cases (`CartAdding`, `OrderPlacement`, `AgentCheckouts`) and their DTOs, and an
   interface for each thing they need from outside (`CheckoutPrefills`, `AgentEndpoints`, `RateLimiter`). They may
   call other modules' Application services; never WordPress.
 - **Http**: an action class per route, declared by its attribute
@@ -148,9 +148,19 @@ attributes give the [REST reference](rest-api.md) (`bin/rest-docs`) and the assi
 
 ## How modules work together
 
-- **Calls**: an Application service calls another module's (`AgentCheckouts` uses `CartService` and
-  `CheckoutService`).
-- **Events**: a module tells what happened and others react, without it knowing them. `CartService` dispatches
+- **Calls**: an Application service calls another module's (`AgentCheckouts` uses `CartReads`, `CartAdding`,
+  `CartClearing` and `CheckoutSummary`).
+- **Small services, one job each** (PLAN 736): a module's busy use case is split by what is done, and callers use
+  the piece they need, with no facade over them. The cart: `CartChanges` (which cart is the owner's, claimed when
+  they log in, read locked first in a change, and every change whole in one transaction), `CartAdding`,
+  `CartLineChanges`, `CartReads`, `CartCodes`, `CartContacts`, `CartJoins` (a reminder's or an agent's cart joined
+  to the browser's), `CartPlacing`, `CartClearing`, `CartRetention`, with `ProductChoices`, `CartRules` and
+  `CartAddOnLines` as the owners of what adding asks, what a change must pass and the add-ons' lines. Checkout:
+  `CheckoutSummary`; and `OrderPlacement`, which runs `OrderChecks` (with `SeenPrices`: the order priced as the
+  shopper saw it), `CheckoutAccounts`, `UnpaidOrderLimit` (the shopper's turns), `NewOrders`, `OrderRecording`
+  (the order, its stock, coupons and gift cards under the cart's lock, in one transaction) and `OrderPaymentStart`;
+  `CheckoutCart`, `CheckoutEstimates`, `MinimumOrder` and `GiftCardPlans` own what both of them ask.
+- **Events**: a module tells what happened and others react, without it knowing them. The Cart module dispatches
   `CartOrdered` and `CartClaimed`; the Agents module's listener completes or moves its sessions. The Cart module
   knows nothing of agents.
 - **Interfaces the other side implements**: Checkout declares `CheckoutPrefills`; Agents implements it.
@@ -268,8 +278,14 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   report tables, the translations) runs it in `Transactions::run()`: the work's transaction when one is open, else
   one of its own; the daily forgetting runs each history in a transaction of its own (`ForgetOldHistory`). Only the
   migrations and the uninstall change the schema apart (`WritesInTransaction::apart()`), as MySQL commits around a
-  change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own; the shop's
-  problems log waits for the transaction to end before it writes (`ShopLogger`). Changing
+  change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own; the plugin's own
+  rows in WordPress's options table (a yes spent, an agent's idempotency key and answer, a signature taken) are
+  written by `KeptClaims` on the shop's connection, each in a transaction of its own, kept whatever becomes of the
+  work they guard, and refused inside another transaction, whose rollback would give the claim back (PLAN 1172).
+  The shop's problems log hands its rows to `ProblemRows`, which writes them once the transaction open then has
+  ended (`Transactions::afterwards()`), on the shop's connection (`ShopLogger`). The extensions' object store opens
+  no transaction of its own: an increment runs in the caller's, and an extension's test is a transaction of the
+  shop's that is always undone (PLAN 1173). Changing
   the weight or size unit saves the unit last, in the transaction that converts the catalog (a few statements over
   the products' and variations' tables, each row's version moved) and the carriers' ranges, so a failure leaves
   both as they were (PLAN 1136); a settings file is checked and written in one transaction too (PLAN 1139). A contract is a rule of
@@ -315,7 +331,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   rows read after waiting for the lock were read as they were before it. The fakes of payments, orders, coupons,
   carts and returns refuse a row read without a lock and then locked in one transaction
   (`ImmediateTransactions::read()`, `lockedFirst()`, the message says where it was read). So: an order read
-  through its owner (`OrderChanges::get()`) and a cart a change finds (`CartService`) are read locked inside a
+  through its owner (`OrderChanges::get()`) and a cart a change finds (`CartChanges`) are read locked inside a
   transaction; work that changes many orders lists their ids first (`OrderRepository::idsOfPerson()`); an order
   the shop takes or edits locks, after the stock, the turn and every coupon its pricing may read
   (`Discounts::lockFor()`) before pricing again in its transaction, and an edit reads its order again there,

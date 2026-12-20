@@ -146,7 +146,9 @@ the same checks, so it can do nothing the manager could not. Some parts are left
 webhooks are managed by a manager logged in, never with a key. A key reaches what its assistant may: a route
 the assistant is kept from answers a key only when it says it may (`#[Route(keys: true)]`), as the
 assistant's own endpoint does. Only the tools that only read are also WordPress abilities, since abilities
-cannot ask you first.
+cannot ask you first. Whichever way a tool is reached, its answer and the details of a refusal are held to the
+rights of the records in them, as a REST answer is: a tool under the catalogue's right cannot hand a member of
+staff a customer their role does not show them.
 
 For products, a file (an import, a download) is sent as base64 or as an address the shop fetches. The shop
 fetches only public addresses, up to 100 MB.

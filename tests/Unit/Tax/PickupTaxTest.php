@@ -60,7 +60,7 @@ final class PickupTaxTest extends TestCase
         self::assertSame([['ДДС', '6']], self::taxes($this->summary($owner, 'FR', $this->pickup)), 'collected in Sofia: Bulgarian VAT');
         self::assertSame([['TVA', '6']], self::taxes($this->summary($owner, 'FR', $this->courier)), 'switching back prices it again');
 
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('marie@example.fr', self::french(), shippingOption: $this->pickup, payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('marie@example.fr', self::french(), shippingOption: $this->pickup, payment: 'bank_transfer'));
         self::assertSame([['ДДС', 'BG']], array_map(static fn($tax): array => [$tax->name, $tax->country], $this->shop->orders->order($placed->number)->lines[0]->taxes));
     }
 
@@ -75,7 +75,7 @@ final class PickupTaxTest extends TestCase
         self::assertSame([false, [['ДДС', '6']]], [$collected->reverseCharge, self::taxes($collected)]);
         self::assertSame('The goods are delivered in the shop\'s own country, so VAT is charged, even with a VAT number of another EU country.', $collected->vatMessage);
 
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('achats@exemple.fr', self::french(), shippingOption: $this->pickup, payment: 'bank_transfer', vatNumber: 'FR40303265045'));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('achats@exemple.fr', self::french(), shippingOption: $this->pickup, payment: 'bank_transfer', vatNumber: 'FR40303265045'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([false, 'FR40303265045', '6'], [$order->reverseCharge, $order->vatNumber, $order->itemsTax]);
     }
@@ -97,7 +97,7 @@ final class PickupTaxTest extends TestCase
 
     private function summary(CartOwner $owner, string $country, string $option, ?string $vatNumber = null): CheckoutView
     {
-        return $this->shop->checkout->summary($owner, new CheckoutDetails($country, null, $country, null, $option, vatNumber: $vatNumber));
+        return $this->shop->checkoutSummary->summary($owner, new CheckoutDetails($country, null, $country, null, $option, vatNumber: $vatNumber));
     }
 
     /**
@@ -115,6 +115,6 @@ final class PickupTaxTest extends TestCase
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 }

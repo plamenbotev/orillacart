@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartLineChanges;
 use OrillaCart\Cart\Application\Dto\ChangeQuantity;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
@@ -18,7 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class ChangeCartLineAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CartService $carts,
+        private CartLineChanges $carts,
         private CartCookie $cookie,
         private RequestMapper $input,
         private JsonResponder $responder,

@@ -7,10 +7,11 @@ namespace OrillaCart\Notifications\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineSentEmails implements SentEmails
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function wasSent(string $job): bool
     {
@@ -31,6 +32,7 @@ final readonly class DoctrineSentEmails implements SentEmails
             ->setParameter('before', $before)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(SentEmail::class);
 
         return \is_int($removed) ? $removed : 0;
     }

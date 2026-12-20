@@ -111,7 +111,7 @@ final class PromotionsTest extends TestCase
     {
         $this->shop->coupons->create(new SaveCoupon('BIG', 'percent', '10', minSubtotal: '100', advertised: true));
         $owner = $this->cart([10, 1]);
-        $this->shop->carts->useCoupons($this->shop->carts->contents($owner)->cartId ?? 0, ['BIG']);
+        $this->shop->cartCodes->useCoupons($this->shop->cartReads->contents($owner)->cartId ?? 0, ['BIG']);
 
         self::assertSame([], $this->shop->promotionProgress->of($owner));
     }
@@ -259,7 +259,7 @@ final class PromotionsTest extends TestCase
         $promotion = $this->only($owner);
         self::assertSame([3, 4, 1, '8'], [$promotion->units, $promotion->neededUnits, $promotion->unitsShort(), $promotion->amount], 'one more of either for 8 each');
 
-        $this->shop->carts->add($owner, new AddToCart(30, [$gold]));
+        $this->shop->cartAdding->add($owner, new AddToCart(30, [$gold]));
         self::assertSame([], $this->shop->promotionProgress->of($owner), 'four together: the lower price already');
         self::assertSame(['', 4], [($mixed = $this->only($this->mugs([$white, 1], [$gold, 1], [$black, 1])))->amount, $mixed->neededUnits], 'the lines would cost 8 and 13: no one price to name');
     }
@@ -295,7 +295,7 @@ final class PromotionsTest extends TestCase
         self::assertSame('Lamp sale', $this->only($owner)->description);
         $this->shop->languageOfRequest->locale = 'de_DE';
         self::assertSame('Lampen-Rabatt', $this->only($owner)->description);
-        self::assertSame('Lampen-Rabatt', $this->shop->checkout->summary($owner, new CheckoutDetails())->coupons[0]->description, 'on the cart too');
+        self::assertSame('Lampen-Rabatt', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->coupons[0]->description, 'on the cart too');
 
         $kept = $this->shop->coupons->update($sale->id, new SaveCoupon('', 'percent', '10', 'Lamp sale', categoryIds: [5], automatic: true, advertised: false));
         self::assertSame([false, ['description' => ['de_DE' => 'Lampen-Rabatt']]], [$kept->advertised, $kept->translations], 'a save without translations keeps them');
@@ -339,7 +339,7 @@ final class PromotionsTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($lines as [$product, $quantity]) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
         }
 
         return $owner;
@@ -352,7 +352,7 @@ final class PromotionsTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($lines as [$colour, $quantity]) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart(30, [$colour], $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(30, [$colour], $quantity))->newToken ?? $owner->token);
         }
 
         return $owner;
@@ -360,6 +360,6 @@ final class PromotionsTest extends TestCase
 
     private function placeOrder(CartOwner $owner): void
     {
-        $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
+        $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
     }
 }

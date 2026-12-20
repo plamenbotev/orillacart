@@ -1,6 +1,13 @@
 import type { Filter, View } from '@wordpress/dataviews';
 
-import { ordersQuery, viewArgs, viewFromArgs } from '../listView';
+import type { OrderPage, OrderSummary } from '../api';
+import {
+	cursorTo,
+	ordersQuery,
+	viewArgs,
+	viewFromArgs,
+	withCursor,
+} from '../listView';
 
 const DEFAULT: View = {
 	type: 'table',
@@ -151,5 +158,54 @@ describe( 'the orders list view', () => {
 		expect( viewFromArgs( '?page=orillacart', DEFAULT ) ).toEqual(
 			DEFAULT
 		);
+	} );
+} );
+
+describe( 'the orders list’s pages', () => {
+	const shown = ( page: number, numbers: number[] ): OrderPage => ( {
+		orders: numbers.map(
+			( number ) => ( { number } ) as unknown as OrderSummary
+		),
+		total: 100,
+		page,
+		pages: 5,
+	} );
+	const view = ( page: number, search = '' ): View => ( {
+		...DEFAULT,
+		page,
+		search,
+	} );
+
+	it( 'goes on from the order shown last to the next page, and from the first to the page before', () => {
+		const next = cursorTo( view( 2 ), view( 3 ), shown( 2, [ 80, 79 ] ) );
+		expect( withCursor( ordersQuery( view( 3 ) ), next ) ).toMatchObject( {
+			page: 3,
+			after: 79,
+		} );
+		const back = cursorTo( view( 3 ), view( 2 ), shown( 3, [ 60, 59 ] ) );
+		expect( withCursor( ordersQuery( view( 2 ) ), back ) ).toMatchObject( {
+			page: 2,
+			before: 60,
+		} );
+	} );
+
+	it( 'asks a page by its number when it is not the next or the one before, or the list changed', () => {
+		expect(
+			cursorTo( view( 2 ), view( 5 ), shown( 2, [ 80 ] ) )
+		).toBeNull();
+		expect(
+			cursorTo( view( 2 ), view( 1 ), shown( 2, [ 80 ] ) )
+		).toBeNull();
+		expect(
+			cursorTo( view( 2 ), view( 3, 'ada' ), shown( 2, [ 80 ] ) )
+		).toBeNull();
+		expect( cursorTo( view( 2 ), view( 3 ), null ) ).toBeNull();
+		expect(
+			cursorTo( view( 2 ), view( 3 ), shown( 1, [ 99 ] ) )
+		).toBeNull();
+		const next = cursorTo( view( 2 ), view( 3 ), shown( 2, [ 80, 79 ] ) );
+		const query = withCursor( ordersQuery( view( 3, 'ada' ) ), next );
+		expect( query.after ).toBeUndefined();
+		expect( query.before ).toBeUndefined();
 	} );
 } );

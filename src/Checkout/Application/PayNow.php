@@ -131,7 +131,7 @@ final readonly class PayNow
             $this->checkStillSo($order);
         }
         // An order moved to a transfer waits for it as one placed that way does, keeping its stock for the shop's
-        // days: it counts against the few each shopper may have waiting (CheckoutService), or placing orders to pay
+        // days: it counts against the few each shopper may have waiting (UnpaidOrderLimit), or placing orders to pay
         // online and changing each here would hold a limited run with orders never paid.
         $offline = $this->paymentOptions->paidOffline();
         $most = $this->settings->current()->unpaidOrdersEach;

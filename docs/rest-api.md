@@ -126,6 +126,8 @@ The logged-in customer's orders, newest first. Whatever customer the query names
   - `currency` (string|null): matches `/^[A-Z]{3}$/`
   - `test` (string|null): one of yes, no
   - `source` (string|null): matches `/^[a-z][a-z0-9_]{0,19}(:[a-z0-9]([a-z0-9.-]{0,77}[a-z0-9])?)?$/D`
+  - `after` (int|null): more than 0
+  - `before` (int|null): more than 0
 
 ### `GET /account/orders/{id}`
 
@@ -1660,6 +1662,8 @@ Lists a page of orders, newest first, found by number, customer, product and mor
   - `currency` (string|null): matches `/^[A-Z]{3}$/`
   - `test` (string|null): one of yes, no
   - `source` (string|null): matches `/^[a-z][a-z0-9_]{0,19}(:[a-z0-9]([a-z0-9.-]{0,77}[a-z0-9])?)?$/D`
+  - `after` (int|null): more than 0
+  - `before` (int|null): more than 0
 
 ### `POST /orders`
 

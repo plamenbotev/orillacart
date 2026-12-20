@@ -52,7 +52,7 @@ final class ImportSchemesTest extends TestCase
         $this->shop->products->save(11, new SaveProduct('10', type: 'virtual'));
         $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Everywhere', '10')]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $this->owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 
     public function testWithoutASchemeListedNothingChanges(): void
@@ -68,7 +68,7 @@ final class ImportSchemesTest extends TestCase
         self::assertSame([['MwSt', '19', '1.9']], $this->taxes('DE'), 'the goods and their shipping');
         self::assertSame(['ioss', false], [$this->summary('DE')->importScheme, $this->summary('DE')->importCharges]);
 
-        $placed = $this->shop->checkout->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['ioss', 'IM2760000001'], [$order->importScheme, $order->importNumber]);
         $html = $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => '', 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null]]);
@@ -78,7 +78,7 @@ final class ImportSchemesTest extends TestCase
     public function testGoodsOverTheLimitGoAsExportsTheCustomerPayingAtTheBorder(): void
     {
         $this->schemes(new SaveImportRegistration('ioss', 'IM2760000001', '150'));
-        $this->shop->carts->add($this->owner, new AddToCart(10));
+        $this->shop->cartAdding->add($this->owner, new AddToCart(10));
 
         self::assertSame([], $this->taxes('DE'), '200 is over 150');
         $summary = $this->summary('DE');
@@ -89,10 +89,10 @@ final class ImportSchemesTest extends TestCase
     public function testAFeeGoesAsTheGoodsDoUnderAScheme(): void
     {
         $this->schemes(new SaveImportRegistration('ioss', 'IM2760000001', '150'));
-        $this->shop->carts->add($this->owner, new AddToCart(10));
+        $this->shop->cartAdding->add($this->owner, new AddToCart(10));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true, fee: '2', feeLabel: 'Handling'));
 
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('DE', payment: 'bank_transfer'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('DE', payment: 'bank_transfer'));
 
         self::assertSame(['2', '0'], [$summary->fees[0]->amount ?? null, $summary->feesTax], 'an export: no German VAT on the fee either');
     }
@@ -100,7 +100,7 @@ final class ImportSchemesTest extends TestCase
     public function testWithoutANumberTheGoodsGoAsExportsButServicesAreTaxedAsBefore(): void
     {
         $this->schemes(new SaveImportRegistration('ioss', null, '150'));
-        $this->shop->carts->add($this->owner, new AddToCart(11));
+        $this->shop->cartAdding->add($this->owner, new AddToCart(11));
 
         // The e-book is no import: taxed as the shop's settings say; the lamp and its shipping are not.
         self::assertSame([['MwSt', '19', '0']], $this->taxes('DE'));
@@ -124,7 +124,7 @@ final class ImportSchemesTest extends TestCase
         $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'DE'));
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::EuDestination, $this->vat));
         $this->schemes(new SaveImportRegistration('uk', 'GB123456789', '135'));
-        $belfast = $this->shop->checkout->summary($this->owner, new CheckoutDetails('GB', shippingPostcode: 'BT1 1AA'));
+        $belfast = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('GB', shippingPostcode: 'BT1 1AA'));
 
         self::assertSame([null, [['VAT', '20', '2']]], [$belfast->importScheme, array_map(static fn($tax): array => [$tax->name, $tax->percent, $tax->shipping], $belfast->taxes)], 'a sale inside the EU for goods: the destination\'s VAT under the One-Stop-Shop');
         self::assertSame('uk', $this->summary('GB')->importScheme, 'Great Britain is still an import');
@@ -135,7 +135,7 @@ final class ImportSchemesTest extends TestCase
         $this->schemes(new SaveImportRegistration('uk', 'GB123456789', '135'));
         self::assertSame([['VAT', '20', '2']], $this->taxes('GB'), '100');
 
-        $this->shop->carts->add($this->owner, new AddToCart(10));
+        $this->shop->cartAdding->add($this->owner, new AddToCart(10));
         self::assertSame([], $this->taxes('GB'), 'two lamps: 200');
         self::assertTrue($this->summary('GB')->importCharges);
     }
@@ -166,7 +166,7 @@ final class ImportSchemesTest extends TestCase
 
     private function summary(string $country): \OrillaCart\Checkout\Application\Dto\CheckoutView
     {
-        return $this->shop->checkout->summary($this->owner, new CheckoutDetails($country));
+        return $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails($country));
     }
 
     /** @return list<array{string, string, string}> each tax with its rate and what it charges on shipping */

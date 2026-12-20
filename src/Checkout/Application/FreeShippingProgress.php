@@ -18,7 +18,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
  */
 final readonly class FreeShippingProgress
 {
-    public function __construct(private CheckoutService $checkout) {}
+    public function __construct(private CheckoutSummary $checkout) {}
 
     public function of(CartOwner $owner): ?FreeShippingView
     {

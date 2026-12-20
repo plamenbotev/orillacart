@@ -59,9 +59,9 @@ final class GivenItemsTest extends TestCase
         self::assertSame([['product', 2, true], ['given', 1, false]], array_map(static fn(CartLineView $line): array => [$line->type, $line->quantity, $line->quantityChangeable], $lines));
         self::assertSame([true, 'Lamps: buy 2, get 1 free', '0'], [$lines[1]->givenBy !== null, $lines[1]->givenLabel, $lines[1]->total], 'free in the cart');
 
-        $this->shop->carts->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(5));
+        $this->shop->cartLines->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(5));
         self::assertSame([5, 1], array_map(static fn(CartLineView $line): int => $line->quantity, $this->lines($owner)), 'five: a sixth given');
-        $this->shop->carts->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(1));
+        $this->shop->cartLines->changeQuantity($owner, $lines[0]->id, new ChangeQuantity(1));
         self::assertCount(1, $this->lines($owner), 'one: none given');
     }
 
@@ -71,7 +71,7 @@ final class GivenItemsTest extends TestCase
         $owner = $this->cart(2);
 
         $this->expectException(CartRuleViolation::class);
-        $this->shop->carts->changeQuantity($owner, $this->lines($owner)[1]->id, new ChangeQuantity(3));
+        $this->shop->cartLines->changeQuantity($owner, $this->lines($owner)[1]->id, new ChangeQuantity(3));
     }
 
     public function testAShopperWhoRemovesTheItemGivenIsNotGivenItAgainUntilTheyAsk(): void
@@ -79,14 +79,14 @@ final class GivenItemsTest extends TestCase
         $this->lampOffer();
         $owner = $this->cart(2);
 
-        $this->shop->carts->remove($owner, $this->lines($owner)[1]->id);
+        $this->shop->cartLines->remove($owner, $this->lines($owner)[1]->id);
         self::assertCount(1, $this->lines($owner));
-        $this->shop->carts->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(5));
+        $this->shop->cartLines->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(5));
         self::assertCount(1, $this->lines($owner), 'not given again as the cart changes');
         $declined = array_values(array_filter($this->shop->promotionProgress->of($owner), static fn($promotion): bool => $promotion->declined));
         self::assertCount(1, $declined, 'the promotion block offers it back');
 
-        $this->shop->carts->restoreGiven($owner, $declined[0]->code);
+        $this->shop->cartLines->restoreGiven($owner, $declined[0]->code);
         self::assertSame([5, 1], array_map(static fn(CartLineView $line): int => $line->quantity, $this->lines($owner)));
     }
 
@@ -95,7 +95,7 @@ final class GivenItemsTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('', 'buy_get', '100', 'Lamps: buy 2, get 1 free', productIds: [10], automatic: true, buyQuantity: 2, getQuantity: 1, addsItems: false));
 
         self::assertCount(1, $this->lines($this->cart(2)), 'nothing added');
-        $summary = $this->shop->checkout->summary($this->cart(3), new \OrillaCart\Checkout\Application\Dto\CheckoutDetails());
+        $summary = $this->shop->checkoutSummary->summary($this->cart(3), new \OrillaCart\Checkout\Application\Dto\CheckoutDetails());
         self::assertSame('30', $summary->discount, 'the third the shopper added is free');
     }
 
@@ -179,18 +179,18 @@ final class GivenItemsTest extends TestCase
 
     private function cart(int $lamps): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $lamps))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $lamps))->newToken);
     }
 
     /** @return list<CartLineView> */
     private function lines(CartOwner $owner): array
     {
-        return $this->shop->carts->cart($owner)->cart->lines;
+        return $this->shop->cartReads->cart($owner)->cart->lines;
     }
 
     private function place(CartOwner $owner): int
     {
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
     }
 
     private function shippedOrder(): string

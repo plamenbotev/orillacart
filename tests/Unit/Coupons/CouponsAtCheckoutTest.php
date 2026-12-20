@@ -65,13 +65,13 @@ final class CouponsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1], [20, 1]);
 
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode(' spring '));
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
 
         self::assertSame(['50', '5', '9', '5', '1', '60'], [$summary->subtotal, $summary->discount, $summary->itemsTax, $summary->shipping, $summary->shippingTax, $summary->total], 'tax is on 45');
         self::assertSame([['SPRING', 'Spring sale', '5', null]], array_map(static fn($coupon): array => [$coupon->code, $coupon->description, $coupon->amount, $coupon->refused], $summary->coupons));
         self::assertSame(['4', '1'], [$summary->lines[0]->discount, $summary->lines[1]->discount]);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['60', '5', 'SPRING', '4'], [$order->total, $order->discountTotal, $order->discounts[0]->code, $order->lines[0]->discount]);
         self::assertSame(1, $this->shop->coupons->coupon(1)->uses);
@@ -91,7 +91,7 @@ final class CouponsAtCheckoutTest extends TestCase
                 self::assertSame([$reason, 'orillacart_coupon_refused'], [$e->getMessage(), $e->errorCode]);
             }
         }
-        self::assertSame([], $this->shop->checkout->summary($owner, new CheckoutDetails())->coupons, 'nothing was kept');
+        self::assertSame([], $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->coupons, 'nothing was kept');
     }
 
     public function testACouponForACategoryLeavesTheOtherItemsAndAmountsNeverGoBelowNothing(): void
@@ -126,9 +126,9 @@ final class CouponsAtCheckoutTest extends TestCase
         $second = $this->cart([20, 1]);
         $this->shop->checkoutCodes->applyCoupon($second, new CouponCode('ONCE'));
 
-        $placed = $this->shop->checkout->placeOrder($first, $this->order());
+        $placed = $this->shop->placement->placeOrder($first, $this->order());
         try {
-            $this->shop->checkout->placeOrder($second, $this->order());
+            $this->shop->placement->placeOrder($second, $this->order());
             self::fail('used up');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('The code ONCE does not apply: This code has been used up. Remove it to order.', $e->getMessage());
@@ -136,7 +136,7 @@ final class CouponsAtCheckoutTest extends TestCase
 
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('cancelled'), 1);
         self::assertSame(0, $this->shop->coupons->coupon(1)->uses);
-        self::assertSame('on_hold', $this->shop->checkout->placeOrder($second, $this->order())->status);
+        self::assertSame('on_hold', $this->shop->placement->placeOrder($second, $this->order())->status);
     }
 
     public function testPayNowOnAFailedOrderWhoseCodeWasUsedUpSinceIsRefused(): void
@@ -167,12 +167,12 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('ONCE', 'percent', '10', perCustomerLimit: 1);
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ONCE'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
         // The same customer uses the code on another order, then pays the first late.
         $again = $this->cart([20, 1]);
         $this->shop->checkoutCodes->applyCoupon($again, new CouponCode('ONCE'));
-        $this->shop->checkout->placeOrder($again, $this->order());
+        $this->shop->placement->placeOrder($again, $this->order());
 
         self::assertSame('the customer used the code ONCE, once a customer, on another order since', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'the order stays closed and the money goes back, saying why');
         self::assertSame(['failed', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
@@ -183,12 +183,12 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
         // The first order closed, so the next is their first: it takes the code again. Then the first is paid late.
         $again = $this->cart([20, 1]);
         $this->shop->checkoutCodes->applyCoupon($again, new CouponCode('WELCOME'));
-        $this->shop->checkout->placeOrder($again, $this->order());
+        $this->shop->placement->placeOrder($again, $this->order());
 
         self::assertSame('the customer ordered since, and the code WELCOME is for a first order only', $this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'the order stays closed and the money goes back, saying why');
         self::assertSame(['failed', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
@@ -201,7 +201,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
         // Priced as a first order before the other was placed, counted after it.
         $priced = new AppliedCoupon('WELCOME', '', '4', false, [0 => '4']);
-        $this->shop->checkout->placeOrder($owner, $this->order());
+        $this->shop->placement->placeOrder($owner, $this->order());
 
         $this->expectException(CouponRuleViolation::class);
         $this->expectExceptionMessage('The code WELCOME is for a first order only. Remove it and try again.');
@@ -226,13 +226,13 @@ final class CouponsAtCheckoutTest extends TestCase
     {
         $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);
         $this->coupon('MINE', 'percent', '5', perCustomerLimit: 1);
-        $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order());
+        $this->shop->placement->placeOrder($this->cart([20, 1]), $this->order());
 
         foreach (['WELCOME' => 'This code is for a first order only.', 'MINE' => null] as $code => $reason) {
             $owner = $this->cart([10, 1]);
             $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode($code));
             try {
-                $this->shop->checkout->placeOrder($owner, $this->order());
+                $this->shop->placement->placeOrder($owner, $this->order());
                 self::assertNull($reason, $code);
             } catch (CheckoutRuleViolation $e) {
                 self::assertStringContainsString((string) $reason, $e->getMessage());
@@ -241,7 +241,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('MINE'));
         $this->expectExceptionMessage('You have already used this code.');
-        $this->shop->checkout->placeOrder($owner, $this->order());
+        $this->shop->placement->placeOrder($owner, $this->order());
     }
 
     /** Design 62: a test order makes no customer of anyone, so the first real order still counts as the first. */
@@ -253,7 +253,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         self::assertSame('WELCOME', $this->shop->orders->order($placed->number)->discounts[0]->code ?? null, 'the first real order keeps its first-order code');
     }
 
@@ -262,7 +262,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('TEN', 'percent', '10');
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TEN'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
 
         $edited = $this->shop->editing->edit($placed->number, new EditOrderItems([new EditedItem(10, 2)], "rate:{$this->rate}"), 1);
 
@@ -275,7 +275,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
 
         $edited = $this->shop->editing->edit($placed->number, new EditOrderItems([new EditedItem(10, 2)], "rate:{$this->rate}"), 1);
 
@@ -288,10 +288,10 @@ final class CouponsAtCheckoutTest extends TestCase
         self::assertStringStartsWith('AUTO-', $discount->code);
 
         $small = $this->cart([10, 1]);
-        self::assertSame('0', $this->shop->checkout->summary($small, new CheckoutDetails())->discount, 'under 60');
+        self::assertSame('0', $this->shop->checkoutSummary->summary($small, new CheckoutDetails())->discount, 'under 60');
 
         $large = $this->cart([10, 2]);
-        $summary = $this->shop->checkout->summary($large, new CheckoutDetails());
+        $summary = $this->shop->checkoutSummary->summary($large, new CheckoutDetails());
         self::assertSame([['10 % off orders over 60', '8', true]], array_map(static fn($coupon): array => [$coupon->description, $coupon->amount, $coupon->automatic], $summary->coupons));
         try {
             $this->shop->checkoutCodes->applyCoupon($large, new CouponCode($discount->code));
@@ -302,7 +302,7 @@ final class CouponsAtCheckoutTest extends TestCase
 
         $this->coupon('TEN', 'order_amount', '10', combines: true);
         $this->shop->checkoutCodes->applyCoupon($large, new CouponCode('TEN'));
-        $placed = $this->shop->checkout->placeOrder($large, $this->order());
+        $placed = $this->shop->placement->placeOrder($large, $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([[true, '8'], [false, '10']], array_map(static fn($used): array => [$used->automatic, $used->amount], $order->discounts), 'the code takes off what the automatic discount left');
         self::assertSame(1, $this->shop->coupons->coupon($discount->id)->uses);
@@ -316,7 +316,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $cart = $this->cart([10, 2]);
 
         $this->shop->checkoutCodes->applyCoupon($cart, new CouponCode('TEN'));
-        self::assertSame(['8', '10'], array_map(static fn($coupon): string => $coupon->amount, $this->shop->checkout->summary($cart, new CheckoutDetails())->coupons), 'an automatic discount that does not combine still goes with a code');
+        self::assertSame(['8', '10'], array_map(static fn($coupon): string => $coupon->amount, $this->shop->checkoutSummary->summary($cart, new CheckoutDetails())->coupons), 'an automatic discount that does not combine still goes with a code');
 
         $this->shop->checkoutCodes->removeCoupon($cart, 'TEN');
         try {
@@ -335,7 +335,7 @@ final class CouponsAtCheckoutTest extends TestCase
 
         $this->shop->checkoutCodes->applyCoupon($cart, new CouponCode('BIG'));
 
-        self::assertSame(['8', '5'], array_map(static fn($coupon): string => $coupon->amount, $this->shop->checkout->summary($cart, new CheckoutDetails())->coupons), '80 of items, though 72 is left after the first discount');
+        self::assertSame(['8', '5'], array_map(static fn($coupon): string => $coupon->amount, $this->shop->checkoutSummary->summary($cart, new CheckoutDetails())->coupons), '80 of items, though 72 is left after the first discount');
     }
 
     public function testAPerCustomerLimitCountsTheAccountBeforeTheEmailIsKnown(): void
@@ -345,7 +345,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $first = $this->cart([10, 1]);
         $first = new CartOwner($first->token, $ada);
         $this->shop->checkoutCodes->applyCoupon($first, new CouponCode('ONCE'));
-        $this->shop->checkout->placeOrder($first, $this->order());
+        $this->shop->placement->placeOrder($first, $this->order());
 
         $again = new CartOwner($this->cart([10, 1])->token, $ada);
         $this->expectExceptionMessage('You have already used this code.');
@@ -437,13 +437,13 @@ final class CouponsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('SHIP'));
 
-        self::assertSame('0', $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"))->shipping, 'the cheapest is free');
-        self::assertSame('15', $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$express}"))->shipping, 'express still costs what it costs');
+        self::assertSame('0', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"))->shipping, 'the cheapest is free');
+        self::assertSame('15', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$express}"))->shipping, 'express still costs what it costs');
 
         $this->shop->coupons->create(new SaveCoupon('ALLSHIP', 'free_shipping', '0', freeShippingEveryRate: true));
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ALLSHIP'));
-        self::assertSame('0', $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$express}"))->shipping, 'unless the code gives every way');
+        self::assertSame('0', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$express}"))->shipping, 'unless the code gives every way');
     }
 
     public function testAFreePickupIsNoWayToShipForFreeShipping(): void
@@ -453,7 +453,7 @@ final class CouponsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('SHIP'));
 
-        self::assertSame('0', $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"))->shipping, 'delivery is free, though collecting costs nothing too');
+        self::assertSame('0', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"))->shipping, 'delivery is free, though collecting costs nothing too');
     }
 
     public function testAGuestsFirstOrderDiscountThatWouldTakeTheOrderBelowTheMinimumIsLeftOutNotAnEndlessRefusal(): void
@@ -463,9 +463,9 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('', 'percent', '10', 'Welcome: 10 % off a first order', firstOrderOnly: true, automatic: true));
         $owner = $this->cart([10, 1]);
 
-        $seen = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $seen = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['0', null], [$seen->discount, $seen->minimumShort], '40, above the minimum of 38');
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
         self::assertSame($seen->total, $this->shop->orders->order($placed->number)->total, 'at what she saw: 10 % off would leave 36, below the minimum');
     }
 
@@ -473,21 +473,21 @@ final class CouponsAtCheckoutTest extends TestCase
     {
         $this->shop->coupons->create(new SaveCoupon('', 'free_gift', '0', 'A shade with orders over 50', minSubtotal: '50', combines: true, automatic: true, getQuantity: 1, giftProductId: 20));
 
-        $small = $this->shop->checkout->summary($this->cart([10, 1]), new CheckoutDetails('BG'));
+        $small = $this->shop->checkoutSummary->summary($this->cart([10, 1]), new CheckoutDetails('BG'));
         self::assertCount(1, $small->lines, 'under 50');
 
         $owner = $this->cart([10, 2]);
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame([['Lamp', 2, '80', '0', false], ['Shade', 1, '10', '10', true]], array_map(static fn($line): array => [$line->name, $line->quantity, $line->total, $line->discount, $line->gift], $summary->lines));
         self::assertSame(['90', '10', '16', '102'], [$summary->subtotal, $summary->discount, $summary->itemsTax, $summary->total], 'the gift costs nothing, and nothing in tax');
         self::assertSame([['A shade with orders over 50', '10']], array_map(static fn($coupon): array => [$coupon->description, $coupon->amount], $summary->coupons));
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([['Lamp', '0'], ['Shade', '10']], array_map(static fn($line): array => [$line->name, $line->discount], $order->lines));
         self::assertSame('102', $order->total);
 
-        $own = $this->shop->checkout->summary($this->cart([10, 2], [20, 2]), new CheckoutDetails('BG'));
+        $own = $this->shop->checkoutSummary->summary($this->cart([10, 2], [20, 2]), new CheckoutDetails('BG'));
         self::assertSame([['Lamp', 2, '0'], ['Shade', 2, '10']], array_map(static fn($line): array => [$line->name, $line->quantity, $line->discount], $own->lines), 'a shade in the cart is made free, none added; the gift does not count towards the order');
     }
 
@@ -527,15 +527,15 @@ final class CouponsAtCheckoutTest extends TestCase
     {
         $this->shop->coupons->create(new SaveCoupon('', 'percent', '10', 'Welcome: 10 % off a first order', firstOrderOnly: true, automatic: true));
         $first = $this->cart([10, 1]);
-        $seen = $this->shop->checkout->summary($first, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $seen = $this->shop->checkoutSummary->summary($first, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame('0', $seen->discount, 'not before the email says who it is');
 
-        $placed = $this->shop->checkout->placeOrder($first, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
+        $placed = $this->shop->placement->placeOrder($first, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
         self::assertNotSame($seen->total, $this->shop->orders->order($placed->number)->total, 'her first order: less than she saw, which goes through');
 
         $again = $this->cart([10, 1]);
-        $seen = $this->shop->checkout->summary($again, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
-        $placed = $this->shop->checkout->placeOrder($again, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
+        $seen = $this->shop->checkoutSummary->summary($again, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $placed = $this->shop->placement->placeOrder($again, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', expectedTotal: $seen->total));
         self::assertSame($seen->total, $this->shop->orders->order($placed->number)->total, 'coming back, she orders at what she saw, not a "total changed" loop');
     }
 
@@ -545,13 +545,13 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('ONCE', 'percent', '5', perCustomerLimit: 1);
         $first = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($first, new CouponCode('ONCE'));
-        $this->shop->checkout->placeOrder($first, $this->order());
+        $this->shop->placement->placeOrder($first, $this->order());
 
         foreach (['WELCOME' => 'This code is for a first order only.', 'ONCE' => 'You have already used this code.'] as $code => $reason) {
             $owner = $this->cart([10, 1]);
             $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode($code));
             try {
-                $this->shop->checkout->placeOrder($owner, new PlaceOrder('Ada+again@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
+                $this->shop->placement->placeOrder($owner, new PlaceOrder('Ada+again@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
                 self::fail("{$code} again");
             } catch (CheckoutRuleViolation $e) {
                 self::assertSame("The code {$code} does not apply: {$reason} Remove it to order.", $e->getMessage());
@@ -564,12 +564,12 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->coupon('ONCE', 'percent', '10', usageLimit: 1);
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ONCE'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
         $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
         self::assertSame(0, $this->shop->coupons->coupon(1)->uses);
         $other = $this->cart([20, 1]);
         $this->shop->checkoutCodes->applyCoupon($other, new CouponCode('ONCE'));
-        $this->shop->checkout->placeOrder($other, new PlaceOrder('grace@example.com', new AddressData('Grace', 'Hopper', '2 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0001'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
+        $this->shop->placement->placeOrder($other, new PlaceOrder('grace@example.com', new AddressData('Grace', 'Hopper', '2 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0001'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
         self::assertSame(1, $this->shop->coupons->coupon(1)->uses);
 
         return $placed;
@@ -590,7 +590,7 @@ final class CouponsAtCheckoutTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($lines as [$product, $quantity]) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
         }
 
         return $owner;

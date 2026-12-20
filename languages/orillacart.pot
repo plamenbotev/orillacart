@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-20T05:39:50+00:00\n"
+"POT-Creation-Date: 2026-12-20T08:21:02+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -24,15 +24,15 @@ msgstr ""
 msgid "Brings a network's OrillaCart shops up to date after an update and shows how it goes in the network admin, also when the main site does not run the shop. Not needed when OrillaCart is on for the whole network."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:46
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:72
 msgid "An assistant prepared a cart for you at this shop. Opening it adds its items to the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:48
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:74
 msgid "Open the cart"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:53
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:79
 msgid "A cart prepared for you"
 msgstr ""
 
@@ -167,7 +167,7 @@ msgid "Yes, do it"
 msgstr ""
 
 #: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:108
-#: src/Platform/Health/HealthStatusReport.php:78
+#: src/Platform/Health/HealthStatusReport.php:83
 #: build/admin/settings.js:1
 msgid "No"
 msgstr ""
@@ -1642,81 +1642,81 @@ msgstr ""
 msgid "The shop makes no e-invoices."
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:27
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:26
 msgid "The shop’s background jobs"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:34
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:33
 msgid "Open Background jobs"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:37
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:36
 msgid "Nothing runs the shop’s background jobs"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:39
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:38
 msgid "WP-Cron is turned off (DISABLE_WP_CRON) and no worker is running, so order emails, the search index and the reports wait. Have the server run \"wp cron event run --due-now\" every minute, or run workers: wp orillacart jobs work --loop."
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:40
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:39
 msgid "No worker is running and WP-Cron has not run lately, so order emails, the search index and the reports wait. Make sure WP-Cron runs every minute, or run workers: wp orillacart jobs work --loop."
 msgstr ""
 
 #. translators: %d: failed jobs
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:49
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:48
 #, php-format
 msgid "%d background job of the shop failed"
 msgid_plural "%d background jobs of the shop failed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:52
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:51
 msgid "They are kept with their errors: retry them once the cause is fixed, or delete them."
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:59
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:58
 msgid "The shop’s background jobs run"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:60
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:59
 msgid "Workers run them."
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:60
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:59
 msgid "WP-Cron runs them."
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:69
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:68
 msgid "Jobs run by"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:70
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:69
 msgid "workers"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:72
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:71
 #: build/admin/extensions.js:12
 msgid "nothing"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:74
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:73
 #: build/admin/jobs.js:12
 msgid "Workers"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:75
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:74
 msgid "WP-Cron last ran the jobs"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:75
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:74
 msgid "never"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:77
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:76
 msgid "Jobs due"
 msgstr ""
 
-#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:78
+#: src/Jobs/Infrastructure/WordPress/Admin/JobsHealth.php:77
 msgid "Failed jobs"
 msgstr ""
 
@@ -1805,7 +1805,7 @@ msgstr ""
 #: src/Ordering/Infrastructure/WordPress/Admin/OrdersPage.php:20
 #: src/Ordering/Infrastructure/WordPress/Hooks/OrdersInAdminBar.php:30
 #: src/Ordering/Infrastructure/WordPress/Hooks/OrdersInAdminBar.php:33
-#: src/Platform/Health/HealthStatusReport.php:65
+#: src/Platform/Health/HealthStatusReport.php:70
 #: src/Shared/WordPress/MenuGroup.php:27
 #: var/i18n/templates.php:596
 #: build/admin/customers.js:11
@@ -2040,110 +2040,110 @@ msgstr ""
 msgid "Stripe’s last notification"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:42
+#: src/Platform/Health/HealthStatusReport.php:28
 msgid "The shop"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:43
+#: src/Platform/Health/HealthStatusReport.php:29
 msgid "OrillaCart version"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:47
+#: src/Platform/Health/HealthStatusReport.php:33
 msgid "WordPress"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:48
+#: src/Platform/Health/HealthStatusReport.php:34
 msgid "Server"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:64
+#: src/Platform/Health/HealthStatusReport.php:69
 #: src/Search/Infrastructure/WordPress/Admin/SearchHealth.php:80
 msgid "Published products"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:66
+#: src/Platform/Health/HealthStatusReport.php:71
 #: build/admin/customers.js:2
 msgid "Customer accounts"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:77
+#: src/Platform/Health/HealthStatusReport.php:82
 #: build/admin/settings.js:1
 msgid "Yes"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:81
+#: src/Platform/Health/HealthStatusReport.php:86
 #: src/Platform/WordPress/Admin/DatabaseHealth.php:59
 #: build/admin/extensions.js:23
 #: build/admin/extensions.js:29
 msgid "Version"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:82
+#: src/Platform/Health/HealthStatusReport.php:87
 msgid "Site address"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:83
+#: src/Platform/Health/HealthStatusReport.php:88
 msgid "Multisite"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:84
+#: src/Platform/Health/HealthStatusReport.php:89
 #: build/admin/emails.js:1
 msgid "Language"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:85
+#: src/Platform/Health/HealthStatusReport.php:90
 msgid "Time zone"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:86
+#: src/Platform/Health/HealthStatusReport.php:91
 msgid "Theme"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:87
+#: src/Platform/Health/HealthStatusReport.php:92
 msgid "Active plugins"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:88
+#: src/Platform/Health/HealthStatusReport.php:93
 msgid "Object cache"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:89
+#: src/Platform/Health/HealthStatusReport.php:94
 msgid "WP-Cron off (DISABLE_WP_CRON)"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:90
+#: src/Platform/Health/HealthStatusReport.php:95
 msgid "Debug mode (WP_DEBUG)"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:91
+#: src/Platform/Health/HealthStatusReport.php:96
 msgid "Memory limit (WP_MEMORY_LIMIT)"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:104
+#: src/Platform/Health/HealthStatusReport.php:109
 msgid "PHP"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:105
+#: src/Platform/Health/HealthStatusReport.php:110
 msgid "Database"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:106
+#: src/Platform/Health/HealthStatusReport.php:111
 msgid "Web server"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:107
+#: src/Platform/Health/HealthStatusReport.php:112
 msgid "PHP memory limit"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:108
+#: src/Platform/Health/HealthStatusReport.php:113
 msgid "PHP time limit"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:109
+#: src/Platform/Health/HealthStatusReport.php:114
 msgid "Largest upload"
 msgstr ""
 
-#: src/Platform/Health/HealthStatusReport.php:110
+#: src/Platform/Health/HealthStatusReport.php:115
 msgid "PHP extensions the shop uses"
 msgstr ""
 
@@ -2831,25 +2831,25 @@ msgstr ""
 msgid "Specifications"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:46
+#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:47
 msgid "Add the product to your cart from its page in this shop."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:46
-#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:58
-#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:60
+#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:47
+#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:59
+#: src/Storefront/Infrastructure/WordPress/Hooks/AddToCartWithoutScript.php:61
 msgid "Not added to the cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:81
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:84
 msgid "Bring back the cart you left at checkout to this browser? Items already in your cart here stay, and the reminded ones join them. The link works once."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:83
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:86
 msgid "Bring back my cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:85
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:88
 msgid "Your cart"
 msgstr ""
 

@@ -24,7 +24,7 @@ final class DoctrinePriceRuleRepository implements PriceRuleRepository
     public function all(): array
     {
         /** @var list<PriceRule> */
-        return $this->entityManager->getRepository(PriceRule::class)->findBy([], ['name' => 'ASC']);
+        return $this->entityManager->getRepository(PriceRule::class)->findBy([], ['name' => 'ASC', 'id' => 'ASC']);
     }
 
     public function active(): array

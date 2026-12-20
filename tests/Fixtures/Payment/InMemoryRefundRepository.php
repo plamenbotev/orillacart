@@ -22,12 +22,10 @@ final class InMemoryRefundRepository implements RefundRepository
     {
         if ($lock) {
             $this->transactions?->locked("refund:{$id}");
-
-            return $this->refunds[$id] ?? null;
         }
         $refund = $this->refunds[$id] ?? null;
 
-        return $refund === null ? null : $this->read($refund);
+        return $refund === null || $lock ? $refund : $this->read($refund);
     }
 
     /** A refund read without a lock, as the transactions keep it: locked later in the same one is refused (PLAN 1127). */
@@ -38,24 +36,32 @@ final class InMemoryRefundRepository implements RefundRepository
         return $refund;
     }
 
+    /** A refund read locked: only in a transaction, and not after an unlocked read of it in the same one. */
+    private function lockedRead(Refund $refund): Refund
+    {
+        $this->transactions?->locked("refund:{$refund->id()}");
+
+        return $refund;
+    }
+
     /** Letter case aside, as the column's _ci collation compares (PLAN 1160). */
-    public function findByProviderReference(string $gateway, string $reference): ?Refund
+    public function findByProviderReference(string $gateway, string $reference, bool $lock = false): ?Refund
     {
         foreach ($this->refunds as $refund) {
             if ($refund->gateway() !== null && $refund->providerReference() !== null && MappedKeys::same($refund->gateway(), $gateway) && MappedKeys::same($refund->providerReference(), $reference)) {
-                return $refund;
+                return $lock ? $this->lockedRead($refund) : $this->read($refund);
             }
         }
 
         return null;
     }
 
-    public function ofOrder(int $orderId): array
+    public function ofOrder(int $orderId, bool $lock = false): array
     {
         $found = array_values(array_filter($this->refunds, static fn(Refund $refund): bool => $refund->orderId() === $orderId));
         usort($found, static fn(Refund $a, Refund $b): int => $a->id() <=> $b->id());
 
-        return $found;
+        return array_map($lock ? $this->lockedRead(...) : $this->read(...), $found);
     }
 
     public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array

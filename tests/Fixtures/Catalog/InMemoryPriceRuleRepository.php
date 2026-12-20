@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Catalog;
 
 use OrillaCart\Catalog\Domain\PriceRule;
 use OrillaCart\Catalog\Domain\PriceRuleRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryPriceRuleRepository implements PriceRuleRepository
@@ -14,10 +15,13 @@ final class InMemoryPriceRuleRepository implements PriceRuleRepository
     public array $rules = [];
     private int $nextId = 1;
 
+    public function __construct(private readonly ?ImmediateTransactions $transactions = null) {}
+
     public function all(): array
     {
         $rules = array_values($this->rules);
-        usort($rules, static fn(PriceRule $a, PriceRule $b): int => $a->name() <=> $b->name());
+        // By name as the column's _ci collation sorts, then the first made first (PLAN 1160).
+        usort($rules, static fn(PriceRule $a, PriceRule $b): int => [MappedKeys::order($a->name(), $b->name()), $a->id()] <=> [0, $b->id()]);
 
         return $rules;
     }
@@ -34,6 +38,7 @@ final class InMemoryPriceRuleRepository implements PriceRuleRepository
 
     public function save(PriceRule $rule): void
     {
+        $this->transactions?->written('A price rule');
         MappedKeys::refuseTooLong($rule);
         $id = new \ReflectionProperty(PriceRule::class, 'id');
         if ($id->getValue($rule) === null) {
@@ -44,6 +49,7 @@ final class InMemoryPriceRuleRepository implements PriceRuleRepository
 
     public function delete(PriceRule $rule): void
     {
+        $this->transactions?->written('A price rule');
         unset($this->rules[$rule->id()]);
     }
 }

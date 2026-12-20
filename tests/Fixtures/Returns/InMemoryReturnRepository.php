@@ -48,6 +48,8 @@ final class InMemoryReturnRepository implements ReturnRepository
     public function forOrder(int $orderId, bool $lock = false): array
     {
         $found = array_values(array_filter($this->returns, static fn(ItemReturn $return): bool => $return->orderId() === $orderId));
+        // As the database sorts them: by when they were asked for, then by id (PLAN 1160).
+        usort($found, static fn(ItemReturn $a, ItemReturn $b): int => [$a->requestedAt(), $a->id()] <=> [$b->requestedAt(), $b->id()]);
         if ($lock) {
             foreach ($found as $return) {
                 $this->transactions?->locked("return:{$return->id()}");

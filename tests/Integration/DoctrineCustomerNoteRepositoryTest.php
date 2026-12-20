@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Customers\CustomerNoteRepositoryContract;
 /** The notes about customers in MySQL, to the same contract as the tests' (InMemoryCustomerNotesTest). */
 final class DoctrineCustomerNoteRepositoryTest extends CustomerNoteRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -25,11 +25,11 @@ final class DoctrineCustomerNoteRepositoryTest extends CustomerNoteRepositoryCon
 
     protected function notes(): CustomerNoteRepository
     {
-        return new DoctrineCustomerNoteRepository($this->entities());
+        return new DoctrineCustomerNoteRepository($this->entities(), $this->loaded());
     }
 
     private function clean(): void
     {
-        $this->deleteOwn('customer_notes', 'customer_id BETWEEN ' . self::CUSTOMER . ' AND ' . (self::CUSTOMER + 2));
+        $this->deleteOwn('customer_notes', 'customer_id BETWEEN %d AND %d', self::CUSTOMER, self::CUSTOMER + 2);
     }
 }

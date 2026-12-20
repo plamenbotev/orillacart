@@ -11,10 +11,11 @@ use OrillaCart\Agents\Domain\AgentLinkRepository;
 use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function find(int $id): ?AgentLink
     {
@@ -91,6 +92,7 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
             $query->setParameter('platforms', array_values($platforms), ArrayParameterType::STRING);
         }
         $removed = $query->execute();
+        $this->loaded->reread(AgentLink::class);
 
         return \is_int($removed) ? $removed : 0;
     }
@@ -103,6 +105,7 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
     private function deleted(string $where, int|\DateTimeImmutable $value): int
     {
         $removed = $this->entityManager->createQuery('DELETE FROM ' . AgentLink::class . ' l WHERE ' . $where)->setParameter('value', $value)->execute();
+        $this->loaded->reread(AgentLink::class);
 
         return \is_int($removed) ? $removed : 0;
     }

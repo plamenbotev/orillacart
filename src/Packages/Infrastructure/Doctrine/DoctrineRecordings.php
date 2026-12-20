@@ -7,10 +7,11 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Packages\Application\Recordings;
 use OrillaCart\Packages\Domain\ExtensionRecording;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineRecordings implements Recordings
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function save(ExtensionRecording $recording): void
     {
@@ -22,6 +23,7 @@ final readonly class DoctrineRecordings implements Recordings
         $oldest = $kept[0] ?? null;
         if ($oldest instanceof ExtensionRecording) {
             $this->entityManager->createQuery('DELETE FROM ' . ExtensionRecording::class . ' r WHERE r.extension = :e AND r.id < :id')->setParameters(['e' => $recording->extension(), 'id' => $oldest->id()])->execute();
+            $this->loaded->reread(ExtensionRecording::class);
         }
     }
 
@@ -47,15 +49,18 @@ final readonly class DoctrineRecordings implements Recordings
     public function forgetBefore(\DateTimeImmutable $before): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRecording::class . ' r WHERE r.recordedAt < :before')->setParameter('before', $before)->execute();
+        $this->loaded->reread(ExtensionRecording::class);
     }
 
     public function forgetMentioning(string $text): void
     {
         RowsHoldingEmail::forget($this->entityManager, ExtensionRecording::class, ['what', 'message', 'data'], $text);
+        $this->loaded->reread(ExtensionRecording::class);
     }
 
     public function forgetExtension(string $extension): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRecording::class . ' r WHERE r.extension = :e')->setParameter('e', $extension)->execute();
+        $this->loaded->reread(ExtensionRecording::class);
     }
 }

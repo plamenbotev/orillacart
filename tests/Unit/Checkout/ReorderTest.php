@@ -30,9 +30,9 @@ final class ReorderTest extends TestCase
 
     public function testTheOrdersItemsGoInTheCartAgainAtTodaysPricesAndThoseNotForSaleStayOut(): void
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
-        $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart(30))->newToken ?? $owner->token);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(30))->newToken ?? $owner->token);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
         $this->shop->products->save(20, new SaveProduct('9', 'virtual'));
         $this->shop->products->save(30, new SaveProduct('12', 'virtual', purchasable: false));
 

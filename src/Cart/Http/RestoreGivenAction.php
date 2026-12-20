@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartLineChanges;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class RestoreGivenAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CartService $carts,
+        private CartLineChanges $carts,
         private CartCookie $cookie,
         private JsonResponder $responder,
     ) {}

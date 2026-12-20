@@ -106,9 +106,9 @@ final class OrderWordsTest extends TestCase
         // The shopper's request is in German: the page's language, which its calls carry.
         $this->shop->languages->locale = 'de_DE';
         $silver = $this->shop->products->product(20)->attributes[0]->options[1]->id;
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, [$silver], personalisation: ["f{$this->form}_engrave" => 'yes']))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, [$silver], personalisation: ["f{$this->form}_engrave" => 'yes']))->newToken);
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:1', payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:1', payment: 'bank_transfer'))->number;
     }
 
     /**

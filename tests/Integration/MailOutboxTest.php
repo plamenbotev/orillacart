@@ -13,6 +13,7 @@ use OrillaCart\Notifications\Application\OutboxMailer;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineQueuedMails;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressMailer;
+use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\NullLogger;
@@ -135,7 +136,7 @@ final class MailOutboxTest extends RestTestCase
         $entities = new \ReflectionProperty(DoctrineTransactions::class, 'entityManager')->getValue($this->transactions());
         self::assertInstanceOf(EntityManagerInterface::class, $entities);
 
-        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs(), new DoctrineQueuedMails($entities), new NativeClock());
+        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs(), new DoctrineQueuedMails($entities, new DoctrineLoadedEntities($entities)), new NativeClock());
     }
 
     private function transactions(): Transactions

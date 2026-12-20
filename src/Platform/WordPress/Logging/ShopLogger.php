@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Logging;
 
-use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 use OrillaCart\Shared\Security\LoggedText;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Log\AbstractLogger;
@@ -17,10 +16,13 @@ use Psr\Log\LogLevel;
  * filled in and whatever its numbers: a courier that fails for a hundred orders is one row that shows the latest,
  * not a hundred, and a site keeps no more than MAX_ROWS of them, the latest seen. Emails and VAT numbers are left
  * out of what is kept (LoggedText); a row keeps instead a mark made of each email it was about, a signature only
- * this site can make, so that erasing a person finds the rows about them. They are written when the request ends, outside any transaction that might roll
- * them back with the work that failed (a worker's after each batch, and once the first has waited a minute), straight through WordPress's database (never Doctrine's, whose entity
- * manager a failure may have closed). Each goes to the site it happened on: a process that goes through a
- * network's sites logs on several, each site's container with a logger of its own.
+ * this site can make, so that erasing a person finds the rows about them. They are written when the request ends (a
+ * worker's after each batch, and once the first has waited a minute), through ProblemRows: once the transaction open
+ * then has ended, in one of their own, so they are never rolled back with the work that failed (PLAN 1172). Each goes
+ * to the site it happened on: a process that goes through a network's sites logs on several, each site's container
+ * with a logger of its own.
+ *
+ * @phpstan-import-type Problem from ProblemRows
  */
 final class ShopLogger extends AbstractLogger
 {
@@ -34,10 +36,11 @@ final class ShopLogger extends AbstractLogger
     /** How many people one row is marked as being about. */
     private const int MAX_ABOUT = 12;
 
-    /** @var array<string, array{table: string, fingerprint: string, level: string, message: string, about: string, count: int, first: string, last: string}> by table and fingerprint */
+    /** @var array<string, Problem> by table and fingerprint */
     private array $waiting = [];
     /** When the first of those waiting came. */
     private ?int $since = null;
+    private bool $flushing = false;
 
     /**
      * The loggers with something waiting, flushed together when the process ends and after each batch a worker
@@ -48,7 +51,11 @@ final class ShopLogger extends AbstractLogger
     private static array $loggers = [];
     private static bool $hooked = false;
 
-    public function __construct(private readonly DebugLogLogger $debugLog, private readonly ?Signatures $signatures = null) {}
+    /**
+     * @param \Closure(): ProblemRows $rows where the problems are kept, asked for when they are written: the
+     *                                     database's own services log through this logger
+     */
+    public function __construct(private readonly DebugLogLogger $debugLog, private readonly \Closure $rows, private readonly ?Signatures $signatures = null) {}
 
     /**
      * @param array<array-key, mixed> $context
@@ -97,19 +104,9 @@ final class ShopLogger extends AbstractLogger
                 add_action('orillacart_jobs_worked', self::flushAll(...));
             }
         }
-        // Never inside a transaction: on WordPress's handle the rows would be rolled back with the work that failed.
-        if ((\count($this->waiting) >= self::FLUSH_AT || time() - $this->since >= self::FLUSH_AFTER_SECONDS) && !self::inTransaction()) {
+        if (\count($this->waiting) >= self::FLUSH_AT || time() - $this->since >= self::FLUSH_AFTER_SECONDS) {
             $this->flush();
         }
-    }
-
-    /** Whether a transaction of the shop's is open on WordPress's database handle, which the shop shares. */
-    private static function inTransaction(): bool
-    {
-        global $wpdb;
-        $handle = $wpdb instanceof \wpdb ? $wpdb->__get('dbh') : null;
-
-        return \is_object($handle) && LostTransaction::on($handle)->depth() > 0;
     }
 
     /**
@@ -141,40 +138,24 @@ final class ShopLogger extends AbstractLogger
         }
     }
 
-    /** Writes what waits; a database that is not there (or a table not made yet) loses it, as debug.log has it. */
+    /** Hands what waits to be kept; they are written once the transaction open now has ended (ProblemRows). */
     public function flush(): void
     {
-        global $wpdb;
-        if ($this->waiting === [] || !$wpdb instanceof \wpdb) {
+        if ($this->waiting === [] || $this->flushing) {
             return;
         }
-        $waiting = $this->waiting;
+        $waiting = array_values($this->waiting);
         $this->waiting = [];
         $this->since = null;
         unset(self::$loggers[spl_object_id($this)]);
-        $suppressed = $wpdb->suppress_errors(true);
-        $tables = [];
-        foreach ($waiting as $problem) {
-            $tables[$problem['table']] = true;
-            $wpdb->query((string) $wpdb->prepare(
-                'INSERT INTO %i (fingerprint, level, message, about, count, first_at, last_at) VALUES (%s, %s, %s, %s, %d, %s, %s) ON DUPLICATE KEY UPDATE count = count + VALUES(count), last_at = VALUES(last_at), message = VALUES(message), about = VALUES(about)',
-                $problem['table'],
-                $problem['fingerprint'],
-                $problem['level'],
-                $problem['message'],
-                $problem['about'],
-                $problem['count'],
-                $problem['first'],
-                $problem['last'],
-            ));
+        // What the writing logs (a database gone) waits for the next time, and does not ask for this again now.
+        $this->flushing = true;
+        try {
+            ($this->rows)()->keep($waiting);
+        } catch (\Throwable) {
+            // A database that is not there loses them, as debug.log has them.
+        } finally {
+            $this->flushing = false;
         }
-        // No more than MAX_ROWS a site: whatever makes a new problem of every request cannot fill the table.
-        foreach (array_keys($tables) as $table) {
-            $rows = (int) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i', $table));
-            if ($rows > self::MAX_ROWS) {
-                $wpdb->query((string) $wpdb->prepare('DELETE FROM %i ORDER BY last_at ASC, id ASC LIMIT %d', $table, $rows - self::MAX_ROWS));
-            }
-        }
-        $wpdb->suppress_errors($suppressed);
     }
 }

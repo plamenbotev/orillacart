@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace OrillaCart\Tax\Infrastructure\Doctrine;
 
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Tax\Domain\ExemptionStatus;
 use OrillaCart\Tax\Domain\TaxExemption;
 use OrillaCart\Tax\Domain\TaxExemptionRepository;
 
 final readonly class DoctrineTaxExemptionRepository implements TaxExemptionRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function find(int $id): ?TaxExemption
     {
@@ -57,5 +58,6 @@ final readonly class DoctrineTaxExemptionRepository implements TaxExemptionRepos
             ->setParameter('customer', $customerId)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(TaxExemption::class);
     }
 }

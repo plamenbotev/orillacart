@@ -251,7 +251,7 @@ final class CustomerAccountsTest extends TestCase
     {
         $this->place(new CartOwner(null));
         $moved = new AddressData('Ada', 'Lovelace', '5 Rakovski St', 'Plovdiv', '4000', 'BG', '+359 32 000 000');
-        $this->shop->checkout->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
+        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
         $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
 
         $customer = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
@@ -318,7 +318,7 @@ final class CustomerAccountsTest extends TestCase
     public function testAShopCanRequireAccountsOrTurnThemOff(): void
     {
         $this->shop->customers->updateSettings(new UpdateCustomerSettings('required'));
-        self::assertSame('required', $this->shop->checkout->summary($this->cart(new CartOwner(null)), new CheckoutDetails('BG'))->accounts);
+        self::assertSame('required', $this->shop->checkoutSummary->summary($this->cart(new CartOwner(null)), new CheckoutDetails('BG'))->accounts);
         try {
             $this->place(new CartOwner(null));
             self::fail('a guest order');
@@ -444,14 +444,14 @@ final class CustomerAccountsTest extends TestCase
 
     private function cart(CartOwner $owner): CartOwner
     {
-        $result = $this->shop->carts->add($owner, new AddToCart(20));
+        $result = $this->shop->cartAdding->add($owner, new AddToCart(20));
 
         return new CartOwner($result->newToken ?? $owner->token, $owner->customerId);
     }
 
     private function place(CartOwner $owner, string $email = 'ada@example.com', bool $createAccount = false, bool $rememberAddresses = true): PlacedOrderView
     {
-        return $this->shop->checkout->placeOrder($this->cart($owner), new PlaceOrder($email, $this->address, payment: 'bank_transfer', createAccount: $createAccount, rememberAddresses: $rememberAddresses));
+        return $this->shop->placement->placeOrder($this->cart($owner), new PlaceOrder($email, $this->address, payment: 'bank_transfer', createAccount: $createAccount, rememberAddresses: $rememberAddresses));
     }
 
     /** PLAN 361: the shop (and the assistant's create_customer) makes an account itself, without the sign-up emails. */

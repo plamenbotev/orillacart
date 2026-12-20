@@ -80,8 +80,8 @@ final class WholeForintSplitsTest extends TestCase
         $vat = $this->shop->taxGroups->create(new SaveTaxGroup('Standard'))->id;
         $this->shop->taxGroups->addRate($vat, new SaveTaxRate('BG', null, '20', 'VAT'));
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $vat));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: 3))->newToken);
-        $number = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'))->number;
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 3))->newToken);
+        $number = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'))->number;
         $this->shop->orderPayments->markPaidByShop($number, '', 7);
         self::assertSame('3600', $this->shop->orders->order($number)->total);
 
@@ -93,10 +93,10 @@ final class WholeForintSplitsTest extends TestCase
     private function placed(int $product, ?string $shipping): int
     {
         $owner = new CartOwner(null);
-        $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: 3))->newToken ?? $owner->token);
+        $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: 3))->newToken ?? $owner->token);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('OFF'));
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), shippingOption: $shipping, payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), shippingOption: $shipping, payment: 'bank_transfer'))->number;
     }
 
     private static function address(): AddressData

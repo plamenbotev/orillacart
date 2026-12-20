@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Checkout;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartViews;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
@@ -59,9 +59,9 @@ final class PersonalisedItemsTest extends TestCase
         $owner = $this->add(['engrave' => 'yes', 'text' => 'For Ada', 'box' => true]);
         $owner = $this->add(['engrave' => 'yes', 'text' => 'For Ada', 'box' => true], $owner);
         $owner = $this->add(['engrave' => 'no', 'text' => 'not asked'], $owner);
-        $this->shop->carts->add($owner, new AddToCart(30, personalisation: ["f{$this->form}_engrave" => 'yes']));
+        $this->shop->cartAdding->add($owner, new AddToCart(30, personalisation: ["f{$this->form}_engrave" => 'yes']));
 
-        $lines = $this->shop->carts->cart($owner)->cart->lines;
+        $lines = $this->shop->cartReads->cart($owner)->cart->lines;
         self::assertSame([['Ring', 2, '119.5'], ['Ring', 1, '100'], ['Card', 1, '5']], array_map(static fn(CartLineView $line): array => [$line->name, $line->quantity, $line->unitPrice], $lines), 'the same answers add to their line; other answers make another');
         self::assertSame([['label' => 'Engrave it', 'answer' => 'Yes', 'price' => '15'], ['label' => 'Text', 'answer' => 'For Ada', 'price' => null], ['label' => 'Gift box', 'answer' => 'Yes', 'price' => '4.5']], $lines[0]->personalisation);
         self::assertSame([['label' => 'Engrave it', 'answer' => 'No', 'price' => null]], $lines[1]->personalisation, 'a question not asked keeps no answer');
@@ -100,9 +100,9 @@ final class PersonalisedItemsTest extends TestCase
             new SaveFormField('Engrave it', 'choice', 'engrave', required: true, choices: [new SaveFieldChoice('Yes', 'yes', '15')]),
         ]));
 
-        $line = $this->shop->carts->cart($owner)->cart->lines[0];
-        self::assertSame([CartLineView::CHANGED, CartService::CHANGED], [$line->problem, $line->message]);
-        self::assertFalse($this->shop->carts->cart($owner)->cart->orderable);
+        $line = $this->shop->cartReads->cart($owner)->cart->lines[0];
+        self::assertSame([CartLineView::CHANGED, CartViews::CHANGED], [$line->problem, $line->message]);
+        self::assertFalse($this->shop->cartReads->cart($owner)->cart->orderable);
         $this->expectException(CheckoutRuleViolation::class);
         $this->place($owner);
     }
@@ -145,8 +145,8 @@ final class PersonalisedItemsTest extends TestCase
         $sent = $this->shop->uploads->send(new SendUpload(30, "f{$logo}_logo", $path, 'C:\\fakepath\\logo.pdf'));
         self::assertFileDoesNotExist($path, 'the upload is moved into the private store');
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $sent->token]))->newToken);
-        $line = $this->shop->carts->cart($owner)->cart->lines[0];
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $sent->token]))->newToken);
+        $line = $this->shop->cartReads->cart($owner)->cart->lines[0];
         self::assertSame(['7', [['label' => 'Logo', 'answer' => 'logo.pdf', 'price' => '2']]], [$line->unitPrice, $line->personalisation]);
         $upload = array_values($this->shop->uploadRecords->uploads)[0];
         self::assertNotNull($upload->heldAt(), 'kept as long as the cart');
@@ -155,7 +155,7 @@ final class PersonalisedItemsTest extends TestCase
         self::assertSame(0, $this->shop->uploads->forgetUntaken(), 'a cart still holds it');
         $this->shop->clock->modify('+5 days');
         self::assertSame(1, $this->shop->uploads->forgetUntaken());
-        self::assertSame(CartLineView::CHANGED, $this->shop->carts->cart($owner)->cart->lines[0]->problem, 'the file is gone');
+        self::assertSame(CartLineView::CHANGED, $this->shop->cartReads->cart($owner)->cart->lines[0]->problem, 'the file is gone');
     }
 
     public function testEachSenderSendsSoMuchADayAndACartHoldsTenFiles(): void
@@ -187,21 +187,21 @@ final class PersonalisedItemsTest extends TestCase
 
         $owner = new CartOwner(null);
         foreach (\array_slice($tokens, 0, FormUploads::MAX_HELD) as $token) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart(30, personalisation: ["f{$logo}_logo" => $token]))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(30, personalisation: ["f{$logo}_logo" => $token]))->newToken ?? $owner->token);
         }
         self::assertSame(\strlen("%PDF-1.4\n%%EOF\n"), $this->shop->uploadRecords->untakenBytes(), 'only the file no cart took takes the room of new ones');
         $this->expectExceptionObject(new CartRuleViolation('A cart holds up to 10 files sent with its items.', 'orillacart_cart_files'));
-        $this->shop->carts->add($owner, new AddToCart(30, personalisation: ["f{$logo}_logo" => $tokens[FormUploads::MAX_HELD]]));
+        $this->shop->cartAdding->add($owner, new AddToCart(30, personalisation: ["f{$logo}_logo" => $tokens[FormUploads::MAX_HELD]]));
     }
 
     public function testAnOrderCancelledAsItsPaymentCouldNotStartGivesItsFilesBackToTheCart(): void
     {
         $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, settings: ['client_id' => 'id', 'client_secret' => 'secret', 'sandbox' => true]));
         [$logo, $send] = $this->logoForm();
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken);
         $this->shop->payPalApi->reachable = false;
         try {
-            $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
+            $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
             self::fail('PayPal is down');
         } catch (PaymentProviderUnavailable) {
         }
@@ -209,7 +209,7 @@ final class PersonalisedItemsTest extends TestCase
         self::assertNull($upload->orderId(), 'the cart has it again');
 
         $this->shop->payPalApi->reachable = true;
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'paypal'));
 
         self::assertSame($placed->number, $upload->orderId(), 'ordered again, with its file');
     }
@@ -220,13 +220,13 @@ final class PersonalisedItemsTest extends TestCase
         $ada = $this->shop->accounts->add('ada@example.com');
         $account = new CartOwner(null, $ada);
         for ($i = 0; $i < FormUploads::MAX_HELD - 1; ++$i) {
-            $account = new CartOwner($this->shop->carts->add($account, new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken ?? $account->token, $ada);
+            $account = new CartOwner($this->shop->cartAdding->add($account, new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken ?? $account->token, $ada);
         }
-        $guest = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken);
-        $guest = new CartOwner($this->shop->carts->add($guest, new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken ?? $guest->token);
+        $guest = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken);
+        $guest = new CartOwner($this->shop->cartAdding->add($guest, new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]))->newToken ?? $guest->token);
         $this->shop->clock->modify('+6 days');
 
-        $joined = $this->shop->carts->cart(new CartOwner($this->shop->carts->claim(new CartOwner($guest->token, $ada)), $ada));
+        $joined = $this->shop->cartReads->cart(new CartOwner($this->shop->cartChanges->claim(new CartOwner($guest->token, $ada)), $ada));
 
         self::assertCount(FormUploads::MAX_HELD, $joined->cart->lines, 'the line past the limit stays out');
         $this->shop->clock->modify('+3 days');
@@ -237,7 +237,7 @@ final class PersonalisedItemsTest extends TestCase
     {
         [$logo, $send] = $this->logoForm();
         $ada = $this->shop->accounts->add('ada@example.com');
-        $this->shop->carts->add(new CartOwner(null, $ada), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]));
+        $this->shop->cartAdding->add(new CartOwner(null, $ada), new AddToCart(30, personalisation: ["f{$logo}_logo" => $send()]));
         self::assertCount(1, $this->shop->uploadRecords->uploads);
 
         // Heard in the erasing's transaction, as CustomerService dispatches it.
@@ -281,14 +281,14 @@ final class PersonalisedItemsTest extends TestCase
         foreach ($answers as $key => $answer) {
             $sent["f{$this->form}_{$key}"] = $answer;
         }
-        $result = $this->shop->carts->add($owner ?? new CartOwner(null), new AddToCart(20, personalisation: $sent));
+        $result = $this->shop->cartAdding->add($owner ?? new CartOwner(null), new AddToCart(20, personalisation: $sent));
 
         return new CartOwner($result->newToken ?? $owner?->token);
     }
 
     private function place(CartOwner $owner): int
     {
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
     }
 
     /**

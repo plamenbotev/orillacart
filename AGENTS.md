@@ -97,12 +97,15 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   Only `Transactions::run()` opens one (a repository never does); what must be kept whatever the outcome (a
   failure counted, a run log) waits for `Transactions::afterwards()`, and a file is deleted through `OnceKept`.
   A write statement of the plugin outside one breaks a contract (`WritesInTransaction`); only migrations and
-  uninstall run `apart()`. An event whose listeners write is sent inside the transaction.
+  uninstall run `apart()`. An event whose listeners write is sent inside the transaction. The plugin's own rows
+  in WordPress's options table (claims, idempotent answers, used signatures) go through `KeptClaims`, each in a
+  transaction of its own, never inside another.
 - **Two writers:** an entity changed after it is made carries `#[ORM\Version]`, one that is only added is
   `readOnly`; a statement past the entities moves the version. A limit shared by buyers is a conditional update
   or a unique key, never a count read before the change. What a transaction will change is read locked at its
-  first read (`OrderChanges::get()`, `CartService::held()`); a list of what to change is a list of ids. Work that
-  sells locks in one order: the order, all its stock sorted, the first-order turn, then the coupons.
+  first read (`OrderChanges::get()`, `CartChanges::held()`); a list of what to change is a list of ids. Work that
+  sells locks in one order: the order, all its stock sorted, the first-order turn, then the coupons. A statement
+  past the entities rereads what the request loaded (`LoadedEntities::reread()`).
 - **The fakes are as strict as the real thing.** An in-memory store of an entity with a unique key calls
   `MappedKeys::refuseDuplicate()` (it reads the mapping, refuses text longer than its column and compares keys as
   MySQL's `_ci` collation does), one without keys `refuseTooLong()`; a port with a real and a fake implementation
@@ -110,7 +113,7 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   off its list, never add one). The test transactions roll back what the stores wrote and refuse a lock after
   an unlocked read of the same row.
 - **A view names the right it needs** (`#[Shows]`); the route's right is not enough, and an error's details are
-  checked as an answer is. A job's payload and key show in the jobs screens only as far as its handler's
+  checked as an answer is, and so are the assistant's tool answers. A job's payload and key show in the jobs screens only as far as its handler's
   `ShowsPayload` says; its `describe()` is always shown and names no one.
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
   output; what is sent on (an HTTP body, a route's answer) is held to the room the run has left, and a value kept

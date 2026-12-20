@@ -12,7 +12,7 @@ use OrillaCart\Tests\Fixtures\Coupons\RedemptionRepositoryContract;
 /** The coupons' uses in MySQL, to the same contract as the tests' (InMemoryRedemptionRepositoryTest). */
 final class DoctrineRedemptionRepositoryTest extends RedemptionRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -31,8 +31,8 @@ final class DoctrineRedemptionRepositoryTest extends RedemptionRepositoryContrac
 
     private function clean(): void
     {
-        $this->deleteOwn('coupon_redemptions', 'coupon_id >= 2000000000');
-        $turns = array_map(static fn(string $who): string => "'" . hash('sha256', $who) . "'", ['customer:' . self::CUSTOMER, 'email:zzct.ada@example.com', 'email:zzct.bob@example.com']);
-        $this->deleteOwn('coupon_first_order_turns', 'who IN (' . implode(', ', $turns) . ')');
+        $this->deleteOwn('coupon_redemptions', 'coupon_id >= %d', 2_000_000_000);
+        $turns = array_map(static fn(string $who): string => hash('sha256', $who), ['customer:' . self::CUSTOMER, 'email:zzct.ada@example.com', 'email:zzct.bob@example.com']);
+        $this->deleteOwn('coupon_first_order_turns', 'who IN (%s, %s, %s)', ...$turns);
     }
 }

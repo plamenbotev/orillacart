@@ -79,7 +79,7 @@ final class CartCookieTest extends TestCase
 
     private function give(string $token, string $url): string
     {
-        $cookie = new CartCookie(new FakeAuthorization(), new \OrillaCart\Tests\Fixtures\Checkout\TestShop()->carts);
+        $cookie = new CartCookie(new FakeAuthorization(), new \OrillaCart\Tests\Fixtures\Checkout\TestShop()->cartChanges);
         $response = $cookie->give(new Response(), $token, new ServerRequest('POST', $url));
 
         return $response->getHeaderLine('Set-Cookie');
@@ -87,7 +87,7 @@ final class CartCookieTest extends TestCase
 
     public function testTheStorefrontsPagesWriteTheSameCookieAsTheApi(): void
     {
-        self::assertSame(30 * 86400, \OrillaCart\Cart\Application\CartService::keepSeconds(), 'as long as the shop keeps carts');
+        self::assertSame(30 * 86400, \OrillaCart\Cart\Application\CartRetention::keepSeconds(), 'as long as the shop keeps carts');
         self::assertSame('orillacart_cart=abc; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure', \OrillaCart\Shared\Http\SiteCookies::line('orillacart_cart', 'abc', 60, true));
         self::assertSame('a=b%3Bc; Path=/; Max-Age=1; HttpOnly; SameSite=Lax', \OrillaCart\Shared\Http\SiteCookies::line('a', 'b;c', 1, false), 'a value cannot add attributes');
     }

@@ -79,9 +79,9 @@ final class AddressChecksTest extends TestCase
     public function testAnOrderPlacedWithAnAddressTheCheckWouldHaveChangedSaysSoToTheShop(): void
     {
         $rate = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
 
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address('1 Vitosha'), self::address('Nowhere 9'), "rate:{$rate}", 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address('1 Vitosha'), self::address('Nowhere 9'), "rate:{$rate}", 'bank_transfer'));
 
         $notes = array_column($this->shop->orders->order($placed->number)->notes, 'text');
         self::assertContains('The billing address check suggested 1 Vitosha Blvd, 1000, Sofia; the customer kept their address.', $notes);
@@ -107,9 +107,9 @@ final class AddressChecksTest extends TestCase
         self::assertSame(['address_check:required_register'], array_column($this->shop->closedFailures->since(new \DateTimeImmutable('-1 hour')), 'id'), 'the shop manager hears of a check that stops every order');
 
         $rate = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
         try {
-            $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address('1 Vitosha'), null, "rate:{$rate}", 'bank_transfer'));
+            $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address('1 Vitosha'), null, "rate:{$rate}", 'bank_transfer'));
             self::fail('the order waits for the check');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame(AddressChecks::UNCHECKED, $e->getMessage());

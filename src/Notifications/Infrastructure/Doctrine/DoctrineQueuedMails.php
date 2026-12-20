@@ -7,10 +7,11 @@ namespace OrillaCart\Notifications\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Notifications\Domain\QueuedMail;
 use OrillaCart\Notifications\Domain\QueuedMails;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineQueuedMails implements QueuedMails
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function keep(QueuedMail $mail): int
     {
@@ -33,6 +34,7 @@ final readonly class DoctrineQueuedMails implements QueuedMails
             ->setParameter('id', $id)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(QueuedMail::class);
     }
 
     public function forgetAbout(string $mark): int
@@ -43,6 +45,7 @@ final readonly class DoctrineQueuedMails implements QueuedMails
             ->setParameter('mark', $mark)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(QueuedMail::class);
 
         return \is_int($removed) ? $removed : 0;
     }
@@ -55,6 +58,7 @@ final readonly class DoctrineQueuedMails implements QueuedMails
             ->setParameter('before', $before)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(QueuedMail::class);
 
         return \is_int($removed) ? $removed : 0;
     }

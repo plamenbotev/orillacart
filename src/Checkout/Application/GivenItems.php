@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartCodes;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Cart\Domain\GivenItem;
 use OrillaCart\Catalog\Application\Dto\QuoteRequest;
@@ -28,7 +29,8 @@ use OrillaCart\Tax\Application\Dto\TaxAddress;
 final readonly class GivenItems
 {
     public function __construct(
-        private CartService $carts,
+        private CartReads $carts,
+        private CartCodes $codes,
         private OrderPricing $pricing,
         private ProductQuotes $quotes,
         private Currencies $currencies,
@@ -54,7 +56,7 @@ final readonly class GivenItems
             return false;
         }
 
-        return $this->carts->keepGiven($cartId, $items);
+        return $this->codes->keepGiven($cartId, $items);
     }
 
     /**

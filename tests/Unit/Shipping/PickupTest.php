@@ -43,12 +43,12 @@ final class PickupTest extends TestCase
     public function testCheckoutOffersEachPlaceWithItsFeeAndTheOrderGoesThere(): void
     {
         $owner = $this->cart();
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
 
         self::assertSame([["pickup:{$this->pickup}:sofia", 'Sofia shop', '0'], ["pickup:{$this->pickup}:plovdiv", 'Plovdiv depot', '2']], array_map(static fn($option): array => [$option->id, $option->name, $option->price], $summary->shippingOptions));
         self::assertSame(['1 Vitosha Blvd, 1000 Sofia', 'Mon–Fri 9–18'], [$summary->shippingOptions[0]->collectAt?->address, $summary->shippingOptions[0]->collectAt?->hours]);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('sofia'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('sofia'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['sofia', 'Sofia shop, 1 Vitosha Blvd, 1000 Sofia (Mon–Fri 9–18)', 'Pickup – Sofia shop'], [$order->pickupPointId, $order->pickupPoint, $order->shipping]);
         $shipments = $this->shop->consignments->forOrder($placed->number);
@@ -57,7 +57,7 @@ final class PickupTest extends TestCase
 
     public function testTheCustomerHearsItIsReadyAndCollectingItCompletesIt(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('plovdiv'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('plovdiv'));
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         self::assertTrue($this->shop->consignments->forOrder($placed->number)->collectable);
 
@@ -83,7 +83,7 @@ final class PickupTest extends TestCase
             self::assertSame('orillacart_method_carrier_rates', $e->errorCode);
         }
         $post = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Post', '4')]))->rates[0]->id;
-        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$post}", payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$post}", payment: 'bank_transfer'));
 
         $this->expectException(ShippingRuleViolation::class);
         $this->shop->consignments->pickedUp($placed->number, 7);
@@ -91,7 +91,7 @@ final class PickupTest extends TestCase
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 
     private function order(string $place): PlaceOrder

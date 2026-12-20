@@ -12,7 +12,7 @@ use Psr\Clock\ClockInterface;
 
 /**
  * A guest's email confirmed by a link sent to it, for the place that holds as many orders waiting for a transfer
- * as one shopper may (CheckoutService::placeOrder()): whoever follows the link has that mailbox, so their orders
+ * as one shopper may (OrderPlacement::placeOrder()): whoever follows the link has that mailbox, so their orders
  * are counted by it and not by the address they share with others.
  *
  * The link is followed wherever the mail is read, a phone on another network as well as the browser that orders:

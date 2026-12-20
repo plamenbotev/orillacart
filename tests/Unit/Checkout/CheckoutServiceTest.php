@@ -76,14 +76,14 @@ final class CheckoutServiceTest extends TestCase
     {
         $owner = $this->cart([10, 2], [20, 1]);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
 
         self::assertSame(['74.66', '14.93', '5', '1', '95.59', 'EUR'], [$summary->subtotal, $summary->itemsTax, $summary->shipping, $summary->shippingTax, $summary->total, $summary->currency]);
         self::assertSame([['VAT', '20', '14.93', '1', '15.93']], array_map(static fn($tax): array => [$tax->name, $tax->percent, $tax->items, $tax->shipping, $tax->total], $summary->taxes));
         self::assertSame([['rate:' . $this->courier, 'Courier', 'Bulgaria', '5', '1', '6']], array_map(static fn($option): array => [$option->id, $option->carrier, $option->name, $option->price, $option->tax, $option->total], $summary->shippingOptions));
         self::assertSame(['cash_on_delivery', 'bank_transfer', 'paypal'], array_map(static fn($method): string => $method->gateway, $summary->paymentMethods));
         self::assertSame('Pay the courier.', $summary->paymentMethods[0]->instructions);
-        self::assertSame(['bank_transfer', 'paypal'], array_map(static fn($method): string => $method->gateway, $this->shop->checkout->summary($owner, new CheckoutDetails('DE'))->paymentMethods));
+        self::assertSame(['bank_transfer', 'paypal'], array_map(static fn($method): string => $method->gateway, $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('DE'))->paymentMethods));
     }
 
     public function testCashOnDeliveryPutsTheOrderOnHoldTakesTheStockAndEmptiesTheCart(): void
@@ -94,12 +94,12 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->jobs->immediate = false;
         $before = $this->shop->transactions->outermost;
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
 
         self::assertSame(['on_hold', '95.59', null], [$placed->status, $placed->total, $placed->redirectUrl]);
         self::assertSame('https://shop.test/?orillacart_order=' . $this->shop->receipts->issue($placed->number), $placed->receiptUrl);
         self::assertSame(1, $this->shop->stock->stock(StockItemRef::product(10))->available);
-        self::assertSame(0, $this->shop->carts->cart($owner)->cart->items);
+        self::assertSame(0, $this->shop->cartReads->cart($owner)->cart->items);
         self::assertSame(4, $this->shop->transactions->outermost - $before, 'stock and order were saved together, then the payment was kept (outside, as a provider may be asked), then the cart was emptied, then the order was put on hold');
 
         $order = $this->shop->orders->order($placed->number);
@@ -113,13 +113,13 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->legal->update(new UpdateLegalSettings(terms: 1, acceptTerms: true));
 
         try {
-            $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'));
+            $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'));
             self::fail('placed without the terms');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_terms_not_accepted', $e->errorCode);
         }
         $order = $this->order('cash_on_delivery');
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), new PlaceOrder($order->email, $order->billing, shippingOption: $order->shippingOption, payment: $order->payment, acceptsTerms: true));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), new PlaceOrder($order->email, $order->billing, shippingOption: $order->shippingOption, payment: $order->payment, acceptsTerms: true));
 
         self::assertContains('The customer accepted the terms of sale.', array_column($this->shop->orders->order($placed->number)->notes, 'text'));
     }
@@ -129,32 +129,32 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->opening->close();
 
         try {
-            $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'));
+            $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'));
             self::fail('a visitor ordered');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_opening_soon', $e->errorCode);
         }
         $this->shop->visitor->capabilities = [Capability::MANAGE_SHOP];
-        self::assertSame('on_hold', $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'))->status);
+        self::assertSame('on_hold', $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'))->status);
     }
 
     public function testAnOrderThatWouldCostOtherThanTheCustomerSawIsNotPlaced(): void
     {
         $owner = $this->cart([10, 2], [20, 1]);
-        $seen = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: 'rate:' . $this->courier))->total;
+        $seen = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: 'rate:' . $this->courier))->total;
         $this->shop->products->save(10, new SaveProduct('35', weight: '2.5'));
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery', expectedTotal: $seen));
+            $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery', expectedTotal: $seen));
             self::fail('The lamp costs more than the customer saw.');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_cart_changed', $e->errorCode);
         }
         self::assertSame(3, $this->shop->stock->stock(StockItemRef::product(10))->available, 'nothing was taken');
 
-        $now = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: 'rate:' . $this->courier))->total;
+        $now = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: 'rate:' . $this->courier))->total;
         self::assertSame(['95.59', '99.6'], [$seen, $now]);
-        self::assertSame($now, $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery', expectedTotal: $now))->total);
+        self::assertSame($now, $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery', expectedTotal: $now))->total);
     }
 
     public function testTheLinesShareTheTaxBilledSoTheyAddUpToIt(): void
@@ -164,7 +164,7 @@ final class CheckoutServiceTest extends TestCase
             $this->shop->products->save($product, new SaveProduct('0.33', 'virtual'));
         }
 
-        $summary = $this->shop->checkout->summary($this->cart([40, 1], [41, 1], [42, 1]), new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart([40, 1], [41, 1], [42, 1]), new CheckoutDetails('BG'));
 
         // 20 % of 0.99 is 0.198, billed as 0.20; each line's own 0.066 would round to 0.07, 0.21 in all.
         self::assertSame('0.2', $summary->itemsTax);
@@ -176,7 +176,7 @@ final class CheckoutServiceTest extends TestCase
         $owner = $this->cart([30, 1]);
         $this->shop->jobs->immediate = false;
         $before = $this->shop->transactions->outermost;
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order(null, rate: null));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order(null, rate: null));
 
         self::assertSame(['processing', '0'], [$placed->status, $placed->total]);
         self::assertSame(2, $this->shop->transactions->outermost - $before, 'placed and paid together, then the cart was emptied');
@@ -185,7 +185,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testPayPalSendsTheCustomerToPayPalAndCapturesWhenTheyComeBack(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('paypal'));
 
         self::assertSame(['pending_payment', 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-1'], [$placed->status, $placed->redirectUrl]);
         $request = $this->shop->payPalApi->created[0];
@@ -216,7 +216,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testComingBackFromTheCancelAddressAfterApprovingElsewhereStillPays(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('paypal'));
         // The customer approved in another tab, then went back to the first one and gave up there.
         $this->shop->payPalApi->orderStatus['PAYPAL-1'] = 'APPROVED';
 
@@ -227,7 +227,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testGivingUpAtPayPalLeavesTheOrderToBePaidAnotherWay(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 3]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 3]), $this->order('paypal'));
         self::assertSame(0, $this->shop->stock->stock(StockItemRef::product(10))->available);
 
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), true);
@@ -245,7 +245,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testADeclinedPaymentFailsTheOrderAndPutsTheStockBack(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('paypal'));
         $this->shop->payPalApi->captureStatus = 'DECLINED';
 
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
@@ -260,7 +260,7 @@ final class CheckoutServiceTest extends TestCase
         $owner = $this->cart([10, 1]);
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+            $this->shop->placement->placeOrder($owner, $this->order('paypal'));
             self::fail('PayPal is down');
         } catch (PaymentProviderUnavailable $e) {
             self::assertSame('orillacart_payment_provider_unavailable', $e->errorCode);
@@ -268,14 +268,14 @@ final class CheckoutServiceTest extends TestCase
 
         self::assertSame('cancelled', array_values($this->shop->orderRecords->orders)[0]->status()->value);
         self::assertSame(3, $this->shop->stock->stock(StockItemRef::product(10))->available);
-        self::assertSame(1, $this->shop->carts->cart($owner)->cart->items, 'the customer keeps the cart');
+        self::assertSame(1, $this->shop->cartReads->cart($owner)->cart->items, 'the customer keeps the cart');
 
         $this->shop->payPalApi->reachable = true;
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('paypal'));
 
         self::assertSame('pending_payment', $placed->status);
         self::assertNotNull($placed->redirectUrl);
-        self::assertSame(0, $this->shop->carts->cart($owner)->cart->items, 'emptied once the payment started');
+        self::assertSame(0, $this->shop->cartReads->cart($owner)->cart->items, 'emptied once the payment started');
     }
 
     public function testAGatewayThatSendsTheBuyerAnywhereButHttpsIsShownAsUnavailable(): void
@@ -284,14 +284,14 @@ final class CheckoutServiceTest extends TestCase
         $owner = $this->cart([10, 1]);
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+            $this->shop->placement->placeOrder($owner, $this->order('paypal'));
             self::fail('the address is a script');
         } catch (PaymentProviderUnavailable $e) {
             self::assertSame('The payment method gave an address that is not https.', $e->detail);
         }
 
         self::assertSame('cancelled', array_values($this->shop->orderRecords->orders)[0]->status()->value);
-        self::assertSame(1, $this->shop->carts->cart($owner)->cart->items, 'the customer keeps the cart');
+        self::assertSame(1, $this->shop->cartReads->cart($owner)->cart->items, 'the customer keeps the cart');
         self::assertSame('failed', array_values($this->shop->paymentRecords->payments)[0]->status()->value ?? null);
     }
 
@@ -301,7 +301,7 @@ final class CheckoutServiceTest extends TestCase
         $owner = $this->cart([10, 1]);
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+            $this->shop->placement->placeOrder($owner, $this->order('paypal'));
             self::fail('the gateway broke');
         } catch (PaymentProviderUnavailable $e) {
             self::assertSame('orillacart_payment_provider_unavailable', $e->errorCode);
@@ -309,13 +309,13 @@ final class CheckoutServiceTest extends TestCase
 
         self::assertSame('cancelled', array_values($this->shop->orderRecords->orders)[0]->status()->value);
         self::assertSame(3, $this->shop->stock->stock(StockItemRef::product(10))->available);
-        self::assertSame(1, $this->shop->carts->cart($owner)->cart->items);
+        self::assertSame(1, $this->shop->cartReads->cart($owner)->cart->items);
         self::assertSame('error', $this->shop->logger->records[0]['level'] ?? null);
     }
 
     public function testACustomerComingBackWhilePayPalIsDownSeesTheReceipt(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('paypal'));
         $this->shop->payPalApi->reachable = false;
 
         self::assertSame($placed->receiptUrl, $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false));
@@ -324,7 +324,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testAFailedPaymentIsTriedAgainLaterWithAnotherWay(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 2]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 2]), $this->order('paypal'));
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
         self::assertSame(['failed', 3], [$this->shop->orders->order($placed->number)->status, $this->shop->stock->stock(StockItemRef::product(10))->available]);
@@ -340,7 +340,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testAnOrderWaitingForItsMoneyIsPaidAnotherWayAndWaitsAnew(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
         $this->shop->clock->modify('+5 hours');
 
         $paying = $this->shop->payNow->pay($this->shop->receipts->issue($placed->number), new PayOrder('paypal'));
@@ -361,10 +361,10 @@ final class CheckoutServiceTest extends TestCase
 
     public function testAFailedOrderWhoseItemsSoldOutCannotBePaid(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 2]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 2]), $this->order('paypal'));
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
-        $this->shop->checkout->placeOrder($this->cart([10, 3]), $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder($this->cart([10, 3]), $this->order('bank_transfer'));
 
         try {
             $this->shop->payNow->pay($this->shop->receipts->issue($placed->number), new PayOrder('bank_transfer'));
@@ -382,13 +382,13 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->payPalApi->whileCreating = function () use ($owner, &$second): void {
             $this->shop->payPalApi->whileCreating = null;
             try {
-                $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+                $this->shop->placement->placeOrder($owner, $this->order('paypal'));
             } catch (CheckoutRuleViolation $e) {
                 $second = $e->errorCode;
             }
         };
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('paypal'));
 
         self::assertSame('orillacart_order_in_progress', $second);
         self::assertCount(1, $this->shop->orderRecords->orders);
@@ -405,46 +405,46 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->payPalApi->whileCreating = function () use ($second, &$refused): void {
             $this->shop->payPalApi->whileCreating = null;
             try {
-                $this->shop->checkout->placeOrder($second, $this->order('bank_transfer'));
+                $this->shop->placement->placeOrder($second, $this->order('bank_transfer'));
             } catch (CheckoutRuleViolation $e) {
                 $refused = $e->errorCode;
             }
         };
 
-        $this->shop->checkout->placeOrder($first, $this->order('paypal'));
+        $this->shop->placement->placeOrder($first, $this->order('paypal'));
 
         self::assertSame('orillacart_cart_changed', $refused, 'the first order took the last three');
         self::assertCount(1, $this->shop->orderRecords->orders);
         self::assertSame(0, $this->shop->stock->stock(StockItemRef::product(10))->available);
-        self::assertNotNull($this->shop->carts->contents($second), 'the second shopper keeps the cart');
+        self::assertNotNull($this->shop->cartReads->contents($second), 'the second shopper keeps the cart');
     }
 
     public function testACartLeftMarkedByARequestThatDiedCanBeOrderedFromAgain(): void
     {
         $owner = $this->cart([10, 1]);
-        $cartId = $this->shop->carts->contents($owner)?->cartId;
+        $cartId = $this->shop->cartReads->contents($owner)?->cartId;
         self::assertIsInt($cartId);
-        $this->shop->transactions->run(fn() => $this->shop->carts->lockForOrder($cartId));
-        $this->shop->transactions->run(fn() => $this->shop->carts->placing($cartId, 999));
+        $this->shop->transactions->run(fn() => $this->shop->cartPlacing->lockForOrder($cartId));
+        $this->shop->transactions->run(fn() => $this->shop->cartPlacing->placing($cartId, 999));
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+            $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
             self::fail('an order is being placed');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_order_in_progress', $e->errorCode);
         }
 
         $this->shop->clock->modify('+3 minutes');
-        self::assertSame('on_hold', $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'))->status);
+        self::assertSame('on_hold', $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'))->status);
     }
 
     public function testStockIsCheckedAgainWhenTheOrderIsPlaced(): void
     {
         $owner = $this->cart([10, 3]);
-        $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+            $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
             self::fail('only two lamps are left');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_cart_changed', $e->errorCode);
@@ -460,7 +460,7 @@ final class CheckoutServiceTest extends TestCase
             'orillacart_payment_required' => $this->order(null),
         ] as $code => $order) {
             try {
-                $this->shop->checkout->placeOrder($owner, $order);
+                $this->shop->placement->placeOrder($owner, $order);
                 self::fail($code);
             } catch (CheckoutRuleViolation $e) {
                 self::assertSame($code, $e->errorCode);
@@ -470,13 +470,13 @@ final class CheckoutServiceTest extends TestCase
         // Cash on delivery is for customers billed in Bulgaria only, wherever the order ships.
         $germanBilling = $this->order('cash_on_delivery', country: 'DE');
         $this->expectExceptionMessage('Choose how to pay.');
-        $this->shop->checkout->placeOrder($owner, new PlaceOrder($germanBilling->email, $germanBilling->billing, $this->order(null)->billing, 'rate:' . $this->courier, 'cash_on_delivery'));
+        $this->shop->placement->placeOrder($owner, new PlaceOrder($germanBilling->email, $germanBilling->billing, $this->order(null)->billing, 'rate:' . $this->courier, 'cash_on_delivery'));
     }
 
     public function testOrdersLeftUnpaidAtPayPalForThreeHoursAreCancelled(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 2]), $this->order('paypal'));
-        $held = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 2]), $this->order('paypal'));
+        $held = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
 
         $this->shop->clock->modify('+179 minutes');
         self::assertSame(0, $this->shop->orderPayments->cancelAbandoned());
@@ -489,7 +489,7 @@ final class CheckoutServiceTest extends TestCase
 
     public function testMoneyThatComesAfterTheOrderWasCancelledOpensItAgainWhileTheItemsAreThere(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 2]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 2]), $this->order('paypal'));
         $this->shop->clock->modify('+181 minutes');
         $this->shop->orderPayments->cancelAbandoned();
         self::assertSame(3, $this->shop->stock->stock(StockItemRef::product(10))->available);
@@ -510,10 +510,10 @@ final class CheckoutServiceTest extends TestCase
 
     public function testMoneyThatComesAfterTheItemsSoldOutGoesBack(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 2]), $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 2]), $this->order('paypal'));
         $this->shop->clock->modify('+181 minutes');
         $this->shop->orderPayments->cancelAbandoned();
-        $this->shop->checkout->placeOrder($this->cart([10, 3]), $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder($this->cart([10, 3]), $this->order('bank_transfer'));
 
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
 
@@ -536,10 +536,10 @@ final class CheckoutServiceTest extends TestCase
         $settings = $this->shop->settings->load();
         $this->shop->settings->save(new StoreSettings($settings->currency, 2, $settings->weightUnit, $settings->dimensionUnit, 'BG', sellTo: ['DE']));
         foreach ([
-            fn() => $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer')),
+            fn() => $this->shop->placement->placeOrder($owner, $this->order('bank_transfer')),
             function () use ($settings): void {
                 $this->shop->settings->save(new StoreSettings($settings->currency, 2, $settings->weightUnit, $settings->dimensionUnit, 'BG', catalogOnly: true));
-                $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+                $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
             },
         ] as $index => $attempt) {
             try {
@@ -556,7 +556,7 @@ final class CheckoutServiceTest extends TestCase
     {
         $this->expectException(CheckoutRuleViolation::class);
 
-        $this->shop->checkout->placeOrder(new CartOwner(null), $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder(new CartOwner(null), $this->order('bank_transfer'));
     }
 
     public function testPlacingAnOrderIsAnnounced(): void
@@ -566,7 +566,7 @@ final class CheckoutServiceTest extends TestCase
             $placed[] = $event->orderId;
         });
 
-        $order = $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', rate: null));
+        $order = $this->shop->placement->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', rate: null));
 
         self::assertSame([$order->number], $placed);
     }
@@ -576,11 +576,11 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('33.33', weight: '2.5', backorders: 'notify'));
         $owner = $this->cart([10, 5]);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
         self::assertSame([5, 2], [$summary->lines[0]->quantity, $summary->lines[0]->backordered], 'three in stock, two on backorder');
-        self::assertSame(2, $this->shop->carts->cart($owner)->cart->lines[0]->backordered);
+        self::assertSame(2, $this->shop->cartReads->cart($owner)->cart->lines[0]->backordered);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
         $line = $this->shop->orders->order($placed->number)->lines[0];
         self::assertSame([5, 2, true], [$line->quantity, $line->backordered, $line->backorderShown]);
         $notice = array_search("ada@example.com: [Lamp Shop] Some items of order #{$placed->number} come later", $this->shop->mail->summary(), true);
@@ -598,8 +598,8 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('33.33', weight: '2.5', backorders: 'yes'));
         $owner = $this->cart([10, 4]);
 
-        self::assertSame(0, $this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->lines[0]->backordered);
-        $line = $this->shop->orders->order($this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'))->number)->lines[0];
+        self::assertSame(0, $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->lines[0]->backordered);
+        $line = $this->shop->orders->order($this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'))->number)->lines[0];
         self::assertSame([1, false], [$line->backordered, $line->backorderShown]);
     }
 
@@ -608,9 +608,9 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('33.33', weight: '2.5', backorders: 'notify', backorderLimit: 2));
         self::assertSame(5, $this->shop->catalog->offer(10)->available, 'three in stock and two to owe');
 
-        $this->shop->checkout->placeOrder($this->cart([10, 4]), $this->order('cash_on_delivery'));
+        $this->shop->placement->placeOrder($this->cart([10, 4]), $this->order('cash_on_delivery'));
         $last = $this->cart([10, 1]);
-        $this->shop->checkout->placeOrder($last, $this->order('cash_on_delivery'));
+        $this->shop->placement->placeOrder($last, $this->order('cash_on_delivery'));
         self::assertSame([[$this->room, -2]], array_map(static fn($level): array => [$level->stockroomId, $level->quantity], $this->shop->stock->stock(StockItemRef::product(10))->levels), 'two owed, the most it may');
 
         $this->expectException(CartRuleViolation::class);
@@ -628,9 +628,9 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Free over 100', '0', subtotal: new SaveRange('100'))]));
         $owner = $this->cart([10, 2], [20, 1]);
 
-        self::assertSame('25.34', $this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->freeShippingShort, 'the items before tax, 74.66, are 25.34 short');
-        $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart(10))->newToken ?? $owner->token);
-        self::assertNull($this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->freeShippingShort, 'free now');
+        self::assertSame('25.34', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->freeShippingShort, 'the items before tax, 74.66, are 25.34 short');
+        $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(10))->newToken ?? $owner->token);
+        self::assertNull($this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->freeShippingShort, 'free now');
     }
 
     public function testAnOrderBelowTheShopsMinimumIsNotPlaced(): void
@@ -639,19 +639,19 @@ final class CheckoutServiceTest extends TestCase
         $this->shop->settings->save(new StoreSettings($settings->currency, 2, $settings->weightUnit, $settings->dimensionUnit, 'BG', minimumOrder: Money::of('100')));
         $owner = $this->cart([10, 2], [20, 1]);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
         self::assertSame(['100', '25.34'], [$summary->minimumOrder, $summary->minimumShort], 'the items before tax, 74.66, are 25.34 short');
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+            $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
             self::fail('An order below the minimum was placed.');
         } catch (CheckoutRuleViolation $violation) {
             self::assertSame('orillacart_below_minimum_order', $violation->errorCode);
             self::assertSame('Orders start at 100.00 EUR. Add more items to order.', $violation->getMessage());
         }
 
-        $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart(10))->newToken ?? $owner->token);
-        self::assertNull($this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->minimumShort);
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+        $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart(10))->newToken ?? $owner->token);
+        self::assertNull($this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->minimumShort);
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
         self::assertSame('on_hold', $this->shop->orders->order($placed->number)->status, 'placed above the minimum');
     }
 
@@ -660,13 +660,13 @@ final class CheckoutServiceTest extends TestCase
         $germany = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Germany', '9', regions: ['DE'], subtotal: new SaveRange('50'))]))->rates[0]->id;
         $owner = $this->cart([20, 1], [10, 1]);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('DE'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('DE'));
         self::assertSame([[], '50'], [$summary->shippingOptions, $summary->shipsFrom]);
-        self::assertNull($this->shop->checkout->summary($owner, new CheckoutDetails('FR'))->shipsFrom, 'no rate ships there at any value');
-        self::assertNull($this->shop->checkout->summary($owner, new CheckoutDetails('BG'))->shipsFrom, 'a rate ships there now');
+        self::assertNull($this->shop->checkoutSummary->summary($owner, new CheckoutDetails('FR'))->shipsFrom, 'no rate ships there at any value');
+        self::assertNull($this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'))->shipsFrom, 'a rate ships there now');
 
         $this->expectExceptionMessage('Delivery to this address needs an order of at least 50.00 EUR.');
-        $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery', $germany, 'DE'));
+        $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery', $germany, 'DE'));
     }
 
     public function testAProductsShippingClassChoosesTheRatesUntilTheClassIsDeleted(): void
@@ -674,7 +674,7 @@ final class CheckoutServiceTest extends TestCase
         $bulky = $this->shop->shippingClasses->create(new SaveShippingClass('Bulky'))->id;
         $this->shop->products->save(10, new SaveProduct('33.33', weight: '2.5', shippingClassId: $bulky));
         $freight = $this->shop->carriers->create(new SaveCarrier('Freight', rates: [new SaveShippingRate('Pallet', '40', shippingClasses: [$bulky])]))->id;
-        $names = fn(): array => array_map(static fn($option): string => $option->name, $this->shop->checkout->summary($this->cart([10, 1]), new CheckoutDetails('BG'))->shippingOptions);
+        $names = fn(): array => array_map(static fn($option): string => $option->name, $this->shop->checkoutSummary->summary($this->cart([10, 1]), new CheckoutDetails('BG'))->shippingOptions);
 
         self::assertSame(['Bulgaria', 'Pallet'], $names());
         $this->shop->carriers->update($freight, new SaveCarrier('Freight', rates: [new SaveShippingRate('Pallet', '40', shippingClasses: [0])]));
@@ -692,30 +692,30 @@ final class CheckoutServiceTest extends TestCase
         $visitor = $this->cart([10, 1]);
         $owner = new CartOwner($visitor->token, 7);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
 
         self::assertSame(7, $this->shop->orders->order($placed->number)->customerId);
-        self::assertSame(0, $this->shop->carts->cart(new CartOwner($visitor->token))->cart->items, 'the visitor\'s token opens nothing now');
+        self::assertSame(0, $this->shop->cartReads->cart(new CartOwner($visitor->token))->cart->items, 'the visitor\'s token opens nothing now');
     }
 
     public function testAnOrderWaitsWhenClaimingJoinsWhatTheAccountsCartHeld(): void
     {
         // The account's cart holds an e-book the customer did not see in the browser's cart.
-        $this->shop->carts->add(new CartOwner(null, 7), new AddToCart(20));
+        $this->shop->cartAdding->add(new CartOwner(null, 7), new AddToCart(20));
         $visitor = $this->cart([10, 1]);
         $owner = new CartOwner($visitor->token, 7);
-        self::assertSame(1, $this->shop->carts->cart($owner)->cart->items, 'reading joined nothing');
+        self::assertSame(1, $this->shop->cartReads->cart($owner)->cart->items, 'reading joined nothing');
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+            $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
             self::fail('The order was placed with an item the customer had not read.');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_cart_joined', $e->errorCode);
         }
 
-        self::assertSame(2, $this->shop->carts->cart($owner)->cart->items, 'joined: they read both now');
+        self::assertSame(2, $this->shop->cartReads->cart($owner)->cart->items, 'joined: they read both now');
         self::assertCount(1, $this->shop->cartRecords->carts);
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('cash_on_delivery'));
         self::assertEqualsCanonicalizing(['Lamp', 'E-book'], array_map(static fn($line): string => $line->name, $this->shop->orders->order($placed->number)->lines));
     }
 
@@ -726,8 +726,8 @@ final class CheckoutServiceTest extends TestCase
 
         $this->shop->checkoutCodes->useStoreCredit($owner, true);
 
-        self::assertSame(0, $this->shop->carts->cart(new CartOwner($visitor->token))->cart->items, 'the visitor\'s token opens nothing now');
-        self::assertSame(1, $this->shop->carts->cart($owner)->cart->items, 'the browser still reaches it, by its customer');
+        self::assertSame(0, $this->shop->cartReads->cart(new CartOwner($visitor->token))->cart->items, 'the visitor\'s token opens nothing now');
+        self::assertSame(1, $this->shop->cartReads->cart($owner)->cart->items, 'the browser still reaches it, by its customer');
     }
 
     public function testAChangeToTheCartsCodesIsOneTransaction(): void
@@ -748,7 +748,7 @@ final class CheckoutServiceTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($lines as [$product, $quantity]) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
         }
 
         return $owner;
@@ -791,13 +791,13 @@ final class CheckoutServiceTest extends TestCase
         };
         $owner = $this->cart([10, 1]);
 
-        $before = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG'));
-        $with = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG', fields: ['use_points' => '1']));
+        $before = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG'));
+        $with = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', fields: ['use_points' => '1']));
         self::assertSame([[], ['use_points' => '1']], $seen, 'the summary carries the answers so far');
         self::assertSame('2.4', (string) Money::of($before->total)->subtract(Money::of($with->total)), '2.00 off, and the 20% tax on it');
 
         $order = $this->order('bank_transfer');
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder($order->email, $order->billing, shippingOption: $order->shippingOption, payment: $order->payment, fields: ['use_points' => true, 'gift' => false]));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder($order->email, $order->billing, shippingOption: $order->shippingOption, payment: $order->payment, fields: ['use_points' => true, 'gift' => false]));
         self::assertSame(['use_points' => '1'], $seen[\count($seen) - 1], 'a ticked box is "1", an unticked one absent');
 
         $summary = OrderSummaries::summary($this->shop->orders->order($placed->number));
@@ -812,7 +812,7 @@ final class CheckoutServiceTest extends TestCase
         // The resubmit reads the cart and prices it; the first submit then places its order and clears the cart,
         // before the resubmit reaches the cart's lock.
         $this->shop->extensions->orderAdjusters[] = new class (function () use ($owner, &$first): void {
-            $first = $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'))->number;
+            $first = $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'))->number;
         }) implements OrderAdjuster {
             private ?\Closure $once;
 
@@ -839,7 +839,7 @@ final class CheckoutServiceTest extends TestCase
         };
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+            $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
             self::fail('the cart was emptied by the first order');
         } catch (CartRuleViolation $e) {
             self::assertSame('orillacart_cart_empty', $e->errorCode);

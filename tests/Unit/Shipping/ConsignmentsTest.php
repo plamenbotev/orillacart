@@ -74,24 +74,24 @@ final class ConsignmentsTest extends TestCase
     public function testAServiceToAnOfficeAsksTheCustomerToChooseOne(): void
     {
         $owner = $this->cart();
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: $this->option('office'), shippingPostcode: '1000'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: $this->option('office'), shippingPostcode: '1000'));
         self::assertSame(['SOF-1', 'SOF-2'], array_map(static fn($point): string => $point->id, $summary->pickupPoints));
-        self::assertSame([], $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: $this->option('express')))->pickupPoints, 'a service to the door');
+        self::assertSame([], $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: $this->option('express')))->pickupPoints, 'a service to the door');
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order('office', 'cash_on_delivery'));
+            $this->shop->placement->placeOrder($owner, $this->order('office', 'cash_on_delivery'));
             self::fail('no office chosen');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_pickup_point_required', $e->errorCode);
         }
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('office', 'cash_on_delivery', 'SOF-2'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('office', 'cash_on_delivery', 'SOF-2'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['SOF-2', 'Locker Mall, 101 Bulgaria Blvd, 1404 Sofia'], [$order->pickupPointId, $order->pickupPoint]);
     }
 
     public function testAnOrderOnHoldMovedToAnOfficeServiceNeedsAnOfficeAndKeepsIt(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('economy', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('economy', 'bank_transfer'));
         self::assertSame(['SOF-1', 'SOF-2'], array_map(static fn($point): string => $point->id, $this->shop->editing->pickupPoints($placed->number, $this->option('office'))));
 
         try {
@@ -114,7 +114,7 @@ final class ConsignmentsTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('ONCE', 'percent', '10', usageLimit: 1));
         $owner = $this->cart();
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ONCE'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('office', 'bank_transfer', 'SOF-1'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('office', 'bank_transfer', 'SOF-1'));
         $this->shop->rateCache->forgets = true;
         $this->shop->rateCache->rows = [];
         $asked = $this->courier->quotes;
@@ -127,7 +127,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testTheShopBooksTheShipmentPrintsItsLabelAndCanCancelItBeforeThePickUp(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('office', 'cash_on_delivery', 'SOF-1'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('office', 'cash_on_delivery', 'SOF-1'));
         self::assertSame(['bookable' => true, 'carrier' => 'Speedy'], ['bookable' => $this->shop->consignments->forOrder($placed->number)->bookable, 'carrier' => $this->shop->consignments->forOrder($placed->number)->carrier]);
 
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(2), 7);
@@ -157,7 +157,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testABookingReadsWhatIsLeftUnderTheOrdersLockSoASecondIsRefused(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
         $locks = \count($this->shop->transactions->locks);
         $before = $this->shop->transactions->outermost;
 
@@ -177,7 +177,7 @@ final class ConsignmentsTest extends TestCase
     public function testAShippingMethodThatBreaksIsAReadableRefusal(): void
     {
         $order = $this->order('office', 'cash_on_delivery', 'SOF-1');
-        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Bug Street', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment, pickupPoint: $order->pickupPoint));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Bug Street', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment, pickupPoint: $order->pickupPoint));
 
         try {
             $this->shop->consignments->book($placed->number, new BookShipment(), 7);
@@ -197,7 +197,7 @@ final class ConsignmentsTest extends TestCase
     public function testABookingWithNoAnswerHoldsItsItemsUntilTheShopCheckedWithTheCourier(): void
     {
         $order = $this->order('express', 'cash_on_delivery');
-        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Timeout Street', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Timeout Street', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
 
         try {
             $this->shop->consignments->book($placed->number, new BookShipment(), 7);
@@ -226,7 +226,7 @@ final class ConsignmentsTest extends TestCase
     /** PLAN 1141: no items meant every item left; it is refused, and every item is the items left out. */
     public function testAnEmptyListOfItemsIsRefusedAndItemsLeftOutAreEverythingLeft(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
 
         foreach ([fn() => $this->shop->consignments->book($placed->number, new BookShipment(items: []), 7), fn() => $this->shop->consignments->send($placed->number, new SendShipment('Post', [new SaveParcel('P1')], []), 7)] as $empty) {
             try {
@@ -246,7 +246,7 @@ final class ConsignmentsTest extends TestCase
     public function testACouriersSureRefusalLetsTheItemsGo(): void
     {
         $order = $this->order('express', 'cash_on_delivery');
-        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Nowhere', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Nowhere', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
 
         try {
             $this->shop->consignments->book($placed->number, new BookShipment(), 7);
@@ -266,7 +266,7 @@ final class ConsignmentsTest extends TestCase
      */
     public function testABookingTheCourierNeverAnsweredHoldsItsItemsUntilTheShopLetsItGo(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
         $cutOff = Consignment::booking($placed->number, $this->carrier, 'Speedy', TestShipMethod::ID, $this->shop->clock->now(), [0 => 2]);
         $this->shop->transactions->run(fn() => $this->shop->consignmentRecords->save($cutOff));
         self::assertFalse($this->shop->consignments->forOrder($placed->number)->bookable, 'its items are held');
@@ -287,7 +287,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testTrackingFollowsTheShipmentAndADeliveryCompletesTheShippedOrder(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('shipped'), 7);
@@ -307,7 +307,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testABookedShipmentTheCourierHasNotCollectedLeavesTheOrderAndCanStillBeCancelled(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         $this->courier->tracking[$booked->number] = new Tracking(Tracking::BOOKED, 'Waiting for the courier');
@@ -325,7 +325,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testADeliveryCompletesAnOrderPaidOnDeliveryAndRecordsItsPaymentInFull(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $this->courier->tracking[$booked->number] = new Tracking(Tracking::DELIVERED, 'Delivered to the customer');
@@ -339,7 +339,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testTheCouriersFirstScanShipsTheOrderAndADeliveryOrAReturnFollows(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         self::assertSame('processing', $this->shop->orders->order($placed->number)->status, 'booked is not shipped');
@@ -350,7 +350,7 @@ final class ConsignmentsTest extends TestCase
         self::assertSame('shipped', $this->shop->orders->order($placed->number)->status);
         self::assertStringContainsString('https://track.test/TS1', $this->shop->mail->emails[$sent]->html, 'the customer hears it left, with the tracking');
 
-        $returned = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $returned = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $this->shop->orders->changeStatus($returned->number, new ChangeOrderStatus('processing'), 7);
         $back = $this->shop->consignments->book($returned->number, new BookShipment(), 7);
         $this->courier->tracking[$back->number] = new Tracking(Tracking::RETURNED, 'Refused by the recipient');
@@ -360,7 +360,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testAnOrderForAnOfficeKeepsItsPostcodeUntilItShipsAnotherWay(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('office', 'bank_transfer', 'SOF-1'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('office', 'bank_transfer', 'SOF-1'));
         $change = function (string $postcode) use ($placed): string {
             $address = new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Plovdiv', $postcode, 'BG', '+359 2 000 0000');
             try {
@@ -380,7 +380,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testABookedOrShippedOrderKeepsItsAddressButItsPhoneAndEmailChange(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         $elsewhere = new AddressData('Ada', 'Lovelace', '9 Shipka St', 'Sofia', '1000', 'BG', '+359 2 000 0000');
@@ -409,7 +409,7 @@ final class ConsignmentsTest extends TestCase
     {
         $rate = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
         $owner = $this->cart();
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
 
         self::assertFalse($this->shop->consignments->forOrder($placed->number)->bookable);
         $this->expectException(ShippingRuleViolation::class);
@@ -421,8 +421,8 @@ final class ConsignmentsTest extends TestCase
         $this->shop->content->add(20, 'Shade');
         $this->shop->products->save(20, new SaveProduct('10', weight: '0.5', stockMode: 'always_available'));
         $owner = $this->cart(2);
-        $this->shop->carts->add($owner, new AddToCart(20));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('express', 'cash_on_delivery'));
+        $this->shop->cartAdding->add($owner, new AddToCart(20));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('express', 'cash_on_delivery'));
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $left = static fn(OrderShipmentsView $shipments): array => array_map(static fn(ShippedItemView $item): array => [$item->name, $item->quantity], $shipments->left);
         self::assertSame([['Lamp', 2], ['Shade', 1]], $left($this->shop->consignments->forOrder($placed->number)));
@@ -458,7 +458,7 @@ final class ConsignmentsTest extends TestCase
     public function testTheShopSendsAShipmentItselfWithEachParcelsTrackingNumber(): void
     {
         $rate = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
-        $placed = $this->shop->checkout->placeOrder($this->cart(3), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(3), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
         $this->shop->orderPayments->markPaidByShop($placed->number, '', 7);
         $shipments = $this->shop->consignments->forOrder($placed->number);
         self::assertSame([false, true], [$shipments->bookable, $shipments->sendable]);
@@ -485,7 +485,7 @@ final class ConsignmentsTest extends TestCase
     public function testAShipmentThatCameBackLeavesItsItemsToSendAgain(): void
     {
         $rate = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
-        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$rate}", payment: 'bank_transfer'));
         $sent = $this->shop->consignments->send($placed->number, new SendShipment('Post', [new SaveParcel('PS1')]), 7);
 
         $this->shop->consignments->arrived($sent->id, new ShipmentArrived('returned'), 7);
@@ -496,7 +496,7 @@ final class ConsignmentsTest extends TestCase
 
     private function cart(int $quantity = 1): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $quantity))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $quantity))->newToken);
     }
 
     private function option(string $service): string
@@ -516,9 +516,9 @@ final class ConsignmentsTest extends TestCase
 
     public function testEachShipmentIsReportedAsItsCourierAnsweredAndOneTheCourierCannotPlaceWaitsAlone(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $first = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
-        $second = $this->shop->consignments->book($this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'bank_transfer'))->number, new BookShipment(), 7);
+        $second = $this->shop->consignments->book($this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'))->number, new BookShipment(), 7);
         $this->courier->trackingDown = $second->number;
         $job = static fn(string $id, int $consignment): QueuedJob => new QueuedJob($id, 'shipping', TrackConsignments::TYPE, (string) $consignment, [], 1, 1);
 

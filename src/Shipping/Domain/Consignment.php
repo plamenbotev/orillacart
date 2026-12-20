@@ -49,6 +49,13 @@ class Consignment
     private array $parcels;
 
     /**
+     * The parcels' numbers alone, a line each, as the shop searches them (PLAN 1170): the parcels' JSON also holds
+     * the key "number", their links, and escapes a slash or a letter past ASCII.
+     */
+    #[ORM\Column(type: 'text')]
+    private string $parcelNumbers = '';
+
+    /**
      * @param int|null              $carrierId null for a shipment the shop sent itself
      * @param string|null           $method    the shipping method that booked it; null for one the shop sent itself
      * @param array<int, int>       $items     quantities by line position
@@ -88,7 +95,7 @@ class Consignment
         if (\count($parcels) > self::MAX_PARCELS) {
             throw new ShippingRuleViolation('A shipment has up to %d parcels.', 'orillacart_invalid_shipment_parcels', values: [self::MAX_PARCELS]);
         }
-        $this->parcels = array_map(static fn(ParcelTracking $parcel): array => ['number' => $parcel->number, 'tracking_url' => self::link($parcel->trackingUrl)], $parcels);
+        $this->packed($parcels);
     }
 
     /**
@@ -124,8 +131,15 @@ class Consignment
         $this->status = ConsignmentStatus::Booked;
         $this->number = mb_substr($number, 0, 64);
         $this->trackingUrl = self::link($trackingUrl);
-        $this->parcels = array_map(static fn(ParcelTracking $parcel): array => ['number' => $parcel->number, 'tracking_url' => self::link($parcel->trackingUrl)], $parcels);
+        $this->packed($parcels);
         $this->updatedAt = $at;
+    }
+
+    /** @param list<ParcelTracking> $parcels */
+    private function packed(array $parcels): void
+    {
+        $this->parcels = array_map(static fn(ParcelTracking $parcel): array => ['number' => $parcel->number, 'tracking_url' => self::link($parcel->trackingUrl)], $parcels);
+        $this->parcelNumbers = implode("\n", array_map(static fn(ParcelTracking $parcel): string => $parcel->number, $parcels));
     }
 
     /**

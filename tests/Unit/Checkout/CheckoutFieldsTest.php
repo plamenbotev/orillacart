@@ -54,7 +54,7 @@ final class CheckoutFieldsTest extends TestCase
 
     public function testCheckoutAsksWhatTheOrderNeeds(): void
     {
-        $summary = $this->shop->checkout->summary($this->cart(), new CheckoutDetails(billingCountry: 'BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails(billingCountry: 'BG'));
 
         self::assertSame(['vat_number', 'wrap', 'terms'], array_map(static fn(AskedField $field): string => $field->id, $summary->fields), 'nothing ships, so no door code');
         self::assertSame([['value' => 'paper', 'label' => 'Paper', 'price' => null], ['value' => 'box', 'label' => 'A box', 'price' => null]], $summary->fields[1]->choices);
@@ -108,7 +108,7 @@ final class CheckoutFieldsTest extends TestCase
         ]));
         $this->shop->forms->create(new SaveForm('Shoes', 'checkout', scope: 'categories', categoryIds: [9], fields: [new SaveFormField('Size', key: 'size')]));
 
-        $summary = $this->shop->checkout->summary($this->cart(), new CheckoutDetails(billingCountry: 'BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails(billingCountry: 'BG'));
         self::assertSame(['vat_number', "f{$books->id}_dedication", "f{$books->id}_day"], array_map(static fn(AskedField $field): string => $field->id, $summary->fields));
 
         try {
@@ -159,11 +159,11 @@ final class CheckoutFieldsTest extends TestCase
      */
     private function place(array $fields): int
     {
-        return $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', $this->address, payment: 'bank_transfer', fields: $fields))->number;
+        return $this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', $this->address, payment: 'bank_transfer', fields: $fields))->number;
     }
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
     }
 }

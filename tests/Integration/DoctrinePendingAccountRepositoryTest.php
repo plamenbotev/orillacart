@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Customers\PendingAccountRepositoryContract;
 /** The accounts waiting for their link in MySQL, to the same contract as the tests' (InMemoryPendingAccountsTest). */
 final class DoctrinePendingAccountRepositoryTest extends PendingAccountRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -25,11 +25,11 @@ final class DoctrinePendingAccountRepositoryTest extends PendingAccountRepositor
 
     protected function pendingAccounts(): PendingAccountRepository
     {
-        return new DoctrinePendingAccountRepository($this->entities());
+        return new DoctrinePendingAccountRepository($this->entities(), $this->loaded());
     }
 
     private function clean(): void
     {
-        $this->deleteOwn('pending_accounts', "email LIKE 'contract-1160-%'");
+        $this->deleteOwn('pending_accounts', 'email LIKE %s', 'contract-1160-%');
     }
 }

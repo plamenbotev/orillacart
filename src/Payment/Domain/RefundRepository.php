@@ -12,10 +12,15 @@ interface RefundRepository
      */
     public function find(int $id, bool $lock = false): ?Refund;
 
-    public function findByProviderReference(string $gateway, string $reference): ?Refund;
+    /** @param bool $lock as find()'s: what the transaction then changes is read locked the first time */
+    public function findByProviderReference(string $gateway, string $reference, bool $lock = false): ?Refund;
 
-    /** @return list<Refund> oldest first */
-    public function ofOrder(int $orderId): array;
+    /**
+     * @param bool $lock as find()'s
+     *
+     * @return list<Refund> oldest first
+     */
+    public function ofOrder(int $orderId, bool $lock = false): array;
 
     /**
      * Refunds the hourly check asks the providers about: those a provider accepted to finish later, and those sent

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Http;
 
 use OrillaCart\Cart\Http\CartCookie;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -21,7 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class CheckoutSummaryAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CheckoutService $checkout,
+        private CheckoutSummary $checkout,
         private CartCookie $cookie,
         private RequestMapper $input,
         private JsonResponder $responder,

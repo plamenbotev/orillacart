@@ -122,9 +122,9 @@ final class FreeItemsWrittenAndChargedTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($adds as [$product, $quantity, $options]) {
-            $owner = new CartOwner($shop->carts->add($owner, new AddToCart($product, $options, $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($shop->cartAdding->add($owner, new AddToCart($product, $options, $quantity))->newToken ?? $owner->token);
         }
-        return $shop->orders->order($shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG', null))->shippingOptions[0]->id ?? null, payment: 'bank_transfer'))->number);
+        return $shop->orders->order($shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', null))->shippingOptions[0]->id ?? null, payment: 'bank_transfer'))->number);
     }
 
     /** @return list<array{int, string, bool}> each line's quantity, discount and whether it was given */

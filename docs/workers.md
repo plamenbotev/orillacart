@@ -212,7 +212,8 @@ call as a request of its own:
 | --- | --- |
 | A page of orders, also of one status, of a month, by total, or found by an email | 2–20 ms |
 | Orders found by a word | 60 ms |
-| The last page of them all | 100 ms |
+| The last page of them all (read from the end), or the next or previous page from any page (read from the order shown, PLAN 1179) | 15–20 ms |
+| A page picked by its number in the middle of the 5 000 | 80–130 ms |
 | An order, the customers, the stock sheet, Home | 1–60 ms |
 | The sales report of 30 days; of the year | 90 ms; 460 ms |
 | The products and the categories reports of the year | 230–250 ms |

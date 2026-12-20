@@ -11,14 +11,13 @@ use OrillaCart\Tests\Fixtures\Payment\PaymentMethodRepositoryContract;
 /** The payment methods in MySQL, to the same contract as the tests' (InMemoryPaymentMethodRepositoryTest). */
 final class DoctrinePaymentMethodRepositoryTest extends PaymentMethodRepositoryContract
 {
-    use OwnShopTransactions;
+    use ContractInMySql;
 
     private DoctrinePaymentMethodRepository $methods;
 
     protected function setUp(): void
     {
-        $this->openEntities();
-        $this->methods = new DoctrinePaymentMethodRepository($this->entities);
+        $this->methods = new DoctrinePaymentMethodRepository($this->entities());
         $this->clean();
     }
 
@@ -34,6 +33,6 @@ final class DoctrinePaymentMethodRepositoryTest extends PaymentMethodRepositoryC
 
     private function clean(): void
     {
-        $this->removeRows('payment_methods', 'gateway LIKE %s', 'contract\\_1160\\_%');
+        $this->deleteOwn('payment_methods', 'gateway LIKE %s', 'contract\\_1160\\_%');
     }
 }

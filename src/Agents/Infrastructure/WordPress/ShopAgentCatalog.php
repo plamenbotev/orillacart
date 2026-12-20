@@ -7,7 +7,7 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 use OrillaCart\Agents\Application\AgentCatalog;
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\Dto\CatalogSearch;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\ProductChoices;
 use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\OptionView;
@@ -40,7 +40,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         private ShopListing $listing,
         private ProductCards $cards,
         private Currencies $currencies,
-        private CartService $carts,
+        private ProductChoices $carts,
         private Translations $translations,
     ) {}
 

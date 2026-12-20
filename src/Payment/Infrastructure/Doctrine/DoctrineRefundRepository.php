@@ -19,15 +19,31 @@ final readonly class DoctrineRefundRepository implements RefundRepository
         return $lock ? LockedReads::find($this->entityManager, Refund::class, $id) : $this->entityManager->find(Refund::class, $id);
     }
 
-    public function findByProviderReference(string $gateway, string $reference): ?Refund
+    public function findByProviderReference(string $gateway, string $reference, bool $lock = false): ?Refund
     {
-        return $this->entityManager->getRepository(Refund::class)->findOneBy(['gateway' => $gateway, 'providerReference' => $reference]);
+        if (!$lock) {
+            return $this->entityManager->getRepository(Refund::class)->findOneBy(['gateway' => $gateway, 'providerReference' => $reference]);
+        }
+        $query = $this->entityManager->createQueryBuilder()->select('r')->from(Refund::class, 'r')
+            ->where('r.gateway = :gateway AND r.providerReference = :reference')
+            ->setParameter('gateway', $gateway)->setParameter('reference', $reference)
+            ->getQuery();
+
+        return LockedReads::one($this->entityManager, Refund::class, $query);
     }
 
-    public function ofOrder(int $orderId): array
+    public function ofOrder(int $orderId, bool $lock = false): array
     {
-        /** @var list<Refund> */
-        return $this->entityManager->getRepository(Refund::class)->findBy(['orderId' => $orderId], ['id' => 'ASC']);
+        if (!$lock) {
+            /** @var list<Refund> */
+            return $this->entityManager->getRepository(Refund::class)->findBy(['orderId' => $orderId], ['id' => 'ASC']);
+        }
+        $query = $this->entityManager->createQueryBuilder()->select('r')->from(Refund::class, 'r')
+            ->where('r.orderId = :order')->setParameter('order', $orderId)
+            ->orderBy('r.id', 'ASC')
+            ->getQuery();
+
+        return LockedReads::all($this->entityManager, Refund::class, $query);
     }
 
     public function unsettled(\DateTimeImmutable $sentBefore, int $limit): array

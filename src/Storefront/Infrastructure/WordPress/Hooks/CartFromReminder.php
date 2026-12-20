@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
+use OrillaCart\Cart\Application\CartCodes;
+use OrillaCart\Cart\Application\CartJoins;
 use OrillaCart\Cart\Application\CartLinks;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -21,7 +23,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
  *
  * Opening the link asks first, with a button that posts back to it: the link works once, and a mail scanner or a
  * preview that opens every link must not use it up before its owner does. A browser that holds a filled cart keeps
- * it, with the reminded cart's items added (CartService::recover()).
+ * it, with the reminded cart's items added (CartJoins::recover()).
  */
 #[AsHook('template_redirect', priority: 0)]
 final readonly class CartFromReminder implements CartLinks
@@ -32,7 +34,8 @@ final readonly class CartFromReminder implements CartLinks
     public const string CONFIRM = 'orillacart_bring_back';
 
     public function __construct(
-        private CartService $carts,
+        private CartJoins $carts,
+        private CartCodes $codes,
         private Shopper $shopper,
         private ShopLinks $links,
         private RateLimiter $limits,
@@ -64,7 +67,7 @@ final readonly class CartFromReminder implements CartLinks
         // way to try codes without end.
         if (\is_string($coupon) && $this->limits->hit('coupons', 'ip:' . ClientAddress::of($_SERVER)) === null) {
             $code = mb_substr(sanitize_text_field(wp_unslash($coupon)), 0, 100);
-            $this->give($this->carts->offerCoupon($this->shopper->cart(), $code));
+            $this->give($this->codes->offerCoupon($this->shopper->cart(), $code));
         }
         wp_safe_redirect(remove_query_arg([self::RECOVER, self::COUPON]), 303);
         exit;
@@ -91,6 +94,6 @@ final readonly class CartFromReminder implements CartLinks
         if ($token === null) {
             return;
         }
-        SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+        SiteCookies::send(CartOwner::COOKIE, $token, CartRetention::keepSeconds());
     }
 }

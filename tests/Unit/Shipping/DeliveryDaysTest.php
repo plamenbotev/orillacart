@@ -65,44 +65,44 @@ final class DeliveryDaysTest extends TestCase
     public function testCheckoutOffersTheDaysAndTheOrderKeepsTheOneChosen(): void
     {
         $owner = $this->cart();
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertNotNull($summary->delivery);
         self::assertTrue($summary->delivery->required);
         self::assertSame(['2026-10-19', '2026-10-21', '2026-10-22', '2026-10-23'], array_map(static fn(DeliveryDayView $day): string => $day->date, $summary->delivery->days));
         self::assertSame(['2026-10-19', 'morning'], [$summary->deliveryDate, $summary->deliverySlot], 'the first day and slot, ticked');
 
         try {
-            $this->shop->checkout->placeOrder($owner, $this->order(null, null));
+            $this->shop->placement->placeOrder($owner, $this->order(null, null));
             self::fail('the day is required');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_delivery_day_required', $e->errorCode);
         }
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('2026-10-19', 'morning'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('2026-10-19', 'morning'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['2026-10-19', '09:00–12:00'], [$order->deliveryDate, $order->deliverySlot]);
     }
 
     public function testASlotThatTookItsOrdersForTheDayIsFull(): void
     {
-        $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+        $this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
 
         $delivery = $this->shop->deliveryDays->forOption("rate:{$this->rate}");
         self::assertNotNull($delivery);
         self::assertSame([['morning', true], ['evening', false]], array_map(static fn(DeliverySlotView $slot): array => [$slot->id, $slot->full], $delivery->days[0]->slots));
-        self::assertSame('evening', $this->shop->checkout->summary($this->cart(), new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}", deliveryDate: '2026-10-19', deliverySlot: 'morning'))->deliverySlot, 'the open one, ticked');
+        self::assertSame('evening', $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}", deliveryDate: '2026-10-19', deliverySlot: 'morning'))->deliverySlot, 'the open one, ticked');
         try {
-            $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+            $this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
             self::fail('full');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_delivery_slot_full', $e->errorCode);
         }
         try {
-            $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-20', 'evening'));
+            $this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-20', 'evening'));
             self::fail('closed');
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_delivery_day_unavailable', $e->errorCode);
         }
-        self::assertSame('09:00–12:00', $this->shop->orders->order($this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-21', 'morning'))->number)->deliverySlot, 'another day');
+        self::assertSame('09:00–12:00', $this->shop->orders->order($this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-21', 'morning'))->number)->deliverySlot, 'another day');
     }
 
     /**
@@ -128,13 +128,13 @@ final class DeliveryDaysTest extends TestCase
 
     public function testACancelledOrderGivesItsPlaceBackAndOneOpenedAgainTakesItBack(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
         self::assertTrue($this->morningFull(), 'its order took the morning');
 
         $this->shop->orders->cancel($placed->number, 'The customer changed their mind.');
 
         self::assertFalse($this->morningFull(), 'free again');
-        $this->shop->checkout->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
+        $this->shop->placement->placeOrder($this->cart(), $this->order('2026-10-19', 'morning'));
         self::assertTrue($this->morningFull());
     }
 
@@ -148,8 +148,8 @@ final class DeliveryDaysTest extends TestCase
     {
         $post = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]))->rates[0]->id;
 
-        self::assertNull($this->shop->checkout->summary($this->cart(), new CheckoutDetails('BG', shippingOption: "rate:{$post}"))->delivery);
-        self::assertNull($this->shop->orders->order($this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$post}", payment: 'bank_transfer', deliveryDate: '2026-10-19'))->number)->deliveryDate);
+        self::assertNull($this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('BG', shippingOption: "rate:{$post}"))->delivery);
+        self::assertNull($this->shop->orders->order($this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', self::address(), shippingOption: "rate:{$post}", payment: 'bank_transfer', deliveryDate: '2026-10-19'))->number)->deliveryDate);
     }
 
     private function carrier(): int
@@ -167,7 +167,7 @@ final class DeliveryDaysTest extends TestCase
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 
     private function order(?string $date, ?string $slot): PlaceOrder

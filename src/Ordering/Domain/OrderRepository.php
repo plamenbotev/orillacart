@@ -37,6 +37,14 @@ interface OrderRepository
     public function search(OrderSearch $search, int $offset, int $limit): array;
 
     /**
+     * A page of the orders that match, in the order asked for, read from where the page starts (OrderSeek): from
+     * an order the list showed, or from the nearer end of the list; and how many match in all.
+     *
+     * @return array{list<Order>, int}
+     */
+    public function searchPage(OrderSearch $search, OrderSeek $seek, int $limit): array;
+
+    /**
      * The next orders the search finds after the given one, in the search's order, uncounted: for walking every
      * match a batch at a time, so an order neither repeats nor is skipped as orders come and go meanwhile. Their
      * lines, with their taxes and adjustments, and notes are loaded with them, a query each.

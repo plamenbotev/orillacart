@@ -234,7 +234,11 @@ An agent may send hints with a search, a lookup or a session (UCP's `context`), 
   answers (`RequestLanguage`, design 51): products' names and descriptions from their translations, the shop's
   words in `messages`. A tag is matched whole (`fr-CA` to `fr_CA`) before its language alone (`fr` to `fr_FR`).
   Only a language of the shop's Polylang or WPML is ever chosen; any other, or a shop with one language, is
-  answered in the shop's own. It is read on each request, not kept with the session: an agent sends it every time.
+  answered in the shop's own. Each request is answered in the language it asks for. A session also keeps the
+  language (PLAN 1177), as the shop's code for it (UcpService finds it among the shop's; no tag of the agent's is
+  kept as written), and a later request that names none, or one the shop has not, leaves it: the `continue_url`
+  asks the buyer, and opens the checkout's translation, in that language (`AgentHandover::checkoutUrl()`, through
+  the shop's Polylang or WPML).
   Protocol errors (a 4xx's `content`) stay in English, for the agent's developer.
 - `intent`, `eligibility`, `location` and `payment` are ignored.
 

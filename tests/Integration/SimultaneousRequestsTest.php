@@ -14,7 +14,8 @@ use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentLinkSettings;
 use OrillaCart\Cart\Application\AbandonedCarts;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartPlacing;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -592,11 +593,13 @@ final class SimultaneousRequestsTest extends RestTestCase
                 self::assertIsString(self::at($second, 'id'), (string) wp_json_encode($second));
                 $token = $checkouts->handover(self::at($second, 'id'));
                 self::assertIsString($token);
-                $carts = self::kernel()->container()->get(CartService::class);
-                self::assertInstanceOf(CartService::class, $carts);
-                $cartId = $carts->contents(new CartOwner($token))?->cartId;
+                $reads = self::kernel()->container()->get(CartReads::class);
+                \assert($reads instanceof CartReads);
+                $placing = self::kernel()->container()->get(CartPlacing::class);
+                \assert($placing instanceof CartPlacing);
+                $cartId = $reads->contents(new CartOwner($token))?->cartId;
                 self::assertIsInt($cartId);
-                $carts->placing($cartId, $number);
+                $placing->placing($cartId, $number);
             } finally {
                 remove_action('orillacart_agent_checkout_completed', $listener, 10);
             }

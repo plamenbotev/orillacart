@@ -65,10 +65,10 @@ final class OwnItemsMadeFreeTest extends TestCase
                     : new SaveCoupon('', 'buy_get', '100', 'Lamps: buy 1, get 1 free', productIds: [10], automatic: true, buyQuantity: 1, getQuantity: 1));
                 $owner = new CartOwner(null);
                 foreach ($adds as [$product, $quantity]) {
-                    $owner = new CartOwner($shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+                    $owner = new CartOwner($shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
                 }
-                $shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG', null));
-                $number = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
+                $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', null));
+                $number = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
                 $shop->orderPayments->markPaid($number, null);
                 $shop->orders->changeStatus($number, new ChangeOrderStatus('shipped'), 7);
                 $order = $shop->orders->order($number);

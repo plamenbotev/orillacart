@@ -160,8 +160,8 @@ final class ShopPageLanguagesTest extends RestTestCase
         $shop->products->save(20, new SaveProduct('100', 'virtual'));
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $shop->languages->locale = 'de_DE';
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-        $german = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $german = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
         self::assertSame('de_DE', $shop->orderRecords->find($german)?->locale());
         $container = self::kernel()->container();
         $pages = $container->get(ShopPagesService::class);

@@ -166,4 +166,24 @@ final readonly class CheckoutFields
             return null;
         }
     }
+
+    /**
+     * The answers as the order adjusters read them: text by field id, a checked box "1", an unchecked one absent.
+     *
+     * @param array<string, string|bool|int> $fields
+     *
+     * @return array<string, string>
+     */
+    public static function asText(array $fields): array
+    {
+        $text = [];
+        foreach ($fields as $id => $answer) {
+            if ($answer === false || $answer === '') {
+                continue;
+            }
+            $text[(string) $id] = $answer === true ? '1' : (string) $answer;
+        }
+
+        return $text;
+    }
 }

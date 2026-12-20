@@ -373,6 +373,13 @@ export interface OrderQuery {
 	source?: string | undefined;
 	page: number;
 	per_page: number;
+	/**
+	 * The number of the last order the list showed: the page is the orders after it, read from it instead of
+	 * counted past the ones before. The page number then only names the page.
+	 */
+	after?: number | undefined;
+	/** The number of the first order the list showed: the page is the orders before it. */
+	before?: number | undefined;
 }
 
 export interface EditedItem {

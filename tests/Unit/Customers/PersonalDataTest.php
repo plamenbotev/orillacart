@@ -64,7 +64,7 @@ final class PersonalDataTest extends TestCase
         $ordered = $this->place(new CartOwner(null, $ada));
         $asGuest = $this->place(new CartOwner(null), 'ada@example.com');
         $grace = $this->place(new CartOwner(null), 'grace@example.com');
-        $this->shop->carts->add(new CartOwner(null, $ada), new AddToCart(20));
+        $this->shop->cartAdding->add(new CartOwner(null, $ada), new AddToCart(20));
 
         $erased = $this->shop->personalData->erase('ada@example.com', 1);
 
@@ -122,8 +122,8 @@ final class PersonalDataTest extends TestCase
 
     private function place(CartOwner $owner, string $email = 'ada@example.com'): PlacedOrderView
     {
-        $result = $this->shop->carts->add($owner, new AddToCart(20));
+        $result = $this->shop->cartAdding->add($owner, new AddToCart(20));
 
-        return $this->shop->checkout->placeOrder(new CartOwner($result->newToken ?? $owner->token, $owner->customerId), new PlaceOrder($email, $this->address, payment: 'bank_transfer', rememberAddresses: true));
+        return $this->shop->placement->placeOrder(new CartOwner($result->newToken ?? $owner->token, $owner->customerId), new PlaceOrder($email, $this->address, payment: 'bank_transfer', rememberAddresses: true));
     }
 }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\CartLineView;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Shared\View\TemplateRenderer;
@@ -26,11 +26,11 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 final readonly class CartBlock implements BlockDefinition
 {
     public function __construct(
-        private CartService $carts,
+        private CartReads $carts,
         private Shopper $shopper,
         private ShopLinks $links,
         private TemplateRenderer $templates,
-        private CheckoutService $checkout,
+        private CheckoutSummary $checkout,
         private AddressChoices $addresses,
         private Merchandise $merchandise,
         private ProductCards $cards,

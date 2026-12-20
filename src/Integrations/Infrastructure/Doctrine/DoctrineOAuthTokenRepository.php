@@ -8,10 +8,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Integrations\Domain\OAuthToken;
 use OrillaCart\Integrations\Domain\OAuthTokenRepository;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function withAccessHash(string $hash): ?OAuthToken
     {
@@ -54,6 +55,7 @@ final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepositor
             ->setParameter('client', $clientId)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(OAuthToken::class);
     }
 
     public function removeExpired(\DateTimeImmutable $before): void
@@ -64,5 +66,6 @@ final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepositor
             ->setParameter('before', $before)
             ->getQuery()
             ->execute();
+        $this->loaded->reread(OAuthToken::class);
     }
 }

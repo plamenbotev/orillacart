@@ -76,8 +76,8 @@ final class ProductTranslationsTest extends TestCase
         $this->shop->contentLanguages->translate(['de' => 40, 'en' => 41]);
         $this->shop->contentLanguages->current = 'en';
 
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(41))->newToken);
-        $lines = $this->shop->carts->add($owner, new AddToCart(40))->cart->lines;
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(41))->newToken);
+        $lines = $this->shop->cartAdding->add($owner, new AddToCart(40))->cart->lines;
 
         self::assertSame([[40, 2, 'Shirt']], array_map(static fn($line): array => [$line->productId, $line->quantity, $line->name], $lines));
     }

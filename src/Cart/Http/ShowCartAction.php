@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
 use Psr\Http\Message\ResponseInterface;
@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class ShowCartAction implements RequestHandlerInterface
 {
     public function __construct(
-        private CartService $carts,
+        private CartReads $carts,
         private CartCookie $cookie,
         private JsonResponder $responder,
     ) {}

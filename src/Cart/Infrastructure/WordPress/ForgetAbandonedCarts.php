@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Cart\Infrastructure\WordPress;
 
 use OrillaCart\Cart\Application\AbandonedCarts;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Shared\WordPress\ScheduledTask;
 
 /**
@@ -14,7 +14,7 @@ use OrillaCart\Shared\WordPress\ScheduledTask;
 final readonly class ForgetAbandonedCarts implements ScheduledTask
 {
     public function __construct(
-        private CartService $carts,
+        private CartRetention $carts,
         private AbandonedCarts $abandoned,
     ) {}
 

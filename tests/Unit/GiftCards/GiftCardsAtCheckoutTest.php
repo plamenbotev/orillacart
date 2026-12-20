@@ -61,11 +61,11 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
 
         $summary = $this->shop->checkoutCodes->applyGiftCard($owner, new GiftCardCodeInput(strtolower(str_replace('-', ' ', $issued->code))));
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['54', '30', '24', true], [$summary->total, $summary->giftCardTotal, $summary->amountDue, $summary->needsPayment]);
         self::assertSame([['Gift card ····' . substr($issued->code, -4), '30', null]], array_map(static fn($card): array => [(string) $card->label, $card->amount, $card->refused], $summary->giftCards));
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('paypal'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['54', '30', '24'], [$order->total, $order->giftCardTotal, $order->amountDue]);
         $request = $this->shop->payPalApi->created[0];
@@ -150,10 +150,10 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyGiftCard($owner, new GiftCardCodeInput($issued->code));
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['54', '0', false, []], [$summary->giftCardTotal, $summary->amountDue, $summary->needsPayment, $summary->paymentMethods]);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order(null));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order(null));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['processing', '54', '0'], [$order->status, $order->refundable, $order->amountDue]);
         self::assertSame('46', $this->shop->giftCards->card(self::id($issued->card))->card->balance);
@@ -174,11 +174,11 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $issued = $this->shop->giftCards->issue(new IssueGiftCard('10', expiresAt: '2026-11-01T00:00:00+00:00'), 1);
         $this->shop->checkoutCodes->applyGiftCard($owner, new GiftCardCodeInput($issued->code));
         $this->shop->clock->modify('+1 month');
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG'));
         self::assertSame([[$issued->code, 'This gift card has expired.']], array_map(static fn($card): array => [$card->code, (string) $card->refused], $summary->giftCards));
 
         $this->expectExceptionMessage('This gift card has expired. Remove it to order.');
-        $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+        $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
     }
 
     public function testACardSpentByAnotherOrderInTheMeantimeStopsTheOrder(): void
@@ -198,14 +198,14 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
         $credit = $this->shop->giftCards->adjustStoreCredit($ada, new AdjustBalance('20', 'Sorry for the late delivery'), 1);
         self::assertSame(['20', 'Store credit'], [$credit->card->balance, (string) $credit->card->label]);
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null, $ada), new AddToCart(10))->newToken, $ada);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null, $ada), new AddToCart(10))->newToken, $ada);
 
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', shippingOption: "rate:{$this->rate}"));
         self::assertSame(['20', false, '0'], [$summary->storeCredit, $summary->usingStoreCredit, $summary->giftCardTotal], 'offered, not used until asked');
         $summary = $this->shop->checkoutCodes->useStoreCredit($owner, true);
         self::assertSame([true, '20'], [$summary->usingStoreCredit, $summary->giftCardTotal]);
 
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
         self::assertSame([['label' => 'Store credit', 'amount' => '20']], $this->shop->orders->order($placed->number)->giftCards);
         self::assertSame('0', $this->shop->giftCards->storeCredit($ada)->card->balance);
 
@@ -225,7 +225,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testAProductSoldAsAGiftCardMakesOneForEachPaidItem(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
         self::assertSame([], $this->shop->giftCardMail->sent, 'not before it is paid');
 
         $this->shop->orderPayments->markPaid($placed->number, null);
@@ -243,7 +243,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testNoCodeIsMailedWhenThePaymentIsRolledBack(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
 
         try {
             $this->shop->transactions->run(function () use ($placed): void {
@@ -261,7 +261,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
         $this->shop->languages->locale = 'de_DE';
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
         self::assertSame('de_DE', $this->shop->orders->order($placed->number)->locale);
 
         $this->shop->languages->locale = 'bg_BG';
@@ -273,15 +273,15 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testARefundGoesBackAsStoreCreditOrForAGuestAsAGiftCard(): void
     {
         $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null, $ada), new AddToCart(10))->newToken, $ada);
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null, $ada), new AddToCart(10))->newToken, $ada);
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('bank_transfer'));
         $this->shop->orderPayments->markPaid($placed->number, null);
 
         $this->shop->refunds->refund($placed->number, new MakeRefund('10', reason: 'Scratched', storeCredit: true), 1);
         self::assertSame('10', $this->shop->giftCards->storeCredit($ada)->card->balance);
         self::assertSame('store_credit', $this->shop->refunds->forOrder($placed->number)->refunds[0]->method);
 
-        $guest = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $guest = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
         $this->shop->orderPayments->markPaid($guest->number, null);
         $this->shop->refunds->refund($guest->number, new MakeRefund('5', storeCredit: true), 1);
         self::assertSame([['ada@example.com', '5']], array_map(static fn(array $sent): array => [$sent['to'], $sent['amount']], $this->shop->giftCardMail->sent));
@@ -295,7 +295,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testTheCardsOfARefundedOrderPayNoMoreAndWhatTheySpentIsSaid(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
         $this->shop->orderPayments->markPaid($placed->number, null);
         $cards = $this->cards();
         $this->shop->giftCards->adjust(self::id($cards[1]), new AdjustBalance('-10', 'Spent at the shop'), 1);
@@ -312,7 +312,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testARefundThatNamesNoItemsLeavesTheCardsForTheShopToJudge(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 2]), $this->order('bank_transfer', null));
         $this->shop->orderPayments->markPaid($placed->number, null);
 
         $this->shop->refunds->refund($placed->number, new MakeRefund('5', outside: true), 1);
@@ -324,7 +324,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testARefundThatNamesOtherItemsSaysSoWhenItLeavesTheCards(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
-        $placed = $this->shop->checkout->placeOrder($this->cart([10, 1], [20, 1]), $this->order('bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->cart([10, 1], [20, 1]), $this->order('bank_transfer'));
         $this->shop->orderPayments->markPaid($placed->number, null);
         $lamp = array_key_first(array_filter($this->shop->orders->order($placed->number)->lines, static fn($line): bool => $line->productId === 10));
         self::assertNotNull($lamp);
@@ -340,7 +340,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([20], 12));
         $this->shop->giftCardMail->refuse = true;
-        $placed = $this->shop->checkout->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($this->cart([20, 1]), $this->order('bank_transfer', null));
         $this->shop->orderPayments->markPaid($placed->number, null);
 
         $order = $this->shop->orders->order($placed->number);
@@ -355,7 +355,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('TEN', 'order_amount', '10'));
         $owner = $this->cart([20, 3]);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TEN'));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('bank_transfer', null));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('bank_transfer', null));
         $this->shop->orderPayments->markPaid($placed->number, null);
 
         self::assertSame(['21.67', '21.67', '21.66'], array_map(static fn(array $sent): string => $sent['amount'], $this->shop->giftCardMail->sent), '65 in three');
@@ -372,7 +372,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     public function testAGuestsRefundAsAGiftCardDoesNotExpire(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([], 12));
-        $guest = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $guest = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
         $this->shop->orderPayments->markPaid($guest->number, null);
 
         $this->shop->refunds->refund($guest->number, new MakeRefund('5', storeCredit: true), 1);
@@ -382,7 +382,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
 
     public function testAGuestsRefundCardWhoseEmailDidNotGoIsFlaggedForTheShop(): void
     {
-        $guest = $this->shop->checkout->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
+        $guest = $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('bank_transfer'));
         $this->shop->orderPayments->markPaid($guest->number, null);
         $this->shop->giftCardMail->refuse = true;
 
@@ -421,7 +421,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
         $issued = $this->shop->giftCards->issue(new IssueGiftCard('30'), 1);
         $owner = $this->cart([10, 1]);
         $this->shop->checkoutCodes->applyGiftCard($owner, new GiftCardCodeInput($issued->code));
-        $placed = $this->shop->checkout->placeOrder($owner, $this->order('paypal'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('paypal'));
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), false);
         $this->shop->payPalApi->captureStatus = 'COMPLETED';
@@ -437,7 +437,7 @@ final class GiftCardsAtCheckoutTest extends TestCase
     {
         $owner = new CartOwner(null);
         foreach ($lines as [$product, $quantity]) {
-            $owner = new CartOwner($this->shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($this->shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
         }
 
         return $owner;

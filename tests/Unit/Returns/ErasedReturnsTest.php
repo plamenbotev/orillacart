@@ -37,8 +37,8 @@ final class ErasedReturnsTest extends TestCase
         $shop->products->save(10, new SaveProduct('30', weight: '2', stockMode: 'always_available'));
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $rate = $shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '5')]))->rates[0]->id;
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: 2))->newToken);
-        $order = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: 2))->newToken);
+        $order = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
         $shop->orderPayments->markPaid($order, null);
         $shop->orders->changeStatus($order, new ChangeOrderStatus('shipped'), 7);
         $return = $shop->returns->request($shop->receipts->issue($order), new RequestReturn([new ReturnItem(0, 1)], 'damaged', 'The shade is cracked. Call me on +359 2 000 0000.'));

@@ -14,7 +14,7 @@ use OrillaCart\Tests\Fixtures\Cart\AbandonedCartRepositoryContract;
 /** The carts left at checkout in MySQL, to the same contract as the tests' (InMemoryAbandonedCartRepositoryTest). */
 final class DoctrineAbandonedCartRepositoryTest extends AbandonedCartRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -39,7 +39,7 @@ final class DoctrineAbandonedCartRepositoryTest extends AbandonedCartRepositoryC
     /** This contract's records: those in XTS or left before 2000, and the carts it changed last before then. */
     private function clean(): void
     {
-        $this->deleteOwn('abandoned_carts', "currency = 'XTS' OR abandoned_at < '2000-01-01'");
-        $this->deleteOwn('carts', "updated_at < '2000-01-01'");
+        $this->deleteOwn('abandoned_carts', 'currency = %s OR abandoned_at < %s', 'XTS', '2000-01-01');
+        $this->deleteOwn('carts', 'updated_at < %s', '2000-01-01');
     }
 }

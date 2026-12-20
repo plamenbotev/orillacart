@@ -222,7 +222,7 @@ final class UnpaidOrdersTest extends TestCase
             $this->place("guest{$i}@example.com", caller: 'ip:198.51.100.9');
         }
         $confirmations = $this->shop->emailConfirmations;
-        $cart = $this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken;
+        $cart = $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken;
         self::assertNotNull($cart);
         $refused = function (string $code, string $email, ?string $cart, string $why, ?\Closure $mayMail = null): void {
             try {
@@ -292,7 +292,7 @@ final class UnpaidOrdersTest extends TestCase
             $this->place('ada@example.com', caller: 'ip:203.0.113.7');
             $this->place("guest{$i}@example.com", caller: 'ip:198.51.100.9');
         }
-        $cart = $this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken;
+        $cart = $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken;
         self::assertNotNull($cart);
         $this->shop->emailConfirmations->confirm($this->shop->emailConfirmations->token('ada@example.com', $cart, $this->shop->clock->now()->getTimestamp()));
 
@@ -351,11 +351,11 @@ final class UnpaidOrdersTest extends TestCase
     private function place(string $email = 'ada@example.com', ?int $customer = null, string $caller = '', string $payment = 'bank_transfer', string $postcode = '1000', ?\Closure $mayMail = null, ?string $cart = null): PlacedOrderView
     {
         // A cart of the browser's own, or the one it has, filled again.
-        $owner = new CartOwner($cart ?? $this->shop->carts->add(new CartOwner(null, $customer), new AddToCart(20))->newToken, $customer);
-        if ($cart !== null && ($this->shop->carts->contents($owner)->lines ?? []) === []) {
-            $this->shop->carts->add($owner, new AddToCart(20));
+        $owner = new CartOwner($cart ?? $this->shop->cartAdding->add(new CartOwner(null, $customer), new AddToCart(20))->newToken, $customer);
+        if ($cart !== null && ($this->shop->cartReads->contents($owner)->lines ?? []) === []) {
+            $this->shop->cartAdding->add($owner, new AddToCart(20));
         }
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder($email, new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', $postcode, 'BG', '+359 2 000 0000'), payment: $payment), $caller, $mayMail);
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder($email, new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', $postcode, 'BG', '+359 2 000 0000'), payment: $payment), $caller, $mayMail);
     }
 }

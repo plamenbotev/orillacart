@@ -252,6 +252,8 @@ A method that implements `TracksShipments` is asked every hour where the shipmen
 words). Booked (version 13) is for a shipment the courier has not collected yet: the order waits and the shop can
 still cancel it; a method that cannot tell says on the way only once the courier has it. The order ships once everything is on its way, and completes once every shipment was delivered. The
 receipt and the emails show every shipment with its tracking link, what it carries and its parcels' numbers.
+A parcel's number is up to 64 printable characters (letters, digits, punctuation, signs and spaces; no line
+breaks); the Orders screen's search finds an order by a shipment's or a parcel's number, letter case aside.
 Shipments the shop sent itself (with a courier it has no add-on for, entering each parcel's tracking number)
 are never asked about: the shop says when they arrived.
 

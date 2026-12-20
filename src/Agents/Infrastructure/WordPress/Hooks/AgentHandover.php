@@ -6,9 +6,11 @@ namespace OrillaCart\Agents\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartJoins;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Shared\Http\SiteCookies;
+use OrillaCart\Shared\I18n\AskedLanguage;
 use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
@@ -30,9 +32,33 @@ final readonly class AgentHandover
         private WordPressAgentEndpoints $endpoints,
         private ShopLinks $links,
         private ShopperCurrency $currency,
-        private CartService $carts,
+        private CartJoins $carts,
         private Shopper $shopper,
+        private AskedLanguage $language,
     ) {}
+
+    /**
+     * The shop's checkout in the language the buyer reads, when the agent said one the shop has (PLAN 1177): the
+     * page's translation, through the shop's translation plugin. Otherwise the shop's own.
+     */
+    public function checkoutUrl(string $id): string
+    {
+        return $this->inLanguageOf($id, fn(): string => $this->links->pages()['checkout'] ?? home_url('/'));
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    private function inLanguageOf(string $id, \Closure $work): mixed
+    {
+        $code = $this->checkouts->languageOf($id);
+
+        return $code === null ? $work() : $this->language->in($code, $work);
+    }
 
     /** The field of the button that takes the cart. */
     public const string CONFIRM = 'orillacart_take_cart';
@@ -94,11 +120,12 @@ final readonly class AgentHandover
         // A browser that holds the cart already is not asked again.
         $token = $verified ? $this->checkouts->handover($id) : null;
         if ($token !== null && ($_COOKIE[CartOwner::COOKIE] ?? null) !== $token && !self::confirmed()) {
-            $this->ask();
+            // Asked in the language the buyer reads, where the shop has it.
+            $this->inLanguageOf($id, fn(): never => $this->ask());
         }
         if ($token === null && $verified && $this->checkouts->isWithBuyer($id)) {
             // The buyer logged in with the cart: it is their account's, which their checkout opens with.
-            wp_safe_redirect($this->links->pages()['checkout'] ?? home_url('/'), 303);
+            wp_safe_redirect($this->checkoutUrl($id), 303);
             exit;
         }
         if ($token === null) {
@@ -109,14 +136,15 @@ final readonly class AgentHandover
         // reminder's link does; any other is given the agent's cart.
         $this->checkouts->handed($id);
         if (!$this->carts->joinTo($token, $this->shopper->cart())) {
-            SiteCookies::send(CartOwner::COOKIE, $token, CartService::keepSeconds());
+            SiteCookies::send(CartOwner::COOKIE, $token, CartRetention::keepSeconds());
         }
         // The checkout shows the prices the agent showed: in the currency it priced the session in.
         $currency = $this->checkouts->currencyOf($id);
         if ($currency !== null) {
             $this->currency->keep($currency);
         }
-        wp_safe_redirect($this->links->pages()['checkout'] ?? home_url('/'), 303);
+        // And in the language the agent answered the buyer in.
+        wp_safe_redirect($this->checkoutUrl($id), 303);
         exit;
     }
 }

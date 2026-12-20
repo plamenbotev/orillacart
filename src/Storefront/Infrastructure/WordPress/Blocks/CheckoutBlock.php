@@ -6,7 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Checkout\Application\AddressChecks;
 use OrillaCart\Checkout\Application\CheckoutPrefills;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Checkout\Application\PayNow;
@@ -54,7 +54,7 @@ use OrillaCart\Tax\Application\ExemptionCertificates;
 final readonly class CheckoutBlock implements BlockDefinition
 {
     public function __construct(
-        private CheckoutService $checkout,
+        private CheckoutSummary $checkout,
         private OrderService $orders,
         private CustomerService $customers,
         private SettingsService $settings,

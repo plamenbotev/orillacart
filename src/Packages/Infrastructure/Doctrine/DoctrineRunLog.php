@@ -7,10 +7,11 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Packages\Application\RunLog;
 use OrillaCart\Packages\Domain\ExtensionRun;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineRunLog implements RunLog
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function record(string $extension, string $what, string $outcome, ?string $message, array $used, \DateTimeImmutable $at): void
     {
@@ -32,16 +33,19 @@ final readonly class DoctrineRunLog implements RunLog
     public function forgetBefore(\DateTimeImmutable $before): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRun::class . ' r WHERE r.ranAt < :before')->setParameter('before', $before)->execute();
+        $this->loaded->reread(ExtensionRun::class);
     }
 
     public function forgetMentioning(string $text): void
     {
         RowsHoldingEmail::forget($this->entityManager, ExtensionRun::class, ['what', 'message', 'used'], $text);
+        $this->loaded->reread(ExtensionRun::class);
     }
 
     public function forgetExtension(string $extension): void
     {
         $this->entityManager->createQuery('DELETE FROM ' . ExtensionRun::class . ' r WHERE r.extension = :e')->setParameter('e', $extension)->execute();
+        $this->loaded->reread(ExtensionRun::class);
     }
 
     private function trim(string $extension): void
@@ -50,6 +54,7 @@ final readonly class DoctrineRunLog implements RunLog
         $oldest = $kept[0] ?? null;
         if ($oldest instanceof ExtensionRun) {
             $this->entityManager->createQuery('DELETE FROM ' . ExtensionRun::class . ' r WHERE r.extension = :e AND r.id < :id')->setParameters(['e' => $extension, 'id' => $oldest->id()])->execute();
+            $this->loaded->reread(ExtensionRun::class);
         }
     }
 }

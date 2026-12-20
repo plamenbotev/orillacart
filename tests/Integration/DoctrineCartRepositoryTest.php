@@ -12,7 +12,7 @@ use OrillaCart\Tests\Fixtures\Cart\CartRepositoryContract;
 /** The carts in MySQL, to the same contract as the tests' (InMemoryCartRepositoryTest). */
 final class DoctrineCartRepositoryTest extends CartRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -32,6 +32,6 @@ final class DoctrineCartRepositoryTest extends CartRepositoryContract
     /** This contract's carts: its customers', and those it changed last before 2000. */
     private function clean(): void
     {
-        $this->deleteOwn('carts', "customer_id >= 2000000000 OR updated_at < '2000-01-01'");
+        $this->deleteOwn('carts', 'customer_id >= %d OR updated_at < %s', 2_000_000_000, '2000-01-01');
     }
 }

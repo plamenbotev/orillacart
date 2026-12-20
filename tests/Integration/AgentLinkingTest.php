@@ -13,7 +13,8 @@ use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentCommerceSwitch;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentErrors;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentLinkSettings;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -155,9 +156,11 @@ final class AgentLinkingTest extends RestTestCase
         self::assertSame(['Bearer', 3600, implode(' ', AgentLinks::SCOPES)], [$tokens['token_type'], $tokens['expires_in'], $tokens['scope']]);
 
         // The customer's own cart at the shop, which the agent's is no part of.
-        $carts = self::kernel()->container()->get(CartService::class);
-        self::assertInstanceOf(CartService::class, $carts);
-        $carts->add(new CartOwner(null, $this->customer), new AddToCart($this->product, [], 7));
+        $adding = self::kernel()->container()->get(CartAdding::class);
+        \assert($adding instanceof CartAdding);
+        $reads = self::kernel()->container()->get(CartReads::class);
+        \assert($reads instanceof CartReads);
+        $adding->add(new CartOwner(null, $this->customer), new AddToCart($this->product, [], 7));
 
         // A checkout with the token is the customer's: their price, who they are, where they have things sent.
         $line = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 2]]];
@@ -183,7 +186,7 @@ final class AgentLinkingTest extends RestTestCase
         self::assertInstanceOf(AgentCheckouts::class, $checkouts);
         $token = $checkouts->handover($id);
         self::assertIsString($token);
-        $cartId = $carts->contents(new CartOwner($token))?->cartId;
+        $cartId = $reads->contents(new CartOwner($token))?->cartId;
         self::assertIsInt($cartId);
         self::assertSame('Sofia', self::at($checkouts->given($cartId), 'billing', 'city'), 'the saved address is what the shop\'s checkout starts with');
         // The same key without the token is another request: it is not answered with the customer's session.
@@ -191,7 +194,7 @@ final class AgentLinkingTest extends RestTestCase
         self::assertNotSame($id, $replayed['id'] ?? null);
         self::assertArrayNotHasKey('buyer', $replayed);
         // The cart the customer has open keeps its own, and is no part of what the agent reads.
-        self::assertSame([7], array_map(static fn($held): int => $held->quantity, $carts->cart(new CartOwner(null, $this->customer))->cart->lines));
+        self::assertSame([7], array_map(static fn($held): int => $held->quantity, $reads->cart(new CartOwner(null, $this->customer))->cart->lines));
         self::assertSame(2, self::at($mine, 'line_items', 0, 'quantity'));
 
         // Only the link opens the session: not its id alone, not another buyer's link, not a token that is none.

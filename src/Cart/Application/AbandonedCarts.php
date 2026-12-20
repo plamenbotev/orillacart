@@ -31,7 +31,7 @@ final readonly class AbandonedCarts
     public function __construct(
         private CartRepository $carts,
         private AbandonedCartRepository $abandoned,
-        private CartService $cartService,
+        private CartReads $cartService,
         private SettingsService $settings,
         private ClockInterface $clock,
         private Transactions $transactions,
@@ -193,6 +193,6 @@ final readonly class AbandonedCarts
     /** Forgets the emails of carts left longer ago than carts are kept, daily. */
     public function forgetOld(): int
     {
-        return $this->transactions->run(fn(): int => $this->abandoned->forgetEmailsBefore($this->clock->now()->sub(new \DateInterval(CartService::KEEP_FOR))));
+        return $this->transactions->run(fn(): int => $this->abandoned->forgetEmailsBefore($this->clock->now()->sub(new \DateInterval(CartRetention::KEEP_FOR))));
     }
 }

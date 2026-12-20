@@ -54,8 +54,8 @@ final class OrderLockOrderTest extends TestCase
     {
         $paths = [];
         $mark = \count($this->shop->transactions->locks);
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $this->sofia, payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $this->sofia, payment: 'bank_transfer'));
         $paths['checkout'] = \array_slice($this->shop->transactions->locks, $mark);
 
         $mark = \count($this->shop->transactions->locks);
@@ -78,8 +78,8 @@ final class OrderLockOrderTest extends TestCase
 
     public function testMoneyForAClosedOrderLocksItsStockBeforeItsCoupons(): void
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $this->sofia, payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $this->sofia, payment: 'bank_transfer'));
         $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
 
         $mark = \count($this->shop->transactions->locks);

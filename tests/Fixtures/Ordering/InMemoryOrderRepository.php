@@ -11,6 +11,7 @@ use OrillaCart\Ordering\Domain\OrderFacet;
 use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Ordering\Domain\OrderSeek;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
@@ -187,6 +188,28 @@ final class InMemoryOrderRepository implements OrderRepository
         });
 
         return [array_map($this->read(...), \array_slice($found, $offset, $limit)), \count($found)];
+    }
+
+    public function searchPage(OrderSearch $search, OrderSeek $seek, int $limit): array
+    {
+        [$found, $total] = $this->search($search, 0, \count($this->orders));
+        $plan = $seek->plan($total, $limit);
+        if ($plan['backwards']) {
+            $found = array_reverse($found);
+        }
+        if ($plan['anchor'] !== null) {
+            // Past the anchor by its place in the order, as the database finds it: the anchor need not match.
+            $anchor = $plan['anchor'];
+            $found = array_values(array_filter($found, static function (Order $order) use ($search, $anchor, $plan): bool {
+                $by = $search->sortBy === OrderSearch::BY_TOTAL ? $order->total()->compare($anchor->total()) : 0;
+                $by = $by !== 0 ? $by : $order->id() <=> $anchor->id();
+
+                return ($search->ascending !== $plan['backwards']) ? $by > 0 : $by < 0;
+            }));
+        }
+        $page = \array_slice($found, $plan['skip'], $plan['limit']);
+
+        return [$plan['backwards'] ? array_reverse($page) : $page, $total];
     }
 
     public function searchAfter(OrderSearch $search, ?Order $after, int $limit): array

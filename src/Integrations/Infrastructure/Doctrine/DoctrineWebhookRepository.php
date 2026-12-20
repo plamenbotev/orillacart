@@ -8,13 +8,14 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Integrations\Domain\Webhook;
 use OrillaCart\Integrations\Domain\WebhookDelivery;
 use OrillaCart\Integrations\Domain\WebhookRepository;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineWebhookRepository implements WebhookRepository
 {
     /** How many deliveries of each webhook are kept, for the screen to show. */
     private const int KEEP = 50;
 
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function all(): array
     {
@@ -37,6 +38,7 @@ final readonly class DoctrineWebhookRepository implements WebhookRepository
         $this->entityManager->createQueryBuilder()->delete(WebhookDelivery::class, 'd')
             ->where('d.webhookId = :webhook')->setParameter('webhook', $webhook->id())
             ->getQuery()->execute();
+        $this->loaded->reread(WebhookDelivery::class);
         $this->entityManager->remove($webhook);
         $this->entityManager->flush();
     }
@@ -54,6 +56,7 @@ final readonly class DoctrineWebhookRepository implements WebhookRepository
                 ->where('d.webhookId = :webhook')->andWhere('d.id < :oldest')
                 ->setParameter('webhook', $delivery->webhookId())->setParameter('oldest', (int) $oldest['id'])
                 ->getQuery()->execute();
+            $this->loaded->reread(WebhookDelivery::class);
         }
     }
 

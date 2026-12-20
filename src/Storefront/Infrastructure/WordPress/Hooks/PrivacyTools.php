@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Shared\WordPress\AsHook;
 
@@ -80,7 +80,7 @@ final readonly class PrivacyTools
             . '<p>' . \sprintf(
                 /* translators: %d: number of days */
                 __('A cookie remembers your cart for %d days.', 'orillacart'),
-                new \DateInterval(CartService::KEEP_FOR)->d,
+                new \DateInterval(CartRetention::KEEP_FOR)->d,
             ) . ' ' . __('If you choose another currency, a cookie remembers it for a year.', 'orillacart') . '</p>'
             . '<p>' . __('If you give your email at checkout and do not finish, we may remind you of your cart once, if you agreed to it; you can say no at checkout or in your account.', 'orillacart') . '</p>'
             . '<p>' . __('If you sign up for our newsletter we keep your email address, when you signed up and what you agreed to, and may pass them to the mailing list service we use. You can unsubscribe at any time, from any newsletter or in your account.', 'orillacart') . '</p>'

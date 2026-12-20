@@ -253,8 +253,8 @@ final class RepricingKeepsTheOrderTest extends TestCase
         $this->base();
         $this->shop->vies->known = ['DE123456789' => 'Muster GmbH'];
         $owner = $this->cart();
-        $this->shop->carts->add($owner, new AddToCart(20));
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('einkauf@muster.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), new AddressData('Max', 'Muster', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', vatNumber: 'DE123456789'));
+        $this->shop->cartAdding->add($owner, new AddToCart(20));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('einkauf@muster.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), new AddressData('Max', 'Muster', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', vatNumber: 'DE123456789'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([true, '6'], [$order->reverseCharge, $order->itemsTax], 'the e-book under the reverse charge; the lamp, delivered in Sofia, with VAT');
 
@@ -279,13 +279,13 @@ final class RepricingKeepsTheOrderTest extends TestCase
 
     private function cart(int $lamps = 1): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $lamps))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $lamps))->newToken);
     }
 
     /** @param array<string, string|bool> $fields */
     private function place(CartOwner $owner, ?AddressData $to = null, array $fields = []): int
     {
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $to ?? self::sofia(), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', fields: $fields))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $to ?? self::sofia(), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer', fields: $fields))->number;
     }
 
     private static function sofia(): AddressData

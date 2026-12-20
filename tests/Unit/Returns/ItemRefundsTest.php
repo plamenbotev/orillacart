@@ -164,12 +164,12 @@ final class ItemRefundsTest extends TestCase
      */
     private function cart(array $item): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart($item[0], quantity: $item[1]))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($item[0], quantity: $item[1]))->newToken);
     }
 
     private function paid(CartOwner $owner, ?string $shipping): int
     {
-        $number = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $shipping, payment: 'bank_transfer'))->number;
+        $number = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $shipping, payment: 'bank_transfer'))->number;
         $this->shop->orderPayments->markPaid($number, null);
 
         return $number;

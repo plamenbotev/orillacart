@@ -36,8 +36,8 @@ final class StockHistoryTest extends TestCase
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]), new StockNote(userId: 7));
 
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
-        $order = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
+        $order = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
         $shop->orders->changeStatus($order->number, new ChangeOrderStatus('cancelled'), 7);
 
         $history = new StockHistory($shop->stock, new StockItemNames($shop->productRecords, $shop->content), $shop->productRecords, new FixedUserNames(), new SofiaCalendar())->history(new StockHistoryQuery(product: 20));

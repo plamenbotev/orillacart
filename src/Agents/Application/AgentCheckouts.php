@@ -10,7 +10,9 @@ use OrillaCart\Agents\Domain\AgentActivityDay;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Agents\Domain\Event\AgentCheckoutCompleted;
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
+use OrillaCart\Cart\Application\CartClearing;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartOwner;
@@ -19,7 +21,7 @@ use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Domain\InvalidSelection;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
@@ -67,8 +69,10 @@ final readonly class AgentCheckouts
 
     public function __construct(
         private AgentCheckoutRepository $sessions,
-        private CartService $carts,
-        private CheckoutService $checkout,
+        private CartReads $carts,
+        private CartAdding $adding,
+        private CartClearing $clearing,
+        private CheckoutSummary $checkout,
         private ShopCatalog $catalog,
         private Currencies $currencies,
         private OrderLinks $links,
@@ -207,7 +211,7 @@ final readonly class AgentCheckouts
             $context = $this->context($cart, $session->context());
             $this->priceFor($context ?? $session->context());
             // Only while the cart is still the agent's: a buyer who logged in with it has it now.
-            if ($session->isClaimed() || !$this->carts->clearVisitors($session->cartToken())) {
+            if ($session->isClaimed() || !$this->clearing->clearVisitors($session->cartToken())) {
                 return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this cart in their account at the shop: it changes there.'), 'requires_buyer_input')]);
             }
             [, $messages] = $this->fill($session->cartToken(), $lines);
@@ -239,7 +243,7 @@ final readonly class AgentCheckouts
             }
             $session->cancel($this->clock->now());
             if (!$session->isClaimed()) {
-                $this->carts->clearVisitors($session->cartToken());
+                $this->clearing->clearVisitors($session->cartToken());
             }
             $this->sessions->save($session);
 
@@ -304,6 +308,17 @@ final readonly class AgentCheckouts
     }
 
     /**
+     * The code of the shop's language the buyer reads, when the agent said one the shop has (PLAN 1177): the link
+     * that hands the cart over opens the shop's pages in it.
+     */
+    public function languageOf(string $id): ?string
+    {
+        $session = $this->sessions->find($id);
+
+        return $session === null || $this->over($session) ? null : $session->context()['language'] ?? null;
+    }
+
+    /**
      * The whole session again (PUT): lines, buyer and fulfilment as given; what is left out is no longer set.
      *
      * @param array<mixed> $checkout
@@ -329,7 +344,7 @@ final readonly class AgentCheckouts
             $this->priceFor($context ?? $session->context());
             if ($lines !== null) {
                 // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
-                if (!$this->carts->clearVisitors($session->cartToken())) {
+                if (!$this->clearing->clearVisitors($session->cartToken())) {
                     return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout in their account at the shop: it changes there.'), 'requires_buyer_input')]);
                 }
                 [, $messages] = $this->fill($session->cartToken(), $lines);
@@ -364,7 +379,7 @@ final readonly class AgentCheckouts
                 if (!$session->isClaimed()) {
                     // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs, also
                     // when they took it at this very moment (PLAN 1010).
-                    $this->carts->clearVisitors($session->cartToken());
+                    $this->clearing->clearVisitors($session->cartToken());
                 }
                 $this->sessions->save($session);
             }
@@ -660,7 +675,7 @@ final readonly class AgentCheckouts
                     }
                     $optionIds = $variation->optionIds;
                 }
-                $result = $this->carts->add(new CartOwner($token), new AddToCart($productId, $optionIds, $quantity));
+                $result = $this->adding->add(new CartOwner($token), new AddToCart($productId, $optionIds, $quantity));
                 $token = $result->newToken ?? $token;
             } catch (RuleViolation|NotFound $e) {
                 $stock = !$e instanceof NotFound && str_contains($e->errorCode, 'stock');
@@ -950,13 +965,13 @@ final readonly class AgentCheckouts
 
     /**
      * The agent's hints of the buyer (UCP's context), over those the session has: the currency they prefer, kept
-     * only when the shop offers it, and where they are, for an estimate before an address is given. Each is taken
+     * only when the shop offers it, the language they read, and where they are, for an estimate before an address is given. Each is taken
      * as written or not at all; a hint the request leaves out stays.
      *
      * @param array<mixed>                                                                                      $checkout
-     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} $had
+     * @param array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string} $had
      *
-     * @return array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null null when the request gives no context
+     * @return array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string}|null null when the request gives no context
      */
     private function context(array $checkout, array $had): ?array
     {
@@ -968,6 +983,12 @@ final readonly class AgentCheckouts
         $currency = \is_string($given['currency'] ?? null) ? strtoupper($given['currency']) : '';
         if (preg_match('/^[A-Z]{3}$/D', $currency) === 1 && $this->currencies->isOffered($currency)) {
             $context['currency'] = $currency;
+        }
+        // The shop's language the buyer reads (PLAN 1177), as UcpService found it among the shop's: kept for the
+        // link that hands the cart over, which opens the shop in it.
+        $language = \is_string($given['language'] ?? null) ? $given['language'] : '';
+        if (preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8}){0,2}$/D', $language) === 1) {
+            $context['language'] = $language;
         }
         $country = \is_string($given['address_country'] ?? null) ? strtoupper($given['address_country']) : '';
         if (preg_match('/^[A-Z]{2}$/D', $country) === 1) {
@@ -1013,7 +1034,7 @@ final readonly class AgentCheckouts
     /**
      * Prices this request in the currency the agent said the buyer prefers, while the shop still offers it.
      *
-     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} $context
+     * @param array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string} $context
      */
     private function priceFor(array $context): void
     {

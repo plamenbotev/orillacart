@@ -73,7 +73,7 @@ class AgentCheckout
      * What the agent said of the buyer before an address is known (UCP's context): hints, used while nothing
      * surer is given.
      *
-     * @var array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null
+     * @var array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string}|null
      */
     #[ORM\Column(type: 'sealed_json', nullable: true)]
     private ?array $context = null;
@@ -357,7 +357,7 @@ class AgentCheckout
     /**
      * Keeps the agent's hints and what it says brought the buyer; null leaves what the session has.
      *
-     * @param array{currency?: string, address_country?: string, address_region?: string, postal_code?: string}|null $context
+     * @param array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string}|null $context
      * @param array<string, string>|null                                                                             $attribution
      *
      * @throws \LogicException for a session that is done
@@ -369,7 +369,7 @@ class AgentCheckout
         $this->attribution = $attribution ?? $this->attribution;
     }
 
-    /** @return array{currency?: string, address_country?: string, address_region?: string, postal_code?: string} */
+    /** @return array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string} */
     public function context(): array
     {
         return $this->context ?? [];

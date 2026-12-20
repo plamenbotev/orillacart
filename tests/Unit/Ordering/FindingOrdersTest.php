@@ -70,7 +70,7 @@ final class FindingOrdersTest extends TestCase
         $this->shop->coupons->create(new SaveCoupon('SPRING25', 'percent', '10', 'Spring'));
         $owner = $this->cart(20);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('SPRING25'));
-        $with = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'))->number;
+        $with = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', self::address(), payment: 'bank_transfer'))->number;
         $without = $this->place(20, 'bo@example.com', self::address());
 
         self::assertSame([$with], $this->found(new OrderQuery(search: 'spring2')));
@@ -235,12 +235,12 @@ final class FindingOrdersTest extends TestCase
 
     private function place(int $product, string $email, AddressData $address, string $note = '', ?string $vatNumber = null): int
     {
-        return $this->shop->checkout->placeOrder($this->cart($product), new PlaceOrder($email, $address, shippingOption: $product === 10 ? "rate:{$this->rate}" : null, payment: 'bank_transfer', note: $note, vatNumber: $vatNumber))->number;
+        return $this->shop->placement->placeOrder($this->cart($product), new PlaceOrder($email, $address, shippingOption: $product === 10 ? "rate:{$this->rate}" : null, payment: 'bank_transfer', note: $note, vatNumber: $vatNumber))->number;
     }
 
     private function cart(int $product): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart($product))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($product))->newToken);
     }
 
     private static function address(): AddressData

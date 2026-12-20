@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Integration;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Audit\Infrastructure\Doctrine\DoctrineLoggedProblemRepository;
+use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Shared\Domain\ContractBroken;
@@ -71,7 +72,7 @@ final class WritesInTransactionTest extends TestCase
     /** A repository of the plugin's, whose statement is the plugin's. */
     private function problems(): DoctrineLoggedProblemRepository
     {
-        return new DoctrineLoggedProblemRepository($this->entities());
+        return new DoctrineLoggedProblemRepository($this->entities(), new DoctrineLoadedEntities($this->entities()));
     }
 
     private function connection(): Connection

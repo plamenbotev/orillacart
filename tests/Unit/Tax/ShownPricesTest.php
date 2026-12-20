@@ -44,20 +44,20 @@ final class ShownPricesTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('12', weight: '1'));
         $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Everywhere', '6')]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $this->owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 
     public function testTheSamePriceBeforeTaxPutsTheCustomersRateOnTopOfIt(): void
     {
         $this->settings(true, samePrice: false);
 
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('DE'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('DE'));
 
         // 12 holds 2 of the shop's 20 %: 10 before tax, 11.90 with Germany's 19 %; shipping 5 and 5.95.
         self::assertSame(['11.9', '5.95', '17.85'], [$summary->subtotal, $summary->shipping, $summary->total]);
         self::assertSame([['MwSt', '1.9', '0.95']], array_map(static fn($tax): array => [$tax->name, $tax->items, $tax->shipping], $summary->taxes));
-        self::assertSame('18', $this->shop->checkout->summary($this->owner, new CheckoutDetails('BG'))->total, 'at the shop\'s own rate, as entered');
-        self::assertSame('15', $this->shop->checkout->summary($this->owner, new CheckoutDetails('US'))->total, 'an export, without the shop\'s tax');
+        self::assertSame('18', $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'))->total, 'at the shop\'s own rate, as entered');
+        self::assertSame('15', $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('US'))->total, 'an export, without the shop\'s tax');
     }
 
     public function testAnExemptCustomerPaysThePriceWithoutTheTaxInIt(): void
@@ -65,14 +65,14 @@ final class ShownPricesTest extends TestCase
         $buyer = $this->customerIn('DE');
         $this->shop->taxExemptions->add($buyer, new SaveTaxExemption('resale', 'DE-1'));
         $owner = new CartOwner(null, $buyer);
-        $this->shop->carts->add($owner, new AddToCart(10));
+        $this->shop->cartAdding->add($owner, new AddToCart(10));
 
         // The same price everywhere: what a German customer pays, less Germany's tax in it.
-        $summary = $this->shop->checkout->summary($owner, new CheckoutDetails('DE'));
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('DE'));
         self::assertSame(['10.08', '5.04', '15.12'], [$summary->subtotal, $summary->shipping, $summary->total]);
 
         $this->settings(true, samePrice: false);
-        self::assertSame('15', $this->shop->checkout->summary($owner, new CheckoutDetails('DE'))->total, 'less the shop\'s own tax');
+        self::assertSame('15', $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('DE'))->total, 'less the shop\'s own tax');
     }
 
     public function testTheCatalogShowsPricesWithOrWithoutTaxAtTheVisitorsShop(): void
@@ -116,7 +116,7 @@ final class ShownPricesTest extends TestCase
     {
         $this->settings(true, cart: TaxSettings::WITHOUT_TAX);
 
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'));
 
         self::assertFalse($summary->pricesIncludeTax);
         self::assertSame(['10', '10', '10', '5', '18'], [$summary->lines[0]->unitPrice, $summary->lines[0]->total, $summary->subtotal, $summary->shipping, $summary->total]);

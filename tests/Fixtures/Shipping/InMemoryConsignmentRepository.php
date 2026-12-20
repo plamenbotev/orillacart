@@ -27,7 +27,8 @@ final class InMemoryConsignmentRepository implements ConsignmentRepository
         $ids = [];
         foreach ($this->consignments as $consignment) {
             $numbers = [$consignment->number(), ...array_column($consignment->parcels(), 'number')];
-            if (array_filter($numbers, static fn(string $number): bool => stripos($number, $text) !== false) !== []) {
+            // As the column's _ci collation compares, past ASCII too (PLAN 1170).
+            if (array_filter($numbers, static fn(string $number): bool => MappedKeys::contains($number, $text)) !== []) {
                 $ids[$consignment->orderId()] = true;
             }
         }

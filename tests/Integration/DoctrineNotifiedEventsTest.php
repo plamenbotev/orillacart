@@ -11,11 +11,10 @@ use OrillaCart\Tests\Fixtures\Payment\NotifiedEventsContract;
 /** The providers' handled events in MySQL, to the same contract as the tests' (InMemoryNotifiedEventsTest). */
 final class DoctrineNotifiedEventsTest extends NotifiedEventsContract
 {
-    use OwnShopTransactions;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
-        $this->openEntities();
         $this->clean();
     }
 
@@ -26,16 +25,16 @@ final class DoctrineNotifiedEventsTest extends NotifiedEventsContract
 
     protected function events(): NotifiedEvents
     {
-        return new DoctrineNotifiedEvents($this->entities);
+        return new DoctrineNotifiedEvents($this->entities(), $this->loaded());
     }
 
     protected function asAnotherRequest(): void
     {
-        $this->entities->clear();
+        $this->entities()->clear();
     }
 
     private function clean(): void
     {
-        $this->removeRows('payment_events', 'gateway IN (%s, %s)', 'contract-1160', 'contract-11600');
+        $this->deleteOwn('payment_events', 'gateway IN (%s, %s)', 'contract-1160', 'contract-11600');
     }
 }

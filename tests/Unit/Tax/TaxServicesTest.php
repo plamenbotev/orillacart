@@ -81,9 +81,9 @@ final class TaxServicesTest extends TestCase
         $this->shop->content->add(11, 'Scarf');
         $this->shop->products->save(11, new SaveProduct('20', weight: '1', stockMode: 'always_available', taxCode: 'PC040100'));
         $owner = $this->cart();
-        $this->shop->carts->add($owner, new AddToCart(11));
+        $this->shop->cartAdding->add($owner, new AddToCart(11));
         $address = new AddressData('Ada', 'Lovelace', '1 Main St', 'Los Angeles', '90012', 'US', '+1 213 000 0000', 'CA');
-        $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
+        $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'));
 
         $asked = array_pop($this->service->asked);
         self::assertNotNull($asked);
@@ -98,9 +98,9 @@ final class TaxServicesTest extends TestCase
         $this->shop->content->add(12, 'Gift wrap');
         $this->shop->products->save(12, new SaveProduct('5', weight: '1', taxable: false, stockMode: 'always_available'));
         $owner = $this->cart();
-        $this->shop->carts->add($owner, new AddToCart(12));
+        $this->shop->cartAdding->add($owner, new AddToCart(12));
         $address = new AddressData('Ada', 'Lovelace', '1 Main St', 'Los Angeles', '90012', 'US', '+1 213 000 0000', 'CA');
-        $order = $this->shop->orders->order($this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number);
+        $order = $this->shop->orders->order($this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number);
 
         $asked = array_pop($this->service->asked);
         self::assertNotNull($asked);
@@ -142,7 +142,7 @@ final class TaxServicesTest extends TestCase
 
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $this->group, provider: 'fake_tax', whenProviderFails: TaxSettings::REFUSE));
         $this->expectException(TaxServiceUnavailable::class);
-        $this->shop->checkout->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
+        $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
     }
 
     public function testTheServicesAmountsAreInTheCurrencysCents(): void
@@ -160,7 +160,7 @@ final class TaxServicesTest extends TestCase
         $this->service->down = true;
 
         $this->expectException(TaxServiceUnavailable::class);
-        $this->shop->checkout->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
+        $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
     }
 
     public function testAServiceTakesPricesEnteredWithoutTax(): void
@@ -229,12 +229,12 @@ final class TaxServicesTest extends TestCase
     {
         $address = new AddressData('Ada', 'Lovelace', '1 Main St', 'Los Angeles', '90012', 'US', '+1 213 000 0000', 'CA');
 
-        return $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', $address, shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
     }
 
     private function cart(): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 }
 

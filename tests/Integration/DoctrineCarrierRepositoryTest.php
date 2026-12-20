@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Shipping\CarrierRepositoryContract;
 /** The carriers in MySQL, to the same contract as the tests' (InMemoryCarrierRepositoryTest). */
 final class DoctrineCarrierRepositoryTest extends CarrierRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -30,6 +30,6 @@ final class DoctrineCarrierRepositoryTest extends CarrierRepositoryContract
 
     private function clean(): void
     {
-        $this->deleteOwn('carriers', "name LIKE 'Contract carrier %'");
+        $this->deleteOwn('carriers', 'name LIKE %s', 'Contract carrier %');
     }
 }

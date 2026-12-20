@@ -8,10 +8,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Catalog\Domain\PriceHistoryRepository;
 use OrillaCart\Catalog\Domain\PricePoint;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrinePriceHistoryRepository implements PriceHistoryRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function latest(array $items): array
     {
@@ -62,6 +63,8 @@ final readonly class DoctrinePriceHistoryRepository implements PriceHistoryRepos
             "DELETE p FROM {$table} p JOIN (SELECT item, MAX(recorded_at) AS latest FROM {$table} GROUP BY item) l ON l.item = p.item WHERE p.recorded_at < ? AND p.recorded_at < l.latest",
             [UtcDateTimeType::text($before)],
         );
+        // The statement went past what this request loaded: a point it deleted is not found again (PLAN 1184).
+        $this->loaded->reread(PricePoint::class);
 
         return (int) $gone;
     }
@@ -70,6 +73,7 @@ final readonly class DoctrinePriceHistoryRepository implements PriceHistoryRepos
     {
         if ($items !== []) {
             $this->entityManager->createQuery('DELETE FROM ' . PricePoint::class . ' p WHERE p.item IN (:items)')->setParameter('items', $items)->execute();
+            $this->loaded->reread(PricePoint::class);
         }
     }
 }

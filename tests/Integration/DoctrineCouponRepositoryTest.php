@@ -11,7 +11,7 @@ use OrillaCart\Tests\Fixtures\Coupons\CouponRepositoryContract;
 /** The coupons in MySQL, to the same contract as the tests' (InMemoryCouponRepositoryTest). */
 final class DoctrineCouponRepositoryTest extends CouponRepositoryContract
 {
-    use RereadEntities;
+    use ContractInMySql;
 
     protected function setUp(): void
     {
@@ -30,7 +30,7 @@ final class DoctrineCouponRepositoryTest extends CouponRepositoryContract
 
     private function clean(): void
     {
-        $this->deleteOwn('coupons', "code LIKE 'ZZCT%'");
+        $this->deleteOwn('coupons', 'code LIKE %s', 'ZZCT%');
         wp_cache_flush();
     }
 }

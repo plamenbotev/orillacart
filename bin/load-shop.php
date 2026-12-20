@@ -62,6 +62,22 @@ function load_term(string $name, string $taxonomy, int $parent = 0): int
     return (int) $made['term_id'];
 }
 
+/**
+ * Forgets what making one product or order left loaded, as a new request would: the entities Doctrine holds and
+ * what WordPress keeps of this process's posts, terms and queries. A run that kept them grew by 60 KB a product
+ * with variations and ran out of memory after about 1 700 of them (PLAN 1181); it now stays the same size.
+ */
+function load_forget(): void
+{
+    $loaded = Plugin::booted()?->container()->get(LoadedEntities::class);
+    if ($loaded instanceof LoadedEntities) {
+        $loaded->forget();
+    }
+    wp_cache_flush_runtime();
+    // Doctrine's entities forgotten hold one another: freed now, not when PHP's collector next gets round to it.
+    gc_collect_cycles();
+}
+
 mt_srand(738 + (int) (getenv('LOAD_BATCH') ?: 0));
 $batch = (int) (getenv('LOAD_BATCH') ?: 0);
 $buyers = max(1, (int) (getenv('LOAD_BUYERS') ?: 500));
@@ -104,6 +120,7 @@ for ($i = $had + 1; $i <= $wanted['products']; ++$i) {
     wp_set_object_terms($id, [$categories[$kind]], ProductCategoryTaxonomy::NAME);
     wp_set_object_terms($id, [$brands[mt_rand(0, count($brands) - 1)]], ProductBrandTaxonomy::NAME);
     $products[] = $id;
+    load_forget();
 }
 
 $making = microtime(true) - $started;
@@ -136,11 +153,7 @@ for ($i = count($varied) + 1; $i <= max(0, (int) getenv('LOAD_VARIED')); ++$i) {
     wp_set_object_terms($id, [$categories[$kind]], ProductCategoryTaxonomy::NAME);
     wp_set_object_terms($id, [$brands[mt_rand(0, count($brands) - 1)]], ProductBrandTaxonomy::NAME);
     $varied[] = $id;
-    // As a new request would: a process that kept every product it made would only measure itself growing.
-    $loaded = Plugin::booted()?->container()->get(LoadedEntities::class);
-    if ($loaded instanceof LoadedEntities) {
-        $loaded->forget();
-    }
+    load_forget();
     if ($i % 50 === 0) {
         update_option('orillacart_load_varied', $varied, false);
     }
@@ -166,10 +179,7 @@ for ($i = 1; $i <= $wanted['orders']; ++$i) {
         'billing' => ['first_name' => 'Buyer', 'last_name' => (string) $buyer, 'street' => $buyer . ' Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
         'payment' => 'cash_on_delivery',
     ]);
-    $loaded = Plugin::booted()?->container()->get(LoadedEntities::class);
-    if ($loaded instanceof LoadedEntities) {
-        $loaded->forget();
-    }
+    load_forget();
 }
 $placing = microtime(true) - $started;
 // The shop page, with the filters beside the products: the costliest listing a shopper asks for.

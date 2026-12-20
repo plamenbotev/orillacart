@@ -135,12 +135,12 @@ final class LegacyCheckout
     {
         $owner = new CartOwner(null);
         foreach ($this->recorded['carts'][$cart] as [$product, $quantity, $options]) {
-            $result = $this->shop->carts->add($owner, new AddToCart($this->productIds[$product], array_map(fn(string $option): int => $this->optionIds[$option], $options), $quantity));
+            $result = $this->shop->cartAdding->add($owner, new AddToCart($this->productIds[$product], array_map(fn(string $option): int => $this->optionIds[$option], $options), $quantity));
             $owner = new CartOwner($result->newToken ?? $owner->token);
         }
         [$shippingCountry, $shippingState, $billingCountry, $billingState] = $this->recorded['customers'][$customer];
 
-        return $this->shop->checkout->summary($owner, new CheckoutDetails($shippingCountry, $shippingState, $billingCountry, $billingState));
+        return $this->shop->checkoutSummary->summary($owner, new CheckoutDetails($shippingCountry, $shippingState, $billingCountry, $billingState));
     }
 
     /**

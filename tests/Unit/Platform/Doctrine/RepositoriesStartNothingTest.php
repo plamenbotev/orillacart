@@ -6,6 +6,8 @@ namespace OrillaCart\Tests\Unit\Platform\Doctrine;
 
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,7 +24,9 @@ final class RepositoriesStartNothingTest extends TestCase
         $made = 0;
         foreach (self::repositories() as $class) {
             try {
-                new $class($entityManager);
+                // What the request loaded comes from the same entity manager (PLAN 1184): read nothing either.
+                $parameters = new \ReflectionClass($class)->getConstructor()?->getNumberOfRequiredParameters() === 2 ? [$entityManager, new DoctrineLoadedEntities($entityManager)] : [$entityManager];
+                new $class(...$parameters);
             } catch (\LogicException $e) {
                 self::fail($class . ' uses the database when it is made: ' . $e->getMessage());
             }
@@ -50,11 +54,11 @@ final class RepositoriesStartNothingTest extends TestCase
             }
             $reflection = new \ReflectionClass($class);
             $constructor = $reflection->getConstructor();
-            if ($constructor === null || !$reflection->isInstantiable() || $constructor->getNumberOfRequiredParameters() !== 1) {
+            if ($constructor === null || !$reflection->isInstantiable() || !\in_array($constructor->getNumberOfRequiredParameters(), [1, 2], true)) {
                 continue;
             }
-            $type = $constructor->getParameters()[0]->getType();
-            if ($type instanceof \ReflectionNamedType && $type->getName() === EntityManagerInterface::class) {
+            $types = array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getType() instanceof \ReflectionNamedType ? $parameter->getType()->getName() : '', \array_slice($constructor->getParameters(), 0, $constructor->getNumberOfRequiredParameters()));
+            if (\in_array($types, [[EntityManagerInterface::class], [EntityManagerInterface::class, LoadedEntities::class]], true)) {
                 $classes[] = $class;
             }
         }

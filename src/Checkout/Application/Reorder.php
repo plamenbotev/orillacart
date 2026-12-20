@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartAdding;
+use OrillaCart\Cart\Application\CartReads;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Application\Dto\CartResult;
@@ -23,7 +24,8 @@ final readonly class Reorder
 {
     public function __construct(
         private OrderService $orders,
-        private CartService $carts,
+        private CartAdding $adding,
+        private CartReads $carts,
     ) {}
 
     /**
@@ -48,7 +50,7 @@ final readonly class Reorder
                         $answers[$answer['id']] = $answer['value'];
                     }
                 }
-                $result = $this->carts->add(new CartOwner($token, $owner->customerId), new AddToCart($line->productId, $line->optionIds, $line->quantity, $line->bundleChoices, $answers));
+                $result = $this->adding->add(new CartOwner($token, $owner->customerId), new AddToCart($line->productId, $line->optionIds, $line->quantity, $line->bundleChoices, $answers));
             } catch (RuleViolation $e) {
                 if ($e->errorCode === 'orillacart_catalog_only') {
                     throw $e;

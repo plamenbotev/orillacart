@@ -244,8 +244,8 @@ final class DownloadsTest extends TestCase
 
     private function place(CartOwner $owner = new CartOwner(null)): PlacedOrderView
     {
-        $result = $this->shop->carts->add($owner, new AddToCart(20));
+        $result = $this->shop->cartAdding->add($owner, new AddToCart(20));
 
-        return $this->shop->checkout->placeOrder(new CartOwner($result->newToken ?? $owner->token, $owner->customerId), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        return $this->shop->placement->placeOrder(new CartOwner($result->newToken ?? $owner->token, $owner->customerId), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
     }
 }

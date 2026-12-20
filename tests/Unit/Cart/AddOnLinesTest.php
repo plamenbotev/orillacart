@@ -50,9 +50,9 @@ final class AddOnLinesTest extends TestCase
         self::assertSame([['product', 10, 4], ['add_on', 30, 4]], array_map(static fn(CartLineView $line): array => [$line->type, $line->productId, $line->quantity], $this->lines($owner)));
         self::assertSame(['Deposit', false, false, '1'], [$this->lines($owner)[1]->givenLabel, $this->lines($owner)[1]->removable, $this->lines($owner)[1]->quantityChangeable, $this->lines($owner)[1]->total]);
 
-        $this->shop->carts->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(6));
+        $this->shop->cartLines->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(6));
         self::assertSame(6, $this->lines($owner)[1]->quantity);
-        $this->shop->carts->remove($owner, $this->lines($owner)[0]->id);
+        $this->shop->cartLines->remove($owner, $this->lines($owner)[0]->id);
         self::assertSame([], $this->lines($owner), 'nothing to keep for');
     }
 
@@ -62,7 +62,7 @@ final class AddOnLinesTest extends TestCase
         $owner = $this->cart(2);
 
         $this->expectException(CartRuleViolation::class);
-        $this->shop->carts->remove($owner, $this->lines($owner)[1]->id);
+        $this->shop->cartLines->remove($owner, $this->lines($owner)[1]->id);
     }
 
     public function testAShopperRemovesWhatTheTypeLetsThemAndHasItBack(): void
@@ -70,18 +70,18 @@ final class AddOnLinesTest extends TestCase
         $this->deposit(removable: true);
         $owner = $this->cart(2);
 
-        $this->shop->carts->remove($owner, $this->lines($owner)[1]->id);
-        $this->shop->carts->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(3));
+        $this->shop->cartLines->remove($owner, $this->lines($owner)[1]->id);
+        $this->shop->cartLines->changeQuantity($owner, $this->lines($owner)[0]->id, new ChangeQuantity(3));
         self::assertCount(1, $this->lines($owner), 'not kept again');
 
-        $this->shop->carts->restoreGiven($owner, 'add_on:bottle_deposit');
+        $this->shop->cartLines->restoreGiven($owner, 'add_on:bottle_deposit');
         self::assertSame([3, 3], array_map(static fn(CartLineView $line): int => $line->quantity, $this->lines($owner)));
     }
 
     public function testItIsSoldAsALineOfTheType(): void
     {
         $this->deposit(removable: false);
-        $number = $this->shop->checkout->placeOrder($this->cart(2), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
+        $number = $this->shop->placement->placeOrder($this->cart(2), new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$this->rate}", payment: 'bank_transfer'))->number;
 
         $order = $this->shop->orders->order($number);
         self::assertSame([['item', null], ['add_on', ['type' => 'bottle_deposit', 'label' => 'Deposit']]], array_map(static fn($line): array => [$line->type, $line->addOn], $order->lines));
@@ -146,12 +146,12 @@ final class AddOnLinesTest extends TestCase
 
     private function cart(int $bottles): CartOwner
     {
-        return new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10, quantity: $bottles))->newToken);
+        return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $bottles))->newToken);
     }
 
     /** @return list<CartLineView> */
     private function lines(CartOwner $owner): array
     {
-        return $this->shop->carts->cart($owner)->cart->lines;
+        return $this->shop->cartReads->cart($owner)->cart->lines;
     }
 }

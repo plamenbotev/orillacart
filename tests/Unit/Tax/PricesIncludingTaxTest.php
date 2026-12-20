@@ -42,12 +42,12 @@ final class PricesIncludingTaxTest extends TestCase
         $this->shop->products->save(10, new SaveProduct('12', weight: '1'));
         $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Everywhere', '6')]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $this->owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
     }
 
     public function testACustomerAtTheShopsRatePaysThePriceWithItsTaxInIt(): void
     {
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('BG'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'));
 
         self::assertTrue($summary->pricesIncludeTax);
         self::assertSame(['12', '6', '18'], [$summary->subtotal, $summary->shipping, $summary->total]);
@@ -57,21 +57,21 @@ final class PricesIncludingTaxTest extends TestCase
 
     public function testWithoutAnAddressTheCartIsEstimatedAtTheShopsAddress(): void
     {
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails());
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails());
 
         self::assertSame('BG', $summary->estimatedFor);
         self::assertSame(['12', '6', '18'], [$summary->subtotal, $summary->shipping, $summary->total], 'the price as entered, not less the tax in it');
         self::assertSame([['VAT', '3']], array_map(static fn($tax): array => [$tax->name, $tax->total], $summary->taxes));
-        self::assertNull($this->shop->checkout->summary($this->owner, new CheckoutDetails('BG'))->estimatedFor);
+        self::assertNull($this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'))->estimatedFor);
     }
 
     public function testACustomerWithASavedAddressIsEstimatedThere(): void
     {
         $id = $this->shop->accounts->add('ada@example.com');
         $this->shop->accounts->saveAddresses($id, new AddressBook()->remembering(new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), null));
-        $this->shop->carts->add(new CartOwner(null, $id), new AddToCart(10));
+        $this->shop->cartAdding->add(new CartOwner(null, $id), new AddToCart(10));
 
-        $summary = $this->shop->checkout->summary(new CartOwner(null, $id), new CheckoutDetails());
+        $summary = $this->shop->checkoutSummary->summary(new CartOwner(null, $id), new CheckoutDetails());
 
         self::assertSame('DE', $summary->estimatedFor);
         self::assertSame([['MwSt', '1.92']], array_map(static fn($tax): array => [$tax->name, $tax->items], $summary->taxes));
@@ -79,7 +79,7 @@ final class PricesIncludingTaxTest extends TestCase
 
     public function testACustomerElsewhereInTheEuPaysTheSamePriceWithTheirRateInIt(): void
     {
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('DE'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('DE'));
 
         self::assertSame('18', $summary->total);
         // 12 holds 1.9160 of 19 %, 6 holds 0.9580.
@@ -88,14 +88,14 @@ final class PricesIncludingTaxTest extends TestCase
 
     public function testACustomerWhoOwesNoTaxPaysThePriceLessTheShopsTax(): void
     {
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('US'));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('US'));
 
         self::assertSame(['10', '5', '15', []], [$summary->subtotal, $summary->shipping, $summary->total, $summary->taxes]);
     }
 
     public function testTheOrderAndItsReceiptSayTheTaxIsIncluded(): void
     {
-        $placed = $this->shop->checkout->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $this->shop->checkout->summary($this->owner, new CheckoutDetails('BG'))->shippingOption, payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'))->shippingOption, payment: 'bank_transfer'));
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([true, '18', '2'], [$order->pricesIncludeTax, $order->total, $order->itemsTax]);
@@ -108,12 +108,12 @@ final class PricesIncludingTaxTest extends TestCase
         // 5 with 20 % in it is 4.1667 without: the customer not charged it pays 4.17, and the order's total is its parts'.
         $five = $this->shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Flat', '5')]))->rates[0]->id;
 
-        $summary = $this->shop->checkout->summary($this->owner, new CheckoutDetails('GB', shippingOption: "rate:{$five}"));
+        $summary = $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('GB', shippingOption: "rate:{$five}"));
         $option = array_values(array_filter($summary->shippingOptions, static fn($option): bool => $option->id === "rate:{$five}"))[0];
         self::assertSame(['4.17', '0', '4.17'], [$option->price, $option->tax, $option->total]);
         self::assertSame(['10', '4.17', '14.17'], [$summary->subtotal, $summary->shipping, $summary->total]);
 
-        $placed = $this->shop->checkout->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main St', 'London', 'SW1A 1AA', 'GB', '+44 20 0000 0000'), shippingOption: "rate:{$five}", payment: 'bank_transfer'));
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main St', 'London', 'SW1A 1AA', 'GB', '+44 20 0000 0000'), shippingOption: "rate:{$five}", payment: 'bank_transfer'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['14.17', '4.17', '4.17'], [$order->total, $order->shippingTotal, $order->charges[0]->total]);
     }

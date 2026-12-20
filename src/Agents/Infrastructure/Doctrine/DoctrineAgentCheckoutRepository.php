@@ -7,10 +7,11 @@ namespace OrillaCart\Agents\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     /**
      * Read anew when this entity manager holds it already: the order that completes it is recorded by whatever
@@ -59,6 +60,7 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
         $removed = $this->entityManager->createQueryBuilder()->delete(AgentCheckout::class, 'c')
             ->where('c.expiresAt < :before AND c.orderId IS NULL')->setParameter('before', $before)
             ->getQuery()->execute();
+        $this->loaded->reread(AgentCheckout::class);
 
         return \is_int($removed) ? $removed : 0;
     }
@@ -91,5 +93,6 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
         $this->entityManager->createQueryBuilder()->delete(AgentCheckout::class, 'c')
             ->where('c.orderId = :order')->setParameter('order', $orderId)
             ->getQuery()->execute();
+        $this->loaded->reread(AgentCheckout::class);
     }
 }

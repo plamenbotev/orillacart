@@ -6,7 +6,7 @@ namespace OrillaCart\Checkout\Infrastructure\Events;
 
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Domain\Event\CartChanged;
-use OrillaCart\Checkout\Application\CheckoutService;
+use OrillaCart\Checkout\Application\CheckoutEstimates;
 use OrillaCart\Checkout\Application\GivenItems;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -19,7 +19,7 @@ final readonly class KeepGivenItems
 {
     public function __construct(
         private GivenItems $given,
-        private CheckoutService $checkout,
+        private CheckoutEstimates $checkout,
     ) {}
 
     #[AsEventListener]

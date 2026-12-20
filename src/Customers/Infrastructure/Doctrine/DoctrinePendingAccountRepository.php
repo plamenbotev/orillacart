@@ -8,10 +8,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
 use OrillaCart\Shared\Domain\IssuedTokens;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrinePendingAccountRepository implements PendingAccountRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function findByToken(#[\SensitiveParameter] string $token): ?PendingAccount
     {
@@ -54,5 +55,6 @@ final readonly class DoctrinePendingAccountRepository implements PendingAccountR
             ->where('p.expiresAt <= :now AND (p.invitedBy IS NULL OR p.expiresAt <= :kept)')
             ->setParameter('now', $now)->setParameter('kept', $now->modify('-30 days'))
             ->getQuery()->execute();
+        $this->loaded->reread(PendingAccount::class);
     }
 }

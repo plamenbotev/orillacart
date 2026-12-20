@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Cart\Http;
 
-use OrillaCart\Cart\Application\CartService;
+use OrillaCart\Cart\Application\CartChanges;
+use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Application\Dto\CartResult;
 use OrillaCart\Shared\Http\Security\Authorization;
@@ -23,7 +24,7 @@ final readonly class CartCookie
 {
     public const string NAME = CartOwner::COOKIE;
 
-    public function __construct(private Authorization $authorization, private CartService $carts) {}
+    public function __construct(private Authorization $authorization, private CartChanges $carts) {}
 
     public function owner(ServerRequestInterface $request): CartOwner
     {
@@ -56,6 +57,6 @@ final readonly class CartCookie
         if ($token === null) {
             return $response;
         }
-        return $response->withAddedHeader('Set-Cookie', SiteCookies::line(self::NAME, $token, CartService::keepSeconds(), $request->getUri()->getScheme() === 'https'));
+        return $response->withAddedHeader('Set-Cookie', SiteCookies::line(self::NAME, $token, CartRetention::keepSeconds(), $request->getUri()->getScheme() === 'https'));
     }
 }

@@ -54,12 +54,14 @@ abstract class CustomerNoteRepositoryContract extends TestCase
 
     public function testTheNotesAboutACustomerGoWithTheirAccount(): void
     {
-        $this->saved(self::CUSTOMER, 'One', '2030-01-07 10:00:00');
+        $gone = $this->saved(self::CUSTOMER, 'One', '2030-01-07 10:00:00');
         $this->saved(self::CUSTOMER, 'Two', '2030-01-07 11:00:00');
         $kept = $this->saved(self::CUSTOMER + 1, 'Kept', '2030-01-07 12:00:00');
         $notes = $this->notes();
+        self::assertNotNull($notes->find($gone), 'loaded by the request before they go');
 
         $this->inTransaction(static fn() => $notes->removeOfCustomer(self::CUSTOMER));
+        self::assertNull($notes->find($gone), 'not found again by the request that removed it (PLAN 1184)');
         $this->forget();
 
         self::assertSame([], $notes->ofCustomer(self::CUSTOMER));

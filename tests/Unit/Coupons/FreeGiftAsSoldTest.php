@@ -41,11 +41,11 @@ final class FreeGiftAsSoldTest extends TestCase
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $shop->coupons->create(new SaveCoupon('', 'free_gift', '0', 'A shade with a lamp', productIds: [10], automatic: true, getQuantity: 1, giftProductId: 30));
         // The shade in gold leaf, 200, then the lamp that earns a shade.
-        $owner = new CartOwner($shop->carts->add(new CartOwner(null), new AddToCart(30, [$gold]))->newToken);
-        $owner = new CartOwner($shop->carts->add($owner, new AddToCart(10))->newToken ?? $owner->token);
-        $shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG', null));
+        $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(30, [$gold]))->newToken);
+        $owner = new CartOwner($shop->cartAdding->add($owner, new AddToCart(10))->newToken ?? $owner->token);
+        $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', null));
 
-        $order = $shop->orders->order($shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number);
+        $order = $shop->orders->order($shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number);
 
         self::assertSame('300', (string) (float) $order->total, 'the lamp and the gold shade are paid');
         $given = array_values(array_filter($order->lines, static fn(OrderLineView $line): bool => $line->givenBy !== null));

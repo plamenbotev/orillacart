@@ -98,8 +98,8 @@ final class OrderEditingTest extends TestCase
     {
         // Prices with tax, a customer outside the EU: they pay the e-book's 10 without the 20 % VAT in it.
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $this->shop->taxSettings->load()->defaultGroupId, pricesIncludeTax: true));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-        $order = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main St', 'Tokyo', '100-0001', 'JP', '+81 3 0000 0000'), payment: 'bank_transfer'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $order = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main St', 'Tokyo', '100-0001', 'JP', '+81 3 0000 0000'), payment: 'bank_transfer'));
         self::assertSame('8.33', $this->shop->orders->order($order->number)->lines[0]->unitPrice);
 
         $this->shop->editing->adjust($order->number, new AdjustOrderPrice('-1', 'Goodwill'), 7);
@@ -132,9 +132,9 @@ final class OrderEditingTest extends TestCase
      */
     private function place(array $line): PlacedOrderView
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart($line[0], quantity: $line[1]))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($line[0], quantity: $line[1]))->newToken);
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $line[0] === 10 ? 'rate:' . $this->rate : null, payment: 'bank_transfer'));
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $line[0] === 10 ? 'rate:' . $this->rate : null, payment: 'bank_transfer'));
     }
 
     public function testAnEditKeepsGoodsDeliveredAtHomeOutOfTheReverseCharge(): void
@@ -143,9 +143,9 @@ final class OrderEditingTest extends TestCase
         $this->shop->taxGroups->addRate($vat, new SaveTaxRate('DE', null, '19', 'MwSt'));
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $vat, false, true));
         $this->shop->vies->known = ['DE123456789' => 'Muster GmbH'];
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $this->shop->carts->add($owner, new AddToCart(20));
-        $placed = $this->shop->checkout->placeOrder($owner, new PlaceOrder('einkauf@muster.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), new AddressData('Max', 'Muster', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:' . $this->rate, payment: 'bank_transfer', vatNumber: 'DE123456789'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->shop->cartAdding->add($owner, new AddToCart(20));
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('einkauf@muster.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), new AddressData('Max', 'Muster', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: 'rate:' . $this->rate, payment: 'bank_transfer', vatNumber: 'DE123456789'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([true, '6', '1'], [$order->reverseCharge, $order->itemsTax, $order->shippingTax], 'the e-book under the reverse charge; the lamp, taken in Sofia, with VAT');
 

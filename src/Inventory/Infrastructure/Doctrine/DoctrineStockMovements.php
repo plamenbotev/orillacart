@@ -11,10 +11,11 @@ use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockMovement;
 use OrillaCart\Inventory\Domain\StockMovementRepository;
 use OrillaCart\Inventory\Domain\StockReason;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineStockMovements implements StockMovementRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function add(array $movements): void
     {
@@ -43,6 +44,7 @@ final readonly class DoctrineStockMovements implements StockMovementRepository
     public function forgetBefore(\DateTimeImmutable $before): int
     {
         $gone = $this->entityManager->createQuery('DELETE FROM ' . StockMovement::class . ' m WHERE m.at < :before')->setParameter('before', $before)->execute();
+        $this->loaded->reread(StockMovement::class);
 
         return is_numeric($gone) ? (int) $gone : 0;
     }

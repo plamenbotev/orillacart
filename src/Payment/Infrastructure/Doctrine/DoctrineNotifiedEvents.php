@@ -7,10 +7,11 @@ namespace OrillaCart\Payment\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Payment\Domain\NotifiedEvent;
 use OrillaCart\Payment\Domain\NotifiedEvents;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 
 final readonly class DoctrineNotifiedEvents implements NotifiedEvents
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
     public function wasHandled(string $gateway, string $eventId): bool
     {
@@ -28,6 +29,7 @@ final readonly class DoctrineNotifiedEvents implements NotifiedEvents
         $this->entityManager->createQueryBuilder()->delete(NotifiedEvent::class, 'e')
             ->where('e.receivedAt < :before')->setParameter('before', $before)
             ->getQuery()->execute();
+        $this->loaded->reread(NotifiedEvent::class);
     }
 
     public function lastReceivedAt(string $gateway): ?\DateTimeImmutable

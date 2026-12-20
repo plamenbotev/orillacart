@@ -146,9 +146,9 @@ final class ReportProjectionTest extends TestCase
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::BillingAddress, $vat, pricesIncludeTax: true));
         $this->shop->products->save(20, new SaveProduct('12', 'virtual'));
         $this->shop->coupons->create(new SaveCoupon('TEN', 'percent', '10', '10 % off'));
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TEN'));
-        $order = $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        $order = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
 
         $facts = $this->store->facts[$order->number];
         self::assertSame(['20', '2', '3.6', '21.6'], [$facts->order->gross, $facts->order->discount, $facts->order->tax, $facts->order->total], '24 with tax is 20 before it, and its 2.40 off is 2 before tax: net 18');
@@ -187,8 +187,8 @@ final class ReportProjectionTest extends TestCase
         self::assertSame([['2030-03-30', '16', '3.2', '0'], ['2030-04-04', '0', '0', '1.6'], ['2030-04-04', '-8', '0', '0']], $taxes, 'March charged it; April gave part back and lowered the base, and March stays as filed');
 
         $this->shop->vies->known = ['DE123456789' => 'Muster GmbH'];
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20))->newToken);
-        $business = $this->shop->checkout->placeOrder($owner, new PlaceOrder('max@example.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), payment: 'bank_transfer', vatNumber: 'DE123456789'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $business = $this->shop->placement->placeOrder($owner, new PlaceOrder('max@example.de', new AddressData('Max', 'Muster', 'Hauptstr. 1', 'Berlin', '10115', 'DE', '+49 30 000000'), payment: 'bank_transfer', vatNumber: 'DE123456789'));
         self::assertSame([['DE-RC', '8', '0']], array_map(static fn($tax): array => [$tax->code, $tax->taxable, $tax->amount], $this->store->facts[$business->number]->taxes), 'its base, for the intra-EU supplies');
 
         $this->shop->orderPayments->markPaidByShop($business->number, '', 7);
@@ -199,9 +199,9 @@ final class ReportProjectionTest extends TestCase
 
     private function place(int $quantity): PlacedOrderView
     {
-        $owner = new CartOwner($this->shop->carts->add(new CartOwner(null), new AddToCart(20, quantity: $quantity))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: $quantity))->newToken);
 
-        return $this->shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
     }
 
     public function testEveryOrderOfABatchIsReportedOnceItsFactsAreWrittenAndEachRebuildStepAsItQueued(): void

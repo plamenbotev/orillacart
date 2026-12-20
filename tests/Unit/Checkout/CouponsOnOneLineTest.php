@@ -119,10 +119,10 @@ final class CouponsOnOneLineTest extends TestCase
         $rate = $shop->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '5')]))->rates[0]->id;
         $owner = new CartOwner(null);
         foreach ($adds as [$product, $quantity]) {
-            $owner = new CartOwner($shop->carts->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
+            $owner = new CartOwner($shop->cartAdding->add($owner, new AddToCart($product, quantity: $quantity))->newToken ?? $owner->token);
         }
-        $summary = $shop->checkout->summary($owner, new CheckoutDetails('BG', null, 'BG', null, "rate:{$rate}"));
-        $number = $shop->checkout->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
+        $summary = $shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', null, "rate:{$rate}"));
+        $number = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: "rate:{$rate}", payment: 'bank_transfer'))->number;
         $order = $shop->orders->order($number);
         self::assertSame((string) (float) $summary->total, (string) (float) $order->total, 'the order costs what the summary said');
         self::assertSame([], array_values(array_filter($shop->logger->records, static fn(array $record): bool => str_contains($record['message'], 'made free as the shopper added them'))), 'written as given, not kept as added');
