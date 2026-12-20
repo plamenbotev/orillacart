@@ -554,23 +554,19 @@ final class OrdersAndCustomersRestTest extends RestTestCase
                 throw new ChangedMeanwhile();
             }
         };
-        $log = tempnam(sys_get_temp_dir(), 'oc-order');
-        self::assertIsString($log);
-        $before = ini_set('error_log', $log);
         add_action('orillacart_order_placed', $listener);
         try {
-            $placed = $this->manualOrder($this->lamp);
-            self::assertSame(201, $placed->get_status());
-            $number = $this->data($placed)['number'];
-            self::assertSame([$number], $seen);
-            $list = $this->data($this->request('GET', '/orders'));
-            self::assertSame([[$number], 1], [array_column($this->rows($list['orders']), 'number'), $list['total']]);
-            self::assertStringContainsString(ChangedMeanwhile::class, (string) file_get_contents($log));
+            [$placed, $log] = self::withLog(fn() => $this->manualOrder($this->lamp));
         } finally {
             remove_action('orillacart_order_placed', $listener);
-            ini_set('error_log', $before === false ? '' : $before);
-            unlink($log);
         }
+
+        self::assertSame(201, $placed->get_status());
+        $number = $this->data($placed)['number'];
+        self::assertSame([$number], $seen);
+        $list = $this->data($this->request('GET', '/orders'));
+        self::assertSame([[$number], 1], [array_column($this->rows($list['orders']), 'number'), $list['total']]);
+        self::assertStringContainsString(ChangedMeanwhile::class, $log);
     }
 
     public function testAManualOrderWithoutACarrierIsRefusedBeforeItIsWritten(): void

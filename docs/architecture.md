@@ -265,6 +265,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   Each class leaves the database as it found it (`KeptDatabase`, a PHPUnit extension: the tables are copied to
   `<db>_kept` before the first class and put back after each class that changed them), so a class may clear a
   table to count what it makes, and the classes pass in any order (`--order-by=random`).
+  A REST test that expects a log line reads it with `RestTestCase::withLog()` around the call, including any
+  jobs it runs. PHPUnit takes over the error log after `setUp()` (PLAN 1226).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
   A race is tested as a race (`SimultaneousRequestsTest`): `AtOnce::together()` runs each request in a PHP

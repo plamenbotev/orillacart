@@ -15,18 +15,9 @@ final class TestDataRestTest extends RestTestCase
     /** @var list<int> */
     private array $posts = [];
 
-    /** Where error_log() writes during a test: the held mail is logged, and read back from here. */
-    private string $log = '';
-
-    private string|false $logBefore = false;
-
     protected function setUp(): void
     {
         parent::setUp();
-        // Review OC-012: a held mail is logged (with WP_DEBUG). Written to a file of the test's own, it is checked
-        // as the cause, whether or not the site sends its log to a file; PHPUnit would call it unexpected output.
-        $this->log = (string) tempnam(sys_get_temp_dir(), 'oc-log');
-        $this->logBefore = ini_set('error_log', $this->log);
         $this->actAs('administrator');
         $this->request('DELETE', '/test-data', nonce: true);
     }
@@ -36,8 +27,6 @@ final class TestDataRestTest extends RestTestCase
         foreach ($this->posts as $id) {
             wp_delete_post($id, true);
         }
-        ini_set('error_log', $this->logBefore === false ? '' : $this->logBefore);
-        @unlink($this->log);
         parent::tearDown();
     }
 
@@ -53,14 +42,12 @@ final class TestDataRestTest extends RestTestCase
         $customerId = $customer['id'];
 
         $billing = ['first_name' => 'Test', 'last_name' => 'Buyer', 'street' => '1 Main St', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'];
-        $placed = $this->request('POST', '/orders', ['email' => $address, 'customer_id' => $customerId, 'billing' => $billing, 'items' => [['product_id' => $mug, 'quantity' => 1]], 'paid' => true, 'email_customer' => true], nonce: true);
+        $placed = $this->postWithHeldMail('/orders', ['email' => $address, 'customer_id' => $customerId, 'billing' => $billing, 'items' => [['product_id' => $mug, 'quantity' => 1]], 'paid' => true, 'email_customer' => true], $address, 'it is about a test order');
         self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
         $order = $this->data($placed);
         self::assertTrue($order['test'], 'a test customer\'s order is a test order');
         self::assertIsInt($order['number']);
         $number = $order['number'];
-        self::assertSame([], array_filter($this->sentMail(), static fn(array $mail): bool => str_contains($mail['to'], $address)), 'never emailed, though asked');
-        $this->assertLogged('was not sent: it is about a test order');
         self::assertSame([], $this->data($this->request('GET', '/orders/' . $number . '/invoices'))['invoices'] ?? [], 'no number of the series');
 
         self::assertSame(['orders' => 1, 'customers' => 1, 'held' => []], $this->data($this->request('GET', '/test-data')));
@@ -82,9 +69,7 @@ final class TestDataRestTest extends RestTestCase
             self::assertSame(201, $made->get_status());
             $customer = $this->data($made);
             self::assertIsInt($customer['id']);
-            $this->request('POST', '/customers/' . $customer['id'] . '/welcome', nonce: true);
-            self::assertSame([], array_filter($this->sentMail(), static fn(array $mail): bool => str_contains($mail['to'], '@example.com')));
-            $this->assertLogged('was not sent: the address is one no email goes to');
+            $this->postWithHeldMail('/customers/' . $customer['id'] . '/welcome', [], '@example.com', 'the address is one no email goes to');
         } finally {
             add_filter('orillacart_undeliverable_address', '__return_false');
         }
@@ -117,11 +102,22 @@ final class TestDataRestTest extends RestTestCase
         self::assertSame(['orders' => 0, 'customers' => 0, 'held' => []], $this->data($this->request('DELETE', '/test-data', nonce: true)));
     }
 
-    private function assertLogged(string $words): void
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function postWithHeldMail(string $route, array $body, string $to, string $why): \WP_REST_Response
     {
+        [$response, $log] = self::withLog(function () use ($route, $body, $to): \WP_REST_Response {
+            $posted = $this->request('POST', $route, $body, nonce: true);
+            self::assertSame([], array_filter($this->sentMail(), static fn(array $mail): bool => str_contains($mail['to'], $to)), 'never emailed, though asked');
+
+            return $posted;
+        });
         if (\defined('WP_DEBUG') && WP_DEBUG) {
-            self::assertStringContainsString($words, (string) file_get_contents($this->log));
+            self::assertStringContainsString('was not sent: ' . $why, $log);
         }
+
+        return $response;
     }
 
     private function product(): int

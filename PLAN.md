@@ -1703,8 +1703,9 @@ each with the findings it closes. "F" numbers are the review's.
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
-| ⬜ | 1224 | P1 | OC-013. A conflict in an add-on after an order was saved could place the order a second time. Stop retrying at the database commit, log the conflict and return the saved order | |
-| ⬜ | 1225 | P2 | OC-014. Creating or editing an order for an address no carrier serves could give a server error. Ask for an offered way to ship before saving anything | |
+| ✅ | 1224 | P1 | OC-013. A conflict in an add-on after an order was saved could place the order a second time. Stop retrying at the database commit, log the conflict and return the saved order | 164f03f4 |
+| ✅ | 1225 | P2 | OC-014. Creating or editing an order for an address no carrier serves could give a server error. Ask for an offered way to ship before saving anything | 164f03f4 |
+| ⬜ | 1226 | P3 | OC-012. PHPUnit took over the log after setup, so two tests missed why an email was held. Read the log only while the request and its mail jobs run | |
 
 ## Deliberately not carried over
 
