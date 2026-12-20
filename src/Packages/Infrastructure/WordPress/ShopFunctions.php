@@ -230,16 +230,33 @@ final readonly class ShopFunctions implements HostNamespace
 
             return $c->measured(['products' => array_map(Values::product(...), $found->products), 'next' => self::next($found->more, $limit, $page)]);
         }, 0, 1, 'shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
-        $made[] = new HostFunction('shop.attributes.sets', function (Context $c): array {
-            $sets = $this->registry()->attributeSets()->all();
+        $made[] = new HostFunction('shop.attributes.sets', fn(Context $c, mixed $query = null): array => self::inParts(
+            $c,
+            $query,
+            'shop.attributes.sets',
+            'sets',
+            fn(int $offset, int $limit): array => $this->registry()->attributeSets()->slice($offset, $limit),
+            Values::attributeSet(...),
             // Each set is read with its attributes and their options: a query counted for every five.
-            $c->queried(intdiv(\count($sets), 5));
-
-            return $c->measured(array_map(Values::attributeSet(...), $sets));
-        }, 0, 0, 'shop.attributes.sets(): the attribute sets, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; a query more for every five sets', 'products:read', HostFunction::QUERY, writes: false);
+            static fn(int $read): int => intdiv($read, 5),
+        ), 0, 1, 'shop.attributes.sets({ limit, page }): the attribute sets by name, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; with no map all of them as a list (a run without room for them all stops: read pages), else a page: { sets, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 end); a query more for every five sets', 'products:read', HostFunction::QUERY, writes: false);
         // What a shopper sees, as the shop lists it (design 74): no permission, as it gives a visitor nothing new.
         $made[] = new HostFunction('shop.catalog.list', fn(Context $c, mixed $query = null): array => $c->measured(Values::catalogPage($this->registry()->catalog()->list($this->catalogQuery($query)))), 0, 1, 'shop.catalog.list({ words, category_id, tag_id, brand_ids, filters: { key: [values] }, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards }): a page of the products shoppers find, as the shop\'s own listing finds them, only what is on sale, in the shopper\'s language and currency, priced as shown to them: { products: [{ id, name, type, url, image { url, alt, width, height }, price, regular_price, highest_price, with_tax, for_sale, in_stock, on_backorder, featured }], total, page, pages, per_page, facets: [{ key, label, values: [{ value, label, count, chosen }] }] (with facets: true), price_range { low, high }, cards (the shop\'s cards as HTML, with cards: true), sorts }; per_page up to 24, sort relevance (with words), order, newest, name, price_asc or price_desc', null, HostFunction::QUERY, writes: false);
-        $made[] = new HostFunction('shop.categories.list', fn(Context $c): array => $c->measured(array_map(Values::category(...), $this->registry()->categories()->all())), 0, 0, 'shop.categories.list(): every product category { id, name, parent_id, path, products }, by path', 'products:read', HostFunction::QUERY, writes: false);
+        $made[] = new HostFunction('shop.categories.list', fn(Context $c, mixed $query = null): array => self::inParts(
+            $c,
+            $query,
+            'shop.categories.list',
+            'categories',
+            fn(int $offset, int $limit): array => $this->registry()->categories()->slice($offset, $limit),
+            Values::category(...),
+            static fn(int $read): int => 0,
+            // All of them as they always came, by path; a page by id, so pages hold still while categories are added.
+            static function (array $all): array {
+                usort($all, static fn(array $a, array $b): int => strcasecmp(Values::text($a['path']), Values::text($b['path'])));
+
+                return $all;
+            },
+        ), 0, 1, 'shop.categories.list({ limit, page }): the product categories, each { id, name, parent_id, path, products }; with no map all of them as a list, by path (a run without room for them all stops: read pages), else a page of them, oldest first: { categories, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 end)', 'products:read', HostFunction::QUERY, writes: false);
 
         return $made;
     }
@@ -330,6 +347,49 @@ final readonly class ShopFunctions implements HostNamespace
         }
 
         return [$limit, $page];
+    }
+
+    /**
+     * A list of the shop's that a script reads whole or a page at a time (PLAN 1187). With a query map, the page it
+     * names: { key: [...], next }. Without one, all of it as a list, as it always came, read from the shop a part of
+     * 100 at a time: the run stops once what it read outgrows the run's room, before the next part is read, so a
+     * shop of any size is never built whole first. The queries counted are those the whole list counted before.
+     *
+     * @template T of object
+     *
+     * @param \Closure(int, int): list<T>                                 $slice   the shop's part at an offset, at most so many
+     * @param \Closure(T): array<string, mixed>                           $value   what the script is given of one
+     * @param \Closure(int): int                                          $queries the queries more for reading so many
+     * @param null|\Closure(list<array<string, mixed>>): list<array<string, mixed>> $order   the order the whole list comes in
+     *
+     * @return array<mixed>
+     */
+    private static function inParts(Context $c, mixed $query, string $function, string $key, \Closure $slice, \Closure $value, \Closure $queries, ?\Closure $order = null): array
+    {
+        if ($query !== null) {
+            $query = self::map($query, $function);
+            Values::only($query, ['limit', 'page'], $function);
+            [$limit, $page] = self::paged($query, $function);
+            // One more than the page tells whether another follows.
+            $read = $slice(($page - 1) * $limit, $limit + 1);
+            $c->queried($queries(\count($read)));
+
+            return $c->measured([$key => array_map($value, \array_slice($read, 0, $limit)), 'next' => self::next(\count($read) > $limit, $limit, $page)]);
+        }
+        $all = [];
+        $made = 0;
+        $offset = 0;
+        do {
+            $part = $slice($offset, self::MOST_FOUND);
+            $c->queried($queries(\count($part)));
+            $values = array_map($value, $part);
+            $made += Ops::sizeUpTo($values, $c->room() + 1);
+            $c->makes($made);
+            array_push($all, ...$values);
+            $offset += self::MOST_FOUND;
+        } while (\count($part) === self::MOST_FOUND);
+
+        return $c->measured($order === null ? $all : $order($all));
     }
 
     /** The page to ask for next: none after the last, and none past what a search reaches, which it would refuse. */

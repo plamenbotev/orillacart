@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\UsedSignatures;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
 use Psr\Clock\ClockInterface;
 
@@ -16,12 +17,10 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class DatabaseUsedSignatures implements UsedSignatures
 {
-    private const string PREFIX = '_orillacart_ucp_sig_';
-
     public function __construct(private ClockInterface $clock, private KeptClaims $claims) {}
 
     public function claim(string $signature, \DateTimeImmutable $until): bool
     {
-        return $this->claims->claim(self::PREFIX, $signature, $until->getTimestamp(), $this->clock->now()->getTimestamp());
+        return $this->claims->claim(ClaimPrefix::AgentSignature, $signature, $until->getTimestamp(), $this->clock->now()->getTimestamp());
     }
 }

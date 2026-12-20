@@ -8,8 +8,9 @@ namespace OrillaCart\Shared\Persistence;
  * What may happen once, claimed in a row of the site's options in one statement the database decides: inserted
  * unless it is there, so of two requests sent at once only one claims it (reading then writing would let both
  * through). Not the object cache: one that evicts a claim, or is not shared by every server, would let it through
- * again. Each row is named for a prefix and the digest of what it claims, and holds until when it counts, then what
- * the claimer keeps with it; what ran out is cleared before each claim.
+ * again. Each row is named for a prefix (ClaimPrefix) and the digest of what it claims, and holds until when it
+ * counts, then what the claimer keeps with it; what ran out is cleared before each claim of its prefix, and every
+ * day (forgetRunOut()).
  *
  * The one owner of the plugin's own writes to the options table (PLAN 1172): on the shop's connection, so the
  * write check sees them (StrictMysqli\WritesInTransaction), each in a transaction of the shop's of its own. A claim
@@ -25,14 +26,20 @@ interface KeptClaims
      * Claims what the key names under the prefix until the moment, with a value kept beside it. Whether this call
      * is the one that claimed it; false while it is claimed already.
      */
-    public function claim(string $prefix, string $key, int $until, int $now, string $value = ''): bool;
+    public function claim(ClaimPrefix $prefix, string $key, int $until, int $now, string $value = ''): bool;
 
     /** The value kept with a claim, null when there is none; one that ran out is still read until it is cleared. */
-    public function value(string $prefix, string $key): ?string;
+    public function value(ClaimPrefix $prefix, string $key): ?string;
 
     /** Keeps a new value with a claim, until a new moment: an answer once the work it claimed for is done. */
-    public function keep(string $prefix, string $key, int $until, string $value): void;
+    public function keep(ClaimPrefix $prefix, string $key, int $until, string $value): void;
 
     /** Gives the claim back: what it guarded did not happen, and may be tried again. */
-    public function release(string $prefix, string $key): void;
+    public function release(ClaimPrefix $prefix, string $key): void;
+
+    /**
+     * Removes the claims of every prefix that ran out before the moment, at most so many, in a transaction of its
+     * own: how many it removed.
+     */
+    public function forgetRunOut(int $now, int $atMost): int;
 }

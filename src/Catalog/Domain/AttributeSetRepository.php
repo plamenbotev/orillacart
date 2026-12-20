@@ -11,6 +11,13 @@ interface AttributeSetRepository
      */
     public function all(): array;
 
+    /**
+     * Some of the sets, in the order all() gives them: at most $limit, after the first $offset (PLAN 1187).
+     *
+     * @return list<AttributeSet> by name
+     */
+    public function slice(int $offset, int $limit): array;
+
     public function find(int $id): ?AttributeSet;
 
     /**

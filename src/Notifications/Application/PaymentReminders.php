@@ -10,6 +10,7 @@ use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Payment\Application\PaymentOptions;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -29,6 +30,7 @@ final readonly class PaymentReminders
         private SentEmails $sent,
         private OrderEmails $emails,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {}
 
     /** @return int how many were reminded */
@@ -46,8 +48,11 @@ final readonly class PaymentReminders
             if ($this->sent->wasSent($mark)) {
                 continue;
             }
-            $this->emails->paymentReminder($orderId);
-            $this->sent->remember(new SentEmail($mark, $now));
+            // The reminder queued and its mark kept together: neither without the other (PLAN 1160).
+            $this->transactions->run(function () use ($orderId, $mark, $now): void {
+                $this->emails->paymentReminder($orderId);
+                $this->sent->remember(new SentEmail($mark, $now));
+            });
             ++$reminded;
         }
 

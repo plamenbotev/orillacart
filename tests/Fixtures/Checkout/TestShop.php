@@ -49,6 +49,9 @@ use OrillaCart\Checkout\Application\CheckoutCart;
 use OrillaCart\Checkout\Application\CheckoutCodes;
 use OrillaCart\Checkout\Application\CheckoutEstimates;
 use OrillaCart\Checkout\Application\CheckoutFields;
+use OrillaCart\Checkout\Application\CheckoutPayment;
+use OrillaCart\Checkout\Application\CheckoutQuestions;
+use OrillaCart\Checkout\Application\CheckoutShipping;
 use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Checkout\Application\ExtensionPriceChanges;
@@ -65,11 +68,13 @@ use OrillaCart\Checkout\Application\OrderPlacement;
 use OrillaCart\Checkout\Application\OrderPricing;
 use OrillaCart\Checkout\Application\OrderRecording;
 use OrillaCart\Checkout\Application\PayNow;
+use OrillaCart\Checkout\Application\PlacedAddresses;
 use OrillaCart\Checkout\Application\PricedOrderLines;
 use OrillaCart\Checkout\Application\PromotionProgress;
 use OrillaCart\Checkout\Application\Reorder;
 use OrillaCart\Checkout\Application\SeenPrices;
 use OrillaCart\Checkout\Application\ShownPrices;
+use OrillaCart\Checkout\Application\SummaryPrices;
 use OrillaCart\Checkout\Application\UnpaidOrderLimit;
 use OrillaCart\Checkout\Infrastructure\Events\KeepGivenItems;
 use OrillaCart\Coupons\Application\CouponOrders;
@@ -580,7 +585,10 @@ final class TestShop
         $this->attributeNames = new AttributeNames($this->contentTranslations);
         $this->forms = new FormService($this->formRecords, $this->productTranslations, $formTexts, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new FormPackages($this->formRecords));
-        $this->products = new ProductService($productRecords, new InMemoryAttributeSetRepository($ids), $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages);
+        $setRecords = new InMemoryAttributeSetRepository($ids);
+        $setRecords->transactions = $this->transactions;
+        $setRecords->products = $productRecords;
+        $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages);
         $this->packageSources->append(new ProductAttributePackages($productRecords, $this->content));
         $this->events->addListener(SettingsChanged::class, new ConvertProductMeasures($this->products)(...));
         $this->events->addListener(SettingsChanged::class, new ConvertRateMeasures($this->carriers)(...));
@@ -708,14 +716,14 @@ final class TestShop
         $giftCardPlans = new GiftCardPlans($this->giftCardPayments, $giftCardProducts);
         $this->checkoutCart = new CheckoutCart($this->cartReads, $this->cartChanges);
         $this->checkoutEstimates = new CheckoutEstimates($this->customers, $settings);
-        $this->checkoutSummary = new CheckoutSummary($this->checkoutCart, $this->checkoutEstimates, $this->pricing, $paymentOptions, $fees, $vatNumbers, $this->currencies, $this->givenItems, $giftCardPlans, $this->shownPrices, $this->customers, $placingFields, $this->deliveryDays, $minimum);
+        $this->checkoutSummary = new CheckoutSummary($this->checkoutEstimates, new SummaryPrices($this->checkoutCart, $this->pricing, $vatNumbers, $this->givenItems, $this->currencies), $this->currencies, $checkoutPayment = new CheckoutPayment($giftCardPlans, $paymentOptions, $fees, $this->currencies), $checkoutShipping = new CheckoutShipping($this->pricing, $this->deliveryDays, $this->currencies), $this->shownPrices, new CheckoutQuestions($this->customers, $placingFields, $vatNumbers), $minimum);
         $this->placement = new OrderPlacement(
             $settings,
             $this->opening,
             $this->legal,
             $this->failures,
             $this->cartChanges,
-            new OrderChecks($this->checkoutCart, new AddressRules($settings, $geography), $vatNumbers, $this->currencies, new SeenPrices($this->pricing, $this->discounts, $this->givenItems, $minimum, $this->currencies, $this->logger), $this->failures, $this->addressChecks, $minimum, $this->pricing, $this->deliveryDays, $giftCardPlans, $paymentOptions, $placingFields),
+            new OrderChecks($this->checkoutCart, new PlacedAddresses(new AddressRules($settings, $geography), $vatNumbers, $this->addressChecks), $this->currencies, new SeenPrices($this->pricing, $this->discounts, $this->givenItems, $minimum, $this->currencies, $this->logger), $this->failures, $minimum, $checkoutShipping, $checkoutPayment, $placingFields),
             new CheckoutAccounts($this->customers, $this->newsletter, $this->logger),
             new UnpaidOrderLimit($settings, $paymentOptions, $this->orders, new CallerKeys($this->signatures), $this->emailConfirmations, $this->shopperLocks, $this->languages),
             new NewOrders($orderLines, $this->pricing, $paymentOptions, $this->languages, $settings, $this->currencies),

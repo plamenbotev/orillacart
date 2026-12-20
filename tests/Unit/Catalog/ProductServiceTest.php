@@ -52,17 +52,20 @@ final class ProductServiceTest extends TestCase
     private ProductService $products;
     private AttributeSetService $sets;
     private InMemoryProductRepository $records;
+    private ImmediateTransactions $transactions;
 
     protected function setUp(): void
     {
         $ids = new CatalogIds();
         $this->records = $productRepository = new InMemoryProductRepository($ids);
         $setRepository = new InMemoryAttributeSetRepository($ids);
+        $setRepository->products = $productRepository;
+        $setRepository->transactions = $productRepository->transactions = $transactions = $this->transactions = new ImmediateTransactions();
         $this->events = new RecordingDispatcher();
         $this->content = new InMemoryProductContent([10 => ['Hoodie', true], 11 => ['Mug', true]]);
         $this->taxGroups = new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $this->events, new ImmediateTransactions());
-        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService(new InMemoryShippingClassRepository(), new InMemoryCarrierRepository(), $this->events, new ImmediateTransactions()), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), new ImmediateTransactions(), FakeTranslationService::none());
-        $this->sets = new AttributeSetService($setRepository, $productRepository, $this->events, $texts, new ImmediateTransactions(), FakeTranslationService::none());
+        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService(new InMemoryShippingClassRepository(), new InMemoryCarrierRepository(), $this->events, new ImmediateTransactions()), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
+        $this->sets = new AttributeSetService($setRepository, $productRepository, $this->events, $texts, $transactions, FakeTranslationService::none());
     }
 
     public function testChangingOrDeletingASetChangesTheProductsUsingIt(): void
@@ -173,7 +176,7 @@ final class ProductServiceTest extends TestCase
         new \ReflectionProperty(Variation::class, 'sku')->setValue($hoodie->variations()[0], 'Mug');
 
         $this->expectException(CatalogRuleViolation::class);
-        $this->records->save($hoodie);
+        $this->transactions->run(fn() => $this->records->save($hoodie));
     }
 
     public function testReferencesMustExist(): void

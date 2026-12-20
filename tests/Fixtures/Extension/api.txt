@@ -1,4 +1,4 @@
-version 37
+version 38
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -76,6 +76,7 @@ OrillaCart\Extension\Catalog\AttributeSetSummary::__construct(int $id, string $n
 OrillaCart\Extension\Catalog\AttributeSets is interface
 OrillaCart\Extension\Catalog\AttributeSets::all(): array
 OrillaCart\Extension\Catalog\AttributeSets::save(?int $id, string $name, array $attributes, bool $active = optional): OrillaCart\Extension\Catalog\AttributeSetSummary
+OrillaCart\Extension\Catalog\AttributeSets::slice(int $offset, int $limit): array
 OrillaCart\Extension\Catalog\AttributeSummary is final readonly class
 OrillaCart\Extension\Catalog\AttributeSummary::$id: int readonly
 OrillaCart\Extension\Catalog\AttributeSummary::$name: string readonly
@@ -137,6 +138,7 @@ OrillaCart\Extension\Catalog\CatalogQuery::__construct(?string $words = optional
 OrillaCart\Extension\Catalog\Categories is interface
 OrillaCart\Extension\Catalog\Categories::all(): array
 OrillaCart\Extension\Catalog\Categories::ensure(string $path): int
+OrillaCart\Extension\Catalog\Categories::slice(int $offset, int $limit): array
 OrillaCart\Extension\Catalog\CategorySummary is final readonly class
 OrillaCart\Extension\Catalog\CategorySummary::$id: int readonly
 OrillaCart\Extension\Catalog\CategorySummary::$name: string readonly

@@ -60,7 +60,13 @@ final class InMemoryGiftCards implements GiftCardRepository
 
     public function page(string $search, int $page, int $perPage): array
     {
-        $found = array_values(array_filter(array_reverse($this->cards), static fn(GiftCard $card): bool => $card->kind() === GiftCardKind::GiftCard && ($search === '' || str_contains($card->recipientEmail(), $search) || $card->codeEnd() === strtoupper($search))));
+        // As the real store searches: a part of the recipient's address or name as LIKE finds it, or the code's end
+        // however the code was typed; newest first.
+        $end = strtoupper(substr(str_replace(['-', ' '], '', $search), -4));
+        $cards = $this->cards;
+        krsort($cards);
+        $found = array_values(array_filter($cards, static fn(GiftCard $card): bool => $card->kind() === GiftCardKind::GiftCard
+            && ($search === '' || MappedKeys::contains($card->recipientEmail(), $search) || MappedKeys::contains($card->recipientName(), $search) || $card->codeEnd() === $end)));
 
         return ['cards' => \array_slice($found, ($page - 1) * $perPage, $perPage), 'total' => \count($found)];
     }
@@ -72,7 +78,7 @@ final class InMemoryGiftCards implements GiftCardRepository
 
     public function toRecipient(string $email): array
     {
-        return array_values(array_filter($this->cards, static fn(GiftCard $card): bool => strcasecmp($card->recipientEmail(), trim($email)) === 0));
+        return array_values(array_filter($this->cards, static fn(GiftCard $card): bool => MappedKeys::same($card->recipientEmail(), mb_strtolower(trim($email)))));
     }
 
     public function save(GiftCard $card): void

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
+use OrillaCart\Platform\WordPress\Scheduling\ForgetRunOutClaims;
 use OrillaCart\Shared\Domain\ContractBroken;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * Runs inside wp-env. PLAN 1172: the plugin's claims in the options table (a yes spent, a key's change, a signature
@@ -44,6 +47,44 @@ final class KeptClaimsTest extends TestCase
             self::assertStringContainsString('A claim is kept whatever becomes of the work it guards', $e->getMessage());
         } catch (\RuntimeException) {
             self::fail('The claim was taken inside the transaction, and given back by its rollback.');
+        }
+    }
+
+    /**
+     * PLAN 1188: a claim that ran out was cleared only when a new claim of its kind was taken, so a kind no longer
+     * claimed kept its rows in the options table for ever. Every day they go, of every kind, a bounded number at a
+     * time, and nothing else in the options table with them.
+     */
+    public function testClaimsThatRanOutAreForgottenDailyOfEveryKindAndNothingElse(): void
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $claims = ShopDatabase::keptClaims();
+        $now = time();
+        $tag = wp_generate_password(12, false);
+        foreach (ClaimPrefix::cases() as $prefix) {
+            self::assertTrue($claims->claim($prefix, "ran out|{$tag}", $now - 60, $now - 120, 'kept'));
+        }
+        self::assertTrue($claims->claim(ClaimPrefix::Once, "holds|{$tag}", $now + 3600, $now));
+        // Not a claim, though its name starts as theirs do and its value reads as a moment long past.
+        $unrelated = "_orillacart_once_unrelated_{$tag}";
+        add_option($unrelated, '5', '', false);
+
+        try {
+            self::assertSame(1, $claims->forgetRunOut($now, 1), 'at most as many as asked');
+            new ForgetRunOutClaims($claims, new MockClock(new \DateTimeImmutable("@{$now}")))->run();
+
+            foreach (ClaimPrefix::cases() as $prefix) {
+                self::assertNull($claims->value($prefix, "ran out|{$tag}"), "{$prefix->name}: what ran out is gone");
+            }
+            self::assertSame('', $claims->value(ClaimPrefix::Once, "holds|{$tag}"), 'a claim that holds stays');
+            self::assertSame('5', $wpdb->get_var((string) $wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $unrelated)), 'another option stays');
+        } finally {
+            $claims->release(ClaimPrefix::Once, "holds|{$tag}");
+            delete_option($unrelated);
+            foreach (ClaimPrefix::cases() as $prefix) {
+                $claims->release($prefix, "ran out|{$tag}");
+            }
         }
     }
 }

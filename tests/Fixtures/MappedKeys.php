@@ -60,11 +60,14 @@ final class MappedKeys
         return self::collated($one) === self::collated($other);
     }
 
-    /** Whether `LIKE '%part%'` finds the part in the text under a _ci collation: letter case and accents aside. */
+    /**
+     * Whether `LIKE '%part%'` finds the part in the text under a _ci collation: letter case and accents aside. LIKE
+     * compares letter by letter, so a letter that "=" reads as two ("ß" as "ss", "Æ" as "ae") is only itself there.
+     */
     public static function contains(string $text, string $part): bool
     {
         // The part's own trailing spaces are searched for: LIKE does not pad.
-        return str_contains(self::collated($text . '.'), substr(self::collated($part . '.'), 0, -1));
+        return str_contains(self::collated($text . '.', true), substr(self::collated($part . '.', true), 0, -1));
     }
 
     /** Which of two texts MySQL's _ci collations sort first, as `ORDER BY` does: "apple", "bulky", "Fragile". */
@@ -274,14 +277,16 @@ final class MappedKeys
     /**
      * Text as a _ci collation compares it: trailing spaces off (PAD SPACE), each letter in lower case and without
      * its accent where it has a Latin base ("É" is "e", "ß" is "ss"). Other scripts keep their letters, in lower case.
+     * Letter by letter, as LIKE compares, a letter whose base is two letters stays one, in lower case ("ẞ" is "ß").
      */
-    private static function collated(string $text): string
+    private static function collated(string $text, bool $letterByLetter = false): string
     {
         $folded = '';
         foreach (mb_str_split(rtrim($text, ' ')) as $character) {
             $lower = mb_strtolower($character);
             $plain = \strlen($lower) === 1 ? $lower : @iconv('UTF-8', 'ASCII//TRANSLIT', $lower);
-            $folded .= \is_string($plain) && $plain !== '' && !str_contains($plain, '?') ? strtolower($plain) : $lower;
+            $whole = \is_string($plain) && $plain !== '' && !str_contains($plain, '?') && (!$letterByLetter || \strlen($plain) === 1);
+            $folded .= $whole ? strtolower($plain) : $lower;
         }
 
         return $folded;

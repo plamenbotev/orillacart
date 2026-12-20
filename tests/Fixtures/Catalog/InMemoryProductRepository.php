@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Catalog;
 
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OrillaCart\Catalog\Domain\AttributeOption;
@@ -43,18 +44,25 @@ final class InMemoryProductRepository implements ProductRepository
 
     public function existing(array $ids): array
     {
-        return array_values(array_filter($ids, fn(int $id): bool => isset($this->products[$id])));
+        // Each once, as `WHERE id IN (…)` finds a row once, by id.
+        $ids = array_values(array_unique(array_filter($ids, fn(int $id): bool => isset($this->products[$id]))));
+        sort($ids);
+
+        return $ids;
     }
 
     public function withSku(string $sku): ?array
     {
-        // As MySQL's collation: letter case aside.
+        // As MySQL's _ci collation compares: letter case and accents aside. A product's own first, as the real
+        // store asks the products before the variations.
         foreach ($this->products as $product) {
-            if (strcasecmp($product->details()->sku ?? '', $sku) === 0) {
+            if ($product->details()->sku !== null && MappedKeys::same($product->details()->sku, $sku)) {
                 return [$product->id(), null];
             }
+        }
+        foreach ($this->products as $product) {
             foreach ($product->variations() as $variation) {
-                if (strcasecmp($variation->sku() ?? '', $sku) === 0) {
+                if ($variation->sku() !== null && MappedKeys::same($variation->sku(), $sku)) {
                     return [$product->id(), $variation->id()];
                 }
             }
@@ -69,7 +77,7 @@ final class InMemoryProductRepository implements ProductRepository
         foreach ($this->products as $product) {
             $skus = [$product->details()->sku, ...array_map(static fn($variation): ?string => $variation->sku(), $product->variations())];
             foreach ($skus as $sku) {
-                if ($sku !== null && str_contains($sku, $text)) {
+                if ($sku !== null && MappedKeys::contains($sku, $text)) {
                     $ids[] = $product->id();
                     break;
                 }
@@ -86,14 +94,21 @@ final class InMemoryProductRepository implements ProductRepository
             foreach ($product->attributes() as $attribute) {
                 foreach ($attribute->options() as $option) {
                     $names = [$option->name(), $attribute->name(), $attribute->set()?->name() ?? ''];
-                    if ($text === null || array_filter($names, static fn(string $name): bool => str_contains($name, $text)) !== []) {
+                    // As LIKE finds a part under the _ci collation; an empty text finds every one.
+                    if ($text === null || $text === '' || array_filter($names, static fn(string $name): bool => MappedKeys::contains($name, $text)) !== []) {
                         $options[$option->id()] = $option;
                     }
                 }
             }
         }
+        // As the real store orders them: by set name (a product's own first, as NULL sorts), product, attribute, option.
+        usort($options, static function (AttributeOption $a, AttributeOption $b): int {
+            $bySet = MappedKeys::order($a->attribute()->set()?->name() ?? '', $b->attribute()->set()?->name() ?? '');
 
-        return [\array_slice(array_values($options), $offset, $limit), \count($options)];
+            return $bySet !== 0 ? $bySet : [$a->attribute()->product()?->id() ?? 0, $a->attribute()->position(), $a->position()] <=> [$b->attribute()->product()?->id() ?? 0, $b->attribute()->position(), $b->position()];
+        });
+
+        return [\array_slice($options, $offset, $limit), \count($options)];
     }
 
     public function ids(int $afterId, int $limit): array
@@ -199,6 +214,8 @@ final class InMemoryProductRepository implements ProductRepository
     public function mark(int $productId, string $mark): bool
     {
         new MarkedProduct($productId, $mark);
+        // One statement that changes the database: in a transaction of the shop's, as WritesInTransaction holds it.
+        $this->transactions?->written('A product\'s mark');
         if (!isset($this->products[$productId])) {
             return false;
         }
@@ -209,6 +226,7 @@ final class InMemoryProductRepository implements ProductRepository
 
     public function unmark(int $productId, string $mark): void
     {
+        $this->transactions?->written('A product\'s mark');
         unset($this->marks[$productId][$mark]);
     }
 
@@ -302,11 +320,14 @@ final class InMemoryProductRepository implements ProductRepository
 
     public function findMany(array $ids): array
     {
-        return array_values(array_filter(array_map(fn(int $id): ?Product => $this->products[$id] ?? null, $ids)));
+        return array_values(array_filter(array_map(fn(int $id): ?Product => $this->products[$id] ?? null, array_values(array_unique($ids)))));
     }
 
     public function lockedUpdatedAt(int $id): ?string
     {
+        // SELECT … FOR UPDATE: in a transaction only, the first read of the row in it.
+        $this->transactions?->lockedFirst("product:{$id}");
+
         return isset($this->products[$id]) ? $this->products[$id]->updatedAt() : null;
     }
 
@@ -358,7 +379,7 @@ final class InMemoryProductRepository implements ProductRepository
     public function remove(Product $product): void
     {
         $this->transactions?->written('A product');
-        unset($this->products[$product->id()]);
+        unset($this->products[$product->id()], $this->marks[$product->id()]);
     }
 
     public function convertMeasures(float $weightFactor, float $lengthFactor, \DateTimeImmutable $at): void
@@ -394,6 +415,21 @@ final class InMemoryProductRepository implements ProductRepository
         }
 
         return false;
+    }
+
+    /**
+     * The set is gone: the products that used it leave it, as the database's ON DELETE CASCADE takes their rows of
+     * it (InMemoryAttributeSetRepository::remove()).
+     */
+    public function setRemoved(AttributeSet $set): void
+    {
+        $sets = new \ReflectionProperty(Product::class, 'sets');
+        foreach ($this->products as $product) {
+            $used = $sets->getValue($product);
+            if ($used instanceof Collection) {
+                $used->removeElement($set);
+            }
+        }
     }
 
     public function isAnyOptionUsedByVariations(array $optionIds): bool

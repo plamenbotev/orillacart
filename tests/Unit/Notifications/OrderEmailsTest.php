@@ -466,7 +466,10 @@ final class OrderEmailsTest extends TestCase
 
     private function reminders(): PaymentReminders
     {
-        return new PaymentReminders($this->shop->orders, $this->shop->paymentOptions, $this->shop->emailSettings, $this->shop->sentEmails, $this->shop->emails, $this->shop->clock);
+        // As strict as MySQL's: a mark is kept in one of the shop's transactions only (PLAN 1160).
+        $this->shop->sentEmails->transactions = $this->shop->transactions;
+
+        return new PaymentReminders($this->shop->orders, $this->shop->paymentOptions, $this->shop->emailSettings, $this->shop->sentEmails, $this->shop->emails, $this->shop->clock, $this->shop->transactions);
     }
 
     private function place(string $payment): PlacedOrderView

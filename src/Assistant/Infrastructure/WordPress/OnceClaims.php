@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
 
 /**
@@ -13,13 +14,11 @@ use OrillaCart\Shared\Persistence\KeptClaims;
  */
 final readonly class OnceClaims
 {
-    private const string PREFIX = '_orillacart_once_';
-
     public function __construct(private KeptClaims $claims) {}
 
     /** Whether this call is the one that claimed it; false when it was claimed before. */
     public function claim(string $what, int $until): bool
     {
-        return $this->claims->claim(self::PREFIX, $what, $until, time());
+        return $this->claims->claim(ClaimPrefix::Once, $what, $until, time());
     }
 }

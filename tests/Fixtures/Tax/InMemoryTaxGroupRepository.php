@@ -25,7 +25,8 @@ final class InMemoryTaxGroupRepository implements TaxGroupRepository
     public function all(): array
     {
         $groups = array_values($this->groups);
-        usort($groups, static fn(TaxGroup $a, TaxGroup $b): int => [$a->name(), $a->id()] <=> [$b->name(), $b->id()]);
+        // By name as MySQL's _ci collation orders it, letter case aside (PLAN 1160), then by id.
+        usort($groups, static fn(TaxGroup $a, TaxGroup $b): int => [MappedKeys::order($a->name(), $b->name()), $a->id()] <=> [0, $b->id()]);
 
         return $groups;
     }

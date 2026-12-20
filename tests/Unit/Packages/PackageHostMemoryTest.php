@@ -236,6 +236,8 @@ final class PackageHostMemoryTest extends TestCase
             'shop.categories.ensure of a long path' => ['shop.categories.ensure', static fn(int $size): array => [str_repeat('a > ', intdiv($size, 4))]],
             'shop.products.search of long words' => ['shop.products.search', static fn(int $size): array => [['words' => $a($size)]]],
             'shop.catalog.list of many filters' => ['shop.catalog.list', static fn(int $size): array => [['filters' => ['colour' => $values($size)]]]],
+            'shop.categories.list of a long limit' => ['shop.categories.list', static fn(int $size): array => [['limit' => str_repeat('9', $size)]]],
+            'shop.attributes.sets of a long key' => ['shop.attributes.sets', static fn(int $size): array => [[$a($size) => 1]]],
         ];
     }
 

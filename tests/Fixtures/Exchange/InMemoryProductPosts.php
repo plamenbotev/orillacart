@@ -7,9 +7,14 @@ namespace OrillaCart\Tests\Fixtures\Exchange;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
+use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryProductContent;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
-/** Products' posts a test gives: a published post with no texts for each product unless it says otherwise. */
+/**
+ * Products' posts a test gives: a post with no texts for each product the shop's content has unless it says
+ * otherwise, as WordPress's side (WordPressProductPostsTest). One in the trash is no product's for the file.
+ */
 final class InMemoryProductPosts implements ProductPosts
 {
     /** @var array<int, ProductPost> */
@@ -34,16 +39,29 @@ final class InMemoryProductPosts implements ProductPosts
     {
         $found = [];
         foreach ($ids as $id) {
-            $found[$id] = $this->posts[$id] ?? new ProductPost('publish', '', '', [], [], []);
+            $post = $this->post($id);
+            if ($post !== null && $post->status !== 'trash') {
+                $found[$id] = $post;
+            }
         }
 
         return $found;
     }
 
+    /** The product's post, in any status: the one the test gave, or one with no texts for a product the content has. */
+    private function post(int $id): ?ProductPost
+    {
+        if (isset($this->posts[$id])) {
+            return $this->posts[$id];
+        }
+
+        return $this->content?->exists($id) === true ? new ProductPost($this->content->isPublished($id) ? 'publish' : 'draft', '', '', [], [], []) : null;
+    }
+
     public function create(string $name, string $status): int
     {
         $id = $this->nextId++;
-        $this->content?->add($id, $name);
+        $this->content?->add($id, $name, $status === 'publish');
         $this->posts[$id] = new ProductPost($status, '', '', [], [], []);
         $this->authors[$id] = $this->user;
         $this->createdAs[$id] = $status;
@@ -54,20 +72,59 @@ final class InMemoryProductPosts implements ProductPosts
     public function change(int $id, ProductPostChange $change): void
     {
         $this->changes[$id][] = $change;
-        $post = $this->posts[$id] ?? new ProductPost('publish', '', '', [], [], []);
-        $this->posts[$id] = new ProductPost($change->status ?? $post->status, $change->description ?? $post->description, $change->shortDescription ?? $post->shortDescription, $change->categories ?? $post->categories, $change->brands ?? $post->brands, $change->tags ?? $post->tags);
+        $post = $this->post($id) ?? new ProductPost('publish', '', '', [], [], []);
+        $this->posts[$id] = new ProductPost(
+            $change->status ?? $post->status,
+            $change->description ?? $post->description,
+            $change->shortDescription ?? $post->shortDescription,
+            $change->categories === null ? $post->categories : self::terms(array_map(static fn(string $path): string => TermNames::path(TermNames::names($path)), $change->categories)),
+            $change->brands === null ? $post->brands : self::terms($change->brands),
+            $change->tags === null ? $post->tags : self::terms($change->tags),
+        );
+        if ($this->content?->exists($id) === true) {
+            $this->content->add($id, $change->name ?? $this->content->name($id), $this->posts[$id]->status === 'publish');
+        }
+    }
+
+    /**
+     * A post's terms as WordPress gives them back: each once, by name as the database orders it (a category by its
+     * own name, the last of its path).
+     *
+     * @param list<string> $names
+     *
+     * @return list<string>
+     */
+    private static function terms(array $names): array
+    {
+        $kept = [];
+        foreach ($names as $name) {
+            if (array_filter($kept, static fn(string $other): bool => MappedKeys::same($other, $name)) === []) {
+                $kept[] = $name;
+            }
+        }
+        $last = static fn(string $path): string => (string) array_last(TermNames::names($path));
+        usort($kept, static fn(string $a, string $b): int => MappedKeys::order($last($a), $last($b)));
+
+        return $kept;
     }
 
     public function delete(int $id): void
     {
         unset($this->posts[$id]);
+        $this->content?->remove($id);
         $this->deleted[] = $id;
     }
 
     public function trash(int $id): void
     {
-        $post = $this->posts[$id] ?? throw new \InvalidArgumentException(\sprintf('Product %d could not be moved to the trash.', $id));
+        $post = $this->post($id);
+        if ($post === null || $post->status === 'trash') {
+            throw new \InvalidArgumentException(\sprintf('Product %d could not be moved to the trash.', $id));
+        }
         $this->posts[$id] = new ProductPost('trash', $post->description, $post->shortDescription, $post->categories, $post->brands, $post->tags);
+        if ($this->content?->exists($id) === true) {
+            $this->content->add($id, $this->content->name($id), false);
+        }
     }
 
     public function asUser(?int $userId, \Closure $work): mixed

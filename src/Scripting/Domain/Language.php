@@ -27,6 +27,9 @@ final class Language
      * order map's `source`.
      * 4: staff rights (PLAN 1050): `right:` on a route, an admin_page and an assistant_tool names the right its
      * caller needs, and the request's `user.rights` lists the rights the caller holds.
+     * 5: the categories and attribute sets a page at a time (PLAN 1187): `shop.categories.list({ limit, page })`
+     * answers { categories, next }, `shop.attributes.sets({ limit, page })` { sets, next }; without a map, all of
+     * them as before.
      */
-    public const int VERSION = 4;
+    public const int VERSION = 5;
 }

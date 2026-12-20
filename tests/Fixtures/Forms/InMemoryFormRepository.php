@@ -8,9 +8,13 @@ use OrillaCart\Forms\Domain\Form;
 use OrillaCart\Forms\Domain\FormPlacement;
 use OrillaCart\Forms\Domain\FormRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
+/** Keeps forms in memory; given the shop's transactions, a write outside one is refused as MySQL's is (PLAN 1160). */
 final class InMemoryFormRepository implements FormRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, Form> */
     private array $forms = [];
     private int $next = 1;
@@ -36,6 +40,7 @@ final class InMemoryFormRepository implements FormRepository
     public function save(Form $form): void
     {
         MappedKeys::refuseTooLong($form);
+        $this->written('A form');
         $id = new \ReflectionProperty(Form::class, 'id');
         if ($id->getValue($form) === null) {
             $id->setValue($form, $this->next++);
@@ -45,6 +50,7 @@ final class InMemoryFormRepository implements FormRepository
 
     public function remove(Form $form): void
     {
+        $this->written('A form');
         unset($this->forms[$form->id()]);
     }
 }

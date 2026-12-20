@@ -37,7 +37,26 @@ final readonly class AttributeSetService
      */
     public function sets(): array
     {
-        $sets = $this->sets->all();
+        return $this->views($this->sets->all());
+    }
+
+    /**
+     * Some of the sets, as sets() orders them: at most $limit, after the first $offset (PLAN 1187).
+     *
+     * @return list<AttributeSetView> by name
+     */
+    public function slice(int $offset, int $limit): array
+    {
+        return $this->views($this->sets->slice($offset, $limit));
+    }
+
+    /**
+     * @param list<AttributeSet> $sets
+     *
+     * @return list<AttributeSetView>
+     */
+    private function views(array $sets): array
+    {
         $texts = $this->texts->of(array_merge(...array_map(static fn(AttributeSet $set): array => $set->ownAttributes(), $sets)));
 
         return array_map(static fn(AttributeSet $set): AttributeSetView => AttributeSetView::fromSet($set, $texts), $sets);

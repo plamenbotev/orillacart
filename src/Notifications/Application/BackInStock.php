@@ -72,7 +72,8 @@ final readonly class BackInStock
             throw new EmailRuleViolation('This email asked to hear of enough items today.', 'orillacart_back_in_stock_enough');
         }
         if (!$this->requests->has($item, $email)) {
-            $this->requests->save(new BackInStockRequest($item, $offer->id, $email, $locale, $this->clock->now()));
+            $request = new BackInStockRequest($item, $offer->id, $email, $locale, $this->clock->now());
+            $this->transactions->run(fn() => $this->requests->save($request));
         }
     }
 
@@ -108,7 +109,7 @@ final readonly class BackInStock
             try {
                 $offer = $this->catalog->offer($request->productId());
             } catch (ProductNotFound) {
-                $this->requests->remove($request);
+                $this->transactions->run(fn() => $this->requests->remove($request));
                 continue;
             }
             $variation = null;
@@ -125,16 +126,13 @@ final readonly class BackInStock
             $email = $this->writer->write(EmailKind::BackInStock->template(), EmailKind::BackInStock->value, $request->email(), $request->locale(), fn(): array => [
                 'product' => ['name' => $offer->name, 'variation' => $variation?->label, 'url' => $this->site->productUrl($request->productId()) ?? $this->site->url()],
             ]);
+            // Each settled in its own transaction once its email went or was refused: the mail is not sent inside one.
             if ($this->mailer->send($email)) {
-                $this->requests->remove($request);
+                $this->transactions->run(fn() => $this->requests->remove($request));
                 continue;
             }
             ++$refused;
-            if ($request->refused() >= self::MAX_REFUSALS) {
-                $this->requests->remove($request);
-            } else {
-                $this->requests->save($request);
-            }
+            $this->transactions->run(fn() => $request->refused() >= self::MAX_REFUSALS ? $this->requests->remove($request) : $this->requests->save($request));
         }
         if ($refused > 0) {
             throw new EmailNotSent(\sprintf('%d back in stock email(s) were not sent: the mail system refused them. The others went.', $refused));
@@ -146,7 +144,7 @@ final readonly class BackInStock
     /** Forgets the requests of an email, as a privacy request asks. */
     public function forgetEmail(string $email): int
     {
-        return $this->requests->forgetEmail(strtolower(trim($email)));
+        return $this->transactions->run(fn(): int => $this->requests->forgetEmail(strtolower(trim($email))));
     }
 
     /** Forgets requests half a year old, daily. */

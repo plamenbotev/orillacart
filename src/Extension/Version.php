@@ -57,6 +57,8 @@ final class Version
      * 35: where an order came from, such as the AI agent's platform that prepared it (Order\OrderSummary::$source).
      * 36: finding a refund at the provider by the shop's id for it, before it is sent again (Payment\FindsRefunds).
      * 37: a courier's sure refusal of a booking, after which the shop lets the items go (Shipping\ShipmentRefused).
+     * 38: reading the categories and attribute sets a part at a time (Catalog\Categories::slice,
+     * Catalog\AttributeSets::slice).
      */
-    public const int CURRENT = 37;
+    public const int CURRENT = 38;
 }

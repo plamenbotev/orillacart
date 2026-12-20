@@ -31,6 +31,13 @@ final readonly class AddOnAttributeSets implements AttributeSets
         return array_map(self::summary(...), $this->sets->sets());
     }
 
+    public function slice(int $offset, int $limit): array
+    {
+        AddOnSlices::refuseOutside($offset, $limit);
+
+        return array_map(self::summary(...), $this->sets->slice($offset, $limit));
+    }
+
     public function save(?int $id, string $name, array $attributes, bool $active = true): AttributeSetSummary
     {
         try {

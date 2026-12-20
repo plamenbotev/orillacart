@@ -23,7 +23,8 @@ final class InMemoryInvoices implements InvoiceRepository
     public function findByNumber(string $number): ?Invoice
     {
         foreach ($this->invoices as $invoice) {
-            if ($invoice->number() === $number) {
+            // As the column compares: letter case and accents aside.
+            if (MappedKeys::same($invoice->number(), $number)) {
                 return $invoice;
             }
         }
@@ -40,7 +41,7 @@ final class InMemoryInvoices implements InvoiceRepository
     {
         $ids = [];
         foreach ($this->invoices as $invoice) {
-            if (stripos($invoice->number(), $text) !== false) {
+            if (MappedKeys::contains($invoice->number(), $text)) {
                 $ids[$invoice->orderId()] = true;
             }
         }
@@ -51,12 +52,19 @@ final class InMemoryInvoices implements InvoiceRepository
     public function lockedCounter(string $series): InvoiceCounter
     {
         $this->transactions?->requireOpen();
+        // One row a series, as its key compares: letter case and accents aside.
+        foreach ($this->counters as $counter) {
+            if (MappedKeys::same($counter->series(), $series)) {
+                return $counter;
+            }
+        }
 
-        return $this->counters[$series] ??= new InvoiceCounter($series);
+        return $this->counters[$series] = new InvoiceCounter($series);
     }
 
     public function save(Invoice $invoice): void
     {
+        $this->transactions?->written('An invoice');
         MappedKeys::refuseDuplicate($invoice, $this->invoices);
         $id = new \ReflectionProperty(Invoice::class, 'id');
         if ($id->getValue($invoice) === null) {
@@ -67,6 +75,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function saveCounter(InvoiceCounter $counter): void
     {
+        $this->transactions?->written('An invoice counter');
         $this->counters[$counter->series()] = $counter;
     }
 }

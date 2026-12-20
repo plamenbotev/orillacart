@@ -7,9 +7,13 @@ namespace OrillaCart\Tests\Fixtures\Newsletter;
 use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
+/** Keeps sign-ups in memory; given the shop's transactions, a write outside one is refused as MySQL's is (PLAN 1160). */
 final class InMemorySubscribers implements SubscriberRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, Subscriber> */
     public array $subscribers = [];
     private int $nextId = 1;
@@ -48,6 +52,7 @@ final class InMemorySubscribers implements SubscriberRepository
 
     public function save(Subscriber $subscriber): void
     {
+        $this->written('A sign-up');
         MappedKeys::refuseDuplicate($subscriber, $this->subscribers);
         $id = new \ReflectionProperty(Subscriber::class, 'id');
         if ($id->getValue($subscriber) === null) {
@@ -58,11 +63,13 @@ final class InMemorySubscribers implements SubscriberRepository
 
     public function remove(Subscriber $subscriber): void
     {
+        $this->written('A sign-up');
         unset($this->subscribers[$subscriber->id()]);
     }
 
     public function forgetCustomer(int $customerId): void
     {
+        $this->written('A sign-up');
         $customer = new \ReflectionProperty(Subscriber::class, 'customerId');
         foreach ($this->subscribers as $record) {
             if ($customer->getValue($record) === $customerId) {

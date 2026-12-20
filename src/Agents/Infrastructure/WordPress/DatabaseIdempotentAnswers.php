@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\IdempotentAnswers;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Shared\Security\Secrets;
 
@@ -17,29 +18,27 @@ use OrillaCart\Shared\Security\Secrets;
  */
 final readonly class DatabaseIdempotentAnswers implements IdempotentAnswers
 {
-    private const string PREFIX = '_orillacart_ucp_key_';
-
     public function __construct(private Secrets $secrets, private KeptClaims $claims) {}
 
     public function claim(string $key, string $body): ?array
     {
         // What ran out is gone first: an answer after its day, a claim whose request never answered.
-        if ($this->claims->claim(self::PREFIX, $key, time() + self::CLAIM_SECONDS, time(), $this->value($body, null))) {
+        if ($this->claims->claim(ClaimPrefix::AgentKey, $key, time() + self::CLAIM_SECONDS, time(), $this->value($body, null))) {
             return null;
         }
 
         // Unreadable, or gone in between: as a request still running, which a retry waits for.
-        return $this->read($this->claims->value(self::PREFIX, $key) ?? '') ?? ['body' => $body, 'answer' => null];
+        return $this->read($this->claims->value(ClaimPrefix::AgentKey, $key) ?? '') ?? ['body' => $body, 'answer' => null];
     }
 
     public function keep(string $key, string $body, array $answer): void
     {
-        $this->claims->keep(self::PREFIX, $key, time() + DAY_IN_SECONDS, $this->value($body, $answer));
+        $this->claims->keep(ClaimPrefix::AgentKey, $key, time() + DAY_IN_SECONDS, $this->value($body, $answer));
     }
 
     public function release(string $key): void
     {
-        $this->claims->release(self::PREFIX, $key);
+        $this->claims->release(ClaimPrefix::AgentKey, $key);
     }
 
     /** @param array{status: int, body: array<string, mixed>}|null $answer */

@@ -156,10 +156,14 @@ attributes give the [REST reference](rest-api.md) (`bin/rest-docs`) and the assi
   `CartLineChanges`, `CartReads`, `CartCodes`, `CartContacts`, `CartJoins` (a reminder's or an agent's cart joined
   to the browser's), `CartPlacing`, `CartClearing`, `CartRetention`, with `ProductChoices`, `CartRules` and
   `CartAddOnLines` as the owners of what adding asks, what a change must pass and the add-ons' lines. Checkout:
-  `CheckoutSummary`; and `OrderPlacement`, which runs `OrderChecks` (with `SeenPrices`: the order priced as the
-  shopper saw it), `CheckoutAccounts`, `UnpaidOrderLimit` (the shopper's turns), `NewOrders`, `OrderRecording`
-  (the order, its stock, coupons and gift cards under the cart's lock, in one transaction) and `OrderPaymentStart`;
-  `CheckoutCart`, `CheckoutEstimates`, `MinimumOrder` and `GiftCardPlans` own what both of them ask.
+  `CheckoutSummary`, which prices the cart through `SummaryPrices` (the reverse charge and the free items kept in
+  step with the address) at the addresses `CheckoutEstimates` gives, and asks `CheckoutQuestions` what the form
+  asks; and `OrderPlacement`, which runs `OrderChecks` (with `PlacedAddresses`: the addresses required and checked,
+  and `SeenPrices`: the order priced as the shopper saw it), `CheckoutAccounts`, `UnpaidOrderLimit` (the shopper's
+  turns), `NewOrders`, `OrderRecording` (the order, its stock, coupons and gift cards under the cart's lock, in one
+  transaction) and `OrderPaymentStart`. `CheckoutShipping` (the pickup points and delivery days offered, and the
+  way to ship an order is placed with), `CheckoutPayment` (gift cards first, then the ways to pay offered, their
+  fees and the one an order is placed with), `CheckoutCart` and `MinimumOrder` own what both of them ask.
 - **Events**: a module tells what happened and others react, without it knowing them. The Cart module dispatches
   `CartOrdered` and `CartClaimed`; the Agents module's listener completes or moves its sessions. The Cart module
   knows nothing of agents.
@@ -282,6 +286,9 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   rows in WordPress's options table (a yes spent, an agent's idempotency key and answer, a signature taken) are
   written by `KeptClaims` on the shop's connection, each in a transaction of its own, kept whatever becomes of the
   work they guard, and refused inside another transaction, whose rollback would give the claim back (PLAN 1172).
+  Their names start with one of `ClaimPrefix`'s cases, the one list of them: a new claim clears what ran out of its
+  own kind, and `ForgetRunOutClaims` daily what ran out of every kind, at most 10 000 rows a day, in a transaction
+  of its own, and nothing else in the options table (PLAN 1188).
   The shop's problems log hands its rows to `ProblemRows`, which writes them once the transaction open then has
   ended (`Transactions::afterwards()`), on the shop's connection (`ShopLogger`). The extensions' object store opens
   no transaction of its own: an increment runs in the caller's, and an extension's test is a transaction of the
@@ -297,7 +304,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   the database does, comparing text as its `_ci` collations do (letter case, accents and trailing spaces aside),
   and text longer than its column, which the database would cut without a word as WordPress turns strict mode off;
   both also for the rows saved with an entity, such as a product's variations and an order's download grants, and
-  the products' store for the SKUs products and variations share (`MappedKeys` reads the mapping;
+  the products' store for the SKUs products and variations share; a search by a part of a text (`LIKE`) compares
+  letter by letter, so "ß" is not "ss" there as it is for `=` (`MappedKeys` reads the mapping;
   `StrictFakesTest` finds a store, `InMemory…` or `Memory…`, that does not ask it; PLAN 1145, 1147). A provider's
   id (a payment's reference, a transaction's, a refund's, a notification's) longer than its column is refused
   before anything changes (`ProviderId`). Every moment is stored in UTC: `UtcDateTimeType` takes the place of
@@ -384,7 +392,11 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   (`FakeOpenSearchServer`, PLAN 1126). Every port with a real side in `src` and a fake in `tests/Fixtures` is
   held so (PLAN 1160): the orders and download grants, the stock, the payments, refunds and payment methods, the
   coupons and their uses, the carts, the customers' groups, notes and pending accounts, and the carriers, shipments
-  and shipping classes have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
+  and shipping classes, the products, attribute sets and products' posts, the gift cards and invoices with their
+  settings, the tax groups, exemptions, import schemes and tax settings, the forms and their uploads, the reviews and
+  review settings, the newsletter's sign-ups and settings, the queued and sent emails, the back in stock requests, the
+  low stock alerts, the email templates and settings, the change log, and the agents' checkout sessions and activity
+  counts have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
   new one without a contract. The pairs not held yet are named there (`NOT_YET_HELD`), as the work left.
 - **Measures in other units** (PLAN 1167): `MeasureConversion` owns the rule (the exact product of the measure and
   the factor, rounded half away from zero to four decimals); the catalog's statement that converts every product

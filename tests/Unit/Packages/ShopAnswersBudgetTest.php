@@ -24,6 +24,7 @@ use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,7 @@ use Symfony\Component\Clock\MockClock;
  * run's room (a shop's every category, a product with thousands of variations, a page of long names) stops the run
  * with a budget error, counted as it is handed over; the same functions answer a shop of ordinary size. The shop is
  * asked for no more than a page (the limits the functions send), so what it builds is bounded by the query too.
+ * PLAN 1187: the categories and attribute sets are read a part at a time, and give a page to a script that asks.
  */
 final class ShopAnswersBudgetTest extends TestCase
 {
@@ -97,9 +99,9 @@ final class ShopAnswersBudgetTest extends TestCase
             $query->perPage,
         ));
         $categories = self::createStub(Categories::class);
-        $categories->method('all')->willReturnCallback(static fn(): array => array_map(static fn(int $id): CategorySummary => new CategorySummary($id, $text(), 0, $text(), 1), range(1, 2)));
+        $categories->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): CategorySummary => new CategorySummary($id, $text(), 0, $text(), 1), \array_slice(range(1, 2), $offset, $limit)));
         $sets = self::createStub(AttributeSets::class);
-        $sets->method('all')->willReturnCallback(static fn(): array => [new AttributeSetSummary(1, 'Sizes', true, [new AttributeSummary(1, 'Size', true, [1 => $text(), 2 => $text(), 3 => $text(), 4 => $text()])])]);
+        $sets->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => $offset > 0 ? [] : [new AttributeSetSummary(1, 'Sizes', true, [new AttributeSummary(1, 'Size', true, [1 => $text(), 2 => $text(), 3 => $text(), 4 => $text()])])]);
         $products = self::createStub(Products::class);
         $products->method('find')->willReturnCallback($product);
         $products->method('found')->willReturnCallback(static function (?string $sku, ?string $words, ?int $category, int $limit) use ($product, &$asked): ProductsFound {
@@ -107,6 +109,127 @@ final class ShopAnswersBudgetTest extends TestCase
 
             return new ProductsFound([$product()], false);
         });
+
+        return self::shopRun($catalog, $categories, $sets, $products);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function lists(): iterable
+    {
+        yield 'shop.categories.list' => ['shop.categories.list'];
+        yield 'shop.attributes.sets' => ['shop.attributes.sets'];
+    }
+
+    /**
+     * PLAN 1187: a shop with more categories or attribute sets than a run has room for is read a part at a time,
+     * and the run stops once what it read outgrows its room: the shop is never asked for all of them at once, nor
+     * for every part.
+     */
+    #[DataProvider('lists')]
+    public function testAListFarLargerThanTheRunIsReadInPartsAndStoppedEarly(string $function): void
+    {
+        $asked = [];
+        $context = self::shopRun(...self::endless($asked, 1024));
+
+        try {
+            $context->call($function, []);
+            self::fail('the run went on past its room');
+        } catch (BudgetExceeded) {
+        }
+        self::assertNotSame([], $asked);
+        self::assertLessThanOrEqual(100, max(array_column($asked, 1)), 'the shop is asked for 100 at a time at most');
+        // 16 MB of 1 KB names: about 160 parts of 100; the shop holds endless more.
+        self::assertLessThan(400, \count($asked), 'the run stops after the parts that outgrew its room');
+    }
+
+    /** Without a map the list is all of them as before, read in parts, in its order: categories by path. */
+    #[DataProvider('lists')]
+    public function testWithoutAMapAllOfThemComeAsAList(string $function): void
+    {
+        $asked = [];
+        $answer = self::shopRun(...self::endless($asked, 10, 230))->call($function, []);
+
+        self::assertIsArray($answer);
+        self::assertTrue(array_is_list($answer));
+        self::assertCount(230, $answer);
+        self::assertSame([[0, 100], [100, 100], [200, 100]], $asked);
+        if ($function === 'shop.categories.list') {
+            $paths = array_map(static fn(mixed $category): string => \is_array($category) && \is_string($category['path'] ?? null) ? $category['path'] : '', $answer);
+            $sorted = $paths;
+            sort($sorted, SORT_STRING | SORT_FLAG_CASE);
+            self::assertSame($sorted, $paths, 'all the categories come by path, as they always did');
+        }
+    }
+
+    /** With { limit, page } a script reads a page and learns whether another follows, as a search does. */
+    #[DataProvider('lists')]
+    public function testAPageSaysWhetherAnotherFollows(string $function): void
+    {
+        $key = $function === 'shop.categories.list' ? 'categories' : 'sets';
+        $asked = [];
+        $run = self::shopRun(...self::endless($asked, 10, 5));
+
+        $first = $run->call($function, [['limit' => 2]]);
+        $second = $run->call($function, [['limit' => 2, 'page' => 2]]);
+        $last = $run->call($function, [['limit' => 2, 'page' => 3]]);
+
+        self::assertIsArray($first);
+        self::assertIsArray($second);
+        self::assertIsArray($last);
+        self::assertSame([1, 2], self::ids($first[$key]));
+        self::assertSame(2, $first['next']);
+        self::assertSame([3, 4], self::ids($second[$key]));
+        self::assertSame(3, $second['next']);
+        self::assertSame([5], self::ids($last[$key]));
+        self::assertNull($last['next']);
+        self::assertSame([[0, 3], [2, 3], [4, 3]], $asked, 'a page asks the shop for one more than it gives, to know if another follows');
+    }
+
+    #[DataProvider('lists')]
+    public function testAPageTakesOnlyLimitAndPage(string $function): void
+    {
+        $asked = [];
+
+        $this->expectException(ScriptError::class);
+        self::shopRun(...self::endless($asked, 10, 5))->call($function, [['per_page' => 2]]);
+    }
+
+    /** @return list<mixed> the ids of a page's maps */
+    private static function ids(mixed $page): array
+    {
+        self::assertIsArray($page);
+
+        return array_values(array_map(static fn(mixed $item): mixed => \is_array($item) ? $item['id'] ?? null : null, $page));
+    }
+
+    /**
+     * A shop of so many categories and attribute sets (endless when null), each with a name of so many bytes.
+     *
+     * @param list<array{int, int}> $asked the offsets and limits the shop was asked for
+     *
+     * @return array{Catalog, Categories, AttributeSets, Products}
+     */
+    private static function endless(array &$asked, int $bytes, ?int $count = null): array
+    {
+        $ids = static function (int $offset, int $limit) use (&$asked, $count): array {
+            $asked[] = [$offset, $limit];
+
+            return $count === null ? range($offset + 1, $offset + $limit) : \array_slice(range(1, $count), $offset, $limit);
+        };
+        // Names that sort apart from their ids: a path's order is not an id's.
+        $name = static fn(int $id): string => str_pad(strrev((string) $id), $bytes, 'x');
+        $categories = self::createStub(Categories::class);
+        $categories->method('all')->willThrowException(new \LogicException('The whole list is never asked for at once'));
+        $categories->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): CategorySummary => new CategorySummary($id, $name($id), 0, $name($id), 0), $ids($offset, $limit)));
+        $sets = self::createStub(AttributeSets::class);
+        $sets->method('all')->willThrowException(new \LogicException('The whole list is never asked for at once'));
+        $sets->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): AttributeSetSummary => new AttributeSetSummary($id, $name($id), true, []), $ids($offset, $limit)));
+
+        return [self::createStub(Catalog::class), $categories, $sets, self::createStub(Products::class)];
+    }
+
+    private static function shopRun(Catalog $catalog, Categories $categories, AttributeSets $sets, Products $products): Context
+    {
         $registry = self::createStub(Registry::class);
         $registry->method('catalog')->willReturn($catalog);
         $registry->method('categories')->willReturn($categories);

@@ -1,4 +1,4 @@
-version 4
+version 5
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option right
@@ -305,10 +305,10 @@ function shipping.pickup_point = 3 to 4 arguments, needs nothing
 function shipping.rate = 3 to 5 arguments, needs nothing
 function shipping.tracking = 1 to 2 arguments, needs nothing
 function shop.attributes.save_set = 1 to 1 arguments, needs products:write
-function shop.attributes.sets = 0 to 0 arguments, needs products:read
+function shop.attributes.sets = 0 to 1 arguments, needs products:read
 function shop.catalog.list = 0 to 1 arguments, needs nothing
 function shop.categories.ensure = 1 to 1 arguments, needs products:write
-function shop.categories.list = 0 to 0 arguments, needs products:read
+function shop.categories.list = 0 to 1 arguments, needs products:read
 function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.search = 0 to 1 arguments, needs customers:read
@@ -408,7 +408,9 @@ options http.post = query, json, body, form, headers, timeout
 options http.put = query, json, body, form, headers, timeout
 options jobs.push = payload, at, key
 options shop.attributes.save_set = id, name, attributes, options, required, active
+options shop.attributes.sets = limit, page
 options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
+options shop.categories.list = limit, page
 options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
 options shop.customers.search = email, words, limit, page
 options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test

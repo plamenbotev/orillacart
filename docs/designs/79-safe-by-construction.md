@@ -269,3 +269,19 @@ SQL writes outside the shop's transactions.
   transaction (1171); the contract setup is one trait that makes real orders instead of switching keys off (1183).
 - **Paging** from the order last shown, or from the nearer end (`OrderSeek`, 1179); Home reads no queue counts it
   does not show (1180); the buyer's language is kept with the agent's session and carried to the handover (1177).
+
+## The fifth round (PLAN 1160 continued, 1185, 1187, 1188)
+
+- **Contracts for 54 of 124 ports.** They found test versions that sorted, searched or compared text otherwise than
+  MySQL (`MappedKeys::contains()` compares letter by letter, as `LIKE` does: "ß" is not "ss" there), accepted
+  writes outside a transaction, or did nothing where the store forgets. Three real bugs came with them: a
+  back-in-stock request was `readOnly` yet counted its refusals on itself, so it was retried forever (a
+  `readOnly` entity is never changed after it is made: one that records on itself carries `#[ORM\Version]`);
+  back-in-stock wrote outside a transaction; a payment reminder and its "sent" mark were not one transaction.
+- **Checkout in small parts:** the payment and shipping choices (`CheckoutPayment`, `CheckoutShipping`), the
+  summary's prices, its questions and an order's addresses have a class each; each refusal lives with its owner,
+  in the same order as before.
+- **Claims:** one list of their prefixes (`ClaimPrefix`); a clean-up deletes only rows named as a claim is named,
+  never all that match a prefix (an allow-list); run-out claims are cleared daily.
+- **Scripts read the shop's lists in parts** (`Categories::slice()`, `AttributeSets::slice()`, API 38): a run stops
+  at its room before the rest is read.

@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\Doctrine;
 
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Shared\Domain\Contract;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -14,23 +15,19 @@ final readonly class DoctrineKeptClaims implements KeptClaims
 {
     public function __construct(private EntityManagerInterface $entityManager, private Transactions $transactions) {}
 
-    public function claim(string $prefix, string $key, int $until, int $now, string $value = ''): bool
+    public function claim(ClaimPrefix $prefix, string $key, int $until, int $now, string $value = ''): bool
     {
         return $this->kept(function () use ($prefix, $key, $until, $now, $value): bool {
-            $connection = $this->entityManager->getConnection();
-            $connection->executeStatement(
-                "DELETE FROM {$this->table()} WHERE option_name LIKE ? AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < ?",
-                [addcslashes($prefix, '\\%_') . '%', $now],
-            );
+            $this->removeRunOut($prefix, $now, null);
 
-            return $connection->executeStatement(
+            return $this->entityManager->getConnection()->executeStatement(
                 "INSERT IGNORE INTO {$this->table()} (option_name, option_value, autoload) VALUES (?, ?, 'off')",
                 [self::name($prefix, $key), self::stored($until, $value)],
             ) === 1;
         });
     }
 
-    public function value(string $prefix, string $key): ?string
+    public function value(ClaimPrefix $prefix, string $key): ?string
     {
         $stored = $this->entityManager->getConnection()->fetchOne("SELECT option_value FROM {$this->table()} WHERE option_name = ?", [self::name($prefix, $key)]);
         if (!\is_string($stored)) {
@@ -41,7 +38,7 @@ final readonly class DoctrineKeptClaims implements KeptClaims
         return $at === false ? '' : substr($stored, $at + 1);
     }
 
-    public function keep(string $prefix, string $key, int $until, string $value): void
+    public function keep(ClaimPrefix $prefix, string $key, int $until, string $value): void
     {
         $this->kept(fn(): int|string => $this->entityManager->getConnection()->executeStatement(
             "UPDATE {$this->table()} SET option_value = ? WHERE option_name = ?",
@@ -49,12 +46,39 @@ final readonly class DoctrineKeptClaims implements KeptClaims
         ));
     }
 
-    public function release(string $prefix, string $key): void
+    public function release(ClaimPrefix $prefix, string $key): void
     {
         $this->kept(fn(): int|string => $this->entityManager->getConnection()->executeStatement(
             "DELETE FROM {$this->table()} WHERE option_name = ?",
             [self::name($prefix, $key)],
         ));
+    }
+
+    public function forgetRunOut(int $now, int $atMost): int
+    {
+        return $this->kept(function () use ($now, $atMost): int {
+            $removed = 0;
+            foreach (ClaimPrefix::cases() as $prefix) {
+                if ($removed >= $atMost) {
+                    break;
+                }
+                $removed += $this->removeRunOut($prefix, $now, $atMost - $removed);
+            }
+
+            return $removed;
+        });
+    }
+
+    /**
+     * Deletes the prefix's claims that ran out before the moment, all of them or at most so many: how many. A claim
+     * is a row named as name() names it, the prefix then a digest, and nothing else whose name starts so.
+     */
+    private function removeRunOut(ClaimPrefix $prefix, int $now, ?int $atMost): int
+    {
+        return (int) $this->entityManager->getConnection()->executeStatement(
+            "DELETE FROM {$this->table()} WHERE option_name LIKE ? AND option_name REGEXP ? AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < ?" . ($atMost === null ? '' : ' LIMIT ' . $atMost),
+            [addcslashes($prefix->value, '\\%_') . '%', '^' . preg_quote($prefix->value) . '[0-9a-f]{64}$', $now],
+        );
     }
 
     /**
@@ -88,8 +112,8 @@ final readonly class DoctrineKeptClaims implements KeptClaims
         return $value === '' ? (string) $until : $until . ':' . $value;
     }
 
-    private static function name(string $prefix, string $key): string
+    private static function name(ClaimPrefix $prefix, string $key): string
     {
-        return $prefix . hash('sha256', $key);
+        return $prefix->value . hash('sha256', $key);
     }
 }

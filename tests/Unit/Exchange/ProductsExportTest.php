@@ -39,7 +39,7 @@ final class ProductsExportTest extends TestCase
     {
         $this->shop = new TestShop();
         $this->room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $this->posts = new InMemoryProductPosts();
+        $this->posts = new InMemoryProductPosts($this->shop->content);
         $this->export = new ProductsExport(
             new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger),
             new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()),

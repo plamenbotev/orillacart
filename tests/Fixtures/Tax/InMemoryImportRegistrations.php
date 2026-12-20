@@ -19,6 +19,10 @@ final class InMemoryImportRegistrations implements ImportRegistrationsRepository
 
     public function save(array $registrations): void
     {
-        $this->registrations = $registrations;
+        // Keyed by the scheme, whatever key each came with, as the option is read back (PLAN 1160).
+        $this->registrations = [];
+        foreach ($registrations as $registration) {
+            $this->registrations[$registration->scheme->value] = $registration;
+        }
     }
 }

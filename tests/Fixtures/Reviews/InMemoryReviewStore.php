@@ -44,7 +44,8 @@ final class InMemoryReviewStore implements ReviewStore
 
     public function add(NewReview $review): Review
     {
-        $saved = new Review(\count($this->reviews) + 1, $review->productId, $review->rating, $review->text, $review->authorName, $review->verified, $this->hold ? ReviewStatus::Held : ReviewStatus::Published, new \DateTimeImmutable('2026-10-17 12:00:00 UTC'));
+        // A customer whose account has no name is signed "Customer", as the comments sign them (PLAN 1160).
+        $saved = new Review(\count($this->reviews) + 1, $review->productId, $review->rating, $review->text, $review->authorName !== '' ? $review->authorName : 'Customer', $review->verified, $this->hold ? ReviewStatus::Held : ReviewStatus::Published, new \DateTimeImmutable('2026-10-17 12:00:00 UTC'));
         $this->reviews[] = [$saved, $review];
 
         return $saved;
@@ -55,13 +56,15 @@ final class InMemoryReviewStore implements ReviewStore
 
     public function isAccountEmail(string $email): bool
     {
-        return \in_array(strtolower($email), $this->accountEmails, true);
+        // Letter case aside, as the site's users table compares emails (PLAN 1160).
+        return $email !== '' && \in_array(mb_strtolower($email), array_map(mb_strtolower(...), $this->accountEmails), true);
     }
 
+    /** By account, or by email letter case aside; no email is no one's, as the comments ask for none then (PLAN 1160). */
     public function hasReviewed(int $productId, ?int $customerId, string $email): bool
     {
         foreach ($this->reviews as [$saved, $review]) {
-            if ($review->productId === $productId && (($customerId !== null && $review->customerId === $customerId) || strcasecmp($review->authorEmail, $email) === 0)) {
+            if ($review->productId === $productId && (($customerId !== null && $review->customerId === $customerId) || ($email !== '' && strcasecmp($review->authorEmail, $email) === 0))) {
                 return true;
             }
         }
