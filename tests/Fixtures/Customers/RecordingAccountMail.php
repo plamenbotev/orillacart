@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Application\AccountLinks;
 use OrillaCart\Customers\Application\AccountMail;
+use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Tests\Fixtures\SentWithTransactions;
 
 /**
@@ -34,6 +35,10 @@ final class RecordingAccountMail implements AccountMail, AccountLinks
 
     public function welcome(string $email, string $firstName, string $accountUrl): void
     {
+        // The confirming emails go whatever the settings say: an account is not made without them.
+        if (!$this->sends(EmailKind::AccountWelcome)) {
+            return;
+        }
         $this->whenSent(function () use ($email): void {
             $this->sent[] = ['kind' => 'welcome', 'to' => $email, 'link' => null];
         });

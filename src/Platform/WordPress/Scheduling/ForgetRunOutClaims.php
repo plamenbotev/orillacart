@@ -9,9 +9,10 @@ use OrillaCart\Shared\WordPress\ScheduledTask;
 use Psr\Clock\ClockInterface;
 
 /**
- * Daily: removes the plugin's claims in the site's options that ran out (a yes spent, an agent's key or signature),
- * which a new claim of the same kind would otherwise be the only one to clear. At most AT_MOST a day; a new claim
- * still clears its own kind whole.
+ * Hourly: removes the plugin's claims in the site's options that ran out (a yes spent, an agent's key or signature),
+ * at most AT_MOST each time. The one that clears them (PLAN 1223): a claim takes the place of its own key's claim
+ * that ran out, and clears no other, since clearing them before each claim deadlocked two claims made at once. A
+ * busy shop, the one that makes many claims, runs WordPress's schedule often.
  */
 final readonly class ForgetRunOutClaims implements ScheduledTask
 {
@@ -29,7 +30,7 @@ final readonly class ForgetRunOutClaims implements ScheduledTask
 
     public static function recurrence(): string
     {
-        return 'daily';
+        return 'hourly';
     }
 
     public function run(): void

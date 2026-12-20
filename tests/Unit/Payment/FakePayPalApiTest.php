@@ -25,7 +25,7 @@ final class FakePayPalApiTest extends PayPalApiContract
 
     protected function approve(string $orderId): void
     {
-        $this->payPal->orderStatus[$orderId] = 'APPROVED';
+        $this->payPal->approve($orderId);
     }
 
     protected function refuseRefunds(string $issue): void

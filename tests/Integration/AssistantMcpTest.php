@@ -26,6 +26,7 @@ use OrillaCart\Packages\Application\ScriptedRouteToolSource;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use Symfony\Component\Clock\NativeClock;
 
@@ -593,13 +594,15 @@ final class AssistantMcpTest extends RestTestCase
 
         self::assertTrue($claims->claim($what, time() + 60));
         self::assertFalse($claims->claim($what, time() + 60), 'claimed already: a second retry does not run');
-        // A claim that ran out is cleared on the next one.
+        // A claim that ran out is taken again in its place; the others that ran out are cleared hourly (PLAN 1223).
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
         $stale = 'test|' . wp_generate_password(12, false);
         self::assertTrue($claims->claim($stale, time() - 1));
-        $claims->claim('test|' . wp_generate_password(12, false), time() + 60);
-        self::assertSame('0', $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE option_name = %s', $wpdb->options, '_orillacart_once_' . hash('sha256', $stale))));
+        self::assertTrue($claims->claim($stale, time() + 60), 'ran out: taken again');
+        self::assertSame('1', $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE option_name = %s', $wpdb->options, '_orillacart_once_' . hash('sha256', $stale))), 'in the same row');
+        self::assertFalse($claims->claim($stale, time() + 60), 'held again');
+        ShopDatabase::keptClaims()->release(ClaimPrefix::Once, $stale);
 
         // An approval spent twice, as by two retries: only the first spends it.
         $approvals = new TransientCallApprovals($claims, new NativeClock());

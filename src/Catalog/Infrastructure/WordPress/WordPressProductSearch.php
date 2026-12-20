@@ -7,6 +7,7 @@ namespace OrillaCart\Catalog\Infrastructure\WordPress;
 use OrillaCart\Catalog\Domain\ProductSearch;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Shared\WordPress\WordPressIds;
 
 final readonly class WordPressProductSearch implements ProductSearch
 {
@@ -34,6 +35,7 @@ final readonly class WordPressProductSearch implements ProductSearch
 
         // By name, or by SKU (the ids the catalog found): two queries, one list in name order.
         $ids = self::ids(new \WP_Query($base + ['s' => $text, 'search_columns' => ['post_title'], 'posts_per_page' => -1, 'no_found_rows' => true])->posts);
+        $alsoIds = WordPressIds::only($alsoIds);
         if ($alsoIds !== []) {
             $ids = [...$ids, ...self::ids(new \WP_Query($base + ['post__in' => $alsoIds, 'posts_per_page' => -1, 'no_found_rows' => true])->posts)];
         }

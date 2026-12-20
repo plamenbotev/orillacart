@@ -295,13 +295,17 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   of what was sent to it) is written in a transaction of its own once the service answered (`TranslationPackages`,
   PLAN 1190). Only the
   migrations and the uninstall change the schema apart (`WritesInTransaction::apart()`), as MySQL commits around a
-  change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own; the plugin's own
+  change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own (the search's note
+  that OpenSearch is down, written on a search, is such a statement on purpose: a hint a lost write costs one more
+  try, not a record, PLAN 1203); the plugin's own
   rows in WordPress's options table (a yes spent, an agent's idempotency key and answer, a signature taken) are
   written by `KeptClaims` on the shop's connection, each in a transaction of its own, kept whatever becomes of the
   work they guard, and refused inside another transaction, whose rollback would give the claim back (PLAN 1172).
-  Their names start with one of `ClaimPrefix`'s cases, the one list of them: a new claim clears what ran out of its
-  own kind, and `ForgetRunOutClaims` daily what ran out of every kind, at most 10 000 rows a day, in a transaction
-  of its own, and nothing else in the options table (PLAN 1188).
+  Their names start with one of `ClaimPrefix`'s cases, the one list of them. A claim is one statement: it inserts
+  the row, or takes the place of its key's row that ran out, so claims made at once never deadlock (PLAN 1223).
+  `ForgetRunOutClaims` clears what ran out of every kind hourly, at most 10 000 rows each time, in a transaction of
+  its own, and nothing else in the options table (PLAN 1188). A task whose interval changes is scheduled anew on
+  upgrade (`TaskSchedule`).
   The shop's problems log hands its rows to `ProblemRows`, which writes them once the transaction open then has
   ended (`Transactions::afterwards()`), on the shop's connection (`ShopLogger`). The extensions' object store opens
   no transaction of its own: an increment runs in the caller's, and an extension's test is a transaction of the

@@ -20,6 +20,7 @@ final class RecordingExemptionMailTest extends ExemptionMailContract
     {
         $this->fake = new RecordingExemptionMail();
         $this->fake->transactions = $this->mailTransactions();
+        $this->fake->emailSettings = $this->mailSettings();
     }
 
     protected function mail(): ExemptionMail

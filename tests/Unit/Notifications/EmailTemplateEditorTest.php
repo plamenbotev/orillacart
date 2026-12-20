@@ -53,7 +53,9 @@ final class EmailTemplateEditorTest extends TestCase
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->authorization = new FakeAuthorization(true, [Capability::SETTINGS, Capability::VIEW_ORDERS], 7);
-        $this->low = $low = new LowStockAlerts(new LowStock($this->shop->productRecords, new StockItemNames($this->shop->productRecords, $this->shop->content), $this->shop->stock, $this->shop->stockrooms, $this->shop->settingsService), new InMemoryAlertedStock(), $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
+        $alerted = new InMemoryAlertedStock();
+        $alerted->transactions = $this->shop->transactions;
+        $this->low = $low = new LowStockAlerts(new LowStock($this->shop->productRecords, new StockItemNames($this->shop->productRecords, $this->shop->content), $this->shop->stock, $this->shop->stockrooms, $this->shop->settingsService), $alerted, $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
         $this->editor = new EmailTemplateEditor($this->shop->templateEditing, $this->shop->emailTemplateRecords, $this->shop->emails, $low, $this->shop->cartReminders, $this->shop->orders, $this->shop->writer, $this->shop->mail, $this->shop->site, $this->shop->clock, $this->shop->contentTranslations, $this->shop->transactions, $this->authorization);
     }
 

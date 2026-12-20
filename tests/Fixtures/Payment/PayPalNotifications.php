@@ -26,6 +26,10 @@ final class PayPalNotifications
      */
     public static function signed(TestShop $shop, string $type, array $resource, string $webhookId = 'WH-1', array $headers = []): Notification
     {
+        if ($type === 'CHECKOUT.ORDER.APPROVED' && \is_string($resource['id'] ?? null)) {
+            // PayPal tells of an approval the buyer gave (PLAN 1201).
+            $shop->payPalApi->approve($resource['id']);
+        }
         return self::of($shop, (string) json_encode(['id' => 'WH-EVENT-' . (self::$sent + 1), 'event_type' => $type, 'resource' => $resource]), $webhookId, $headers);
     }
 

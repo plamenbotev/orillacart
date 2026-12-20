@@ -32,4 +32,9 @@ final class FakeVatRegistryTest extends VatRegistryContract
     {
         $this->vies->answers = false;
     }
+
+    protected function comeBack(): void
+    {
+        $this->vies->answers = true;
+    }
 }

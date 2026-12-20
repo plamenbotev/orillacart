@@ -198,6 +198,18 @@ abstract class OrderRepositoryContract extends TestCase
         self::assertSame([$three->id()], \array_slice($orders->idsAfter($two->id(), 1), 0, 1));
     }
 
+    public function testANumberWrittenWithItsHashFindsThatOrderAlone(): void
+    {
+        $orders = $this->orders();
+        $named = $this->place('ann', '5.0000', customer: $this->customer);
+        // Another order whose email starts with that number: "#85" is order 85, not "85" somewhere in an email, an
+        // address or a phone (PLAN 1222). A new shop's numbers are short, and short words are matched anywhere.
+        $this->place($named->id() . 'x', '5.0000', customer: $this->customer);
+
+        [$found] = $orders->search(new OrderSearch(text: '#' . $named->id(), customerId: $this->customer), 0, 10);
+        self::assertSame([$named->id()], self::ids($found));
+    }
+
     public function testTheSearchFindsCountsSortsAndWalksTheOrdersAlike(): void
     {
         $orders = $this->orders();

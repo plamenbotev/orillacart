@@ -24,6 +24,9 @@ abstract class JobQueueContract extends TestCase
 
     abstract protected function failed(): FailedJobs;
 
+    /** Runs the work in one of the shop's transactions; it is rolled back when the work throws. */
+    abstract protected function inTransaction(\Closure $work): mixed;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -102,6 +105,28 @@ abstract class JobQueueContract extends TestCase
         self::assertFalse($queue->cancel('test.job', '1', $this->now), 'gone');
         self::assertSame(1, $queue->forgetMentioning('test.job', 'ada@example.com'), 'the address whole, in any case');
         self::assertSame(['3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
+    }
+
+    /**
+     * PLAN 1199: a job is pushed with the work that asks for it, in its transaction; when that work is rolled back,
+     * the job goes with it. The tests' queue kept it, so a test could pass on a job that would never have run.
+     */
+    public function testAJobPushedInATransactionRolledBackIsGoneWithIt(): void
+    {
+        $queue = $this->queue();
+        try {
+            $this->inTransaction(function () use ($queue): never {
+                $queue->push([$this->job('1')], $this->now);
+                $queue->add($this->job('2'), $this->now);
+
+                throw new \DomainException('The work that asked for it failed.');
+            });
+        } catch (\DomainException) {
+        }
+        self::assertSame(0, $queue->pending('test.job'), 'rolled back');
+
+        $this->inTransaction(fn() => $queue->push([$this->job('1')], $this->now));
+        self::assertSame(1, $queue->pending('test.job'), 'kept');
     }
 
     public function testAJobAddedUnlessQueuedLeavesTheOneThereAsItIs(): void

@@ -68,7 +68,7 @@ final class OrderPaymentTest extends TestCase
         $placed = $this->shop->placement->placeOrder($this->cart([10, 3]), $this->order('paypal'));
         self::assertSame(0, $this->shop->stock->stock(StockItemRef::product(10))->available);
 
-        $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), true);
+        $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal', approved: false), true);
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['pending_payment', true], [$order->status, $order->payable], 'the cart is gone: the order is what is left to pay');

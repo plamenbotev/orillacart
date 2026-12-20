@@ -311,7 +311,7 @@ final class PayPalGatewayTest extends TestCase
     {
         $placed = $this->place();
 
-        self::assertSame($placed->receiptUrl, $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), true));
+        self::assertSame($placed->receiptUrl, $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal', approved: false), true));
 
         self::assertSame('pending_payment', $this->orderStatus($placed), 'it may still be paid, until the time for unpaid orders runs out');
         self::assertSame([], $this->shop->payPalApi->captured);

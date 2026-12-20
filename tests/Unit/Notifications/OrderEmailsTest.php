@@ -187,7 +187,7 @@ final class OrderEmailsTest extends TestCase
     public function testGivingUpAtPayPalSendsNothingButTheShopCancellingDoes(): void
     {
         $this->place('paypal');
-        $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal'), true);
+        $this->shop->outcomes->returned('paypal', $this->shop->returnQuery('PAYPAL-1', 'paypal', approved: false), true);
         self::assertSame([], $this->shop->mail->summary());
 
         $order = $this->place('bank_transfer');

@@ -59,6 +59,9 @@ final readonly class EngineCatalogSearch implements CatalogSearch
 
             return $this->database->search($query);
         } catch (OpenSearchUnavailable $e) {
+            // Written as it is, in no transaction of the shop's (PLAN 1203): a search only reads, and the note is a
+            // hint, not a record. Lost (with a failed transaction of work that searched, say), the next search asks
+            // OpenSearch once more and writes it again; opening a transaction for it would add a commit to a read.
             update_option(self::OUTAGE_OPTION, (string) ($this->clock->now()->getTimestamp() + self::OUTAGE_SECONDS), true);
             $this->logger->warning('OpenSearch failed, so the shop searches its database for {seconds} seconds: {message}', ['seconds' => self::OUTAGE_SECONDS, 'message' => $e->getMessage()]);
 

@@ -53,6 +53,31 @@ final class KeptClaimsTest extends TestCase
         }
     }
 
+    /**
+     * PLAN 1223: a claim cleared what had run out and then inserted, two statements whose locks crossed when two
+     * requests claimed at once: one of them died in a deadlock and answered 500. Of several at once, one claims and
+     * none fails, whether the claim is new or one that ran out.
+     */
+    public function testOfManyClaimingAtOnceOneClaimsAndNoneFails(): void
+    {
+        $now = time();
+        $new = 'at-once|' . wp_generate_password(12, false);
+        $ranOut = 'ran-out|' . wp_generate_password(12, false);
+        $claims = ShopDatabase::keptClaims();
+        self::assertTrue($claims->claim(ClaimPrefix::Once, $ranOut, $now - 1, $now - 60));
+        try {
+            foreach ([$new, $ranOut] as $key) {
+                $answers = AtOnce::together(...array_fill(0, 4, AtOnce::keptClaim($key, $now + 60, $now)));
+                $told = (string) wp_json_encode($answers);
+                self::assertSame([200, 200, 200, 200], array_column($answers, 'status'), $told);
+                self::assertCount(1, array_filter(array_column($answers, 'data'), static fn(mixed $claimed): bool => $claimed === true), $told);
+            }
+        } finally {
+            $claims->release(ClaimPrefix::Once, $new);
+            $claims->release(ClaimPrefix::Once, $ranOut);
+        }
+    }
+
     public function testAClaimInsideATransactionIsRefused(): void
     {
         $claims = new OnceClaims(ShopDatabase::keptClaims(), new NativeClock());

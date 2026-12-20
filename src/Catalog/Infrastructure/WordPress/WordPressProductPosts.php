@@ -12,6 +12,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Shared\WordPress\WordPressIds;
 
 /**
  * Products' posts for the products file: a batch's posts in one query, their terms primed with them; and the
@@ -22,6 +23,7 @@ final readonly class WordPressProductPosts implements ProductPosts
 {
     public function of(array $ids): array
     {
+        $ids = WordPressIds::only($ids);
         if ($ids === []) {
             return [];
         }

@@ -19,7 +19,8 @@ Above the list are **quick views**, one press each:
 | **Today** | Placed today |
 
 The search box finds an order by its number, a name, an email, a phone number, an address, a SKU, a tracking
-number, an invoice number or a coupon.
+number, an invoice number or a coupon. A number with its "#" (#85) finds that order alone; without it, 85 is also
+looked for in the orders' addresses, phones and the rest.
 
 **Add filter** narrows further: by status, payment method, whether it is paid or shipped, shipping method,
 country, the day it was placed, the total, the delivery day, currency, who placed it, and what it contains

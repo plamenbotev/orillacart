@@ -32,7 +32,14 @@ final readonly class TaskSchedule implements LifecycleListener
             if (!is_subclass_of($class, ScheduledTask::class)) {
                 throw new \LogicException(\sprintf('%s is not a scheduled task.', $class));
             }
-            if (wp_next_scheduled($hook) === false) {
+            // A task whose interval changed since it was scheduled (ForgetRunOutClaims went from daily to hourly,
+            // PLAN 1223) is scheduled anew: WordPress keeps an event's interval as it was first given.
+            $scheduled = wp_get_schedule($hook);
+            if ($scheduled !== false && $scheduled !== $class::recurrence()) {
+                wp_clear_scheduled_hook($hook);
+                $scheduled = false;
+            }
+            if ($scheduled === false) {
                 wp_schedule_event($this->clock->now()->getTimestamp() + 60, $class::recurrence(), $hook);
             }
         }

@@ -37,12 +37,15 @@ final class SettingsCommitFailsTest extends RestTestCase
                 $wpdb->query('ROLLBACK');
             }
         };
+        // A shop's first save adds the option; any later one updates it (PLAN 1222): the commit fails either way.
+        add_action('add_option_' . OptionSettingsRepository::OPTION, $giveUp);
         add_action('update_option_' . OptionSettingsRepository::OPTION, $giveUp);
         try {
             $settings->consumerRules(($before->returnDays ?? 14) + 1, !$before->showLowestPrice);
             self::fail('The commit fails, twice.');
         } catch (Contention) {
         } finally {
+            remove_action('add_option_' . OptionSettingsRepository::OPTION, $giveUp);
             remove_action('update_option_' . OptionSettingsRepository::OPTION, $giveUp);
         }
 

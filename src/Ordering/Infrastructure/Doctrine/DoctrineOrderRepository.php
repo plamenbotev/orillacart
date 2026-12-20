@@ -186,7 +186,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
                 $matches[] = 'o.email LIKE :email';
                 $query->setParameter('email', addcslashes($text, '%_\\') . '%');
             }
-            $words = $email ? null : FullTextQuery::parse($text);
+            $words = $email || $search->onlyNumber() ? null : FullTextQuery::parse($text);
             $conditions = [];
             if ($words?->boolean !== null) {
                 $conditions[] = 'MATCH_AGAINST(o.words, :words) > 0';
@@ -199,10 +199,10 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             if ($conditions !== []) {
                 $matches[] = '(' . implode(' AND ', $conditions) . ')';
             }
-            $number = ltrim($text, '#');
-            if (ctype_digit($number) && \strlen($number) <= 9) {
+            $number = $search->number();
+            if ($number !== null) {
                 $matches[] = 'o.id = :number';
-                $query->setParameter('number', (int) $number);
+                $query->setParameter('number', $number);
             }
             if ($search->foundIds !== []) {
                 $matches[] = 'o.id IN (:found)';

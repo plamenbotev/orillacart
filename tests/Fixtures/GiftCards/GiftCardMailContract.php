@@ -9,6 +9,7 @@ use OrillaCart\GiftCards\Application\GiftCardMail;
 use OrillaCart\GiftCards\Domain\GiftCard;
 use OrillaCart\GiftCards\Domain\GiftCardCode;
 use OrillaCart\GiftCards\Domain\GiftCardRecipient;
+use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
 
@@ -31,6 +32,9 @@ abstract class GiftCardMailContract extends TestCase
 
     /** Sends what was queued with a kept transaction, as the shop's worker does. */
     abstract protected function sendQueued(): void;
+
+    /** The shop switches these kinds of email off. */
+    abstract protected function switchOff(EmailKind ...$kinds): void;
 
     public function testTheCardGoesOnceToWhomItIsFor(): void
     {
@@ -65,6 +69,16 @@ abstract class GiftCardMailContract extends TestCase
         $card = GiftCard::issue($code, Money::of('25.00'), 'EUR', new \DateTimeImmutable('2026-12-20 10:00:00 UTC'), new \DateTimeImmutable('2027-12-20 10:00:00 UTC'), new GiftCardRecipient('Linus', self::TO, 'Happy holidays'));
 
         return GiftCardLetter::ofBalance($card, $code, null, new \DateTimeZone('UTC'));
+    }
+
+    /** PLAN 1201: a card the shop does not email is not sent, and the caller is told so. */
+    public function testTheCardIsNotSentWhenTheShopSwitchedItsEmailOff(): void
+    {
+        $this->switchOff(EmailKind::GiftCard);
+
+        self::assertFalse($this->mail()->send(self::letter()));
+        $this->sendQueued();
+        self::assertSame([], $this->ours());
     }
 
     /** @return list<string> */

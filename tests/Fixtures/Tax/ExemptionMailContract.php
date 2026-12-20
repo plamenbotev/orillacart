@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Tax;
 
+use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Tax\Application\Dto\TaxExemptionView;
 use OrillaCart\Tax\Application\ExemptionMail;
 use PHPUnit\Framework\TestCase;
@@ -30,6 +31,9 @@ abstract class ExemptionMailContract extends TestCase
 
     /** Sends what was queued with a kept transaction, as the shop's worker does. */
     abstract protected function sendQueued(): void;
+
+    /** The shop switches these kinds of email off. */
+    abstract protected function switchOff(EmailKind ...$kinds): void;
 
     public function testAReceivedCertificateGoesToTheShopAndTheOthersToTheCustomer(): void
     {
@@ -59,6 +63,19 @@ abstract class ExemptionMailContract extends TestCase
         $this->sendQueued();
 
         self::assertSame([self::TO], $this->ours(), 'the kept one alone');
+    }
+
+    /** PLAN 1201: each of these emails is the shop's to switch off, apart from the others. */
+    public function testAnEmailTheShopSwitchedOffIsNotSent(): void
+    {
+        $this->switchOff(EmailKind::ExemptionReviewed, EmailKind::ExemptionReceived);
+        $mail = $this->mail();
+        $mail->received(self::exemption('pending'), 'Hedy Lamarr', self::TO);
+        $mail->reviewed(self::exemption('approved'), self::TO, 'Hedy');
+        $mail->expiring(self::exemption('approved'), self::TO, 'Hedy');
+        $this->sendQueued();
+
+        self::assertSame([self::TO], $this->ours(), 'the expiring one alone');
     }
 
     /** @return list<string> what went to the customer or the shop */

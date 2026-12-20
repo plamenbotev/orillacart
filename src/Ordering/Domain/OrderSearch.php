@@ -73,4 +73,21 @@ final readonly class OrderSearch
         /** true for the test orders only, false for none of them, null for all (design 62) */
         public ?bool $test = null,
     ) {}
+
+    /** The order number the text is, written "#85" or "85"; null for other text, or a number no order's id can be. */
+    public function number(): ?int
+    {
+        $number = ltrim($this->text ?? '', '#');
+
+        return ctype_digit($number) && \strlen($number) <= 9 ? (int) $number : null;
+    }
+
+    /**
+     * Whether the text is an order's number written with its "#" (PLAN 1222): it then finds that order, never "85"
+     * somewhere in an email, an address or a phone. Without the "#", "85" is searched in those too.
+     */
+    public function onlyNumber(): bool
+    {
+        return str_starts_with($this->text ?? '', '#') && $this->number() !== null;
+    }
 }

@@ -43,7 +43,9 @@ final class LowStockAlertsTest extends TestCase
         $this->level(11, $this->sofia, 1);
         $this->level(12, $this->sofia, 0);
         $this->low = new LowStock($this->shop->productRecords, new StockItemNames($this->shop->productRecords, $this->shop->content), $this->shop->stock, $this->shop->stockrooms, $this->shop->settingsService);
-        $this->alerts = new LowStockAlerts($this->low, new InMemoryAlertedStock(), $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
+        $alerted = new InMemoryAlertedStock();
+        $alerted->transactions = $this->shop->transactions;
+        $this->alerts = new LowStockAlerts($this->low, $alerted, $this->shop->emailSettings, $this->shop->writer, $this->shop->mail, $this->shop->logger);
     }
 
     public function testTheItemsThresholdComesBeforeTheStockroomsAndTheShops(): void

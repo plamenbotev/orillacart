@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\GiftCards;
 
 use OrillaCart\GiftCards\Application\Dto\GiftCardLetter;
 use OrillaCart\GiftCards\Application\GiftCardMail;
+use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Tests\Fixtures\SentWithTransactions;
 
 final class SentGiftCards implements GiftCardMail
@@ -15,7 +16,7 @@ final class SentGiftCards implements GiftCardMail
     /** @var list<array{to: string, code: string, amount: string}> */
     public array $sent = [];
 
-    /** As when the gift card email is turned off, or the mail fails. */
+    /** As when the mail fails. */
     public bool $refuse = false;
 
     /** @var list<?string> the language each card was sent in */
@@ -26,7 +27,7 @@ final class SentGiftCards implements GiftCardMail
 
     public function send(GiftCardLetter $letter): bool
     {
-        if ($this->refuse) {
+        if ($this->refuse || !$this->sends(EmailKind::GiftCard)) {
             return false;
         }
         $this->whenSent(function () use ($letter): void {

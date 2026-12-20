@@ -17,14 +17,17 @@ final readonly class DoctrineKeptClaims implements KeptClaims
 
     public function claim(ClaimPrefix $prefix, string $key, int $until, int $now, string $value = ''): bool
     {
-        return $this->kept(function () use ($prefix, $key, $until, $now, $value): bool {
-            $this->removeRunOut($prefix, $now, null);
+        // One statement the database decides (PLAN 1223): the claim is inserted, or takes the place of its key's claim
+        // that ran out (2 rows changed); one held still is left as it is (0). Clearing what had run out first, then
+        // inserting, took locks that crossed with another request's claim at the same moment, and one of them died
+        // in a deadlock. What ran out of the other keys is cleared daily (forgetRunOut()).
+        $stored = self::stored($until, $value);
 
-            return $this->entityManager->getConnection()->executeStatement(
-                "INSERT IGNORE INTO {$this->table()} (option_name, option_value, autoload) VALUES (?, ?, 'off')",
-                [self::name($prefix, $key), self::stored($until, $value)],
-            ) === 1;
-        });
+        return $this->kept(fn(): bool => \in_array($this->entityManager->getConnection()->executeStatement(
+            "INSERT INTO {$this->table()} (option_name, option_value, autoload) VALUES (?, ?, 'off')"
+            . " ON DUPLICATE KEY UPDATE option_value = IF(CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < ?, ?, option_value)",
+            [self::name($prefix, $key), $stored, $now, $stored],
+        ), [1, 2], true));
     }
 
     public function value(ClaimPrefix $prefix, string $key): ?string

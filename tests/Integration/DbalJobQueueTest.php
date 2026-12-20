@@ -48,6 +48,11 @@ final class DbalJobQueueTest extends JobQueueContract
         return new DbalFailedJobs($this->tables, $this->transactions);
     }
 
+    protected function inTransaction(\Closure $work): mixed
+    {
+        return $this->transactions->run($work);
+    }
+
     private function clean(): void
     {
         global $wpdb;

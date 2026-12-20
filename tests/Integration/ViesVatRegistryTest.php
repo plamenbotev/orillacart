@@ -47,4 +47,9 @@ final class ViesVatRegistryTest extends VatRegistryContract
     {
         $this->server->down = true;
     }
+
+    protected function comeBack(): void
+    {
+        $this->server->down = false;
+    }
 }

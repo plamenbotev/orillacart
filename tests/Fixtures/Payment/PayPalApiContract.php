@@ -64,6 +64,20 @@ abstract class PayPalApiContract extends TestCase
         self::assertEquals(['status' => 'COMPLETED', 'capture' => $capture], $api->order(self::account(), $order->id));
     }
 
+    /** PLAN 1201: PayPal captures nothing the buyer has not approved; the tests' PayPal captured it anyway. */
+    public function testAnOrderTheBuyerHasNotApprovedIsNotCaptured(): void
+    {
+        $api = $this->api();
+        $order = $api->createOrder(self::account(), self::request('44'));
+
+        try {
+            $api->captureOrder(self::account(), $order->id, 'capture-44');
+            self::fail('PayPal refuses to capture it.');
+        } catch (PaymentProviderUnavailable) {
+        }
+        self::assertSame(['status' => 'PAYER_ACTION_REQUIRED', 'capture' => null], $api->order(self::account(), $order->id), 'still awaiting the buyer');
+    }
+
     public function testARefundIsMadeOncePerRequestIdAndToldOf(): void
     {
         $api = $this->api();

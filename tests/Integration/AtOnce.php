@@ -10,6 +10,7 @@ use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Notifications\Application\CartReminders;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
+use OrillaCart\Platform\Doctrine\DoctrineKeptClaims;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Kernel;
@@ -19,6 +20,7 @@ use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldOrder;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
 use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
+use OrillaCart\Shared\Persistence\ClaimPrefix;
 
 /**
  * Requests sent to the shop at the same moment (PLAN 737): each runs in a PHP process of its own, with WordPress
@@ -29,7 +31,7 @@ use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
  * together() starts a process per request, waits until every one has loaded WordPress and stands at a gate (a
  * database lock this process holds), then opens the gate: they run within a millisecond of each other. What a
  * process may be asked to do is the list here (a request to a route, claiming a cart, sending a cart's reminder,
- * writing the reports' facts of orders),
+ * writing the reports' facts of orders, taking a kept claim),
  * not whatever a test names. Mail is caught in each process and comes back with its answer. What the requests
  * wrote is in the site's database, which the class's tables are put back from (KeptDatabase).
  *
@@ -37,7 +39,8 @@ use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
  * @phpstan-type ClaimJob array{what: 'claim', token: string, customer: int}
  * @phpstan-type RemindJob array{what: 'remind', abandoned: int}
  * @phpstan-type FactsJob array{what: 'facts', orders: list<array{int, string, string, bool}>}
- * @phpstan-type Job RequestJob|ClaimJob|RemindJob|FactsJob
+ * @phpstan-type KeptJob array{what: 'kept', key: string, until: int, now: int}
+ * @phpstan-type Job RequestJob|ClaimJob|RemindJob|FactsJob|KeptJob
  * @phpstan-type Answer array{status: int, data: mixed, mails: list<string>, log: string}
  */
 final class AtOnce
@@ -94,6 +97,17 @@ final class AtOnce
     public static function facts(array $orders): array
     {
         return ['what' => 'facts', 'orders' => $orders];
+    }
+
+    /**
+     * A request takes a one-time claim (KeptClaims, ClaimPrefix::Once) until the moment; the answer's data is whether
+     * it was this one that took it.
+     *
+     * @return KeptJob
+     */
+    public static function keptClaim(string $key, int $until, int $now): array
+    {
+        return ['what' => 'kept', 'key' => $key, 'until' => $until, 'now' => $now];
     }
 
     /**
@@ -224,6 +238,10 @@ final class AtOnce
                 }, $job['orders']));
 
                 return [200, null];
+            case 'kept':
+                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+
+                return [200, new DoctrineKeptClaims($entityManager, new DoctrineTransactions($entityManager, new AfterCommit()))->claim(ClaimPrefix::Once, $job['key'], $job['until'], $job['now'])];
             case 'request':
                 wp_set_current_user($job['user']);
                 if ($job['cart'] !== null) {

@@ -708,8 +708,10 @@ final class TestShop
         $this->paymentOptions = $paymentOptions = new PaymentOptions($methodRecords, $gateways, $settings, new PaymentWords($this->contentTranslations));
         $fees = new OrderFees($paymentOptions, $extensions, $this->logger, $this->failures);
         $this->taxServices = new TaxServices($this->taxSettings, $extensions, $this->logger, $this->failures, $taxGroupRecords, $this->taxQuotes = new MemoryTaxQuoteCache($this->clock));
-        $this->importSchemes = new ImportSchemes(new InMemoryImportRegistrations(), $settings, $geography);
-        $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry(), $this->taxSettings, $settings, $geography);
+        $importRegistrations = new InMemoryImportRegistrations();
+        $importRegistrations->transactions = $this->transactions;
+        $this->importSchemes = new ImportSchemes($importRegistrations, $settings, $geography);
+        $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry($this->clock), $this->taxSettings, $settings, $geography);
         $this->pricing = new OrderPricing($quotes, $taxes, $shippingQuotes, $settings, $this->discounts, $fees, $this->currencies, $this->taxServices, $this->clock, $this->importSchemes, new SofiaCalendar(), $giftCardProducts = new GiftCardProducts($this->giftCardSettings), new ExtensionPriceChanges($extensions, $this->logger, $this->failures), $vatNumbers);
         $orderLines = new PricedOrderLines($this->stock, $this->shopForms);
         $checkoutFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
@@ -762,6 +764,9 @@ final class TestShop
         foreach ([$this->settings, $this->taxSettings, $this->currencySettings, $this->giftCardSettings, $this->customerSettings, $this->newsletterSettings, $this->legalRecords, $this->invoiceSettings, $this->emailSettings] as $options) {
             $options->transactions = $this->transactions;
         }
+        // The fakes of the senders that check the shop's switched-off emails themselves (PLAN 1201).
+        $this->giftCardMail->emailSettings = $this->emailSettings;
+        $this->accountMail->emailSettings = $this->emailSettings;
         $context = new PluginContext(\dirname(__DIR__, 3) . '/orillacart.php', 'test');
         $shopExtension = new ShopExtension($settings, $geography, $taxes, $this->currencies);
         $twigFiles = new TwigFactory($context, $shopExtension);
@@ -822,13 +827,17 @@ final class TestShop
 
     /**
      * What a provider sends a customer back with: its reference, and the shop's signed payment id from the address
-     * the payment started with.
+     * the payment started with. PayPal sends the buyer back to the return address once they approved, and to the
+     * cancel address when they gave up ($approved false): its capture of the order answers so (PLAN 1201).
      *
      * @return array<string, string>
      */
-    public function returnQuery(string $reference, string $gateway = 'paypal'): array
+    public function returnQuery(string $reference, string $gateway = 'paypal', bool $approved = true): array
     {
         $payment = $this->paymentRecords->findByReference($gateway, $reference);
+        if ($gateway === 'paypal' && $approved) {
+            $this->payPalApi->approve($reference);
+        }
 
         return ['token' => $reference] + ($payment === null ? [] : $this->paymentUrls->query($gateway, $payment->id()));
     }

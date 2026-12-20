@@ -292,6 +292,9 @@ final class MappedKeys
         return true;
     }
 
+    /** Letters no decomposition takes apart, as the collation reads them (iconv's transliteration gave these). */
+    private const array LETTERS = ['æ' => 'ae', 'œ' => 'oe', 'ß' => 'ss', 'ø' => 'o', 'đ' => 'd', 'ł' => 'l'];
+
     /**
      * Text as a _ci collation compares it: trailing spaces off (PAD SPACE), each letter in lower case and without
      * its accent where it has a Latin base ("É" is "e", "ß" is "ss"). Other scripts keep their letters, in lower case.
@@ -302,9 +305,17 @@ final class MappedKeys
         $folded = '';
         foreach (mb_str_split(rtrim($text, ' ')) as $character) {
             $lower = mb_strtolower($character);
-            $plain = \strlen($lower) === 1 ? $lower : @iconv('UTF-8', 'ASCII//TRANSLIT', $lower);
-            $whole = \is_string($plain) && $plain !== '' && !str_contains($plain, '?') && (!$letterByLetter || \strlen($plain) === 1);
-            $folded .= $whole ? strtolower($plain) : $lower;
+            if (\strlen($lower) === 1) {
+                $folded .= $lower;
+                continue;
+            }
+            // The letter without its accents, the same on every platform (PLAN 1198): iconv's transliteration
+            // gave "o" on one machine and "^o" on another.
+            $decomposed = \Normalizer::normalize($lower, \Normalizer::FORM_D);
+            $plain = preg_replace('/\p{Mn}+/u', '', \is_string($decomposed) ? $decomposed : $lower) ?? $lower;
+            $plain = self::LETTERS[$plain] ?? $plain;
+            $whole = preg_match('/^[a-z]+$/', $plain) === 1 && (!$letterByLetter || \strlen($plain) === 1);
+            $folded .= $whole ? $plain : $lower;
         }
 
         return $folded;

@@ -12,12 +12,17 @@ use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
 use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 /**
- * The queue in memory, as DbalJobQueue keeps it; failed jobs move to $failed.
+ * The queue in memory, as DbalJobQueue keeps it; failed jobs move to $failed. As strict as its table (PLAN 1199): a
+ * transaction of the shop's rolled back takes back what it pushed. A push outside one is not refused, as the real
+ * queue opens a transaction of its own for it.
  */
 final class MemoryJobQueue implements JobQueue
 {
+    use RolledBackWithTransactions;
+
     /** @var array<int, array{queue: string, type: string, key: ?string, payload: array<string, mixed>, version: int, attempts: int, at: \DateTimeImmutable, lockedUntil: ?\DateTimeImmutable, error: ?string}> by id */
     public array $jobs = [];
     public MemoryFailedJobs $failed;

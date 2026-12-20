@@ -60,6 +60,16 @@ abstract class ProductPostsContract extends TestCase
         self::assertTrue($content->isPublished($published));
     }
 
+    /** PLAN 1200: WordPress reads a list of ids through absint(), so -5 named post 5; an id no post can have names none. */
+    public function testAnIdNoPostCanHaveNamesNone(): void
+    {
+        $posts = $this->posts();
+        $id = $this->made($posts->create("Desk lamp {$this->tag}", 'draft'));
+
+        self::assertSame([], $posts->of([-$id, 0]));
+        self::assertSame([$id], array_keys($posts->of([-$id, $id])));
+    }
+
     public function testAChangeChangesWhatItNamesAlone(): void
     {
         $posts = $this->posts();

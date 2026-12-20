@@ -3,6 +3,9 @@
  * wizard, opened, and a visitor's order taxed, shipped and paid as the plan said. Everything the setup made is
  * taken away again after.
  */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { dirname, join } from 'path';
+
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
@@ -27,6 +30,16 @@ interface Before {
 	methods: Record< string, unknown >[];
 }
 let before: Before;
+
+/**
+ * Where what the shop had before is kept until it is put back (PLAN 1221). A run stopped midway (a dropped
+ * connection, a test cut short) leaves the file, and the next run puts the shop back from it, not from the German
+ * shop the stopped run left, which the integration tests would then meet.
+ */
+const RESTORE_POINT = join(
+	process.env.WP_ARTIFACTS_PATH ?? 'artifacts',
+	'setup-restore-point.json'
+);
 
 async function ids( requestUtils: RequestUtils, path: string ) {
 	const rows = await requestUtils.rest< { id: number }[] >( { path } );
@@ -102,30 +115,11 @@ async function removeLeftovers( requestUtils: RequestUtils ) {
 	} );
 }
 
-test.beforeAll( async ( { requestUtils } ) => {
-	shop = await setUpShop( requestUtils );
-} );
-
-test.beforeEach( async ( { requestUtils } ) => {
-	await removeLeftovers( requestUtils );
-	before = {
-		archive: await requestUtils.rest( {
-			path: '/orillacart/v1/settings-archive',
-		} ),
-		tax: await requestUtils.rest( { path: '/orillacart/v1/tax/settings' } ),
-		groups: await ids( requestUtils, '/orillacart/v1/tax/groups' ),
-		carriers: await ids( requestUtils, '/orillacart/v1/carriers' ),
-		pages: await ids(
-			requestUtils,
-			'/wp/v2/pages?status=any&per_page=100&_fields=id'
-		),
-		methods: await requestUtils.rest( {
-			path: '/orillacart/v1/payment-methods',
-		} ),
-	};
-} );
-
-test.afterEach( async ( { requestUtils } ) => {
+/**
+ * Puts back what the shop had before the setup.
+ * @param requestUtils
+ */
+async function putBack( requestUtils: RequestUtils ) {
 	const restored = await requestUtils.rest< {
 		refused: Record< string, string >;
 	} >( {
@@ -194,6 +188,43 @@ test.afterEach( async ( { requestUtils } ) => {
 			params: { force: true },
 		} );
 	}
+}
+
+test.beforeAll( async ( { requestUtils } ) => {
+	shop = await setUpShop( requestUtils );
+} );
+
+test.beforeEach( async ( { requestUtils } ) => {
+	await removeLeftovers( requestUtils );
+	if ( existsSync( RESTORE_POINT ) ) {
+		// A run stopped midway left the shop set up: it is put back before this one starts.
+		before = JSON.parse( readFileSync( RESTORE_POINT, 'utf8' ) ) as Before;
+		await putBack( requestUtils );
+		return;
+	}
+	before = {
+		archive: await requestUtils.rest( {
+			path: '/orillacart/v1/settings-archive',
+		} ),
+		tax: await requestUtils.rest( { path: '/orillacart/v1/tax/settings' } ),
+		groups: await ids( requestUtils, '/orillacart/v1/tax/groups' ),
+		carriers: await ids( requestUtils, '/orillacart/v1/carriers' ),
+		pages: await ids(
+			requestUtils,
+			'/wp/v2/pages?status=any&per_page=100&_fields=id'
+		),
+		methods: await requestUtils.rest( {
+			path: '/orillacart/v1/payment-methods',
+		} ),
+	};
+	mkdirSync( dirname( RESTORE_POINT ), { recursive: true } );
+	writeFileSync( RESTORE_POINT, JSON.stringify( before ) );
+} );
+
+test.afterEach( async ( { requestUtils } ) => {
+	await putBack( requestUtils );
+	// Put back: the next run starts from the shop as it is.
+	rmSync( RESTORE_POINT, { force: true } );
 } );
 
 test.afterAll( async ( { requestUtils } ) => {

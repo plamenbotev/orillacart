@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Notifications\Domain\EmailKind;
+use OrillaCart\Notifications\Domain\EmailSettings;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -13,21 +15,34 @@ use OrillaCart\Shared\Persistence\Transactions;
  * WordPress would hand it to the mail system (pre_wp_mail), so nothing leaves; the guard of addresses no mail
  * reaches lets the contracts' made-up ones (and the shop's own address) through for the while. What is queued with a
  * kept transaction is sent by the shop's worker, which takes the oldest first: the queue is worked until it is empty.
+ * The queue is emptied the same way before each test (PLAN 1220), so a test counts only what it sent.
  */
 trait CaughtMail
 {
     /** @var list<string> to whom each caught mail went */
     private array $caught = [];
 
+    /** The shop's email settings before a test switched some off, put back after it. */
+    private ?EmailSettings $settingsBefore = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         add_filter('pre_wp_mail', [$this, 'catchMail'], 10, 2);
         add_filter('orillacart_undeliverable_address', [$this, 'letThrough'], 10, 2);
+        // What waited in the queue before the test (letters the browser tests left on the site, which every test
+        // class gets back with the database) goes first, caught, and is not counted: a test counts its own.
+        $this->sendQueued();
+        $this->caught = [];
     }
 
     protected function tearDown(): void
     {
+        if ($this->settingsBefore !== null) {
+            $before = $this->settingsBefore;
+            SiteWiring::get(Transactions::class)->run(static fn() => SiteWiring::get(EmailSettingsRepository::class)->save($before));
+            $this->settingsBefore = null;
+        }
         remove_filter('pre_wp_mail', [$this, 'catchMail']);
         remove_filter('orillacart_undeliverable_address', [$this, 'letThrough']);
         parent::tearDown();
@@ -55,6 +70,15 @@ trait CaughtMail
     protected function shopAddress(): string
     {
         return SiteWiring::get(EmailSettingsRepository::class)->load()->shopAddress ?? get_bloginfo('admin_email');
+    }
+
+    /** The shop switches the kinds of email off, for the test. */
+    protected function switchOff(EmailKind ...$kinds): void
+    {
+        $settings = SiteWiring::get(EmailSettingsRepository::class);
+        $this->settingsBefore ??= $settings->load();
+        $now = $settings->load();
+        SiteWiring::get(Transactions::class)->run(static fn() => $settings->save(new EmailSettings($now->fromName, $now->fromAddress, $now->shopAddress, array_values($kinds), $now->reminderDays, $now->cartReminderHours, $now->cartReminderCoupon)));
     }
 
     protected function inTransaction(\Closure $work): void

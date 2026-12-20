@@ -20,6 +20,7 @@ final class SentGiftCardsTest extends GiftCardMailContract
     {
         $this->fake = new SentGiftCards();
         $this->fake->transactions = $this->mailTransactions();
+        $this->fake->emailSettings = $this->mailSettings();
     }
 
     protected function mail(): GiftCardMail

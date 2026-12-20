@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Application\AccountMail;
+use OrillaCart\Notifications\Domain\EmailKind;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,6 +26,9 @@ abstract class AccountMailContract extends TestCase
 
     /** Sends what was queued with a kept transaction, as the shop's worker does. */
     abstract protected function sendQueued(): void;
+
+    /** The shop switches these kinds of email off. */
+    abstract protected function switchOff(EmailKind ...$kinds): void;
 
     public function testEachEmailGoesOnceToTheAddressItIsFor(): void
     {
@@ -53,6 +57,18 @@ abstract class AccountMailContract extends TestCase
         $this->sendQueued();
 
         self::assertSame([self::TO], $this->ours(), 'the kept one alone');
+    }
+
+    /** PLAN 1201: the welcome is the shop's to switch off; the emails that make the account are not. */
+    public function testTheWelcomeTheShopSwitchedOffIsNotSent(): void
+    {
+        $this->switchOff(EmailKind::AccountWelcome);
+        $mail = $this->mail();
+        $mail->welcome(self::TO, 'Grace', 'https://shop.example.org/account/');
+        $mail->confirm(self::TO, 'Grace', 'https://shop.example.org/account/?orillacart_account=abc', new \DateTimeImmutable('+1 day'));
+        $this->sendQueued();
+
+        self::assertSame([self::TO], $this->ours(), 'the confirming email alone');
     }
 
     /** @return list<string> */

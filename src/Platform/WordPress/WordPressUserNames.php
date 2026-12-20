@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress;
 
 use OrillaCart\Shared\Users\UserNames;
+use OrillaCart\Shared\WordPress\WordPressIds;
 
 final readonly class WordPressUserNames implements UserNames
 {
     public function names(array $ids): array
     {
-        // Only ids a user can have: WordPress reads the list through absint(), so -1 would name user 1 (PLAN 1160).
-        $ids = array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
+        $ids = WordPressIds::only($ids);
         if ($ids === []) {
             return [];
         }

@@ -20,6 +20,7 @@ final class RecordingAccountMailTest extends AccountMailContract
     {
         $this->fake = new RecordingAccountMail();
         $this->fake->transactions = $this->mailTransactions();
+        $this->fake->emailSettings = $this->mailSettings();
     }
 
     protected function mail(): AccountMail

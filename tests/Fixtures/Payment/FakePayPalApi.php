@@ -81,6 +81,14 @@ final class FakePayPalApi implements PayPalApi
         return new PayPalOrder($id, $this->approveUrl ?? "https://www.sandbox.paypal.com/checkoutnow?token={$id}");
     }
 
+    /** The buyer approves the order at PayPal, as coming back through its return link or its webhook says. */
+    public function approve(string $orderId): void
+    {
+        if (($this->orderStatus[$orderId] ?? null) === 'PAYER_ACTION_REQUIRED') {
+            $this->orderStatus[$orderId] = 'APPROVED';
+        }
+    }
+
     public function captureOrder(PayPalAccount $account, string $orderId, string $requestId): PayPalCapture
     {
         $this->reach();
@@ -89,6 +97,11 @@ final class FakePayPalApi implements PayPalApi
             $while = $this->whileCapturing;
             $this->whileCapturing = null;
             $while();
+        }
+        // As PayPal (PLAN 1201): an order still awaiting the buyer is not captured (ORDER_NOT_APPROVED), which the
+        // site reads as PayPal not paying it now.
+        if (($this->orderStatus[$orderId] ?? null) === 'PAYER_ACTION_REQUIRED' && !\in_array($orderId, $this->captured, true)) {
+            throw new PaymentProviderUnavailable('PayPal', "PayPal refused to capture order {$orderId} (422).");
         }
         $this->captured[] = $orderId;
         // As PayPal: a captured order is completed, whatever its capture's own status.

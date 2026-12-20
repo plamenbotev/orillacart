@@ -34,8 +34,16 @@ final class TestJobs implements JobHandlers, AfterResponse
     public array $deferred = [];
     /** Runs deferred work at once, as if every request ended right after pushing: for tests of other areas. */
     public bool $immediate = false;
-    /** The test's transactions: work done at once waits for the open one to be kept, as a request's end does. */
-    public ?ImmediateTransactions $transactions = null;
+    /**
+     * The test's transactions: work done at once waits for the open one to be kept, as a request's end does, and the
+     * queue gives back what a rolled-back one pushed.
+     */
+    public ?ImmediateTransactions $transactions = null {
+        set(?ImmediateTransactions $value) {
+            $this->transactions = $value;
+            $this->queue->transactions = $value;
+        }
+    }
     /** @var array<string, JobHandler> */
     private array $handlers = [];
 

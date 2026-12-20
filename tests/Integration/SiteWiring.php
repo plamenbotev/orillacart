@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Scheduling\TaskSchedule;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -18,8 +19,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class SiteWiring
 {
-    /** The classes past the ports' aliases a contract's real side asks for: the shop's worker, to send what was queued. */
-    public const array REACHED = [JobRunner::class];
+    /**
+     * The classes past the ports' aliases a contract's real side asks for: the shop's worker, to send what was
+     * queued; the schedule of the shop's tasks, as an upgrade sets it (TaskScheduleTest).
+     */
+    public const array REACHED = [JobRunner::class, TaskSchedule::class];
 
     private static ?ContainerBuilder $container = null;
 

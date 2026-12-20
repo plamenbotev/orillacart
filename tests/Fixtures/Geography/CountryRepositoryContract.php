@@ -52,10 +52,10 @@ abstract class CountryRepositoryContract extends TestCase
         $all = $this->countries()->all();
         self::assertNotSame([], $all);
 
-        $names = self::plain(array_map(static fn(Country $country): string => $country->name, $all));
+        $names = array_map(static fn(Country $country): string => $country->name, $all);
         self::assertSame(self::sorted($names), $names);
         foreach ($all as $country) {
-            $states = self::plain(array_map(static fn(State $state): string => $state->name, $country->states()));
+            $states = array_map(static fn(State $state): string => $state->name, $country->states());
             self::assertSame(self::sorted($states), $states, $country->code);
         }
     }
@@ -67,19 +67,6 @@ abstract class CountryRepositoryContract extends TestCase
         self::assertSame('DE', $countries->find('de')?->code, 'letter case aside');
         self::assertNull($countries->find('XX'));
         self::assertNull($countries->find(''));
-    }
-
-    /**
-     * The names as the database sorts them, of those written in plain letters: how the tests' fold of accents
-     * (MappedKeys) reads "Côte d'Ivoire" depends on the platform's iconv, so those are left out of the comparison.
-     *
-     * @param list<string> $names
-     *
-     * @return list<string>
-     */
-    private static function plain(array $names): array
-    {
-        return array_values(array_filter($names, static fn(string $name): bool => preg_match('/^[\x20-\x7e]*$/', $name) === 1));
     }
 
     /**

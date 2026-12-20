@@ -304,8 +304,8 @@ final class InMemoryOrderRepository implements OrderRepository
         && array_filter($search->facts, static fn(string $fact): bool => !$has($fact)) === []
         && array_filter($search->markedIds, static fn(array $ids): bool => !\in_array($order->id(), $ids, true)) === []
         && ($text === null
-            || array_filter($haystack, static fn(string $value): bool => $value !== '' && str_contains(mb_strtolower($value), $text)) !== []
-            || ltrim($text, '#') === (string) $order->id()
+            || (!$search->onlyNumber() && array_filter($haystack, static fn(string $value): bool => $value !== '' && str_contains(mb_strtolower($value), $text)) !== [])
+            || $search->number() === $order->id()
             || \in_array($order->id(), $search->foundIds, true));
     }
 

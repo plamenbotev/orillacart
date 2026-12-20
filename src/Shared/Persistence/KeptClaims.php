@@ -9,8 +9,8 @@ namespace OrillaCart\Shared\Persistence;
  * unless it is there, so of two requests sent at once only one claims it (reading then writing would let both
  * through). Not the object cache: one that evicts a claim, or is not shared by every server, would let it through
  * again. Each row is named for a prefix (ClaimPrefix) and the digest of what it claims, and holds until when it
- * counts, then what the claimer keeps with it; what ran out is cleared before each claim of its prefix, and every
- * day (forgetRunOut()).
+ * counts, then what the claimer keeps with it; a claim takes the place of its key's claim that ran out, and what ran
+ * out of the others is cleared every day (forgetRunOut()).
  *
  * The one owner of the plugin's own writes to the options table (PLAN 1172): on the shop's connection, so the
  * write check sees them (StrictMysqli\WritesInTransaction), each in a transaction of the shop's of its own. A claim
