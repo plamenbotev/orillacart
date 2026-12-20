@@ -18,7 +18,7 @@ final class InMemoryNotifiedEventsTest extends NotifiedEventsContract
     protected function setUp(): void
     {
         $this->events = new InMemoryNotifiedEvents();
-        $this->transactions = new ImmediateTransactions();
+        $this->events->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function events(): NotifiedEvents

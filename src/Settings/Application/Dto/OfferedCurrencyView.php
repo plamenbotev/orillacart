@@ -16,7 +16,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class OfferedCurrencyView
 {
     public function __construct(
-        #[Assert\Regex('/^[A-Z]{3}$/', message: 'Use a three-letter currency code such as USD.')]
+        #[Assert\Regex('/^[A-Z]{3}$/D', message: 'Use a three-letter currency code such as USD.')]
         public string $code,
         /** Units of it for one of the shop's currency, such as "1.08". */
         #[Assert\Regex('/^\d{1,8}(\.\d{1,8})?$/', message: 'Use a rate such as 1.08, with up to eight decimals.')]

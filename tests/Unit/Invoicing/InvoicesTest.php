@@ -169,7 +169,7 @@ final class InvoicesTest extends TestCase
         self::assertTrue($this->shop->emails->resend($order->number, new SendOrderEmail('order_processing'))->sent);
         $paid = $this->lastCustomerEmail();
         self::assertSame('order_processing', $paid->kind);
-        self::assertSame([['INV-2026-00001.pdf', "%PDF-1.7 INV-2026-00001 for #{$order->number}"]], array_map(static fn(EmailAttachment $file): array => [$file->filename, $file->content], $paid->attachments));
+        self::assertSame([['INV-2026-00001.pdf', "%PDF-1.7 INV-2026-00001 for #{$order->number}\n%%EOF\n"]], array_map(static fn(EmailAttachment $file): array => [$file->filename, $file->content], $paid->attachments));
 
         $this->shop->refunds->refund($order->number, new MakeRefund('8', [new RefundLine(0, 1)]), 7);
         self::assertSame(['CN-2026-00001.pdf'], array_map(static fn(EmailAttachment $file): string => $file->filename, $this->lastCustomerEmail()->attachments));

@@ -29,7 +29,7 @@ final readonly class BusinessAnswers
         #[Assert\Email]
         #[Assert\Length(max: 254)]
         public string $email,
-        #[Assert\Regex('/^[A-Z]{3}$/')]
+        #[Assert\Regex('/^[A-Z]{3}$/D')]
         public string $currency,
         #[Assert\Regex('/^[A-Z0-9]{1,3}$/')]
         public ?string $state = null,

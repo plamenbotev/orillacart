@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 
 use OrillaCart\Tax\Domain\ImportRegistration;
 use OrillaCart\Tax\Domain\ImportRegistrationsRepository;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 final class InMemoryImportRegistrations implements ImportRegistrationsRepository
 {
+    use RolledBackWithTransactions;
+
     /** @var array<string, ImportRegistration> */
     private array $registrations = [];
 

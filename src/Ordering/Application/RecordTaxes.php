@@ -23,6 +23,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ShopTime;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\TaxServices;
 use OrillaCart\Tax\Domain\TaxRefundReport;
 use OrillaCart\Tax\Domain\TaxRefundReports;
@@ -48,6 +49,7 @@ final readonly class RecordTaxes implements JobHandler, ShowsPayload
         private TaxRefundReports $refundReports,
         private ClockInterface $clock,
         private ShopCalendar $calendar,
+        private Transactions $transactions,
     ) {}
 
     public static function type(): string
@@ -168,7 +170,8 @@ final readonly class RecordTaxes implements JobHandler, ShowsPayload
             ($job->payload['full'] ?? false) === true,
         ));
         if ($reference !== null) {
-            $this->refundReports->record(new TaxRefundReport($reference, $taxed->number, $this->clock->now()));
+            // After the service answered, in a transaction of its own: never with the service asked inside one.
+            $this->transactions->run(fn() => $this->refundReports->record(new TaxRefundReport($reference, $taxed->number, $this->clock->now())));
         }
     }
 

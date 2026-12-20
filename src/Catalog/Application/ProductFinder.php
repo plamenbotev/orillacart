@@ -14,6 +14,7 @@ use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Extension\InstalledExtensions;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -41,6 +42,7 @@ final readonly class ProductFinder
         private SettingsService $settings,
         private InstalledExtensions $extensions,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {}
 
     /**
@@ -85,6 +87,7 @@ final readonly class ProductFinder
     public function ids(ProductFilter $filter): ?array
     {
         $criteria = new ProductCriteria(
+            $this->clock->now(),
             $filter->kind,
             $filter->shown,
             $filter->minPrice === null ? null : Money::of($filter->minPrice),

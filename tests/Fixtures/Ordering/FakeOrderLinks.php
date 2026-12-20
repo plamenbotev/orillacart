@@ -25,12 +25,12 @@ final readonly class FakeOrderLinks implements OrderLinks
 
     public function downloadUrl(string $token): string
     {
-        return "https://shop.test/?orillacart_download={$token}";
+        return 'https://shop.test/?orillacart_download=' . rawurlencode($token);
     }
 
     public function ordersUrl(): string
     {
-        return 'https://shop.test/account';
+        return 'https://shop.test/account/';
     }
 
     public function lookupUrl(): string

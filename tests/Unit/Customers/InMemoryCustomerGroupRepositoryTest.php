@@ -18,7 +18,7 @@ final class InMemoryCustomerGroupRepositoryTest extends CustomerGroupRepositoryC
     protected function setUp(): void
     {
         $this->groups = new InMemoryCustomerGroupRepository();
-        $this->transactions = new ImmediateTransactions();
+        $this->groups->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function customerGroups(): CustomerGroupRepository

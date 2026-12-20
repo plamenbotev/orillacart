@@ -102,13 +102,17 @@ final class TestJobs implements JobHandlers, AfterResponse
         $this->deferred[$key] ??= $work;
     }
 
-    /** Runs what was deferred, as the end of the request does. */
+    /** Runs what was deferred, as the end of the request does: a failure is logged, and the rest still runs. */
     public function endRequest(): void
     {
         $deferred = $this->deferred;
         $this->deferred = [];
-        foreach ($deferred as $work) {
-            $work();
+        foreach ($deferred as $key => $work) {
+            try {
+                $work();
+            } catch (\Throwable $e) {
+                $this->logger->error('Work after the response ({key}) failed: {message}', ['key' => $key, 'message' => $e->getMessage(), 'exception' => $e]);
+            }
         }
     }
 

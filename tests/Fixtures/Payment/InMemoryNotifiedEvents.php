@@ -7,10 +7,13 @@ namespace OrillaCart\Tests\Fixtures\Payment;
 use OrillaCart\Payment\Domain\NotifiedEvent;
 use OrillaCart\Payment\Domain\NotifiedEvents;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /** The providers' handled events, compared as the table's _ci columns compare them (NotifiedEventsContract). */
 final class InMemoryNotifiedEvents implements NotifiedEvents
 {
+    use WrittenInTransactions;
+
     /** @var list<NotifiedEvent> */
     private array $remembered = [];
 
@@ -21,6 +24,7 @@ final class InMemoryNotifiedEvents implements NotifiedEvents
 
     public function remember(NotifiedEvent $event): void
     {
+        $this->written('A notified event');
         // The same event twice is refused, as its id is the table's key: the second of two copies at once.
         MappedKeys::refuseDuplicate($event, $this->remembered);
         $this->remembered[] = $event;
@@ -28,6 +32,7 @@ final class InMemoryNotifiedEvents implements NotifiedEvents
 
     public function forgetBefore(\DateTimeImmutable $before): void
     {
+        $this->written('A notified event');
         $this->remembered = array_values(array_filter($this->remembered, static fn(NotifiedEvent $event): bool => $event->receivedAt() >= $before));
     }
 

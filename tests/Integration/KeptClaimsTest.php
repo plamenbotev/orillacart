@@ -10,6 +10,7 @@ use OrillaCart\Shared\Domain\ContractBroken;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * Runs inside wp-env. PLAN 1172: the plugin's claims in the options table (a yes spent, a key's change, a signature
@@ -21,7 +22,7 @@ final class KeptClaimsTest extends TestCase
 {
     public function testAClaimIsKeptWhateverBecomesOfTheWorkAfterIt(): void
     {
-        $claims = new OnceClaims(ShopDatabase::keptClaims());
+        $claims = new OnceClaims(ShopDatabase::keptClaims(), new NativeClock());
         $what = 'kept|' . wp_generate_password(12, false);
         self::assertTrue($claims->claim($what, time() + 60));
         try {
@@ -32,9 +33,29 @@ final class KeptClaimsTest extends TestCase
         self::assertFalse($claims->claim($what, time() + 60), 'still claimed');
     }
 
+    /**
+     * PLAN 1192: a one-time claim ran out by the server's time while the moment it was kept until came from the
+     * shop's clock, so a claim the clock says has ran out was still held, and one still held could be taken again.
+     */
+    public function testAOneTimeClaimRunsOutByTheShopsClock(): void
+    {
+        $clock = new MockClock(new \DateTimeImmutable('@' . (time() + 3 * 3600)));
+        $claims = new OnceClaims(ShopDatabase::keptClaims(), $clock);
+        $what = 'clocked|' . wp_generate_password(12, false);
+        try {
+            self::assertTrue($claims->claim($what, $clock->now()->getTimestamp() + 60));
+            self::assertFalse($claims->claim($what, $clock->now()->getTimestamp() + 60), 'held while the clock says it holds');
+
+            $clock->sleep(120);
+            self::assertTrue($claims->claim($what, $clock->now()->getTimestamp() + 60), 'ran out by the shop\'s clock, though not by the server\'s');
+        } finally {
+            ShopDatabase::keptClaims()->release(ClaimPrefix::Once, $what);
+        }
+    }
+
     public function testAClaimInsideATransactionIsRefused(): void
     {
-        $claims = new OnceClaims(ShopDatabase::keptClaims());
+        $claims = new OnceClaims(ShopDatabase::keptClaims(), new NativeClock());
         $what = 'inside|' . wp_generate_password(12, false);
         try {
             ShopDatabase::transactions()->run(static function () use ($claims, $what): void {

@@ -19,6 +19,7 @@ use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Settings\Application\StatusReport;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Http\RedirectTargets;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -42,6 +43,7 @@ final readonly class Home
         private SetupState $setup,
         private InstalledExtensions $extensions,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
         private ?HomeCache $cache = null,
         private ?StoppedExtensions $packages = null,
         private ?RedirectTargets $site = null,
@@ -62,7 +64,7 @@ final readonly class Home
     {
         // Kept a minute, by the day it is for: the figures do not step back over midnight. The cache keeps each
         // user's own, as add-ons' lines may say what one user may see.
-        $day = new \DateTimeImmutable('today', $this->calendar->timezone());
+        $day = $this->clock->now()->setTimezone($this->calendar->timezone())->setTime(0, 0);
         $key = $day->format('Y-m-d');
         $kept = $this->cache?->get($key);
         if ($kept !== null) {

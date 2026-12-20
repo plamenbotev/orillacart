@@ -48,7 +48,10 @@ final class ProductFileRoundTripTest extends TestCase
             }
         };
         $rows = new ProductRows($shop->products, new ProductLookup($shop->productRecords, $shop->content), $posts, $shop->stock, $columns, $calendar, $shop->transactions);
-        $imports = new ProductImports(new InMemoryProductImports(), $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
+        $records = new InMemoryProductImports();
+        // The shop's transactions, as the import's table is: a write outside one is refused (PLAN 1196).
+        $records->transactions = $shop->transactions;
+        $imports = new ProductImports($records, $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];

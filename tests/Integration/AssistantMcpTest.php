@@ -371,7 +371,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertStringNotContainsString('Clause 120:', $longMessage);
         self::assertMatchesRegularExpression('#on the shop\'s page, to read before answering, here or there: \S+page=orillacart-approve&request=([a-f0-9]{32})#', $longMessage);
         $token = preg_match('#request=([a-f0-9]{32})#', $longMessage, $found) === 1 ? $found[1] : '';
-        $approvals = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock());
+        $approvals = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock());
         $onPage = $approvals->byToken($token);
         self::assertNotNull($onPage);
         self::assertStringContainsString("Clause 1: the buyer and the shop agree on this, as written here.\nClause 2:", $onPage->what, 'a paragraph a line');
@@ -436,7 +436,7 @@ final class AssistantMcpTest extends RestTestCase
         $asked = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page]]);
         $text = self::textAt($asked, 'result', 'content', 0, 'text');
         $token = preg_match('#request=([a-f0-9]{32})#', $text, $found) === 1 ? $found[1] : '';
-        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock())->byToken($token);
+        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock())->byToken($token);
         self::assertNotNull($approval);
         self::assertSame(['publish_page', 60], [$approval->tool, $approval->allowFor], 'a page: the owner may stop the asking for an hour');
 
@@ -450,7 +450,7 @@ final class AssistantMcpTest extends RestTestCase
         $log = $container->get(ChangeLog::class);
         self::assertInstanceOf(AssistantKeys::class, $keys);
         self::assertInstanceOf(ChangeLog::class, $log);
-        $approvalPage = new CallApprovalPage(new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock()), $keys, $log);
+        $approvalPage = new CallApprovalPage(new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock()), $keys, $log, new NativeClock());
         $_GET = ['request' => $token];
         ob_start();
         $approvalPage->render();
@@ -526,7 +526,7 @@ final class AssistantMcpTest extends RestTestCase
 
         $asked = $this->mcp('tools/call', $call);
         $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
-        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock())->byToken($token);
+        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock())->byToken($token);
         self::assertNotNull($approval);
         self::assertStringContainsString('main.ocs (', $approval->what, 'the owner reads each file with its fingerprint');
 
@@ -588,7 +588,7 @@ final class AssistantMcpTest extends RestTestCase
 
     public function testWhatIsGoodOnceIsClaimedOnceInTheDatabase(): void
     {
-        $claims = new OnceClaims(ShopDatabase::keptClaims());
+        $claims = new OnceClaims(ShopDatabase::keptClaims(), new NativeClock());
         $what = 'test|' . wp_generate_password(12, false);
 
         self::assertTrue($claims->claim($what, time() + 60));
@@ -612,7 +612,7 @@ final class AssistantMcpTest extends RestTestCase
 
     public function testTheOwnersYesIsSignedAndGoodOnce(): void
     {
-        $states = new SignedRequestStates(new OnceClaims(ShopDatabase::keptClaims()));
+        $states = new SignedRequestStates(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock());
 
         $state = $states->issue(['user' => 1, 'call' => 'abc'], 60);
         [$body, $signature] = explode('.', $state);

@@ -68,6 +68,8 @@ final class IndexProductsTest extends TestCase
             }
         };
         $this->jobs = new TestJobs($this->shop->clock);
+        // The shop's transactions, as the site's queue is: what is pushed inside one waits for it (PLAN 1196).
+        $this->jobs->transactions = $this->shop->transactions;
         $this->server = new PreparedServer();
         $this->handler = $handler = new IndexProducts(new DocumentBuilder($this->shop->catalog, $this->texts, $this->shop->priceHistory, $this->shop->contentTranslations), $this->index, $this->jobs->jobs, $this->engine, $this->server);
         $this->jobs->with($handler);

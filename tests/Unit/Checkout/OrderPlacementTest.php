@@ -84,6 +84,7 @@ final class OrderPlacementTest extends TestCase
         } catch (CheckoutRuleViolation $e) {
             self::assertSame('orillacart_opening_soon', $e->errorCode);
         }
+        $this->shop->visitor->loggedIn = true;
         $this->shop->visitor->capabilities = [Capability::MANAGE_SHOP];
         self::assertSame('on_hold', $this->shop->placement->placeOrder($this->cart([10, 1]), $this->order('cash_on_delivery'))->status);
     }

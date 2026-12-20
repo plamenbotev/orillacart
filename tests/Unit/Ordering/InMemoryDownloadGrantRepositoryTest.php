@@ -25,7 +25,10 @@ final class InMemoryDownloadGrantRepositoryTest extends DownloadGrantRepositoryC
 
     protected function grants(): DownloadGrantRepository
     {
-        return new InMemoryDownloadGrantRepository($this->orders);
+        $grants = new InMemoryDownloadGrantRepository($this->orders);
+        $grants->transactions = $this->transactions;
+
+        return $grants;
     }
 
     protected function orders(): OrderRepository

@@ -10,6 +10,7 @@ use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
 use OrillaCart\Shared\I18n\PluralForms;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Application\ContentTranslations;
 use OrillaCart\Translations\Application\Dto\ContentLanguageView;
 use OrillaCart\Translations\Application\TranslationPackages;
@@ -32,6 +33,7 @@ final readonly class PackageTranslations
         private ExtensionWords $words,
         private ContentTranslations $translations,
         private ExtensionTranslations $lookup,
+        private Transactions $transactions,
         private ?TranslationPackages $service = null,
     ) {}
 
@@ -68,7 +70,7 @@ final readonly class PackageTranslations
     public function save(string $slug, array $given): array
     {
         $package = $this->get($slug);
-        $this->write($package, $given, true);
+        $this->transactions->run(fn() => $this->write($package, $given, true));
 
         return $this->show($slug);
     }
@@ -102,7 +104,7 @@ final readonly class PackageTranslations
     public function import(Package $package, array $given): void
     {
         if ($given !== []) {
-            $this->write($package, $given, false);
+            $this->transactions->run(fn() => $this->write($package, $given, false));
         }
     }
 

@@ -11,6 +11,7 @@ use OrillaCart\Shared\Files\FileDelivery;
 use OrillaCart\Shared\Files\PrivateFiles;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Keeps the delivery method in an option and tests a method before keeping it: a probe file is stored, the site
@@ -90,7 +91,7 @@ final readonly class WebServerFileDelivery implements FileDelivery, LifecycleLis
         $stored = $this->files->store($temporary, 'probe.txt');
         $rule = $this->rule($settings, $stored->key);
         $token = bin2hex(random_bytes(16));
-        set_transient(self::PROBE_TRANSIENT . $token, ['method' => $settings->method->value, 'prefix' => $settings->internalPrefix, 'key' => $stored->key], MINUTE_IN_SECONDS);
+        Transients::keep(self::PROBE_TRANSIENT . $token, ['method' => $settings->method->value, 'prefix' => $settings->internalPrefix, 'key' => $stored->key], MINUTE_IN_SECONDS);
         try {
             $response = wp_remote_get(add_query_arg(self::PROBE_QUERY, $token, home_url('/')), ['timeout' => 10, 'sslverify' => false, 'redirection' => 0]);
         } finally {

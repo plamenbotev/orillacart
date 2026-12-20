@@ -8,9 +8,12 @@ use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
 use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryPendingAccounts implements PendingAccountRepository
 {
+    use WrittenInTransactions;
+
     /** @var list<PendingAccount> */
     public array $accounts = [];
     /** @var array<int, string> the token hash of each, by object id */
@@ -53,6 +56,7 @@ final class InMemoryPendingAccounts implements PendingAccountRepository
 
     public function save(PendingAccount $account): void
     {
+        $this->written('A pending account');
         MappedKeys::refuseDuplicate($account, $this->accounts);
         if (!\in_array($account, $this->accounts, true)) {
             $this->accounts[] = $account;
@@ -66,11 +70,13 @@ final class InMemoryPendingAccounts implements PendingAccountRepository
 
     public function remove(PendingAccount $account): void
     {
+        $this->written('A pending account');
         $this->accounts = array_values(array_filter($this->accounts, static fn(PendingAccount $other): bool => $other !== $account));
     }
 
     public function removeExpired(\DateTimeImmutable $now): void
     {
+        $this->written('A pending account');
         $kept = $now->modify('-30 days');
         $this->accounts = array_values(array_filter($this->accounts, static fn(PendingAccount $account): bool => !$account->isExpired($now) || $account->isInvitation() && !$account->isExpired($kept)));
     }

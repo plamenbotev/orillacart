@@ -19,14 +19,32 @@ final readonly class WordPressLanguages implements Languages
         return determine_locale();
     }
 
+    /**
+     * The site's, also while switch_to_locale() holds another: WordPress then answers get_locale() with the locale
+     * switched to (its switcher filters it), which is asked here without that filter (PLAN 1160).
+     */
     public function site(): string
     {
-        return get_locale();
+        $switcher = $GLOBALS['wp_locale_switcher'] ?? null;
+        if (!$switcher instanceof \WP_Locale_Switcher || !$switcher->is_switched()) {
+            return get_locale();
+        }
+        $filter = [$switcher, 'filter_locale'];
+        $priority = has_filter('locale', $filter);
+        if (!\is_int($priority)) {
+            return get_locale();
+        }
+        remove_filter('locale', $filter, $priority);
+        try {
+            return get_locale();
+        } finally {
+            add_filter('locale', $filter, $priority);
+        }
     }
 
     public function in(?string $locale, \Closure $work): mixed
     {
-        $locale ??= get_locale();
+        $locale ??= $this->site();
         // The switch before the filter: switch_to_locale() does nothing when determine_locale() already answers
         // the locale, which the filter makes it do. A filter of its own, so that a switch inside this one comes
         // before it and is undone alone.

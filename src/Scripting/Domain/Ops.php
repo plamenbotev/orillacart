@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Domain;
 
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 
@@ -78,7 +79,7 @@ final class Ops
         if ($currency === null) {
             return $money;
         }
-        if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+        if (!Currency::isCode($currency)) {
             throw new ScriptError(\sprintf('"%s" is not a currency code such as EUR', $currency));
         }
         $known = self::currencyOf($money);
@@ -118,7 +119,7 @@ final class Ops
         if (\is_array($value) && $depth < self::DEPTH) {
             self::walked(\count($value));
             $own = $value['currency'] ?? null;
-            if (\is_string($own) && preg_match('/^[A-Z]{3}$/', $own) === 1) {
+            if (\is_string($own) && Currency::isCode($own)) {
                 $currency = $own;
             }
             foreach ($value as $key => $item) {

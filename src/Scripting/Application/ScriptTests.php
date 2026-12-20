@@ -36,8 +36,8 @@ final readonly class ScriptTests
     /** The stand-ins that only record what a test asked for: they reach no one and change nothing. */
     public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push', 'jobs.cancel'];
 
-    /** @param ClockInterface|null $clock the shop's, for the timezone a test's `now` is written in */
-    public function __construct(private Scripts $scripts, private ?ClockInterface $clock = null) {}
+    /** @param ClockInterface $clock the shop's: now for a test that stands at no moment, and the timezone a test's `now` is written in */
+    public function __construct(private Scripts $scripts, private ClockInterface $clock) {}
 
     /**
      * @param TestRun|null $how undone after each, against which host, which recorded (TestRun); each as it is when null
@@ -120,11 +120,12 @@ final readonly class ScriptTests
         } catch (ScriptError $e) {
             return new TestResult($name, false, $e->getMessage(), null, [], [], []);
         }
-        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs, $declaredJobs): string {
+        $clock = $this->clock;
+        $fakes[] = new HostFunction('jobs.push', static function (Context $c, mixed $name, mixed $payload = null, mixed $options = null) use (&$jobs, $declaredJobs, $clock): string {
             // Refused as the shop would refuse it: a job not declared, an option it has not, a payload too large.
             $name = HostRules::jobName($name, $declaredJobs);
             $options = Ops::argument($options);
-            HostRules::jobOptions($options, $c->now(new \DateTimeImmutable()));
+            HostRules::jobOptions($options, $c->now($clock->now()));
             HostRules::jobPayload($payload);
             $options = \is_string($options) ? ['at' => $options] : (\is_array($options) ? $options : []);
             $job = ['name' => $name, 'payload' => Ops::plain($payload), 'at' => ($options['at'] ?? null) === null ? null : Ops::text($options['at'])];
@@ -201,7 +202,7 @@ final readonly class ScriptTests
         if (isset($props['now'])) {
             try {
                 // In the shop's timezone unless it names its own, as time.parse reads a moment; "" is no moment.
-                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock?->now()->getTimezone() ?? new \DateTimeZone('UTC'));
+                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock->now()->getTimezone());
                 $standsAt = $now;
             } catch (ScriptError) {
                 return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($props['now'])), null, [], [], []);

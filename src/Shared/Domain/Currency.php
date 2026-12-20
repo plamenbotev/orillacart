@@ -21,10 +21,19 @@ final readonly class Currency implements \Stringable
 
     public function __construct(string $code)
     {
-        if (preg_match('/^[A-Z]{3}$/', $code) !== 1) {
+        if (!self::isCode($code)) {
             throw new RuleViolation('"%s" is not a currency code; use three capital letters such as EUR.', 'orillacart_invalid_currency', values: [$code]);
         }
         $this->code = $code;
+    }
+
+    /**
+     * Whether the text is a currency's code: three capital letters and nothing after them, not even a line break
+     * (`$` alone lets one through). The one check of a code, wherever one comes from.
+     */
+    public static function isCode(string $code): bool
+    {
+        return preg_match('/^[A-Z]{3}$/D', $code) === 1;
     }
 
     /** The decimals amounts in the currency can have: its ISO 4217 minor units. */

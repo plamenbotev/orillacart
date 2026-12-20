@@ -10,8 +10,9 @@ final class FakeCartLinks implements CartLinks
 {
     public function reminderUrl(?string $recoverToken, ?string $coupon): string
     {
-        $query = http_build_query(array_filter(['cart' => $recoverToken, 'coupon' => $coupon], static fn(?string $value): bool => $value !== null));
+        $query = http_build_query(array_filter(['orillacart_cart_link' => $recoverToken, 'orillacart_coupon' => $coupon], static fn(?string $value): bool => $value !== null), '', '&', \PHP_QUERY_RFC3986);
+        $cart = 'https://shop.test/cart/' . ($query === '' ? '' : '?' . $query);
 
-        return $recoverToken === null ? 'https://shop.test/login?to=cart&' . $query : 'https://shop.test/cart?' . $query;
+        return $recoverToken === null ? 'https://shop.test/wp-login.php?redirect_to=' . rawurlencode($cart) : $cart;
     }
 }

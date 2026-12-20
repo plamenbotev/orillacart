@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Reports\Infrastructure\WordPress;
 
 use OrillaCart\Reports\Application\HomeCache;
+use OrillaCart\Shared\WordPress\Transients;
 
 /** Each user's own: what add-ons put on the Home screen may depend on who looks. */
 final readonly class TransientHomeCache implements HomeCache
@@ -30,7 +31,7 @@ final readonly class TransientHomeCache implements HomeCache
 
     public function put(string $key, array $overview, int $seconds): void
     {
-        set_transient(self::name($key), $overview, $seconds);
+        Transients::keep(self::name($key), $overview, $seconds);
     }
 
     private static function name(string $key): string

@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Invoicing;
 
 use OrillaCart\Invoicing\Domain\InvoiceSettings;
 use OrillaCart\Invoicing\Domain\InvoiceSettingsRepository;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 final class MemoryInvoiceSettings implements InvoiceSettingsRepository
 {
+    use RolledBackWithTransactions;
+
     public function __construct(public InvoiceSettings $saved = new InvoiceSettings()) {}
 
     public function load(): InvoiceSettings

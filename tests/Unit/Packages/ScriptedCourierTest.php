@@ -108,7 +108,7 @@ final class ScriptedCourierTest extends TestCase
         $transactions = new ImmediateTransactions();
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($repo, $scripts, new MockClock('2026-12-20 12:00:00'), new NullLogger(), $transactions);
-        $runner = new ScriptRunner($scripts, $service, new NullLogger(), $transactions);
+        $runner = new ScriptRunner($scripts, $service, new NullLogger(), $transactions, new \Symfony\Component\Clock\NativeClock());
         $loaded = array_values($service->loaded())[0];
         foreach ($loaded->manifest->all() as $declared) {
             if ($declared['kind'] === 'shipping_method') {

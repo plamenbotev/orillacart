@@ -7,6 +7,7 @@ namespace OrillaCart\Forms\Infrastructure\WordPress;
 use OrillaCart\Forms\Application\FormUploads;
 use OrillaCart\Forms\Application\TemporaryUploads;
 use OrillaCart\Shared\WordPress\ScheduledTask;
+use Psr\Clock\ClockInterface;
 
 /**
  * Every day: deletes the files shoppers sent that no order took, once they are old, and the temporary copies a
@@ -18,6 +19,7 @@ final readonly class ForgetUntakenUploads implements ScheduledTask
     public function __construct(
         private FormUploads $uploads,
         private TemporaryUploads $temporaries,
+        private ClockInterface $clock,
     ) {}
 
     public static function hook(): string
@@ -35,7 +37,7 @@ final readonly class ForgetUntakenUploads implements ScheduledTask
         while ($this->uploads->forgetUntaken() > 0);
         $left = glob(sys_get_temp_dir() . '/' . $this->temporaries->prefix() . '*');
         foreach ($left === false ? [] : $left as $file) {
-            if (is_file($file) && filemtime($file) < time() - HOUR_IN_SECONDS) {
+            if (is_file($file) && filemtime($file) < $this->clock->now()->getTimestamp() - HOUR_IN_SECONDS) {
                 wp_delete_file($file);
             }
         }

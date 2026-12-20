@@ -8,6 +8,7 @@ use OrillaCart\Agents\Application\IdempotentAnswers;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Shared\Security\Secrets;
+use Psr\Clock\ClockInterface;
 
 /**
  * Claims and answers by key in rows of the site's options (KeptClaims), each named for its key and holding until
@@ -18,12 +19,13 @@ use OrillaCart\Shared\Security\Secrets;
  */
 final readonly class DatabaseIdempotentAnswers implements IdempotentAnswers
 {
-    public function __construct(private Secrets $secrets, private KeptClaims $claims) {}
+    public function __construct(private Secrets $secrets, private KeptClaims $claims, private ClockInterface $clock) {}
 
     public function claim(string $key, string $body): ?array
     {
         // What ran out is gone first: an answer after its day, a claim whose request never answered.
-        if ($this->claims->claim(ClaimPrefix::AgentKey, $key, time() + self::CLAIM_SECONDS, time(), $this->value($body, null))) {
+        $now = $this->clock->now()->getTimestamp();
+        if ($this->claims->claim(ClaimPrefix::AgentKey, $key, $now + self::CLAIM_SECONDS, $now, $this->value($body, null))) {
             return null;
         }
 
@@ -33,7 +35,7 @@ final readonly class DatabaseIdempotentAnswers implements IdempotentAnswers
 
     public function keep(string $key, string $body, array $answer): void
     {
-        $this->claims->keep(ClaimPrefix::AgentKey, $key, time() + DAY_IN_SECONDS, $this->value($body, $answer));
+        $this->claims->keep(ClaimPrefix::AgentKey, $key, $this->clock->now()->getTimestamp() + DAY_IN_SECONDS, $this->value($body, $answer));
     }
 
     public function release(string $key): void

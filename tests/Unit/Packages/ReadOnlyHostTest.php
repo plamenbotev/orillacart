@@ -116,7 +116,7 @@ final class ReadOnlyHostTest extends TestCase
             OCS;
         $narrow = static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED);
 
-        $results = new ScriptTests($scripts)->run($source . "\n", 'marker_tests', new Grant('marker', ['http', 'orders:read', 'orders:write'], ['api.marker.test']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->narrowedBy($narrow));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'marker_tests', new Grant('marker', ['http', 'orders:read', 'orders:write'], ['api.marker.test']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->narrowedBy($narrow));
 
         self::assertSame([], $marked, 'no order was marked');
         self::assertSame([], $placed, 'no test order was placed');

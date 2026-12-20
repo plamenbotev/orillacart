@@ -72,6 +72,7 @@ final class HomeJobCountsTest extends RestTestCase
             self::held($real, 'setup', SetupState::class),
             self::held($real, 'extensions', InstalledExtensions::class),
             new NullLogger(),
+            new NativeClock(),
         );
 
         $home->overview();

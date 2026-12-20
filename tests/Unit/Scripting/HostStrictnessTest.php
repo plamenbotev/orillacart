@@ -175,7 +175,7 @@ final class HostStrictnessTest extends TestCase
               assert cache.get("price").currency == "EUR"
             }
             OCS;
-        $results = new ScriptTests($scripts)->run($source . "\n", 'strict_tests', new Grant('strict', ['http'], ['api.strict.example']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'strict_tests', new Grant('strict', ['http'], ['api.strict.example']));
         $messages = array_map(static fn($result): string => ($result->ok ? 'ok' : 'failed') . ': ' . $result->message, $results);
 
         self::assertStringContainsString('"tokne" is not a setting the extension declares', $messages[0]);

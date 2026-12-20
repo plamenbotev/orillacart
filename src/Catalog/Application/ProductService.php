@@ -58,7 +58,7 @@ final readonly class ProductService
         private AttributeTexts $texts,
         private Transactions $transactions,
         private TranslationPackages $packages,
-        private ?ClockInterface $clock = null,
+        private ClockInterface $clock,
     ) {}
 
     /**
@@ -174,7 +174,7 @@ final readonly class ProductService
         [$attributesBefore, $optionsBefore] = AttributeTexts::ids($product->ownAttributes());
         $product->replaceAttributes($drafts, $sets);
         $product->makeBundle($command->bundle === null ? null : $this->bundle($command->bundle));
-        $product->touch($this->clock?->now() ?? new \DateTimeImmutable());
+        $product->touch($this->clock->now());
         // The details and their names' translations together, or neither (in save()'s transaction).
         $this->products->save($product);
         $this->texts->write($texts, $product->ownAttributes(), $attributesBefore, $optionsBefore);
@@ -211,7 +211,7 @@ final readonly class ProductService
             }
             $details = $product->details();
             $product->change($details->withPrice(new Pricing(Money::of($price), $details->pricing->sale())));
-            $product->touch($this->clock?->now() ?? new \DateTimeImmutable());
+            $product->touch($this->clock->now());
             $this->products->save($product);
         });
         $this->events->dispatch(new ProductChanged($id));
@@ -549,7 +549,7 @@ final readonly class ProductService
     {
         // All of them in one transaction, the change of the unit's when it is changed with it (PLAN 1136): a few
         // statements over the tables, which hold on a catalog of tens of thousands where a save each would not.
-        $this->transactions->run(fn() => $this->products->convertMeasures($weightFactor, $lengthFactor, $this->clock?->now() ?? new \DateTimeImmutable()));
+        $this->transactions->run(fn() => $this->products->convertMeasures($weightFactor, $lengthFactor, $this->clock->now()));
     }
 
     private static function pricedByItself(Product $product): bool

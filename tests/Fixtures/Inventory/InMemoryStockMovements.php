@@ -9,15 +9,19 @@ use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockMovement;
 use OrillaCart\Inventory\Domain\StockMovementRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryStockMovements implements StockMovementRepository
 {
+    use WrittenInTransactions;
+
     /** @var list<StockMovement> oldest first */
     public array $movements = [];
     private int $nextId = 1;
 
     public function add(array $movements): void
     {
+        $this->written('A stock movement');
         $id = new \ReflectionProperty(StockMovement::class, 'id');
         foreach ($movements as $movement) {
             $id->setValue($movement, $this->nextId++);
@@ -27,6 +31,7 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function forgetBefore(\DateTimeImmutable $before): int
     {
+        $this->written('A stock movement');
         $kept = array_values(array_filter($this->movements, static fn(StockMovement $movement): bool => $movement->at() >= $before));
         $gone = \count($this->movements) - \count($kept);
         $this->movements = $kept;

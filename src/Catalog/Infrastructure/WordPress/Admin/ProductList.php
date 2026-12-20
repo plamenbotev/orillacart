@@ -20,6 +20,7 @@ use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\Transients;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -244,7 +245,7 @@ final class ProductList
             $refused = [$this->translations->text($e->text)];
         }
         if ($refused !== []) {
-            set_transient(self::NOTICE . get_current_user_id(), $refused, MINUTE_IN_SECONDS * 5);
+            Transients::keep(self::NOTICE . get_current_user_id(), $refused, MINUTE_IN_SECONDS * 5);
         }
     }
 

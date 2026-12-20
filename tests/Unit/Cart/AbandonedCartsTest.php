@@ -52,7 +52,7 @@ final class AbandonedCartsTest extends TestCase
         self::assertSame(['ada@example.com: [Lamp Shop] Your cart is waiting for you'], $this->shop->mail->summary());
         $html = $this->shop->mail->emails[0]->html;
         self::assertStringContainsString('Desk lamp', $html);
-        self::assertSame(1, preg_match('#href="https://shop\.test/cart\?cart=([a-f0-9]{64})"#', $html, $link));
+        self::assertSame(1, preg_match('#href="https://shop\.test/cart/\?orillacart_cart_link=([a-f0-9]{64})"#', $html, $link));
 
         // Opened on another browser: the cart is there, and the old cookie no longer reaches it.
         $token = $this->shop->cartJoins->recover($link[1]);
@@ -108,7 +108,7 @@ final class AbandonedCartsTest extends TestCase
         $this->atCheckout('ada@example.com', true);
         $this->shop->clock->modify('+5 hours');
         self::assertSame(1, $this->shop->cartReminders->run());
-        self::assertSame(1, preg_match('#cart=([a-f0-9]{64})#', $this->shop->mail->emails[0]->html, $link));
+        self::assertSame(1, preg_match('#orillacart_cart_link=([a-f0-9]{64})#', $this->shop->mail->emails[0]->html, $link));
 
         // This browser has a cart of its own, filled since.
         $here = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
@@ -170,7 +170,7 @@ final class AbandonedCartsTest extends TestCase
 
         $html = $this->shop->mail->emails[0]->html;
         self::assertStringContainsString('Use the code COMEBACK at checkout.', $html);
-        self::assertStringContainsString('&amp;coupon=COMEBACK"', $html);
+        self::assertStringContainsString('&amp;orillacart_coupon=COMEBACK"', $html);
 
         $this->shop->emailSettings->save(new EmailSettings(cartReminderCoupon: 'GONE'));
         $this->atCheckout('grace@example.com', true);
@@ -184,7 +184,7 @@ final class AbandonedCartsTest extends TestCase
         $this->atCheckout('ada@example.com', true, 7);
         $this->shop->clock->modify('+5 hours');
         $this->shop->cartReminders->run();
-        self::assertStringContainsString('href="https://shop.test/login?to=cart&amp;"', $this->shop->mail->emails[0]->html);
+        self::assertStringContainsString('href="https://shop.test/wp-login.php?redirect_to=https%3A%2F%2Fshop.test%2Fcart%2F"', $this->shop->mail->emails[0]->html);
 
         $this->shop->emailSettings->save(new EmailSettings(disabled: [EmailKind::CartReminder]));
         $this->atCheckout('grace@example.com', true);

@@ -173,7 +173,8 @@ final class TaxServicesTest extends TestCase
     {
         $number = $this->place();
         $reports = new InMemoryTaxRefundReports();
-        $record = new RecordTaxes($this->shop->orders, $this->shop->taxServices, $this->shop->settingsService, $reports, $this->shop->clock, new SofiaCalendar());
+        $reports->transactions = $this->shop->transactions;
+        $record = new RecordTaxes($this->shop->orders, $this->shop->taxServices, $this->shop->settingsService, $reports, $this->shop->clock, new SofiaCalendar(), $this->shop->transactions);
         $job = fn(string $action, array $more = []): QueuedJob => self::job($number, $action, $more);
         $outcome = static function (QueuedJob $job) use ($record): string {
             $progress = new RecordedProgress();

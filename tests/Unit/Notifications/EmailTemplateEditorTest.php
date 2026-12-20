@@ -129,11 +129,11 @@ final class EmailTemplateEditorTest extends TestCase
         self::assertSame([[$key, 'de_DE', $german]], $service->given, 'the German the shop wrote goes to the translators');
 
         $french = str_replace('left the workshop', 'a quitté l’atelier', self::SHIPPED);
-        $service->finished[$key]['fr_FR'] = $french;
+        $service->finish('email_template', $id, $key, 'fr_FR', $french);
         self::assertSame([1, 0], $this->shop->translationPackages->pull());
         self::assertSame($french, $editor->template('order-shipped', new EmailTemplateQuery('fr_FR'))->source, 'their French is the French template');
 
-        $service->finished[$key]['fr_FR'] = '{% block subject %}{{ order.number';
+        $service->finish('email_template', $id, $key, 'fr_FR', '{% block subject %}{{ order.number');
         self::assertSame([0, 1], $this->shop->translationPackages->pull(), 'a template that does not compile is refused');
         self::assertSame($french, $editor->template('order-shipped', new EmailTemplateQuery('fr_FR'))->source);
 

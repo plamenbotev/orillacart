@@ -18,7 +18,7 @@ final class InMemoryCustomerNotesTest extends CustomerNoteRepositoryContract
     protected function setUp(): void
     {
         $this->notes = new InMemoryCustomerNotes();
-        $this->transactions = new ImmediateTransactions();
+        $this->notes->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function notes(): CustomerNoteRepository

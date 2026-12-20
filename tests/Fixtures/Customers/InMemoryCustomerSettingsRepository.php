@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\CustomerSettings;
 use OrillaCart\Customers\Domain\CustomerSettingsRepository;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 final class InMemoryCustomerSettingsRepository implements CustomerSettingsRepository
 {
+    use RolledBackWithTransactions;
+
     public function __construct(public CustomerSettings $saved = new CustomerSettings()) {}
 
     public function load(): CustomerSettings

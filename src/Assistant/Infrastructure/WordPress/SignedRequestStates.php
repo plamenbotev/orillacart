@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
 use OrillaCart\Assistant\Application\RequestStates;
+use Psr\Clock\ClockInterface;
 
 /**
  * Request states signed with the site's own secret (wp_salt and the site's id, as every site of a network
  * shares the salts), their time limit inside what is signed, and each claimed once used, in one statement so two
- * retries sent at once cannot both redeem it, until it would have run out.
+ * retries sent at once cannot both redeem it, until it would have run out. Its time is the shop's clock's.
  */
 final readonly class SignedRequestStates implements RequestStates
 {
-    public function __construct(private OnceClaims $claims) {}
+    public function __construct(private OnceClaims $claims, private ClockInterface $clock) {}
 
     public function issue(array $payload, int $seconds): string
     {
-        $body = self::encode((string) json_encode(['p' => $payload, 'e' => time() + $seconds]));
+        $body = self::encode((string) json_encode(['p' => $payload, 'e' => $this->clock->now()->getTimestamp() + $seconds]));
 
         return $body . '.' . self::encode(hash_hmac('sha256', $body, self::secret(), true));
     }
@@ -29,7 +30,7 @@ final readonly class SignedRequestStates implements RequestStates
             return null;
         }
         $data = json_decode((string) base64_decode(strtr($parts[0], '-_', '+/'), true), true);
-        if (!\is_array($data) || !\is_int($data['e'] ?? null) || !\is_array($data['p'] ?? null) || $data['e'] < time()) {
+        if (!\is_array($data) || !\is_int($data['e'] ?? null) || !\is_array($data['p'] ?? null) || $data['e'] < $this->clock->now()->getTimestamp()) {
             return null;
         }
         if (!$this->claims->claim('mcp-state|' . $state, $data['e'] + 1)) {

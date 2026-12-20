@@ -285,3 +285,16 @@ SQL writes outside the shop's transactions.
   never all that match a prefix (an allow-list); run-out claims are cleared daily.
 - **Scripts read the shop's lists in parts** (`Categories::slice()`, `AttributeSets::slice()`, API 38): a run stops
   at its room before the rest is read.
+
+## The sixth and seventh rounds (PLAN 1160 finished, 1189–1197)
+
+- **Every port with a real and a test version has one contract run on both** (124; mailing lists are an add-on's
+  kind of provider and have none). The contracts found well over a hundred test versions that differed from the
+  real thing. Four of them were security drift: the rights, nonce, rate-limit and staff-role fakes allowed what the
+  site refuses, so a test of a refusal passed whatever the code did. A fake never allows more than its real side.
+- **"Now" is the clock's** (`ClockedNowRule`), and a transient goes through `Transients::keep()`, which refuses
+  0 seconds (WordPress would keep it for ever).
+- **A pattern's `$` lets a trailing line break through:** `"EUR\n"` passed as a currency. Anchor with `\z` or `D`;
+  a currency code is checked only by `Currency::isCode()`.
+- The translations table is written in the caller's transaction; option-backed test versions roll back with a
+  failed transaction but do not refuse a write outside one, as their real side does not.

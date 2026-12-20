@@ -8,6 +8,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OrillaCart\Payment\Domain\PaymentMethod;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
 use OrillaCart\Payment\Domain\PaymentMethodTexts;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,6 +17,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class PaymentMethodRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     abstract protected function methods(): PaymentMethodRepository;
 
     /** Runs the work as the shop does: in a transaction. */
@@ -48,6 +51,17 @@ abstract class PaymentMethodRepositoryContract extends TestCase
 
         $this->expectException(UniqueConstraintViolationException::class);
         $this->saved(new PaymentMethod('contract_1160_once', 'Twice'));
+    }
+
+    /** PLAN 1194: a payment method is saved in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $methods = $this->methods();
+
+        self::assertRefusedOutsideATransaction([
+            'save' => static fn() => $methods->save(new PaymentMethod('contract_1160_outside', 'Outside')),
+        ]);
+        self::assertNull($methods->findByGateway('contract_1160_outside'), 'nothing kept');
     }
 
     /** @return list<string> the gateways of this contract's methods, in the order all() gives them */

@@ -329,7 +329,7 @@ class Order
         $reference = $draft->buyerReference === null ? '' : trim((string) preg_replace('/[\x00-\x1F<>]/u', '', $draft->buyerReference));
         $this->buyerReference = $reference === '' ? null : mb_substr($reference, 0, 100);
         if ($draft->shopCurrency !== null && $draft->exchangeRate !== null && $draft->shopCurrency !== $draft->currency) {
-            if (preg_match('/^[A-Z]{3}$/', $draft->shopCurrency) !== 1 || preg_match('/^\d{1,10}(\.\d{1,8})?$/', $draft->exchangeRate) !== 1 || (float) $draft->exchangeRate <= 0) {
+            if (!Currency::isCode($draft->shopCurrency) || preg_match('/^\d{1,10}(\.\d{1,8})?$/', $draft->exchangeRate) !== 1 || (float) $draft->exchangeRate <= 0) {
                 throw new OrderRuleViolation('An exchange rate is a positive number with up to eight decimals.', 'orillacart_invalid_exchange_rate');
             }
             $this->shopCurrency = $draft->shopCurrency;

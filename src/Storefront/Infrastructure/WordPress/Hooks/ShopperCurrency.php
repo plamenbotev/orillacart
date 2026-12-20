@@ -6,8 +6,10 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\CurrencyChoice;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\WordPress\AsHook;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
@@ -28,6 +30,7 @@ final readonly class ShopperCurrency implements CurrencyChoice
     public function __construct(
         #[AutowireServiceClosure(Currencies::class)]
         private \Closure $currencies,
+        private ClockInterface $clock,
     ) {}
 
     public function chosen(): ?string
@@ -37,12 +40,12 @@ final readonly class ShopperCurrency implements CurrencyChoice
         }
         $chosen = $_COOKIE[self::COOKIE] ?? null;
 
-        return \is_string($chosen) && preg_match('/^[A-Z]{3}$/', $chosen) === 1 ? $chosen : null;
+        return \is_string($chosen) && Currency::isCode($chosen) ? $chosen : null;
     }
 
     public function choose(string $currency): void
     {
-        if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+        if (Currency::isCode($currency)) {
             // Read back by chosen() for the rest of the request; no cookie is sent.
             $_COOKIE[self::COOKIE] = $currency;
         }
@@ -51,8 +54,8 @@ final readonly class ShopperCurrency implements CurrencyChoice
     /** Keeps the choice in the shopper's browser, when the shop offers the currency. */
     public function keep(string $currency): void
     {
-        if (preg_match('/^[A-Z]{3}$/', $currency) === 1 && ($this->currencies)()->isOffered($currency)) {
-            setcookie(self::COOKIE, $currency, ['expires' => time() + YEAR_IN_SECONDS, 'path' => SiteCookies::path(), 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
+        if (Currency::isCode($currency) && ($this->currencies)()->isOffered($currency)) {
+            setcookie(self::COOKIE, $currency, ['expires' => $this->clock->now()->getTimestamp() + YEAR_IN_SECONDS, 'path' => SiteCookies::path(), 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
             $_COOKIE[self::COOKIE] = $currency;
         }
     }

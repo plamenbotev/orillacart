@@ -42,10 +42,10 @@ final readonly class PackageTests
         private ObjectStore $objects,
         private ObjectDefinitions $definitions,
         private Transactions $transactions,
+        private \Psr\Clock\ClockInterface $clock,
         private ?ReadOnlyRequest $readOnly = null,
         private ?RolledBackCaches $caches = null,
         private ?Recordings $recordings = null,
-        private ?\Psr\Clock\ClockInterface $clock = null,
     ) {}
 
     /**
@@ -134,7 +134,7 @@ final readonly class PackageTests
         if ($this->recordings === null || $this->readOnly?->readOnly() === true || !$this->objects->intact()) {
             return null;
         }
-        $saved = new ExtensionRecording($slug, ExtensionRecording::TEST, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, $recording, $this->clock?->now() ?? new \DateTimeImmutable());
+        $saved = new ExtensionRecording($slug, ExtensionRecording::TEST, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, $recording, $this->clock->now());
         $recordings = $this->recordings;
         // After the test's own rolled-back transaction: the recording is kept in one of its own.
         $this->transactions->run(fn() => $recordings->save($saved));

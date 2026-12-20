@@ -17,6 +17,7 @@ use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
+use Psr\Clock\ClockInterface;
 
 /**
  * Streams an export to the shop manager's browser as it is written, so a file of any size never sits in memory:
@@ -37,6 +38,7 @@ final readonly class DownloadExport
         private SubscribersExport $subscribers,
         private RequestMapper $input,
         private Translations $translations,
+        private ClockInterface $clock,
     ) {}
 
     public function orders(): void
@@ -120,7 +122,7 @@ final readonly class DownloadExport
         }
         nocache_headers();
         header('Content-Type: ' . ($json ? 'application/json' : 'text/csv') . '; charset=utf-8');
-        header(\sprintf('Content-Disposition: attachment; filename="%s-%s.%s"', $name, gmdate('Y-m-d'), $json ? 'json' : 'csv'));
+        header(\sprintf('Content-Disposition: attachment; filename="%s-%s.%s"', $name, $this->clock->now()->setTimezone(wp_timezone())->format('Y-m-d'), $json ? 'json' : 'csv'));
         header('X-Content-Type-Options: nosniff');
         $stream = fopen('php://output', 'wb');
         if ($stream === false) {

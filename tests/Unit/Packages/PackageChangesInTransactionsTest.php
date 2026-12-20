@@ -104,7 +104,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->enable('notes', new EnablePackage([]));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
-        $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, $this->runs);
+        $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
 
         try {
             $this->transactions->run(function () use ($runner, $loaded): never {
@@ -135,7 +135,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->enable('notes', new EnablePackage([]));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
-        $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, $this->runs);
+        $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
         $objects = self::createStub(ObjectStore::class);
         $objects->method('isolated')->willReturnCallback(static fn(callable $work): mixed => $work());
         $objects->method('intact')->willReturn(true);

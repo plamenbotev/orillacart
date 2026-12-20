@@ -199,7 +199,7 @@ final class PackageTestsTest extends TestCase
         $definitions = new ObjectDefinitions(new \ReflectionClass(PackageService::class)->newInstanceWithoutConstructor());
         $readOnly = $this->readOnly;
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts), $objects, $definitions, new ImmediateTransactions(), new readonly class ($readOnly) implements ReadOnlyRequest {
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $objects, $definitions, new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock(), new readonly class ($readOnly) implements ReadOnlyRequest {
             public function __construct(private bool $readOnly) {}
 
             public function readOnly(): bool

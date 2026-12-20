@@ -413,7 +413,7 @@ final class PackageHostMemoryTest extends TestCase
     /** The extension's words, none translated. */
     private static function words(PackageRepository $repository): ExtensionTranslations
     {
-        $records = new InMemoryTranslations()->add(new ExtensionWordTypes());
+        $records = new InMemoryTranslations()->in(new ImmediateTransactions())->add(new ExtensionWordTypes());
         $locale = new FakeLanguages('en_US');
         $content = new ContentTranslations($records, $records, new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale);
         $shop = new class implements Translations {

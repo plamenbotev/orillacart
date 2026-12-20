@@ -23,6 +23,11 @@ final class InMemoryEmailTemplates implements EmailTemplateRepository, EditedTem
 
     public function edited(string $name, string $locale): ?string
     {
+        // As MySQL's: only the emails are the shop's to edit; the storefront's templates come from the files.
+        if (!str_starts_with($name, 'emails/')) {
+            return null;
+        }
+
         return ($this->templates[$name . '|' . $locale] ?? $this->templates[$name . '|'] ?? null)?->source();
     }
 

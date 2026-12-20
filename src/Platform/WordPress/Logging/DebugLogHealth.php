@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Logging;
 
 use OrillaCart\Shared\WordPress\HealthCheck;
 use OrillaCart\Shared\WordPress\HealthStatus;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Whether the web server hands out the log the shop writes to. WP_DEBUG_LOG puts it at wp-content/debug.log,
@@ -133,7 +134,7 @@ final readonly class DebugLogHealth implements HealthCheck
         }
         $reachable = $served !== '' && str_starts_with($served, substr($start, 0, min(\strlen($start), \strlen($served))));
         if ($this->fetch === null) {
-            set_transient(self::CHECK_TRANSIENT, ['url' => $url, 'reachable' => $reachable], DAY_IN_SECONDS);
+            Transients::keep(self::CHECK_TRANSIENT, ['url' => $url, 'reachable' => $reachable], DAY_IN_SECONDS);
         }
 
         return $reachable;

@@ -19,6 +19,7 @@ use OrillaCart\Tax\Application\TaxPresets;
 use OrillaCart\Tax\Application\TaxSettingsService;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
+use Psr\Clock\ClockInterface;
 
 /**
  * Tax: the groups and rates the country's profile gives, how the shop taxes and shows prices, and for a small
@@ -36,6 +37,7 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
         private TaxSettingsService $settings,
         private Invoices $invoices,
         private ShopFacts $facts,
+        private ClockInterface $clock,
     ) {}
 
     public function key(): string
@@ -190,7 +192,7 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
 
         $summary = $preset->groups === []
             ? Text::of('The shop charges no tax (%s).', $preset->taxName)
-            : Text::of('How the shop charges %1$s, at the rates in force on %2$s.', $preset->taxName, $preset->checkedOn ?? gmdate('Y-m-d'));
+            : Text::of('How the shop charges %1$s, at the rates in force on %2$s.', $preset->taxName, $preset->checkedOn ?? $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d'));
 
         return new PlannedChange(self::SETTINGS, self::KEY, $summary, $existing, [
             'basis' => $preset->basis, 'including' => $preset->pricesIncludeTax, 'reverse' => $preset->reverseCharge, 'shown' => $preset->shown,

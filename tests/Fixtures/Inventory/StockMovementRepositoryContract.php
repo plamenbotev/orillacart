@@ -10,6 +10,7 @@ use OrillaCart\Inventory\Domain\StockItemKind;
 use OrillaCart\Inventory\Domain\StockMovement;
 use OrillaCart\Inventory\Domain\StockMovementRepository;
 use OrillaCart\Inventory\Domain\StockReason;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,6 +22,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class StockMovementRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     /** The tests' items are numbered from here, to be told from the site's. */
     protected const int FIRST_ITEM = 9_160_500;
 
@@ -88,6 +91,19 @@ abstract class StockMovementRepositoryContract extends TestCase
 
         self::assertSame(2, $this->inTransaction(fn(): int => $this->movements()->forgetBefore(self::at('1990-01-02 10:00'))));
         self::assertSame([-2], self::deltas($this->movements()->search(new MovementSearch([self::item(1)]), 0, 10)[0]));
+    }
+
+    /** PLAN 1194: the stock history is written in one of the shop's transactions only, with the levels it follows. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $movements = $this->movements();
+        $this->moved([[1, 1, 'North', 5, StockReason::Count, null, '1990-01-01 10:00']]);
+
+        self::assertRefusedOutsideATransaction([
+            'add' => static fn() => $movements->add([new StockMovement(self::item(1), self::FIRST_ITEM + 1, 'North', -1, 0, StockReason::Sale, 79, null, self::at('1990-01-01 11:00'))]),
+            'forget the old' => static fn(): int => $movements->forgetBefore(self::at('1991-01-01 10:00')),
+        ]);
+        self::assertSame([5], self::deltas($movements->search(new MovementSearch([self::item(1)]), 0, 10)[0]), 'nothing changed');
     }
 
     /**

@@ -111,7 +111,7 @@ final class RefundAnswersTest extends TestCase
     public function testPayPalStillWorkingOnTheRefundLeavesItWaitingNotFailed(): void
     {
         $order = $this->paidWithPayPal();
-        $this->shop->payPalApi->refuses = 'A previous request with the same PayPal-Request-Id is still being processed.';
+        $this->shop->payPalApi->refuses = 'PREVIOUS_REQUEST_IN_PROGRESS';
         $this->shop->payPalApi->refusalStatus = 409;
 
         try {

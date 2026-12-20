@@ -23,11 +23,13 @@ use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Tax\TaxProvider;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /**
  * What a test gives the shop, as if built in or registered by add-ons. Tests add adjusters, rules, fields, fees,
- * actions, columns, filters and searches as they go.
+ * actions, columns, filters and searches as they go; what is answered is what the registry would keep of them
+ * (PLAN 1160): of two with the same id the first, none with an id outside the shape.
  */
 final class FixedExtensions implements InstalledExtensions
 {
@@ -77,97 +79,97 @@ final class FixedExtensions implements InstalledExtensions
 
     public function paymentGateways(): array
     {
-        return $this->gateways;
+        return self::registered($this->gateways, static fn(object $part): string => $part->id());
     }
 
     public function shippingMethods(): array
     {
-        return $this->methods;
+        return self::registered($this->methods, static fn(object $part): string => $part->id());
     }
 
     public function priceAdjusters(): array
     {
-        return $this->adjusters;
+        return self::registered($this->adjusters, static fn(object $part): string => $part->id());
     }
 
     public function cartRules(): array
     {
-        return $this->cartRules;
+        return self::registered($this->cartRules, static fn(object $part): string => $part->id());
     }
 
     public function cartLineTypes(): array
     {
-        return $this->cartLineTypes;
+        return self::registered($this->cartLineTypes, static fn(object $part): string => $part->id());
     }
 
     public function checkoutFields(): array
     {
-        return $this->fields;
+        return self::registered($this->fields, static fn(CheckoutField $field): string => $field->id);
     }
 
     public function addressChecks(): array
     {
-        return $this->addressChecks;
+        return self::registered($this->addressChecks, static fn(object $part): string => $part->id());
     }
 
     public function mailingLists(): array
     {
-        return $this->mailingLists;
+        return self::registered($this->mailingLists, static fn(object $part): string => $part->id());
     }
 
     public function orderFees(): array
     {
-        return $this->fees;
+        return self::registered($this->fees, static fn(object $part): string => $part->id());
     }
 
     public function orderActions(): array
     {
-        return $this->actions;
+        return self::registered($this->actions, static fn(object $part): string => $part->id());
     }
 
     public function orderColumns(): array
     {
-        return $this->orderColumns;
+        return self::registered($this->orderColumns, static fn(object $part): string => $part->id());
     }
 
     public function productColumns(): array
     {
-        return $this->productColumns;
+        return self::registered($this->productColumns, static fn(object $part): string => $part->id());
     }
 
     public function orderFilters(): array
     {
-        return $this->orderFilters;
+        return self::registered($this->orderFilters, static fn(object $part): string => $part->id());
     }
 
     public function orderSearches(): array
     {
-        return $this->orderSearches;
+        return self::registered($this->orderSearches, static fn(object $part): string => $part->id());
     }
 
     public function productFilters(): array
     {
-        return $this->productFilters;
+        return self::registered($this->productFilters, static fn(object $part): string => $part->id());
     }
 
     public function productSearches(): array
     {
-        return $this->productSearches;
+        return self::registered($this->productSearches, static fn(object $part): string => $part->id());
     }
 
     public function eInvoiceSenders(): array
     {
-        return $this->eInvoiceSenders;
+        return self::registered($this->eInvoiceSenders, static fn(object $part): string => $part->id());
     }
 
     public function taxProviders(): array
     {
-        return $this->taxProviders;
+        return self::registered($this->taxProviders, static fn(object $part): string => $part->id());
     }
 
     public function orderAdjusters(): array
     {
-        return $this->orderAdjusters;
+        return self::registered($this->orderAdjusters, static fn(object $part): string => $part->id());
     }
 
     public function assistantTools(): array
@@ -202,6 +204,30 @@ final class FixedExtensions implements InstalledExtensions
 
     public function templateFilters(): array
     {
-        return $this->templateFilters;
+        return self::registered($this->templateFilters, static fn(\OrillaCart\Extension\Storefront\TemplateFilter $filter): string => $filter->name());
+    }
+
+    /**
+     * What the registry would keep of these, as the add-ons registered them: of two with the same id the first, and
+     * none whose id is not of the shape (WordPressExtensions::isId()).
+     *
+     * @template T of object
+     *
+     * @param list<T>                $parts
+     * @param \Closure(T): string    $id
+     *
+     * @return list<T>
+     */
+    private static function registered(array $parts, \Closure $id): array
+    {
+        $kept = [];
+        foreach ($parts as $part) {
+            $key = $id($part);
+            if (WordPressExtensions::isId($key) && !isset($kept[$key])) {
+                $kept[$key] = $part;
+            }
+        }
+
+        return array_values($kept);
     }
 }

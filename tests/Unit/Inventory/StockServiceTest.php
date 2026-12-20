@@ -39,7 +39,7 @@ final class StockServiceTest extends TestCase
         $stockrooms = new InMemoryStockroomRepository($levels->removeStockroom(...));
         $stockrooms->transactions = $transactions;
         $this->events = new RecordingDispatcher();
-        $this->stock = new StockService($levels, $stockrooms, $this->events);
+        $this->stock = new StockService($levels, $stockrooms, $this->events, new \Symfony\Component\Clock\NativeClock());
         $this->stockrooms = new StockroomService($stockrooms, $levels, $this->events, $transactions);
         $this->sofia = $this->stockrooms->create(new SaveStockroom('Sofia', 1, 2))->id;
         $this->berlin = $this->stockrooms->create(new SaveStockroom('Berlin', 3, 7))->id;

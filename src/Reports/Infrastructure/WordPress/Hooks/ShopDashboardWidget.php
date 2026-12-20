@@ -11,6 +11,7 @@ use OrillaCart\Reports\Application\Reports;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
+use Psr\Clock\ClockInterface;
 
 /**
  * The dashboard's "Shop" box for shop managers: today's and the last seven days' sales as the Reports screen
@@ -24,6 +25,7 @@ final readonly class ShopDashboardWidget
         private OrdersToDo $toDo,
         private LowStock $lowStock,
         private TemplateRenderer $templates,
+        private ClockInterface $clock,
     ) {}
 
     public function __invoke(): void
@@ -36,7 +38,7 @@ final readonly class ShopDashboardWidget
     public function render(): void
     {
         // By the site's calendar days, so a week across a change of the clocks is still seven days.
-        $day = new \DateTimeImmutable('today', wp_timezone());
+        $day = $this->clock->now()->setTimezone(wp_timezone())->setTime(0, 0);
         $today = $day->format('Y-m-d');
         $weekAgo = $day->modify('-6 days')->format('Y-m-d');
         $counts = $this->toDo->counts();

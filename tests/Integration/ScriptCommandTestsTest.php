@@ -22,7 +22,7 @@ final class ScriptCommandTestsTest extends RestTestCase
         $isolation = $container->get(TestIsolation::class);
         self::assertInstanceOf(Scripts::class, $scripts);
         self::assertInstanceOf(TestIsolation::class, $isolation);
-        $command = new ScriptCommand($scripts, new ScriptTests($scripts), $isolation);
+        $command = new ScriptCommand($scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $isolation);
         $source = <<<'OCS'
             extension "undone" { name: "Undone" }
             test "makes a product and orders it" fn() {

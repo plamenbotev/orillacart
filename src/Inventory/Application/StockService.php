@@ -40,8 +40,8 @@ final readonly class StockService
         private StockLevelRepository $levels,
         private StockroomRepository $stockrooms,
         private EventDispatcherInterface $events,
+        private ClockInterface $clock,
         private ?StockMovementRepository $movements = null,
-        private ?ClockInterface $clock = null,
     ) {}
 
     /** Deletes the movements older than the shop keeps its history (a setting); how many went. */
@@ -653,7 +653,7 @@ final readonly class StockService
         foreach ($this->stockrooms->all() as $stockroom) {
             $names[$stockroom->id()] = $stockroom->details()->name;
         }
-        $at = $this->clock?->now() ?? new \DateTimeImmutable();
+        $at = $this->clock->now();
         $this->movements->add(array_map(
             static fn(array $move): StockMovement => new StockMovement($move[0], $move[1], $names[$move[1]] ?? "#{$move[1]}", $move[2], $move[3], $note->reason, $note->orderId, $note->userId, $at),
             $moves,

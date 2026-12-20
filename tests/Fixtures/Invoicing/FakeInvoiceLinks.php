@@ -10,11 +10,11 @@ final class FakeInvoiceLinks implements InvoiceLinks
 {
     public function documentUrl(string $number, string $key): string
     {
-        return "https://shop.test/?orillacart_invoice={$number}&key={$key}";
+        return 'https://shop.test/?orillacart_invoice=' . rawurlencode($number) . '&key=' . rawurlencode($key);
     }
 
     public function xmlUrl(string $number, string $key): string
     {
-        return "https://shop.test/?orillacart_invoice={$number}&key={$key}&format=xml";
+        return $this->documentUrl($number, $key) . '&format=xml';
     }
 }

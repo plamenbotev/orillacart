@@ -6,6 +6,7 @@ namespace OrillaCart\Integrations\Infrastructure\WordPress;
 
 use OrillaCart\Integrations\Application\ClientDocuments;
 use OrillaCart\Shared\WordPress\OutboundRequests;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Client ID metadata documents fetched with WordPress's safe HTTP, which refuses the site's own network: at most
@@ -41,7 +42,7 @@ final readonly class WordPressClientDocuments implements ClientDocuments
         $control = \is_array($control) ? implode(',', array_filter($control, \is_string(...))) : $control;
         $seconds = preg_match('/max-age=(\d+)/', $control, $match) === 1 ? min(86400, (int) $match[1]) : 3600;
         if ($seconds > 0 && !str_contains($control, 'no-store')) {
-            set_transient($key, $document, $seconds);
+            Transients::keep($key, $document, $seconds);
         }
 
         return array_filter($document, \is_string(...), ARRAY_FILTER_USE_KEY);

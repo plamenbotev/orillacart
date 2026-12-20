@@ -6,6 +6,7 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\LinkCodes;
 use OrillaCart\Shared\Domain\IssuedTokens;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Link codes as transients, under the code's hash. delete_transient() says whether it deleted, so of two
@@ -21,7 +22,7 @@ final readonly class TransientLinkCodes implements LinkCodes
     public function issue(array $grant, int $seconds): string
     {
         $code = 'ulc_' . bin2hex(random_bytes(24));
-        set_transient(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
+        Transients::keep(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
 
         return $code;
     }
@@ -37,7 +38,7 @@ final readonly class TransientLinkCodes implements LinkCodes
         if ($grant === null || !delete_transient($key)) {
             return null;
         }
-        set_transient(self::SPENT . IssuedTokens::digest($code), ['client' => $grant['client'], 'customer' => $grant['customer']], self::SPENT_SECONDS);
+        Transients::keep(self::SPENT . IssuedTokens::digest($code), ['client' => $grant['client'], 'customer' => $grant['customer']], self::SPENT_SECONDS);
 
         return $grant;
     }

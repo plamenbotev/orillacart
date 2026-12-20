@@ -86,6 +86,48 @@ abstract class TranslationRepositoryContract extends TestCase
         $translations->forget(self::TYPE, [2]);
     }
 
+    /**
+     * PLAN 1197: the table compares field and locale names as its _ci collation does, so "Name" in "de_de" is the
+     * name in de_DE: found, and written over.
+     */
+    public function testFieldAndLocaleNamesMatchWhateverTheirLetterCase(): void
+    {
+        $translations = $this->translations();
+        $this->replaced(self::TYPE, 1, ['name' => ['de_DE' => 'Rot']]);
+
+        self::assertSame([1 => 'Rot'], $translations->values(self::TYPE, [1], 'Name', 'de_de'));
+        self::assertSame([1 => ['name' => 'Rot']], $translations->inLocale(self::TYPE, [1], 'DE_de'));
+
+        $this->replaced(self::TYPE, 1, ['NAME' => ['de_DE' => 'Blau']]);
+        self::assertSame([1 => 'Blau'], $translations->values(self::TYPE, [1], 'name', 'de_DE'), 'the field written over, not kept beside');
+        self::assertCount(1, $translations->all(self::TYPE, [1])[1] ?? [], 'one field');
+    }
+
+    /**
+     * PLAN 1195: a translation and a service's copy are written in the caller's transaction, as every write of a
+     * repository's, so an object's change and its translations are kept together or not at all; outside one they
+     * are refused, here as in the database.
+     */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $translations = $this->translations();
+        $refused = 0;
+        foreach ([
+            static fn() => $translations->replace(self::TYPE, 1, ['name' => ['de_DE' => 'Blau']]),
+            static fn() => $translations->keepServiceCopies(self::TYPE, 1, ['name' => ['de_DE' => 'Blau']]),
+        ] as $write) {
+            try {
+                $write();
+            } catch (\LogicException) {
+                ++$refused;
+            }
+        }
+
+        self::assertSame(2, $refused, 'every write outside a transaction is refused');
+        self::assertSame([], $translations->all(self::TYPE, [1]), 'nothing kept');
+        self::assertSame([], $translations->serviceCopies(self::TYPE, [1]), 'no copy kept');
+    }
+
     public function testNothingIsKeptOfATransactionThatFailed(): void
     {
         $translations = $this->translations();

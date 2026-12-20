@@ -205,7 +205,7 @@ final class CartRulesTest extends TestCase
         $cart = $this->shop->cartReads->cart($owner)->cart;
         self::assertSame([CartViews::UNCHECKED], $cart->refusals);
         self::assertFalse($cart->orderable);
-        $heard = $this->shop->closedFailures->since(new \DateTimeImmutable('-1 hour'));
+        $heard = $this->shop->closedFailures->since($this->shop->clock->now()->modify('-1 hour'));
         self::assertSame(['cart_rule:age_check'], array_column($heard, 'id'), 'the shop manager hears of a rule that stops every cart');
         self::assertStringContainsString('register down', $heard[0]['what'] ?? '');
         try {

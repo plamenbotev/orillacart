@@ -37,8 +37,8 @@ final readonly class ScriptRunner
         private PackageService $packages,
         private LoggerInterface $logger,
         private Transactions $transactions,
+        private ClockInterface $clock,
         private ?RunLog $log = null,
-        private ?ClockInterface $clock = null,
         private ?ReadOnlyRequest $readOnly = null,
         private ?Captures $captures = null,
         private ?Recordings $recordings = null,
@@ -73,7 +73,7 @@ final readonly class ScriptRunner
         $package = $loaded->package;
         $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest));
         $script = null;
-        $now = $this->clock?->now() ?? new \DateTimeImmutable();
+        $now = $this->clock->now();
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder(Debugging::secrets($package, $loaded->manifest)) : null;
         try {
@@ -138,7 +138,7 @@ final readonly class ScriptRunner
         }
         $scripts = $loaded->package->runningScripts();
         $what = self::what($loaded, $method);
-        $now = $this->clock?->now() ?? new \DateTimeImmutable();
+        $now = $this->clock->now();
         // An error says where it happened; a refusal or "unavailable" is an answer, said as the script said it.
         $located = $message !== null && \in_array($outcome, [ExtensionRun::ERROR, ExtensionRun::STOPPED], true) ? Debugging::located($message, $scripts, $stack) : $message;
         $recordings = $this->recordings;

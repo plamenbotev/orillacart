@@ -7,9 +7,12 @@ namespace OrillaCart\Tests\Fixtures\Payment;
 use OrillaCart\Payment\Domain\PaymentMethod;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryPaymentMethodRepository implements PaymentMethodRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<string, PaymentMethod> */
     private array $methods = [];
 
@@ -28,6 +31,7 @@ final class InMemoryPaymentMethodRepository implements PaymentMethodRepository
 
     public function save(PaymentMethod $method): void
     {
+        $this->written('A payment method');
         MappedKeys::refuseDuplicate($method, $this->methods);
         if ($method->id() === null) {
             new \ReflectionProperty(PaymentMethod::class, 'id')->setValue($method, \count($this->methods) + 1);

@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\GiftCards;
 
 use OrillaCart\GiftCards\Domain\GiftCardSettings;
 use OrillaCart\GiftCards\Domain\GiftCardSettingsRepository;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 final class MemoryGiftCardSettings implements GiftCardSettingsRepository
 {
+    use RolledBackWithTransactions;
+
     public GiftCardSettings $settings;
 
     public function __construct()

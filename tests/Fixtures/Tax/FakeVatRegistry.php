@@ -13,7 +13,7 @@ use OrillaCart\Tests\Fixtures\Outbound;
  */
 final class FakeVatRegistry implements VatRegistry
 {
-    /** @var array<string, string> registered names, by number with prefix */
+    /** @var array<string, ?string> registered names, by number with prefix; null for a business VIES gives no name of */
     public array $known = [];
     public bool $answers = true;
     /** @var list<string> the numbers asked about */
@@ -27,7 +27,7 @@ final class FakeVatRegistry implements VatRegistry
             return new VatCheck(VatCheck::UNAVAILABLE, $prefix . $number);
         }
 
-        return isset($this->known[$prefix . $number])
+        return \array_key_exists($prefix . $number, $this->known)
             ? new VatCheck(VatCheck::VALID, $prefix . $number, $this->known[$prefix . $number])
             : new VatCheck(VatCheck::INVALID, $prefix . $number);
     }

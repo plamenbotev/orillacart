@@ -18,7 +18,7 @@ final class InMemoryPendingAccountsTest extends PendingAccountRepositoryContract
     protected function setUp(): void
     {
         $this->accounts = new InMemoryPendingAccounts();
-        $this->transactions = new ImmediateTransactions();
+        $this->accounts->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function pendingAccounts(): PendingAccountRepository

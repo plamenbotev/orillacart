@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Settings;
 
 use OrillaCart\Settings\Domain\LegalSettings;
 use OrillaCart\Settings\Domain\LegalSettingsRepository;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 final class InMemoryLegalSettings implements LegalSettingsRepository
 {
+    use RolledBackWithTransactions;
+
     /** @param list<int> $pages the ids that are pages */
     public function __construct(
         public LegalSettings $settings = new LegalSettings(),

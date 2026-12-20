@@ -57,6 +57,13 @@ parameters:
             allowIn:
                 - src/Notifications/Infrastructure/WordPress/WordPressMailer.php
         -
+            function: 'set_transient()'
+            message: 'WordPress keeps a transient of 0 seconds for ever: keep it through Shared\WordPress\Transients::keep(), which refuses less than a second (PLAN 1193)'
+            allowIn:
+                - src/Shared/WordPress/Transients.php
+                # A test sets up what the site would hold.
+                - tests/*
+        -
             function:
                 - 'date_default_timezone_get()'
                 - 'date_default_timezone_set()'
@@ -77,6 +84,10 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: OrillaCart\Tools\PHPStan\ZonedDatesRule
+        tags: [phpstan.rules.rule]
+    # Design 79, PLAN 1192: now is the shop's clock's, not the server's.
+    -
+        class: OrillaCart\Tools\PHPStan\ClockedNowRule
         tags: [phpstan.rules.rule]
     -
         class: OrillaCart\Tools\PHPStan\CalledFromOutside

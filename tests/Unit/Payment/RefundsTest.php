@@ -68,7 +68,7 @@ final class RefundsTest extends TestCase
     public function testARefundPayPalRefusesChangesNothing(): void
     {
         $order = $this->paidWithPayPal(1);
-        $this->shop->payPalApi->refuses = 'The payment is too old to refund through PayPal.';
+        $this->shop->payPalApi->refuses = 'REFUND_TIME_LIMIT_EXCEEDED';
 
         try {
             $this->shop->refunds->refund($order, new MakeRefund('8'), 7);

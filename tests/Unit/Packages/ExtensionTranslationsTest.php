@@ -92,10 +92,12 @@ final class ExtensionTranslationsTest extends TestCase
     private ExtensionTranslations $translations;
     private Scripts $scripts;
     private PackageRepository $repository;
+    private ImmediateTransactions $transactions;
 
     protected function setUp(): void
     {
         $this->records = new InMemoryTranslations()->add(new ExtensionWordTypes());
+        $this->records->transactions = $this->transactions = new ImmediateTransactions();
         $this->locale = new FakeLanguages('en_US');
         $content = new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale);
         $this->package = new Package('greeter', 'Greeter', new \DateTimeImmutable('2026-11-09'));
@@ -186,14 +188,14 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testAScriptsWordsAreTheExtensionsTranslationThenTheShopsThenAsWritten(): void
     {
-        $this->records->replace(ExtensionWordTypes::TYPE, 7, [
+        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
             ExtensionWord::field(ExtensionWord::keyOf('Hello %s')) => ['de_DE' => 'Hallo %s'],
             ExtensionWord::field(ExtensionWord::keyOf('Post', null, 'a verb')) => ['de_DE' => 'Senden'],
             ExtensionWord::field(ExtensionWord::keyOf('Greeting')) => ['de_DE' => 'Gruß'],
             ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items')) => ['pl_PL' => '%d produkt'],
             ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 1) => ['pl_PL' => '%d produkty'],
             ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => ['pl_PL' => '%d produktów'],
-        ]);
+        ]));
         $script = $this->scripts->load(self::SCRIPT . "\n", 'greeter', RunSetup::granted(new Grant('greeter')));
 
         self::assertSame(['Hello Ana', '1 item', '5 items', 'Post Free shipping Greeting', 'en_US'], [$script->run('fn_hello', 'Ana'), $script->run('fn_items', 1), $script->run('fn_items', 5), $script->run('fn_post'), $script->run('fn_where')], 'the default language: as written');
@@ -203,18 +205,18 @@ final class ExtensionTranslationsTest extends TestCase
 
         $this->locale->locale = 'pl_PL';
         self::assertSame(['1 produkt', '3 produkty', '5 produktów', '22 produkty'], [$script->run('fn_items', 1), $script->run('fn_items', 3), $script->run('fn_items', 5), $script->run('fn_items', 22)], 'Polish has three forms');
-        $this->records->replace(ExtensionWordTypes::TYPE, 7, [ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => []]);
+        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => []]));
         $this->translations->changed('greeter');
         self::assertSame('5 produkty', $script->run('fn_items', 5), 'a form left empty takes the nearest filled one before it');
     }
 
     public function testDeclaredWordsAreShownTranslated(): void
     {
-        $this->records->replace(ExtensionWordTypes::TYPE, 7, [
+        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
             ExtensionWord::field(ExtensionWord::keyOf('Greeting')) => ['de_DE' => 'Gruß'],
             ExtensionWord::field(ExtensionWord::keyOf('Warm')) => ['de_DE' => 'Warm (de)'],
             ExtensionWord::field(ExtensionWord::keyOf('Tickets')) => ['de_DE' => 'Tickets (de)'],
-        ]);
+        ]));
         $this->locale->locale = 'de_DE';
         $class = $this->scripts->load(self::SCRIPT . "\n", 'greeter')::class;
         $loaded = LoadedPackage::of($this->package, $class, PackageManifest::ofClass($class), $this->translations);
@@ -247,7 +249,7 @@ final class ExtensionTranslationsTest extends TestCase
     public function testTranslationsAreSavedByWordAndLanguageWithTheirFormsAndListed(): void
     {
         $words = new ExtensionWords($this->scripts, new TwigTemplateWords(self::twig($this->translations)));
-        $service = new PackageTranslations($this->repository, $words, new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale), $this->translations);
+        $service = new PackageTranslations($this->repository, $words, new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale), $this->translations, $this->transactions);
         $item = ExtensionWord::keyOf('%d item', '%d items');
         $hello = ExtensionWord::keyOf('Hello %s');
 
@@ -277,17 +279,17 @@ final class ExtensionTranslationsTest extends TestCase
         // An import takes what it can: words it does not have and forms beyond the language's are left.
         $service->import($this->package, ['0123456789abcdef' => ['de_DE' => 'x'], $item => ['de_DE' => ['%d Stück', '%d Stück', 'drei']]]);
         self::assertSame(['%d Stück', '%d Stück'], $service->export($this->package)[$item]['de_DE']);
-        $service->forget($this->package);
+        $this->transactions->run(fn() => $service->forget($this->package));
         self::assertSame([], $service->export($this->package));
     }
 
     public function testAnExtensionsTemplatesReadItsWordsAndThePluginsAreLeftAlone(): void
     {
-        $this->records->replace(ExtensionWordTypes::TYPE, 7, [
+        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
             ExtensionWord::field(ExtensionWord::keyOf('Thanks')) => ['de_DE' => 'Danke'],
             ExtensionWord::field(ExtensionWord::keyOf('%d day', '%d days')) => ['de_DE' => '%d Tag'],
             ExtensionWord::field(ExtensionWord::keyOf('%d day', '%d days'), 1) => ['de_DE' => '%d Tage'],
-        ]);
+        ]));
         $this->locale->locale = 'de_DE';
         $twig = self::twig($this->translations, ['x/greeter/note.html.twig' => $this->package->file('templates/note.html.twig')?->content() ?? '', 'x/greeter/bad.html.twig' => '{{ __(name) }}'], ['plugin.html.twig' => "{{ __('Thanks') }}"]);
 

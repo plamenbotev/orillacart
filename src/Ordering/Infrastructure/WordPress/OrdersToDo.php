@@ -6,6 +6,7 @@ namespace OrillaCart\Ordering\Infrastructure\WordPress;
 
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * What waits for the shop: orders to ship (processing) and orders that need attention, for the admin bar and
@@ -30,7 +31,7 @@ final readonly class OrdersToDo
             'ship' => $this->orders->orders(new OrderQuery(status: 'processing', perPage: 1), true)->total,
             'attention' => $this->orders->orders(new OrderQuery(perPage: 1, attention: true), true)->total,
         ];
-        set_transient(self::CACHE, $counts, MINUTE_IN_SECONDS);
+        Transients::keep(self::CACHE, $counts, MINUTE_IN_SECONDS);
 
         return $counts;
     }

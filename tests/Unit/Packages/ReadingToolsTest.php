@@ -80,7 +80,7 @@ final class ReadingToolsTest extends TestCase
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($packages, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions());
         $routes = new ScriptedRoutes($service);
-        $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions()));
+        $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock()));
         $source = new ScriptedRouteToolSource($routes, $handler, new FakeAuthorization(true, [Capability::MANAGE_SHOP], 1));
         $tool = $source->tools()[0];
         self::assertSame([true, null], [$tool->readOnly, $tool->risk], 'listed as reading: nobody is asked');

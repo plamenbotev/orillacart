@@ -6,9 +6,12 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\CustomerNote;
 use OrillaCart\Customers\Domain\CustomerNoteRepository;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryCustomerNotes implements CustomerNoteRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, CustomerNote> */
     public array $notes = [];
     private int $nextId = 1;
@@ -29,6 +32,7 @@ final class InMemoryCustomerNotes implements CustomerNoteRepository
 
     public function save(CustomerNote $note): void
     {
+        $this->written('A customer note');
         $id = new \ReflectionProperty(CustomerNote::class, 'id');
         if ($id->getValue($note) === null) {
             $id->setValue($note, $this->nextId++);
@@ -38,11 +42,13 @@ final class InMemoryCustomerNotes implements CustomerNoteRepository
 
     public function remove(CustomerNote $note): void
     {
+        $this->written('A customer note');
         unset($this->notes[$note->id()]);
     }
 
     public function removeOfCustomer(int $customerId): void
     {
+        $this->written('A customer note');
         $this->notes = array_filter($this->notes, static fn(CustomerNote $note): bool => $note->customerId() !== $customerId);
     }
 }

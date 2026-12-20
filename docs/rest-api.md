@@ -123,7 +123,7 @@ The logged-in customer's orders, newest first. Whatever customer the query names
   - `delivery_from` (string|null): a date, Y-m-d
   - `delivery_until` (string|null): a date, Y-m-d
   - `has` (string|null): matches `/^[a-z][a-z0-9_]{0,39}(,[a-z][a-z0-9_]{0,39}){0,19}$/`
-  - `currency` (string|null): matches `/^[A-Z]{3}$/`
+  - `currency` (string|null): matches `/^[A-Z]{3}$/D`
   - `test` (string|null): one of yes, no
   - `source` (string|null): matches `/^[a-z][a-z0-9_]{0,19}(:[a-z0-9]([a-z0-9.-]{0,77}[a-z0-9])?)?$/D`
   - `after` (int|null): more than 0
@@ -1659,7 +1659,7 @@ Lists a page of orders, newest first, found by number, customer, product and mor
   - `delivery_from` (string|null): a date, Y-m-d
   - `delivery_until` (string|null): a date, Y-m-d
   - `has` (string|null): matches `/^[a-z][a-z0-9_]{0,39}(,[a-z][a-z0-9_]{0,39}){0,19}$/`
-  - `currency` (string|null): matches `/^[A-Z]{3}$/`
+  - `currency` (string|null): matches `/^[A-Z]{3}$/D`
   - `test` (string|null): one of yes, no
   - `source` (string|null): matches `/^[a-z][a-z0-9_]{0,19}(:[a-z0-9]([a-z0-9.-]{0,77}[a-z0-9])?)?$/D`
   - `after` (int|null): more than 0
@@ -2597,7 +2597,7 @@ Replaces all the shop's settings in one go, so every field must be sent. It can 
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `currency` (string): required; matches `/^[A-Z]{3}$/`
+  - `currency` (string): required; matches `/^[A-Z]{3}$/D`
   - `fewer_decimals` (int|null): required; 0 or more
   - `weight_unit` (string): required; one of kg, g, lb, oz
   - `dimension_unit` (string): required; one of cm, m, mm, in
@@ -3379,7 +3379,7 @@ The objects fields above take.
 
 ### OfferedCurrencyView
 
-- `code` (string): required; matches `/^[A-Z]{3}$/`
+- `code` (string): required; matches `/^[A-Z]{3}$/D`
 - `rate` (string): required; matches `/^\d{1,8}(\.\d{1,8})?$/`
 - `rounding` (string): one of decimals, whole, ninety_nine; default 'decimals'
 

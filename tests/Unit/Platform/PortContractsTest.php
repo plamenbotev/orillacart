@@ -23,10 +23,12 @@ final class PortContractsTest extends TestCase
 
     /**
      * What the tests implement only to be the subject of the code under test, not to stand in for the shop's own
-     * side: a payment provider or a carrier an extension adds, a job's handler. The shop's own implementations are
-     * other providers, so no contract can hold them alike.
+     * side: a payment provider, a carrier or a mailing list an extension adds, a job's handler. The shop's own
+     * implementations are other providers, so no contract can hold them alike.
      */
     private const array NOT_STAND_INS = [
+        'OrillaCart\\Extension\\Marketing\\MailingList',
+        'OrillaCart\\Extension\\Marketing\\ForgetsSubscribers',
         'OrillaCart\\Extension\\Payment\\PaymentGateway',
         'OrillaCart\\Extension\\Payment\\HandlesReturns',
         'OrillaCart\\Extension\\Payment\\ConfirmsNotifications',
@@ -45,50 +47,7 @@ final class PortContractsTest extends TestCase
      * shipping, then the rest). Not a baseline: a port leaves the list when its contract is written, and the test
      * fails while a covered port stays on it or a new fake's port is missing from it.
      */
-    private const array NOT_YET_HELD = [
-        'OrillaCart\\Ordering\\Application\\OrderLinks',
-        'OrillaCart\\Ordering\\Application\\OrderLookups',
-        'OrillaCart\\Payment\\Application\\PayPal\\PayPalApi',
-        'OrillaCart\\Payment\\Application\\PaymentUrls',
-        'OrillaCart\\Payment\\Application\\Stripe\\StripeApi',
-        'OrillaCart\\Cart\\Application\\CartLinks',
-        'OrillaCart\\Customers\\Application\\AccountMail',
-        'OrillaCart\\Checkout\\Application\\EmailConfirmationLinks',
-        'OrillaCart\\Extension\\Marketing\\ForgetsSubscribers',
-        'OrillaCart\\Extension\\Marketing\\MailingList',
-        'OrillaCart\\Geography\\Domain\\CountryRepository',
-        'OrillaCart\\GiftCards\\Application\\GiftCardMail',
-        'OrillaCart\\Invoicing\\Application\\InvoiceLinks',
-        'OrillaCart\\Invoicing\\Application\\InvoicePdfs',
-        'OrillaCart\\Newsletter\\Application\\ConfirmLinks',
-        'OrillaCart\\Notifications\\Application\\Mailer',
-        'OrillaCart\\Notifications\\Application\\Site',
-        'OrillaCart\\Platform\\Pdf\\InvoiceFonts',
-        'OrillaCart\\Returns\\Application\\WithdrawalLinks',
-        'OrillaCart\\Settings\\Application\\CurrencyChoice',
-        'OrillaCart\\Settings\\Application\\ShopCalendar',
-        'OrillaCart\\Shared\\Extension\\ClosedFailures',
-        'OrillaCart\\Shared\\Extension\\InstalledExtensions',
-        'OrillaCart\\Shared\\Files\\PrivateFiles',
-        'OrillaCart\\Shared\\Http\\Security\\Authorization',
-        'OrillaCart\\Shared\\Http\\Security\\CsrfProtection',
-        'OrillaCart\\Shared\\Http\\Security\\RateLimiter',
-        'OrillaCart\\Shared\\I18n\\ContentLanguages',
-        'OrillaCart\\Shared\\Lifecycle\\AfterResponse',
-        'OrillaCart\\Shared\\Lifecycle\\Languages',
-        'OrillaCart\\Shared\\Persistence\\LoadedEntities',
-        'OrillaCart\\Shared\\Persistence\\OnceKept',
-        'OrillaCart\\Shared\\Persistence\\Transactions',
-        'OrillaCart\\Shared\\Users\\ShopManagers',
-        'OrillaCart\\Shared\\Users\\StaffRoleStore',
-        'OrillaCart\\Shared\\Users\\StaffRoles',
-        'OrillaCart\\Shared\\Users\\UserNames',
-        'OrillaCart\\Shared\\View\\EditedTemplates',
-        'OrillaCart\\Tax\\Application\\ExemptionMail',
-        'OrillaCart\\Tax\\Application\\TaxQuoteCache',
-        'OrillaCart\\Tax\\Application\\VatRegistry',
-        'OrillaCart\\Tax\\Domain\\TaxRefundReports',
-    ];
+    private const array NOT_YET_HELD = [];
 
     public function testEveryContractRunsOnTheFakeAndOnTheRealSide(): void
     {

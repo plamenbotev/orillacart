@@ -9,6 +9,7 @@ use OrillaCart\Shared\Files\StorageCheck;
 use OrillaCart\Shared\Files\StoredFile;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Keeps private files on the server's disk, where no web server can reach them when possible:
@@ -66,7 +67,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
 
     public function path(string $key): ?string
     {
-        if (preg_match('/^[a-f0-9]{32}$/', $key) !== 1 || $this->unclaimed() !== null) {
+        if (!StoredFile::isKey($key) || $this->unclaimed() !== null) {
             return null;
         }
         $path = $this->directory() . '/' . $key;
@@ -109,7 +110,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
             return new StorageCheck($location, $directory, null, $rule);
         }
         $reachable = wp_remote_retrieve_response_code($response) === 200 && str_contains(wp_remote_retrieve_body($response), self::PROBE_CONTENT);
-        set_transient(self::CHECK_TRANSIENT, ['reachable' => $reachable], DAY_IN_SECONDS);
+        Transients::keep(self::CHECK_TRANSIENT, ['reachable' => $reachable], DAY_IN_SECONDS);
 
         return new StorageCheck($location, $directory, $reachable, $rule);
     }
@@ -229,7 +230,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
         if (is_dir($directory) && $this->ours($directory)) {
             $files = scandir($directory);
             foreach ($files === false ? [] : $files as $file) {
-                if (preg_match('/^[a-f0-9]{32}$/', $file) === 1 || \in_array($file, [...self::DENY_FILES, self::PROBE, self::MARKER], true)) {
+                if (StoredFile::isKey($file) || \in_array($file, [...self::DENY_FILES, self::PROBE, self::MARKER], true)) {
                     wp_delete_file($directory . '/' . $file);
                 }
             }

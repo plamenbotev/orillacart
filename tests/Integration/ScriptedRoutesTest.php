@@ -385,7 +385,7 @@ final class ScriptedRoutesTest extends RestTestCase
     {
         $currencies = self::kernel()->container()->get(\OrillaCart\Settings\Application\Currencies::class);
         self::assertInstanceOf(\OrillaCart\Settings\Application\Currencies::class, $currencies);
-        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers($currencies, self::createStub(\OrillaCart\Shared\I18n\ContentLanguages::class));
+        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers($currencies, self::createStub(\OrillaCart\Shared\I18n\ContentLanguages::class), new \Symfony\Component\Clock\NativeClock());
         $path = static fn(int $id): string => '/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
         // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
         for ($id = 1; $id <= 501; ++$id) {

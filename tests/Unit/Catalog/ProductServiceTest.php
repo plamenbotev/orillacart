@@ -69,7 +69,7 @@ final class ProductServiceTest extends TestCase
         $carriers = new InMemoryCarrierRepository();
         $groups->transactions = $classes->transactions = $carriers->transactions = $transactions;
         $this->taxGroups = new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $this->events, $transactions);
-        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService($classes, $carriers, $this->events, $transactions), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
+        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService($classes, $carriers, $this->events, $transactions), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->in($transactions)->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none(), new \Symfony\Component\Clock\NativeClock());
         $this->sets = new AttributeSetService($setRepository, $productRepository, $this->events, $texts, $transactions, FakeTranslationService::none());
     }
 

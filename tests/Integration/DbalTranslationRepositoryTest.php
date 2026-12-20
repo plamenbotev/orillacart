@@ -25,7 +25,7 @@ final class DbalTranslationRepositoryTest extends TranslationRepositoryContract
 
     protected function translations(): TranslationRepository
     {
-        return new DbalTranslationRepository($this->entities(), $this->transactions());
+        return new DbalTranslationRepository($this->entities());
     }
 
     private function clean(): void

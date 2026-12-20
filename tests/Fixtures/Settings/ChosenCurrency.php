@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Settings;
 
 use OrillaCart\Settings\Application\CurrencyChoice;
+use OrillaCart\Shared\Domain\Currency;
 
 final class ChosenCurrency implements CurrencyChoice
 {
@@ -15,8 +16,11 @@ final class ChosenCurrency implements CurrencyChoice
         return $this->currency;
     }
 
+    /** As the shop's: a currency's code alone is taken. */
     public function choose(string $currency): void
     {
-        $this->currency = $currency;
+        if (Currency::isCode($currency)) {
+            $this->currency = $currency;
+        }
     }
 }

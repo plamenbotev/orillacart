@@ -11,6 +11,7 @@ use OrillaCart\Platform\Domain\RateLimitWindow;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Persistence\Transactions;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
@@ -134,6 +135,7 @@ final readonly class TransientRateLimiter implements RateLimiter
         private \Closure $entityManager,
         #[AutowireServiceClosure(Transactions::class)]
         private \Closure $transactions,
+        private ClockInterface $clock,
     ) {}
 
     public function hit(string $guard, string $caller, ?array $limit = null): ?int
@@ -145,7 +147,7 @@ final readonly class TransientRateLimiter implements RateLimiter
         }
         [$max, $seconds] = $limit;
         $caller = self::network($caller);
-        $now = time();
+        $now = $this->clock->now()->getTimestamp();
         $window = intdiv($now, $seconds);
         $ends = ($window + 1) * $seconds;
         $bucket = md5("{$guard}|{$caller}|{$window}");

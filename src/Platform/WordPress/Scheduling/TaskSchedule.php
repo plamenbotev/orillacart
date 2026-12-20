@@ -8,6 +8,7 @@ use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
 use OrillaCart\Shared\Container\LocatedServices;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\WordPress\ScheduledTask;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -22,6 +23,7 @@ final readonly class TaskSchedule implements LifecycleListener
     public function __construct(
         #[AutowireLocator(ScheduledTask::TAG, indexAttribute: TaggedKeyPass::KEY)]
         private ServiceLocator $tasks,
+        private ClockInterface $clock,
     ) {}
 
     public function activate(): void
@@ -31,7 +33,7 @@ final readonly class TaskSchedule implements LifecycleListener
                 throw new \LogicException(\sprintf('%s is not a scheduled task.', $class));
             }
             if (wp_next_scheduled($hook) === false) {
-                wp_schedule_event(time() + 60, $class::recurrence(), $hook);
+                wp_schedule_event($this->clock->now()->getTimestamp() + 60, $class::recurrence(), $hook);
             }
         }
     }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures;
 
+use Doctrine\DBAL\Exception\RetryableException;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
+use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -65,44 +68,51 @@ final class ImmediateTransactions implements Transactions, OnceKept
             foreach (array_pop($this->held) ?? [] as $state) {
                 self::restore($state);
             }
-            $this->end(array_pop($this->ended) ?? []);
+            // As AfterCommit: a failure of what waited is logged there, never told in place of the work's own.
+            $this->end([], array_pop($this->ended) ?? []);
 
             throw $e;
         }
         --$this->depth;
         --self::$open;
         array_pop($this->held);
-        $kept = array_pop($this->kept) ?? [];
-        $ended = array_pop($this->ended) ?? [];
-        if ($this->kept !== []) {
-            // A savepoint: kept only if the transaction around it is.
-            $this->kept[array_key_last($this->kept)] = [...$this->kept[array_key_last($this->kept)], ...$kept];
-        } else {
-            foreach ($kept as $then) {
-                $then();
-            }
+        $failure = $this->end(array_pop($this->kept) ?? [], array_pop($this->ended) ?? []);
+        if ($failure !== null) {
+            throw $failure;
         }
-        $this->end($ended);
 
         return $result;
     }
 
     /**
-     * What waited for the end of a transaction that ended: it waits for the one around it, or runs when it was the
-     * outermost.
+     * What waited for a transaction that ended: in a savepoint it waits for the one around it; when it was the
+     * outermost, each runs, the rest too when one fails, as AfterCommit does (PLAN 1160).
      *
-     * @param list<\Closure(): void> $ended
+     * @param list<\Closure(): void> $kept  what waited for it to be kept: nothing when it rolled back
+     * @param list<\Closure(): void> $ended what waited for it to end
+     *
+     * @return \Throwable|null the first failure of that work
      */
-    private function end(array $ended): void
+    private function end(array $kept, array $ended): ?\Throwable
     {
-        if ($this->ended !== []) {
-            $this->ended[array_key_last($this->ended)] = [...$this->ended[array_key_last($this->ended)], ...$ended];
+        $around = array_key_last($this->ended);
+        if ($around !== null) {
+            // A savepoint: kept only if the transaction around it is (both lists grow and shrink together).
+            $this->kept[$around] = [...$this->kept[$around] ?? [], ...$kept];
+            $this->ended[$around] = [...$this->ended[$around], ...$ended];
 
-            return;
+            return null;
         }
-        foreach ($ended as $then) {
-            $then();
+        $failure = null;
+        foreach ([...$kept, ...$ended] as $then) {
+            try {
+                $then();
+            } catch (\Throwable $e) {
+                $failure ??= $e;
+            }
         }
+
+        return $failure;
     }
 
     public function afterwards(\Closure $work): void
@@ -255,9 +265,21 @@ final class ImmediateTransactions implements Transactions, OnceKept
         $this->kept[array_key_last($this->kept)][] = $then;
     }
 
+    /** As DoctrineTransactions: the outermost work refused for a record changed meanwhile, or given up by the database, runs once more. */
     public function runRetrying(callable $work): mixed
     {
-        return $this->run($work);
+        if ($this->depth > 0) {
+            return $this->run($work);
+        }
+        try {
+            return $this->run($work);
+        } catch (ChangedMeanwhile|RetryableException) {
+            try {
+                return $this->run($work);
+            } catch (RetryableException $e) {
+                throw new Contention($e);
+            }
+        }
     }
 
     /**

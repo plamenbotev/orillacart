@@ -15,7 +15,7 @@ final class WpmlStringFunctions
     public static array $translations = [];
     /** @var array<int, array<string, array{value: string, status: int}>> WPML's translations by string id and language */
     public static array $finished = [];
-    /** @var array<string, int> the strings' ids by name; 77 for any other */
+    /** @var array<string, int> the strings' ids by their package's context and name ("context|name"), or by name; 77 for any other */
     public static array $ids = [];
 
     public static function load(): void

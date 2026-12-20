@@ -40,7 +40,7 @@ final class FakePayPalApi implements PayPalApi
     public int $verifications = 0;
     /** @var array<string, array{capture: string, amount: string, currency: string}> refunds taken, by request id */
     public array $refunds = [];
-    /** Why PayPal refuses the next refunds; null: it takes them. */
+    /** PayPal's issue for the refunds it refuses next (REFUND_TIME_LIMIT_EXCEEDED), as it names it; null: it takes them. */
     public ?string $refuses = null;
     /** The HTTP status it refuses them with: 422 a no, 409 still working on the same request id. */
     public int $refusalStatus = 422;
@@ -75,6 +75,8 @@ final class FakePayPalApi implements PayPalApi
         }
         $this->created[] = $request;
         $id = 'PAYPAL-' . \count($this->created);
+        // As PayPal: the order is known from now on, awaiting the buyer, until a test says otherwise.
+        $this->orderStatus[$id] ??= 'PAYER_ACTION_REQUIRED';
 
         return new PayPalOrder($id, $this->approveUrl ?? "https://www.sandbox.paypal.com/checkoutnow?token={$id}");
     }
@@ -89,6 +91,10 @@ final class FakePayPalApi implements PayPalApi
             $while();
         }
         $this->captured[] = $orderId;
+        // As PayPal: a captured order is completed, whatever its capture's own status.
+        if (isset($this->orderStatus[$orderId])) {
+            $this->orderStatus[$orderId] = 'COMPLETED';
+        }
         $index = (int) substr($orderId, \strlen('PAYPAL-')) - 1;
         $request = $this->created[$index] ?? throw new PaymentProviderUnavailable('PayPal', 'unknown order');
 
@@ -99,7 +105,7 @@ final class FakePayPalApi implements PayPalApi
     {
         $this->reach();
         if ($this->refuses !== null) {
-            throw new PayPalRefused($this->refusalStatus, '', $this->refuses);
+            throw new PayPalRefused($this->refusalStatus, $this->refuses, 'The requested action could not be performed, semantically incorrect, or failed business validation.');
         }
         // PayPal refunds once per request id.
         $this->refunds[$requestId] ??= ['capture' => $captureId, 'amount' => $amount, 'currency' => $currency];

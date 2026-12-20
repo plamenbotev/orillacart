@@ -175,13 +175,13 @@ final readonly class AbandonedCarts
     /** Forgets an email given at checkout, as a privacy request asks. */
     public function forgetEmail(string $email): int
     {
-        return $this->abandoned->forgetEmail(strtolower(trim($email)));
+        return $this->transactions->run(fn(): int => $this->abandoned->forgetEmail(strtolower(trim($email))));
     }
 
     /** The carts a deleted customer left at checkout no longer name the account; they keep their email. */
     public function forgetCustomer(int $customerId): void
     {
-        $this->abandoned->forgetCustomer($customerId);
+        $this->transactions->run(fn() => $this->abandoned->forgetCustomer($customerId));
     }
 
     /** Deletes the records of carts left before the shop's history begins (a setting); how many went. */

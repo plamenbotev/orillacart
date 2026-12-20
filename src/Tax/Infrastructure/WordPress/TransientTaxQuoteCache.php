@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Infrastructure\WordPress;
 
+use OrillaCart\Shared\WordPress\Transients;
 use OrillaCart\Tax\Application\TaxQuoteCache;
 
 /**
@@ -40,7 +41,7 @@ final readonly class TransientTaxQuoteCache implements TaxQuoteCache
 
     public function put(string $key, array $rows, int $seconds): void
     {
-        set_transient(self::name($key), $rows, $seconds);
+        Transients::keep(self::name($key), $rows, $seconds);
     }
 
     /** Transient names are at most 172 characters. */

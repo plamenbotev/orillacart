@@ -84,9 +84,9 @@ final class ProductQuotesTest extends TestCase
         $events = new RecordingDispatcher();
         $this->content = new InMemoryProductContent([10 => ['Mug', true], 20 => ['Hoodie', true], 30 => ['Draft', false]]);
         $taxGroups = new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $events, $transactions);
-        $this->products = new ProductService($productRepository, $sets, $this->content, $taxGroups, new ShippingClassService($classes, $carriers, $events, $transactions), $events, $translations = new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
+        $this->products = new ProductService($productRepository, $sets, $this->content, $taxGroups, new ShippingClassService($classes, $carriers, $events, $transactions), $events, $translations = new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->in($transactions)->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none(), new \Symfony\Component\Clock\NativeClock());
         $levels = new InMemoryStockLevelRepository($transactions);
-        $this->stock = new StockService($levels, $stockrooms, $events);
+        $this->stock = new StockService($levels, $stockrooms, $events, new \Symfony\Component\Clock\NativeClock());
         $this->stockroom = new StockroomService($stockrooms, $levels, $events, $transactions)->create(new SaveStockroom('Sofia'))->id;
         $this->settings = new InMemorySettingsRepository(StoreSettings::defaults());
         $clock = new MockClock('2026-10-17 12:00:00 UTC');

@@ -67,7 +67,7 @@ final class ShippingQuotesTest extends TestCase
         $records->transactions = $classes->transactions = $groups->transactions = $transactions = new ImmediateTransactions();
         $this->method = new TestShipMethod();
         $methods = new ShippingMethods(new FixedExtensions(methods: [$this->method]));
-        $texts = new ShippingTexts(new ContentTranslations($translations = new InMemoryTranslations()->add(new CarrierTranslations(), new RateTranslations()), $translations, new FakeContentLanguages([]), new FakeLanguages()));
+        $texts = new ShippingTexts(new ContentTranslations($translations = new InMemoryTranslations()->in($transactions)->add(new CarrierTranslations(), new RateTranslations()), $translations, new FakeContentLanguages([]), new FakeLanguages()));
         $this->carriers = new CarrierService($records, $geography, new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), $geography, new RecordingDispatcher(), $transactions), $classes, $methods, $texts, $transactions, FakeTranslationService::none());
         $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography, new ImmediateTransactions());
         $this->logger = new MemoryLogger();

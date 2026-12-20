@@ -17,6 +17,7 @@ use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Security\Secrets;
+use OrillaCart\Shared\WordPress\Transients;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -301,7 +302,7 @@ final readonly class WordPressPayPalApi implements PayPalApi
         if (!str_starts_with(ltrim($pem), '-----BEGIN CERTIFICATE-----') || !\function_exists('openssl_x509_read') || openssl_x509_read($pem) === false) {
             throw new PaymentProviderUnavailable('PayPal', 'PayPal\'s webhook certificate could not be read.');
         }
-        set_transient($key, $pem, DAY_IN_SECONDS);
+        Transients::keep($key, $pem, DAY_IN_SECONDS);
 
         return $pem;
     }
@@ -373,7 +374,7 @@ final readonly class WordPressPayPalApi implements PayPalApi
             throw $this->unavailable('PayPal refused the credentials (' . wp_remote_retrieve_response_code($response) . '); check the client ID and secret.', \is_array($decoded) ? $decoded : [], $logged);
         }
         $lifetime = \is_array($decoded) && \is_int($decoded['expires_in'] ?? null) ? $decoded['expires_in'] : 600;
-        set_transient(self::tokenKey($account), $this->secrets->seal($token), max(60, $lifetime - 120));
+        Transients::keep(self::tokenKey($account), $this->secrets->seal($token), max(60, $lifetime - 120));
 
         return $token;
     }

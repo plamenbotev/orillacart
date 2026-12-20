@@ -90,7 +90,7 @@ final class ScriptTestsTest extends TestCase
         ]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $isolated = 0;
-        $results = new ScriptTests($scripts)->run(self::SCRIPT . "\n", 'courier_tests', new Grant('courier', ['http'], ['api.courier.test'], ['api_key' => 'saved']), \OrillaCart\Scripting\Application\Dto\TestRun::isolated(static function (callable $one) use (&$isolated) {
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(self::SCRIPT . "\n", 'courier_tests', new Grant('courier', ['http'], ['api.courier.test'], ['api_key' => 'saved']), \OrillaCart\Scripting\Application\Dto\TestRun::isolated(static function (callable $one) use (&$isolated) {
             ++$isolated;
 
             return $one();
@@ -149,7 +149,7 @@ final class ScriptTestsTest extends TestCase
             }
             OCS;
 
-        $results = new ScriptTests($scripts)->run($source . "\n", 'mailer_tests', new Grant('mailer', ['email:send']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'mailer_tests', new Grant('mailer', ['email:send']));
 
         self::assertSame([], $sent, 'no mail left the shop');
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
@@ -208,7 +208,7 @@ final class ScriptTestsTest extends TestCase
             }
             OCS;
 
-        $results = new ScriptTests($scripts)->run($source . "\n", 'keeper_tests', new Grant('keeper'));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'keeper_tests', new Grant('keeper'));
 
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         self::assertTrue($results[1]->ok, (string) $results[1]->message);
@@ -219,7 +219,7 @@ final class ScriptTestsTest extends TestCase
         $catalog = HostCatalog::of(new Builtins()->functions());
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
 
-        self::assertSame([], new ScriptTests($scripts)->run("fn f() { return 1 }\n", 'no_tests', new Grant()));
+        self::assertSame([], new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run("fn f() { return 1 }\n", 'no_tests', new Grant()));
     }
     public function testWhatMakesATestsRecordsNeedsNoPermissionInATestsBodyAndOnlyThere(): void
     {
@@ -245,7 +245,7 @@ final class ScriptTestsTest extends TestCase
             }
             OCS;
         self::assertSame([], $scripts->compile($inATest, 'maker')->findings, 'no permission asked in a test\'s body');
-        $results = new ScriptTests($scripts)->run($inATest . "\n", 'maker_tests', new Grant('maker'));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($inATest . "\n", 'maker_tests', new Grant('maker'));
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         self::assertSame(['mug', 'lamp'], $made, 'the stand-in for an undeclared permission');
         self::assertSame(['shop.things.create', 'shop.things.create'], array_column($results[0]->effects, 'function'), 'listed in the effects');
@@ -257,10 +257,10 @@ final class ScriptTestsTest extends TestCase
               assert shop.things.create("mug") == "declared mug"
             }
             OCS;
-        $results = new ScriptTests($scripts)->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         // Declared and not granted, it is the extension's word alone: the stand-in answers, which touches only what the test made.
-        $results = new ScriptTests($scripts)->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
 
         $outside = <<<'OCS'
@@ -328,7 +328,7 @@ final class ScriptTestsTest extends TestCase
             OCS;
         self::assertSame([], $scripts->compile($source, 'trade')->findings);
 
-        $results = new ScriptTests($scripts)->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['customers:read', 'products:read', 'orders:read', 'orders:write']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['customers:read', 'products:read', 'orders:read', 'orders:write']));
 
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         self::assertSame([], $real, 'the mocked function never reached the shop');

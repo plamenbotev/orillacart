@@ -24,7 +24,7 @@ final readonly class UpdateSettings
      *                                an empty list (PLAN 1141)
      */
     public function __construct(
-        #[Assert\Regex('/^[A-Z]{3}$/', message: 'Use a three-letter currency code such as EUR.')]
+        #[Assert\Regex('/^[A-Z]{3}$/D', message: 'Use a three-letter currency code such as EUR.')]
         public string $currency,
         /** Fewer decimals than the currency has; null for the currency's own. */
         #[Assert\PositiveOrZero]

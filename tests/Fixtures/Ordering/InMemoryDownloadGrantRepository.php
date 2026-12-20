@@ -8,12 +8,17 @@ use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\DownloadGrantRepository;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderStatus;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 
 /**
- * Finds grants through the orders that hold them, numbering new ones as the database does.
+ * Finds grants through the orders that hold them, numbering new ones as the database does. Given the shop's
+ * transactions, a write outside one fails, as the table's statements do (PLAN 1194); what it rolls back is the
+ * orders' to roll back, which hold the grants, and a number once given is not given again, as AUTO_INCREMENT's.
  */
 final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 {
+    public ?ImmediateTransactions $transactions = null;
+
     private int $nextId = 1;
 
     public function __construct(private readonly InMemoryOrderRepository $orders) {}
@@ -31,6 +36,7 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 
     public function consume(DownloadGrant $grant, \DateTimeImmutable $at, string $by = '', int $until = 0): bool
     {
+        $this->transactions?->written('A download grant');
         $remaining = $grant->remaining();
         if ($remaining !== null && $remaining < 1) {
             return false;
@@ -47,6 +53,7 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 
     public function resume(DownloadGrant $grant, string $by, int $least = \PHP_INT_MAX, int $until = 0): bool
     {
+        $this->transactions?->written('A download grant');
         if ($grant->resumesLeft() < 1 || $grant->lastDownloadedBy() !== $by || $grant->sentUntil() > $least) {
             return false;
         }
@@ -58,6 +65,7 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 
     public function sentOnly(DownloadGrant $grant, int $until): void
     {
+        $this->transactions?->written('A download grant');
         if ($grant->sentUntil() > $until) {
             new \ReflectionProperty(DownloadGrant::class, 'sentUntil')->setValue($grant, $until);
         }

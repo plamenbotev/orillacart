@@ -10,13 +10,14 @@ use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Infrastructure\WordPress\ApiKeyRequest;
+use Psr\Clock\ClockInterface;
 
 /**
  * The caller from WordPress's current user and the shop's API key, if the request came with one.
  */
 final readonly class WordPressAssistantRequests implements AssistantRequests
 {
-    public function __construct(private ApiKeyRequest $keys) {}
+    public function __construct(private ApiKeyRequest $keys, private ClockInterface $clock) {}
 
     public function caller(): ?Caller
     {
@@ -26,7 +27,7 @@ final readonly class WordPressAssistantRequests implements AssistantRequests
         }
         $key = $this->keys->key;
 
-        return new Caller($user, $key?->keyId, $key?->scope === ApiKeyScope::Read, AssistantChoices::fromArray($key?->assistant), $this->keys->keyName(), array_keys(AssistantKeys::allowed($key?->assistant, time())));
+        return new Caller($user, $key?->keyId, $key?->scope === ApiKeyScope::Read, AssistantChoices::fromArray($key?->assistant), $this->keys->keyName(), array_keys(AssistantKeys::allowed($key?->assistant, $this->clock->now()->getTimestamp())));
     }
 
     /**

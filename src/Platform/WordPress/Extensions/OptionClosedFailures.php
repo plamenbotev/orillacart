@@ -25,10 +25,12 @@ final readonly class OptionClosedFailures implements ClosedFailures, LifecycleLi
     {
         $now = $this->clock->now()->getTimestamp();
         $kept = self::kept(get_option(self::OPTION, []));
+        // Compared as kept, cut: a longer message would otherwise be written again on every failure (PLAN 1160).
+        $what = mb_substr($what, 0, 500);
         if (isset($kept[$id]) && $now - $kept[$id]['at'] < self::QUIET && $kept[$id]['what'] === $what) {
             return;
         }
-        $kept[$id] = ['what' => mb_substr($what, 0, 500), 'at' => $now];
+        $kept[$id] = ['what' => $what, 'at' => $now];
         $kept = array_filter($kept, static fn(array $failure): bool => $now - $failure['at'] < self::KEEP);
         uasort($kept, static fn(array $a, array $b): int => $b['at'] <=> $a['at']);
         update_option(self::OPTION, \array_slice($kept, 0, self::MAX, true), false);

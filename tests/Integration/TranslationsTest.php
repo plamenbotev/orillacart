@@ -27,27 +27,27 @@ final class TranslationsTest extends RestTestCase
         $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
         // A forgetting runs in the work that removed what it was about, in the shop's transaction (PLAN 1159).
         $this->transactions = new DoctrineTransactions($entities, new AfterCommit());
-        $this->translations = new DbalTranslationRepository($entities, $this->transactions);
+        $this->translations = new DbalTranslationRepository($entities);
         $this->transactions->run(fn() => $this->translations->forget('attribute', [901, 902]));
     }
 
     public function testATranslationIsKeptByObjectFieldAndLocale(): void
     {
-        $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbe', 'fr_FR' => 'Couleur']]);
-        $this->translations->replace('attribute', 902, ['name' => ['de_DE' => 'Größe']]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbe', 'fr_FR' => 'Couleur']]));
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 902, ['name' => ['de_DE' => 'Größe']]));
 
         self::assertSame([901 => 'Farbe', 902 => 'Größe'], $this->translations->values('attribute', [901, 902, 903], 'name', 'de_DE'));
         self::assertSame([], $this->translations->values('attribute_option', [901], 'name', 'de_DE'), 'another type\'s 901');
-        $this->translations->replace('attribute', 901, ['pickup.shop.hours' => ['de_DE' => 'Mo–Fr']]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 901, ['pickup.shop.hours' => ['de_DE' => 'Mo–Fr']]));
         // The longest a field is named: a form's choice, its field's key of 30 and its value of 40.
         $longest = 'field.' . str_repeat('k', 30) . '.choice.' . str_repeat('v', 40);
-        $this->translations->replace('attribute', 902, [$longest => ['de_DE' => 'Lang']]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 902, [$longest => ['de_DE' => 'Lang']]));
         self::assertSame([$longest => 'Lang'], array_diff_key($this->translations->inLocale('attribute', [902], 'de_DE')[902], ['name' => true]));
-        $this->translations->replace('attribute', 902, [$longest => []]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 902, [$longest => []]));
         self::assertSame([901 => ['name' => 'Farbe', 'pickup.shop.hours' => 'Mo–Fr'], 902 => ['name' => 'Größe']], $this->translations->inLocale('attribute', [901, 902], 'de_DE'), 'every field in one language');
 
         // A field sent replaces its languages: French goes, an empty value removes German.
-        $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbton', 'it_IT' => ''], 'pickup.shop.hours' => []]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbton', 'it_IT' => ''], 'pickup.shop.hours' => []]));
         self::assertSame([901 => ['name' => ['de_DE' => 'Farbton']], 902 => ['name' => ['de_DE' => 'Größe']]], $this->translations->all('attribute', [901, 902]));
 
         $this->transactions->run(fn() => $this->translations->forget('attribute', [901]));
@@ -56,8 +56,8 @@ final class TranslationsTest extends RestTestCase
 
     public function testTheServicesCopiesAreKeptByFieldAndLocaleAndGoWithTheObject(): void
     {
-        $this->translations->keepServiceCopies('attribute', 901, ['name' => ['de_DE' => 'Farbe']]);
-        $this->translations->keepServiceCopies('attribute', 901, ['name' => ['de_DE' => 'Die Farbe', 'fr_FR' => 'Couleur']]);
+        $this->transactions->run(fn() => $this->translations->keepServiceCopies('attribute', 901, ['name' => ['de_DE' => 'Farbe']]));
+        $this->transactions->run(fn() => $this->translations->keepServiceCopies('attribute', 901, ['name' => ['de_DE' => 'Die Farbe', 'fr_FR' => 'Couleur']]));
 
         self::assertSame([901 => ['name' => ['de_DE' => 'Die Farbe', 'fr_FR' => 'Couleur']]], $this->translations->serviceCopies('attribute', [901, 902]));
         $this->transactions->run(fn() => $this->translations->forget('attribute', [901]));
@@ -66,7 +66,7 @@ final class TranslationsTest extends RestTestCase
 
     public function testTheAdminScreensReadTheTranslationsAndTheLanguages(): void
     {
-        $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbe']]);
+        $this->transactions->run(fn() => $this->translations->replace('attribute', 901, ['name' => ['de_DE' => 'Farbe']]));
         $this->actAs('administrator');
 
         $read = $this->request('GET', '/translations?type=attribute&ids=901,902');

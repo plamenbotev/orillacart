@@ -60,10 +60,11 @@ final class TranslationPackagesTest extends TestCase
     {
         $carrier = $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Standard', '5')], translations: ['fr_FR' => 'Coursier']));
         $rate = $carrier->rates[0]->id;
-        $this->shop->translationService->finished = [
+        // A carrier's rates are words of the carrier's package.
+        $this->shop->translationService->finished = ["carrier:{$carrier->id}" => [
             "carrier:{$carrier->id}:name" => ['de_DE' => 'Kurier'],
             "shipping_rate:{$rate}:name" => ['de_DE' => 'Normal', 'fr_FR' => 'Normale'],
-        ];
+        ]];
 
         self::assertSame([2, 0], $this->shop->translationPackages->pull(), 'the carrier and its rate');
         self::assertSame(['name' => ['de_DE' => 'Kurier', 'fr_FR' => 'Coursier']], $this->shop->translationRecords->all('carrier', [$carrier->id])[$carrier->id]);
@@ -74,7 +75,7 @@ final class TranslationPackagesTest extends TestCase
     public function testAFixInTheShopStaysUntilTheTranslatorsChangeTheirs(): void
     {
         $carrier = $this->shop->carriers->create(new SaveCarrier('Courier'));
-        $this->shop->translationService->finished = ["carrier:{$carrier->id}:name" => ['de_DE' => 'Kurir']];
+        $this->shop->translationService->finish('carrier', $carrier->id, "carrier:{$carrier->id}:name", 'de_DE', 'Kurir');
         $this->shop->translationPackages->pull();
 
         $this->shop->carriers->update($carrier->id, new SaveCarrier('Courier', translations: ['de_DE' => 'Kurier']));
@@ -85,7 +86,7 @@ final class TranslationPackagesTest extends TestCase
         $this->shop->translationPackages->pull();
         self::assertSame([], $this->carrierName($carrier->id), 'nor does it come back once the shop removed it');
 
-        $this->shop->translationService->finished = ["carrier:{$carrier->id}:name" => ['de_DE' => 'Paketdienst']];
+        $this->shop->translationService->finish('carrier', $carrier->id, "carrier:{$carrier->id}:name", 'de_DE', 'Paketdienst');
         self::assertSame([1, 0], $this->shop->translationPackages->pull(), 'a word the translators changed is newer');
         self::assertSame(['de_DE' => 'Paketdienst'], $this->carrierName($carrier->id));
     }
@@ -105,7 +106,7 @@ final class TranslationPackagesTest extends TestCase
         self::assertSame([[$key, 'de_DE', 'Kurier']], $this->shop->translationService->given, 'WPML has the shop\'s word');
 
         // A translator changes it in WPML; the owner saves the carrier for something else before the pull.
-        $this->shop->translationService->finished[$key]['de_DE'] = 'Paketdienst';
+        $this->shop->translationService->finish('carrier', $carrier->id, $key, 'de_DE', 'Paketdienst');
         $this->shop->carriers->update($carrier->id, new SaveCarrier('Courier', active: false));
         self::assertCount(1, $this->shop->translationService->given, 'their newer word is not overwritten');
         $this->shop->translationPackages->pull();
@@ -121,7 +122,7 @@ final class TranslationPackagesTest extends TestCase
         $product = $this->shop->products->save(10, new SaveProduct('20', attributes: [new SaveAttribute('Colour', [new SaveOption('Red')])]));
         $red = $product->attributes[0]->options[0]->id;
         self::assertSame("attribute_option:{$red}:name", array_keys($this->shop->translationService->words('product', 10))[1], 'a product\'s own attributes and options');
-        $this->shop->translationService->finished = ["attribute_option:{$red}:name" => ['de_DE' => str_repeat('R', 500)]];
+        $this->shop->translationService->finish('product', 10, "attribute_option:{$red}:name", 'de_DE', str_repeat('R', 500));
 
         self::assertSame([0, 1], $this->shop->translationPackages->pull());
         self::assertSame([], $this->shop->translationRecords->all('attribute_option', [$red]));
@@ -214,7 +215,7 @@ final class TranslationPackagesTest extends TestCase
 
         $this->shop->jobs->queue->jobs = [];
         $sync->pullOne('carrier', $carrier->id);
-        $this->shop->translationService->finished = ["carrier:{$carrier->id}:name" => ['de_DE' => 'Kurier']];
+        $this->shop->translationService->finish('carrier', $carrier->id, "carrier:{$carrier->id}:name", 'de_DE', 'Kurier');
         self::assertSame(['pull_one:carrier:' . $carrier->id], array_column($this->shop->jobs->queue->jobs, 'key'));
         $this->shop->jobs->runAll();
         self::assertSame(['name' => ['de_DE' => 'Kurier']], $this->shop->translationRecords->all('carrier', [$carrier->id])[$carrier->id] ?? null);

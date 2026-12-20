@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Payment;
 
+use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Application\Stripe\StripeApi;
 use OrillaCart\Payment\Application\Stripe\StripeRefused;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
@@ -49,7 +50,13 @@ final class FakeStripeApi implements StripeApi
             throw new PaymentProviderUnavailable('Stripe', 'Stripe could not be reached.');
         }
         if ($this->refuses !== null && $this->refuses['request'] === "{$method} {$path}") {
-            throw new StripeRefused($this->refuses['message'], $this->refuses['code'], $this->refuses['status'] ?? 400);
+            // As the site's client reads Stripe's answer: busy, failing or the key refused is not a no, but not now.
+            $status = $this->refuses['status'] ?? 400;
+            if (ProviderAnswer::of($status, $this->refuses['code']) === ProviderAnswer::NotNow) {
+                throw new PaymentProviderUnavailable('Stripe', "Stripe answered {$status}: {$this->refuses['message']}");
+            }
+
+            throw new StripeRefused($this->refuses['message'], $this->refuses['code'], $status);
         }
         if ($method === 'POST' && $path === '/v1/checkout/sessions') {
             $id = 'cs_test_' . ++$this->opened;
@@ -61,7 +68,7 @@ final class FakeStripeApi implements StripeApi
             return $this->sessions[$id];
         }
         if (preg_match('#^/v1/checkout/sessions/(cs_[^/]+)(/expire)?$#', $path, $match) === 1) {
-            $session = $this->sessions[$match[1]] ?? throw new StripeRefused("No such checkout.session: '{$match[1]}'", 'resource_missing');
+            $session = $this->sessions[$match[1]] ?? throw new StripeRefused("No such checkout.session: '{$match[1]}'", 'resource_missing', 404);
             if (($match[2] ?? '') === '/expire') {
                 if ($session['status'] !== 'open') {
                     throw new StripeRefused('Only Checkout Sessions with a status in [open] can be expired.', '');

@@ -7,9 +7,12 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 use OrillaCart\Customers\Domain\CustomerGroup;
 use OrillaCart\Customers\Domain\CustomerGroupRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, CustomerGroup> */
     public array $groups = [];
     private int $nextId = 1;
@@ -72,6 +75,7 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
 
     public function save(CustomerGroup $group): void
     {
+        $this->written('A customer group');
         MappedKeys::refuseDuplicate($group, $this->groups);
         $id = new \ReflectionProperty(CustomerGroup::class, 'id');
         if ($id->getValue($group) === null) {
@@ -82,6 +86,7 @@ final class InMemoryCustomerGroupRepository implements CustomerGroupRepository
 
     public function delete(CustomerGroup $group): void
     {
+        $this->written('A customer group');
         unset($this->groups[$group->id()]);
     }
 }

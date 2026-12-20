@@ -33,6 +33,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
@@ -981,7 +982,7 @@ final readonly class AgentCheckouts
         }
         $context = $had;
         $currency = \is_string($given['currency'] ?? null) ? strtoupper($given['currency']) : '';
-        if (preg_match('/^[A-Z]{3}$/D', $currency) === 1 && $this->currencies->isOffered($currency)) {
+        if (Currency::isCode($currency) && $this->currencies->isOffered($currency)) {
             $context['currency'] = $currency;
         }
         // The shop's language the buyer reads (PLAN 1177), as UcpService found it among the shop's: kept for the

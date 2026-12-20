@@ -187,7 +187,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         $store = $container->get(\OrillaCart\Packages\Application\ObjectStore::class);
         self::assertInstanceOf(\OrillaCart\Packages\Application\ObjectStore::class, $store);
         // The cache keeps nothing of its own: this one reads what the shop's wrote.
-        $cache = new \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache();
+        $cache = new \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache(new \Symfony\Component\Clock\NativeClock());
         [$theirs, $others] = self::saved($container, static fn(): array => [
             $store->create('dbg', 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []),
             $store->create('dbg', 'lead', ['email' => 'xerased.person@example.com'], []),

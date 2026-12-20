@@ -18,7 +18,7 @@ final class InMemoryPaymentMethodRepositoryTest extends PaymentMethodRepositoryC
     protected function setUp(): void
     {
         $this->methods = new InMemoryPaymentMethodRepository();
-        $this->transactions = new ImmediateTransactions();
+        $this->methods->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function methods(): PaymentMethodRepository

@@ -17,6 +17,11 @@ final class DatabaseUsedSignaturesTest extends UsedSignaturesContract
         return new DatabaseUsedSignatures($this->clock = new MockClock('2026-12-15 10:00:00'), ShopDatabase::keptClaims());
     }
 
+    protected function inTransaction(\Closure $work): mixed
+    {
+        return ShopDatabase::transactions()->run($work);
+    }
+
     protected function tearDown(): void
     {
         global $wpdb;

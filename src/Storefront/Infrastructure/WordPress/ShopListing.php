@@ -19,6 +19,7 @@ use OrillaCart\Search\Application\ShopSearch;
 use OrillaCart\Search\Domain\Facets;
 use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 use OrillaCart\Shared\I18n\ContentLanguages;
+use OrillaCart\Shared\WordPress\Transients;
 use OrillaCart\Storefront\Application\StorefrontSettingsService;
 use OrillaCart\Translations\Application\ContentTranslations;
 
@@ -139,7 +140,7 @@ final readonly class ShopListing
         wp_cache_set($key, ['result' => $result, 'facets' => $facets], self::CACHE_GROUP, self::RESULTS_FOR);
         if ($kept !== null) {
             // Without its page of products: each request fetches its own.
-            set_transient($kept, ['result' => new SearchResult([], $result->total, $result->facets, $result->priceRange), 'facets' => $facets, 'generation' => $generation], self::RESULTS_FOR);
+            Transients::keep($kept, ['result' => new SearchResult([], $result->total, $result->facets, $result->priceRange), 'facets' => $facets, 'generation' => $generation], self::RESULTS_FOR);
         }
 
         return $result;

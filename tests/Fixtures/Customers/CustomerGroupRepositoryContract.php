@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OrillaCart\Customers\Domain\CustomerGroup;
 use OrillaCart\Customers\Domain\CustomerGroupRepository;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,6 +17,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class CustomerGroupRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     /** Names no shop gives, so a test on a site with groups of its own sees only its own. */
     protected const string PREFIX = 'Contract group ';
     /** Customers no shop has. */
@@ -98,6 +101,21 @@ abstract class CustomerGroupRepositoryContract extends TestCase
         self::assertNull($groups->find($id));
         self::assertSame([], $groups->groupIdsOf(self::CUSTOMER + 1), 'its members go with it');
         self::assertArrayNotHasKey($id, $groups->memberCounts());
+    }
+
+    /** PLAN 1194: groups are changed in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $groups = $this->customerGroups();
+        $id = $this->saved('Contract 1194 outside');
+        $group = $groups->find($id) ?? self::fail('saved');
+
+        self::assertRefusedOutsideATransaction([
+            'save' => static fn() => $groups->save(new CustomerGroup('Contract 1194 never')),
+            'delete' => static fn() => $groups->delete($group),
+        ]);
+        self::assertNull($groups->findByName('Contract 1194 never'));
+        $this->inTransaction(static fn() => $groups->delete($group));
     }
 
     /**

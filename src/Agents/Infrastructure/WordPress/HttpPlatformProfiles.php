@@ -10,6 +10,7 @@ use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\WordPress\OutboundRequests;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * An agent's profile, fetched as UCP asks a business to: over https only, as every request to an address a
@@ -40,7 +41,7 @@ final readonly class HttpPlatformProfiles implements PlatformProfiles
         // signatures with made-up key ids do not make the shop call it for each.
         $asked = 'orillacart_ucp_agent_asked_' . md5($url);
         if ($anew && get_transient($asked) === false) {
-            set_transient($asked, '1', self::REFUSED);
+            Transients::keep($asked, '1', self::REFUSED);
 
             return $this->read($url, true)['keys'];
         }
@@ -66,7 +67,7 @@ final readonly class HttpPlatformProfiles implements PlatformProfiles
         }
         $response = OutboundRequests::send($url, ['method' => 'GET', 'timeout' => 5, 'limit_response_size' => self::MOST_BYTES, 'headers' => ['Accept' => 'application/json']]);
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            set_transient($key, 'unreachable', self::REFUSED);
+            Transients::keep($key, 'unreachable', self::REFUSED);
             throw new UcpError(424, 'profile_unreachable', 'Your profile could not be read at ' . $url . '.');
         }
         $profile = json_decode(wp_remote_retrieve_body($response), true);
@@ -76,7 +77,7 @@ final readonly class HttpPlatformProfiles implements PlatformProfiles
         $kept = ['ucp' => self::member($profile), 'keys' => self::publicKeys($profile)];
         // The member and the keys alone, which is all that is read of it; one too large to keep is read again next time.
         if (\strlen((string) wp_json_encode($kept)) <= self::MOST_KEPT) {
-            set_transient($key, $kept, self::KEPT);
+            Transients::keep($key, $kept, self::KEPT);
         }
 
         return $kept;

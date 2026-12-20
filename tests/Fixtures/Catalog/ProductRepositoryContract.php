@@ -225,7 +225,7 @@ abstract class ProductRepositoryContract extends TestCase
         self::assertTrue($this->inTransaction(static fn(): bool => $products->mark($product->id(), 'zzpc_listed')), 'marked again, nothing changes');
         self::assertTrue($products->isMarked($product->id(), 'zzpc_listed'));
         self::assertFalse($products->isMarked($this->id(1), 'zzpc_listed'));
-        self::assertSame([$product->id()], $this->own($products->idsMatching(new ProductCriteria(addOnMark: 'zzpc_listed'))));
+        self::assertSame([$product->id()], $this->own($products->idsMatching(new ProductCriteria(new \DateTimeImmutable('2030-01-01 00:00:00 UTC'), addOnMark: 'zzpc_listed'))));
         $this->inTransaction(static fn() => $products->unmark($product->id(), 'zzpc_listed'));
         self::assertFalse($products->isMarked($product->id(), 'zzpc_listed'), 'unmarked once is unmarked');
 
@@ -447,8 +447,8 @@ abstract class ProductRepositoryContract extends TestCase
         self::assertSame([$this->tag . ' Colour', $this->tag . ' Finish', $this->tag . ' Size'], array_values(array_filter($products->attributeNames(), fn(string $name): bool => str_starts_with($name, $this->tag))), 'every set\'s attributes\' names');
         self::assertSame([$this->id(0)], $products->idsOfferingOption($optionIds($idle)[0]), 'the products using its set, active or not');
         self::assertSame([], $products->idsOfferingOption($optionIds($unused)[0]));
-        self::assertSame([$this->id(0)], $this->own($products->idsMatching(new ProductCriteria(attributeSet: $idle->id()))));
-        self::assertSame([], $this->own($products->idsMatching(new ProductCriteria(attributeSet: $unused->id()))));
+        self::assertSame([$this->id(0)], $this->own($products->idsMatching(new ProductCriteria(new \DateTimeImmutable('2030-01-01 00:00:00 UTC'), attributeSet: $idle->id()))));
+        self::assertSame([], $this->own($products->idsMatching(new ProductCriteria(new \DateTimeImmutable('2030-01-01 00:00:00 UTC'), attributeSet: $unused->id()))));
         self::assertTrue($products->isSetUsedByVariations($sized), 'a variation of a product using it has its option');
         self::assertFalse($products->isSetUsedByVariations($idle), 'used, but by no variation');
         self::assertFalse($products->isSetUsedByVariations($unused));

@@ -176,7 +176,7 @@ final class HostLimitsTest extends TestCase
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($packages, $scripts, new MockClock('2026-12-19 12:00:00'), new NullLogger(), new ImmediateTransactions());
 
-        return new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions()), $refuseAll);
+        return new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock()), $refuseAll);
     }
 
     /** @return array<string, mixed> */

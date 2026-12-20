@@ -9,6 +9,7 @@ use OrillaCart\Ordering\Domain\DownloadGrantRepository;
 use OrillaCart\Ordering\Domain\LineDownload;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderRepository;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class DownloadGrantRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     protected string $tag = '';
     /** @var list<Order> what the test saved, for the real side to take away */
     protected array $made = [];
@@ -128,6 +131,22 @@ abstract class DownloadGrantRepositoryContract extends TestCase
         self::assertTrue($grants->isStorageKeyUsed($grant->storageKey()), 'a grant');
         self::assertTrue($grants->isStorageKeyUsed(self::key($this->tag, 9)), 'a line that will grant it once paid');
         self::assertFalse($grants->isStorageKeyUsed(self::key($this->tag, 8)));
+    }
+
+    /** PLAN 1194: a download is counted, resumed and sent in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $grants = $this->grants();
+        [$grant] = $this->granted('outside', 2);
+        $at = new \DateTimeImmutable('2030-01-05 10:00', new \DateTimeZone('UTC'));
+
+        self::assertRefusedOutsideATransaction([
+            'consume' => static fn(): bool => $grants->consume($grant, $at, 'browser-a', 100),
+            'resume' => static fn(): bool => $grants->resume($grant, 'browser-a'),
+            'sent only' => static fn() => $grants->sentOnly($grant, 100),
+        ]);
+        $this->forget();
+        self::assertSame(2, $grants->findByToken($grant->token())?->remaining(), 'nothing counted');
     }
 
     /**

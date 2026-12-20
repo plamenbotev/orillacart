@@ -87,7 +87,9 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   block of 15 lines found twice in `src` or `assets` is refused (jscpd, `.jscpd.json`): move it to one owner.
 - **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
-  (`wp_mail`, `get_the_title`, `set_role`, the default zone): PHPStan refuses them elsewhere.
+  (`wp_mail`, `get_the_title`, `set_role`, the default zone, `set_transient` through `Transients::keep()`, which
+  refuses 0 seconds): PHPStan refuses them elsewhere. A currency code is checked only by `Currency::isCode()`; a
+  pattern's `$` lets a trailing line break through, so anchor with `\z` or the `D` modifier.
 - **Nothing leaves inside a transaction.** Mail sent in one is queued with it; an outbound request in one is a
   broken contract. Ask a provider before the transaction that records its answer, or after it. A provider's
   failure is a refusal only when it says so (`RefundRefused`, `ShipmentRefused`); any other is an unknown outcome
@@ -109,8 +111,9 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 - **The fakes are as strict as the real thing.** An in-memory store of an entity with a unique key calls
   `MappedKeys::refuseDuplicate()` (it reads the mapping, refuses text longer than its column and compares keys as
   MySQL's `_ci` collation does), one without keys `refuseTooLong()`; a port with a real and a fake implementation
-  has one contract test run on both (`PortContractsTest` finds the pairs and names those not held yet: take one
-  off its list, never add one). The test transactions roll back what the stores wrote and refuse a lock after
+  has one contract test run on both (`PortContractsTest` finds the pairs and fails for one without a contract; only
+  an add-on's kind of provider, such as a mailing list, is named as having none). A fake never allows what its
+  real side refuses: the rights, nonce, rate-limit and staff-role fakes once did, and hid security bugs. The test transactions roll back what the stores wrote and refuse a lock after
   an unlocked read of the same row.
 - **A view names the right it needs** (`#[Shows]`); the route's right is not enough, and an error's details are
   checked as an answer is, and so are the assistant's tool answers. A job's payload and key show in the jobs screens only as far as its handler's
@@ -118,7 +121,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
   output; what is sent on (an HTTP body, a route's answer) is held to the room the run has left, and a value kept
   with a cap is walked before it is written (`Ops::jsonOver`). A host limit is not catchable by the script.
-- **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock, and
+- **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates and read "now" through the clock
+  (`ClockedNowRule` refuses `time()` and a date without a moment in `src`), and
   read text through `ShopTime` (a PHPStan rule refuses a date made from text without its zone). Every stored moment
   is written in UTC (`UtcDateTimeType`); SQL written by hand passes moments through `UtcDateTimeType::text()`.
 - **Money:** a shop's decimals have one owner (`SettingsView::decimalsOf()`); a payment API's minor units go

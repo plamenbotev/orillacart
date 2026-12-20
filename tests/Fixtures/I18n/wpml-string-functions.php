@@ -10,7 +10,8 @@ if (!function_exists('icl_get_string_id')) {
     {
         WpmlStringFunctions::$strings[] = [$value, $context, $name];
 
-        return WpmlStringFunctions::$ids[$name] ?? 77;
+        // A string is its package's: the same name in two packages is two strings, translated apart.
+        return WpmlStringFunctions::$ids["{$context}|{$name}"] ?? WpmlStringFunctions::$ids[$name] ?? 77;
     }
 }
 if (!function_exists('icl_add_string_translation')) {

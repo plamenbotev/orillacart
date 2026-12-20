@@ -22,15 +22,20 @@ final class FakeTranslationService implements TranslationService
     public bool $active = false;
     /** @var array<string, TranslationPackage> by kind and id, "carrier:3" */
     public array $packages = [];
-    /** @var array<string, array<string, string>> what translators finished, by PackageString::key() and locale */
+    /**
+     * What translators finished, by package ("carrier:3"), PackageString::key() and locale: as WPML's, a word is
+     * translated in each package that has it (an option two products share is a string of each product's package).
+     *
+     * @var array<string, array<string, array<string, string>>>
+     */
     public array $finished = [];
 
     /** Packages for a test that has no translation service. */
     public static function none(): TranslationPackages
     {
-        $records = new InMemoryTranslations();
+        $records = new InMemoryTranslations()->in($transactions = new ImmediateTransactions());
 
-        return new TranslationPackages(new TaggedTranslationPackageSources([]), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()), new ImmediateTransactions());
+        return new TranslationPackages(new TaggedTranslationPackageSources([]), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()), $transactions);
     }
 
     public function active(): bool
@@ -46,10 +51,7 @@ final class FakeTranslationService implements TranslationService
     /** The package goes with its strings' translations, as WPML deletes a package's strings. */
     public function remove(string $kind, int $id, string $kindTitle): void
     {
-        foreach (isset($this->packages["{$kind}:{$id}"]) ? $this->packages["{$kind}:{$id}"]->strings : [] as $string) {
-            unset($this->finished[$string->key()]);
-        }
-        unset($this->packages["{$kind}:{$id}"]);
+        unset($this->finished["{$kind}:{$id}"], $this->packages["{$kind}:{$id}"]);
     }
 
     /** @var list<array{string, string, string}> what the shop gave, by key, locale and value */
@@ -58,15 +60,22 @@ final class FakeTranslationService implements TranslationService
     public function translate(TranslationPackage $package, PackageString $string, string $locale, string $value, string $kindTitle): void
     {
         $this->given[] = [$string->key(), $locale, $value];
-        $this->finished[$string->key()][$locale] = $value;
+        $this->finished["{$package->kind}:{$package->id}"][$string->key()][$locale] = $value;
+    }
+
+    /** A translator finished the word in the package: as translate() does, for a test that plays the translator. */
+    public function finish(string $kind, int $id, string $key, string $locale, string $value): void
+    {
+        $this->finished["{$kind}:{$id}"][$key][$locale] = $value;
     }
 
     public function translated(TranslationPackage $package, string $kindTitle): array
     {
         $found = [];
+        $finished = $this->finished["{$package->kind}:{$package->id}"] ?? [];
         foreach ($package->strings as $string) {
-            if (isset($this->finished[$string->key()])) {
-                $found[$string->key()] = $this->finished[$string->key()];
+            if (isset($finished[$string->key()])) {
+                $found[$string->key()] = $finished[$string->key()];
             }
         }
 

@@ -8,6 +8,8 @@ use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\I18n\ContentLanguages;
+use OrillaCart\Shared\WordPress\Transients;
+use Psr\Clock\ClockInterface;
 
 /**
  * Route answers in the site's persistent object cache where it has one, shared by every request; in transients
@@ -22,7 +24,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
     private const int MAX_ANSWER = 262144;
     private const int MAX_ANSWERS = 500;
 
-    public function __construct(private Currencies $currencies, private ContentLanguages $languages) {}
+    public function __construct(private Currencies $currencies, private ContentLanguages $languages, private ClockInterface $clock) {}
 
     public function get(string $scope, string $path, array $query): ?array
     {
@@ -50,7 +52,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
         if (wp_using_ext_object_cache()) {
             wp_cache_set($key, $answer, self::GROUP, $seconds);
         } else {
-            set_transient($key, $answer, $seconds);
+            Transients::keep($key, $answer, $seconds);
         }
     }
 
@@ -68,11 +70,12 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
         }
         // The count with when it began: saving it again would otherwise put its own end off for ever.
         $kept = get_transient($counter);
-        [$made, $since] = \is_array($kept) && \is_int($kept[0] ?? null) && \is_int($kept[1] ?? null) && time() - $kept[1] < $seconds ? [$kept[0], $kept[1]] : [0, time()];
+        $now = $this->clock->now()->getTimestamp();
+        [$made, $since] = \is_array($kept) && \is_int($kept[0] ?? null) && \is_int($kept[1] ?? null) && $now - $kept[1] < $seconds ? [$kept[0], $kept[1]] : [0, $now];
         if ($made >= self::MAX_ANSWERS) {
             return false;
         }
-        set_transient($counter, [$made + 1, $since], $seconds);
+        Transients::keep($counter, [$made + 1, $since], $seconds);
 
         return true;
     }

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class PendingAccountRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     /** Addresses no shopper has. */
     protected const string EMAIL = 'contract-1160-';
 
@@ -82,6 +85,23 @@ abstract class PendingAccountRepositoryContract extends TestCase
         $this->inTransaction(static fn() => $accounts->removeExpired(new \DateTimeImmutable('2030-01-01 10:00:00')->modify(PendingAccount::INVITATION_VALID_FOR)->modify('+30 days')));
         $this->forget();
         self::assertNull($accounts->find($invitation));
+    }
+
+    /** PLAN 1194: accounts waiting for their link are written in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $accounts = $this->pendingAccounts();
+        [$account] = $this->started('outside', '2030-01-01 10:00:00');
+        [$never] = PendingAccount::start(self::EMAIL . 'never@example.com', 'Ann', 'Example', [], new \DateTimeImmutable('2030-01-01 10:00:00', new \DateTimeZone('UTC')));
+
+        self::assertRefusedOutsideATransaction([
+            'save' => static fn() => $accounts->save($never),
+            'remove' => static fn() => $accounts->remove($account),
+            'remove the expired' => static fn() => $accounts->removeExpired(new \DateTimeImmutable('2031-01-01 10:00:00', new \DateTimeZone('UTC'))),
+        ]);
+        $this->forget();
+        self::assertNotNull($accounts->find($account->id()), 'nothing taken away');
+        self::assertNull($accounts->findByEmail(self::EMAIL . 'never@example.com'), 'nothing kept');
     }
 
     /** @return array{PendingAccount, string} the saved account and its link's token */

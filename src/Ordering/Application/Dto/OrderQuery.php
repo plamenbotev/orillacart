@@ -67,7 +67,7 @@ final readonly class OrderQuery
         /** What it has, comma-separated: the order's own facts (OrderSearch::FACTS) and other areas' marks. */
         #[Assert\Regex(pattern: '/^[a-z][a-z0-9_]{0,39}(,[a-z][a-z0-9_]{0,39}){0,19}$/')]
         public ?string $has = null,
-        #[Assert\Regex(pattern: '/^[A-Z]{3}$/')]
+        #[Assert\Regex(pattern: '/^[A-Z]{3}$/D')]
         public ?string $currency = null,
         /** "yes" for the test orders only, "no" for none of them; all when left out (design 62). */
         #[Assert\Choice(choices: ['yes', 'no'])]

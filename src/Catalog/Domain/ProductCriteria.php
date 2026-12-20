@@ -39,6 +39,8 @@ final readonly class ProductCriteria
      *                                   no weight on a product that ships
      */
     public function __construct(
+        /** The moment prices and sales are read at: the shop's clock's. */
+        public \DateTimeImmutable $now,
         public ?string $kind = null,
         public ?string $shown = null,
         public ?Money $minPrice = null,
@@ -48,7 +50,6 @@ final readonly class ProductCriteria
         public ?string $missing = null,
         /** The shop's setting: a product that follows it hides its price too. */
         public bool $shopHidesPrices = false,
-        public \DateTimeImmutable $now = new \DateTimeImmutable(),
         /** An add-on's mark (MarkedProduct) the product has. */
         public ?string $addOnMark = null,
     ) {}

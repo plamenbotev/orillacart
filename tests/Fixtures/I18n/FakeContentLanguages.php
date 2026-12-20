@@ -62,7 +62,8 @@ final class FakeContentLanguages implements ContentLanguages
 
     public function setPostLanguage(int $postId, Language $language): void
     {
-        if ($this->postTranslations($postId) === []) {
+        // A site of one language keeps none, as OneLanguage does not.
+        if ($this->multilingual() && $this->postTranslations($postId) === []) {
             $this->groups[] = [$language->code => $postId];
         }
     }

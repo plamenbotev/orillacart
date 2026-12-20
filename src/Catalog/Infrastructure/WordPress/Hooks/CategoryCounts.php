@@ -6,6 +6,7 @@ namespace OrillaCart\Catalog\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * How many published products each category has, those of the categories below it counted with its own, a product
@@ -41,7 +42,7 @@ final readonly class CategoryCounts
                     $counts[$term->term_id] = $term->count;
                 }
             }
-            set_transient(self::TRANSIENT, $counts, DAY_IN_SECONDS);
+            Transients::keep(self::TRANSIENT, $counts, DAY_IN_SECONDS);
         }
 
         return array_intersect_key($counts, array_flip($termIds));

@@ -6,6 +6,7 @@ namespace OrillaCart\Integrations\Infrastructure\WordPress;
 
 use OrillaCart\Integrations\Application\AuthorizationCodes;
 use OrillaCart\Shared\Domain\IssuedTokens;
+use OrillaCart\Shared\WordPress\Transients;
 
 /**
  * Authorization codes kept as transients under their hash: the code itself is never stored. Redeeming deletes the
@@ -21,7 +22,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
     public function issue(array $grant, int $seconds): string
     {
         $code = 'oac_' . bin2hex(random_bytes(24));
-        set_transient(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
+        Transients::keep(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
 
         return $code;
     }
@@ -36,7 +37,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
         if (!\is_array($grant) || !delete_transient($key)) {
             return null;
         }
-        set_transient(self::SPENT . IssuedTokens::digest($code), ['key' => $grant['key'] ?? null, 'client' => $grant['client'] ?? null], self::SPENT_SECONDS);
+        Transients::keep(self::SPENT . IssuedTokens::digest($code), ['key' => $grant['key'] ?? null, 'client' => $grant['client'] ?? null], self::SPENT_SECONDS);
 
         return array_filter($grant, \is_string(...), ARRAY_FILTER_USE_KEY);
     }

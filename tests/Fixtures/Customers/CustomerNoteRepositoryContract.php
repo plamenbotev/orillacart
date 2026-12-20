@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 
 use OrillaCart\Customers\Domain\CustomerNote;
 use OrillaCart\Customers\Domain\CustomerNoteRepository;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,6 +16,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class CustomerNoteRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     /** Customers no shop has. */
     protected const int CUSTOMER = 999_999_160;
 
@@ -66,6 +69,22 @@ abstract class CustomerNoteRepositoryContract extends TestCase
 
         self::assertSame([], $notes->ofCustomer(self::CUSTOMER));
         self::assertSame([$kept], array_map(static fn(CustomerNote $note): int => $note->id(), $notes->ofCustomer(self::CUSTOMER + 1)));
+    }
+
+    /** PLAN 1194: notes are written in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $notes = $this->notes();
+        $id = $this->saved(self::CUSTOMER, 'Kept', '2030-01-07 10:00:00');
+        $note = $notes->find($id) ?? self::fail('saved');
+
+        self::assertRefusedOutsideATransaction([
+            'save' => static fn() => $notes->save(new CustomerNote(self::CUSTOMER, 'Never', null, new \DateTimeImmutable('2030-01-07 11:00:00', new \DateTimeZone('UTC')))),
+            'remove' => static fn() => $notes->remove($note),
+            'remove a customer\'s' => static fn() => $notes->removeOfCustomer(self::CUSTOMER),
+        ]);
+        $this->forget();
+        self::assertSame([$id], array_map(static fn(CustomerNote $note): int => $note->id(), $notes->ofCustomer(self::CUSTOMER)), 'nothing changed');
     }
 
     /** @return int the note's id */

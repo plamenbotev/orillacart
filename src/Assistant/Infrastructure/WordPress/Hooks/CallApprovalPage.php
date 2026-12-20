@@ -12,6 +12,7 @@ use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
+use Psr\Clock\ClockInterface;
 
 /**
  * The owner's yes for an assistant whose app cannot ask it: a screen in wp-admin, reached by the link the
@@ -32,7 +33,7 @@ final readonly class CallApprovalPage
     /** The decision that says yes and lets the key run the tool unasked for a while. */
     private const string ALLOW = 'approve_for_a_while';
 
-    public function __construct(private CallApprovals $approvals, private AssistantKeys $keys, private ChangeLog $log) {}
+    public function __construct(private CallApprovals $approvals, private AssistantKeys $keys, private ChangeLog $log, private ClockInterface $clock) {}
 
     public function register(): void
     {
@@ -131,7 +132,7 @@ final readonly class CallApprovalPage
         if ($approval->state === CallApproval::WAITING) {
             $until = null;
             if ($decision === self::ALLOW && $approval->mayAllow() && $approval->keyId !== null) {
-                $until = time() + $approval->allowFor * MINUTE_IN_SECONDS;
+                $until = $this->clock->now()->getTimestamp() + $approval->allowFor * MINUTE_IN_SECONDS;
                 try {
                     $this->keys->allow($approval->keyId, $approval->userId, $approval->tool, $until);
                     $this->log->record(RecordedChange::by($approval->userId, 'POST', '/assistant/allowances', '/assistant/allowances/' . $approval->tool, ['key' => $approval->keyId, 'tool' => $approval->tool, 'until' => gmdate(\DATE_ATOM, $until)]));

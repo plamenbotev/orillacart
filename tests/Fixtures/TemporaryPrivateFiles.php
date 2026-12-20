@@ -9,10 +9,14 @@ use OrillaCart\Shared\Files\StorageCheck;
 use OrillaCart\Shared\Files\StoredFile;
 
 /**
- * Keeps private files in a temporary folder.
+ * Keeps private files in a temporary folder, as the server's folder does (PLAN 1160): the type by the extension,
+ * and nothing found or deleted for what is not a key the store gives.
  */
 final class TemporaryPrivateFiles implements PrivateFiles
 {
+    /** The types of the files the tests upload by their extension, as WordPress tells them; others are octets. */
+    private const array TYPES = ['pdf' => 'application/pdf', 'txt' => 'text/plain', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'zip' => 'application/zip', 'csv' => 'text/csv', 'mp3' => 'audio/mpeg'];
+
     public readonly string $directory;
     /** @var list<string> */
     public array $deleted = [];
@@ -37,17 +41,24 @@ final class TemporaryPrivateFiles implements PrivateFiles
         $key = bin2hex(random_bytes(16));
         rename($uploadedPath, $this->directory . '/' . $key);
 
-        return new StoredFile($key, $filename, 'application/pdf', (int) filesize($this->directory . '/' . $key));
+        return new StoredFile($key, $filename, self::TYPES[strtolower(pathinfo($filename, PATHINFO_EXTENSION))] ?? 'application/octet-stream', (int) filesize($this->directory . '/' . $key));
     }
 
     public function path(string $key): ?string
     {
+        if (!StoredFile::isKey($key)) {
+            return null;
+        }
+
         return is_file($this->directory . '/' . $key) ? $this->directory . '/' . $key : null;
     }
 
     public function delete(string $key): void
     {
         $this->deleted[] = $key;
+        if (!StoredFile::isKey($key)) {
+            return;
+        }
         @unlink($this->directory . '/' . $key);
     }
 

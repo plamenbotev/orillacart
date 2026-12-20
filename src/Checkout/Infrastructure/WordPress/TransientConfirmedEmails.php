@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Infrastructure\WordPress;
 
 use OrillaCart\Checkout\Application\ConfirmedEmails;
+use OrillaCart\Shared\WordPress\Transients;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -21,7 +22,7 @@ final readonly class TransientConfirmedEmails implements ConfirmedEmails
     {
         $seconds = $until - $this->clock->now()->getTimestamp();
         if ($seconds > 0) {
-            set_transient(self::KEY . $key, $until, $seconds);
+            Transients::keep(self::KEY . $key, $until, $seconds);
         }
     }
 

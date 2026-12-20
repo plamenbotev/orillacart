@@ -15,4 +15,10 @@ final readonly class StoredFile
         public string $mimeType,
         public int $size,
     ) {}
+
+    /** Whether the text is a key the store gives (32 hex digits): nothing else names a file, nor a path out of it. */
+    public static function isKey(string $key): bool
+    {
+        return preg_match('/^[a-f0-9]{32}$/', $key) === 1;
+    }
 }

@@ -350,7 +350,21 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   as the coupons' uses). A return is settled (`Returns::settle()`) under the order's lock in a transaction of its
   own, before a view reads it. The fakes
   as strict as the database (`WrittenInTransactions`) are also rolled back as it is: what they held when a
-  transaction began is put back when its work throws (PLAN 1144).
+  transaction began is put back when its work throws (PLAN 1144). The test versions of the carts left at checkout,
+  the customers' groups, notes and pending accounts, the stock history, the download grants, the payment methods
+  and handled notifications, the tax refund reports and the translations refuse a write outside one, as their
+  tables do (PLAN 1194, 1195; `WritesNeedATransaction` in their contracts holds both sides). The translations table
+  is written in the caller's transaction, never one of its own: an object and its translations are kept together.
+  What the site keeps in WordPress's options (the settings, the stock alerted of, import registrations) is written
+  on the same connection, so its test versions roll back with a transaction (`RolledBackWithTransactions`) but do
+  not refuse a write outside one, as the shop's write check does not see WordPress's statements; a claim (a used
+  signature, a spent approval) is refused inside a transaction, as `KeptClaims` is.
+- **Now is the clock's** (PLAN 1192): `ClockedNowRule` refuses `time()`, `new \DateTimeImmutable()`, `gmdate()`
+  without a moment and their kin in `src`; a class that needs now takes `Psr\Clock\ClockInterface`. Only the
+  plugin's start, its upgrades and the logger, which run before or beside the container, read the server's time.
+- **A transient ends** (PLAN 1193): WordPress keeps one of 0 seconds for ever, so every transient is kept through
+  `Shared\WordPress\Transients::keep()`, which refuses less than a second; PHPStan refuses `set_transient()`
+  elsewhere.
 - **An order priced twice is priced at one moment** (PLAN 1129): priced before its transaction to ask the
   couriers and the tax service, and again in it from their answers, both read the time once
   (`OutsideAnswers::moment()`, `PricingRequest::$at`): its sales, price rules, coupons' dates and the day taxed
@@ -402,10 +416,23 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   counts, the product imports, chosen export columns and column names, the reports' facts, the failed jobs, the
   workers' registry and the place jobs run in, the compiled scripts, the customer accounts (real WordPress users,
   made and deleted) and their links, the confirmed emails, the shoppers' turns, the kept shipping answers and the
-  assistant's approvals have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
-  new one without a contract. The pairs not held yet are named there (`NOT_YET_HELD`), as the work left. The
+  assistant's approvals have their contracts, and so do the shop's transactions and what waits for them (kept whole
+  or not at all, a failed savepoint undone alone, what waits run after the outermost ends, one that fails stopping
+  neither the rest nor hiding the work's own failure, a record changed meanwhile tried once more), who the request
+  is and what they may do, the nonces and allowed origins, the count of visitors' tries, and the staff roles as a
+  key is given them and as the owner changes them (only the shop's rights, never a full manager's); `PortContractsTest` finds each such pair by what the classes implement, and fails for a
+  new one without a contract; every pair is held. The
   products' contract converts the whole catalog's measures in a transaction it rolls back, so the site's products
-  are left as they were (PLAN 1191).
+  are left as they were (PLAN 1191). The links the shop sends people to (orders, carts, invoices, withdrawals, the
+  confirmations of an email and of a newsletter sign-up, the payment providers' addresses), the mail (the outbox and
+  the emails of signing up, gift cards and exemption certificates, caught at `pre_wp_mail` and sent by the shop's
+  worker), the site as emails name it, the order lookups, the countries, the shop's calendar, the shopper's currency,
+  the tax services' kept answers and reported refunds, the invoice printer and its fonts are held too; the real side
+  is taken from the site's own wiring (`SiteWiring`, the plugin's container with the ports' aliases left
+  reachable), not put together by hand. VIES, Stripe and PayPal are asked through stand-ins of their APIs behind
+  WordPress's HTTP API (`FakeViesServer`, `FakeStripeServer`, which answers with the tests' Stripe, and
+  `FakePayPalServer`): never the live services. A mailing list is, like a payment provider or a carrier, what an
+  extension adds, so no contract holds it.
 - **Measures in other units** (PLAN 1167): `MeasureConversion` owns the rule (the exact product of the measure and
   the factor, rounded half away from zero to four decimals); the catalog's statement that converts every product
   when the shop's units change is written from it (`MeasureSql`, the factor bound as an exact `DECIMAL`), and

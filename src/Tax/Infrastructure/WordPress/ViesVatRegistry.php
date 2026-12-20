@@ -6,6 +6,7 @@ namespace OrillaCart\Tax\Infrastructure\WordPress;
 
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Shared\WordPress\Transients;
 use OrillaCart\Tax\Application\Dto\VatCheck;
 use OrillaCart\Tax\Application\VatRegistry;
 use Psr\Log\LoggerInterface;
@@ -53,14 +54,14 @@ final readonly class ViesVatRegistry implements VatRegistry
         }
         $name = \is_array($body) && \is_string($body['name'] ?? null) && trim($body['name']) !== '---' ? trim($body['name']) : null;
         $status = $valid ? VatCheck::VALID : VatCheck::INVALID;
-        set_transient($key, ['status' => $status, 'name' => $name], DAY_IN_SECONDS);
+        Transients::keep($key, ['status' => $status, 'name' => $name], DAY_IN_SECONDS);
 
         return new VatCheck($status, $prefix . $number, $name);
     }
 
     private function unavailable(string $key, string $number): VatCheck
     {
-        set_transient($key, ['status' => VatCheck::UNAVAILABLE, 'name' => null], self::UNAVAILABLE_SECONDS);
+        Transients::keep($key, ['status' => VatCheck::UNAVAILABLE, 'name' => null], self::UNAVAILABLE_SECONDS);
 
         return new VatCheck(VatCheck::UNAVAILABLE, $number);
     }

@@ -134,6 +134,6 @@ final class HostRulesTest extends TestCase
         ]);
         $source = "extension \"x\" { name: \"X\", needs: { http: [\"api.test\"] } }\njob \"remind\" fn(payload) { return payload }\n" . $tests . "\n";
 
-        return new ScriptTests(new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()))->run($source, 'rules_' . substr(md5($tests), 0, 12), new Grant('x', ['http'], ['api.test']));
+        return new ScriptTests(new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new \Symfony\Component\Clock\NativeClock())->run($source, 'rules_' . substr(md5($tests), 0, 12), new Grant('x', ['http'], ['api.test']));
     }
 }

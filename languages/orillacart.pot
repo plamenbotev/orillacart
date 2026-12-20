@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-20T09:39:10+00:00\n"
+"POT-Creation-Date: 2026-12-20T10:28:54+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -106,79 +106,79 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:39
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:45
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:40
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:46
 msgid "The assistant asks"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:53
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:54
 msgid "Nothing to answer"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:53
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:54
 msgid "This request ran out, or ran already. Ask the assistant to try again if it still should."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:61
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:62
 msgid "Not yours to answer"
 msgstr ""
 
 #. translators: %s: a user's name
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:62
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:63
 #, php-format
 msgid "The assistant asks %s, whose key or login it works with. They answer it here, logged in as themselves."
 msgstr ""
 
 #. translators: %s: what a tool does, such as "Refund order"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:67
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:68
 #, php-format
 msgid "The assistant wants to: %s"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:75
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:76
 msgid "You said no: nothing is done. The assistant is told so when it tries again."
 msgstr ""
 
 #. translators: 1: what a tool does, such as "Save settings", 2: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:78
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:79
 #, php-format
 msgid "You said yes. Tell the assistant to go ahead: it makes the same call again, and until %2$s it may \"%1$s\" without asking. Take that back in the key's Assistant settings."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:82
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:83
 msgid "You said yes. Tell the assistant to go ahead: it makes the same call again, and it runs once."
 msgstr ""
 
 #. translators: 1: how long, such as "1 hour"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:98
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:99
 #, php-format
 msgid "Yes, and don't ask again for this tool for %1$s"
 msgstr ""
 
 #. translators: %s: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:105
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:106
 #, php-format
 msgid "You can answer until %s."
 msgstr ""
 
 #. translators: %s: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:106
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:107
 msgid "Yes, do it"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:108
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:109
 #: src/Platform/Health/HealthStatusReport.php:83
 #: build/admin/settings.js:1
 msgid "No"
 msgstr ""
 
 #. translators: %s: what a tool does, such as "Save settings"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:115
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:116
 #, php-format
 msgid "Not asking again lets the assistant \"%s\" with any arguments, with this key only, until the time runs out; whoever holds the key could then use it unasked too. You can take it back in the key's Assistant settings."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:128
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:129
 msgid "This request ran out, or is not yours to answer."
 msgstr ""
 
@@ -186,7 +186,7 @@ msgstr ""
 #: src/Platform/WordPress/Admin/AdminPageRegistrar.php:106
 #: src/Platform/WordPress/Admin/SiteHealthRegistrar.php:51
 #: src/Platform/WordPress/Storefront/AddOnBlockPatterns.php:34
-#: src/Reports/Infrastructure/WordPress/Hooks/ShopDashboardWidget.php:32
+#: src/Reports/Infrastructure/WordPress/Hooks/ShopDashboardWidget.php:34
 #: src/Storefront/Infrastructure/WordPress/Hooks/ShopPatterns.php:36
 #: src/Storefront/Infrastructure/WordPress/OptionShopPagesRepository.php:56
 #: src/Storefront/Infrastructure/WordPress/ShopPageLanguages.php:134
@@ -333,12 +333,12 @@ msgstr ""
 msgid "Price rules"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:74
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:75
 #: build/admin/product-editor.js:12
 msgid "Image"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:78
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:68
 #: var/i18n/templates.php:468
 #: build/admin/blocks.js:1
@@ -348,9 +348,9 @@ msgstr ""
 msgid "SKU"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:132
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:184
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:80
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:133
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:69
 #: var/i18n/templates.php:387
 #: var/i18n/templates.php:675
@@ -367,7 +367,7 @@ msgstr ""
 msgid "Price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:80
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:81
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:51
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:61
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:88
@@ -391,66 +391,66 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:152
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:153
 msgid "The price was not saved: a comma before three digits could be a thousands separator or a decimal comma. Write the price without the separator, such as 1299, or with a decimal point, such as 1.299."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:156
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:157
 msgid "The price was not saved: use a number such as 19.90."
 msgstr ""
 
 #. translators: %s: why the price was refused
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:164
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:165
 #, php-format
 msgid "The price was not saved: %s"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:178
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:179
 msgid "— Stockroom —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:192
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
 msgid "— No change —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:192
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
 msgid "Set to"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
 msgid "Raise by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
 msgid "Lower by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
 msgid "Raise by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
 msgid "Lower by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:187
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
 #: src/Storefront/Infrastructure/WordPress/Blocks/ProductImageBlock.php:36
 msgid "Sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
 msgid "% off the price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
 msgid "End the sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:190
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:191
 #: src/Catalog/Infrastructure/WordPress/Admin/StockPage.php:20
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:73
 #: build/admin/blocks.js:1
@@ -461,30 +461,30 @@ msgstr ""
 msgid "Stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:192
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
 #: build/admin/orders.js:2
 #: build/admin/product-editor.js:10
 msgid "Add"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:194
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:195
 msgid "Products with variations change each variation, from its own price and stock."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:264
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:265
 msgid "Bulk edit left some products as they were:"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:282
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:299
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:283
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:300
 msgid "Duplicate"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:292
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:293
 msgid "You may not copy this product."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:358
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:359
 #: src/Exchange/Infrastructure/WordPress/Admin/ExchangePage.php:23
 #: build/admin/exchange.js:6
 #: build/admin/integrations.js:2
@@ -698,7 +698,7 @@ msgid "Brands"
 msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Content/ProductBrandTaxonomy.php:20
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:158
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:159
 msgid "Brand"
 msgstr ""
 
@@ -1006,9 +1006,9 @@ msgstr ""
 msgid "Customers"
 msgstr ""
 
-#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:49
 #: src/Exchange/Infrastructure/WordPress/DownloadExport.php:51
-#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:110
+#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:53
+#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:112
 #: build/admin/exchange.js:1
 #: build/admin/extensions.js:12
 #: build/admin/orders.js:55
@@ -1016,11 +1016,11 @@ msgstr ""
 msgid "Export"
 msgstr ""
 
-#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:110
+#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:112
 msgid "You may not export the shop's data."
 msgstr ""
 
-#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:127
+#: src/Exchange/Infrastructure/WordPress/DownloadExport.php:129
 msgid "The export could not be written."
 msgstr ""
 
@@ -1287,7 +1287,7 @@ msgid "Variation ID"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:66
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:251
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:252
 #: var/i18n/messages.php:658
 #: var/i18n/templates.php:896
 #: build/admin/blocks.js:4
@@ -2377,51 +2377,51 @@ msgstr ""
 msgid "People who can install code in the shop"
 msgstr ""
 
-#: src/Platform/WordPress/Files/WebServerFileDelivery.php:45
+#: src/Platform/WordPress/Files/WebServerFileDelivery.php:46
 msgid "PHP sends the files."
 msgstr ""
 
 #. translators: %s: the error
-#: src/Platform/WordPress/Files/WebServerFileDelivery.php:104
+#: src/Platform/WordPress/Files/WebServerFileDelivery.php:105
 #, php-format
 msgid "The site could not reach itself to test the method: %s"
 msgstr ""
 
-#: src/Platform/WordPress/Files/WebServerFileDelivery.php:109
+#: src/Platform/WordPress/Files/WebServerFileDelivery.php:110
 msgid "The web server sent the test file."
 msgstr ""
 
-#: src/Platform/WordPress/Files/WebServerFileDelivery.php:112
+#: src/Platform/WordPress/Files/WebServerFileDelivery.php:113
 msgid "The web server did not send the test file. Add the setting below to its configuration, reload it, and try again."
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:32
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:33
 msgid "The shop’s log"
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:40
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:41
 msgid "The shop’s log is not inside the site"
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:44
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:45
 msgid "The web server hands out the shop’s log"
 msgstr ""
 
 #. translators: 1: an address, 2: the wp-config.php line
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:47
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:48
 #, php-format
 msgid "Anyone can read %1$s, which tells what went wrong in the shop and where its files are. Point the log outside the site in wp-config.php (%2$s), or deny the file in the web server’s configuration."
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:54
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:55
 msgid "The web server does not hand out the shop’s log"
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:61
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:62
 msgid "Log file"
 msgstr ""
 
-#: src/Platform/WordPress/Logging/DebugLogHealth.php:61
+#: src/Platform/WordPress/Logging/DebugLogHealth.php:62
 msgid "the server’s own"
 msgstr ""
 
@@ -2451,32 +2451,32 @@ msgstr ""
 msgid "Every minute"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:160
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:173
 msgctxt "User role"
 msgid "Shop manager"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:161
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:174
 msgctxt "User role"
 msgid "Order desk with refunds"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:162
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:175
 msgctxt "User role"
 msgid "Order desk"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:163
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:176
 msgctxt "User role"
 msgid "Catalog editor"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:164
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:177
 msgctxt "User role"
 msgid "Marketer"
 msgstr ""
 
-#: src/Platform/WordPress/Security/WordPressStaffRoles.php:165
+#: src/Platform/WordPress/Security/WordPressStaffRoles.php:178
 msgctxt "User role"
 msgid "Bookkeeper"
 msgstr ""
@@ -3077,25 +3077,25 @@ msgstr ""
 msgid "Related products"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:248
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:249
 msgid "Best match"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:249
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:250
 msgid "Recommended"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:250
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:251
 #: build/admin/blocks.js:4
 msgid "Newest"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:252
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:253
 #: build/admin/blocks.js:4
 msgid "Price: low to high"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ShopListing.php:253
+#: src/Storefront/Infrastructure/WordPress/ShopListing.php:254
 #: build/admin/blocks.js:4
 msgid "Price: high to low"
 msgstr ""

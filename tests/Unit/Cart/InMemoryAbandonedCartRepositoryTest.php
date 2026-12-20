@@ -22,6 +22,7 @@ final class InMemoryAbandonedCartRepositoryTest extends AbandonedCartRepositoryC
     {
         $this->carts = new InMemoryCartRepository($this->transactions = new ImmediateTransactions());
         $this->abandoned = new InMemoryAbandonedCartRepository($this->carts);
+        $this->abandoned->transactions = $this->transactions;
     }
 
     protected function abandoned(): AbandonedCartRepository

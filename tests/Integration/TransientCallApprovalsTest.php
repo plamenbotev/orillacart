@@ -25,6 +25,6 @@ final class TransientCallApprovalsTest extends CallApprovalsContract
 
     protected function approvals(): CallApprovals
     {
-        return new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), $this->clock);
+        return new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), $this->clock), $this->clock);
     }
 }

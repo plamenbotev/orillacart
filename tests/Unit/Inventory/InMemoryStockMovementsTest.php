@@ -13,10 +13,12 @@ use OrillaCart\Tests\Fixtures\Inventory\StockMovementRepositoryContract;
 final class InMemoryStockMovementsTest extends StockMovementRepositoryContract
 {
     private InMemoryStockMovements $movements;
+    private ImmediateTransactions $transactions;
 
     protected function setUp(): void
     {
         $this->movements = new InMemoryStockMovements();
+        $this->movements->transactions = $this->transactions = new ImmediateTransactions();
     }
 
     protected function movements(): StockMovementRepository
@@ -26,6 +28,6 @@ final class InMemoryStockMovementsTest extends StockMovementRepositoryContract
 
     protected function inTransaction(\Closure $work): mixed
     {
-        return new ImmediateTransactions()->run($work);
+        return $this->transactions->run($work);
     }
 }

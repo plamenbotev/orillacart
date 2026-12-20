@@ -41,6 +41,7 @@ use OrillaCart\Tax\Domain\TaxSettingsRepository;
 use OrillaCart\Tax\Infrastructure\WordPress\OptionImportRegistrationsRepository;
 use OrillaCart\Tax\Infrastructure\WordPress\OptionNexusThresholdsRepository;
 use OrillaCart\Tax\Infrastructure\WordPress\OptionTaxSettingsRepository;
+use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -96,6 +97,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         private ImportRegistrationsRepository $importSchemes,
         private EventDispatcherInterface $events,
         private Transactions $transactions,
+        private ClockInterface $clock,
     ) {}
 
     public function export(): array
@@ -111,7 +113,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         return [
             'format' => self::FORMAT,
             'version' => $this->context->version,
-            'exported_at' => gmdate(DATE_ATOM),
+            'exported_at' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM),
             'site' => home_url(),
             'settings' => $settings,
         ];

@@ -7,6 +7,8 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Shared\WordPress\Transients;
+use Psr\Clock\ClockInterface;
 
 /**
  * Extensions' kept values in WordPress transients: in the object cache where the site has one, in the options
@@ -21,6 +23,8 @@ final readonly class TransientExtensionCache implements ExtensionCache
     private const string GENERATIONS = 'orillacart_extension_cache_generations';
     private const string LEDGER = 'orillacart_xc_ledger_';
 
+    public function __construct(private ClockInterface $clock) {}
+
     public function get(string $extension, string $key): mixed
     {
         $kept = get_transient($this->name($extension, $key));
@@ -32,11 +36,12 @@ final readonly class TransientExtensionCache implements ExtensionCache
     {
         $name = $this->name($extension, $key);
         $seconds = max(1, $seconds);
-        $ledger = CacheRoom::taken(CacheRoom::read(get_option($this->ledger($extension), [])), substr($name, -32), \strlen(serialize($value)), time() + $seconds, time());
+        $now = $this->clock->now()->getTimestamp();
+        $ledger = CacheRoom::taken(CacheRoom::read(get_option($this->ledger($extension), [])), substr($name, -32), \strlen(serialize($value)), $now + $seconds, $now);
         update_option($this->ledger($extension), $ledger, false);
         // The key beside the value: `cache.set("points:" ~ email, 420)` names the person in the key alone, and an
         // erasure looks through both.
-        set_transient($name, ['v' => $value, 'k' => $key], $seconds);
+        Transients::keep($name, ['v' => $value, 'k' => $key], $seconds);
     }
 
     public function forget(string $extension, string $key): void

@@ -12,6 +12,7 @@ use OrillaCart\Search\Infrastructure\Doctrine\MysqlCatalogSearch;
 use OrillaCart\Search\Infrastructure\OpenSearch\OpenSearchCatalogSearch;
 use OrillaCart\Search\Infrastructure\OpenSearch\OpenSearchRefused;
 use OrillaCart\Search\Infrastructure\OpenSearch\OpenSearchUnavailable;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -35,6 +36,7 @@ final readonly class EngineCatalogSearch implements CatalogSearch
         private MysqlCatalogSearch $database,
         private OpenSearchCatalogSearch $openSearch,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {}
 
     public function search(SearchQuery $query): SearchResult
@@ -43,7 +45,7 @@ final readonly class EngineCatalogSearch implements CatalogSearch
             return $this->database->search($query);
         }
         $until = get_option(self::OUTAGE_OPTION, '0');
-        if (is_numeric($until) && (int) $until > time()) {
+        if (is_numeric($until) && (int) $until > $this->clock->now()->getTimestamp()) {
             return $this->database->search($query);
         }
         if (!self::reaches($query)) {
@@ -57,7 +59,7 @@ final readonly class EngineCatalogSearch implements CatalogSearch
 
             return $this->database->search($query);
         } catch (OpenSearchUnavailable $e) {
-            update_option(self::OUTAGE_OPTION, (string) (time() + self::OUTAGE_SECONDS), true);
+            update_option(self::OUTAGE_OPTION, (string) ($this->clock->now()->getTimestamp() + self::OUTAGE_SECONDS), true);
             $this->logger->warning('OpenSearch failed, so the shop searches its database for {seconds} seconds: {message}', ['seconds' => self::OUTAGE_SECONDS, 'message' => $e->getMessage()]);
 
             return $this->database->search($query);

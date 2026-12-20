@@ -9,9 +9,12 @@ use OrillaCart\Cart\Domain\AbandonedCartRepository;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, AbandonedCart> */
     public array $abandoned = [];
     private int $nextId = 1;
@@ -25,6 +28,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function save(AbandonedCart $abandoned): void
     {
+        $this->written('An abandoned cart');
         MappedKeys::refuseTooLong($abandoned);
         $id = new \ReflectionProperty(AbandonedCart::class, 'id');
         if ($id->getValue($abandoned) === null) {
@@ -35,6 +39,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function claimReminder(int $id, \DateTimeImmutable $at): bool
     {
+        $this->written('An abandoned cart');
         $left = $this->abandoned[$id] ?? null;
         if ($left === null || $left->remindedAt() !== null) {
             return false;
@@ -46,6 +51,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function releaseReminder(int $id): void
     {
+        $this->written('An abandoned cart');
         $left = $this->abandoned[$id] ?? null;
         if ($left !== null) {
             new \ReflectionProperty(AbandonedCart::class, 'remindedAt')->setValue($left, null);
@@ -121,6 +127,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function forgetEmail(string $email): int
     {
+        $this->written('An abandoned cart');
         $forgotten = 0;
         foreach ($this->carts->carts as $cart) {
             if ($cart->contactEmail() !== null && MappedKeys::same($cart->contactEmail(), $email)) {
@@ -140,6 +147,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function forgetBefore(\DateTimeImmutable $before): int
     {
+        $this->written('An abandoned cart');
         $gone = 0;
         foreach ($this->abandoned as $id => $left) {
             if ($left->abandonedAt() < $before) {
@@ -153,6 +161,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function forgetEmailsBefore(\DateTimeImmutable $before): int
     {
+        $this->written('An abandoned cart');
         $forgotten = 0;
         foreach ($this->abandoned as $left) {
             if ($left->email() !== null && $left->abandonedAt() < $before) {
@@ -172,6 +181,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function forgetCustomer(int $customerId): void
     {
+        $this->written('An abandoned cart');
         $customer = new \ReflectionProperty(AbandonedCart::class, 'customerId');
         foreach ($this->abandoned as $record) {
             if ($customer->getValue($record) === $customerId) {

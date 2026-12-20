@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Geography;
 
 use OrillaCart\Geography\Domain\Country;
 use OrillaCart\Geography\Domain\CountryRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 /**
  * A few real countries, with states where the tax and settings tests need them.
@@ -30,6 +31,8 @@ final class InMemoryCountryRepository implements CountryRepository
             ['US', 'USA', 'United States', false, ['CA' => 'California', 'NY' => 'New York', 'TX' => 'Texas']],
         ] as [$code, $alpha3, $name, $inEu, $states]) {
             $country = new Country($code, $alpha3, $name, $inEu);
+            // By name, as the mapping loads them.
+            uasort($states, MappedKeys::order(...));
             foreach ($states as $stateCode => $stateName) {
                 $country->addState($stateCode, $stateName);
             }
@@ -40,13 +43,14 @@ final class InMemoryCountryRepository implements CountryRepository
     public function all(): array
     {
         $countries = array_values($this->countries);
-        usort($countries, static fn(Country $a, Country $b): int => $a->name <=> $b->name);
+        usort($countries, static fn(Country $a, Country $b): int => MappedKeys::order($a->name, $b->name));
 
         return $countries;
     }
 
+    /** By its code as the table's collation compares it: letter case aside. */
     public function find(string $code): ?Country
     {
-        return $this->countries[$code] ?? null;
+        return $this->countries[strtoupper($code)] ?? null;
     }
 }

@@ -654,12 +654,18 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /**
      * Whether an add-on's registration can be kept: made on the action, with a well-formed id no one took.
      */
+    /** Whether an add-on's part may have this id: lowercase letters, digits and underscores, up to 40, from a letter. */
+    public static function isId(string $id): bool
+    {
+        return preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) === 1;
+    }
+
     private function accepts(string $kind, string $id, ?object $taken, object $registered): bool
     {
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Register a %s on the %s action.', $kind, self::ACTION));
         }
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) !== 1) {
+        if (!self::isId($id)) {
             $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is left out.', ['kind' => $kind, 'id' => $id]);
 
             return false;

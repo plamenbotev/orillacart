@@ -8,6 +8,7 @@ use OrillaCart\Cart\Domain\AbandonedCart;
 use OrillaCart\Cart\Domain\AbandonedCartRepository;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartRepository;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class AbandonedCartRepositoryContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     protected const int CUSTOMER = 2_000_000_401;
     protected const string CURRENCY = 'XTS';
 
@@ -119,6 +122,24 @@ abstract class AbandonedCartRepositoryContract extends TestCase
         self::assertSame(1, $this->inTransaction(static fn(): int => $abandoned->forgetBefore(self::at('1990-02-01'))));
         self::assertNull($abandoned->find($old), 'gone');
         self::assertSame($kept, $abandoned->find($kept)->id());
+    }
+
+    /** PLAN 1194: every change of the carts left at checkout is made in one of the shop's transactions. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $abandoned = $this->abandoned();
+        $left = $this->left(null, 'outside@example.com', '2030-01-01 10:00');
+
+        self::assertRefusedOutsideATransaction([
+            'save' => static fn() => $abandoned->save(new AbandonedCart(2_000_000_702, null, null, 1, '1', self::CURRENCY, self::at('2030-01-01 10:00'))),
+            'claim a reminder' => static fn(): bool => $abandoned->claimReminder($left->id(), self::at('2030-01-02 10:00')),
+            'release a reminder' => static fn() => $abandoned->releaseReminder($left->id()),
+            'forget an email' => static fn(): int => $abandoned->forgetEmail('outside@example.com'),
+            'forget the old' => static fn(): int => $abandoned->forgetBefore(self::at('2031-01-01 10:00')),
+            'forget old emails' => static fn(): int => $abandoned->forgetEmailsBefore(self::at('2031-01-01 10:00')),
+            'forget a customer' => static fn() => $abandoned->forgetCustomer(999_999_194),
+        ]);
+        self::assertNull($abandoned->find($left->id())?->remindedAt(), 'nothing changed');
     }
 
     private function cart(string $token, ?int $customer, string $atCheckout, bool $filled): Cart

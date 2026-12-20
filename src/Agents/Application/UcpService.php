@@ -8,6 +8,7 @@ use OrillaCart\Agents\Application\Dto\CatalogSearch;
 use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Agents\Application\Dto\UcpRequest;
 use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
 use OrillaCart\Shared\I18n\AskedLanguage;
 use Psr\Clock\ClockInterface;
@@ -455,7 +456,7 @@ final readonly class UcpService
     {
         $context = \is_array($arguments['context'] ?? null) ? $arguments['context'] : [];
         $currency = \is_string($context['currency'] ?? null) ? strtoupper($context['currency']) : '';
-        if (preg_match('/^[A-Z]{3}$/D', $currency) === 1) {
+        if (Currency::isCode($currency)) {
             $this->currencies->preferFor($currency);
         }
 

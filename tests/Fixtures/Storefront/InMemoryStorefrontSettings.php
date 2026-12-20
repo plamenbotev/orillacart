@@ -12,11 +12,14 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
 use OrillaCart\Translations\Application\ContentTranslations;
 
 final class InMemoryStorefrontSettings implements StorefrontSettingsRepository
 {
+    use RolledBackWithTransactions;
+
     public StorefrontSettings $settings;
 
     public function __construct()
@@ -40,9 +43,10 @@ final class InMemoryStorefrontSettings implements StorefrontSettingsRepository
      */
     public function service(?FakeContentLanguages $content = null, ?FakeLanguages $languages = null, ?InMemoryTranslations $translations = null): StorefrontSettingsService
     {
-        $translations ??= new InMemoryTranslations();
+        $transactions = new ImmediateTransactions();
+        $translations ??= new InMemoryTranslations()->in($transactions);
         $translations->add(new StoreNoticeTranslations());
 
-        return new StorefrontSettingsService($this, new ContentTranslations($translations, $translations, $content ?? new FakeContentLanguages(), $languages ?? new FakeLanguages()), new ImmediateTransactions(), FakeTranslationService::none());
+        return new StorefrontSettingsService($this, new ContentTranslations($translations, $translations, $content ?? new FakeContentLanguages(), $languages ?? new FakeLanguages()), $transactions, FakeTranslationService::none());
     }
 }

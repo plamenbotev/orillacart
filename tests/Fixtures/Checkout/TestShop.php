@@ -591,7 +591,7 @@ final class TestShop
         $setRecords->transactions = $this->transactions;
         $setRecords->products = $productRecords;
         $productRecords->sets = $setRecords;
-        $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages);
+        $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages, $this->clock);
         $this->packageSources->append(new ProductAttributePackages($productRecords, $this->content));
         $this->events->addListener(SettingsChanged::class, new ConvertProductMeasures($this->products)(...));
         $this->events->addListener(SettingsChanged::class, new ConvertRateMeasures($this->carriers)(...));
@@ -599,7 +599,7 @@ final class TestShop
         $stockroomRecords->transactions = $this->transactions;
         $levelRecords = new InMemoryStockLevelRepository($this->transactions);
         $this->stockrooms = new StockroomService($stockroomRecords, $levelRecords, $this->events, $this->transactions);
-        $this->stock = new StockService($levelRecords, $stockroomRecords, $this->events, $this->stockMovements = new InMemoryStockMovements(), $this->clock);
+        $this->stock = new StockService($levelRecords, $stockroomRecords, $this->events, $this->clock, $this->stockMovements = new InMemoryStockMovements());
         $this->priceRuleRecords = new InMemoryPriceRuleRepository($this->transactions);
         $this->customerGroupRecords = new InMemoryCustomerGroupRepository();
         $prices = new PriceResolver($this->priceRuleRecords, new GroupsOfShoppers($this->customerGroupRecords), $this->clock, $extensions, $settings, $this->logger, $this->failures = new ExtensionFailures());
@@ -609,9 +609,10 @@ final class TestShop
         $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory($this->transactions), $this->clock, $this->transactions);
         $this->catalog = new ShopCatalog($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $quotes, $this->priceHistory, $this->productTranslations, $this->attributeNames);
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
-        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger);
+        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger, $this->clock);
 
         $methodRecords = new InMemoryPaymentMethodRepository();
+        $methodRecords->transactions = $this->transactions;
         $this->paymentRecords = new InMemoryPaymentRepository($this->transactions);
         $gateways = new Gateways($extensions);
         $this->paymentMethods = new PaymentMethodService($methodRecords, $gateways, $settings, $urls, $this->contentTranslations, $this->transactions, $this->translationPackages);
@@ -625,7 +626,7 @@ final class TestShop
         $this->currencies = new Currencies($this->currencySettings, $settings, $this->chosenCurrency);
         $this->files = new TemporaryPrivateFiles();
         $this->uploads = new FormUploads($this->shopForms, $this->content, new SafeUploadInspector(), $this->files, $this->uploadRecords, $this->clock, $settings, $this->productTranslations, $this->transactions, $this->transactions);
-        $cartViews = new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures());
+        $cartViews = new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures($this->clock));
         $addOnLines = new CartAddOnLines($quotes, $extensions, $settings, $this->logger, $this->clock);
         $cartRules = new CartRules($extensions, $quotes, $cartViews, $settings);
         $this->cartChanges = new CartChanges($this->cartRecords, $this->clock, $this->transactions, $this->uploads, $this->events, $addOnLines);
@@ -659,7 +660,9 @@ final class TestShop
         $this->refunds = new Refunds($this->refundRecords, $this->paymentRecords, $methodRecords, $gateways, $this->orders, $this->orderRefunds, $this->clock, $this->logger, $this->transactions, $this->giftCards, $this->events, $urls);
         $this->outcomes = new PaymentOutcomes($this->paymentRecords, $methodRecords, $gateways, $this->events, $this->clock, $this->logger, $this->refunds, $this->transactions, $links, $this->signatures, $this->notifiedEvents = new InMemoryNotifiedEvents());
         $this->downloadFiles = new DownloadService($productRecords, $this->files, $this->events, $this->productTranslations, $this->transactions);
-        $this->downloads = new Downloads(new InMemoryDownloadGrantRepository($this->orderRecords), $this->files, $links, $this->clock, $this->logger, $this->transactions, $this->transactions);
+        $grantRecords = new InMemoryDownloadGrantRepository($this->orderRecords);
+        $grantRecords->transactions = $this->transactions;
+        $this->downloads = new Downloads($grantRecords, $this->files, $links, $this->clock, $this->logger, $this->transactions, $this->transactions);
         $this->events->addListener(DownloadRemoved::class, new ForgetRemovedDownloads($this->downloads)(...));
         $this->customerSettings = new InMemoryCustomerSettingsRepository();
         $this->pendingAccounts = new InMemoryPendingAccounts();
@@ -672,6 +675,10 @@ final class TestShop
         $this->orderCustomers = new OrderCustomers($this->orders, $this->accounts, $settings);
         $this->customers = new CustomerService($this->accounts, $this->customerSettings, $this->orderCustomers, $this->customerGroupRecords, $this->events, $this->pendingAccounts, $this->accountMail, $this->accountMail, $this->clock, $this->customerNoteRecords = new InMemoryCustomerNotes(), $this->newsletter, $this->erasers, $this->transactions);
         $this->customerNotes = new CustomerNotes($this->customerNoteRecords, $this->accounts, new FixedUserNames(), $this->clock, $this->transactions);
+        // As strict as their tables (PLAN 1194): a write outside one of the shop's transactions fails the test.
+        foreach ([$this->stockMovements, $this->customerGroupRecords, $this->abandonedCartRecords, $this->notifiedEvents, $this->pendingAccounts, $this->customerNoteRecords] as $records) {
+            $records->transactions = $this->transactions;
+        }
         $this->events->addListener(CustomerDeleted::class, new ForgetDeletedCustomers($this->orders)(...));
         $this->events->addListener(OrderPlaced::class, new KeepOrderUploads($this->uploads, $this->orders)->placed(...));
         $forgetCarts = new ForgetDeletedCarts($this->cartRecords, $this->abandonedCarts, $this->uploads);
@@ -700,7 +707,7 @@ final class TestShop
         $this->events->addListener(OrderDeleting::class, $withGiftCards->deleting(...));
         $this->paymentOptions = $paymentOptions = new PaymentOptions($methodRecords, $gateways, $settings, new PaymentWords($this->contentTranslations));
         $fees = new OrderFees($paymentOptions, $extensions, $this->logger, $this->failures);
-        $this->taxServices = new TaxServices($this->taxSettings, $extensions, $this->logger, $this->failures, $taxGroupRecords, $this->taxQuotes = new MemoryTaxQuoteCache());
+        $this->taxServices = new TaxServices($this->taxSettings, $extensions, $this->logger, $this->failures, $taxGroupRecords, $this->taxQuotes = new MemoryTaxQuoteCache($this->clock));
         $this->importSchemes = new ImportSchemes(new InMemoryImportRegistrations(), $settings, $geography);
         $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry(), $this->taxSettings, $settings, $geography);
         $this->pricing = new OrderPricing($quotes, $taxes, $shippingQuotes, $settings, $this->discounts, $fees, $this->currencies, $this->taxServices, $this->clock, $this->importSchemes, new SofiaCalendar(), $giftCardProducts = new GiftCardProducts($this->giftCardSettings), new ExtensionPriceChanges($extensions, $this->logger, $this->failures), $vatNumbers);
@@ -751,6 +758,10 @@ final class TestShop
         $this->mail = new SentMail();
         $this->mail->transactions = $this->transactions;
         $this->emailSettings = new InMemoryEmailSettingsRepository();
+        // WordPress writes the options on the shop's connection: a transaction that fails takes them back (PLAN 1194).
+        foreach ([$this->settings, $this->taxSettings, $this->currencySettings, $this->giftCardSettings, $this->customerSettings, $this->newsletterSettings, $this->legalRecords, $this->invoiceSettings, $this->emailSettings] as $options) {
+            $options->transactions = $this->transactions;
+        }
         $context = new PluginContext(\dirname(__DIR__, 3) . '/orillacart.php', 'test');
         $shopExtension = new ShopExtension($settings, $geography, $taxes, $this->currencies);
         $twigFiles = new TwigFactory($context, $shopExtension);

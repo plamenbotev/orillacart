@@ -9,6 +9,7 @@ use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
+use OrillaCart\Shared\WordPress\Transients;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -62,7 +63,7 @@ final readonly class TransientCallApprovals implements CallApprovals
     {
         $approval = new CallApproval(bin2hex(random_bytes(16)), $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, $this->clock->now()->getTimestamp() + $seconds, $request->tool, $request->allowFor);
         $this->save($approval);
-        set_transient(self::BY_CALL . self::callKey($caller->userId, $caller->keyId, $request->call), $approval->token, $seconds);
+        Transients::keep(self::BY_CALL . self::callKey($caller->userId, $caller->keyId, $request->call), $approval->token, $seconds);
 
         return $approval;
     }
@@ -88,7 +89,7 @@ final readonly class TransientCallApprovals implements CallApprovals
 
     private function save(CallApproval $approval): void
     {
-        set_transient(self::BY_TOKEN . $approval->token, [
+        Transients::keep(self::BY_TOKEN . $approval->token, [
             'user' => $approval->userId,
             'key' => $approval->keyId,
             'call' => $approval->call,

@@ -1069,7 +1069,7 @@ final class ShoppersAgentsTest extends RestTestCase
     {
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
-        $answers = new DatabaseIdempotentAnswers(SiteSignatures::createSecrets(), ShopDatabase::keptClaims());
+        $answers = new DatabaseIdempotentAnswers(SiteSignatures::createSecrets(), ShopDatabase::keptClaims(), new \Symfony\Component\Clock\NativeClock());
         $body = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
         $key = 'key-' . uniqid();
         // As the shop writes it: the operation, the agent, no session yet, no buyer's link, the key.

@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Payment;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OrillaCart\Payment\Domain\NotifiedEvent;
 use OrillaCart\Payment\Domain\NotifiedEvents;
+use OrillaCart\Tests\Fixtures\WritesNeedATransaction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,6 +17,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class NotifiedEventsContract extends TestCase
 {
+    use WritesNeedATransaction;
+
     abstract protected function events(): NotifiedEvents;
 
     /** Runs the work as the shop does: in a transaction. */
@@ -64,6 +67,20 @@ abstract class NotifiedEventsContract extends TestCase
         self::assertFalse($events->wasHandled('contract-1160', 'evt_old'));
         self::assertTrue($events->wasHandled('contract-1160', 'evt_mid'), 'the moment itself is kept');
         self::assertTrue($events->wasHandled('contract-1160', 'evt_new'));
+    }
+
+    /** PLAN 1194: an event is remembered and forgotten in one of the shop's transactions only. */
+    public function testAWriteNeedsATransaction(): void
+    {
+        $events = $this->events();
+        $this->remember('contract-1194', 'evt_kept', '2030-01-01 10:00:00');
+
+        self::assertRefusedOutsideATransaction([
+            'remember' => static fn() => $events->remember(new NotifiedEvent('contract-1194', 'evt_never', new \DateTimeImmutable('2030-01-01 10:00:00', new \DateTimeZone('UTC')))),
+            'forget the old' => static fn() => $events->forgetBefore(new \DateTimeImmutable('2031-01-01 10:00:00', new \DateTimeZone('UTC'))),
+        ]);
+        $this->asAnotherRequest();
+        self::assertSame([true, false], [$events->wasHandled('contract-1194', 'evt_kept'), $events->wasHandled('contract-1194', 'evt_never')], 'nothing changed');
     }
 
     private function remember(string $gateway, string $id, string $at): void

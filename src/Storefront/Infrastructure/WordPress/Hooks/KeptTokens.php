@@ -11,6 +11,7 @@ use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontAccountLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontOrderLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontWithdrawalLinks;
+use Psr\Clock\ClockInterface;
 
 /**
  * A receipt's link, the one that finishes a new account, and the one that opens an order's withdrawal carry a token that opens the order or the account.
@@ -49,6 +50,8 @@ final readonly class KeptTokens
         StorefrontWithdrawalLinks::QUERY => '\\d{1,18}\\.\\d{1,12}\\.[a-f0-9]{32}',
     ];
 
+    public function __construct(private ClockInterface $clock) {}
+
     public function __invoke(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || headers_sent()) {
@@ -60,11 +63,11 @@ final readonly class KeptTokens
                 continue;
             }
             $path = parse_url(\is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/', \PHP_URL_PATH);
-            setcookie($cookie, $token, ['expires' => time() + self::KEPT_FOR, 'path' => \is_string($path) && $path !== '' ? $path : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
+            setcookie($cookie, $token, ['expires' => $this->clock->now()->getTimestamp() + self::KEPT_FOR, 'path' => \is_string($path) && $path !== '' ? $path : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
             if (isset(self::ACTIONS[$query])) {
                 [$forActions, $route] = self::ACTIONS[$query];
                 $actions = parse_url(rest_url($route), \PHP_URL_PATH);
-                setcookie($forActions, $token, ['expires' => time() + self::KEPT_FOR, 'path' => \is_string($actions) && $actions !== '' ? $actions : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Strict']);
+                setcookie($forActions, $token, ['expires' => $this->clock->now()->getTimestamp() + self::KEPT_FOR, 'path' => \is_string($actions) && $actions !== '' ? $actions : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Strict']);
             }
             nocache_headers();
             header('Referrer-Policy: no-referrer');

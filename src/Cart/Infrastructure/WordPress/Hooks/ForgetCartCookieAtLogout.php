@@ -20,7 +20,7 @@ final readonly class ForgetCartCookieAtLogout
     {
         if (!headers_sent()) {
             foreach (SiteCookies::everywhere() as $place) {
-                setcookie(CartOwner::COOKIE, '', ['expires' => time() - 3600, 'path' => $place['path'], 'domain' => $place['domain'], 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
+                setcookie(CartOwner::COOKIE, '', ['expires' => 1, 'path' => $place['path'], 'domain' => $place['domain'], 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
             }
         }
         unset($_COOKIE[CartOwner::COOKIE]);
