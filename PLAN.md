@@ -1706,7 +1706,7 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1224 | P1 | OC-013. A conflict in an add-on after an order was saved could place the order a second time. Stop retrying at the database commit, log the conflict and return the saved order | 164f03f4 |
 | ✅ | 1225 | P2 | OC-014. Creating or editing an order for an address no carrier serves could give a server error. Ask for an offered way to ship before saving anything | 164f03f4 |
 | ✅ | 1226 | P3 | OC-012. PHPUnit took over the log after setup, so two tests missed why an email was held. Read the log only while the request and its mail jobs run | 231279a7 |
-| ✅ | 1227 | P1 | Review of PR 1: an add-on that failed after an order was saved still made the screen show an error, so the person placed the order again; and retrying work the database gave up had caused a bug four times over (1013, 1065, 1070, 1224). The shop no longer retries: one way to run work, a conflict is answered "try again" with nothing saved, and once work is saved its answer stands, whatever fails after it is logged | |
+| ✅ | 1227 | P1 | Review of PR 1: an add-on that failed after an order was saved still made the screen show an error, so the person placed the order again; and retrying work the database gave up had caused a bug four times over (1013, 1065, 1070, 1224). The shop no longer retries: one way to run work, a conflict is answered "try again" with nothing saved, and once work is saved its answer stands, whatever fails after it is logged || 12f2add8 |
 
 ## Deliberately not carried over
 
