@@ -149,7 +149,7 @@ final readonly class ManualOrders
         $answers->seal();
         $failed = $this->failures->mark();
         // In the site's language, which the order has for its emails, whichever the admin's is (design 51).
-        $order = $this->languages->in(null, fn(): OrderView => $this->transactions->runRetrying(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test, $first): OrderView {
+        $order = $this->languages->in(null, fn(): OrderView => $this->transactions->run(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test, $first): OrderView {
             // The rows it will change, locked before pricing reads them, in the order every order locks them: the
             // items' stock, the customer's turn at a first order, the coupons (PLAN 1146, 1127).
             $this->orderLines->lockStock($first);

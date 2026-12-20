@@ -11,6 +11,11 @@ namespace OrillaCart\Shared\Persistence;
 interface Transactions
 {
     /**
+     * Runs the work once, never again (PLAN 1227): when the database gives up the outermost transaction because
+     * other work holds the same rows (a deadlock, a lock wait that timed out), nothing is saved and the caller is
+     * answered Contention, to ask again. Once the work is kept, its answer stands: work that waited for the
+     * commit and failed is logged, not thrown.
+     *
      * @template T
      *
      * @param callable(): T $work
@@ -20,24 +25,6 @@ interface Transactions
      * @return T
      */
     public function run(callable $work): mixed;
-
-    /**
-     * Like run(), and when the database gives up on the outermost transaction because other work holds the same
-     * rows (a deadlock, a lock wait that timed out), runs the work once more. The work must build what it saves
-     * anew each time, from ids and values, never from entities it was handed. A conflict in work that waited
-     * for the commit leaves the saved answer standing: neither the shop nor the caller should try it again.
-     *
-     * @template T
-     *
-     * @param callable(): T $work
-     *
-     * @param-immediately-invoked-callable $work
-     *
-     * @return T
-     *
-     * @throws Contention when the second try fails the same way
-     */
-    public function runRetrying(callable $work): mixed;
 
     /**
      * Whether work runs in a transaction now: what is done now is kept or dropped with it, so nothing may leave

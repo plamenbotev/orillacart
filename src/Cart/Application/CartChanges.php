@@ -73,8 +73,7 @@ final readonly class CartChanges
     /**
      * One change to carts, whole or not at all (PLAN 732): the work runs in one transaction, changes a cart it read
      * under its lock (locked(), CartRepository::find() with a lock), and names the events to tell of, which are told
-     * once the change is saved. Tried once more when the database gave up on it for other work that held the same
-     * rows, so the work reads everything it changes itself.
+     * once the change is saved.
      *
      * @template T
      *
@@ -85,9 +84,7 @@ final readonly class CartChanges
     public function change(\Closure $work): mixed
     {
         $events = [];
-        $result = $this->transactions->runRetrying(static function () use ($work, &$events): mixed {
-            $events = [];
-
+        $result = $this->transactions->run(static function () use ($work, &$events): mixed {
             return $work(static function (object $event) use (&$events): void {
                 $events[] = $event;
             });

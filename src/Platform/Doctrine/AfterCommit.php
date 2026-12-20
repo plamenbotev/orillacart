@@ -36,12 +36,15 @@ final class AfterCommit implements OnceKept
         $this->began[] = $waiting;
     }
 
-    public function commit(): void
+    /**
+     * After the commit: the outermost one runs what waited for it, and what waited for the end.
+     *
+     * @return \Throwable|null the first failure of that work, passed back, not thrown: what the transaction did is
+     *                         kept, and the caller must not be told otherwise (PLAN 1227)
+     */
+    public function commit(): ?\Throwable
     {
-        $failure = $this->end(true);
-        if ($failure !== null) {
-            throw $failure;
-        }
+        return $this->end(true);
     }
 
     /**

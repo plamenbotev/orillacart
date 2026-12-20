@@ -47,7 +47,7 @@ final readonly class DownloadService
             throw new CatalogRuleViolation('The file could not be stored. ' . $e->getMessage(), 'orillacart_download_not_stored', $e);
         }
         try {
-            return $this->transactions->runRetrying(function () use ($productId, $stored): DownloadView {
+            return $this->transactions->run(function () use ($productId, $stored): DownloadView {
                 $product = $this->product($productId);
                 $file = $product->addDownload($stored->filename, $stored->key, $stored->mimeType, $stored->size);
                 $this->products->save($product);
@@ -70,7 +70,7 @@ final readonly class DownloadService
     {
         $productId = $this->translations->original($productId);
 
-        return $this->transactions->runRetrying(function () use ($productId, $fileId, $name): DownloadView {
+        return $this->transactions->run(function () use ($productId, $fileId, $name): DownloadView {
             $product = $this->product($productId);
             $file = $product->download($fileId);
             $file->rename($name);
@@ -89,7 +89,7 @@ final readonly class DownloadService
     public function remove(int $productId, int $fileId): void
     {
         $productId = $this->translations->original($productId);
-        $key = $this->transactions->runRetrying(function () use ($productId, $fileId): string {
+        $key = $this->transactions->run(function () use ($productId, $fileId): string {
             $product = $this->product($productId);
             $file = $product->removeDownload($fileId);
             $this->products->save($product);

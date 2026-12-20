@@ -9,8 +9,7 @@ namespace OrillaCart\Tests\Integration;
  * record, then saves its change. Before, the second save wrote over the first from what it had read, which undid
  * the first without a word (a coupon's count of uses, say, put back by an edit read before an order took one).
  * Now the record's version is checked and counted up by every save: a save made from a copy the other changed
- * meanwhile is refused (409, "it was changed meanwhile: look again") or, where the work is run again, tried again
- * on the record as it is. Never are both saved from the same copy.
+ * meanwhile is refused (409, "it was changed meanwhile: look again"). Never are both saved from the same copy.
  */
 final class TwoWritersTest extends RestTestCase
 {

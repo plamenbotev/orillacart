@@ -344,10 +344,12 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   deletion of the rows naming them is kept (`OnceKept::defer()`, PLAN 1151). The integration tests run in a shop whose zone is Europe/Sofia, so a date written in UTC where the
   shop's zone was meant shows.
 - **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.
-  `Transactions::runRetrying()` runs the outermost work once more, then refuses with "the shop is very busy"
-  (`Contention`). Only the work through the database commit can be retried. A conflict in a listener that ran
-  after the commit is logged and the saved answer stands (PLAN 1224). For example, a single order placed by
-  the shop must give back its own number even if an add-on then loses a race updating another record.
+  The shop does not run it again (PLAN 1227): `Transactions::run()` refuses with "the shop is very busy"
+  (`Contention`, 409), nothing is saved, and the person asks again, on what the database holds then. Inside
+  other work the error goes on as it is, so the work around it rolls back too. Once the database has kept the
+  work, its answer stands: what waited for the commit (`OnceKept::defer()`, `afterwards()`) and failed, a
+  conflict or anything else, is logged, never thrown (PLAN 1224, 1227). An order placed must give back its own
+  number even when an add-on told of it then fails, or the person would place it again.
   Between the error and the rollback the driver (`StrictMysqli\LostTransaction`) lets nothing
   more run on the connection, so no statement is kept outside the transaction it was written for. The shop locks
   rows and reads them as they are then, so a second request waits for the first; MariaDB from 11.6.2 by default
@@ -393,8 +395,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   `FreshEntitiesTest` fails for an entity that is neither, and for a statement past the entities (an UPDATE, an
   ON DUPLICATE KEY UPDATE) that changes a versioned row without `version = version + 1`; such a statement then
   reads its rows again (`LoadedEntities::reread()`, or `refresh()`). A save from a copy someone changed meanwhile
-  is refused: inside `runRetrying()` the work runs again on the record as it is now, elsewhere the caller is
-  answered 409 `orillacart_changed_meanwhile`, "look again" (`ChangedMeanwhile`; `TwoWritersTest`). The plugin's
+  is refused: the caller is answered 409 `orillacart_changed_meanwhile`, "look again" (`ChangedMeanwhile`;
+  `TwoWritersTest`). The plugin's
   kernel serves every request of an integration test in one process: `RestTestCase::request()` has it forget
   what it loaded before each, as a request of its own process would, so a copy kept from before is not saved over
   what the test's own kernels wrote. A record read to be changed under its lock is locked at its first read
@@ -437,7 +439,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   made and deleted) and their links, the confirmed emails, the shoppers' turns, the kept shipping answers and the
   assistant's approvals have their contracts, and so do the shop's transactions and what waits for them (kept whole
   or not at all, a failed savepoint undone alone, what waits run after the outermost ends, one that fails stopping
-  neither the rest nor hiding the work's own failure, a record changed meanwhile tried once more), who the request
+  neither the rest nor hiding the work's own failure, nor refusing a kept work's answer), who the request
   is and what they may do, the nonces and allowed origins, the count of visitors' tries, and the staff roles as a
   key is given them and as the owner changes them (only the shop's rights, never a full manager's); `PortContractsTest` finds each such pair by what the classes implement, and fails for a
   new one without a contract; every pair is held. The

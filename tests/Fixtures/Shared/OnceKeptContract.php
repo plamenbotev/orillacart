@@ -88,18 +88,16 @@ abstract class OnceKeptContract extends TestCase
         $transactions = $this->shopTransactions();
         $ran = self::log();
 
-        try {
-            $transactions->run(static function () use ($kept, $ran): void {
-                $kept->defer(static fn() => throw new \LogicException('a listener fails'));
-                $kept->defer(static function () use ($ran): void {
-                    $ran[] = 'the next listener';
-                });
+        $answer = $transactions->run(static function () use ($kept, $ran): string {
+            $kept->defer(static fn() => throw new \LogicException('a listener fails'));
+            $kept->defer(static function () use ($ran): void {
+                $ran[] = 'the next listener';
             });
-            self::fail('the failure is told once the rest ran');
-        } catch (\LogicException $e) {
-            self::assertSame('a listener fails', $e->getMessage());
-        }
 
+            return 'kept';
+        });
+
+        self::assertSame('kept', $answer, 'the work is kept, so its answer stands: the failure is logged (PLAN 1227)');
         self::assertSame(['the next listener'], $ran->getArrayCopy());
         self::assertFalse($transactions->isOpen());
     }

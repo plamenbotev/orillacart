@@ -42,7 +42,7 @@ final class SettingsCommitFailsTest extends RestTestCase
         add_action('update_option_' . OptionSettingsRepository::OPTION, $giveUp);
         try {
             $settings->consumerRules(($before->returnDays ?? 14) + 1, !$before->showLowestPrice);
-            self::fail('The commit fails, twice.');
+            self::fail('The commit fails, and is not tried again.');
         } catch (Contention) {
         } finally {
             remove_action('add_option_' . OptionSettingsRepository::OPTION, $giveUp);

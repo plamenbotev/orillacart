@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures;
 
 use Doctrine\DBAL\Exception\RetryableException;
-use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -22,6 +21,8 @@ final class ImmediateTransactions implements Transactions, OnceKept
     /** How many transactions were begun outside any other: what the database would commit. */
     public int $outermost = 0;
     public int $depth = 0;
+    /** @var list<\Throwable> what failed after a commit: the shop logs it, the work's answer stands */
+    public array $failedAfterCommit = [];
     /** @var list<array{int, string}> the rows locked, by the outermost transaction they were locked in: [n, 'order:5'] */
     public array $locks = [];
     /** @var list<list<\Closure(): void>> what waits for each open transaction to be kept, innermost last */
@@ -46,19 +47,8 @@ final class ImmediateTransactions implements Transactions, OnceKept
         $this->stores = new \WeakMap();
     }
 
+    /** As DoctrineTransactions: once, a transaction the database gave up answered Contention (PLAN 1227). */
     public function run(callable $work): mixed
-    {
-        return $this->attempt($work, false);
-    }
-
-    /**
-     * @template T
-     *
-     * @param callable(): T $work
-     *
-     * @return T
-     */
-    private function attempt(callable $work, bool $retrying): mixed
     {
         ++$this->runs;
         if ($this->depth === 0) {
@@ -83,16 +73,16 @@ final class ImmediateTransactions implements Transactions, OnceKept
             // As AfterCommit: a failure of what waited is logged there, never told in place of the work's own.
             $this->end([], array_pop($this->ended) ?? []);
 
-            throw $e;
+            throw $this->depth === 0 && $e instanceof RetryableException ? new Contention($e) : $e;
         }
         --$this->depth;
         --self::$open;
         array_pop($this->held);
         $failure = $this->end(array_pop($this->kept) ?? [], array_pop($this->ended) ?? []);
-        // A conflict in what waited for the commit is logged in the shop. The committed answer stands.
-        $conflict = $failure instanceof ChangedMeanwhile || $failure instanceof RetryableException || $failure instanceof Contention;
-        if ($failure !== null && !($retrying && $conflict)) {
-            throw $failure;
+        // As DoctrineTransactions: the work is kept, so its answer stands; what failed after it is logged there,
+        // and kept here for the test to read (PLAN 1227).
+        if ($failure !== null) {
+            $this->failedAfterCommit[] = $failure;
         }
 
         return $result;
@@ -277,23 +267,6 @@ final class ImmediateTransactions implements Transactions, OnceKept
             return;
         }
         $this->kept[array_key_last($this->kept)][] = $then;
-    }
-
-    /** As DoctrineTransactions: the outermost work refused for a record changed meanwhile, or given up by the database, runs once more. */
-    public function runRetrying(callable $work): mixed
-    {
-        if ($this->depth > 0) {
-            return $this->run($work);
-        }
-        try {
-            return $this->attempt($work, true);
-        } catch (ChangedMeanwhile|RetryableException) {
-            try {
-                return $this->attempt($work, true);
-            } catch (RetryableException $e) {
-                throw new Contention($e);
-            }
-        }
     }
 
     /**

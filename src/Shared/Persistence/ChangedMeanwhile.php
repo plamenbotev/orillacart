@@ -8,8 +8,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * A save was refused because someone else changed the same record since it was read (design 79, PLAN 1070): saving
- * would have undone their change. Nothing was saved. Work run through Transactions::runRetrying() runs again on
- * what the database holds now; elsewhere the caller is answered 409, to look again.
+ * would have undone their change. Nothing was saved. The caller is answered 409, to look again (PLAN 1227).
  */
 final class ChangedMeanwhile extends RuleViolation
 {
