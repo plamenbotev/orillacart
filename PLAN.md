@@ -1634,7 +1634,7 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1157 | P3 | A refund made by hand that takes back a coupon's share does not remember it, so a later return of the other items may take that share again | 284ffbaf |
 | ✅ | 1158 | P3 | In the refund form, a deposit set to 0 is added back by the server; keeping one back means lowering the amount instead | 284ffbaf |
 | ✅ | 1159 | P2 | Database writes made with plain SQL (about 55) are not checked to run inside the shop's transaction; a check in the database connection would refuse them | 284ffbaf |
-| ⬜ | 1160 | P2 | Of the 124 parts with a real and a test version, 27 have a shared test proving they behave alike (284ffbaf, 04899887; they found 24 test versions that differed from the database, and three real bugs). The 97 left are listed in `PortContractsTest`: add them a module at a time, starting with products (a draft is in the scratch notes of 1160), attribute sets, gift cards, invoices, tax groups and exemptions | |
+| ⬜ | 1160 | P2 | Of the 124 parts with a real and a test version, 54 have a shared test proving they behave alike (284ffbaf, 04899887, 1ce7b219; they found more than 60 test versions that differed from the database, and six real bugs: among them back-in-stock refusals never saved, and payment reminders that could be sent twice). The 70 left are listed in `PortContractsTest`: next the stores that keep data (settings, search filters, translations, product imports, reports, failed jobs, scripts), then the links and the shared parts | |
 | ✅ | 1161 | P3 | The extension packages' script functions (objects, fields, cache, http, respond, shop) have no memory-limit test cases | 284ffbaf |
 | ✅ | 1162 | P2 | About 26 admin screens still put a server's answer into the screen by hand; move them to the shared data layer, then let the lint rule refuse it everywhere | 284ffbaf |
 | ✅ | 1163 | P3 | Failed jobs of most kinds now show nothing of what they carry; each kind can list what is safe to show | 284ffbaf |
@@ -1659,10 +1659,13 @@ each with the findings it closes. "F" numbers are the review's.
 | ⬜ | 1182 | P4 | Left by 1034: a year's report still reads every order of the year (0.15 s MariaDB, up to 0.8 s MySQL); daily totals kept per day would make it near instant once a shop outgrows this | |
 | ✅ | 1183 | P3 | Three integration-test setup helpers made for the contracts overlap (`InventoryInMySql`, `OwnShopTransactions`, `RereadEntities`) and two switch off foreign-key checks; make them one | 04899887 |
 | ✅ | 1184 | P3 | Bulk deletes outside the cart were not checked for reading the loaded rows again afterwards, the mistake fixed in the cart by 1160 | 04899887 |
-| ⬜ | 1185 | P3 | Left by 736: the checkout summary and the pre-order checks still each lean on 13–14 other parts; the shipping and payment choices could become small parts of their own | |
+| ✅ | 1185 | P3 | Left by 736: the checkout summary and the pre-order checks still each lean on 13–14 other parts; the shipping and payment choices could become small parts of their own | 1ce7b219 |
 | ⬜ | 1186 | P4 | Left by 1179: picking a page by its number in the middle of a very long orders list still takes about 0.1 s (next, previous, first and last are fast) | |
-| ⬜ | 1187 | P4 | Extension scripts' `shop.categories.list` and `shop.attributes.sets` ask the shop for everything at once; the answer is counted, but built whole first. Paging them needs new extension API methods with a limit | |
-| ⬜ | 1188 | P4 | The plugin's claims in WordPress's options table that ran out are cleared only when a new claim is taken; a daily clean-up would remove them | |
+| ✅ | 1187 | P4 | Extension scripts' `shop.categories.list` and `shop.attributes.sets` ask the shop for everything at once; the answer is counted, but built whole first. Paging them needs new extension API methods with a limit | 1ce7b219 |
+| ✅ | 1188 | P4 | The plugin's claims in WordPress's options table that ran out are cleared only when a new claim is taken; a daily clean-up would remove them | 1ce7b219 |
+| ⬜ | 1189 | P3 | Gift card entries have no database link to their card, so entries can outlive a card that is deleted; add the foreign key | |
+| ⬜ | 1190 | P3 | The unit tests that use the reviews, forms and newsletter test versions give them no transactions, so those test versions never refuse a write outside one there; give them the test shop's transactions and fix what that finds | |
+| ⬜ | 1191 | P4 | The product contract leaves out `convertMeasures()`, bundles, `highestLowStockThreshold()`, most `idsMatching()` criteria and `isSetUsedByVariations()`; and the product test version's `options()` sees only attribute sets some product uses | |
 
 ## Deliberately not carried over
 
