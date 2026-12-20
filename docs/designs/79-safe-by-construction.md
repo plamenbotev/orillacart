@@ -50,6 +50,13 @@ holds, what a provider's error means) lives in one method, and callers cannot bu
 more than 3 optional ones. A wide list of optional inputs is how a forgotten one compiled. A method an interface
 of the extension API declares keeps the parameters the API gave it: the API changes only by adding.
 
+**Checked too:** jscpd (`.jscpd.json`, in `bin/check js`) refuses a block of 15 lines and 120 tokens or more
+found twice in `src` or `assets`, PHP and scripts alike, tests left out. Lines that import (`use`, `import …
+from`) are not counted: two routes with the same imports share no logic. It catches a copy word for word, not a
+rule written again in other words; that is still the owner's to see. When it was switched on it found the cache
+of a list kept for the request written out in six repositories (now `KeptForTheRequest`) and the products,
+categories and brands pickers in the coupon and price-rule forms (now `CatalogScope`).
+
 ### 2. Nothing leaves the shop while a transaction is open
 
 A mail, a webhook or a call to a mailing list made inside a transaction cannot be taken back when it rolls back.

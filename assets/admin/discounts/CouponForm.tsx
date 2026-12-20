@@ -9,7 +9,12 @@ import {
 
 import { __, sprintf } from '@wordpress/i18n';
 
-import { type Named, ProductTokens, TermTokens } from '../shared/CatalogTokens';
+import {
+	CatalogScope,
+	type Named,
+	ProductTokens,
+	TermTokens,
+} from '../shared/CatalogTokens';
 import { type FieldLabels } from '../shared/api';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import { fromLocal, toLocal } from '../shared/dates';
@@ -493,23 +498,12 @@ export function CouponForm( {
 							'orillacart'
 						) }
 					</p>
-					<ProductTokens
-						label={ __( 'Products', 'orillacart' ) }
-						ids={ fields.product_ids }
-						onChange={ ( ids ) => set( 'product_ids', ids ) }
+					<CatalogScope
+						fields={ fields }
+						categories={ categories }
+						brands={ brands }
+						onChange={ set }
 						onError={ onError }
-					/>
-					<TermTokens
-						label={ __( 'Categories', 'orillacart' ) }
-						terms={ categories }
-						ids={ fields.category_ids }
-						onChange={ ( ids ) => set( 'category_ids', ids ) }
-					/>
-					<TermTokens
-						label={ __( 'Brands', 'orillacart' ) }
-						terms={ brands }
-						ids={ fields.brand_ids }
-						onChange={ ( ids ) => set( 'brand_ids', ids ) }
 					/>
 					<ProductTokens
 						label={ __( 'Never for these products', 'orillacart' ) }

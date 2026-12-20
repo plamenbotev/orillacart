@@ -5,23 +5,18 @@ declare(strict_types=1);
 namespace OrillaCart\Coupons\Infrastructure\Doctrine;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Events;
 use OrillaCart\Coupons\Domain\Coupon;
 use OrillaCart\Coupons\Domain\CouponRepository;
+use OrillaCart\Shared\Persistence\Doctrine\KeptForTheRequest;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
 
 final readonly class DoctrineCouponRepository implements CouponRepository
 {
-    private const string CACHE_GROUP = 'orillacart_request';
+    use KeptForTheRequest;
+
     private const string CACHE_KEY = 'advertised_coupons';
 
     public function __construct(private EntityManagerInterface $entityManager) {}
-
-    /** @internal Doctrine's, when the entity manager forgets what it loaded */
-    public function onClear(): void
-    {
-        $this->forget();
-    }
 
     public function find(int $id): ?Coupon
     {
@@ -69,20 +64,9 @@ final readonly class DoctrineCouponRepository implements CouponRepository
 
     public function advertised(): array
     {
-        // Read once per request: every card's Product promotions block asks. Kept in WordPress's cache for this
-        // request only (never a persistent object cache), which a site of a network has its own of.
-        wp_cache_add_non_persistent_groups([self::CACHE_GROUP]);
-        $kept = wp_cache_get(self::CACHE_KEY, self::CACHE_GROUP);
-        if (!\is_array($kept)) {
-            // Heard from a read on (adding it again changes nothing), not from when the repository is made: that
-            // would start the database layer on requests that read nothing here (PLAN 1026).
-            $this->entityManager->getEventManager()->addEventListener(Events::onClear, $this);
-            $kept = $this->entityManager->getRepository(Coupon::class)->findBy(['advertised' => true, 'active' => true], ['id' => 'ASC']);
-            wp_cache_set(self::CACHE_KEY, $kept, self::CACHE_GROUP);
-        }
-
+        // Every card's Product promotions block asks.
         /** @var list<Coupon> */
-        return $kept;
+        return $this->kept(fn(): mixed => $this->entityManager->getRepository(Coupon::class)->findBy(['advertised' => true, 'active' => true], ['id' => 'ASC']));
     }
 
     public function firstOrderOnlyIds(): array
@@ -104,10 +88,5 @@ final readonly class DoctrineCouponRepository implements CouponRepository
         $this->entityManager->remove($coupon);
         $this->entityManager->flush();
         $this->forget();
-    }
-
-    private function forget(): void
-    {
-        wp_cache_delete(self::CACHE_KEY, self::CACHE_GROUP);
     }
 }

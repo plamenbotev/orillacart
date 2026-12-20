@@ -22,12 +22,7 @@ import {
 	discountLabel,
 } from '../discounts/CouponForm';
 import { errorMessage } from '../shared/api';
-import {
-	fetchTerms,
-	type Named,
-	ProductTokens,
-	TermTokens,
-} from '../shared/CatalogTokens';
+import { CatalogScope, fetchTerms, type Named } from '../shared/CatalogTokens';
 import { fromLocal, toLocal } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
@@ -701,23 +696,12 @@ function RuleForm( {
 							'orillacart'
 						) }
 					</p>
-					<ProductTokens
-						label={ __( 'Products', 'orillacart' ) }
-						ids={ fields.product_ids }
-						onChange={ ( ids ) => set( 'product_ids', ids ) }
+					<CatalogScope
+						fields={ fields }
+						categories={ categories }
+						brands={ brands }
+						onChange={ set }
 						onError={ onError }
-					/>
-					<TermTokens
-						label={ __( 'Categories', 'orillacart' ) }
-						terms={ categories }
-						ids={ fields.category_ids }
-						onChange={ ( ids ) => set( 'category_ids', ids ) }
-					/>
-					<TermTokens
-						label={ __( 'Brands', 'orillacart' ) }
-						terms={ brands }
-						ids={ fields.brand_ids }
-						onChange={ ( ids ) => set( 'brand_ids', ids ) }
 					/>
 					<CheckboxControl
 						label={ __(

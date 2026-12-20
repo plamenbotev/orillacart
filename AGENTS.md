@@ -83,7 +83,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 
 - **One owner for each rule.** Before writing a decision (a price, a refusal, which stock an order holds, what a
   provider's error means, how a list cell is written), find its owner and call it; if two places decide it, make
-  one call the other in the same change. A fix goes to the owner, never to the copy where the bug showed.
+  one call the other in the same change. A fix goes to the owner, never to the copy where the bug showed. A
+  block of 15 lines found twice in `src` or `assets` is refused (jscpd, `.jscpd.json`): move it to one owner.
 - **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
   (`wp_mail`, `get_the_title`, `set_role`, the default zone): PHPStan refuses them elsewhere.

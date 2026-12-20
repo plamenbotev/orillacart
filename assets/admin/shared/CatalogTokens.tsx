@@ -1,5 +1,6 @@
 import { FormTokenField } from '@wordpress/components';
 import { useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 
 import { fetchProducts, type Named } from './catalogChoices';
 import { useSearch, useServer } from './query';
@@ -157,6 +158,51 @@ export function ProductTokens( {
 			{ help !== undefined && (
 				<p className="components-form-token-field__help">{ help }</p>
 			) }
+		</>
+	);
+}
+
+// The products, categories and brands something is limited to, as coupons and price rules both pick them.
+export function CatalogScope( {
+	fields,
+	categories,
+	brands,
+	onChange,
+	onError,
+}: {
+	fields: {
+		product_ids: number[];
+		category_ids: number[];
+		brand_ids: number[];
+	};
+	categories: Named[];
+	brands: Named[];
+	onChange: (
+		field: 'product_ids' | 'category_ids' | 'brand_ids',
+		ids: number[]
+	) => void;
+	onError: ( error: unknown ) => void;
+} ) {
+	return (
+		<>
+			<ProductTokens
+				label={ __( 'Products', 'orillacart' ) }
+				ids={ fields.product_ids }
+				onChange={ ( ids ) => onChange( 'product_ids', ids ) }
+				onError={ onError }
+			/>
+			<TermTokens
+				label={ __( 'Categories', 'orillacart' ) }
+				terms={ categories }
+				ids={ fields.category_ids }
+				onChange={ ( ids ) => onChange( 'category_ids', ids ) }
+			/>
+			<TermTokens
+				label={ __( 'Brands', 'orillacart' ) }
+				terms={ brands }
+				ids={ fields.brand_ids }
+				onChange={ ( ids ) => onChange( 'brand_ids', ids ) }
+			/>
 		</>
 	);
 }

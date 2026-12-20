@@ -1,0 +1,30 @@
+{
+	"path": [
+		"src",
+		"assets"
+	],
+	"format": [
+		"php",
+		"typescript",
+		"tsx",
+		"javascript"
+	],
+	"ignore": [
+		"**/test/**",
+		"**/*.test.*",
+		"**/node_modules/**"
+	],
+	"ignorePattern": [
+		"use (?:function |const )?[A-Z][\\w\\\\]*(?: as \\w+)?;",
+		"import [^;]*? from '[^']+';"
+	],
+	"minLines": 15,
+	"minTokens": 120,
+	"threshold": 0,
+	"reporters": [
+		"console"
+	],
+	"absolute": false,
+	"gitignore": true,
+	"exitCode": 1
+}
