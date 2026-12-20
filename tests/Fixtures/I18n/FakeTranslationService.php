@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\I18n;
 
 use OrillaCart\Tests\Fixtures\FakeLanguages;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
 use OrillaCart\Translations\Application\ContentTranslations;
 use OrillaCart\Translations\Application\Dto\PackageString;
@@ -29,7 +30,7 @@ final class FakeTranslationService implements TranslationService
     {
         $records = new InMemoryTranslations();
 
-        return new TranslationPackages(new TaggedTranslationPackageSources([]), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()));
+        return new TranslationPackages(new TaggedTranslationPackageSources([]), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()), new ImmediateTransactions());
     }
 
     public function active(): bool
@@ -42,8 +43,12 @@ final class FakeTranslationService implements TranslationService
         $this->packages["{$package->kind}:{$package->id}"] = $package;
     }
 
+    /** The package goes with its strings' translations, as WPML deletes a package's strings. */
     public function remove(string $kind, int $id, string $kindTitle): void
     {
+        foreach (isset($this->packages["{$kind}:{$id}"]) ? $this->packages["{$kind}:{$id}"]->strings : [] as $string) {
+            unset($this->finished[$string->key()]);
+        }
         unset($this->packages["{$kind}:{$id}"]);
     }
 

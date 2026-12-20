@@ -6,16 +6,23 @@ namespace OrillaCart\Tests\Fixtures\Catalog;
 
 use OrillaCart\Catalog\Domain\AttributeDraft;
 use OrillaCart\Catalog\Domain\AttributeOption;
+use OrillaCart\Catalog\Domain\AttributeSet;
+use OrillaCart\Catalog\Domain\AttributeSetRepository;
+use OrillaCart\Catalog\Domain\Bundle;
+use OrillaCart\Catalog\Domain\BundleItem;
 use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Domain\OptionDraft;
+use OrillaCart\Catalog\Domain\PriceVisibility;
 use OrillaCart\Catalog\Domain\Pricing;
 use OrillaCart\Catalog\Domain\Product;
 use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
+use OrillaCart\Catalog\Domain\Sale;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Catalog\Domain\VariationDetails;
+use OrillaCart\Shared\Domain\MeasureConversion;
 use OrillaCart\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
 
@@ -23,9 +30,12 @@ use PHPUnit\Framework\TestCase;
  * What every keeper of products does, MySQL's and the tests' alike (PLAN 1160): what a missing product gives, the
  * finds by id, variation and SKU the shop leans on, SKUs found and kept unique as the database's _ci collation
  * compares them, the lists in the order callers page through, the attribute options found as the database finds
- * them, the add-ons' marks, and the writes and locked reads that need a transaction. The real side shares its
- * tables with the site's products: each run takes ids from a block far above any post's, and names and SKUs that
- * start with ZZPC and its own tag, so it finds only what it made.
+ * them, the add-ons' marks, and the writes and locked reads that need a transaction; the bundles, the highest low
+ * stock threshold, the list's every criterion, every attribute set's options whether a product uses the set or not,
+ * and the measures converted for the whole catalog (PLAN 1191). The real side shares its tables with the site's
+ * products: each run takes ids from a block far above any post's, and names and SKUs that start with ZZPC and its
+ * own tag, so it finds only what it made; the conversion, which changes every product, runs in a transaction that
+ * is rolled back, so the site's products are left as they were.
  */
 abstract class ProductRepositoryContract extends TestCase
 {
@@ -35,6 +45,9 @@ abstract class ProductRepositoryContract extends TestCase
     private string $tag = '';
 
     abstract protected function products(): ProductRepository;
+
+    /** The attribute sets, kept where the products are: the products' sets and their options are theirs. */
+    abstract protected function sets(): AttributeSetRepository;
 
     /**
      * Runs the work as the shop does: in a transaction.
@@ -60,6 +73,12 @@ abstract class ProductRepositoryContract extends TestCase
     protected function firstId(): int
     {
         return $this->first;
+    }
+
+    /** What the run's SKUs, attribute names and sets' names start with, for the real side to take away what it made. */
+    protected function tag(): string
+    {
+        return $this->tag;
     }
 
     public function testAMissingProductIsNone(): void
@@ -283,6 +302,158 @@ abstract class ProductRepositoryContract extends TestCase
         self::assertSame($class, $products->find($kept->id())?->details()->shippingClassId, 'the refused removal took nothing away, nor the class forgotten');
     }
 
+    public function testConvertingMeasuresScalesEveryProductAndVariationAsOneProductIsScaled(): void
+    {
+        $products = $this->products();
+        $measured = fn(): Product => $this->product(0, details: ['weight' => '1.5', 'length' => '10', 'height' => '2.25']);
+        $product = $measured();
+        $product->replaceAttributes([new AttributeDraft(null, $this->tag . ' Size', [new OptionDraft(null, 'S', Money::zero()), new OptionDraft(null, 'M', Money::zero())])], []);
+        $this->saved($product);
+        [$small, $medium] = $this->optionIds($product);
+        $product->addVariation($this->id(50), new VariationDetails([$small], new Pricing(Money::of('12')), weight: '0.333', width: '7'));
+        $product->addVariation($this->id(51), new VariationDetails([$medium], new Pricing(Money::of('12'))));
+        $this->saved($product);
+        $this->saved($this->product(1));
+        $this->forget();
+        $loaded = $products->find($this->id(0));
+        $before = $products->find($this->id(1))?->updatedAt();
+        $at = new \DateTimeImmutable('2031-01-01 10:00:00 UTC');
+        // As one product is converted (Product::measuredIn()): by the shop's one rule, shown without trailing zeros.
+        $weight = static fn(string $value): string => rtrim(rtrim((string) MeasureConversion::scaled($value, 0.453592), '0'), '.');
+        $length = static fn(string $value): string => rtrim(rtrim((string) MeasureConversion::scaled($value, 0.393701), '0'), '.');
+        $measures = static fn(?Product $of): array => [
+            $of?->details()->weight, $of?->details()->length, $of?->details()->width, $of?->details()->height,
+            ...array_merge([], ...array_map(static fn($each): array => [$each->weight(), $each->length(), $each->width(), $each->height()], $of?->variations() ?? [])),
+        ];
+
+        // Run in a transaction that is rolled back: on the real side, every product of the site is converted.
+        $seen = $this->rolledBack(function () use ($products, $at, $loaded, $measures): array {
+            $products->convertMeasures(0.453592, 0.393701, $at);
+            $kept = $measures($loaded);
+            $this->forget();
+
+            return [$kept, $measures($products->find($this->id(0))), $products->find($this->id(1))?->updatedAt(), $measures($products->find($this->id(1)))];
+        });
+
+        $expected = [$weight('1.5'), $length('10'), null, $length('2.25'), $weight('0.333'), null, $length('7'), null, null, null, null, null];
+        self::assertSame($expected, $seen[1], 'the product\'s and each variation\'s, as one product is converted; none stays none');
+        self::assertSame($expected, $seen[0], 'a copy loaded before is read again, not kept in the old unit');
+        self::assertNotNull($before);
+        self::assertSame(Product::stamp((int) $at->format('Uu')), $seen[2], 'every product moves to when it changed, one without measures too');
+        self::assertSame([null, null, null, null], $seen[3]);
+    }
+
+    public function testBundlesAreListedAndFoundByWhatTheyHold(): void
+    {
+        $products = $this->products();
+        $this->saved($this->product(0));
+        $this->saved($this->product(1));
+        $this->saved($this->bundle(2, [0], Bundle::FIXED, StockMode::AlwaysAvailable));
+        $this->saved($this->bundle(3, [1, 0], Bundle::SUM));
+        $this->forget();
+
+        $own = array_values(array_filter($products->bundles(), fn(array $row): bool => $row['product'] >= $this->first && $row['product'] < $this->first + 100));
+        self::assertSame([
+            [$this->id(2), StockMode::AlwaysAvailable, Bundle::FIXED, [$this->id(0)]],
+            [$this->id(3), StockMode::Tracked, Bundle::SUM, [$this->id(1), $this->id(0)]],
+        ], array_map(static fn(array $row): array => [$row['product'], $row['mode'], $row['bundle']->pricing, array_map(static fn(BundleItem $item): int => $item->productId, $row['bundle']->items)], $own), 'by id, each with its own stock mode and its items');
+        self::assertSame([$this->id(2), $this->id(3)], $products->bundlesHolding([$this->id(0)]), 'in ascending order');
+        self::assertSame([$this->id(3)], $products->bundlesHolding([$this->id(1), $this->id(1)]));
+        self::assertSame([], $products->bundlesHolding([$this->id(2)]), 'a bundle no bundle holds');
+        self::assertSame([], $products->bundlesHolding([]));
+    }
+
+    public function testTheHighestLowStockThresholdIsAProductsOrAVariations(): void
+    {
+        $products = $this->products();
+        // Above any the site's products have: the highest of the database is the run's.
+        $high = 2_100_000_000 + random_int(0, 1_000_000);
+        $this->saved($this->product(0, details: ['lowStockThreshold' => $high + 5]));
+        $this->varied($this->product(1, details: ['lowStockThreshold' => 3]), [50 => [null, StockMode::Tracked]]);
+        self::assertSame($high + 5, $products->highestLowStockThreshold(), 'a product\'s');
+
+        $varied = $this->product(2);
+        $varied->replaceAttributes([new AttributeDraft(null, $this->tag . ' Size', [new OptionDraft(null, 'S', Money::zero())])], []);
+        $this->saved($varied);
+        $varied->addVariation($this->id(60), new VariationDetails($this->optionIds($varied), new Pricing(Money::of('12')), lowStockThreshold: $high + 9));
+        $this->saved($varied);
+        $this->forget();
+
+        self::assertSame($high + 9, $products->highestLowStockThreshold(), 'a variation\'s');
+    }
+
+    public function testTheListIsNarrowedByEveryCriterion(): void
+    {
+        $products = $this->products();
+        $class = random_int(1_500_000_000, 2_000_000_000);
+        $now = new \DateTimeImmutable('2026-12-20 12:00:00 UTC');
+        $this->saved($this->product(0, 'MUG', details: ['weight' => '1', 'featured' => true, 'shippingClassId' => $class]));
+        $this->saved($this->product(1, null, details: ['type' => ProductType::Virtual, 'price' => '0', 'purchasable' => false, 'visibility' => PriceVisibility::Hidden]));
+        $this->saved($this->product(2, 'LAMP', details: ['price' => '20', 'sale' => new Sale(Money::of('8'), new \DateTimeImmutable('2026-12-01 00:00:00 UTC'), new \DateTimeImmutable('2027-01-01 00:00:00 UTC')), 'visibility' => PriceVisibility::Shown]));
+        $this->varied($this->product(3, 'TEE'), [50 => ['TEE-S', StockMode::Tracked], 51 => [null, StockMode::Tracked]]);
+        $this->saved($this->bundle(4, [0], Bundle::FIXED, sku: 'SET'));
+        $download = $this->product(5, 'EBOOK', details: ['type' => ProductType::Virtual]);
+        $download->addDownload('book.pdf', bin2hex(random_bytes(16)), 'application/pdf', 1024);
+        $this->saved($download);
+        $this->saved($this->bundle(6, [5], Bundle::SUM, sku: 'PACK', price: '0'));
+        $this->forget();
+        $matching = fn(ProductCriteria $criteria): array => $this->own($products->idsMatching($criteria));
+        $ids = fn(int ...$n): array => array_map($this->id(...), $n);
+
+        self::assertSame($ids(0, 1, 2, 3, 4, 5, 6), $matching(new ProductCriteria(now: $now)), 'nothing narrows: every one');
+        self::assertSame($ids(0, 2, 3, 4, 6), $matching(new ProductCriteria(kind: ProductCriteria::SHIPS, now: $now)));
+        self::assertSame($ids(1, 5), $matching(new ProductCriteria(kind: ProductCriteria::DOES_NOT_SHIP, now: $now)));
+        self::assertSame($ids(3), $matching(new ProductCriteria(kind: ProductCriteria::WITH_VARIATIONS, now: $now)));
+        self::assertSame($ids(4, 6), $matching(new ProductCriteria(kind: ProductCriteria::BUNDLE, now: $now)));
+        self::assertSame($ids(5), $matching(new ProductCriteria(kind: ProductCriteria::WITH_DOWNLOADS, now: $now)));
+        self::assertSame($ids(0), $matching(new ProductCriteria(shown: ProductCriteria::FEATURED, now: $now)));
+        self::assertSame($ids(1), $matching(new ProductCriteria(shown: ProductCriteria::NOT_PURCHASABLE, now: $now)));
+        self::assertSame($ids(2), $matching(new ProductCriteria(shown: ProductCriteria::ON_SALE, now: $now)), 'a sale running now');
+        self::assertSame([], $matching(new ProductCriteria(shown: ProductCriteria::ON_SALE, now: new \DateTimeImmutable('2027-02-01 00:00:00 UTC'))), 'nor once it ended');
+        self::assertSame($ids(1), $matching(new ProductCriteria(shown: ProductCriteria::PRICE_HIDDEN, now: $now)), 'hidden by the product');
+        self::assertSame($ids(0, 1, 3, 4, 5, 6), $matching(new ProductCriteria(shown: ProductCriteria::PRICE_HIDDEN, shopHidesPrices: true, now: $now)), 'and by the shop, but the one that shows it');
+        self::assertSame($ids(0, 3, 4, 5), $matching(new ProductCriteria(minPrice: Money::of('9'), now: $now)), 'by what is charged now: a sale\'s price, a variation\'s');
+        self::assertSame($ids(1, 2, 6), $matching(new ProductCriteria(maxPrice: Money::of('9'), now: $now)));
+        self::assertSame($ids(2, 6), $matching(new ProductCriteria(kind: ProductCriteria::SHIPS, maxPrice: Money::of('9'), now: $now)), 'every criterion narrows');
+        self::assertSame($ids(0), $matching(new ProductCriteria(shippingClass: $class, now: $now)));
+        self::assertSame($ids(1, 2, 3, 4, 5, 6), $matching(new ProductCriteria(shippingClass: 0, now: $now)), 'none');
+        self::assertSame($ids(1, 3), $matching(new ProductCriteria(missing: ProductCriteria::NO_SKU, now: $now)), 'the product\'s or a variation\'s');
+        self::assertSame($ids(1), $matching(new ProductCriteria(missing: ProductCriteria::NO_PRICE, now: $now)), 'a bundle priced by its items has none to miss');
+        self::assertSame($ids(2, 3), $matching(new ProductCriteria(missing: ProductCriteria::NO_WEIGHT, now: $now)), 'a product that ships, not a bundle');
+    }
+
+    public function testEverySetsOptionsAreFoundWhetherAProductUsesTheSetOrNot(): void
+    {
+        $products = $this->products();
+        $unused = $this->savedSet($this->set('Unused', 'Finish', ['Matte', 'Gloss']));
+        $idle = $this->savedSet($this->set('Idle', 'Colour', ['Red'], false));
+        $sized = $this->savedSet($this->set('Sized', 'Size', ['S', 'M']));
+        $withIdle = $this->product(0);
+        $withIdle->replaceAttributes([], [$idle]);
+        $this->saved($withIdle);
+        $withSized = $this->product(1);
+        $withSized->replaceAttributes([], [$sized]);
+        $this->saved($withSized);
+        $small = $sized->ownAttributes()[0]->options()[0]->id();
+        $withSized->addVariation($this->id(50), new VariationDetails([$small], new Pricing(Money::of('12'))));
+        $this->saved($withSized);
+        $this->forget();
+        $optionIds = static fn(AttributeSet $set): array => array_map(static fn(AttributeOption $option): int => $option->id(), $set->ownAttributes()[0]->options());
+
+        [$found, $total] = $products->options($this->tag . ' Unused', 0, 10);
+        self::assertSame([2, $optionIds($unused)], [$total, array_map(static fn(AttributeOption $option): int => $option->id(), $found)], 'a set no product uses');
+        self::assertSame($optionIds($idle), array_map(static fn(AttributeOption $option): int => $option->id(), $products->options($this->tag . ' Idle', 0, 10)[0]), 'and an inactive one');
+        self::assertSame($optionIds($unused), array_map(static fn(AttributeOption $option): int => $option->id(), $products->optionsWithIds($optionIds($unused))));
+        self::assertSame([$this->tag . ' Colour', $this->tag . ' Finish', $this->tag . ' Size'], array_values(array_filter($products->attributeNames(), fn(string $name): bool => str_starts_with($name, $this->tag))), 'every set\'s attributes\' names');
+        self::assertSame([$this->id(0)], $products->idsOfferingOption($optionIds($idle)[0]), 'the products using its set, active or not');
+        self::assertSame([], $products->idsOfferingOption($optionIds($unused)[0]));
+        self::assertSame([$this->id(0)], $this->own($products->idsMatching(new ProductCriteria(attributeSet: $idle->id()))));
+        self::assertSame([], $this->own($products->idsMatching(new ProductCriteria(attributeSet: $unused->id()))));
+        self::assertTrue($products->isSetUsedByVariations($sized), 'a variation of a product using it has its option');
+        self::assertFalse($products->isSetUsedByVariations($idle), 'used, but by no variation');
+        self::assertFalse($products->isSetUsedByVariations($unused));
+    }
+
     /** The n-th of the run's ids. */
     protected function id(int $n): int
     {
@@ -290,18 +461,89 @@ abstract class ProductRepositoryContract extends TestCase
     }
 
     /**
-     * @param array{taxGroupId?: int, shippingClassId?: int} $details
+     * @param array{taxGroupId?: int, shippingClassId?: int, type?: ProductType, price?: string, sale?: Sale, purchasable?: bool, featured?: bool, visibility?: PriceVisibility, weight?: string, length?: string, height?: string, lowStockThreshold?: int} $details
      */
     private function product(int $n, ?string $sku = null, StockMode $stock = StockMode::Tracked, array $details = []): Product
     {
         return new Product($this->id($n), new ProductDetails(
-            ProductType::Physical,
-            new Pricing(Money::of('10')),
+            $details['type'] ?? ProductType::Physical,
+            new Pricing(Money::of($details['price'] ?? '10'), $details['sale'] ?? null),
             $sku === null ? null : $this->tag . $sku,
             taxGroupId: $details['taxGroupId'] ?? null,
             stockMode: $stock,
+            purchasable: $details['purchasable'] ?? true,
+            featured: $details['featured'] ?? false,
+            weight: $details['weight'] ?? null,
+            length: $details['length'] ?? null,
+            height: $details['height'] ?? null,
+            priceVisibility: $details['visibility'] ?? PriceVisibility::Shop,
             shippingClassId: $details['shippingClassId'] ?? null,
+            lowStockThreshold: $details['lowStockThreshold'] ?? null,
         ));
+    }
+
+    /**
+     * A bundle of the run's n-th products, one of each.
+     *
+     * @param list<int> $items
+     */
+    private function bundle(int $n, array $items, string $pricing, StockMode $stock = StockMode::Tracked, ?string $sku = null, string $price = '10'): Product
+    {
+        $bundle = $this->product($n, $sku, $stock, ['price' => $price]);
+        $bundle->makeBundle(new Bundle(array_map(fn(int $item): BundleItem => new BundleItem($this->id($item), [], 1), $items), $pricing));
+
+        return $bundle;
+    }
+
+    /**
+     * A set of the run's, with one attribute of its own.
+     *
+     * @param list<string> $options
+     */
+    private function set(string $name, string $attribute, array $options, bool $active = true): AttributeSet
+    {
+        $set = new AttributeSet($this->tag . ' ' . $name, $active);
+        $set->replaceAttributes([new AttributeDraft(null, $this->tag . ' ' . $attribute, array_map(static fn(string $option): OptionDraft => new OptionDraft(null, $option, Money::zero()), $options))]);
+
+        return $set;
+    }
+
+    private function savedSet(AttributeSet $set): AttributeSet
+    {
+        $sets = $this->sets();
+        $this->inTransaction(static fn() => $sets->save($set));
+
+        return $set;
+    }
+
+    /**
+     * Runs the work in a transaction that is rolled back once it is done, and gives what it saw.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    private function rolledBack(\Closure $work): mixed
+    {
+        $seen = null;
+        $undone = new \RuntimeException('Rolled back, as the contract asks.');
+        try {
+            $this->inTransaction(static function () use ($work, &$seen, $undone): never {
+                $seen = $work();
+
+                throw $undone;
+            });
+        } catch (\RuntimeException $e) {
+            if ($e !== $undone) {
+                throw $e;
+            }
+        }
+        $this->forget();
+
+        /** @var T $seen */
+        return $seen;
     }
 
     /**

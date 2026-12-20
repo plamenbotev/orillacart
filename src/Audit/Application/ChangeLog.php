@@ -72,7 +72,8 @@ final readonly class ChangeLog
      */
     public function forget(array $paths, ?string $email = null): int
     {
-        return $this->records->replaceValues($paths, $email, ['_' => 'Erased, as a privacy request asked.']);
+        // In the eraser's transaction where there is one; in its own where a caller has none (PLAN 1190).
+        return $this->transactions->run(fn(): int => $this->records->replaceValues($paths, $email, ['_' => 'Erased, as a privacy request asked.']));
     }
 
     /** @return int how many records older than KEEP_DAYS went */

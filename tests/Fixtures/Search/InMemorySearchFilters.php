@@ -16,11 +16,14 @@ final class InMemorySearchFilters implements SearchFilterRepository
 
     /** @var array<int, SearchFilter> */
     private array $filters = [];
+    /** The last id given: as AUTO_INCREMENT, never one given before, even of a filter removed. */
+    private int $lastId = 0;
 
     public function all(): array
     {
         $all = array_values($this->filters);
-        usort($all, static fn(SearchFilter $a, SearchFilter $b): int => [$a->position(), $a->label()] <=> [$b->position(), $b->label()]);
+        // By label as the table's _ci collation orders it: "colour" before "Width".
+        usort($all, static fn(SearchFilter $a, SearchFilter $b): int => $a->position() !== $b->position() ? $a->position() <=> $b->position() : MappedKeys::order($a->label(), $b->label()));
 
         return $all;
     }
@@ -47,7 +50,7 @@ final class InMemorySearchFilters implements SearchFilterRepository
         MappedKeys::refuseDuplicate($filter, $this->filters);
         $id = new \ReflectionProperty(SearchFilter::class, 'id');
         if ($id->getValue($filter) === null) {
-            $id->setValue($filter, \count($this->filters) + 1);
+            $id->setValue($filter, ++$this->lastId);
         }
         $this->filters[$filter->id()] = $filter;
     }

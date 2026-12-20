@@ -29,6 +29,7 @@ final class InMemoryAttributeSetRepositoryTest extends AttributeSetRepositoryCon
         $this->sets = new InMemoryAttributeSetRepository($ids);
         $this->sets->transactions = $this->transactions;
         $this->sets->products = $this->products;
+        $this->products->sets = $this->sets;
     }
 
     protected function sets(): AttributeSetRepository

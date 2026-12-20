@@ -17,6 +17,8 @@ if (!function_exists('icl_add_string_translation')) {
     function icl_add_string_translation(int $stringId, string $language, string $value, int $status): int
     {
         WpmlStringFunctions::$translations[] = [$stringId, $language, $value, $status];
+        // WPML holds it from now on, as icl_get_string_translations_by_id() answers.
+        WpmlStringFunctions::$finished[$stringId][$language] = ['value' => $value, 'status' => $status];
 
         return 1;
     }

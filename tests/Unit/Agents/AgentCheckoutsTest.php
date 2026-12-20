@@ -115,6 +115,8 @@ final class AgentCheckoutsTest extends TestCase
             $this->shop->customers,
             $this->shop->transactions,
         );
+        // The shop's transactions, so a record written outside one is refused (PLAN 1190).
+        $this->activity->transactions = $this->shop->transactions;
     }
 
     public function testAnUpdateWithNoLinesIsRefusedAndTheCartKeepsWhatItHeld(): void

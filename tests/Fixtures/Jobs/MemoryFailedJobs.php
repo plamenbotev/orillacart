@@ -27,7 +27,9 @@ final class MemoryFailedJobs implements FailedJobs
 
     public function list(?string $type, int $limit, int $offset = 0): array
     {
-        $failed = array_reverse(array_values(array_filter($this->jobs, static fn(FailedJobView $job): bool => $type === null || $job->type === $type)));
+        $failed = array_values(array_filter($this->jobs, static fn(FailedJobView $job): bool => $type === null || $job->type === $type));
+        // As MySQL lists them: by when they failed, the later failed first among those of one moment.
+        usort($failed, static fn(FailedJobView $one, FailedJobView $other): int => [new \DateTimeImmutable($other->failedAt), (int) $other->id] <=> [new \DateTimeImmutable($one->failedAt), (int) $one->id]);
 
         return \array_slice($failed, $offset, $limit);
     }

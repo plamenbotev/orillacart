@@ -22,12 +22,13 @@ final class ChangeLogTest extends TestCase
     public function testSecretsAreBlankedOutAndTheAreaIsTheRoutesFirstPart(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [1 => 'Ada'];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
+        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
         // The gateway's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('client_id', 'Client ID'), new Setting('client_secret', 'Secret', Setting::SECRET), new Setting('webhook_id', 'Webhook ID'), new Setting('api_key', 'Key')], [], [], 'PayPal');
 
@@ -46,12 +47,13 @@ final class ChangeLogTest extends TestCase
     public function testASettingDeclaredSecretIsBlankedOutWhateverItsName(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
+        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
         // The extension's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('merchant_pin', 'PIN', Setting::SECRET), new Setting('signing_salt', 'Salt', Setting::SECRET), new Setting('shop_id', 'Shop', Setting::TEXT)], [], [], 'ERP');
 
@@ -64,12 +66,13 @@ final class ChangeLogTest extends TestCase
     {
         SecretKeys::reset();
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), new ImmediateTransactions());
+        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
 
         $log->record(RecordedChange::by(1, 'PUT', '/extensions/{id}/settings', '/extensions/erp/settings', ['note' => 'kept', 'settings' => ['access_code' => '1234', 'empty' => '', 'off' => false]]));
 
@@ -79,12 +82,13 @@ final class ChangeLogTest extends TestCase
     public function testWhatIsTooLongIsNotKeptButTheChangeIs(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock(), new ImmediateTransactions())->record(RecordedChange::by(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]));
+        }, new MockClock(), $transactions)->record(RecordedChange::by(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]));
 
         self::assertSame(['_' => 'Too long to keep.'], $records->records[0]->values());
         self::assertSame('', $records->records[0]->userName());
@@ -93,12 +97,13 @@ final class ChangeLogTest extends TestCase
     public function testAPrivacyRequestErasesWhatWasSentAboutThePersonAndKeepsTheChange(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock(), new ImmediateTransactions());
+        }, new MockClock(), $transactions);
         $log->record(RecordedChange::by(1, 'PUT', '/orders/{id}/contact', '/orders/12/contact', ['billing' => ['first_name' => 'Ada']]));
         $log->record(RecordedChange::by(1, 'PUT', '/orders/{id}/contact', '/orders/123/contact', ['billing' => ['first_name' => 'Grace']]));
         $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'Ada@Example.com']));
@@ -118,12 +123,13 @@ final class ChangeLogTest extends TestCase
     public function testAnEmailIsMatchedWholeNotWithinAnother(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock(), new ImmediateTransactions());
+        }, new MockClock(), $transactions);
         $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'john@gmail.com']));
         $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'N@gmail.com']));
 
@@ -134,12 +140,13 @@ final class ChangeLogTest extends TestCase
     public function testAnEmailWithinALongerValueIsFoundButNotAsPartOfAnotherAddress(): void
     {
         $records = new InMemoryChangeRecords();
+        $records->transactions = $transactions = new ImmediateTransactions();
         $log = new ChangeLog($records, new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
             }
-        }, new MockClock(), new ImmediateTransactions());
+        }, new MockClock(), $transactions);
         $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/7/notes', ['text' => 'Customer asked to write to Ada@Example.com instead.']));
         $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/8/notes', ['text' => 'Sent to <ada@example.com>, twice']));
         $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/9/notes', ['text' => 'Sent to lada@example.com and ada@example.community']));

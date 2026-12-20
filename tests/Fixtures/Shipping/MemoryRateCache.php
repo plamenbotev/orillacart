@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Shipping;
 
+use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shipping\Application\RateCache;
 
 final class MemoryRateCache implements RateCache
@@ -22,6 +23,7 @@ final class MemoryRateCache implements RateCache
 
     public function put(string $key, array $rows, int $seconds): void
     {
+        Contract::holds($seconds > 0, 'A shipping method\'s answer is kept for a time of at least a second.');
         if ($this->forgets) {
             return;
         }

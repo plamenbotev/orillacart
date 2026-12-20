@@ -325,8 +325,8 @@ final readonly class WordPressAccounts implements Accounts, LifecycleListener, R
                 $addresses[(string) $addressId] = $address;
             }
         }
-        $chosen = static fn(mixed $addressId): ?string => \is_string($addressId) && isset($addresses[$addressId]) ? $addressId : null;
+        $id = static fn(mixed $addressId): ?string => \is_string($addressId) ? $addressId : null;
 
-        return new AddressBook($addresses, $chosen($saved['billing'] ?? null) ?? array_key_first($addresses), $chosen($saved['shipping'] ?? null));
+        return AddressBook::stored($addresses, $id($saved['billing'] ?? null), $id($saved['shipping'] ?? null));
     }
 }

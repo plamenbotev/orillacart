@@ -62,15 +62,18 @@ final class ShippingQuotesTest extends TestCase
         $records = new InMemoryCarrierRepository();
         $geography = new GeographyService(new InMemoryCountryRepository());
         $classes = new InMemoryShippingClassRepository();
+        $groups = new InMemoryTaxGroupRepository();
+        // The shop's transactions, so a write outside one is refused (PLAN 1190).
+        $records->transactions = $classes->transactions = $groups->transactions = $transactions = new ImmediateTransactions();
         $this->method = new TestShipMethod();
         $methods = new ShippingMethods(new FixedExtensions(methods: [$this->method]));
         $texts = new ShippingTexts(new ContentTranslations($translations = new InMemoryTranslations()->add(new CarrierTranslations(), new RateTranslations()), $translations, new FakeContentLanguages([]), new FakeLanguages()));
-        $this->carriers = new CarrierService($records, $geography, new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), $geography, new RecordingDispatcher(), new ImmediateTransactions()), $classes, $methods, $texts, new ImmediateTransactions(), FakeTranslationService::none());
+        $this->carriers = new CarrierService($records, $geography, new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), $geography, new RecordingDispatcher(), $transactions), $classes, $methods, $texts, $transactions, FakeTranslationService::none());
         $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography, new ImmediateTransactions());
         $this->logger = new MemoryLogger();
         $this->quotes = new ShippingQuotes($records, $classes, $methods, $settings, $this->cache = new MemoryRateCache(), $this->logger, $texts);
         $this->events = new RecordingDispatcher();
-        $this->classes = new ShippingClassService($classes, $records, $this->events, new ImmediateTransactions());
+        $this->classes = new ShippingClassService($classes, $records, $this->events, $transactions);
     }
 
     public function testRangesIncludeBothEnds(): void

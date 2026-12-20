@@ -34,7 +34,9 @@ final class FiltersByCategoryTest extends TestCase
 
     protected function setUp(): void
     {
-        $transactions = new ImmediateTransactions();
+        $this->shop = $shop = new TestShop();
+        // The shop's: the filters' translations are written in the same transactions as the filters.
+        $transactions = $shop->transactions;
         $this->repository = new InMemorySearchFilters();
         $this->repository->transactions = $transactions;
         $transactions->run(function (): void {
@@ -44,7 +46,6 @@ final class FiltersByCategoryTest extends TestCase
         });
         $this->categories = new InMemoryCategoryFilters();
         $this->categories->transactions = $transactions;
-        $this->shop = $shop = new TestShop();
         $this->search = new ShopSearch(self::createStub(CatalogSearch::class), $this->repository, $this->categories, $shop->contentLanguages);
         $this->filters = new SearchFilters($this->repository, new ProductLookup($shop->productRecords, $shop->content), $this->categories, $shop->contentTranslations, $transactions, $shop->translationPackages);
     }

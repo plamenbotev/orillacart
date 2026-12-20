@@ -21,6 +21,10 @@ final class ManyObjects extends FewObjects implements PagesItsIds
     {
         $this->asked[] = [$after, $limit];
 
-        return \array_slice(array_values(array_filter($this->ids, static fn(int $id): bool => $id > $after)), 0, $limit);
+        $later = array_values(array_filter($this->ids, static fn(int $id): bool => $id > $after));
+        // In the order of the ids, as the catalogue's query gives them, whatever order the objects were made in.
+        sort($later);
+
+        return \array_slice($later, 0, $limit);
     }
 }

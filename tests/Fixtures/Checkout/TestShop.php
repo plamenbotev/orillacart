@@ -532,6 +532,7 @@ final class TestShop
         $this->settings = new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
         $this->settingsService = $settings = new SettingsService($this->settings, $this->events, $geography, $this->transactions);
         $this->formRecords = new InMemoryFormRepository();
+        $this->formRecords->transactions = $this->transactions;
         $this->uploadRecords = new InMemoryFormUploadRepository();
         $this->uploadRecords->transactions = $this->transactions;
         $this->fieldAnswers = new FieldAnswers($this->uploadRecords);
@@ -567,12 +568,13 @@ final class TestShop
         $this->contentLanguages->follows = $this->languages;
         $this->productTranslations = new ProductTranslations($this->contentLanguages, $productRecords, $this->content);
         $this->translationRecords = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations(), new CarrierTranslations(), new RateTranslations(), new PaymentMethodTranslations(), new FormTranslations(), new SearchFilterTranslations(), new CouponTranslations());
+        $this->translationRecords->transactions = $this->transactions;
         // One locale, as WordPress has: the request's, an email's, an order edited in its customer's language.
         $this->languageOfRequest = $this->languages;
         $this->contentTranslations = new ContentTranslations($this->translationRecords, $this->translationRecords, $this->contentLanguages, $this->languageOfRequest);
         $this->packageSources = new \ArrayObject();
         $this->translationService = new FakeTranslationService();
-        $this->translationPackages = new TranslationPackages(new TaggedTranslationPackageSources($this->packageSources), $this->translationService, $this->contentTranslations, $this->jobs->jobs);
+        $this->translationPackages = new TranslationPackages(new TaggedTranslationPackageSources($this->packageSources), $this->translationService, $this->contentTranslations, $this->transactions, $this->jobs->jobs);
         $this->jobs->with(new SyncTranslationPackages($this->translationPackages, $this->jobs->jobs, $this->clock));
         $this->shippingTexts = new ShippingTexts($this->contentTranslations);
         $formTexts = new FormTexts($this->contentTranslations);
@@ -588,6 +590,7 @@ final class TestShop
         $setRecords = new InMemoryAttributeSetRepository($ids);
         $setRecords->transactions = $this->transactions;
         $setRecords->products = $productRecords;
+        $productRecords->sets = $setRecords;
         $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages);
         $this->packageSources->append(new ProductAttributePackages($productRecords, $this->content));
         $this->events->addListener(SettingsChanged::class, new ConvertProductMeasures($this->products)(...));
@@ -662,7 +665,9 @@ final class TestShop
         $this->pendingAccounts = new InMemoryPendingAccounts();
         $this->accountMail = new RecordingAccountMail();
         $this->accountMail->transactions = $this->transactions;
-        $this->newsletter = new Newsletter($this->subscribers = new InMemorySubscribers(), $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages, $this->transactions);
+        $this->subscribers = new InMemorySubscribers();
+        $this->subscribers->transactions = $this->transactions;
+        $this->newsletter = new Newsletter($this->subscribers, $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages, $this->transactions);
         $this->jobs->with(new SyncSubscriber($this->newsletter, $this->logger));
         $this->orderCustomers = new OrderCustomers($this->orders, $this->accounts, $settings);
         $this->customers = new CustomerService($this->accounts, $this->customerSettings, $this->orderCustomers, $this->customerGroupRecords, $this->events, $this->pendingAccounts, $this->accountMail, $this->accountMail, $this->clock, $this->customerNoteRecords = new InMemoryCustomerNotes(), $this->newsletter, $this->erasers, $this->transactions);
@@ -710,7 +715,7 @@ final class TestShop
         $this->legal = new LegalSettingsService($this->legalRecords = new InMemoryLegalSettings(pages: [1, 2, 3, 4]));
         $this->opening = new ShopOpening(new InMemoryOpening(), $this->visitor = new FakeAuthorization());
         $this->givenItems = new GivenItems($this->cartReads, $this->cartCodes, $this->pricing, $quotes, $this->currencies, $this->discounts);
-        $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails());
+        $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails($this->clock));
         $placingFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
         $minimum = new MinimumOrder($settings, $this->currencies);
         $giftCardPlans = new GiftCardPlans($this->giftCardPayments, $giftCardProducts);
@@ -751,6 +756,7 @@ final class TestShop
         $twigFiles = new TwigFactory($context, $shopExtension);
         $this->templates = $templates = new TwigRenderer($twigFiles->create(), new SerializerFactory()->create(), $this->logger);
         $this->emailTemplateRecords = new InMemoryEmailTemplates();
+        $this->emailTemplateRecords->transactions = $this->transactions;
         $edited = new EditedTemplateLoader($this->emailTemplateRecords, $this->languages);
         $strictness = new Strictness();
         $emailTwig = new EmailTwig($context, $twigFiles, $edited, $shopExtension)->create();
@@ -768,6 +774,7 @@ final class TestShop
         $this->events->addListener(OrderMarkingPaid::class, $withPayments->markingPaid(...));
         $this->consignments = new Consignments($this->consignmentRecords, $carrierRecords, $shippingMethodList, $this->orders, $quotes, $settings, $this->clock, $this->logger, $this->events, $this->paymentOptions, $this->transactions, $this->orderRecords);
         $this->sentEmails = new InMemorySentEmails();
+        $this->sentEmails->transactions = $this->transactions;
         $this->writer = new EmailWriter($this->emailTemplates, $this->emailSettings, $this->site = new FakeSite(), $this->languages);
         $this->jobs->with(new SendNewsletterConfirmation($this->newsletter, new RecordingConfirmations(), $this->writer, $this->mail));
         $this->jobs->with(new \OrillaCart\Notifications\Application\SendEmailConfirmation(new FakeEmailConfirmationLinks(), $this->writer, $this->mail));

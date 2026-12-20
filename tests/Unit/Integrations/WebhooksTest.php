@@ -46,6 +46,7 @@ final class WebhooksTest extends TestCase
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->jobs = new TestJobs($this->shop->clock);
+        $this->jobs->transactions = $this->shop->transactions;
         $this->repository = new InMemoryWebhooks();
         $this->sender = new RecordingSender();
         $topics = new class implements WebhookTopics {

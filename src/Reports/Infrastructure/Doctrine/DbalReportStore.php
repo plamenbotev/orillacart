@@ -29,6 +29,7 @@ final readonly class DbalReportStore implements ReportStore
 
     public function replace(array $orderIds, array $facts): void
     {
+        OrderFacts::coveredBy($orderIds, $facts);
         if ($orderIds === []) {
             return;
         }

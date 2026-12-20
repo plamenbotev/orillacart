@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Translations\Application;
 
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Application\Dto\SyncStep;
 use OrillaCart\Translations\Application\Dto\TranslationPackage;
 use OrillaCart\Translations\Domain\TranslationRuleViolation;
@@ -15,6 +16,9 @@ use OrillaCart\Translations\Domain\TranslationRuleViolation;
  * comes back into the translations table, which stays the truth the shop reads. The service's word is taken only
  * when it changed since the service last gave it, so a translation fixed in the shop's own screens stays until
  * the service's translators change theirs.
+ *
+ * What the shop keeps of an exchange (the service's copies, the words taken back) is written in a transaction of
+ * its own, after the service answered: never with the service asked inside one (PLAN 1190).
  */
 final readonly class TranslationPackages
 {
@@ -27,6 +31,7 @@ final readonly class TranslationPackages
         private TranslationPackageSources $sources,
         private TranslationService $service,
         private ContentTranslations $translations,
+        private Transactions $transactions,
         private ?Jobs $jobs = null,
     ) {}
 
@@ -104,7 +109,7 @@ final readonly class TranslationPackages
                 $sent[$locale] = $value;
             }
             if ($sent !== []) {
-                $this->translations->keepServiceCopies($string->type, $string->id, [$string->field => $sent]);
+                $this->transactions->run(fn() => $this->translations->keepServiceCopies($string->type, $string->id, [$string->field => $sent]));
             }
         }
     }
@@ -307,11 +312,18 @@ final readonly class TranslationPackages
                 if (($copies[$locale] ?? null) === $value) {
                     continue;
                 }
-                if (!$source->keep($package, $string, $locale, $value)) {
+                $kept = $this->transactions->run(function () use ($source, $package, $string, $locale, $value): bool {
+                    if (!$source->keep($package, $string, $locale, $value)) {
+                        return false;
+                    }
+                    $this->translations->keepServiceCopies($string->type, $string->id, [$string->field => [$locale => $value]]);
+
+                    return true;
+                });
+                if (!$kept) {
                     ++$refused;
                     continue;
                 }
-                $this->translations->keepServiceCopies($string->type, $string->id, [$string->field => [$locale => $value]]);
                 ++$took;
             }
         }
@@ -325,6 +337,16 @@ final readonly class TranslationPackages
      * @return bool|null whether the object's translations changed; null when the shop refused them
      */
     private function take(string $type, int $id, array $fields): ?bool
+    {
+        return $this->transactions->run(fn(): ?bool => $this->taken($type, $id, $fields));
+    }
+
+    /**
+     * @param array<string, array<string, string>> $fields by field and locale, from the service
+     *
+     * @return bool|null whether the object's translations changed; null when the shop refused them
+     */
+    private function taken(string $type, int $id, array $fields): ?bool
     {
         // Only what the service changed since it last gave it: the rest may have been fixed in the shop since.
         $copies = $this->translations->serviceCopies($type, $id);

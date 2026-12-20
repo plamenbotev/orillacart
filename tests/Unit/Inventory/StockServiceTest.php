@@ -33,11 +33,14 @@ final class StockServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $levels = new InMemoryStockLevelRepository();
+        // The shop's transactions, so a write outside one is refused (PLAN 1190).
+        $transactions = new ImmediateTransactions();
+        $levels = new InMemoryStockLevelRepository($transactions);
         $stockrooms = new InMemoryStockroomRepository($levels->removeStockroom(...));
+        $stockrooms->transactions = $transactions;
         $this->events = new RecordingDispatcher();
         $this->stock = new StockService($levels, $stockrooms, $this->events);
-        $this->stockrooms = new StockroomService($stockrooms, $levels, $this->events, new ImmediateTransactions());
+        $this->stockrooms = new StockroomService($stockrooms, $levels, $this->events, $transactions);
         $this->sofia = $this->stockrooms->create(new SaveStockroom('Sofia', 1, 2))->id;
         $this->berlin = $this->stockrooms->create(new SaveStockroom('Berlin', 3, 7))->id;
     }

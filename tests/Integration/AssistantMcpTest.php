@@ -27,6 +27,7 @@ use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * The assistant's MCP endpoint on a real site: a key connects, the shop's routes are its tools, a call runs the
@@ -370,7 +371,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertStringNotContainsString('Clause 120:', $longMessage);
         self::assertMatchesRegularExpression('#on the shop\'s page, to read before answering, here or there: \S+page=orillacart-approve&request=([a-f0-9]{32})#', $longMessage);
         $token = preg_match('#request=([a-f0-9]{32})#', $longMessage, $found) === 1 ? $found[1] : '';
-        $approvals = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()));
+        $approvals = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock());
         $onPage = $approvals->byToken($token);
         self::assertNotNull($onPage);
         self::assertStringContainsString("Clause 1: the buyer and the shop agree on this, as written here.\nClause 2:", $onPage->what, 'a paragraph a line');
@@ -435,7 +436,7 @@ final class AssistantMcpTest extends RestTestCase
         $asked = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page]]);
         $text = self::textAt($asked, 'result', 'content', 0, 'text');
         $token = preg_match('#request=([a-f0-9]{32})#', $text, $found) === 1 ? $found[1] : '';
-        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()))->byToken($token);
+        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock())->byToken($token);
         self::assertNotNull($approval);
         self::assertSame(['publish_page', 60], [$approval->tool, $approval->allowFor], 'a page: the owner may stop the asking for an hour');
 
@@ -449,7 +450,7 @@ final class AssistantMcpTest extends RestTestCase
         $log = $container->get(ChangeLog::class);
         self::assertInstanceOf(AssistantKeys::class, $keys);
         self::assertInstanceOf(ChangeLog::class, $log);
-        $approvalPage = new CallApprovalPage(new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims())), $keys, $log);
+        $approvalPage = new CallApprovalPage(new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock()), $keys, $log);
         $_GET = ['request' => $token];
         ob_start();
         $approvalPage->render();
@@ -525,7 +526,7 @@ final class AssistantMcpTest extends RestTestCase
 
         $asked = $this->mcp('tools/call', $call);
         $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
-        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()))->byToken($token);
+        $approval = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims()), new NativeClock())->byToken($token);
         self::assertNotNull($approval);
         self::assertStringContainsString('main.ocs (', $approval->what, 'the owner reads each file with its fingerprint');
 
@@ -601,7 +602,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertSame('0', $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE option_name = %s', $wpdb->options, '_orillacart_once_' . hash('sha256', $stale))));
 
         // An approval spent twice, as by two retries: only the first spends it.
-        $approvals = new TransientCallApprovals($claims);
+        $approvals = new TransientCallApprovals($claims, new NativeClock());
         $approval = $approvals->ask(new Caller(1, null, false), new ApprovalRequest('digest', 'Refund order', 'Money moves.', 'Gives 5.00 back.'), 60);
         $approvals->answer($approval, true);
         self::assertTrue($approvals->spend($approval));

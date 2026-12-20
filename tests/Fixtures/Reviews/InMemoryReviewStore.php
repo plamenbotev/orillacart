@@ -13,6 +13,10 @@ use OrillaCart\Reviews\Domain\ReviewStore;
 /**
  * Reviews as the comments would keep them: new ones published unless $hold, products open unless closed,
  * published unless listed as not, and without a password unless given one.
+ *
+ * It takes no transactions, unlike the shop's own tables' fakes (PLAN 1190): the real store writes a review as a
+ * WordPress comment, through WordPress on its own connection, which the shop's transactions do not hold, and
+ * WordPress mails the moderators as it saves one, which must not happen inside a transaction.
  */
 final class InMemoryReviewStore implements ReviewStore
 {

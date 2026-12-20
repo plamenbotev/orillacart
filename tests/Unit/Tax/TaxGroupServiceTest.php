@@ -34,9 +34,10 @@ final class TaxGroupServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->groups = new InMemoryTaxGroupRepository();
+        $this->groups->transactions = $transactions = new ImmediateTransactions();
         $this->settings = new InMemoryTaxSettingsRepository();
         $this->events = new RecordingDispatcher();
-        $this->service = new TaxGroupService($this->groups, $this->settings, new GeographyService(new InMemoryCountryRepository()), $this->events, new ImmediateTransactions());
+        $this->service = new TaxGroupService($this->groups, $this->settings, new GeographyService(new InMemoryCountryRepository()), $this->events, $transactions);
     }
 
     public function testGroupsAreCreatedRenamedAndListedByName(): void

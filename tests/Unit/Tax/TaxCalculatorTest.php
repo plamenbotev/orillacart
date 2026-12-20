@@ -51,11 +51,13 @@ final class TaxCalculatorTest extends TestCase
     protected function setUp(): void
     {
         $groups = new InMemoryTaxGroupRepository();
+        // The shop's transactions, so a group written outside one is refused (PLAN 1190).
+        $groups->transactions = $transactions = new ImmediateTransactions();
         $taxSettings = new InMemoryTaxSettingsRepository();
         $geography = new GeographyService(new InMemoryCountryRepository());
         $shop = new InMemorySettingsRepository(new StoreSettings(StoreSettings::defaults()->currency, 2, StoreSettings::defaults()->weightUnit, StoreSettings::defaults()->dimensionUnit, 'BG'));
 
-        $this->service = $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), new ImmediateTransactions());
+        $this->service = $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), $transactions);
         $this->standard = $service->create(new SaveTaxGroup('Standard'))->id;
         $this->reduced = $service->create(new SaveTaxGroup('Reduced'))->id;
         $service->addRate($this->standard, new SaveTaxRate('BG', null, '20', 'VAT'));
@@ -70,11 +72,13 @@ final class TaxCalculatorTest extends TestCase
     public function testARegionTaxingAtTheSellersAddressTaxesSalesWithinItThereAndOthersAtTheBuyers(): void
     {
         $groups = new InMemoryTaxGroupRepository();
+        // The shop's transactions, so a group written outside one is refused (PLAN 1190).
+        $groups->transactions = $transactions = new ImmediateTransactions();
         $taxSettings = new InMemoryTaxSettingsRepository();
         $geography = new GeographyService(new InMemoryCountryRepository());
         $defaults = StoreSettings::defaults();
         $shop = new InMemorySettingsRepository(new StoreSettings($defaults->currency, 2, $defaults->weightUnit, $defaults->dimensionUnit, 'US', shopState: 'TX', shopPostcode: '78701'));
-        $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), new ImmediateTransactions());
+        $service = new TaxGroupService($groups, $taxSettings, $geography, new RecordingDispatcher(), $transactions);
         $group = $service->create(new SaveTaxGroup('Standard'))->id;
         $service->addRate($group, new SaveTaxRate('US', 'TX', '6.25', 'Texas'));
         $service->addRate($group, new SaveTaxRate('US', 'TX', '2', 'Austin', postcodes: ['787*'], code: 'TX-2227013'));

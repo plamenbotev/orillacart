@@ -47,7 +47,7 @@ final readonly class CompiledScriptStore implements ScriptStore
         }
         $file = file_get_contents($path);
         $source = $file === false ? null : $this->unsigned($key, $file);
-        if ($source === null || GeneratedCodeGate::refuse($source, $this->site()) !== null || self::declared($source) !== ltrim($className, '\\')) {
+        if ($source === null || GeneratedCodeGate::refuse($source, $this->site()) !== null || GeneratedCodeGate::declares($source) !== ltrim($className, '\\')) {
             @unlink($path);
 
             return false;
@@ -57,16 +57,6 @@ final readonly class CompiledScriptStore implements ScriptStore
         }
 
         return class_exists($className, false);
-    }
-
-    /** The fully qualified class a compiled file declares; null when it declares none. */
-    private static function declared(string $source): ?string
-    {
-        if (preg_match('/^namespace\s+([A-Za-z0-9_\\\\]+);/m', $source, $namespace) !== 1 || preg_match('/^(?:final\s+)?class\s+([A-Za-z0-9_]+)/m', $source, $class) !== 1) {
-            return null;
-        }
-
-        return $namespace[1] . '\\' . $class[1];
     }
 
     public function put(string $key, string $className, string $source): void

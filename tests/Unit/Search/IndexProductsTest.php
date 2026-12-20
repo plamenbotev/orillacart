@@ -24,6 +24,7 @@ use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use OrillaCart\Tests\Fixtures\Search\FixedProductTexts;
 use OrillaCart\Tests\Fixtures\Search\MemorySearchIndex;
+use OrillaCart\Tests\Fixtures\Search\ProductPost;
 use PHPUnit\Framework\TestCase;
 
 final class IndexProductsTest extends TestCase
@@ -45,6 +46,9 @@ final class IndexProductsTest extends TestCase
         }
         $this->index = new MemorySearchIndex();
         $this->texts = new FixedProductTexts();
+        foreach ([10, 11, 12] as $id) {
+            $this->texts->put($id, new ProductPost("Product {$id}"));
+        }
         $this->engine = new class implements EngineSettingsRepository {
             public EngineSettings $settings;
 

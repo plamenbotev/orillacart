@@ -28,8 +28,13 @@ class FewObjects implements TranslationPackageSource
         return $this->kind;
     }
 
-    public function package(int $id): TranslationPackage
+    /** None for an id that is not one of its objects, as an area's source gives none for one that is gone. */
+    public function package(int $id): ?TranslationPackage
     {
+        if (!\in_array($id, $this->ids, true)) {
+            return null;
+        }
+
         return TranslationPackage::of($this->kind, $id, "{$this->kind} {$id}", [new PackageString($this->kind, $id, 'name', "{$this->kind} {$id}", new Text('Name'))]);
     }
 

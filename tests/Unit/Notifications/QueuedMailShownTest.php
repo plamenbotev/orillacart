@@ -45,7 +45,10 @@ final class QueuedMailShownTest extends TestCase
         $this->transactions = new ImmediateTransactions();
         $this->jobs = new TestJobs();
         $this->mails = new InMemoryQueuedMails();
-        $this->jobs->with(new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $this->mails), self::privateJob());
+        $sent = new InMemorySentEmails();
+        // Every store with the shop's transactions, so a write outside one is refused (PLAN 1190).
+        $this->mail->transactions = $this->jobs->transactions = $this->mails->transactions = $sent->transactions = $this->transactions;
+        $this->jobs->with(new SendQueuedEmail($this->mail, $sent, $this->jobs->clock, $this->transactions, $this->mails), self::privateJob());
     }
 
     public function testTheQueuedJobNamesOnlyTheMailItsRowKeeps(): void

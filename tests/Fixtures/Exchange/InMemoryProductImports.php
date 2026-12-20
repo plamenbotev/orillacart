@@ -61,12 +61,12 @@ final class InMemoryProductImports implements ProductImportRepository
 
             throw $breaks;
         }
+        $this->written('A product import\'s progress');
         ++$this->progressed;
-        // As the database: the record by id, never a second one.
-        if (!isset($this->imports[$import->id()])) {
-            throw new \LogicException('No import record to write progress to.');
+        // As the database: the record by id, never a second one; nothing for one discarded meanwhile.
+        if (isset($this->imports[$import->id()])) {
+            $this->imports[$import->id()] = clone $import;
         }
-        $this->imports[$import->id()] = clone $import;
     }
 
     public function remove(ProductImport $import): void

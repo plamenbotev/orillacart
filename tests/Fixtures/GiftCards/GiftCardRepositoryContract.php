@@ -192,6 +192,24 @@ abstract class GiftCardRepositoryContract extends TestCase
         self::assertSame([], $cards->entries($card->id()), 'nor the refused entry');
     }
 
+    public function testAnEntryForACardThatIsNotThereIsRefused(): void
+    {
+        // PLAN 1189: the entry names its card, and the database holds it to one that is there.
+        $cards = $this->cards();
+        $missing = 2_000_000_000 + random_int(0, 100_000_000);
+
+        $refused = false;
+        try {
+            $this->inTransaction(fn() => $cards->add(new GiftCardEntry($missing, Money::of('5'), "orphan {$this->tag}", new \DateTimeImmutable())));
+        } catch (\Throwable) {
+            $refused = true;
+        }
+        $this->forget();
+
+        self::assertTrue($refused, 'an entry for a missing card is refused');
+        self::assertSame([], $cards->entries($missing), 'and nothing of it kept');
+    }
+
     private function card(GiftCardCode $code, string $name, string $amount, ?int $order = null): GiftCard
     {
         return GiftCard::issue($code, Money::of($amount), 'EUR', new \DateTimeImmutable('2026-12-20 10:00:00 UTC'), for: new GiftCardRecipient("{$name} {$this->tag}", strtolower($name) . "-{$this->tag}@example.com", '', $order));

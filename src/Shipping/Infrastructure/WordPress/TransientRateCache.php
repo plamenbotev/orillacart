@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Infrastructure\WordPress;
 
+use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shipping\Application\RateCache;
 
 /**
@@ -40,6 +41,8 @@ final readonly class TransientRateCache implements RateCache
 
     public function put(string $key, array $rows, int $seconds): void
     {
+        // A transient of no seconds is kept for ever: an answer the method may since have changed.
+        Contract::holds($seconds > 0, 'A shipping method\'s answer is kept for a time of at least a second.');
         set_transient(self::name($key), $rows, $seconds);
     }
 

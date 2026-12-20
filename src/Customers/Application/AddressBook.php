@@ -25,6 +25,19 @@ final readonly class AddressBook
         public ?string $shippingId = null,
     ) {}
 
+    /**
+     * The book as a keeper of accounts reads it back: a chosen address that is gone is none, and billing starts
+     * from the first address when none is chosen.
+     *
+     * @param array<string, AddressData> $addresses by id
+     */
+    public static function stored(array $addresses, ?string $billingId, ?string $shippingId): self
+    {
+        $chosen = static fn(?string $id): ?string => $id !== null && isset($addresses[$id]) ? $id : null;
+
+        return new self($addresses, $chosen($billingId) ?? array_key_first($addresses), $chosen($shippingId));
+    }
+
     public function billing(): ?AddressData
     {
         return $this->billingId === null ? null : $this->addresses[$this->billingId] ?? null;

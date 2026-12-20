@@ -32,7 +32,10 @@ final class OutboxMailerTest extends TestCase
         $this->transactions = new ImmediateTransactions();
         $this->jobs = new TestJobs();
         $mails = new InMemoryQueuedMails();
-        $this->jobs->with(new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $mails));
+        $sent = new InMemorySentEmails();
+        // Every store with the shop's transactions, so a write outside one is refused (PLAN 1190).
+        $this->mail->transactions = $this->jobs->transactions = $mails->transactions = $sent->transactions = $this->transactions;
+        $this->jobs->with(new SendQueuedEmail($this->mail, $sent, $this->jobs->clock, $this->transactions, $mails));
         $this->outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $mails, $this->jobs->clock);
     }
 

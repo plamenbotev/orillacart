@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Catalog;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use OrillaCart\Catalog\Domain\Attribute;
 use OrillaCart\Catalog\Domain\AttributeOption;
 use OrillaCart\Catalog\Domain\AttributeSet;
 use OrillaCart\Catalog\Domain\Bundle;
@@ -29,6 +30,11 @@ final class InMemoryProductRepository implements ProductRepository
     private array $marks = [];
     /** Set, a save or removal outside a transaction fails the test, as Doctrine's FlushInTransaction does (PLAN 1149). */
     public ?ImmediateTransactions $transactions = null;
+    /**
+     * Set, the attribute sets no product uses are seen too, as the database's attributes table holds every set's
+     * (PLAN 1191): their options and attributes' names are found, and an inactive set's with them.
+     */
+    public ?InMemoryAttributeSetRepository $sets = null;
 
     public function __construct(private readonly CatalogIds $ids = new CatalogIds()) {}
 
@@ -90,14 +96,12 @@ final class InMemoryProductRepository implements ProductRepository
     public function options(?string $text, int $offset, int $limit): array
     {
         $options = [];
-        foreach ($this->products as $product) {
-            foreach ($product->attributes() as $attribute) {
-                foreach ($attribute->options() as $option) {
-                    $names = [$option->name(), $attribute->name(), $attribute->set()?->name() ?? ''];
-                    // As LIKE finds a part under the _ci collation; an empty text finds every one.
-                    if ($text === null || $text === '' || array_filter($names, static fn(string $name): bool => MappedKeys::contains($name, $text)) !== []) {
-                        $options[$option->id()] = $option;
-                    }
+        foreach ($this->everyAttribute() as $attribute) {
+            foreach ($attribute->options() as $option) {
+                $names = [$option->name(), $attribute->name(), $attribute->set()?->name() ?? ''];
+                // As LIKE finds a part under the _ci collation; an empty text finds every one.
+                if ($text === null || $text === '' || array_filter($names, static fn(string $name): bool => MappedKeys::contains($name, $text)) !== []) {
+                    $options[$option->id()] = $option;
                 }
             }
         }
@@ -123,7 +127,9 @@ final class InMemoryProductRepository implements ProductRepository
     {
         $ids = [];
         foreach ($this->products as $product) {
-            foreach ($product->attributes() as $attribute) {
+            // Its own attributes and those of every set it uses, active or not, as the real store asks the option's
+            // product or the products using its set.
+            foreach ([...$product->ownAttributes(), ...array_merge([], ...array_map(static fn(AttributeSet $set): array => $set->ownAttributes(), $product->sets()))] as $attribute) {
                 foreach ($attribute->options() as $option) {
                     if ($option->isSaved() && $option->id() === $optionId) {
                         $ids[] = $product->id();
@@ -139,10 +145,8 @@ final class InMemoryProductRepository implements ProductRepository
     public function attributeNames(): array
     {
         $names = [];
-        foreach ($this->products as $product) {
-            foreach ($product->attributes() as $attribute) {
-                $names[$attribute->name()] = true;
-            }
+        foreach ($this->everyAttribute() as $attribute) {
+            $names[$attribute->name()] = true;
         }
         $names = array_map(strval(...), array_keys($names));
         sort($names);
@@ -268,6 +272,29 @@ final class InMemoryProductRepository implements ProductRepository
         }
 
         return $bundles;
+    }
+
+    /**
+     * Every attribute the database holds: the products' own, and every set's, whether a product uses it or not,
+     * active or not; each once.
+     *
+     * @return list<Attribute>
+     */
+    private function everyAttribute(): array
+    {
+        $attributes = [];
+        foreach ($this->products as $product) {
+            foreach ([...$product->ownAttributes(), ...array_merge([], ...array_map(static fn(AttributeSet $set): array => $set->ownAttributes(), $product->sets()))] as $attribute) {
+                $attributes[spl_object_id($attribute)] = $attribute;
+            }
+        }
+        foreach ($this->sets?->all() ?? [] as $set) {
+            foreach ($set->ownAttributes() as $attribute) {
+                $attributes[spl_object_id($attribute)] = $attribute;
+            }
+        }
+
+        return array_values($attributes);
     }
 
     private static function meets(Product $product, ProductCriteria $criteria): bool

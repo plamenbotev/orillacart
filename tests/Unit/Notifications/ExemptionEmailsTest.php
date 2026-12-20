@@ -14,7 +14,6 @@ use OrillaCart\Notifications\Application\ExemptionEmails;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tax\Application\Dto\TaxExemptionView;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Customers\RecordingAccountMail;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +27,7 @@ final class ExemptionEmailsTest extends TestCase
     protected function setUp(): void
     {
         $this->shop = new TestShop();
-        $this->emails = new ExemptionEmails($this->shop->writer, $this->shop->mail, $this->shop->emailSettings, new RecordingAccountMail(), $this->shop->logger, $this->shop->accounts, $this->shop->orders);
+        $this->emails = new ExemptionEmails($this->shop->writer, $this->shop->mail, $this->shop->emailSettings, $this->shop->accountMail, $this->shop->logger, $this->shop->accounts, $this->shop->orders);
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));

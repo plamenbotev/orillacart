@@ -7,6 +7,8 @@ namespace OrillaCart\Tests\Fixtures\Customers;
 use OrillaCart\Customers\Application\Accounts;
 use OrillaCart\Customers\Application\AddressBook;
 use OrillaCart\Customers\Application\Dto\CustomerRecord;
+use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryAccounts implements Accounts
 {
@@ -34,8 +36,13 @@ final class InMemoryAccounts implements Accounts
     public function find(int $id): ?CustomerRecord
     {
         $record = $this->accounts[$id] ?? null;
+        if ($record === null) {
+            return null;
+        }
+        // As WordPress's users read back: the address book as stored, and whether it was made to try the shop out.
+        $book = AddressBook::stored($record->addresses->addresses, $record->addresses->billingId, $record->addresses->shippingId);
 
-        return $record === null ? null : new CustomerRecord($record->id, $record->email, $record->firstName, $record->lastName, $record->registeredAt, $record->addresses, $record->cartReminders, $record->locale, isset($this->tests[$id]));
+        return new CustomerRecord($record->id, $record->email, $record->firstName, $record->lastName, $record->registeredAt, $book, $record->cartReminders, $record->locale, isset($this->tests[$id]));
     }
 
     /** @var list<int> staff, who are not customers */
@@ -125,6 +132,10 @@ final class InMemoryAccounts implements Accounts
 
     public function register(string $email, string $password, string $firstName, string $lastName): int
     {
+        // As WordPress: one account for an email, whatever its letter case.
+        if ($this->idOf($email) !== null || $this->elsewhere($email) !== null) {
+            throw new RuleViolation('Sorry, that email address is already used!', 'orillacart_registration_failed');
+        }
         $id = $this->add($email, $firstName, $lastName);
         $this->passwords[$id] = $password;
 
@@ -160,7 +171,9 @@ final class InMemoryAccounts implements Accounts
 
     public function search(?string $text, int $offset, int $limit): array
     {
-        $found = array_values(array_filter($this->accounts, static fn(CustomerRecord $account): bool => $text === null || str_contains($account->email, $text)));
+        // As WordPress's search of the customers: staff left out, the text found in the email or the name whatever
+        // its letter case, the newest first.
+        $found = array_values(array_filter($this->accounts, fn(CustomerRecord $account): bool => $this->isShopCustomer($account->id) && ($text === null || MappedKeys::contains($account->email . "\n" . trim("{$account->firstName} {$account->lastName}"), $text))));
 
         return [\array_slice(array_reverse($found), $offset, $limit), \count($found)];
     }

@@ -9,16 +9,17 @@ use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
+use Psr\Clock\ClockInterface;
 
 /**
  * Approvals kept as transients for as long as they last: one by its token, for the page, and one pointing to it
  * by the caller and the call, for the call made again. An approval lost early (an evicted object cache) is asked
- * again, never taken as a yes. Spending one is claimed in the database first, so of two retries sent at once only
- * one runs.
+ * again, never taken as a yes. How long one lasts is counted by the shop's clock. Spending one is claimed in the
+ * database first, so of two retries sent at once only one runs.
  */
 final readonly class TransientCallApprovals implements CallApprovals
 {
-    public function __construct(private OnceClaims $claims) {}
+    public function __construct(private OnceClaims $claims, private ClockInterface $clock) {}
 
     private const string BY_TOKEN = 'orillacart_mcp_approval_';
     private const string BY_CALL = 'orillacart_mcp_approval_call_';
@@ -37,7 +38,7 @@ final readonly class TransientCallApprovals implements CallApprovals
             return null;
         }
         $data = get_transient(self::BY_TOKEN . $token);
-        if (!\is_array($data) || !\is_int($data['user'] ?? null) || !\is_int($data['expires'] ?? null) || $data['expires'] < time()) {
+        if (!\is_array($data) || !\is_int($data['user'] ?? null) || !\is_int($data['expires'] ?? null) || $data['expires'] < $this->clock->now()->getTimestamp()) {
             return null;
         }
 
@@ -59,7 +60,7 @@ final readonly class TransientCallApprovals implements CallApprovals
 
     public function ask(Caller $caller, ApprovalRequest $request, int $seconds): CallApproval
     {
-        $approval = new CallApproval(bin2hex(random_bytes(16)), $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, time() + $seconds, $request->tool, $request->allowFor);
+        $approval = new CallApproval(bin2hex(random_bytes(16)), $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, $this->clock->now()->getTimestamp() + $seconds, $request->tool, $request->allowFor);
         $this->save($approval);
         set_transient(self::BY_CALL . self::callKey($caller->userId, $caller->keyId, $request->call), $approval->token, $seconds);
 
@@ -99,7 +100,7 @@ final readonly class TransientCallApprovals implements CallApprovals
             'tool' => $approval->tool,
             'allow_for' => $approval->allowFor,
             'allowed_until' => $approval->allowedUntil,
-        ], max(1, $approval->expiresAt - time()));
+        ], max(1, $approval->expiresAt - $this->clock->now()->getTimestamp()));
     }
 
     private static function callKey(int $userId, ?int $keyId, string $call): string

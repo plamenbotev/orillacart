@@ -60,11 +60,16 @@ final class ProductServiceTest extends TestCase
         $this->records = $productRepository = new InMemoryProductRepository($ids);
         $setRepository = new InMemoryAttributeSetRepository($ids);
         $setRepository->products = $productRepository;
+        $productRepository->sets = $setRepository;
         $setRepository->transactions = $productRepository->transactions = $transactions = $this->transactions = new ImmediateTransactions();
         $this->events = new RecordingDispatcher();
         $this->content = new InMemoryProductContent([10 => ['Hoodie', true], 11 => ['Mug', true]]);
-        $this->taxGroups = new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $this->events, new ImmediateTransactions());
-        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService(new InMemoryShippingClassRepository(), new InMemoryCarrierRepository(), $this->events, new ImmediateTransactions()), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
+        $groups = new InMemoryTaxGroupRepository();
+        $classes = new InMemoryShippingClassRepository();
+        $carriers = new InMemoryCarrierRepository();
+        $groups->transactions = $classes->transactions = $carriers->transactions = $transactions;
+        $this->taxGroups = new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $this->events, $transactions);
+        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService($classes, $carriers, $this->events, $transactions), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
         $this->sets = new AttributeSetService($setRepository, $productRepository, $this->events, $texts, $transactions, FakeTranslationService::none());
     }
 

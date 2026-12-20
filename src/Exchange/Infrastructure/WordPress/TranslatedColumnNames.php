@@ -59,6 +59,8 @@ final class TranslatedColumnNames implements ColumnNames
             'source' => __('Source', 'orillacart'),
             'shipping' => __('Shipping method', 'orillacart'),
             'note' => __('Customer note', 'orillacart'),
+            'answers' => __('Checkout answers', 'orillacart'),
+            'personalisation' => __('Item answers', 'orillacart'),
             'id' => __('Product ID', 'orillacart'),
             'variation_id' => __('Variation ID', 'orillacart'),
             'name' => __('Name', 'orillacart'),

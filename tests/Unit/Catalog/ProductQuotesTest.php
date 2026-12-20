@@ -70,18 +70,27 @@ final class ProductQuotesTest extends TestCase
     protected function setUp(): void
     {
         $ids = new CatalogIds();
+        // One set of the shop's transactions for every store, so a write outside one is refused (PLAN 1190).
+        $transactions = new ImmediateTransactions();
         $productRepository = new InMemoryProductRepository($ids);
+        $sets = new InMemoryAttributeSetRepository($ids);
+        $groups = new InMemoryTaxGroupRepository();
+        $classes = new InMemoryShippingClassRepository();
+        $carriers = new InMemoryCarrierRepository();
+        $stockrooms = new InMemoryStockroomRepository();
+        $sets->products = $productRepository;
+        $productRepository->sets = $sets;
+        $productRepository->transactions = $sets->transactions = $groups->transactions = $classes->transactions = $carriers->transactions = $stockrooms->transactions = $transactions;
         $events = new RecordingDispatcher();
         $this->content = new InMemoryProductContent([10 => ['Mug', true], 20 => ['Hoodie', true], 30 => ['Draft', false]]);
-        $taxGroups = new TaxGroupService(new InMemoryTaxGroupRepository(), new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $events, new ImmediateTransactions());
-        $this->products = new ProductService($productRepository, new InMemoryAttributeSetRepository($ids), $this->content, $taxGroups, new ShippingClassService(new InMemoryShippingClassRepository(), new InMemoryCarrierRepository(), $events, new ImmediateTransactions()), $events, $translations = new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), new ImmediateTransactions(), FakeTranslationService::none());
-        $stockrooms = new InMemoryStockroomRepository();
-        $levels = new InMemoryStockLevelRepository();
+        $taxGroups = new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $events, $transactions);
+        $this->products = new ProductService($productRepository, $sets, $this->content, $taxGroups, new ShippingClassService($classes, $carriers, $events, $transactions), $events, $translations = new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none());
+        $levels = new InMemoryStockLevelRepository($transactions);
         $this->stock = new StockService($levels, $stockrooms, $events);
-        $this->stockroom = new StockroomService($stockrooms, $levels, $events, new ImmediateTransactions())->create(new SaveStockroom('Sofia'))->id;
+        $this->stockroom = new StockroomService($stockrooms, $levels, $events, $transactions)->create(new SaveStockroom('Sofia'))->id;
         $this->settings = new InMemorySettingsRepository(StoreSettings::defaults());
         $clock = new MockClock('2026-10-17 12:00:00 UTC');
-        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()), new PriceResolver(new InMemoryPriceRuleRepository(), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()), new MemoryLogger(), new ExtensionFailures()), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
+        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new PriceResolver(new InMemoryPriceRuleRepository($transactions), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new MemoryLogger(), new ExtensionFailures()), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
     }
 
     public function testAQuoteHasTheChosenOptionsTheirPriceAndTheStock(): void

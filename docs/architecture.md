@@ -280,7 +280,10 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   the transactions' own) breaks the contract when no transaction of the shop's is open on the handle. A store whose
   change is a unit of its own (the job queue's claim, hold and settling, a worker's row, the search index, the
   report tables, the translations) runs it in `Transactions::run()`: the work's transaction when one is open, else
-  one of its own; the daily forgetting runs each history in a transaction of its own (`ForgetOldHistory`). Only the
+  one of its own; the daily forgetting runs each history in a transaction of its own (`ForgetOldHistory`). What
+  the shop keeps of an exchange with the site's translation service (the words its translators finished, the copies
+  of what was sent to it) is written in a transaction of its own once the service answered (`TranslationPackages`,
+  PLAN 1190). Only the
   migrations and the uninstall change the schema apart (`WritesInTransaction::apart()`), as MySQL commits around a
   change to a table. WordPress's statements go through `wpdb` and are not seen, nor a test's own; the plugin's own
   rows in WordPress's options table (a yes spent, an agent's idempotency key and answer, a signature taken) are
@@ -395,9 +398,14 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   and shipping classes, the products, attribute sets and products' posts, the gift cards and invoices with their
   settings, the tax groups, exemptions, import schemes and tax settings, the forms and their uploads, the reviews and
   review settings, the newsletter's sign-ups and settings, the queued and sent emails, the back in stock requests, the
-  low stock alerts, the email templates and settings, the change log, and the agents' checkout sessions and activity
-  counts have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
-  new one without a contract. The pairs not held yet are named there (`NOT_YET_HELD`), as the work left.
+  low stock alerts, the email templates and settings, the change log, the agents' checkout sessions and activity
+  counts, the product imports, chosen export columns and column names, the reports' facts, the failed jobs, the
+  workers' registry and the place jobs run in, the compiled scripts, the customer accounts (real WordPress users,
+  made and deleted) and their links, the confirmed emails, the shoppers' turns, the kept shipping answers and the
+  assistant's approvals have their contracts; `PortContractsTest` finds each such pair by what the classes implement, and fails for a
+  new one without a contract. The pairs not held yet are named there (`NOT_YET_HELD`), as the work left. The
+  products' contract converts the whole catalog's measures in a transaction it rolls back, so the site's products
+  are left as they were (PLAN 1191).
 - **Measures in other units** (PLAN 1167): `MeasureConversion` owns the rule (the exact product of the measure and
   the factor, rounded half away from zero to four decimals); the catalog's statement that converts every product
   when the shop's units change is written from it (`MeasureSql`, the factor bound as an exact `DECIMAL`), and

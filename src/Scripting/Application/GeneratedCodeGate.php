@@ -271,4 +271,17 @@ final class GeneratedCodeGate
 
         return null;
     }
+
+    /**
+     * The fully qualified class a compiled source declares; null when it declares none. A store loads a key's
+     * source only for the class asked for: one moved from another key declares another class.
+     */
+    public static function declares(string $source): ?string
+    {
+        if (preg_match('/^namespace\s+([A-Za-z0-9_\\\\]+);/m', $source, $namespace) !== 1 || preg_match('/^(?:final\s+)?class\s+([A-Za-z0-9_]+)/m', $source, $class) !== 1) {
+            return null;
+        }
+
+        return $namespace[1] . '\\' . $class[1];
+    }
 }

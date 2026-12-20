@@ -10,6 +10,7 @@ use OrillaCart\Forms\Application\FieldAnswers;
 use OrillaCart\Forms\Domain\FormUpload;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Tests\Fixtures\Forms\InMemoryFormUploadRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\TestCase;
 
 final class FieldAnswersTest extends TestCase
@@ -17,11 +18,13 @@ final class FieldAnswersTest extends TestCase
     private const string TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ';
 
     private InMemoryFormUploadRepository $uploads;
+    private ImmediateTransactions $transactions;
     private FieldAnswers $answers;
 
     protected function setUp(): void
     {
         $this->uploads = new InMemoryFormUploadRepository();
+        $this->uploads->transactions = $this->transactions = new ImmediateTransactions();
         $this->answers = new FieldAnswers($this->uploads);
     }
 
@@ -82,7 +85,7 @@ final class FieldAnswersTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('refused')]
     public function testRefusesAnswersThatDoNotHold(AskedField $field, mixed $sent, string $message): void
     {
-        $this->uploads->save(new FormUpload('x', 'key', 'a.png', 'image/png', 10, new \DateTimeImmutable()));
+        $this->transactions->run(fn() => $this->uploads->save(new FormUpload('x', 'key', 'a.png', 'image/png', 10, new \DateTimeImmutable())));
         try {
             $this->answers->check([$field], [$field->id => $sent], 'personalisation.');
             self::fail('The answer was taken.');
@@ -118,7 +121,7 @@ final class FieldAnswersTest extends TestCase
     public function testShoppersNameFilesByTokenAndCartsByItsHash(): void
     {
         $upload = new FormUpload(self::TOKEN, 'key', 'logo.png', 'image/png', 2048, new \DateTimeImmutable());
-        $this->uploads->save($upload);
+        $this->transactions->run(fn() => $this->uploads->save($upload));
         $field = new AskedField('f1_logo', 'Logo', 'file', price: '2', types: ['image/png', 'application/pdf'], largest: 1);
 
         $sent = $this->answers->check([$field], ['f1_logo' => self::TOKEN], 'personalisation.');
@@ -137,7 +140,7 @@ final class FieldAnswersTest extends TestCase
 
     public function testAFileTheFieldDoesNotTakeIsRefused(): void
     {
-        $this->uploads->save(new FormUpload(self::TOKEN, 'key', 'big.pdf', 'application/pdf', 2 * 1024 * 1024, new \DateTimeImmutable()));
+        $this->transactions->run(fn() => $this->uploads->save(new FormUpload(self::TOKEN, 'key', 'big.pdf', 'application/pdf', 2 * 1024 * 1024, new \DateTimeImmutable())));
 
         $this->expectException(InvalidFields::class);
         $this->answers->check([new AskedField('f1_logo', 'Logo', 'file', types: ['application/pdf'], largest: 1)], ['f1_logo' => self::TOKEN], 'personalisation.');

@@ -60,16 +60,17 @@ final class RecordingAccountMail implements AccountMail, AccountLinks
 
     public function confirmUrl(string $token): string
     {
-        return 'https://shop.test/account/?orillacart_account=' . $token;
+        return $this->accountUrl() . '?orillacart_account=' . rawurlencode($token);
     }
 
+    /** As WordPress's: coming back to the account page. */
     public function loginUrl(): string
     {
-        return 'https://shop.test/wp-login.php';
+        return 'https://shop.test/wp-login.php?redirect_to=' . rawurlencode($this->accountUrl());
     }
 
     public function lostPasswordUrl(): string
     {
-        return 'https://shop.test/wp-login.php?action=lostpassword';
+        return 'https://shop.test/wp-login.php?action=lostpassword&redirect_to=' . rawurlencode($this->accountUrl());
     }
 }

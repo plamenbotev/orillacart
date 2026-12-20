@@ -102,6 +102,10 @@ final class InMemoryGiftCards implements GiftCardRepository
     public function add(GiftCardEntry $entry): void
     {
         $this->transactions?->written('A gift card\'s entry');
+        if (!isset($this->cards[$entry->cardId()])) {
+            // As the foreign key to its card refuses it.
+            throw new \RuntimeException("Cannot add an entry: gift card {$entry->cardId()} is not there.");
+        }
         new \ReflectionProperty(GiftCardEntry::class, 'id')->setValue($entry, $this->nextEntry++);
         $this->entries[] = $entry;
     }

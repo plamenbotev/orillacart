@@ -8,23 +8,31 @@ use OrillaCart\Assistant\Application\CallApprovals;
 use OrillaCart\Assistant\Application\Dto\ApprovalRequest;
 use OrillaCart\Assistant\Application\Dto\CallApproval;
 use OrillaCart\Assistant\Application\Dto\Caller;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 /**
- * The approval page in memory: a test answers for the owner.
+ * The approval page in memory: a test answers for the owner. As the site's, a call is found by the latest approval
+ * asked for it, and an approval lasts its time by the shop's clock.
  */
 final class MemoryCallApprovals implements CallApprovals
 {
+    public function __construct(private readonly ClockInterface $clock = new NativeClock()) {}
+
     /** @var array<string, CallApproval> by token */
     public array $approvals = [];
 
     /** @var list<string> tokens another request spends at the same moment, before this one can */
     public array $raced = [];
 
+    /** How many were asked for: each its own token, never one of another, even of one spent. */
+    private int $asked = 0;
+
     public function find(Caller $caller, string $call): ?CallApproval
     {
-        foreach ($this->approvals as $approval) {
+        foreach (array_reverse($this->approvals) as $approval) {
             if ($approval->userId === $caller->userId && $approval->keyId === $caller->keyId && $approval->call === $call) {
-                return $approval;
+                return $this->byToken($approval->token);
             }
         }
 
@@ -33,14 +41,16 @@ final class MemoryCallApprovals implements CallApprovals
 
     public function byToken(string $token): ?CallApproval
     {
-        return $this->approvals[$token] ?? null;
+        $approval = $this->approvals[$token] ?? null;
+
+        return $approval !== null && $approval->expiresAt >= $this->clock->now()->getTimestamp() ? $approval : null;
     }
 
     public function ask(Caller $caller, ApprovalRequest $request, int $seconds): CallApproval
     {
-        $token = str_pad((string) (\count($this->approvals) + 1), 32, '0', STR_PAD_LEFT);
+        $token = str_pad((string) ++$this->asked, 32, '0', STR_PAD_LEFT);
 
-        return $this->approvals[$token] = new CallApproval($token, $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, time() + $seconds, $request->tool, $request->allowFor);
+        return $this->approvals[$token] = new CallApproval($token, $caller->userId, $caller->keyId, $request->call, $request->title, $request->risk, $request->what, CallApproval::WAITING, $this->clock->now()->getTimestamp() + $seconds, $request->tool, $request->allowFor);
     }
 
     public function answer(CallApproval $approval, bool $yes, ?int $allowedUntil = null): void

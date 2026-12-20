@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Translations;
 
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use OrillaCart\Translations\Application\TranslatableType;
 use OrillaCart\Translations\Application\TranslatableTypes;
 use OrillaCart\Translations\Domain\TranslationRepository;
 
 /**
- * The translations table in memory, with the types the tests give it.
+ * The translations table in memory, with the types the tests give it. Given the shop's transactions, it holds again
+ * what it held when one that failed began; a replace and a service copy run in their own when none is open, as
+ * MySQL's do, a forget only in the caller's.
  */
 final class InMemoryTranslations implements TranslationRepository, TranslatableTypes
 {
+    use WrittenInTransactions;
+
     /** @var array<string, array<int, array<string, array<string, string>>>> by type, id, field and locale */
     private array $rows = [];
     /** @var array<string, array<int, array<string, array<string, string>>>> the service's copies, by type, id, field and locale */
@@ -92,6 +97,7 @@ final class InMemoryTranslations implements TranslationRepository, TranslatableT
 
     public function forget(string $type, array $ids): void
     {
+        $this->written('A translation');
         foreach ($ids as $id) {
             unset($this->rows[$type][$id], $this->copies[$type][$id]);
         }

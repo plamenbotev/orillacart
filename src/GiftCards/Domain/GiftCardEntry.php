@@ -6,9 +6,13 @@ namespace OrillaCart\GiftCards\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\References;
 
 /**
  * One change of a gift card's balance: spent on an order (negative), given back, or added or taken off by the shop.
+ * It belongs to a card that is there: the database refuses an entry for a missing card, and refuses deleting a card
+ * that has entries, since they are the record of its money (PLAN 1189). The shop never deletes a card; it switches
+ * one off.
  */
 #[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'gift_card_entries')]
@@ -31,6 +35,7 @@ class GiftCardEntry
 
     public function __construct(
         #[ORM\Column]
+        #[References('gift_cards')]
         private int $cardId,
         Money $amount,
         string $note,
