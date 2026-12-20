@@ -15,8 +15,8 @@ bin/check site     # the build, the integration tests and the browser tests (npx
 bin/check changed  # only the groups whose files changed since they last passed
 ```
 
-`bin/check` runs every step even after one fails and lists the failed ones. CI runs the same command, so run it
-after your last edit, not before it. A change that touches the database, WordPress hooks, the container
+`bin/check` runs every step even after one fails and lists the failed ones. CI runs the same command (all but
+the look-alikes step, which runs on your machine only), so run it after your last edit, not before it. A change that touches the database, WordPress hooks, the container
 (`config/services.php`) or anything a shopper or the admin sees needs `bin/check site` too.
 
 Do not quiet a check to get past it: no baseline, no ignore comment, no skipped test, no rule switched off for
@@ -24,7 +24,9 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 
 ## Setting up
 
-- PHP 8.5 with Composer, Node 22 (`.nvmrc`), Docker for the test site.
+- PHP 8.5 with Composer, Node 22 (`.nvmrc`), Docker for the test site, and
+  [uv](https://docs.astral.sh/uv/) for the code graph: `bin/graphify` and `bin/look-alikes` run the versions
+  `tools/code-graph` pins (its `uv.lock`) and make their environment on the first run.
 - `composer install && npm ci && npm run build`, then `npx wp-env start`: the site is at `localhost:8888`, the
   test site the tests use at `localhost:8889`.
 - `npm run demo` fills the shop with sample data.
@@ -46,6 +48,7 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 | `tests/Unit`, `tests/Integration`, `tests/e2e`, `tests/Fixtures` | Tests without WordPress, with it, in a browser, and the fakes they share |
 | `docs/` | The architecture, the add-on and script guides, the REST reference, the designs (`docs/designs`) |
 | `bin/` | The build, the checks and the generators of the docs |
+| `tools/` | The checks' own rules (`phpstan`, `eslint`, `jest`), the code graph's pinned tools (`code-graph`), the VS Code extension (`vscode`) |
 
 ## Rules the checks hold
 
@@ -85,6 +88,14 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   provider's error means, how a list cell is written), find its owner and call it; if two places decide it, make
   one call the other in the same change. A fix goes to the owner, never to the copy where the bug showed. A
   block of 15 lines found twice in `src` or `assets` is refused (jscpd, `.jscpd.json`): move it to one owner.
+  jscpd sees only text copied as it is. `bin/look-alikes` also finds a rule written again with other names, a
+  line changed, or inline in a larger function, and two functions that call and read the same things; `bin/check`
+  fails on such a family across files, on this machine only (CI does not run it: it reads the code graph). Make
+  one owner in the same change. Where two are meant to change apart, name them in
+  `tools/code-graph/look-alikes.toml` with why, the one place this check takes exceptions: an entry says what
+  makes them differ, or names the PLAN row of a copy not yet fixed and leaves with the fix. An entry that excuses
+  nothing any more fails the check. `bin/look-alikes <files>` lists the families of those files, siblings in one
+  file included.
 - **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
   (`wp_mail`, `get_the_title`, `set_role`, the default zone, `set_transient` through `Transients::keep()`, which

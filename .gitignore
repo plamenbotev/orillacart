@@ -21,8 +21,9 @@
 /.vscode/
 .DS_Store
 
-# Code graph
+# Code graph (bin/graphify) and its tools' environment
 /graphify-out/
+/tools/code-graph/.venv/
 /artifacts/
 
 # The VS Code extension builds in its own folder.

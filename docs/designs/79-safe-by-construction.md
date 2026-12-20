@@ -57,6 +57,20 @@ rule written again in other words; that is still the owner's to see. When it was
 of a list kept for the request written out in six repositories (now `KeptForTheRequest`) and the products,
 categories and brands pickers in the coupon and price-rule forms (now `CatalogScope`).
 
+**The rule in other words:** `bin/look-alikes` (PLAN 1205) finds the rule written again in other words, which
+jscpd cannot see. It reads each function's body as tokens with local names and literal values blanked out and compares
+runs of six tokens: two bodies sharing most of them are one rule with names or a line changed, and a small body
+found almost whole in a larger one is a rule written again inline. From the code graph (graphify, pinned in
+`tools/code-graph`) it also takes what each function calls and reads: two that share nearly all of it, weighted
+to what few functions use, make the same decision however they are written. Pairs join into families, those
+spread over files first. `bin/check` fails on a family across files, on the developer's machine only (the
+owner's choice: CI does not build the code graph); siblings in one file are only listed. Some look-alikes are
+meant to be (one action per route, two payment providers), so `tools/code-graph/look-alikes.toml` names them,
+each entry with why, and excuses a pair only when it names both: a new copy still fails. An entry for a copy not
+yet fixed names its PLAN row. An entry that excuses nothing any more fails the check, so the list cannot outlive
+what it excuses, as a baseline would. Its first run found 32 families across files; 14 rules written twice
+became PLAN 1206–1219, among them a page that lost two safeguards its copy keeps (1215).
+
 ### 2. Nothing leaves the shop while a transaction is open
 
 A mail, a webhook or a call to a mailing list made inside a transaction cannot be taken back when it rolls back.

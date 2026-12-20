@@ -1,0 +1,16 @@
+# The code graph (graphify) and the look-alike report (bin/look-alikes), pinned so that every machine reads the
+# code with the same versions. Not part of the plugin: nothing here ships. Run through bin/graphify and
+# bin/look-alikes, which use `uv run --locked`; after a change here, `uv lock --project tools/code-graph`.
+[project]
+name = "orillacart-code-graph"
+version = "0"
+requires-python = ">=3.12"
+dependencies = [
+    "graphifyy==0.9.92",
+    "tree-sitter==0.25.2",
+    "tree-sitter-php==0.24.1",
+    "tree-sitter-typescript==0.23.2",
+]
+
+[tool.uv]
+package = false

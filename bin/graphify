@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#
+# The code graph (graphify) at the version tools/code-graph pins, the same on every machine:
+#
+#   bin/graphify update .                 the graph of the code as it is now, in graphify-out/ (no API, a minute)
+#   bin/graphify query "<question>"       the part of the graph that answers a question
+#   bin/graphify explain "<name>"         a class or function and what it is linked with
+#
+# The first run makes the environment in tools/code-graph/.venv; it needs uv (https://docs.astral.sh/uv/).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+command -v uv > /dev/null || { echo 'bin/graphify needs uv: https://docs.astral.sh/uv/getting-started/installation/' >&2; exit 127; }
+exec uv run --project "$ROOT/tools/code-graph" --locked --quiet graphify "$@"

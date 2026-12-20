@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#
+# Functions that look alike: where one rule may be written twice and drift apart (tools/code-graph/look_alikes.py).
+# Same body with other names or a line changed, a small rule found inside a larger function, or the same rarely
+# used things called and read. A report to judge, not a check: some look-alikes are meant to be.
+#
+#   bin/look-alikes                       every family, those spread over several files first
+#   bin/look-alikes src/Foo assets/x.ts   only the families with a function in these files or folders
+#   bin/look-alikes --no-update           without bringing the code graph up to date first (a minute)
+#   bin/look-alikes --limit 0             all of them, not the first 40
+#
+# Needs uv, as bin/graphify does.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+command -v uv > /dev/null || { echo 'bin/look-alikes needs uv: https://docs.astral.sh/uv/getting-started/installation/' >&2; exit 127; }
+exec uv run --project "$ROOT/tools/code-graph" --locked --quiet python -I "$ROOT/tools/code-graph/look_alikes.py" "$@"

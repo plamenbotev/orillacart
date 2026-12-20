@@ -1,0 +1,210 @@
+# Functions in different files that bin/look-alikes may find alike, and why that is allowed.
+#
+# Each [[meant]] entry names functions as "file::function" ("file::method/closure" for a closure written in a
+# method) and says why. A pair is excused only when both its functions are in the same entry, so a new copy of
+# the same rule still fails until it is named here on purpose. An entry that excuses nothing any more, or names a
+# function that is gone, fails the check too: take it out.
+#
+# Two kinds of entry:
+# - "PLAN n": a rule written twice that is waiting for its fix. The fix takes the entry out.
+# - Meant: the two look alike but must be free to change apart. Say what makes them differ, not that they do.
+
+# --- Waiting for their fix ---------------------------------------------------------------------------------------
+
+[[meant]]
+why = "PLAN 1206: replacing a refresh token, and how often a use is written, have one owner to come"
+functions = [
+    "src/Agents/Domain/AgentLink.php::replacedJustNow",
+    "src/Integrations/Domain/OAuthToken.php::replacedJustNow",
+]
+
+[[meant]]
+why = "PLAN 1206"
+functions = ["src/Agents/Domain/AgentLink.php::rotate", "src/Integrations/Domain/OAuthToken.php::rotate"]
+
+[[meant]]
+why = "PLAN 1206"
+functions = ["src/Agents/Domain/AgentLink.php::used", "src/Integrations/Domain/ApiKey.php::use"]
+
+[[meant]]
+why = "PLAN 1207: the CSV reader will take the formula apostrophe off"
+functions = ["src/Exchange/Application/ProductRows.php::cell", "src/Tax/Application/TaxRatesCsv.php::cell"]
+
+[[meant]]
+why = "PLAN 1208: one helper for a storefront form's send and errors"
+functions = [
+    "assets/storefront/account.ts::bindAddressBook",
+    "assets/storefront/account.ts::bindConfirm",
+    "assets/storefront/account.ts::bindFindOrder",
+    "assets/storefront/account.ts::bindRegister",
+    "assets/storefront/account.ts::bindTaxExemption",
+    "assets/storefront/backinstock.ts::bindBackInStock",
+    "assets/storefront/email-confirmation.ts::bindEmailConfirmation",
+    "assets/storefront/paynow.ts::bindReceiptLink",
+    "assets/storefront/reviews.ts::bindReviewForm",
+    "assets/storefront/withdrawal.ts::bindWithdrawal",
+    "assets/storefront/withdrawal.ts::bindWithdrawalAsk",
+]
+
+[[meant]]
+why = "PLAN 1209: issuing a gift card and its first ledger line in one method"
+functions = [
+    "src/GiftCards/Application/GiftCardSales.php::issueFor/closure",
+    "src/GiftCards/Application/GiftCardService.php::issue/closure",
+]
+
+[[meant]]
+why = "PLAN 1210: one maker of random UUIDs"
+functions = [
+    "src/Agents/Application/AgentOrderUpdates.php::uuid",
+    "src/Scripting/Application/Host/CryptoFunctions.php::functions/closure",
+]
+
+[[meant]]
+why = "PLAN 1211: one helper for a box that takes a code"
+functions = [
+    "assets/storefront/coupons.ts::apply",
+    "assets/storefront/coupons.ts::bindCoupons/closure",
+    "assets/storefront/gift-cards.ts::apply",
+    "assets/storefront/gift-cards.ts::bindGiftCards/closure",
+]
+
+[[meant]]
+why = "PLAN 1212: the conversion factors worked out once"
+functions = [
+    "src/Catalog/Infrastructure/Events/ConvertMeasures.php::__invoke",
+    "src/Shipping/Infrastructure/Events/ConvertMeasures.php::__invoke",
+]
+
+[[meant]]
+why = "PLAN 1213: one count of the shop's open transactions"
+functions = [
+    "src/Platform/Doctrine/FlushInTransaction.php::ended",
+    "src/Platform/Doctrine/StrictMysqli/WritesInTransaction.php::ended",
+]
+
+[[meant]]
+why = "PLAN 1214: one owner of the attributes' display order"
+functions = [
+    "src/Catalog/Domain/Attribute.php::options/closure",
+    "src/Catalog/Domain/AttributeOwner.php::ownAttributes/closure",
+]
+
+[[meant]]
+why = "PLAN 1215: one owner of the page that asks before a link is used, with every protective header"
+functions = [
+    "src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php::ask",
+    "src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php::ask",
+]
+
+[[meant]]
+why = "PLAN 1216: one helper that creates or changes a record of an admin screen"
+functions = [
+    "assets/admin/catalog/api.ts::saveAttributeSet",
+    "assets/admin/catalog/api.ts::saveVariation",
+    "assets/admin/forms/api.ts::saveForm",
+    "assets/admin/inventory/api.ts::saveStockroom",
+    "assets/admin/shipping/api.ts::saveCarrier",
+    "assets/admin/tax/api.ts::saveRate",
+]
+
+[[meant]]
+why = "PLAN 1217: changing one part of the invoice settings keeps the rest without copying each field"
+functions = [
+    "src/Invoicing/Application/Dto/InvoiceSettingsView.php::fromSettings",
+    "src/Invoicing/Application/Invoices.php::changeBankDetails",
+    "src/Invoicing/Application/Invoices.php::changeSeller",
+]
+
+[[meant]]
+why = "PLAN 1218: one writer of rows in chunks"
+functions = [
+    "src/Reports/Infrastructure/Doctrine/DbalReportStore.php::insert",
+    "src/Search/Infrastructure/Doctrine/MysqlSearchIndex.php::insert",
+]
+
+[[meant]]
+why = "PLAN 1219: one owner of what a mail job does when its letter cannot be written or sent"
+functions = [
+    "src/Notifications/Application/SendEmailConfirmation.php::handle",
+    "src/Notifications/Application/SendNewsletterConfirmation.php::handle",
+    "src/Notifications/Application/SendWithdrawalLink.php::handle",
+]
+
+# --- Meant to look alike -----------------------------------------------------------------------------------------
+
+[[meant]]
+why = "One route, one action: each reads its request, calls its own service method and answers; the rules are in the services"
+functions = [
+    "src/Checkout/Http/AddOrderChargeAction.php::handle",
+    "src/Checkout/Http/AdjustOrderPriceAction.php::handle",
+    "src/Checkout/Http/EditOrderItemsAction.php::handle",
+    "src/Ordering/Http/AddOrderNoteAction.php::handle",
+    "src/Ordering/Http/AssignOrderAction.php::handle",
+    "src/Ordering/Http/ChangeDownloadAllowanceAction.php::handle",
+    "src/Ordering/Http/ChangeOrderContactAction.php::handle",
+    "src/Ordering/Http/ChangeOrderStatusAction.php::handle",
+    "src/Ordering/Http/MarkOrderPaidAction.php::handle",
+    "src/Ordering/Http/RestockOrderAction.php::handle",
+]
+
+[[meant]]
+why = "One route, one action: each calls its own service method; the rules are in the services"
+functions = [
+    "src/Returns/Http/ApproveReturnAction.php::handle",
+    "src/Returns/Http/RefundReturnAction.php::handle",
+    "src/Returns/Http/RefuseReturnAction.php::handle",
+    "src/Shipping/Http/ShipmentArrivedAction.php::handle",
+]
+
+[[meant]]
+why = "One route, one action: each calls its own cart method; the cart cookie is handled by its one owner"
+functions = [
+    "src/Checkout/Http/ApplyCouponAction.php::handle",
+    "src/Checkout/Http/ApplyGiftCardAction.php::handle",
+    "src/Checkout/Http/UseStoreCreditAction.php::handle",
+]
+
+[[meant]]
+why = "One route, one action: each calls its own cart method; the cart cookie is handled by its one owner"
+functions = ["src/Checkout/Http/RemoveCouponAction.php::handle", "src/Checkout/Http/RemoveGiftCardAction.php::handle"]
+
+[[meant]]
+why = "One route, one action: ending one key's allowance and listing them call different service methods"
+functions = [
+    "src/Assistant/Http/EndKeyAllowanceAction.php::handle",
+    "src/Assistant/Http/ListKeyAllowancesAction.php::handle",
+]
+
+[[meant]]
+why = "Two OAuth discovery documents (RFC 8414 and RFC 9728) served by one server that writes each; the actions only answer"
+functions = [
+    "src/Integrations/Http/ShowAuthorizationServerAction.php::handle",
+    "src/Integrations/Http/ShowProtectedResourceAction.php::handle",
+]
+
+[[meant]]
+why = "Two payment providers: each reads its own notifications, errors and settings, which the providers may change apart; what an error means has its owner (ProviderAnswer)"
+functions = [
+    "src/Payment/Application/PayPal/PayPalGateway.php::call",
+    "src/Payment/Application/PayPal/PayPalGateway.php::eventId",
+    "src/Payment/Application/Stripe/StripeGateway.php::call",
+    "src/Payment/Application/Stripe/StripeGateway.php::eventId",
+    "src/Payment/Infrastructure/WordPress/Admin/PayPalHealth.php::info",
+    "src/Payment/Infrastructure/WordPress/Admin/StripeHealth.php::info",
+]
+
+[[meant]]
+why = "Each taxonomy's own labels; what they share is in common()"
+functions = [
+    "src/Catalog/Infrastructure/WordPress/Content/ProductBrandTaxonomy.php::arguments",
+    "src/Catalog/Infrastructure/WordPress/Content/ProductTagTaxonomy.php::arguments",
+]
+
+[[meant]]
+why = "A product and a variation each scale their own four measures; the conversion has its owner (MeasureConversion)"
+functions = ["src/Catalog/Domain/Product.php::measuredIn", "src/Catalog/Domain/Variation.php::measuredIn"]
+
+[[meant]]
+why = "Two contracts that change apart: the address as an invoice keeps it, and as the extension scripts read it (the extension API only adds)"
+functions = ["src/Invoicing/Application/Dto/InvoiceBuyer.php::fields", "src/Packages/Application/Values.php::address"]

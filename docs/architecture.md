@@ -464,3 +464,9 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   files changed since they last passed, into a git pre-push hook (a push is refused while a check fails) and into
   a Stop hook for Claude Code (`bin/check-on-stop`: a session does not finish on a red check). Both are on the
   developer's machine only, and a push or a stop after a green `bin/check` costs nothing.
+- **The code graph and look-alikes** (PLAN 1205): `bin/graphify` runs graphify at the version
+  `tools/code-graph/uv.lock` pins (with uv; the environment is made on the first run), and `bin/graphify update .`
+  writes the graph of the code to `graphify-out/` (not kept in git). `bin/look-alikes [files]` reports functions
+  that look alike, in body or in what they call and read: a rule written in two places
+  ([design 79](designs/79-safe-by-construction.md)). `bin/check` runs it with `--check` on the developer's machine
+  only, not in CI: a family across files fails unless `tools/code-graph/look-alikes.toml` names it with why.
