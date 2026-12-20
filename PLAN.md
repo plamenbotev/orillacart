@@ -1596,39 +1596,53 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1120 | P3 | Marking a product and marking an order for an add-on are the same code twice: one owner | b4e4ae71 |
 | ✅ | 1121 | P2 | The test stores of tax, shipping, stockrooms, imports, search filters and gift cards do not yet fail a write made outside a transaction, as the others do | b4e4ae71 |
 | ✅ | 1122 | P2 | Copied blocks of PHP and TypeScript are refused by jscpd in bin/check (the rest of 1074); the six copies of a request's cached list and the coupon and price-rule pickers move to one owner each | c58198d5 |
-| ⬜ | 1123 | P3 | The shop has no "give back this payment" action for a customer's second, surplus payment: it is refunded at the provider, and the shop then records it | |
-| ⬜ | 1124 | P3 | In an order's refunds, a refund of a surplus payment is not labelled as such | |
-| ⬜ | 1125 | P3 | Stripe is told apart only as test or live, so moving the shop between two live Stripe accounts is not noticed and old sessions read as gone | |
-| ⬜ | 1126 | P3 | The search index contract runs on the database side only; a fake OpenSearch server would hold the OpenSearch side to it too | |
-| ⬜ | 1127 | P3 | A record read in a transaction before another is locked keeps the older view of it (REPEATABLE READ); a check would need the query log | |
-| ⬜ | 1128 | P3 | API-key secrets and authorization codes are digested in their own places, not by the one owner tokens use (IssuedTokens) | |
-| ⬜ | 1129 | P3 | An order edited across midnight, or as a coupon's dates turn, is answered "try again", as its two pricings ask different questions | |
-| ⬜ | 1130 | P3 | Orders placed before 2026-12-20 keep no raw value of their checkout answers, so an add-on adjuster reading one loses its change when they are repriced | |
+| ✅ | 1123 | P3 | The shop has no "give back this payment" action for a customer's second, surplus payment: it is refunded at the provider, and the shop then records it | c9676408 |
+| ✅ | 1124 | P3 | In an order's refunds, a refund of a surplus payment is not labelled as such | c9676408 |
+| ✅ | 1125 | P3 | Stripe is told apart only as test or live, so moving the shop between two live Stripe accounts is not noticed and old sessions read as gone | c9676408 |
+| ✅ | 1126 | P3 | The search index contract runs on the database side only; a fake OpenSearch server would hold the OpenSearch side to it too | c9676408 |
+| ✅ | 1127 | P3 | A record read in a transaction before another is locked keeps the older view of it (REPEATABLE READ); a check would need the query log | c9676408 |
+| ✅ | 1128 | P3 | API-key secrets and authorization codes are digested in their own places, not by the one owner tokens use (IssuedTokens) | c9676408 |
+| ✅ | 1129 | P3 | An order edited across midnight, or as a coupon's dates turn, is answered "try again", as its two pricings ask different questions | c9676408 |
+| ✅ | 1130 | P3 | Orders placed before 2026-12-20 keep no raw value of their checkout answers, so an add-on adjuster reading one loses its change when they are repriced | c9676408 |
 | ✅ | 1118 | P1 | A fresh review for the four causes of design 79: done on b4e4ae71, its findings are 1131–1154 | b4e4ae71 |
-| ⬜ | 1131 | P1 | Copied rule: money is split (returns, gift cards bought in a line, the refund form) at the currency's ISO decimals, not the shop's price decimals; a whole-forint shop gets 966.67 Ft refunds PayPal refuses. One owner of a shop's decimals | |
-| ⬜ | 1132 | P1 | Copied rule: the UCP answers' minor units use the shop's price decimals, not ISO's, in four copies; a whole-forint shop tells agents 1990 for 1990 Ft (read as 19.90). One MinorUnits owner | |
-| ⬜ | 1133 | P2 | Copied rule: the admin refund form works out what refunding items is worth on its own; free items, a coupon's minimum, the last cent and deposits come out unlike a return's. The server answers it from the returns' owner, and adds the charges itself | |
-| ⬜ | 1134 | P3 | Copied rule: the approval page's sentence on a status change is a hand copy; it says an unpaid order moved to processing is treated as paid, which it is not. Built from the order's own rule | |
-| ⬜ | 1135 | P3 | Copied rule: "this person bought it" is decided in four places, none skipping test orders: a paid test order gives a verified-buyer badge. One owner | |
-| ⬜ | 1136 | P1 | Change before check: changing the weight or size unit saves the unit, then converts products one save at a time with no transaction; a failure halfway leaves a mixed catalog that saving again never finishes | |
-| ⬜ | 1137 | P2 | Change before check: a rollback leaves WordPress's object cache holding what was rolled back (an option turned on), so the screen shows it and saving again writes nothing. The rollback drops the cache groups | |
-| ⬜ | 1138 | P2 | Change before check: a courier booking that times out frees the items as "not booked", so booking again can book and pay twice. Only a sure refusal frees them | |
-| ⬜ | 1139 | P3 | Change before check: importing a settings file writes each section, then checks it; the download method is switched before it is tested. Check, then write | |
-| ⬜ | 1140 | P3 | Change before check: duplicating a product is several commits; a failure leaves a half copy. One transaction | |
-| ⬜ | 1141 | P3 | "Empty means all" is left in booking a shipment (no items = all of them) and in the countries sold to. All is a field left out | |
-| ⬜ | 1142 | P3 | Change before check: the block editor saves the post before the product's details are checked; a refused SKU leaves the post saved | |
-| ⬜ | 1143 | P1 | Lenient fake: a date with a zone other than UTC is stored at its local time as if UTC; sale dates from import and REST and gift-card expiries are off by the zone. One type turns every stored date to UTC | |
-| ⬜ | 1144 | P2 | Lenient fake: the tests' transactions keep what a rolled-back transaction wrote; in the shop an extension's failure counted inside a refused order is lost, so it is never stopped. Failures recorded after the transaction, and the fake rolls back | |
-| ⬜ | 1145 | P2 | Lenient fake: a provider's reference over 100 characters is cut without an error, so its payment is never found; the fakes keep it whole. Refuse it, and fakes check column lengths | |
-| ⬜ | 1146 | P3 | Lenient fake: editing an order takes its locks in another order than checkout, which can deadlock; only two fakes record locks. All locking fakes record them, one order checked | |
-| ⬜ | 1147 | P3 | Lenient fake: the duplicate check misses variation SKUs, letter case (the database ignores it) and download files a grant still uses | |
-| ⬜ | 1148 | P1 | Opt-in safeguard: a queued email's whole body (gift-card codes, invoices) shows in the jobs screen to staff who may only see settings, and is stored unsealed. A job's payload names its right, mail keeps only an id | |
-| ⬜ | 1149 | P2 | Opt-in safeguard: changing a variation's price and the download files run outside the shop's transactions, so a conflict answers 500. Inside them, and only the shop's transactions satisfy the flush check | |
-| ⬜ | 1150 | P2 | Opt-in safeguard (1119 incomplete): two containers on one database handle each think the other's transaction is not open; mail and after-commit work can leave early. The state is kept per handle | |
-| ⬜ | 1151 | P3 | Opt-in safeguard: an order's uploaded files are deleted before its deletion commits. After commit | |
-| ⬜ | 1152 | P3 | Opt-in safeguard: the agents' sales overview is sent without the view-rights check, to settings-only staff. Every JSON answer is checked | |
-| ⬜ | 1153 | P3 | Test orders still count as abandoned and recovered carts, and as agent sales | |
-| ⬜ | 1154 | P3 | The new checks have ways around them: raw FOR UPDATE, one forStaff() anywhere, port and host-function lists kept by hand, read-only tables updated by SQL, answers set after await. Close each | |
+| ✅ | 1131 | P1 | Copied rule: money is split (returns, gift cards bought in a line, the refund form) at the currency's ISO decimals, not the shop's price decimals; a whole-forint shop gets 966.67 Ft refunds PayPal refuses. One owner of a shop's decimals | c9676408 |
+| ✅ | 1132 | P1 | Copied rule: the UCP answers' minor units use the shop's price decimals, not ISO's, in four copies; a whole-forint shop tells agents 1990 for 1990 Ft (read as 19.90). One MinorUnits owner | c9676408 |
+| ✅ | 1133 | P2 | Copied rule: the admin refund form works out what refunding items is worth on its own; free items, a coupon's minimum, the last cent and deposits come out unlike a return's. The server answers it from the returns' owner, and adds the charges itself | c9676408 |
+| ✅ | 1134 | P3 | Copied rule: the approval page's sentence on a status change is a hand copy; it says an unpaid order moved to processing is treated as paid, which it is not. Built from the order's own rule | c9676408 |
+| ✅ | 1135 | P3 | Copied rule: "this person bought it" is decided in four places, none skipping test orders: a paid test order gives a verified-buyer badge. One owner | c9676408 |
+| ✅ | 1136 | P1 | Change before check: changing the weight or size unit saves the unit, then converts products one save at a time with no transaction; a failure halfway leaves a mixed catalog that saving again never finishes | c9676408 |
+| ✅ | 1137 | P2 | Change before check: a rollback leaves WordPress's object cache holding what was rolled back (an option turned on), so the screen shows it and saving again writes nothing. The rollback drops the cache groups | c9676408 |
+| ✅ | 1138 | P2 | Change before check: a courier booking that times out frees the items as "not booked", so booking again can book and pay twice. Only a sure refusal frees them | c9676408 |
+| ✅ | 1139 | P3 | Change before check: importing a settings file writes each section, then checks it; the download method is switched before it is tested. Check, then write | c9676408 |
+| ✅ | 1140 | P3 | Change before check: duplicating a product is several commits; a failure leaves a half copy. One transaction | c9676408 |
+| ✅ | 1141 | P3 | "Empty means all" is left in booking a shipment (no items = all of them) and in the countries sold to. All is a field left out | c9676408 |
+| ✅ | 1142 | P3 | Change before check: the block editor saves the post before the product's details are checked; a refused SKU leaves the post saved | c9676408 |
+| ✅ | 1143 | P1 | Lenient fake: a date with a zone other than UTC is stored at its local time as if UTC; sale dates from import and REST and gift-card expiries are off by the zone. One type turns every stored date to UTC | c9676408 |
+| ✅ | 1144 | P2 | Lenient fake: the tests' transactions keep what a rolled-back transaction wrote; in the shop an extension's failure counted inside a refused order is lost, so it is never stopped. Failures recorded after the transaction, and the fake rolls back | c9676408 |
+| ✅ | 1145 | P2 | Lenient fake: a provider's reference over 100 characters is cut without an error, so its payment is never found; the fakes keep it whole. Refuse it, and fakes check column lengths | c9676408 |
+| ✅ | 1146 | P3 | Lenient fake: editing an order takes its locks in another order than checkout, which can deadlock; only two fakes record locks. All locking fakes record them, one order checked | c9676408 |
+| ✅ | 1147 | P3 | Lenient fake: the duplicate check misses variation SKUs, letter case (the database ignores it) and download files a grant still uses | c9676408 |
+| ✅ | 1148 | P1 | Opt-in safeguard: a queued email's whole body (gift-card codes, invoices) shows in the jobs screen to staff who may only see settings, and is stored unsealed. A job's payload names its right, mail keeps only an id | c9676408 |
+| ✅ | 1149 | P2 | Opt-in safeguard: changing a variation's price and the download files run outside the shop's transactions, so a conflict answers 500. Inside them, and only the shop's transactions satisfy the flush check | c9676408 |
+| ✅ | 1150 | P2 | Opt-in safeguard (1119 incomplete): two containers on one database handle each think the other's transaction is not open; mail and after-commit work can leave early. The state is kept per handle | c9676408 |
+| ✅ | 1151 | P3 | Opt-in safeguard: an order's uploaded files are deleted before its deletion commits. After commit | c9676408 |
+| ✅ | 1152 | P3 | Opt-in safeguard: the agents' sales overview is sent without the view-rights check, to settings-only staff. Every JSON answer is checked | c9676408 |
+| ✅ | 1153 | P3 | Test orders still count as abandoned and recovered carts, and as agent sales | c9676408 |
+| ✅ | 1154 | P3 | The new checks have ways around them: raw FOR UPDATE, one forStaff() anywhere, port and host-function lists kept by hand, read-only tables updated by SQL, answers set after await. Close each | c9676408 |
+| ⬜ | 1155 | P3 | Money arriving for an order that closed locks its coupons before its stock, the other way round from checkout; two at once could deadlock. Lock the stock first | |
+| ⬜ | 1156 | P3 | Invoices and e-invoices still round some amounts to the currency's standard decimals, not the shop's; decide per format which the law asks for | |
+| ⬜ | 1157 | P3 | A refund made by hand that takes back a coupon's share does not remember it, so a later return of the other items may take that share again | |
+| ⬜ | 1158 | P3 | In the refund form, a deposit set to 0 is added back by the server; keeping one back means lowering the amount instead | |
+| ⬜ | 1159 | P2 | Database writes made with plain SQL (about 55) are not checked to run inside the shop's transaction; a check in the database connection would refuse them | |
+| ⬜ | 1160 | P2 | Of about 134 parts with a real and a test version, 5 have a shared test proving they behave alike; add them a module at a time | |
+| ⬜ | 1161 | P3 | The extension packages' script functions (objects, fields, cache, http, respond, shop) have no memory-limit test cases | |
+| ⬜ | 1162 | P2 | About 26 admin screens still put a server's answer into the screen by hand; move them to the shared data layer, then let the lint rule refuse it everywhere | |
+| ⬜ | 1163 | P3 | Failed jobs of most kinds now show nothing of what they carry; each kind can list what is safe to show | |
+| ⬜ | 1164 | P3 | Cart, account-confirmation, upload and gift-card codes are hashed in their own places, not by the one shared digest | |
+| ⬜ | 1165 | P3 | Error answers' details are not checked for the rights they need | |
+| ⬜ | 1166 | P3 | A settings save whose commit fails after the option was written leaves the new value in WordPress's cache for the request | |
+| ⬜ | 1167 | P3 | The catalog's unit conversion in SQL repeats the product's rounding rule; one test over both would hold them together | |
+| ⬜ | 1168 | P3 | A payment notification with an over-long event id is refused only after it was acted on (all rolled back); check it first | |
 
 ## Deliberately not carried over
 
