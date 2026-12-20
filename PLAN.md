@@ -1595,7 +1595,7 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1119 | P1 | Two of the shop's containers on one database handle (one per site on a network, or a test's beside the plugin's): the second beginning a transaction committed the first's half done. It begins a savepoint in it instead | 72209bc1 |
 | ✅ | 1120 | P3 | Marking a product and marking an order for an add-on are the same code twice: one owner | b4e4ae71 |
 | ✅ | 1121 | P2 | The test stores of tax, shipping, stockrooms, imports, search filters and gift cards do not yet fail a write made outside a transaction, as the others do | b4e4ae71 |
-| ⬜ | 1122 | P2 | Copied blocks of PHP and TypeScript are refused by jscpd in bin/check (the rest of 1074); adding the package waits for the owner's go-ahead | |
+| ✅ | 1122 | P2 | Copied blocks of PHP and TypeScript are refused by jscpd in bin/check (the rest of 1074); the six copies of a request's cached list and the coupon and price-rule pickers move to one owner each | c58198d5 |
 | ⬜ | 1123 | P3 | The shop has no "give back this payment" action for a customer's second, surplus payment: it is refunded at the provider, and the shop then records it | |
 | ⬜ | 1124 | P3 | In an order's refunds, a refund of a surplus payment is not labelled as such | |
 | ⬜ | 1125 | P3 | Stripe is told apart only as test or live, so moving the shop between two live Stripe accounts is not noticed and old sessions read as gone | |
