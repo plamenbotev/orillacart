@@ -33,6 +33,19 @@ class GiftCardEntry
     #[ORM\Column(length: self::MAX_NOTE_LENGTH)]
     private string $note;
 
+    /**
+     * The first line of a card just issued (PLAN 1209): its whole value, so the ledger adds up to the balance. A
+     * card is saved before it, for its id. Every way a card is made (bought, made by the shop, given for a refund)
+     * opens its ledger here.
+     *
+     * @param ?int $orderId the order it was bought with or given back from
+     * @param ?int $userId  the shop manager who made it; null for the shop itself
+     */
+    public static function opening(GiftCard $card, string $note, \DateTimeImmutable $at, ?int $orderId = null, ?int $userId = null): self
+    {
+        return new self($card->id(), $card->initial(), $note, $at, $orderId, $userId);
+    }
+
     public function __construct(
         #[ORM\Column]
         #[References('gift_cards')]

@@ -12,128 +12,6 @@
 # --- Waiting for their fix ---------------------------------------------------------------------------------------
 
 [[meant]]
-why = "PLAN 1206: replacing a refresh token, and how often a use is written, have one owner to come"
-functions = [
-    "src/Agents/Domain/AgentLink.php::replacedJustNow",
-    "src/Integrations/Domain/OAuthToken.php::replacedJustNow",
-]
-
-[[meant]]
-why = "PLAN 1206"
-functions = ["src/Agents/Domain/AgentLink.php::rotate", "src/Integrations/Domain/OAuthToken.php::rotate"]
-
-[[meant]]
-why = "PLAN 1206"
-functions = ["src/Agents/Domain/AgentLink.php::used", "src/Integrations/Domain/ApiKey.php::use"]
-
-[[meant]]
-why = "PLAN 1207: the CSV reader will take the formula apostrophe off"
-functions = ["src/Exchange/Application/ProductRows.php::cell", "src/Tax/Application/TaxRatesCsv.php::cell"]
-
-[[meant]]
-why = "PLAN 1208: one helper for a storefront form's send and errors"
-functions = [
-    "assets/storefront/account.ts::bindAddressBook",
-    "assets/storefront/account.ts::bindConfirm",
-    "assets/storefront/account.ts::bindFindOrder",
-    "assets/storefront/account.ts::bindRegister",
-    "assets/storefront/account.ts::bindTaxExemption",
-    "assets/storefront/backinstock.ts::bindBackInStock",
-    "assets/storefront/email-confirmation.ts::bindEmailConfirmation",
-    "assets/storefront/paynow.ts::bindReceiptLink",
-    "assets/storefront/reviews.ts::bindReviewForm",
-    "assets/storefront/withdrawal.ts::bindWithdrawal",
-    "assets/storefront/withdrawal.ts::bindWithdrawalAsk",
-]
-
-[[meant]]
-why = "PLAN 1209: issuing a gift card and its first ledger line in one method"
-functions = [
-    "src/GiftCards/Application/GiftCardSales.php::issueFor/closure",
-    "src/GiftCards/Application/GiftCardService.php::issue/closure",
-]
-
-[[meant]]
-why = "PLAN 1210: one maker of random UUIDs"
-functions = [
-    "src/Agents/Application/AgentOrderUpdates.php::uuid",
-    "src/Scripting/Application/Host/CryptoFunctions.php::functions/closure",
-]
-
-[[meant]]
-why = "PLAN 1211: one helper for a box that takes a code"
-functions = [
-    "assets/storefront/coupons.ts::apply",
-    "assets/storefront/coupons.ts::bindCoupons/closure",
-    "assets/storefront/gift-cards.ts::apply",
-    "assets/storefront/gift-cards.ts::bindGiftCards/closure",
-]
-
-[[meant]]
-why = "PLAN 1212: the conversion factors worked out once"
-functions = [
-    "src/Catalog/Infrastructure/Events/ConvertMeasures.php::__invoke",
-    "src/Shipping/Infrastructure/Events/ConvertMeasures.php::__invoke",
-]
-
-[[meant]]
-why = "PLAN 1213: one count of the shop's open transactions"
-functions = [
-    "src/Platform/Doctrine/FlushInTransaction.php::ended",
-    "src/Platform/Doctrine/StrictMysqli/WritesInTransaction.php::ended",
-]
-
-[[meant]]
-why = "PLAN 1214: one owner of the attributes' display order"
-functions = [
-    "src/Catalog/Domain/Attribute.php::options/closure",
-    "src/Catalog/Domain/AttributeOwner.php::ownAttributes/closure",
-]
-
-[[meant]]
-why = "PLAN 1215: one owner of the page that asks before a link is used, with every protective header"
-functions = [
-    "src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php::ask",
-    "src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php::ask",
-]
-
-[[meant]]
-why = "PLAN 1216: one helper that creates or changes a record of an admin screen"
-functions = [
-    "assets/admin/catalog/api.ts::saveAttributeSet",
-    "assets/admin/catalog/api.ts::saveVariation",
-    "assets/admin/forms/api.ts::saveForm",
-    "assets/admin/inventory/api.ts::saveStockroom",
-    "assets/admin/shipping/api.ts::saveCarrier",
-    "assets/admin/tax/api.ts::saveRate",
-]
-
-[[meant]]
-why = "PLAN 1217: changing one part of the invoice settings keeps the rest without copying each field"
-functions = [
-    "src/Invoicing/Application/Dto/InvoiceSettingsView.php::fromSettings",
-    "src/Invoicing/Application/Invoices.php::changeBankDetails",
-    "src/Invoicing/Application/Invoices.php::changeSeller",
-]
-
-[[meant]]
-why = "PLAN 1218: one writer of rows in chunks"
-functions = [
-    "src/Reports/Infrastructure/Doctrine/DbalReportStore.php::insert",
-    "src/Search/Infrastructure/Doctrine/MysqlSearchIndex.php::insert",
-]
-
-[[meant]]
-why = "PLAN 1219: one owner of what a mail job does when its letter cannot be written or sent"
-functions = [
-    "src/Notifications/Application/SendEmailConfirmation.php::handle",
-    "src/Notifications/Application/SendNewsletterConfirmation.php::handle",
-    "src/Notifications/Application/SendWithdrawalLink.php::handle",
-]
-
-# --- Meant to look alike -----------------------------------------------------------------------------------------
-
-[[meant]]
 why = "One route, one action: each reads its request, calls its own service method and answers; the rules are in the services"
 functions = [
     "src/Checkout/Http/AddOrderChargeAction.php::handle",
@@ -208,3 +86,17 @@ functions = ["src/Catalog/Domain/Product.php::measuredIn", "src/Catalog/Domain/V
 [[meant]]
 why = "Two contracts that change apart: the address as an invoice keeps it, and as the extension scripts read it (the extension API only adds)"
 functions = ["src/Invoicing/Application/Dto/InvoiceBuyer.php::fields", "src/Packages/Application/Values.php::address"]
+
+[[meant]]
+why = "Each box names its own attributes, address and words for the one owner of a code box (bindCodeBox); they share nothing else"
+functions = [
+    "assets/storefront/coupons.ts::bindCoupons",
+    "assets/storefront/gift-cards.ts::bindGiftCards",
+]
+
+[[meant]]
+why = "Store credit is a checkbox that turns a choice on or off, not a code: it shares only the sending and the messages, which have their owners (send, showMessage, failure)"
+functions = [
+    "assets/storefront/code-box.ts::bindCodeBox",
+    "assets/storefront/gift-cards.ts::bindStoreCredit",
+]

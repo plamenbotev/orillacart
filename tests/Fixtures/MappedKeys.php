@@ -213,6 +213,12 @@ final class MappedKeys
 
     private static function read(object $entity, string $property): mixed
     {
+        if (str_contains($property, '.')) {
+            [$outer, $inner] = explode('.', $property, 2);
+            $value = self::read($entity, $outer);
+
+            return \is_object($value) ? self::read($value, $inner) : null;
+        }
         for ($class = new \ReflectionClass($entity); $class !== false; $class = $class->getParentClass()) {
             if ($class->hasProperty($property)) {
                 $reflection = $class->getProperty($property);
@@ -248,6 +254,18 @@ final class MappedKeys
     {
         if (isset($metadata->fieldNames[$column])) {
             return $metadata->fieldNames[$column];
+        }
+        // A column of an embedded value (HeldTokens in a token): its property, as Doctrine names it, "tokens.accessHash".
+        foreach ($metadata->embeddedClasses as $field => $embedded) {
+            $prefix = $embedded->columnPrefix === false ? '' : ($embedded->columnPrefix ?? $field . '_');
+            if ($prefix !== '' && !str_starts_with($column, $prefix)) {
+                continue;
+            }
+            $inner = self::metadata($embedded->class);
+            $rest = substr($column, \strlen($prefix));
+            if (isset($inner->fieldNames[$rest])) {
+                return $field . '.' . $inner->fieldNames[$rest];
+            }
         }
         foreach ($metadata->associationMappings as $field => $association) {
             if ($association->isToOneOwningSide() && \in_array($column, array_map(static fn($join): string => $join->name, $association->joinColumns), true)) {

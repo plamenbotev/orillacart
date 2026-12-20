@@ -8,6 +8,7 @@ use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Shared\Security\Uuid;
 
 /**
  * `crypto`: what a script needs to tell a provider's signed message from a made-up one: the HMAC a provider signs
@@ -75,13 +76,7 @@ final readonly class CryptoFunctions implements HostNamespace
 
                 return $encoding === 'hex' ? bin2hex($random) : base64_encode($random);
             }, 0, 2, 'crypto.random(bytes?, "hex"?): that many random bytes (16 when not said, at most 256), written as hex or base64: a nonce, a state to check on return'),
-            new HostFunction('crypto.uuid', static function (Context $c): string {
-                $bytes = random_bytes(16);
-                $bytes[6] = \chr(\ord($bytes[6]) & 0x0F | 0x40);
-                $bytes[8] = \chr(\ord($bytes[8]) & 0x3F | 0x80);
-
-                return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
-            }, 0, 0, 'crypto.uuid(): a new random UUID (version 4), as a provider\'s idempotency key takes one'),
+            new HostFunction('crypto.uuid', static fn(Context $c): string => Uuid::random(), 0, 0, 'crypto.uuid(): a new random UUID (version 4), as a provider\'s idempotency key takes one'),
             new HostFunction('crypto.equals', static fn(Context $c, mixed $known, mixed $given): bool => hash_equals(Ops::text($known), Ops::text($given)), 2, 2, 'crypto.equals(expected, given): whether two strings are the same, in a time that tells nothing of where they differ: compare signatures with it, never with =='),
         ]);
     }

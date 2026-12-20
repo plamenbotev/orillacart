@@ -21,26 +21,19 @@ use OrillaCart\Shared\Domain\Contract;
  */
 final class FlushInTransaction
 {
-    /** @var \WeakMap<Connection, int>|null how deep the shop's transactions are on each connection */
-    private static ?\WeakMap $open = null;
+    /** How deep the shop's transactions are on each connection. */
+    private static ?OpenTransactions $open = null;
 
     /** A transaction of the shop's began on the connection. */
     public static function begun(Connection $connection): void
     {
-        $open = self::open();
-        $open[$connection] = ($open[$connection] ?? 0) + 1;
+        self::open()->begun($connection);
     }
 
     /** A transaction of the shop's on the connection was committed or rolled back. */
     public static function ended(Connection $connection): void
     {
-        $open = self::open();
-        $depth = ($open[$connection] ?? 0) - 1;
-        if ($depth > 0) {
-            $open[$connection] = $depth;
-        } else {
-            unset($open[$connection]);
-        }
+        self::open()->ended($connection);
     }
 
     public function onFlush(OnFlushEventArgs $event): void
@@ -51,12 +44,11 @@ final class FlushInTransaction
             return;
         }
         $connection = $manager->getConnection();
-        Contract::holds($connection->isTransactionActive() && (self::open()[$connection] ?? 0) > 0, 'Entities were saved outside a transaction of the shop\'s: change them inside Transactions::run(), so a change is kept whole or not at all.');
+        Contract::holds($connection->isTransactionActive() && self::open()->open($connection), 'Entities were saved outside a transaction of the shop\'s: change them inside Transactions::run(), so a change is kept whole or not at all.');
     }
 
-    /** @return \WeakMap<Connection, int> */
-    private static function open(): \WeakMap
+    private static function open(): OpenTransactions
     {
-        return self::$open ??= new \WeakMap();
+        return self::$open ??= new OpenTransactions();
     }
 }

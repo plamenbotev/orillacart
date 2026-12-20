@@ -12,6 +12,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\I18n\AskedLanguage;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopperCurrency;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
@@ -66,43 +67,12 @@ final readonly class AgentHandover
     /** The page that asks before the cart is taken: one button, posting back to the same address. */
     private function ask(): never
     {
-        header('X-Robots-Tag: noindex');
-        $form = \sprintf(
-            '<p>%s</p><form method="post"><input type="hidden" name="%s" value="1"><p><button type="submit" class="button">%s</button></p></form>',
-            esc_html__('An assistant prepared a cart for you at this shop. Opening it adds its items to the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave.', 'orillacart'),
-            esc_attr(self::CONFIRM),
-            esc_html__('Open the cart', 'orillacart'),
+        AskFirst::ask(
+            __('An assistant prepared a cart for you at this shop. Opening it adds its items to the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave.', 'orillacart'),
+            self::CONFIRM,
+            __('Open the cart', 'orillacart'),
+            __('A cart prepared for you', 'orillacart'),
         );
-        // Shown in no frame of another site's, where a click could be led onto the button.
-        header('X-Frame-Options: DENY');
-        header("Content-Security-Policy: frame-ancestors 'none'");
-        wp_die($form, esc_html__('A cart prepared for you', 'orillacart'), ['response' => 200]);
-    }
-
-    /**
-     * Whether the buyer pressed the button on the shop's own page: a form posted from this site. Another site's
-     * page can post the same field (the request needs no cookie, so none protects it), and whoever made the
-     * session would have the cart opened unasked; the browser says where a post comes from, and one that says
-     * neither is asked again.
-     */
-    private static function confirmed(): bool
-    {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || ($_POST[self::CONFIRM] ?? null) !== '1') {
-            return false;
-        }
-        $site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? null;
-        if (\is_string($site)) {
-            return $site === 'same-origin';
-        }
-        $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-        $home = wp_parse_url(home_url('/'));
-        $from = \is_string($origin) ? wp_parse_url($origin) : false;
-        if (!\is_array($home) || !\is_array($from)) {
-            return false;
-        }
-        $part = static fn(array $url, string $key): string => \is_scalar($url[$key] ?? null) ? strtolower((string) $url[$key]) : '';
-
-        return $part($from, 'scheme') === $part($home, 'scheme') && $part($from, 'host') === $part($home, 'host') && $part($from, 'port') === $part($home, 'port');
     }
 
     public function __invoke(): void
@@ -112,14 +82,13 @@ final readonly class AgentHandover
         if (!\is_string($id) || !\is_string($signature)) {
             return;
         }
-        nocache_headers();
-        header('Referrer-Policy: no-referrer');
+        AskFirst::protect();
         $verified = $this->endpoints->verify($id, $signature);
         // The buyer is asked first, with a button that posts back: the link is whoever made the session's to send,
         // with an address of their choosing in it, and opening it changes the cart this browser holds.
         // A browser that holds the cart already is not asked again.
         $token = $verified ? $this->checkouts->handover($id) : null;
-        if ($token !== null && ($_COOKIE[CartOwner::COOKIE] ?? null) !== $token && !self::confirmed()) {
+        if ($token !== null && ($_COOKIE[CartOwner::COOKIE] ?? null) !== $token && !AskFirst::confirmed(self::CONFIRM)) {
             // Asked in the language the buyer reads, where the shop has it.
             $this->inLanguageOf($id, fn(): never => $this->ask());
         }

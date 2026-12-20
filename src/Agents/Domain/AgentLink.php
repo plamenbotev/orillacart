@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\HeldTokens;
 use OrillaCart\Shared\Domain\IssuedTokens;
+use OrillaCart\Shared\Domain\LastUse;
 
 /**
  * A buyer's account linked to a platform whose agents shop for them (design 76): the customer, the platform's
@@ -31,11 +33,9 @@ class AgentLink
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(length: 64, nullable: true)]
-    private ?string $previousRefreshHash = null;
-
-    #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $rotatedAt = null;
+    /** The pair the platform holds now; how it rotates is HeldTokens'. */
+    #[ORM\Embedded(class: HeldTokens::class, columnPrefix: false)]
+    private HeldTokens $tokens;
 
     /** When its token last came with a request, to the nearest few minutes. */
     #[ORM\Column(nullable: true)]
@@ -53,17 +53,12 @@ class AgentLink
         /** The scopes the buyer allowed, with spaces between. */
         #[ORM\Column(length: 255)]
         private string $scopes,
-        #[ORM\Column(length: 64)]
-        private string $accessHash,
-        #[ORM\Column]
-        private \DateTimeImmutable $accessExpiresAt,
-        #[ORM\Column(length: 64)]
-        private string $refreshHash,
-        #[ORM\Column]
-        private \DateTimeImmutable $refreshExpiresAt,
+        IssuedTokens $tokens,
         #[ORM\Column]
         private \DateTimeImmutable $createdAt,
-    ) {}
+    ) {
+        $this->tokens = HeldTokens::of($tokens);
+    }
 
     public function id(): int
     {
@@ -103,40 +98,40 @@ class AgentLink
 
     public function accessExpiresAt(): \DateTimeImmutable
     {
-        return $this->accessExpiresAt;
+        return $this->tokens->accessExpiresAt();
     }
 
     public function refreshExpiresAt(): \DateTimeImmutable
     {
-        return $this->refreshExpiresAt;
+        return $this->tokens->refreshExpiresAt();
+    }
+
+    /** Whether the access token with this hash is the one held now, compared exactly. */
+    public function grants(string $accessHash): bool
+    {
+        return $this->tokens->grants($accessHash);
     }
 
     public function refreshes(string $refreshHash): bool
     {
-        return hash_equals($this->refreshHash, $refreshHash);
+        return $this->tokens->refreshes($refreshHash);
     }
 
-    /** Whether this hash is of the refresh token the last rotation replaced, less than $seconds before $now. */
+    /** Whether the refresh token with this hash is the one the last rotation replaced, less than $seconds ago. */
     public function replacedJustNow(string $refreshHash, \DateTimeImmutable $now, int $seconds): bool
     {
-        return $this->previousRefreshHash !== null && hash_equals($this->previousRefreshHash, $refreshHash)
-            && $this->rotatedAt !== null && $now->getTimestamp() - $this->rotatedAt->getTimestamp() < $seconds;
+        return $this->tokens->replacedJustNow($refreshHash, $now, $seconds);
     }
 
     public function rotate(IssuedTokens $tokens, \DateTimeImmutable $now): void
     {
-        $this->previousRefreshHash = $this->refreshHash;
-        $this->rotatedAt = $now;
-        $this->accessHash = $tokens->accessHash;
-        $this->accessExpiresAt = $tokens->accessExpiresAt;
-        $this->refreshHash = $tokens->refreshHash;
-        $this->refreshExpiresAt = $tokens->refreshExpiresAt;
+        $this->tokens = $this->tokens->rotated($tokens, $now);
     }
 
     /** Its token came with a request; whether that is worth writing (not within $seconds of the last). */
     public function used(\DateTimeImmutable $now, int $seconds): bool
     {
-        if ($this->lastUsedAt !== null && $now->getTimestamp() - $this->lastUsedAt->getTimestamp() < $seconds) {
+        if (!LastUse::worthWriting($this->lastUsedAt, $now, $seconds)) {
             return false;
         }
         $this->lastUsedAt = $now;

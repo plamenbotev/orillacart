@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
@@ -75,13 +76,8 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
                 continue;
             }
             $askedAt = explode('.', $token)[1] ?? '';
-            try {
-                $message = $this->writer->write('emails/withdrawal-link.html.twig', self::KIND, $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
-            } catch (EmailNotWritten $e) {
-                $progress->done($job, JobOutcome::fail($e->getMessage()));
-                continue;
-            }
-            $progress->done($job, $this->mailer->send($message) ? null : JobOutcome::retry('The withdrawal link was not sent: the mail system refused it.'));
+            $write = fn(): Email => $this->writer->write('emails/withdrawal-link.html.twig', self::KIND, $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
+            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The withdrawal link was not sent: the mail system refused it.'));
         }
 
         return [];

@@ -10,6 +10,7 @@ use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Newsletter\Application\ConfirmLinks;
 use OrillaCart\Newsletter\Application\Newsletter;
+use OrillaCart\Notifications\Application\Dto\Email;
 
 /**
  * Asks whoever signed up for the newsletter to confirm it (double opt-in), from
@@ -63,14 +64,9 @@ final readonly class SendNewsletterConfirmation implements JobHandler, ShowsPayl
                 $progress->done($job, null);
                 continue;
             }
-            try {
-                // Anyone can type any address: nothing they typed goes in it but the address.
-                $message = $this->writer->write('emails/newsletter-confirm.html.twig', 'newsletter_confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
-            } catch (EmailNotWritten $e) {
-                $progress->done($job, JobOutcome::fail($e->getMessage()));
-                continue;
-            }
-            $progress->done($job, $this->mailer->send($message) ? null : JobOutcome::retry('The newsletter confirmation email was not sent: the mail system refused it.'));
+            // Anyone can type any address: nothing they typed goes in it but the address.
+            $write = fn(): Email => $this->writer->write('emails/newsletter-confirm.html.twig', 'newsletter_confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
+            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The newsletter confirmation email was not sent: the mail system refused it.'));
         }
 
         return [];

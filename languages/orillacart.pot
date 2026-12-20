@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-20T10:28:54+00:00\n"
+"POT-Creation-Date: 2026-12-20T12:03:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -24,84 +24,84 @@ msgstr ""
 msgid "Brings a network's OrillaCart shops up to date after an update and shows how it goes in the network admin, also when the main site does not run the shop. Not needed when OrillaCart is on for the whole network."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:72
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:71
 msgid "An assistant prepared a cart for you at this shop. Opening it adds its items to the cart in this browser. At checkout, check the items, the name and the delivery address before you pay: they are what the assistant gave."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:74
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:73
 msgid "Open the cart"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:79
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentHandover.php:74
 msgid "A cart prepared for you"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:49
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:43
 msgid "This shop does not link accounts to assistants."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:55
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:49
 msgid "You are logged out. Go back to the assistant and start linking again."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:66
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:60
 msgid "This assistant cannot be linked to an account at this shop: the shop does not know it, or it asked in a way the shop does not accept."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:73
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:67
 msgid "An account that manages this shop cannot be linked to a shopper's assistant. Log in with a customer account."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:80
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:74
 msgid "This page was open too long. Go back to the assistant and start linking again."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:93
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:87
 msgid "Prepare carts and checkouts as you, with your prices and your saved addresses. You still check the order and pay at the shop."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:96
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:90
 msgid "Read the orders you placed at this shop."
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:108
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:126
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:102
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:120
 msgid "Link your account"
 msgstr ""
 
 #. translators: 1: a web address's host, 2: the shop's name, 3: the customer's name
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:111
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:105
 #, php-format
 msgid "%1$s asks to shop at %2$s as you, %3$s."
 msgstr ""
 
 #. translators: %s: the name an app gives itself
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:116
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:110
 #, php-format
 msgid "It calls itself “%s”. Allow it only if you just started linking it yourself, in the assistant you mean."
 msgstr ""
 
 #. translators: %s: the name an app gives itself
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:117
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:111
 msgid "It will be able to:"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:119
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:113
 msgid "It cannot change your account or see your password. You can unlink it at any time on your account page."
 msgstr ""
 
 #. translators: %s: a web address's host, or an app's own scheme
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:120
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:114
 #: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:111
 #, php-format
 msgid "After you answer, you go back to: %s"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:123
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:117
 msgid "Allow"
 msgstr ""
 
-#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:124
+#: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:118
 #: src/Settings/Infrastructure/WordPress/Hooks/SetupNotice.php:34
 msgid "Not now"
 msgstr ""
@@ -2849,15 +2849,15 @@ msgstr ""
 msgid "Not added to the cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:84
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:66
 msgid "Bring back the cart you left at checkout to this browser? Items already in your cart here stay, and the reminded ones join them. The link works once."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:86
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:68
 msgid "Bring back my cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:88
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:69
 msgid "Your cart"
 msgstr ""
 
@@ -11061,7 +11061,7 @@ msgstr ""
 #: build/admin/jobs.js:1
 #: build/admin/orders.js:1
 #: build/admin/payments.js:7
-#: build/admin/price-rules.js:13
+#: build/admin/price-rules.js:1
 #: build/admin/product-editor.js:1
 #: build/admin/reports.js:1
 #: build/admin/settings.js:1
@@ -20108,7 +20108,7 @@ msgid "We will email you once when it is back."
 msgstr ""
 
 #: build/storefront/storefront.js:1
-msgid "The prices could not be shown anew. Reload the page."
+msgid "The totals could not be shown anew. Reload the page."
 msgstr ""
 
 #: build/storefront/storefront.js:1
@@ -20129,10 +20129,6 @@ msgstr ""
 
 #: build/storefront/storefront.js:1
 msgid "Keep my address"
-msgstr ""
-
-#: build/storefront/storefront.js:1
-msgid "The totals could not be shown anew. Reload the page."
 msgstr ""
 
 #: build/storefront/storefront.js:1

@@ -2,6 +2,7 @@ import apiFetch from '@wordpress/api-fetch';
 
 import type { Setting, SettingValues } from '../shared/SettingFields';
 import type { FieldTranslations } from '../shared/Translations';
+import { saveRecord } from '../shared/api';
 
 /** From min to max, both included; no max for no end. */
 export interface Range {
@@ -156,11 +157,7 @@ export function saveCarrier(
 	id: number | null,
 	input: CarrierInput
 ): Promise< Carrier > {
-	return apiFetch< Carrier >(
-		id === null
-			? { path: `${ BASE }/carriers`, method: 'POST', data: input }
-			: { path: `${ BASE }/carriers/${ id }`, method: 'PUT', data: input }
-	);
+	return saveRecord< Carrier >( `${ BASE }/carriers`, id, input );
 }
 
 export function fetchShippingMethods(): Promise< ShippingMethod[] > {
@@ -179,19 +176,9 @@ export function saveShippingClass(
 	id: number | null,
 	name: string
 ): Promise< ShippingClass > {
-	return apiFetch< ShippingClass >(
-		id === null
-			? {
-					path: `${ BASE }/shipping-classes`,
-					method: 'POST',
-					data: { name },
-				}
-			: {
-					path: `${ BASE }/shipping-classes/${ id }`,
-					method: 'PUT',
-					data: { name },
-				}
-	);
+	return saveRecord< ShippingClass >( `${ BASE }/shipping-classes`, id, {
+		name,
+	} );
 }
 
 export function deleteShippingClass( id: number ): Promise< unknown > {

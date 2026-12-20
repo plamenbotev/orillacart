@@ -67,6 +67,9 @@ No email goes out about a test order, or to a test customer.
   checkout. From then the cart counts as abandoned, for the report (Chapter 11). A test customer's cart is not
   counted, and a test order wins no cart back.
 
+The reminder's link asks before it brings the cart back, so a mail scanner that opens it changes nothing, and only
+the customer's own click on the shop's page counts: another site cannot bring a cart into their browser.
+
 **Coupon in the cart reminder** puts a code into that email, and its link puts the code into the cart. Used
 with care, it brings people back. Used always, it teaches them to leave the checkout and wait.
 

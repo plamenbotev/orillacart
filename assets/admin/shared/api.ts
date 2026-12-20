@@ -1,3 +1,4 @@
+import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
 export interface Violation {
@@ -109,4 +110,29 @@ export function violationOf(
 ): string | undefined {
 	return violations.find( ( violation ) => violation.field === field )
 		?.message;
+}
+
+/**
+ * Saves a record of a list (PLAN 1216): a new one (no id yet) is sent to the list's address, a change to the
+ * record's own. The one place that decides between the two, for every screen.
+ *
+ * @param list The list's address, such as `/orillacart/v1/carriers`.
+ * @param id   The record's id; null for a new one.
+ * @param data What is saved.
+ * @return The record as the API answers with it.
+ */
+export function saveRecord< T >(
+	list: string,
+	id: number | string | null,
+	data: unknown
+): Promise< T > {
+	return apiFetch< T >(
+		id === null
+			? { path: list, method: 'POST', data }
+			: {
+					path: `${ list }/${ encodeURIComponent( String( id ) ) }`,
+					method: 'PUT',
+					data,
+				}
+	);
 }

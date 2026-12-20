@@ -15,6 +15,17 @@ final class CsvFile implements ExportFile
 {
     public const string FORMULA = "/^[=+\\-@\t\r]/";
 
+    /**
+     * A cell of a file the shop wrote, read back (PLAN 1207): trimmed, and without the apostrophe the export put
+     * before what looks like a formula. The one owner of reading what write() wrote; every import calls it.
+     */
+    public static function read(string $cell): string
+    {
+        $cell = trim($cell);
+
+        return str_starts_with($cell, "'") && preg_match(self::FORMULA, substr($cell, 1)) === 1 ? substr($cell, 1) : $cell;
+    }
+
     /** @param resource $stream */
     public function __construct(
         private $stream,

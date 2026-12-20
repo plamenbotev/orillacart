@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine\StrictMysqli;
 
+use OrillaCart\Platform\Doctrine\OpenTransactions;
 use OrillaCart\Shared\Domain\Contract;
 
 /**
@@ -28,27 +29,20 @@ final class WritesInTransaction
     /** The first word of a statement that changes no row. */
     private const array CHANGES_NOTHING = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'SET', 'DO', 'SIGNAL', 'START', 'BEGIN', 'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE'];
 
-    /** @var \WeakMap<object, int>|null how deep the shop's transactions are on each handle */
-    private static ?\WeakMap $open = null;
+    /** How deep the shop's transactions are on each handle. */
+    private static ?OpenTransactions $open = null;
     private static int $apart = 0;
 
     /** A transaction of the shop's began on the handle. */
     public static function begun(object $handle): void
     {
-        $open = self::open();
-        $open[$handle] = ($open[$handle] ?? 0) + 1;
+        self::open()->begun($handle);
     }
 
     /** A transaction of the shop's on the handle was committed or rolled back. */
     public static function ended(object $handle): void
     {
-        $open = self::open();
-        $depth = ($open[$handle] ?? 0) - 1;
-        if ($depth > 0) {
-            $open[$handle] = $depth;
-        } else {
-            unset($open[$handle]);
-        }
+        self::open()->ended($handle);
     }
 
     /**
@@ -83,7 +77,7 @@ final class WritesInTransaction
     /** Whether the statement changes the database outside a transaction of the shop's on the handle, not apart. */
     public static function outside(object $handle, string $sql): bool
     {
-        return self::$apart === 0 && self::changes($sql) && (self::open()[$handle] ?? 0) === 0;
+        return self::$apart === 0 && self::changes($sql) && !self::open()->open($handle);
     }
 
     /**
@@ -124,9 +118,8 @@ final class WritesInTransaction
         return implode(' ', \array_slice($words === false ? [] : $words, 0, 3));
     }
 
-    /** @return \WeakMap<object, int> */
-    private static function open(): \WeakMap
+    private static function open(): OpenTransactions
     {
-        return self::$open ??= new \WeakMap();
+        return self::$open ??= new OpenTransactions();
     }
 }

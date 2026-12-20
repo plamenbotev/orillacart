@@ -2,6 +2,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 
 import type { FieldTranslations } from '../shared/Translations';
+import { saveRecord } from '../shared/api';
 
 export const KINDS = [
 	'percent',
@@ -159,11 +160,7 @@ export function saveCoupon(
 		missing_product_ids: _missing,
 		...fields
 	} = coupon as Partial< Coupon > & CouponFields;
-	return apiFetch< Coupon >( {
-		path: id === null ? `${ BASE }/coupons` : `${ BASE }/coupons/${ id }`,
-		method: id === null ? 'POST' : 'PUT',
-		data: fields,
-	} );
+	return saveRecord< Coupon >( `${ BASE }/coupons`, id, fields );
 }
 
 export function deleteCoupon( id: number ): Promise< unknown > {

@@ -16,12 +16,14 @@ final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepositor
 
     public function withAccessHash(string $hash): ?OAuthToken
     {
-        return $this->entityManager->getRepository(OAuthToken::class)->findOneBy(['accessHash' => $hash]);
+        $token = $this->entityManager->getRepository(OAuthToken::class)->findOneBy(['tokens.accessHash' => $hash]);
+
+        return $token?->grants($hash) === true ? $token : null;
     }
 
     public function forRefresh(string $hash): ?OAuthToken
     {
-        return $this->locked('refreshHash', $hash) ?? $this->locked('previousRefreshHash', $hash);
+        return $this->locked('tokens.refreshHash', $hash) ?? $this->locked('tokens.previousRefreshHash', $hash);
     }
 
     /**
@@ -62,7 +64,7 @@ final readonly class DoctrineOAuthTokenRepository implements OAuthTokenRepositor
     {
         $this->entityManager->createQueryBuilder()
             ->delete(OAuthToken::class, 'token')
-            ->where('token.refreshExpiresAt < :before')
+            ->where('token.tokens.refreshExpiresAt < :before')
             ->setParameter('before', $before)
             ->getQuery()
             ->execute();

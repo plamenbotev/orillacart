@@ -13,6 +13,7 @@ use OrillaCart\Integrations\Domain\WebhookRepository;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Security\Uuid;
 use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
@@ -170,7 +171,7 @@ final readonly class Webhooks
     {
         $this->jobs->push(DeliverWebhook::TYPE, [
             'webhook' => $webhook->id(),
-            'event' => self::uuid(),
+            'event' => Uuid::random(),
             'topic' => $topic,
             'arguments' => $arguments,
             'at' => $this->clock->now()->format(\DATE_ATOM),
@@ -208,14 +209,5 @@ final readonly class Webhooks
     private static function secret(): string
     {
         return bin2hex(random_bytes(24));
-    }
-
-    private static function uuid(): string
-    {
-        $bytes = random_bytes(16);
-        $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x40);
-        $bytes[8] = \chr((\ord($bytes[8]) & 0x3F) | 0x80);
-
-        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 }

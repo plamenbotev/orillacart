@@ -24,6 +24,7 @@
 # Code graph (bin/graphify) and its tools' environment
 /graphify-out/
 /tools/code-graph/.venv/
+/tools/code-graph/__pycache__/
 /artifacts/
 
 # The VS Code extension builds in its own folder.

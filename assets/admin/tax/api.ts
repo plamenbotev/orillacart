@@ -1,6 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 
 import { geographyKeys } from '../shared/geography';
+import { saveRecord } from '../shared/api';
 
 export interface TaxRate {
 	id: number;
@@ -126,18 +127,10 @@ export function saveRate(
 	rateId: number | null,
 	input: TaxRateInput
 ): Promise< TaxRate > {
-	return apiFetch< TaxRate >(
-		rateId === null
-			? {
-					path: `${ BASE }/groups/${ groupId }/rates`,
-					method: 'POST',
-					data: input,
-				}
-			: {
-					path: `${ BASE }/groups/${ groupId }/rates/${ rateId }`,
-					method: 'PUT',
-					data: input,
-				}
+	return saveRecord< TaxRate >(
+		`${ BASE }/groups/${ groupId }/rates`,
+		rateId,
+		input
 	);
 }
 

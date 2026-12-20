@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { saveRecord } from '../shared/api';
 
 export const TIER_KINDS = [ 'percent', 'amount_off', 'fixed_price' ] as const;
 export type TierKind = ( typeof TIER_KINDS )[ number ];
@@ -74,14 +75,7 @@ export function saveRule(
 		missing_product_ids: _missing,
 		...fields
 	} = rule as Partial< PriceRule > & PriceRuleFields;
-	return apiFetch< PriceRule >( {
-		path:
-			id === null
-				? `${ BASE }/price-rules`
-				: `${ BASE }/price-rules/${ id }`,
-		method: id === null ? 'POST' : 'PUT',
-		data: fields,
-	} );
+	return saveRecord< PriceRule >( `${ BASE }/price-rules`, id, fields );
 }
 
 export function deleteRule( id: number ): Promise< unknown > {

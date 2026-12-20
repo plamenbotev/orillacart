@@ -1,6 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 
 import type { FieldTranslations } from '../shared/Translations';
+import { saveRecord } from '../shared/api';
 
 const BASE = '/orillacart/v1';
 
@@ -77,11 +78,7 @@ export function saveForm(
 	id: number | null,
 	input: FormInput
 ): Promise< ShopForm > {
-	return apiFetch< ShopForm >(
-		id === null
-			? { path: `${ BASE }/forms`, method: 'POST', data: input }
-			: { path: `${ BASE }/forms/${ id }`, method: 'PUT', data: input }
-	);
+	return saveRecord< ShopForm >( `${ BASE }/forms`, id, input );
 }
 
 export function deleteForm( id: number ): Promise< unknown > {

@@ -6,28 +6,20 @@ import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
 import { send } from './send';
-import {
-	bindStates,
-	clearErrors,
-	failure,
-	formBody,
-	showErrors,
-	showMessage,
-} from './dom';
+import { bindSubmit } from './submit';
+import { bindStates, failure, formBody, showMessage } from './dom';
 
 export function bindRegister( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const fields = formBody( form ).register as
-			Record< string, string > | undefined;
-		const result = await send( form, () =>
-			api( 'POST', '/accounts', fields ?? {} )
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+	bindSubmit(
+		form,
+		() =>
+			api(
+				'POST',
+				'/accounts',
+				( formBody( form ).register as
+					Record< string, string > | undefined ) ?? {}
+			),
+		() => {
 			// The same answer whether the email has an account or not: the email tells them.
 			form.reset();
 			showMessage(
@@ -37,19 +29,10 @@ export function bindRegister( form: HTMLFormElement ): void {
 					'orillacart'
 				)
 			);
-			return;
-		}
+		},
 		// The form's fields are named register.email and so on; the API names them email.
-		const violations = result.violations.map( ( violation ) => ( {
-			...violation,
-			field: `register.${ violation.field }`,
-		} ) );
-		showMessage(
-			form,
-			failure( result, showErrors( form, violations ) ),
-			'error'
-		);
-	} );
+		{ field: ( name ) => `register.${ name }` }
+	);
 }
 
 /**
@@ -58,21 +41,19 @@ export function bindRegister( form: HTMLFormElement ): void {
  * @param form The account page's find-an-order form.
  */
 export function bindFindOrder( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const fields =
-			( formBody( form ).find as Record< string, string > | undefined ) ??
-			{};
-		// "#1042" as the emails write it.
-		const number = Number( ( fields.number ?? '' ).replace( /\D/g, '' ) );
-		const result = await send( form, () =>
-			api( 'POST', '/receipts/lookup', { ...fields, number } )
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+	bindSubmit(
+		form,
+		() => {
+			const fields =
+				( formBody( form ).find as
+					Record< string, string > | undefined ) ?? {};
+			// "#1042" as the emails write it.
+			const number = Number(
+				( fields.number ?? '' ).replace( /\D/g, '' )
+			);
+			return api( 'POST', '/receipts/lookup', { ...fields, number } );
+		},
+		() => {
 			form.reset();
 			showMessage(
 				form,
@@ -81,18 +62,9 @@ export function bindFindOrder( form: HTMLFormElement ): void {
 					'orillacart'
 				)
 			);
-			return;
-		}
-		const violations = result.violations.map( ( violation ) => ( {
-			...violation,
-			field: `find.${ violation.field }`,
-		} ) );
-		showMessage(
-			form,
-			failure( result, showErrors( form, violations ) ),
-			'error'
-		);
-	} );
+		},
+		{ field: ( name ) => `find.${ name }` }
+	);
 }
 
 /**
@@ -100,29 +72,16 @@ export function bindFindOrder( form: HTMLFormElement ): void {
  * @param form The form with the emailed link's token.
  */
 export function bindConfirm( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const result = await send(
-			form,
-			() => api( 'POST', '/accounts/confirm', formBody( form ) ),
-			{ leaves: ( answer ) => answer.ok }
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+	bindSubmit(
+		form,
+		() => api( 'POST', '/accounts/confirm', formBody( form ) ),
+		() => {
 			const url = new URL( window.location.href );
 			url.searchParams.delete( 'orillacart_account' );
 			window.location.assign( url.toString() );
-			return;
-		}
-		showMessage(
-			form,
-			failure( result, showErrors( form, result.violations ) ),
-			'error'
-		);
-	} );
+		},
+		{ leaves: ( answer ) => answer.ok }
+	);
 }
 
 /**
@@ -137,45 +96,28 @@ export function bindAddressBook( book: HTMLElement ): void {
 	).forEach( ( form ) => {
 		const prefix = form.dataset.orillacartAddressBook ?? '';
 		const id = form.dataset.orillacartAddressId;
-		form.addEventListener( 'submit', async ( event ) => {
-			event.preventDefault();
-			clearErrors( form );
-			const body = formBody( form );
-			const result = await send(
-				form,
-				() =>
-					api(
-						id ? 'PUT' : 'POST',
-						id
-							? `/account/addresses/${ id }`
-							: '/account/addresses',
-						{
-							address: body[ prefix ] ?? {},
-							billing: body.billing === true,
-							shipping: body.shipping === true,
-						}
-					),
-				// Saved: the page shows the book anew.
-				{ leaves: ( answer ) => answer.ok }
-			);
-			if ( result === null ) {
-				return;
+		bindSubmit(
+			form,
+			() => {
+				const body = formBody( form );
+				return api(
+					id ? 'PUT' : 'POST',
+					id ? `/account/addresses/${ id }` : '/account/addresses',
+					{
+						address: body[ prefix ] ?? {},
+						billing: body.billing === true,
+						shipping: body.shipping === true,
+					}
+				);
+			},
+			// Saved: the page shows the book anew.
+			() => window.location.reload(),
+			{
+				leaves: ( answer ) => answer.ok,
+				// The form's fields are named for the form (address-new.street); the API names them address.street.
+				field: ( name ) => name.replace( /^address\./, `${ prefix }.` ),
 			}
-			if ( result.ok ) {
-				window.location.reload();
-				return;
-			}
-			// The form's fields are named for the form (address-new.street); the API names them address.street.
-			const violations = result.violations.map( ( violation ) => ( {
-				...violation,
-				field: violation.field.replace( /^address\./, `${ prefix }.` ),
-			} ) );
-			showMessage(
-				form,
-				failure( result, showErrors( form, violations ) ),
-				'error'
-			);
-		} );
+		);
 	} );
 	book.querySelectorAll< HTMLButtonElement >(
 		'[data-orillacart-remove-address]'
@@ -249,15 +191,15 @@ export function bindAssistants( list: HTMLElement ): void {
  * @param form The account's emails form.
  */
 export function bindEmails( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		const newsletter = form.querySelector< HTMLInputElement >(
-			'[name="newsletter"]'
-		);
-		const reminders = form.querySelector< HTMLInputElement >(
-			'[name="cart_reminders"]'
-		);
-		const result = await send( form, () =>
+	const newsletter = form.querySelector< HTMLInputElement >(
+		'[name="newsletter"]'
+	);
+	const reminders = form.querySelector< HTMLInputElement >(
+		'[name="cart_reminders"]'
+	);
+	bindSubmit(
+		form,
+		() =>
 			api< { newsletter: { pending: boolean } | null } >(
 				'PUT',
 				'/account/emails',
@@ -266,34 +208,28 @@ export function bindEmails( form: HTMLFormElement ): void {
 						reminders?.type !== 'checkbox' || reminders.checked,
 					newsletter: newsletter ? newsletter.checked : null,
 				}
-			)
-		);
-		if ( result === null ) {
-			return;
+			),
+		( data ) => {
+			// A sign-up the shop asks to confirm by email waits for its link.
+			const pending = data.newsletter?.pending === true;
+			const note = form.querySelector< HTMLElement >(
+				'[data-orillacart-newsletter-pending]'
+			);
+			if ( note ) {
+				note.hidden = ! pending;
+			}
+			showMessage(
+				form,
+				pending
+					? __(
+							'Your choices are saved. Check your email to confirm your sign-up for the newsletter.',
+							'orillacart'
+						)
+					: __( 'Your choices are saved.', 'orillacart' ),
+				'success'
+			);
 		}
-		if ( ! result.ok ) {
-			showMessage( form, failure( result ), 'error' );
-			return;
-		}
-		// A sign-up the shop asks to confirm by email waits for its link.
-		const pending = result.data.newsletter?.pending === true;
-		const note = form.querySelector< HTMLElement >(
-			'[data-orillacart-newsletter-pending]'
-		);
-		if ( note ) {
-			note.hidden = ! pending;
-		}
-		showMessage(
-			form,
-			pending
-				? __(
-						'Your choices are saved. Check your email to confirm your sign-up for the newsletter.',
-						'orillacart'
-					)
-				: __( 'Your choices are saved.', 'orillacart' ),
-			'success'
-		);
-	} );
+	);
 }
 
 /**
@@ -302,22 +238,10 @@ export function bindEmails( form: HTMLFormElement ): void {
  * @param form The certificate form.
  */
 export function bindTaxExemption( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const result = await send(
-			form,
-			() =>
-				api( 'POST', '/account/tax-exemptions', new FormData( form ) ),
-			{
-				leaves: ( answer ) =>
-					answer.ok && form.hasAttribute( 'data-orillacart-reload' ),
-			}
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+	bindSubmit(
+		form,
+		() => api( 'POST', '/account/tax-exemptions', new FormData( form ) ),
+		() => {
 			form.reset();
 			if ( form.hasAttribute( 'data-orillacart-reload' ) ) {
 				window.location.reload();
@@ -330,12 +254,10 @@ export function bindTaxExemption( form: HTMLFormElement ): void {
 					'orillacart'
 				)
 			);
-			return;
+		},
+		{
+			leaves: ( answer ) =>
+				answer.ok && form.hasAttribute( 'data-orillacart-reload' ),
 		}
-		showMessage(
-			form,
-			failure( result, showErrors( form, result.violations ) ),
-			'error'
-		);
-	} );
+	);
 }

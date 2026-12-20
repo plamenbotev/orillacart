@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { saveRecord } from '../shared/api';
 
 export interface AttributeOption {
 	id: number;
@@ -330,18 +331,10 @@ export function saveVariation(
 	variationId: number | null,
 	input: VariationInput
 ): Promise< Variation > {
-	return apiFetch< Variation >(
-		variationId === null
-			? {
-					path: `${ BASE }/products/${ productId }/variations`,
-					method: 'POST',
-					data: input,
-				}
-			: {
-					path: `${ BASE }/products/${ productId }/variations/${ variationId }`,
-					method: 'PUT',
-					data: input,
-				}
+	return saveRecord< Variation >(
+		`${ BASE }/products/${ productId }/variations`,
+		variationId,
+		input
 	);
 }
 
@@ -363,15 +356,7 @@ export function saveAttributeSet(
 	id: number | null,
 	input: AttributeSetInput
 ): Promise< AttributeSet > {
-	return apiFetch< AttributeSet >(
-		id === null
-			? { path: `${ BASE }/attribute-sets`, method: 'POST', data: input }
-			: {
-					path: `${ BASE }/attribute-sets/${ id }`,
-					method: 'PUT',
-					data: input,
-				}
-	);
+	return saveRecord< AttributeSet >( `${ BASE }/attribute-sets`, id, input );
 }
 
 export function deleteAttributeSet( id: number ): Promise< unknown > {

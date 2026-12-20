@@ -143,6 +143,10 @@ of an error thrown past the route's checks, answering 403 to staff without them.
 public routes prove whose record it is themselves, so the check holds for staff routes. A route that changes
 something first asks `RouteAccess::mayShow()` before it answers with a view; `ShownViewsTest` fails for a view
 that names no right.
+A page a link opens that changes something (a cart brought back from a reminder, an agent's cart handed over)
+asks first, through `Shared\WordPress\AskFirst` (PLAN 1215): the page is never cached, indexed or shown inside
+another site's frame, and the answer counts only when posted from the shop's own pages (`Sec-Fetch-Site`, or an
+`Origin` of the shop), so another site cannot press the button for the shopper.
 `RouteSecurityGateTest` lists every public and signed route, so a new one is a decision someone reads. The same
 attributes give the [REST reference](rest-api.md) (`bin/rest-docs`) and the assistant's tools (`#[Tool]`).
 
@@ -228,6 +232,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   answers a read and a save of a record in one shape. What an action answers once, not data kept under a key (a
   test run, a connection checked, a key made and shown only now, what a removal left), shows through
   `useAction(work)`: a second run while one is on its way starts nothing, so only the latest run's answer shows.
+  A record of a list is saved through `saveRecord(list, id, data)` (`shared/api.ts`, PLAN 1216): a new one (no id
+  yet) is posted to the list, a change is put to the record's own address.
   A read that depends on a click (an email's preview) keys what was asked, with a turn for each click. Only `.ts`
   data modules import `apiFetch`; a request's answer is never put straight into state, in any admin script: the
   `orillacart/latest-answer` rule (`tools/eslint/latest-answer.cjs`, its cases in `tools/eslint/test`) refuses a
@@ -246,6 +252,10 @@ One way to load, save and send (design 79), which ESLint holds every script to:
 - **The storefront sends through `send(form, request)`** (`assets/storefront/send.ts`): the form is locked while
   it sends, a second click sends nothing, the answer to a request a newer one replaced for the same input (an
   upload) is dropped, and a form left locked on the way to another page opens again after the browser's Back.
+  A form sent on submit goes through `bindSubmit(form, request, sent)` (`submit.ts`, PLAN 1208): it clears the old
+  errors, sends, then runs the form's own step, or shows each refusal beside its field (`field` renames the API's
+  names to the form's) and the rest as the message. A box that takes a code (a coupon, a gift card) is
+  `bindCodeBox()` (`code-box.ts`, PLAN 1211).
 
 ## Tests and checks
 

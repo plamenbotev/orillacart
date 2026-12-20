@@ -10,6 +10,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Notifications\Application\Dto\Email;
 
 /**
  * Emails a guest the link that confirms their email for ordering (EmailConfirmations::send()), from
@@ -61,13 +62,8 @@ final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
                 $progress->done($job, JobOutcome::fail('The job names no email or link.'));
                 continue;
             }
-            try {
-                $message = $this->writer->write('emails/email-confirmation.html.twig', self::KIND, $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
-            } catch (EmailNotWritten $e) {
-                $progress->done($job, JobOutcome::fail($e->getMessage()));
-                continue;
-            }
-            $progress->done($job, $this->mailer->send($message) ? null : JobOutcome::retry('The link to confirm the email was not sent: the mail system refused it.'));
+            $write = fn(): Email => $this->writer->write('emails/email-confirmation.html.twig', self::KIND, $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
+            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The link to confirm the email was not sent: the mail system refused it.'));
         }
 
         return [];

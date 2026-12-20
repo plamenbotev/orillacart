@@ -8,6 +8,7 @@ use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Shared\Security\Uuid;
 
 /**
  * An order from an agent's checkout session changed (placed, paid, moved along, a shipment booked, refunded): the
@@ -41,17 +42,8 @@ final readonly class AgentOrderUpdates
             return;
         }
         foreach ($sessions as $session) {
-            $this->jobs->push(TellAgentOfOrder::TYPE, ['order' => $orderId, 'session' => $session->id(), 'event' => self::uuid()], 'order:' . $orderId . ':' . $session->id());
+            // The event's id, the message's Webhook-Id: made once here, so every try of it sends the same.
+            $this->jobs->push(TellAgentOfOrder::TYPE, ['order' => $orderId, 'session' => $session->id(), 'event' => Uuid::random()], 'order:' . $orderId . ':' . $session->id());
         }
-    }
-
-    /** A random UUID (version 4), the message's Webhook-Id: the same on every try of it. */
-    private static function uuid(): string
-    {
-        $bytes = random_bytes(16);
-        $bytes[6] = \chr(\ord($bytes[6]) & 0x0F | 0x40);
-        $bytes[8] = \chr(\ord($bytes[8]) & 0x3F | 0x80);
-
-        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 }

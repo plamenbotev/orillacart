@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { saveRecord } from '../shared/api';
 
 export interface Stockroom {
 	id: number;
@@ -38,15 +39,7 @@ export function saveStockroom(
 	id: number | null,
 	input: StockroomInput
 ): Promise< Stockroom > {
-	return apiFetch< Stockroom >(
-		id === null
-			? { path: `${ BASE }/stockrooms`, method: 'POST', data: input }
-			: {
-					path: `${ BASE }/stockrooms/${ id }`,
-					method: 'PUT',
-					data: input,
-				}
-	);
+	return saveRecord< Stockroom >( `${ BASE }/stockrooms`, id, input );
 }
 
 export function deleteStockroom( id: number ): Promise< unknown > {

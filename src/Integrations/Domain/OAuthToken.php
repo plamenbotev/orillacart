@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\HeldTokens;
 use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * The tokens an OAuth client holds for the key the owner connected it with: an access token for an hour, and a
- * refresh token that gets a new pair once. Only their hashes are kept; revoking the key ends them. The refresh
- * token a rotation replaced is remembered by its hash, so one presented again is told apart from an unknown one:
- * it means the token leaked, and the whole grant ends (OAuth 2.1 §6.1) — unless it comes within a minute of the
- * rotation, as when a client sent two refreshes at once: that one is refused and the grant kept.
+ * refresh token that gets a new pair once. Only their hashes are kept; revoking the key ends them. How they rotate
+ * is HeldTokens', as for an agent platform's link: a replaced refresh token shown again ends the grant, unless it
+ * comes within a minute of the rotation.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'oauth_tokens')]
@@ -31,13 +31,8 @@ class OAuthToken
     #[ORM\Column]
     private ?int $id = null;
 
-    /** The hash of the refresh token the last rotation replaced; null until the first. */
-    #[ORM\Column(length: 64, nullable: true)]
-    private ?string $previousRefreshHash = null;
-
-    /** When the last rotation was; null until the first. */
-    #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $rotatedAt = null;
+    #[ORM\Embedded(class: HeldTokens::class, columnPrefix: false)]
+    private HeldTokens $tokens;
 
     public function __construct(
         #[ORM\ManyToOne(targetEntity: ApiKey::class)]
@@ -45,20 +40,15 @@ class OAuthToken
         private ApiKey $key,
         #[ORM\Column(length: 255)]
         private string $clientId,
-        #[ORM\Column(length: 64)]
-        private string $accessHash,
-        #[ORM\Column]
-        private \DateTimeImmutable $accessExpiresAt,
-        #[ORM\Column(length: 64)]
-        private string $refreshHash,
-        #[ORM\Column]
-        private \DateTimeImmutable $refreshExpiresAt,
-    ) {}
+        IssuedTokens $tokens,
+    ) {
+        $this->tokens = HeldTokens::of($tokens);
+    }
 
     /** The token given out with a pair of tokens just made. */
     public static function issued(ApiKey $key, string $clientId, IssuedTokens $tokens): self
     {
-        return new self($key, $clientId, $tokens->accessHash, $tokens->accessExpiresAt, $tokens->refreshHash, $tokens->refreshExpiresAt);
+        return new self($key, $clientId, $tokens);
     }
 
     public function key(): ApiKey
@@ -73,38 +63,35 @@ class OAuthToken
 
     public function accessExpiresAt(): \DateTimeImmutable
     {
-        return $this->accessExpiresAt;
+        return $this->tokens->accessExpiresAt();
     }
 
     public function refreshExpiresAt(): \DateTimeImmutable
     {
-        return $this->refreshExpiresAt;
+        return $this->tokens->refreshExpiresAt();
     }
 
     /** Whether the refresh token with this hash is the one the token holds now. */
+    /** Whether the access token with this hash is the one held now, compared exactly. */
+    public function grants(string $accessHash): bool
+    {
+        return $this->tokens->grants($accessHash);
+    }
+
     public function refreshes(string $refreshHash): bool
     {
-        return hash_equals($this->refreshHash, $refreshHash);
+        return $this->tokens->refreshes($refreshHash);
     }
 
-    /**
-     * Whether the refresh token with this hash is the one the last rotation replaced, and that rotation was less
-     * than $seconds before $now: a refresh sent at the same time as the one that rotated it, not a leaked token.
-     */
+    /** Whether the refresh token with this hash is the one the last rotation replaced, less than $seconds ago. */
     public function replacedJustNow(string $refreshHash, \DateTimeImmutable $now, int $seconds): bool
     {
-        return $this->previousRefreshHash !== null && hash_equals($this->previousRefreshHash, $refreshHash)
-            && $this->rotatedAt !== null && $now->getTimestamp() - $this->rotatedAt->getTimestamp() < $seconds;
+        return $this->tokens->replacedJustNow($refreshHash, $now, $seconds);
     }
 
-    /** A refresh: a new pair, the old one gone; the old refresh token's hash is kept to recognise it. */
+    /** A refresh: a new pair, the old one gone. */
     public function rotate(IssuedTokens $tokens, \DateTimeImmutable $now): void
     {
-        $this->previousRefreshHash = $this->refreshHash;
-        $this->rotatedAt = $now;
-        $this->accessHash = $tokens->accessHash;
-        $this->accessExpiresAt = $tokens->accessExpiresAt;
-        $this->refreshHash = $tokens->refreshHash;
-        $this->refreshExpiresAt = $tokens->refreshExpiresAt;
+        $this->tokens = $this->tokens->rotated($tokens, $now);
     }
 }

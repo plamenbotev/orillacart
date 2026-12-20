@@ -42,4 +42,45 @@ final readonly class UpdateInvoiceSettings
         #[Assert\Regex(pattern: InvoiceSettings::PEPPOL_ID, message: 'A Peppol ID is its four-digit scheme, a colon and the identifier, such as 0208:0123456789.')]
         public string $peppolId = '',
     ) {}
+
+    /**
+     * The settings as they are, for a change of one part of them (PLAN 1217): the one place that copies the view's
+     * fields, so a setting added later is kept by every such change. InvoiceSettingsChangesTest compares every
+     * field of the two, so one the copy misses fails there.
+     */
+    public static function keeping(InvoiceSettingsView $current): self
+    {
+        return new self(
+            legalName: $current->legalName,
+            address: $current->address,
+            vatNumber: $current->vatNumber,
+            companyNumber: $current->companyNumber,
+            bankDetails: $current->bankDetails,
+            footer: $current->footer,
+            invoicePrefix: $current->invoicePrefix,
+            creditNotePrefix: $current->creditNotePrefix,
+            yearly: $current->yearly,
+            attachToEmails: $current->attachToEmails,
+            eInvoices: $current->eInvoices,
+            phone: $current->phone,
+            email: $current->email,
+            peppolId: $current->peppolId,
+        );
+    }
+
+    public function withFooter(string $footer): self
+    {
+        return clone($this, ['footer' => $footer]);
+    }
+
+    public function withBankDetails(string $bankDetails): self
+    {
+        return clone($this, ['bankDetails' => $bankDetails]);
+    }
+
+    /** Who issues the invoices, the rest as it is. */
+    public function withSeller(Seller $seller): self
+    {
+        return clone($this, ['legalName' => $seller->legalName, 'address' => $seller->address, 'vatNumber' => $seller->vatNumber, 'companyNumber' => $seller->companyNumber, 'phone' => $seller->phone, 'email' => $seller->email]);
+    }
 }

@@ -77,7 +77,7 @@ final readonly class GiftCardSales
         $this->transactions->run(function () use ($made, $now, $orderId): void {
             foreach ($made as [, $card]) {
                 $this->cards->save($card);
-                $this->cards->add(new GiftCardEntry($card->id(), $card->initial(), \sprintf('Bought with order #%d', $orderId), $now, $orderId));
+                $this->cards->add(GiftCardEntry::opening($card, \sprintf('Bought with order #%d', $orderId), $now, $orderId));
             }
         });
         $unsent = [];

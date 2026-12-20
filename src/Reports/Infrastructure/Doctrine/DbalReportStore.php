@@ -11,6 +11,7 @@ use OrillaCart\Reports\Domain\GivenRefund;
 use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldLine;
 use OrillaCart\Reports\Domain\UsedCoupon;
+use OrillaCart\Shared\Persistence\Doctrine\InsertedRows;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -133,12 +134,6 @@ final readonly class DbalReportStore implements ReportStore
      */
     private function insert(string $table, array $columns, array $rows): void
     {
-        $row = '(' . implode(', ', array_fill(0, \count($columns), '?')) . ')';
-        foreach (array_chunk($rows, self::CHUNK) as $chunk) {
-            $this->tables->connection()->executeStatement(
-                \sprintf('INSERT INTO %s (%s) VALUES %s', $table, implode(', ', $columns), implode(', ', array_fill(0, \count($chunk), $row))),
-                array_merge(...$chunk),
-            );
-        }
+        InsertedRows::insert($this->tables->connection(), $table, $columns, $rows, self::CHUNK);
     }
 }

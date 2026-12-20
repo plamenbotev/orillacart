@@ -14,7 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'attributes')]
-class Attribute
+class Attribute implements Positioned
 {
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
@@ -119,10 +119,7 @@ class Attribute
      */
     public function options(): array
     {
-        $options = array_values($this->options->toArray());
-        usort($options, static fn(AttributeOption $a, AttributeOption $b): int => [$a->position(), $a->isSaved() ? $a->id() : PHP_INT_MAX] <=> [$b->position(), $b->isSaved() ? $b->id() : PHP_INT_MAX]);
-
-        return $options;
+        return DisplayOrder::sorted($this->options->toArray());
     }
 
     /**

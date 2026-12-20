@@ -19,10 +19,7 @@ trait AttributeOwner
      */
     public function ownAttributes(): array
     {
-        $attributes = array_values($this->attributes->toArray());
-        usort($attributes, static fn(Attribute $a, Attribute $b): int => [$a->position(), $a->isSaved() ? $a->id() : PHP_INT_MAX] <=> [$b->position(), $b->isSaved() ? $b->id() : PHP_INT_MAX]);
-
-        return $attributes;
+        return DisplayOrder::sorted($this->attributes->toArray());
     }
 
     /**

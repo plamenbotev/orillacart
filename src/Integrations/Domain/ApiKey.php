@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
+use OrillaCart\Shared\Domain\LastUse;
 
 /**
  * A key an integration (an accounting app, a warehouse, a script) calls the shop's API with, as the shop manager
@@ -145,7 +146,7 @@ class ApiKey
     /** @return bool whether it was not used within the minute before, so the use is worth saving */
     public function use(\DateTimeImmutable $at): bool
     {
-        if ($this->lastUsedAt !== null && $at->getTimestamp() - $this->lastUsedAt->getTimestamp() < 60) {
+        if (!LastUse::worthWriting($this->lastUsedAt, $at, 60)) {
             return false;
         }
         $this->lastUsedAt = $at;

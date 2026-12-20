@@ -1,6 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 
 import type { FieldTranslations } from '../shared/Translations';
+import { saveRecord } from '../shared/api';
 
 /** A filter shoppers see on the shop page, over the attributes with these names. */
 export interface SearchFilter {
@@ -37,11 +38,7 @@ export function saveFilter(
 	id: number | null,
 	input: SearchFilterInput
 ): Promise< SearchFilter > {
-	return apiFetch< SearchFilter >( {
-		path: id === null ? PATH : `${ PATH }/${ id }`,
-		method: id === null ? 'POST' : 'PUT',
-		data: input,
-	} );
+	return saveRecord< SearchFilter >( PATH, id, input );
 }
 
 export function deleteFilter( id: number ): Promise< unknown > {

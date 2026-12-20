@@ -13,6 +13,7 @@ use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Http\SiteCookies;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 
@@ -21,8 +22,9 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
  * puts the coupon the reminder offered in the cart (?orillacart_coupon=its code), and shows the cart without them.
  * A customer's cart is theirs after logging in, which the link leads through.
  *
- * Opening the link asks first, with a button that posts back to it: the link works once, and a mail scanner or a
- * preview that opens every link must not use it up before its owner does. A browser that holds a filled cart keeps
+ * Opening the link asks first, with a button that posts back to it (AskFirst): the link works once, and a mail
+ * scanner or a preview that opens every link must not use it up before its owner does; another site's page must
+ * not post the answer for the visitor, nor frame the button. A browser that holds a filled cart keeps
  * it, with the reminded cart's items added (CartJoins::recover()).
  */
 #[AsHook('template_redirect', priority: 0)]
@@ -57,9 +59,15 @@ final readonly class CartFromReminder implements CartLinks
         if (!\is_string($token) && !\is_string($coupon)) {
             return;
         }
+        AskFirst::protect();
         if (\is_string($token) && preg_match('/^[a-f0-9]{64}$/', $token) === 1) {
-            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || ($_POST[self::CONFIRM] ?? null) !== '1') {
-                $this->ask();
+            if (!AskFirst::confirmed(self::CONFIRM)) {
+                AskFirst::ask(
+                    __('Bring back the cart you left at checkout to this browser? Items already in your cart here stay, and the reminded ones join them. The link works once.', 'orillacart'),
+                    self::CONFIRM,
+                    __('Bring back my cart', 'orillacart'),
+                    __('Your cart', 'orillacart'),
+                );
             }
             $this->give($this->carts->recover($token, $this->shopper->cart()));
         }
@@ -71,21 +79,6 @@ final readonly class CartFromReminder implements CartLinks
         }
         wp_safe_redirect(remove_query_arg([self::RECOVER, self::COUPON]), 303);
         exit;
-    }
-
-    /** The page that asks before the link is used: one button, posting back to the same address. */
-    private function ask(): never
-    {
-        nocache_headers();
-        header('X-Robots-Tag: noindex');
-        header('Referrer-Policy: no-referrer');
-        $form = \sprintf(
-            '<p>%s</p><form method="post"><input type="hidden" name="%s" value="1"><p><button type="submit" class="button">%s</button></p></form>',
-            esc_html__('Bring back the cart you left at checkout to this browser? Items already in your cart here stay, and the reminded ones join them. The link works once.', 'orillacart'),
-            esc_attr(self::CONFIRM),
-            esc_html__('Bring back my cart', 'orillacart'),
-        );
-        wp_die($form, esc_html__('Your cart', 'orillacart'), ['response' => 200]);
     }
 
     /** The cart's token to the browser, and to the rest of this request. */

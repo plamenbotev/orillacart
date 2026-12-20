@@ -6,46 +6,40 @@
 import { __, sprintf } from '@wordpress/i18n';
 
 import { api } from './api';
-import { failure, formBody, showMessage } from './dom';
+import { bindSubmit } from './submit';
+import { formBody, showMessage } from './dom';
 import { refreshCartCount } from './product';
-import { isSending, send } from './send';
 import { isWebUrl } from './web-url';
 
 type Placed = { receipt_url: string; redirect_url: string | null };
 
 export function bindPayNow( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		const payment =
-			form.querySelector< HTMLInputElement >( '[name="payment"]:checked' )
-				?.value ?? '';
-		// To the provider, or the receipt anew: Back from there opens the form again.
-		const result = await send(
-			form,
-			() =>
-				api< Placed >(
-					'POST',
-					`/receipts/${ form.dataset.orillacartPayNow ?? '' }/payment`,
-					{ payment }
-				),
-			{ leaves: ( answer ) => answer.ok }
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+	bindSubmit(
+		form,
+		() =>
+			api< Placed >(
+				'POST',
+				`/receipts/${ form.dataset.orillacartPayNow ?? '' }/payment`,
+				{
+					payment:
+						form.querySelector< HTMLInputElement >(
+							'[name="payment"]:checked'
+						)?.value ?? '',
+				}
+			),
+		( placed ) => {
 			if (
-				result.data.redirect_url !== null &&
-				isWebUrl( result.data.redirect_url )
+				placed.redirect_url !== null &&
+				isWebUrl( placed.redirect_url )
 			) {
-				window.location.assign( result.data.redirect_url );
+				window.location.assign( placed.redirect_url );
 			} else {
 				window.location.reload();
 			}
-			return;
-		}
-		showMessage( form, failure( result ), 'error' );
-	} );
+		},
+		// To the provider, or the receipt anew: Back from there opens the form again.
+		{ leaves: ( answer ) => answer.ok }
+	);
 }
 
 /**
@@ -53,25 +47,18 @@ export function bindPayNow( form: HTMLFormElement ): void {
  * @param form The expired receipt's form.
  */
 export function bindReceiptLink( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		const result = await send( form, () =>
-			api( 'POST', '/receipts/link', formBody( form ) )
-		);
-		if ( result === null ) {
-			return;
-		}
-		showMessage(
-			form,
-			result.ok
-				? __(
-						'If the link was ours, a new one is on its way to the order’s email.',
-						'orillacart'
-					)
-				: failure( result ),
-			result.ok ? 'success' : 'error'
-		);
-	} );
+	bindSubmit(
+		form,
+		() => api( 'POST', '/receipts/link', formBody( form ) ),
+		() =>
+			showMessage(
+				form,
+				__(
+					'If the link was ours, a new one is on its way to the order’s email.',
+					'orillacart'
+				)
+			)
+	);
 }
 
 /**
@@ -80,55 +67,47 @@ export function bindReceiptLink( form: HTMLFormElement ): void {
  * @param form The receipt's order-again form.
  */
 export function bindReorder( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		const cart = form.dataset.orillacartCartUrl;
-		const result = await send(
-			form,
-			() =>
-				api< { missed: string[] } >(
-					'POST',
-					`/receipts/${ form.dataset.orillacartReorder ?? '' }/reorder`
-				),
-			// All in the cart: on to it, and Back opens the form again.
-			{
-				leaves: ( answer ) =>
-					answer.ok &&
-					answer.data.missed.length === 0 &&
-					cart !== undefined &&
-					cart !== '',
+	const cart = form.dataset.orillacartCartUrl;
+	bindSubmit(
+		form,
+		() =>
+			api< { missed: string[] } >(
+				'POST',
+				`/receipts/${ form.dataset.orillacartReorder ?? '' }/reorder`
+			),
+		( { missed } ) => {
+			void refreshCartCount();
+			if ( missed.length === 0 && cart ) {
+				window.location.assign( cart );
+				return;
 			}
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( ! result.ok ) {
-			showMessage( form, failure( result ), 'error' );
-			return;
-		}
-		void refreshCartCount();
-		if ( result.data.missed.length === 0 && cart ) {
-			window.location.assign( cart );
-			return;
-		}
-		showMessage(
-			form,
-			result.data.missed.length === 0
-				? __( 'The items are in your cart.', 'orillacart' )
-				: sprintf(
-						/* translators: %s: the names of the products, separated by commas */
-						__(
-							'These are not for sale now, or not in stock: %s. The rest are in your cart.',
-							'orillacart'
+			showMessage(
+				form,
+				missed.length === 0
+					? __( 'The items are in your cart.', 'orillacart' )
+					: sprintf(
+							/* translators: %s: the names of the products, separated by commas */
+							__(
+								'These are not for sale now, or not in stock: %s. The rest are in your cart.',
+								'orillacart'
+							),
+							missed.join( ', ' )
 						),
-						result.data.missed.join( ', ' )
-					),
-			result.data.missed.length === 0 ? 'success' : 'error',
-			cart
-				? { url: cart, label: __( 'Go to the cart', 'orillacart' ) }
-				: undefined
-		);
-	} );
+				missed.length === 0 ? 'success' : 'error',
+				cart
+					? { url: cart, label: __( 'Go to the cart', 'orillacart' ) }
+					: undefined
+			);
+		},
+		// All in the cart: on to it, and Back opens the form again.
+		{
+			leaves: ( answer ) =>
+				answer.ok &&
+				answer.data.missed.length === 0 &&
+				cart !== undefined &&
+				cart !== '',
+		}
+	);
 }
 
 /**
@@ -136,48 +115,41 @@ export function bindReorder( form: HTMLFormElement ): void {
  * @param form The receipt's return form.
  */
 export function bindReturn( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		if ( isSending( form ) ) {
-			return;
-		}
-		const items = Array.from(
-			form.querySelectorAll< HTMLSelectElement >(
-				'[data-orillacart-return-line]'
+	bindSubmit(
+		form,
+		async () => {
+			const items = Array.from(
+				form.querySelectorAll< HTMLSelectElement >(
+					'[data-orillacart-return-line]'
+				)
 			)
-		)
-			.map( ( select ) => ( {
-				line: Number( select.dataset.orillacartReturnLine ),
-				quantity: Number( select.value ),
-			} ) )
-			.filter( ( item ) => item.quantity > 0 );
-		if ( items.length === 0 ) {
-			showMessage(
-				form,
-				__( 'Choose how many of an item to send back.', 'orillacart' ),
-				'error'
+				.map( ( select ) => ( {
+					line: Number( select.dataset.orillacartReturnLine ),
+					quantity: Number( select.value ),
+				} ) )
+				.filter( ( item ) => item.quantity > 0 );
+			if ( items.length === 0 ) {
+				showMessage(
+					form,
+					__(
+						'Choose how many of an item to send back.',
+						'orillacart'
+					),
+					'error'
+				);
+				return null;
+			}
+			const body = formBody( form );
+			return api(
+				'POST',
+				`/receipts/${ form.dataset.orillacartReturn ?? '' }/returns`,
+				{ items, reason: body.reason, comment: body.comment ?? '' }
 			);
-			return;
-		}
-		const body = formBody( form );
-		const result = await send(
-			form,
-			() =>
-				api(
-					'POST',
-					`/receipts/${ form.dataset.orillacartReturn ?? '' }/returns`,
-					{ items, reason: body.reason, comment: body.comment ?? '' }
-				),
-			{ leaves: ( answer ) => answer.ok }
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+		},
+		() => {
 			window.location.hash = 'returns';
 			window.location.reload();
-			return;
-		}
-		showMessage( form, failure( result ), 'error' );
-	} );
+		},
+		{ leaves: ( answer ) => answer.ok }
+	);
 }

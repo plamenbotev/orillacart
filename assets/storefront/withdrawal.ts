@@ -7,8 +7,8 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api } from './api';
-import { clearErrors, failure, showErrors, showMessage } from './dom';
-import { isSending, send } from './send';
+import { bindSubmit } from './submit';
+import { failure, showMessage } from './dom';
 
 interface Withdrawable {
 	number: number;
@@ -31,31 +31,22 @@ interface Withdrawn {
 export function bindWithdrawalAsk( form: HTMLFormElement ): void {
 	const field = ( name: string ) =>
 		form.querySelector< HTMLInputElement >( `[name="${ name }"]` );
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const result = await send( form, () =>
+	bindSubmit(
+		form,
+		() =>
 			api< { message: string } >( 'POST', '/withdrawals/links', {
 				number: Number( field( 'number' )?.value ) || 0,
 				email: field( 'email' )?.value ?? '',
-			} )
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( ! result.ok ) {
-			const unplaced = showErrors( form, result.violations );
-			showMessage( form, failure( result, unplaced ), 'error' );
-			return;
-		}
-		showMessage(
-			form,
-			__(
-				'If an order has this number and email, the link to withdraw from it is on its way to that email. Follow it to choose what you withdraw from and confirm.',
-				'orillacart'
+			} ),
+		() =>
+			showMessage(
+				form,
+				__(
+					'If an order has this number and email, the link to withdraw from it is on its way to that email. Follow it to choose what you withdraw from and confirm.',
+					'orillacart'
+				)
 			)
-		);
-	} );
+	);
 }
 
 /**
@@ -117,62 +108,50 @@ export function bindWithdrawal( form: HTMLFormElement ): void {
 	};
 	void find();
 
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		if ( isSending( form ) ) {
-			return;
-		}
-		// The items are named, never an empty list: the server would refuse one, and the consumer withdraws from
-		// what they see chosen, not from what had not loaded yet.
-		if ( found === null ) {
-			showMessage(
-				form,
-				__(
-					'The order’s items are not shown yet. Wait until they are, then confirm.',
-					'orillacart'
-				),
-				'error'
-			);
-			return;
-		}
-		const chosen = Array.from(
-			lines?.querySelectorAll< HTMLSelectElement >( 'select' ) ?? []
-		)
-			.map( ( select ) => ( {
-				line: Number( select.dataset.line ),
-				quantity: Number( select.value ),
-			} ) )
-			.filter( ( item ) => item.quantity > 0 );
-		if ( chosen.length === 0 ) {
-			showMessage(
-				form,
-				__(
-					'Choose how many of at least one item you withdraw from.',
-					'orillacart'
-				),
-				'error'
-			);
-			return;
-		}
-		const result = await send( form, () =>
-			api< Withdrawn >( 'POST', '/withdrawals', {
+	bindSubmit(
+		form,
+		async () => {
+			// The items are named, never an empty list: the server would refuse one, and the consumer withdraws
+			// from what they see chosen, not from what had not loaded yet.
+			if ( found === null ) {
+				showMessage(
+					form,
+					__(
+						'The order’s items are not shown yet. Wait until they are, then confirm.',
+						'orillacart'
+					),
+					'error'
+				);
+				return null;
+			}
+			const chosen = Array.from(
+				lines?.querySelectorAll< HTMLSelectElement >( 'select' ) ?? []
+			)
+				.map( ( select ) => ( {
+					line: Number( select.dataset.line ),
+					quantity: Number( select.value ),
+				} ) )
+				.filter( ( item ) => item.quantity > 0 );
+			if ( chosen.length === 0 ) {
+				showMessage(
+					form,
+					__(
+						'Choose how many of at least one item you withdraw from.',
+						'orillacart'
+					),
+					'error'
+				);
+				return null;
+			}
+			return api< Withdrawn >( 'POST', '/withdrawals', {
 				token,
 				name: field( 'name' )?.value ?? '',
 				confirmation_email: field( 'confirmation_email' )?.value ?? '',
 				items: chosen,
-			} )
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( ! result.ok ) {
-			const unplaced = showErrors( form, result.violations );
-			showMessage( form, failure( result, unplaced ), 'error' );
-			return;
-		}
-		done( form, result.data );
-	} );
+			} );
+		},
+		( withdrawn ) => done( form, withdrawn )
+	);
 }
 
 /**

@@ -88,7 +88,7 @@ final readonly class ProductRows
      */
     public function read(array $row): ReadRow
     {
-        $row = array_map(self::cell(...), $row);
+        $row = array_map(CsvFile::read(...), $row);
         $zone = $this->calendar->timezone();
         [$productId, $variationId] = $this->target($row);
         $status = self::status($row);
@@ -417,16 +417,6 @@ final readonly class ProductRows
         }
 
         throw new ExchangeRuleViolation('There is no variation %d.', 'orillacart_unknown_variation', values: [$variationId]);
-    }
-
-    /**
-     * What the file has in the cell: without the apostrophe the export puts before what looks like a formula.
-     */
-    private static function cell(string $value): string
-    {
-        $value = trim($value);
-
-        return str_starts_with($value, "'") && preg_match(CsvFile::FORMULA, substr($value, 1)) === 1 ? substr($value, 1) : $value;
     }
 
     /** @param array<string, string> $row */

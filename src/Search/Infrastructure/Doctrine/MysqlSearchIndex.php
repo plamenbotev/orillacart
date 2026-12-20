@@ -12,6 +12,7 @@ use OrillaCart\Search\Application\Dto\DocumentVariant;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
+use OrillaCart\Shared\Persistence\Doctrine\InsertedRows;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
 
@@ -111,13 +112,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
      */
     private function insert(Connection $connection, string $table, array $columns, array $rows): void
     {
-        $row = '(' . implode(', ', array_fill(0, \count($columns), '?')) . ')';
-        foreach (array_chunk($rows, self::CHUNK) as $chunk) {
-            $connection->executeStatement(
-                \sprintf('INSERT INTO %s (%s) VALUES %s', $table, implode(', ', $columns), implode(', ', array_fill(0, \count($chunk), $row))),
-                array_merge(...$chunk),
-            );
-        }
+        InsertedRows::insert($connection, $table, $columns, $rows, self::CHUNK);
     }
 
     /**

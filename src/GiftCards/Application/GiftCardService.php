@@ -83,7 +83,7 @@ final readonly class GiftCardService implements StoreCredit
         $card = GiftCard::issue($code, Money::of($command->amount), $this->shop->current()->currency, $now, $expires, new GiftCardRecipient($command->recipientName, $command->recipientEmail, $command->message));
         $this->transactions->run(function () use ($card, $now, $userId): void {
             $this->cards->save($card);
-            $this->cards->add(new GiftCardEntry($card->id(), $card->initial(), 'Made by the shop', $now, null, $userId));
+            $this->cards->add(GiftCardEntry::opening($card, 'Made by the shop', $now, null, $userId));
         });
 
         return new IssuedGiftCardView((string) $code, GiftCardView::of($card), $this->send($card, $code));
@@ -188,7 +188,7 @@ final readonly class GiftCardService implements StoreCredit
         $code = GiftCardCode::generate();
         $card = GiftCard::issue($code, $refund->amount, $refund->currency, $now, null, new GiftCardRecipient($refund->name, $refund->email));
         $this->cards->save($card);
-        $this->cards->add(new GiftCardEntry($card->id(), $refund->amount, $note, $now, $refund->orderId, $refund->userId));
+        $this->cards->add(GiftCardEntry::opening($card, $note, $now, $refund->orderId, $refund->userId));
 
         return new StoreCreditGiven(\sprintf('as gift card ····%s, sent to %s', $card->codeEnd(), $refund->email), fn(): bool => $this->send($card, $code, $refund->locale));
     }

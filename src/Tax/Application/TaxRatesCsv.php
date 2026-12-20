@@ -144,7 +144,7 @@ final readonly class TaxRatesCsv
                 if ($cells === [null] || $cells === ['']) {
                     continue;
                 }
-                $cells = array_map(static fn(?string $cell): string => self::cell($cell ?? ''), $cells);
+                $cells = array_map(static fn(?string $cell): string => CsvFile::read($cell ?? ''), $cells);
                 if ($row === 1 && preg_match('/^[A-Z]{2}$/', strtoupper($cells[0])) !== 1) {
                     continue;
                 }
@@ -249,16 +249,6 @@ final readonly class TaxRatesCsv
         $cities = $a->cities === [] || $b->cities === [] || array_intersect($a->cities, $b->cities) !== [];
 
         return $postcodes && $cities;
-    }
-
-    /**
-     * A cell as typed: the apostrophe an export puts before what looks like a formula comes off.
-     */
-    private static function cell(string $cell): string
-    {
-        $cell = trim($cell);
-
-        return str_starts_with($cell, "'") && preg_match(CsvFile::FORMULA, substr($cell, 1)) === 1 ? substr($cell, 1) : $cell;
     }
 
     /**

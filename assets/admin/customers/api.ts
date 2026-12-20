@@ -3,6 +3,7 @@ import { addQueryArgs } from '@wordpress/url';
 
 import type { Address } from '../shared/address';
 import { recordKey } from '../shared/extensionFieldsApi';
+import { saveRecord } from '../shared/api';
 
 export interface Customer {
 	/** The enabled extensions' fields on it, by extension (design 56); only in one record's view. */
@@ -153,14 +154,11 @@ export function saveAddress(
 	address: Address,
 	uses: { billing: boolean; shipping: boolean }
 ): Promise< Customer > {
-	return apiFetch< Customer >( {
-		path:
-			addressId === null
-				? `${ BASE }/customers/${ id }/addresses`
-				: `${ BASE }/customers/${ id }/addresses/${ addressId }`,
-		method: addressId === null ? 'POST' : 'PUT',
-		data: { address, ...uses },
-	} );
+	return saveRecord< Customer >(
+		`${ BASE }/customers/${ id }/addresses`,
+		addressId,
+		{ address, ...uses }
+	);
 }
 
 export function removeAddress(
@@ -307,13 +305,8 @@ export function saveGroup(
 	id: number | null,
 	name: string
 ): Promise< CustomerGroup > {
-	return apiFetch< CustomerGroup >( {
-		path:
-			id === null
-				? `${ BASE }/customer-groups`
-				: `${ BASE }/customer-groups/${ id }`,
-		method: id === null ? 'POST' : 'PUT',
-		data: { name },
+	return saveRecord< CustomerGroup >( `${ BASE }/customer-groups`, id, {
+		name,
 	} );
 }
 

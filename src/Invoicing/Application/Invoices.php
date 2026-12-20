@@ -245,68 +245,19 @@ final readonly class Invoices
             return $current;
         }
 
-        return $this->updateSettings(new UpdateInvoiceSettings(
-            $current->legalName,
-            $current->address,
-            $current->vatNumber,
-            $current->companyNumber,
-            $current->bankDetails,
-            trim($current->footer . "\n" . trim($note)),
-            $current->invoicePrefix,
-            $current->creditNotePrefix,
-            $current->yearly,
-            $current->attachToEmails,
-            $current->eInvoices,
-            $current->phone,
-            $current->email,
-            $current->peppolId,
-        ));
+        return $this->updateSettings(UpdateInvoiceSettings::keeping($current)->withFooter(trim($current->footer . "\n" . trim($note))));
     }
 
     /** The bank account invoices give, the other invoice settings as they are. */
     public function changeBankDetails(string $details): InvoiceSettingsView
     {
-        $current = $this->settings();
-
-        return $this->updateSettings(new UpdateInvoiceSettings(
-            $current->legalName,
-            $current->address,
-            $current->vatNumber,
-            $current->companyNumber,
-            $details,
-            $current->footer,
-            $current->invoicePrefix,
-            $current->creditNotePrefix,
-            $current->yearly,
-            $current->attachToEmails,
-            $current->eInvoices,
-            $current->phone,
-            $current->email,
-            $current->peppolId,
-        ));
+        return $this->updateSettings(UpdateInvoiceSettings::keeping($this->settings())->withBankDetails($details));
     }
 
     /** The seller invoices name, the other invoice settings as they are. */
     public function changeSeller(Seller $seller): InvoiceSettingsView
     {
-        $current = $this->settings();
-
-        return $this->updateSettings(new UpdateInvoiceSettings(
-            $seller->legalName,
-            $seller->address,
-            $seller->vatNumber,
-            $seller->companyNumber,
-            $current->bankDetails,
-            $current->footer,
-            $current->invoicePrefix,
-            $current->creditNotePrefix,
-            $current->yearly,
-            $current->attachToEmails,
-            $current->eInvoices,
-            $seller->phone,
-            $seller->email,
-            $current->peppolId,
-        ));
+        return $this->updateSettings(UpdateInvoiceSettings::keeping($this->settings())->withSeller($seller));
     }
 
     /**

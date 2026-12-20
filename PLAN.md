@@ -1679,21 +1679,25 @@ each with the findings it closes. "F" numbers are the review's.
 | ⬜ | 1202 | P4 | Import registrations and low-stock alerts roll back with a failed transaction in tests but are not wired to the test shop's transactions; wire them | |
 | ⬜ | 1203 | P4 | The search engine writes its "OpenSearch is down" option on a search request, outside any transaction; harmless, but make it a deliberate, documented choice | |
 | ⬜ | 1204 | P4 | Polylang and WPML are not on the test site, so the language parts are held by contract only for a one-language shop; install them there and run the contracts on both | |
-| ✅ | 1205 | P3 | jscpd finds only code copied word for word. `bin/look-alikes` finds a rule written again with other names, a changed line, inline in a larger function, or by calling the same things; `bin/check` fails on one across files, on this machine only (not in CI), unless `tools/code-graph/look-alikes.toml` names it with why. graphify is pinned in the repository (`bin/graphify`) | |
-| ⬜ | 1206 | P2 | The rule for replacing a refresh token, and for accepting the old one for a few seconds, is written twice word for word (shoppers' agent links and API tokens): a security fix to one would miss the other. So is how often a token's last use is written. Give them one owner both use | |
-| ⬜ | 1207 | P3 | Taking off the apostrophe that the export puts before anything that looks like a spreadsheet formula is written twice (product import, tax rate import); move it into the CSV reader both use | |
-| ⬜ | 1208 | P3 | Twelve storefront forms each write out "send, then show the field errors or the message" themselves, and already do it in different orders; one helper should own it | |
-| ⬜ | 1209 | P3 | Issuing a gift card (bought with an order, or made by the shop) saves the card and writes its first ledger line in two places; one method should do both | |
-| ⬜ | 1210 | P4 | A random UUID is made by hand in two places (agents' order updates, the scripts' `crypto.uuid`); keep one | |
-| ⬜ | 1211 | P4 | The coupon box and the gift card box on the cart and checkout repeat the same apply, remove and Enter-key code; one helper for a box that takes a code | |
-| ⬜ | 1212 | P4 | When the shop changes its weight or size unit, two listeners each work out the conversion factors (products, shipping rates); work them out once | |
-| ⬜ | 1213 | P4 | The two guards that refuse writes outside a transaction (Doctrine's saves, statements written by hand) each keep their own copy of the count of open transactions; share one | |
-| ⬜ | 1214 | P4 | Attributes and their options are put in display order by the same comparison in two places; give it one owner | |
-| ⬜ | 1215 | P2 | The page that asks "bring back my cart?" from a reminder email has drifted from its copy for an agent's cart: it can be shown inside another site's frame, and it takes the answer from a form posted by any site, so another site can bring a cart of its choosing into a shopper's browser without a click. The agent's page refuses both. Give the page that asks before a link is used one owner, with both safeguards | |
-| ⬜ | 1216 | P4 | Six admin screens each write "send a new record, or the changes to an existing one" themselves; one helper | |
-| ⬜ | 1217 | P4 | Changing the seller or the bank account on invoices copies each of the other 12 invoice settings by hand; a setting added later could be lost in one of the copies | |
-| ⬜ | 1218 | P4 | Writing many rows in chunks is written twice (reports, search index); one owner | |
-| ⬜ | 1219 | P4 | Three mail jobs each decide what to do when their letter cannot be written or sent; one owner for that decision | |
+| ✅ | 1205 | P3 | jscpd finds only code copied word for word. `bin/look-alikes` finds a rule written again with other names, a changed line, inline in a larger function, or by calling the same things; `bin/check` fails on one across files, on this machine only (not in CI), unless `tools/code-graph/look-alikes.toml` names it with why. graphify is pinned in the repository (`bin/graphify`) | ce19921a |
+| ✅ | 1206 | P2 | The rule for replacing a refresh token, and for accepting the old one for a few seconds, is written twice word for word (shoppers' agent links and API tokens): a security fix to one would miss the other. So is how often a token's last use is written. Give them one owner both use | |
+| ✅ | 1207 | P3 | Taking off the apostrophe that the export puts before anything that looks like a spreadsheet formula is written twice (product import, tax rate import); move it into the CSV reader both use | |
+| ✅ | 1208 | P3 | Twelve storefront forms each write out "send, then show the field errors or the message" themselves, and already do it in different orders; one helper should own it | |
+| ✅ | 1209 | P3 | Issuing a gift card (bought with an order, or made by the shop) saves the card and writes its first ledger line in two places; one method should do both | |
+| ✅ | 1210 | P4 | A random UUID is made by hand in two places (agents' order updates, the scripts' `crypto.uuid`); keep one | |
+| ✅ | 1211 | P4 | The coupon box and the gift card box on the cart and checkout repeat the same apply, remove and Enter-key code; one helper for a box that takes a code | |
+| ✅ | 1212 | P4 | When the shop changes its weight or size unit, two listeners each work out the conversion factors (products, shipping rates); work them out once | |
+| ✅ | 1213 | P4 | The two guards that refuse writes outside a transaction (Doctrine's saves, statements written by hand) each keep their own copy of the count of open transactions; share one | |
+| ✅ | 1214 | P4 | Attributes and their options are put in display order by the same comparison in two places; give it one owner | |
+| ✅ | 1215 | P2 | The page that asks "bring back my cart?" from a reminder email has drifted from its copy for an agent's cart: it can be shown inside another site's frame, and it takes the answer from a form posted by any site, so another site can bring a cart of its choosing into a shopper's browser without a click. The agent's page refuses both. Give the page that asks before a link is used one owner, with both safeguards | |
+| ✅ | 1216 | P4 | Six admin screens each write "send a new record, or the changes to an existing one" themselves; one helper | |
+| ✅ | 1217 | P4 | Changing the seller or the bank account on invoices copies each of the other 12 invoice settings by hand; a setting added later could be lost in one of the copies | |
+| ✅ | 1218 | P4 | Writing many rows in chunks is written twice (reports, search index); one owner | |
+| ✅ | 1219 | P4 | Three mail jobs each decide what to do when their letter cannot be written or sent; one owner for that decision | |
+| ⬜ | 1220 | P3 | The exemption mail test sends every email waiting on the test site, so emails left there by the browser tests (a shop's new-order letters) make it fail; it should send and count only what it queued | |
+| ⬜ | 1221 | P3 | When the browser test that sets up a German shop stops midway (a dropped connection), it never puts the test site's settings back, and the integration tests that follow see a German shop and fail; the settings should be put back even then | |
+| ⬜ | 1222 | P3 | On a freshly reset test site, two integration tests fail in a full run and pass alone (an order searched by its number finds its neighbours too; a settings save whose commit fails is not seen failing); find what earlier tests leave them and make them independent | |
+| ⬜ | 1223 | P3 | The test that sends a checkout session's key three times at once failed once in a full run and passes alone every time; find the timing it depends on | |
 
 ## Deliberately not carried over
 

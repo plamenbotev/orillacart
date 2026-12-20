@@ -9,6 +9,7 @@ use OrillaCart\Agents\Application\Dto\LinkRequest;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 
 /**
  * Where a buyer says whether a platform's agents may shop here as them (design 76): the authorization endpoint
@@ -37,14 +38,7 @@ final readonly class AgentLinkConsent
         if (($_GET[WordPressAgentEndpoints::LINK] ?? null) !== '1') {
             return;
         }
-        nocache_headers();
-        if (!headers_sent()) {
-            header('Referrer-Policy: no-referrer');
-            header('X-Robots-Tag: noindex');
-            // Shown in no frame of another site's, where a click could be led onto the button.
-            header('X-Frame-Options: DENY');
-            header("Content-Security-Policy: frame-ancestors 'none'");
-        }
+        AskFirst::protect();
         if (!$this->links->on()) {
             wp_die(esc_html__('This shop does not link accounts to assistants.', 'orillacart'), '', ['response' => 404]);
         }

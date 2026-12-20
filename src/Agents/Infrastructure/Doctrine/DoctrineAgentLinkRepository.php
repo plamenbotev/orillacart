@@ -29,12 +29,14 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 
     public function withAccessHash(string $hash): ?AgentLink
     {
-        return $this->entityManager->getRepository(AgentLink::class)->findOneBy(['accessHash' => $hash]);
+        $link = $this->entityManager->getRepository(AgentLink::class)->findOneBy(['tokens.accessHash' => $hash]);
+
+        return $link?->grants($hash) === true ? $link : null;
     }
 
     public function forRefresh(string $hash): ?AgentLink
     {
-        return $this->locked('refreshHash', $hash) ?? $this->locked('previousRefreshHash', $hash);
+        return $this->locked('tokens.refreshHash', $hash) ?? $this->locked('tokens.previousRefreshHash', $hash);
     }
 
     /**
@@ -99,7 +101,7 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 
     public function removeExpired(\DateTimeImmutable $before): int
     {
-        return $this->deleted('l.refreshExpiresAt < :value', $before);
+        return $this->deleted('l.tokens.refreshExpiresAt < :value', $before);
     }
 
     private function deleted(string $where, int|\DateTimeImmutable $value): int

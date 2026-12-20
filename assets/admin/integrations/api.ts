@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { saveRecord } from '../shared/api';
 
 /** The keys of the integrations' data in the page's cache (shared/query). */
 export const integrationKeys = {
@@ -129,11 +130,7 @@ export function saveWebhook(
 	id: number | null,
 	webhook: WebhookInput
 ): Promise< Webhook > {
-	return apiFetch( {
-		path: `/orillacart/v1/webhooks${ id === null ? '' : `/${ id }` }`,
-		method: id === null ? 'POST' : 'PUT',
-		data: webhook,
-	} );
+	return saveRecord< Webhook >( '/orillacart/v1/webhooks', id, webhook );
 }
 
 export function deleteWebhook( id: number ): Promise< void > {

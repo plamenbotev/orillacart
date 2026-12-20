@@ -4,8 +4,8 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
-import { send } from './send';
-import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
+import { bindSubmit } from './submit';
+import { formBody, showMessage } from './dom';
 
 /**
  * Sends the visitor's email for the product, or the variation chosen, and says it was taken.
@@ -13,30 +13,22 @@ import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
  * @param form The form, with data-product and, for a variation, data-variation.
  */
 export function bindBackInStock( form: HTMLFormElement ): void {
-	form.addEventListener( 'submit', async ( event ) => {
-		event.preventDefault();
-		clearErrors( form );
-		const variation = form.dataset.variation;
-		const result = await send( form, () =>
-			api< null >( 'POST', '/back-in-stock', {
+	bindSubmit(
+		form,
+		() => {
+			const variation = form.dataset.variation;
+			return api< null >( 'POST', '/back-in-stock', {
 				...formBody( form ),
 				product_id: Number( form.dataset.product ),
 				variation_id: variation ? Number( variation ) : null,
-			} )
-		);
-		if ( result === null ) {
-			return;
-		}
-		if ( result.ok ) {
+			} );
+		},
+		() =>
 			showMessage(
 				form,
 				__( 'We will email you once when it is back.', 'orillacart' )
-			);
-			return;
-		}
-		const unplaced = showErrors( form, result.violations );
-		showMessage( form, failure( result, unplaced ), 'error' );
-	} );
+			)
+	);
 }
 
 /**

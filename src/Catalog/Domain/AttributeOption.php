@@ -13,7 +13,7 @@ use OrillaCart\Shared\Domain\Money;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'attribute_options')]
-class AttributeOption
+class AttributeOption implements Positioned
 {
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
