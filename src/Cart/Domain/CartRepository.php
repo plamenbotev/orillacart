@@ -12,13 +12,22 @@ interface CartRepository
      */
     public function find(int $id, bool $lock = false): ?Cart;
 
-    public function findByToken(#[\SensitiveParameter] string $token): ?Cart;
+    /** @param bool $lock as find()'s: for work that changes the cart, whose first read of it is the locked one (PLAN 1127) */
+    public function findByToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart;
 
-    /** The cart a reminder's link brings back. */
-    public function findByRecoverToken(#[\SensitiveParameter] string $token): ?Cart;
+    /**
+     * The cart a reminder's link brings back.
+     *
+     * @param bool $lock as find()'s
+     */
+    public function findByRecoverToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart;
 
-    /** The customer's most recently changed cart. */
-    public function findByCustomer(int $customerId): ?Cart;
+    /**
+     * The customer's most recently changed cart.
+     *
+     * @param bool $lock as find()'s
+     */
+    public function findByCustomer(int $customerId, bool $lock = false): ?Cart;
 
     /**
      * Makes a visitor's cart the customer's, in one statement the database decides: of two requests that ask at

@@ -13,6 +13,7 @@ use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
 use PHPUnit\Framework\TestCase;
@@ -61,7 +62,7 @@ final class EmailSlotsTest extends TestCase
     private function environment(bool $email): Environment
     {
         $geography = new GeographyService(new InMemoryCountryRepository());
-        $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography);
+        $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography, new ImmediateTransactions());
         $twig = new Environment(new ArrayLoader());
         $twig->addExtension(new ShopExtension($settings, $geography));
         if ($email) {

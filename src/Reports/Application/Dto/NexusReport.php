@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * Where the shop may owe US states sales tax: its sales and orders in each state over the last twelve months,
  * this calendar year and the last, against the thresholds it set. States measure over one of these.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class NexusReport
 {
     /**

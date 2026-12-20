@@ -12,35 +12,37 @@ use Doctrine\DBAL\Driver\Statement as StatementInterface;
 
 final class Connection extends AbstractConnectionMiddleware
 {
-    private readonly LostTransaction $transaction;
     /** @var \WeakMap<object, true> the database connections whose locking reads were set to wait in line */
     private readonly \WeakMap $inLine;
 
     public function __construct(ConnectionInterface $wrappedConnection)
     {
         parent::__construct($wrappedConnection);
-        $this->transaction = new LostTransaction();
         $this->inLine = new \WeakMap();
     }
 
     public function prepare(string $sql): StatementInterface
     {
-        return new Statement($this->transaction->during(fn(): StatementInterface => StrictErrors::run(fn(): StatementInterface => parent::prepare($sql))), $this->transaction);
+        $transaction = $this->transaction();
+
+        return new Statement($transaction->during(fn(): StatementInterface => StrictErrors::run(fn(): StatementInterface => parent::prepare($sql))), $transaction);
     }
 
     public function query(string $sql): ResultInterface
     {
-        return new Result($this->transaction->during(fn(): ResultInterface => StrictErrors::run(fn(): ResultInterface => parent::query($sql))));
+        return new Result($this->transaction()->during(fn(): ResultInterface => StrictErrors::run(fn(): ResultInterface => parent::query($sql))));
     }
 
     public function exec(string $sql): int|string
     {
-        // The database rolled the whole transaction back, this savepoint with it: there is nothing left to undo.
-        if ($this->transaction->isLost() && preg_match('/^ROLLBACK TO SAVEPOINT \w+$/', $sql) === 1) {
+        // The database rolled the whole transaction back, this savepoint with it: there is nothing left to undo,
+        // and nothing to mark (the work's next statement is refused with the error).
+        $transaction = $this->transaction();
+        if ($transaction->isLost() && preg_match('/^(ROLLBACK TO )?SAVEPOINT \w+$/', $sql) === 1) {
             return 0;
         }
 
-        return $this->transaction->during(fn(): int|string => StrictErrors::run(fn(): int|string => parent::exec($sql)));
+        return $transaction->during(fn(): int|string => StrictErrors::run(fn(): int|string => parent::exec($sql)));
     }
 
     public function lastInsertId(): int|string
@@ -51,24 +53,40 @@ final class Connection extends AbstractConnectionMiddleware
     public function beginTransaction(): void
     {
         $this->waitInLine();
+        $transaction = $this->transaction();
         StrictErrors::run(fn() => parent::beginTransaction());
-        $this->transaction->began();
+        $transaction->began();
     }
 
     public function commit(): void
     {
-        // A transaction the database gave up has nothing to commit: saying it did would lose the work in silence.
-        $this->transaction->during(fn() => StrictErrors::run(fn() => parent::commit()));
-        $this->transaction->ended();
+        $transaction = $this->transaction();
+        try {
+            // A transaction the database gave up has nothing to commit: saying it did would lose the work in silence.
+            $transaction->during(fn() => StrictErrors::run(fn() => parent::commit()));
+        } finally {
+            // Ended either way: a commit that failed, or was refused, has ended the transaction on the server too.
+            $transaction->ended();
+        }
     }
 
     public function rollBack(): void
     {
+        $transaction = $this->transaction();
         try {
             StrictErrors::run(fn() => parent::rollBack());
         } finally {
-            $this->transaction->ended();
+            $transaction->ended();
         }
+    }
+
+    /** The transaction of the handle this connection runs on, which other connections may share (PLAN 1150). */
+    private function transaction(): LostTransaction
+    {
+        $native = $this->getNativeConnection();
+
+        // A mysqli connection; one without a handle of its own shares nothing.
+        return LostTransaction::on(\is_object($native) ? $native : $this);
     }
 
     /**

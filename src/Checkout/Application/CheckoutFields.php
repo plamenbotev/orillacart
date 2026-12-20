@@ -79,6 +79,43 @@ final readonly class CheckoutFields
     }
 
     /**
+     * The answers an order kept, as the add-ons' order adjusters read them when it is priced again: what the form
+     * sent. An order taken before 2026-12-20 kept only the words, as does an answer the shop corrected (PLAN 1130):
+     * for an add-on's question still asked, a ticked box ("Yes") is "1" again and a choice's label its value. The
+     * words stand for any other: a text, a question no longer asked, a shop form's, a label that reads otherwise now.
+     *
+     * @param list<OrderFieldView> $kept
+     *
+     * @return array<string, string> by field id
+     */
+    public function keptValues(array $kept): array
+    {
+        $values = [];
+        $asked = null;
+        foreach ($kept as $field) {
+            if ($field->value !== null) {
+                $values[$field->id] = $field->value;
+                continue;
+            }
+            $asked ??= array_column(array_map(static fn(CheckoutField $field): array => [$field->id, $field], $this->extensions->checkoutFields()), 1, 0);
+            $values[$field->id] = self::sent($asked[$field->id] ?? null, $field->answer);
+        }
+
+        return $values;
+    }
+
+    /** What the form sent for the words kept, told by the add-on's question; the words where they tell nothing. */
+    private static function sent(?CheckoutField $field, string $words): string
+    {
+        if ($field?->kind === CheckoutField::CHECKBOX) {
+            return $words === FieldAnswers::YES ? '1' : $words;
+        }
+        $value = $field?->kind === CheckoutField::CHOICE ? array_search($words, $field->choices, true) : false;
+
+        return $value === false ? $words : (string) $value;
+    }
+
+    /**
      * Each field as asked, with the add-on's own when it is one.
      *
      * @param list<ItemQuote> $items

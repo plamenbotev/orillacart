@@ -89,7 +89,9 @@ final class FreshEntitiesTest extends TestCase
 
     /**
      * A statement past the entities (a DQL or SQL UPDATE, an INSERT … ON DUPLICATE KEY UPDATE) that changes a
-     * versioned entity's rows counts its version up too: otherwise a copy read before it is saved over it.
+     * versioned entity's rows counts its version up too: otherwise a copy read before it is saved over it. The
+     * entity is found by its class in the method, or by the table a helper names (PLAN 1154: `{$this->table()}`
+     * hid DbalDeliveryBookings' statements).
      */
     public function testAStatementThatChangesAVersionedEntityMovesItsVersion(): void
     {
@@ -101,28 +103,101 @@ final class FreshEntitiesTest extends TestCase
         }
         $statements = 0;
         $unmoved = [];
-        foreach (self::sources('') as $path => $source) {
-            $methods = preg_split('/^    (?:public|private|protected)(?: static)? function /m', $source);
-            self::assertIsArray($methods);
-            foreach (\array_slice($methods, 1) as $method) {
-                $changes = preg_match('/(?<!FOR |KEY )\bUPDATE\b|->update\(\s*[A-Za-z\\\\]+::class|ON DUPLICATE KEY UPDATE (?!id = id|\w+ = \w+[,"\'])/', $method) === 1;
-                if (!$changes || preg_match_all('/\b([A-Z][A-Za-z]+)::class\b/', $method, $named) === 0) {
+        foreach (self::changingStatements() as [$path, $method, $shorts]) {
+            foreach ($shorts as $short) {
+                if (!isset($versioned[$short])) {
                     continue;
                 }
-                foreach (array_unique($named[1]) as $short) {
-                    if (!isset($versioned[$short])) {
-                        continue;
-                    }
-                    ++$statements;
-                    if (!str_contains($method, $versioned[$short])) {
-                        $unmoved[] = $path . ': ' . strtok($method, '(') . '() changes ' . $short;
-                    }
+                ++$statements;
+                if (!str_contains($method, $versioned[$short])) {
+                    $unmoved[] = $path . ': ' . strtok($method, '(') . '() changes ' . $short;
                 }
             }
         }
 
         self::assertGreaterThan(5, $statements, 'the test finds the statements it is about');
         self::assertSame([], $unmoved, 'a statement that changes a versioned entity sets its version to version + 1 too');
+    }
+
+    /**
+     * PLAN 1154: readOnly let through an entity whose rows a statement changes in place (a job claimed, a delivery
+     * slot booked). Doctrine never saves a readOnly copy, so no change is undone; but a copy loaded before the
+     * statement is stale. So such an entity is a table the SQL owns, never loaded through Doctrine, or the method
+     * that changes it reads the loaded copies again. One that is also loaded otherwise carries a version instead.
+     */
+    public function testAReadOnlyEntityChangedByAStatementIsNeverLoaded(): void
+    {
+        $readOnly = [];
+        foreach (self::entities() as $class => $metadata) {
+            if ($metadata->isReadOnly) {
+                $readOnly[substr($class, (int) strrpos($class, '\\') + 1)] = $class;
+            }
+        }
+        $changed = [];
+        foreach (self::changingStatements() as [, $method, $shorts]) {
+            foreach ($shorts as $short) {
+                // A method that reads the loaded copies again after its statement leaves none stale.
+                if (isset($readOnly[$short])) {
+                    $changed[$short] = ($changed[$short] ?? false) || (!str_contains($method, '->reread(') && !str_contains($method, '->refresh('));
+                }
+            }
+        }
+        $code = implode("\n", self::sources(''));
+        $loaded = [];
+        foreach (array_keys(array_filter($changed)) as $short) {
+            if (preg_match('/(?:->(?:find|getRepository|getReference|from|refresh|one|all)\(\s*|\bFROM \'\s*\.\s*)' . $short . '::class/', $code) === 1) {
+                $loaded[] = $readOnly[$short];
+            }
+        }
+
+        self::assertArrayHasKey('Job', $changed, 'the test finds the tables statements change in place');
+        self::assertArrayHasKey('DeliveryBooking', $changed, 'through a helper that names the table too');
+        self::assertSame([], $loaded, 'a readOnly entity a statement changes is never loaded through Doctrine: give it #[ORM\\Version] (and move it in the statement), or read it with SQL only');
+    }
+
+    /**
+     * Every method that changes rows past the entities, with the entities it may change: those named in it by class,
+     * and those whose table a helper it calls gives (a method that returns getClassMetadata(X::class)->getTableName()).
+     *
+     * @return list<array{string, string, list<string>}> the path, the method's source and the entities' short names
+     */
+    private static function changingStatements(): array
+    {
+        $sources = self::sources('');
+        $local = [];
+        $anywhere = [];
+        foreach ($sources as $path => $source) {
+            $methods = preg_split('/^    (?:public|private|protected)(?: static)? function /m', $source);
+            foreach (\array_slice(\is_array($methods) ? $methods : [], 1) as $method) {
+                if (str_contains($method, 'getTableName()') && preg_match_all('/getClassMetadata\(\s*([A-Z][A-Za-z]+)::class\s*\)/', $method, $named) > 0) {
+                    $name = (string) strtok($method, '(');
+                    $local[$path][$name] = array_values(array_unique([...$local[$path][$name] ?? [], ...$named[1]]));
+                    $anywhere[$name] = array_values(array_unique([...$anywhere[$name] ?? [], ...$named[1]]));
+                }
+            }
+        }
+        $found = [];
+        foreach ($sources as $path => $source) {
+            $methods = preg_split('/^    (?:public|private|protected)(?: static)? function /m', $source);
+            foreach (\array_slice(\is_array($methods) ? $methods : [], 1) as $method) {
+                if (preg_match('/(?<!FOR |KEY )\bUPDATE\b|->update\(\s*[A-Za-z\\\\]+::class|ON DUPLICATE KEY UPDATE (?!id = id|\w+ = \w+[,"\'])/', $method) !== 1) {
+                    continue;
+                }
+                preg_match_all('/\b([A-Z][A-Za-z]+)::class\b/', $method, $named);
+                $shorts = $named[1];
+                preg_match_all('/\$this->(\w+)\(/', $method, $own);
+                foreach ($own[1] as $helper) {
+                    $shorts = [...$shorts, ...$local[$path][$helper] ?? []];
+                }
+                preg_match_all('/\$this->\w+->(\w+)\(/', $method, $others);
+                foreach ($others[1] as $helper) {
+                    $shorts = [...$shorts, ...$anywhere[$helper] ?? []];
+                }
+                $found[] = [$path, $method, array_values(array_unique($shorts))];
+            }
+        }
+
+        return $found;
     }
 
     /**

@@ -83,4 +83,8 @@ It carries settings only. As the screen says: the shop's pages, its folders and 
 passwords and payment keys, stay with each site, and payment methods, carriers and tax rates are made on
 their own screens.
 
+The whole file is checked before any of it is kept. A part the shop cannot use is listed as refused and the
+rest is imported; if the import fails on the way, nothing of it is kept. A download method in the file is
+tested with your web server first, as the Downloads screen does, and kept only if it works.
+
 Next: Chapter 6, *Orders*.

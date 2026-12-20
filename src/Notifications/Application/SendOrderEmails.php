@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
@@ -24,7 +25,7 @@ use Psr\Log\LoggerInterface;
  * system took whose mark then failed is failed for the shop to look at, not tried again: it may have arrived. Only
  * a worker stopped between the two is left to try again, the one case a mail can go twice.
  */
-final readonly class SendOrderEmails implements JobHandler
+final readonly class SendOrderEmails implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'mail.order';
     /** How long sent jobs are remembered: longer than any job waits or is retried. */
@@ -123,6 +124,12 @@ final readonly class SendOrderEmails implements JobHandler
     public function forgetSent(): int
     {
         return $this->transactions->run(fn(): int => $this->sent->forgetBefore($this->clock->now()->sub(new \DateInterval(self::REMEMBER_FOR))));
+    }
+
+    /** The order, the kind of email and the note's id; a refund's details stay out. */
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['order' => true, 'kind' => true, 'note' => true]);
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

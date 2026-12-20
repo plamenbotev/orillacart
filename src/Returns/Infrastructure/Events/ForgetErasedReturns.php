@@ -6,6 +6,7 @@ namespace OrillaCart\Returns\Infrastructure\Events;
 
 use OrillaCart\Ordering\Domain\Event\OrderAnonymised;
 use OrillaCart\Returns\Domain\ReturnRepository;
+use OrillaCart\Shared\Persistence\Transactions;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
@@ -14,16 +15,19 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  */
 final readonly class ForgetErasedReturns
 {
-    public function __construct(private ReturnRepository $returns) {}
+    public function __construct(private ReturnRepository $returns, private Transactions $transactions) {}
 
     #[AsEventListener]
     public function anonymised(OrderAnonymised $event): void
     {
-        foreach ($this->returns->forOrder($event->orderId) as $return) {
-            if ($return->comment() !== '' || $return->answer() !== '') {
-                $return->forgetWords();
-                $this->returns->save($return);
+        // In a transaction, the returns locked at their first read (PLAN 1127): written outside one before.
+        $this->transactions->run(function () use ($event): void {
+            foreach ($this->returns->forOrder($event->orderId, true) as $return) {
+                if ($return->comment() !== '' || $return->answer() !== '') {
+                    $return->forgetWords();
+                    $this->returns->save($return);
+                }
             }
-        }
+        });
     }
 }

@@ -9,6 +9,7 @@ use Doctrine\DBAL\Configuration as DbalConfiguration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
@@ -18,6 +19,7 @@ use OrillaCart\Platform\CacheFolders;
 use OrillaCart\Platform\Doctrine\StrictMysqli\Middleware;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Security\Secrets;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Cache\CacheItemPoolInterface;
@@ -55,6 +57,8 @@ final readonly class EntityManagerFactory
         // Properties are camelCase, columns snake_case: inEu is stored as in_eu.
         $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER));
 
+        // Every stored moment in UTC, whatever zone the code made it in (PLAN 1143).
+        Type::overrideType(Types::DATETIME_IMMUTABLE, UtcDateTimeType::class);
         if (!Type::hasType(SealedJsonType::NAME)) {
             Type::addType(SealedJsonType::NAME, SealedJsonType::class);
         }

@@ -35,6 +35,20 @@ export function currencyDecimals( currency: string ): number {
 }
 
 /**
+ * The decimals the shop charges amounts of a currency in, as the server's SettingsView::decimalsOf() has them: the
+ * shop's choice for its own (whole forints, as PayPal takes them), ISO 4217's for another (an old order's). Amounts
+ * typed, shown and refunded use these, never ISO's alone: a whole-forint shop refunds 967, not 966.67.
+ *
+ * @param currency The currency code.
+ */
+export function amountDecimals( currency: string ): number {
+	const shop = window.orillacartMoney;
+	return shop !== undefined && currency === shop.currency
+		? shop.decimals
+		: currencyDecimals( currency );
+}
+
+/**
  * A decimal string rounded half away from zero to the decimals, exactly, as the storefront rounds: 1.005 is 1.01,
  * where a float would make it 1.00. Null for what is not a decimal.
  *
@@ -83,10 +97,7 @@ export function money( amount: string, currency: string ): string {
 		position: 'after_space',
 		decimals: 2,
 	};
-	const decimals =
-		currency === shop.currency
-			? shop.decimals
-			: currencyDecimals( currency );
+	const decimals = amountDecimals( currency );
 	const exact = roundDecimal( amount, decimals );
 	let digits = amount;
 	if ( exact !== null ) {

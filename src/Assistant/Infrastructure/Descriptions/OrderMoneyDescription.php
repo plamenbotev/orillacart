@@ -9,15 +9,20 @@ use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Ordering\Application\Dto\OrderView;
+use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\Dto\RefundView;
+use OrillaCart\Payment\Application\Dto\SurplusPaymentView;
 use OrillaCart\Payment\Application\Refunds;
+use OrillaCart\Returns\Application\Dto\RefundWorthQuery;
+use OrillaCart\Returns\Application\ItemRefunds;
 use OrillaCart\Shared\Domain\NotFound;
 
 /**
  * Money an order moves, as the owner weighs it: a refund with its amount, the order and customer, how the money
- * goes back and what else it does; a refund tried again; an order's status changed; an order the shop places; an
- * order marked paid; an order's customer forgotten.
+ * goes back and what else it does; a refund tried again; a second payment given back; an order's status changed;
+ * an order the shop places; an order marked paid; an order's customer forgotten.
  */
 final readonly class OrderMoneyDescription implements CallDescription
 {
@@ -31,6 +36,7 @@ final readonly class OrderMoneyDescription implements CallDescription
         private OrderService $orders,
         private Refunds $refunds,
         private ProductContent $products,
+        private ItemRefunds $itemRefunds,
     ) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
@@ -39,6 +45,7 @@ final readonly class OrderMoneyDescription implements CallDescription
             return match ($tool->name) {
                 'refund_order' => $this->refund($arguments),
                 'retry_refund' => $this->retry($arguments),
+                'give_back_surplus_payment' => $this->surplus($arguments),
                 'change_order_status' => $this->status($arguments),
                 'create_order' => $this->placed($arguments),
                 'mark_order_paid' => $this->paid($arguments),
@@ -61,15 +68,24 @@ final readonly class OrderMoneyDescription implements CallDescription
         }
         $order = $this->orders->order($id);
         $refunds = $this->refunds->forOrder($id);
+        // The items named go back with their charges (a deposit), and an amount left out is what they are worth:
+        // the owner weighs what will go, as ItemRefunds will make it.
+        $named = [];
+        foreach (\is_array($arguments['lines'] ?? null) ? $arguments['lines'] : [] as $line) {
+            if (\is_array($line) && \is_int($line['line'] ?? null) && $line['line'] >= 0 && \is_int($line['quantity'] ?? null) && $line['quantity'] > 0) {
+                $named[] = new RefundLine($line['line'], $line['quantity']);
+            }
+        }
+        $worth = $this->itemRefunds->worth($id, new RefundWorthQuery($named, Words::yes($arguments, 'shipping')));
         $amount = Words::string($arguments, 'amount');
-        $lines = ["Gives back {$amount} {$order->currency} of " . Words::order($order) . '.', "The order came to {$order->total} {$order->currency}; {$order->refundedTotal} is refunded already, {$refunds->refundable} can be."];
+        $lines = [($amount === '' ? "Gives back what the items and shipping named are worth, {$worth->amount} {$order->currency}, of " : "Gives back {$amount} {$order->currency} of ") . Words::order($order) . '.', "The order came to {$order->total} {$order->currency}; {$order->refundedTotal} is refunded already, {$refunds->refundable} can be."];
         $lines[] = match (true) {
             Words::yes($arguments, 'store_credit') => $order->customerId === null ? 'As a gift card for the customer, not to their payment.' : 'As store credit on the customer\'s account, not to their payment.',
             Words::yes($arguments, 'outside') => 'Recorded as given back by the shop itself (a bank transfer, cash): no provider is asked.',
             $refunds->provider !== null => "Through {$refunds->provider}, to the customer's payment.",
             default => 'Recorded only: the payment has no provider that can give money back.',
         };
-        $items = self::items($order, \is_array($arguments['lines'] ?? null) ? $arguments['lines'] : []);
+        $items = self::items($order, $worth->lines);
         if ($items !== []) {
             $lines[] = 'For ' . implode(', ', $items) . (Words::yes($arguments, 'shipping') ? ', and the shipping.' : '.');
         } elseif (Words::yes($arguments, 'shipping')) {
@@ -109,6 +125,24 @@ final readonly class OrderMoneyDescription implements CallDescription
     /**
      * @param array<string, mixed> $arguments
      */
+    private function surplus(array $arguments): ?string
+    {
+        $id = Words::int($arguments, 'id');
+        $orderId = $id === null ? null : $this->refunds->orderOfPayment($id);
+        if ($orderId === null) {
+            return null;
+        }
+        $payment = array_find($this->refunds->forOrder($orderId)->surplus, static fn(SurplusPaymentView $payment): bool => $payment->id === $id);
+        if ($payment === null) {
+            return null;
+        }
+
+        return "Gives back {$payment->left} {$payment->currency} through {$payment->method}: all that is left of a second payment of " . Words::order($this->orders->order($orderId)) . ', which another payment paid. The order stays as it is.';
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
     private function status(array $arguments): ?string
     {
         $id = Words::int($arguments, 'id');
@@ -117,19 +151,28 @@ final readonly class OrderMoneyDescription implements CallDescription
         }
         $order = $this->orders->order($id);
         $to = Words::string($arguments, 'status');
-        $lines = ['Moves ' . Words::order($order) . ' from ' . (self::STATUSES[$order->status] ?? $order->status) . ' to ' . (self::STATUSES[$to] ?? $to) . ", {$order->total} {$order->currency}."];
-        $lines[] = match ($to) {
-            'cancelled', 'failed' => 'Its items go back in stock; no money is given back by this (refund_order does that).',
-            'refunded' => 'It is marked refunded; no money is given back by this (refund_order does that).',
-            'processing', 'completed', 'shipped' => $order->paidAt === null ? 'It is not paid yet: this treats it as paid.' : 'It is paid.',
-            default => '',
+        $lines = ['Moves ' . Words::order($order) . ' from ' . (self::STATUSES[$order->status] ?? $order->status) . ' to ' . (self::STATUSES[$to] ?? Words::plain($to)) . ", {$order->total} {$order->currency}."];
+        // Told from what the order itself would do (Order::move()), never a copy of its rules (PLAN 1134).
+        $status = OrderStatus::tryFrom($to);
+        $move = $status === null ? null : $this->orders->statusMove($id, $status);
+        if ($move === null || !$move->allowed) {
+            $lines[] = 'The shop refuses this move: the order cannot become ' . (self::STATUSES[$to] ?? 'that') . ' from ' . (self::STATUSES[$order->status] ?? $order->status) . ', so nothing changes.'
+                . ($status === OrderStatus::Refunded ? ' An order is refunded by refund_order, which gives the money back.' : '');
+
+            return implode("\n", $lines);
+        }
+        $lines[] = match (true) {
+            $move->recordsPayment => 'It is not paid yet: this records it as paid in full.',
+            $move->givesBackStock => 'Its items go back in stock; no money is given back by this (refund_order does that).',
+            $move->paid => 'It is paid.',
+            default => 'It is not paid yet, and stays unpaid: this records no payment.',
         };
         $lines[] = 'The customer gets the email of the new status, where the shop sends one.';
         if (Words::string($arguments, 'note') !== '') {
             $lines[] = 'Note: ' . Words::quoted(Words::string($arguments, 'note'));
         }
 
-        return implode("\n", array_filter($lines, static fn(string $line): bool => $line !== ''));
+        return implode("\n", $lines);
     }
 
     /**

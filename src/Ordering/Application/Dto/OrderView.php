@@ -128,6 +128,8 @@ final readonly class OrderView
         public ?string $payBy = null,
         /** Where it came from, as "kind:name" (OrderSource), such as the AI agent that prepared it; for the shop only. */
         public ?string $source = null,
+        /** The person bought what it holds (Order::isPurchase()): paid, not called off, no test. */
+        public bool $purchase = false,
     ) {}
 
     /**
@@ -238,6 +240,7 @@ final readonly class OrderView
             test: $order->isTest(),
             payBy: $order->status() === OrderStatus::PendingPayment ? $order->awaitingPaymentSince()->add(new \DateInterval(Order::PAYMENT_WINDOW))->format(\DATE_ATOM) : null,
             source: $forShop ? $order->source() : null,
+            purchase: $order->isPurchase(),
         );
     }
 }

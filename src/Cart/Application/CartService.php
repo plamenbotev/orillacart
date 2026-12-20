@@ -261,7 +261,8 @@ final readonly class CartService
      */
     public function contentsById(int $cartId): ?CartContents
     {
-        $cart = $this->carts->find($cartId);
+        // Locked in a transaction, where what is read is changed next (the items discounts give, PLAN 1127).
+        $cart = $this->carts->find($cartId, $this->transactions->isOpen());
 
         return $cart === null ? null : $this->views->contents($cart);
     }
@@ -375,14 +376,9 @@ final readonly class CartService
      */
     public function clearVisitors(#[\SensitiveParameter] string $token): bool
     {
-        $found = $this->carts->findByToken($token);
-        if ($found === null) {
-            return false;
-        }
-        $id = $found->id();
-
-        return (bool) $this->change(function () use ($id, $token): bool {
-            $cart = $this->carts->find($id, true);
+        return (bool) $this->change(function () use ($token): bool {
+            // Found by its token under its lock, the first read of it in the change (PLAN 1127).
+            $cart = $this->carts->findByToken($token, true);
             if ($cart === null || $cart->customerId() !== null || !$cart->isKeyedBy($token)) {
                 return false;
             }
@@ -437,11 +433,11 @@ final readonly class CartService
     {
         return $this->change(function (\Closure $tell) use ($token, $browser): ?string {
             // Under their locks, the reminded cart first: the link works once, whoever opens it twice at once.
-            $cart = $this->lockedCart($this->carts->findByRecoverToken($token));
+            $cart = $this->carts->findByRecoverToken($token, true);
             if ($cart === null || !$cart->hasRecoverToken($token) || $cart->customerId() !== null) {
                 return null;
             }
-            $held = $browser === null || $browser->token === null || $browser->token === '' ? null : $this->lockedCart($this->carts->findByToken($browser->token));
+            $held = $browser === null || $browser->token === null || $browser->token === '' ? null : $this->carts->findByToken($browser->token, true);
             $newToken = self::token();
             if ($held === null || $held->id() === $cart->id() || $held->isEmpty() || $held->customerId() !== null && $held->customerId() !== $browser->customerId) {
                 $cart->recovered($newToken);
@@ -479,11 +475,11 @@ final readonly class CartService
     {
         return $this->change(function (\Closure $tell) use ($token, $browser): bool {
             // Under their locks, the prepared cart first, as recover() takes the reminded one.
-            $cart = $this->lockedCart($this->carts->findByToken($token));
+            $cart = $this->carts->findByToken($token, true);
             if ($cart === null || $cart->customerId() !== null) {
                 return false;
             }
-            $held = $browser->token === null || $browser->token === '' ? null : $this->lockedCart($this->carts->findByToken($browser->token));
+            $held = $browser->token === null || $browser->token === '' ? null : $this->carts->findByToken($browser->token, true);
             if ($held === null || $held->id() === $cart->id() || $held->isEmpty() || $held->customerId() !== null && $held->customerId() !== $browser->customerId) {
                 return false;
             }
@@ -606,13 +602,15 @@ final readonly class CartService
         $now = $this->clock->now();
         $from = $visitors->id();
         // Read before the cart is taken: once it is the customer's, it may be the one found here.
-        $accountId = $this->carts->findByCustomer($customerId)?->id();
+        $accountId = $this->carts->findByCustomer($customerId, $this->transactions->isOpen())?->id();
         // One transaction: a second request that asks meanwhile waits at takeUnowned() for the row this one took,
         // and then finds the cart joined, never half of it.
         $claimed = $this->transactions->run(function () use ($visitors, $from, $accountId, $customerId, $now): ?array {
             if (!$this->carts->takeUnowned($from, $customerId)) {
                 return null;
             }
+            // The visitor's cart as it is under the lock just taken, not the copy read before it (PLAN 1127).
+            $visitors = $this->carts->find($from, true) ?? $visitors;
             // Under its lock, as it is now: another device may have changed it since it was read.
             $cart = $accountId === null || $accountId === $from ? null : $this->carts->find($accountId, true);
             if ($cart !== null) {
@@ -716,17 +714,20 @@ final readonly class CartService
      */
     private function held(CartOwner $owner): ?Cart
     {
-        $cart = $owner->token === null || $owner->token === '' ? null : $this->carts->findByToken($owner->token);
+        // Inside a change, the carts are read locked the first time (PLAN 1127): a cart read first and locked after,
+        // the change saw what the transaction fixed before it waited for the lock.
+        $lock = $this->transactions->isOpen();
+        $cart = $owner->token === null || $owner->token === '' ? null : $this->carts->findByToken($owner->token, $lock);
         if ($cart !== null && $cart->customerId() !== null && $cart->customerId() !== $owner->customerId) {
             // Another customer's cart, left in a shared browser: not this one's to see or order from.
             $cart = null;
         }
         if ($cart !== null && $cart->customerId() === null && $owner->customerId !== null && $cart->isEmpty()) {
             // An empty visitor's cart (the one a guest's order emptied) hides nothing the account's cart holds.
-            $cart = $this->carts->findByCustomer($owner->customerId) ?? $cart;
+            $cart = $this->carts->findByCustomer($owner->customerId, $lock) ?? $cart;
         }
 
-        return $cart ?? ($owner->customerId === null ? null : $this->carts->findByCustomer($owner->customerId));
+        return $cart ?? ($owner->customerId === null ? null : $this->carts->findByCustomer($owner->customerId, $lock));
     }
 
     /** How many files the cart's lines name. */

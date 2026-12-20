@@ -437,27 +437,20 @@ final readonly class DoctrineProductRepository implements ProductRepository
 
     /**
      * Saves the product and the SKUs it and its variations have, together: one the database already holds for
-     * another product or variation is refused, and nothing is saved.
+     * another product or variation is refused, and the transaction it runs in goes with the refusal. It begins no
+     * transaction of its own (PLAN 1149): the work that saves it runs in the shop's, so what it does around the save
+     * is kept with it, and a product another changed meanwhile is refused as ChangedMeanwhile.
      *
      * @throws CatalogRuleViolation for a SKU another has, as when two saves took it at once
      */
     public function save(Product $product): void
     {
-        $connection = $this->entityManager->getConnection();
-        $connection->beginTransaction();
         try {
             $this->entityManager->persist($product);
             $this->entityManager->flush();
             $this->claimSkus($product);
-            $connection->commit();
         } catch (UniqueConstraintViolationException $e) {
-            $connection->rollBack();
-
             throw new CatalogRuleViolation('Another product or variation has one of these SKUs.', 'orillacart_duplicate_sku', $e);
-        } catch (\Throwable $e) {
-            $connection->rollBack();
-
-            throw $e;
         }
     }
 
@@ -484,6 +477,40 @@ final readonly class DoctrineProductRepository implements ProductRepository
     {
         $this->entityManager->remove($product);
         $this->entityManager->flush();
+    }
+
+    /**
+     * Statements over the two tables instead of an entity each: they keep within one transaction and a request's
+     * time on a catalog of tens of thousands. Each row they change moves its version, as a save would (design 79),
+     * so a copy loaded before is refused when saved, and each product's updatedAt, so the editor open on one says
+     * it changed meanwhile rather than save its measures in the old unit. ROUND to four decimals, as measuredIn().
+     * The copies the request loaded already are read again.
+     */
+    public function convertMeasures(float $weightFactor, float $lengthFactor, \DateTimeImmutable $at): void
+    {
+        $connection = $this->entityManager->getConnection();
+        foreach ([Product::class, Variation::class] as $entity) {
+            $metadata = $this->entityManager->getClassMetadata($entity);
+            $column = static fn(string $field): string => $connection->quoteSingleIdentifier($metadata->getColumnName($field));
+            $sides = array_map(static fn(string $field): string => \sprintf('%1$s = ROUND(%1$s * :length, 4)', $column($field)), ['length', 'width', 'height']);
+            $set = [\sprintf('%1$s = ROUND(%1$s * :weight, 4)', $column('weight')), ...$sides, \sprintf('%1$s = %1$s + 1', $column('version'))];
+            $measured = implode(' OR ', array_map(static fn(string $field): string => $column($field) . ' IS NOT NULL', ['weight', 'length', 'width', 'height']));
+            $parameters = ['weight' => $weightFactor, 'length' => $lengthFactor];
+            if ($entity === Product::class) {
+                // Every product, as a variation's measures are its product's details too.
+                $set[] = \sprintf('%1$s = GREATEST(:at, %1$s + 1)', $column('updatedAt'));
+                $measured = '1 = 1';
+                $parameters['at'] = (int) $at->format('Uu');
+            }
+            $connection->executeStatement(\sprintf('UPDATE %s SET %s WHERE %s', $metadata->getTableName(), implode(', ', $set), $measured), $parameters);
+        }
+        // What the request loaded before is read again, so it is not saved, nor shown, in the old unit.
+        $loaded = $this->entityManager->getUnitOfWork()->getIdentityMap();
+        foreach ([Product::class, Variation::class] as $entity) {
+            foreach ($loaded[$entity] ?? [] as $copy) {
+                $this->entityManager->refresh($copy);
+            }
+        }
     }
 
     public function countTaxedBy(int $taxGroupId): int

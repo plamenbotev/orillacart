@@ -249,7 +249,7 @@ final class ReturnsTest extends TestCase
         $this->shop->returns->receive($return->id, 7);
         // The second request read the return as received; the first one refunds it while the second waits for the
         // order's lock, and the second reads the return again under it.
-        $racing = new RacingReturnRepository($this->shop->returnRecords, fn() => $this->shop->returns->refund($return->id, new RefundReturn(outside: true), 7));
+        $racing = new RacingReturnRepository($this->shop->returnRecords, fn() => $this->shop->returns->refund($return->id, new RefundReturn(outside: true), 7), $this->shop->transactions);
         $second = new Returns($racing, $this->shop->orders, $this->shop->orderRefunds, $this->shop->refunds, $this->shop->settingsService, $this->shop->clock, new GettextTranslations(), $this->shop->jobs->jobs, new ReturnAmounts($racing, $this->shop->refunds, $this->shop->settingsService, new EarnedItems($this->shop->couponRecords, $this->shop->content, new \OrillaCart\GiftCards\Application\GiftCardProducts($this->shop->giftCardSettings))));
 
         try {

@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Coupons;
 use OrillaCart\Coupons\Domain\CouponRedemption;
 use OrillaCart\Coupons\Domain\RedemptionRepository;
 use OrillaCart\Shared\Domain\EmailAddress;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryRedemptionRepository implements RedemptionRepository
@@ -14,9 +15,15 @@ final class InMemoryRedemptionRepository implements RedemptionRepository
     /** @var list<CouponRedemption> */
     public array $redemptions = [];
 
+    public function __construct(private readonly ?ImmediateTransactions $transactions = null) {}
+
     public function countByCustomer(int|array $couponIds, ?int $customerId, string $email, bool $current = false): int
     {
         $email = EmailAddress::key($email);
+        if ($current) {
+            // A locking read, as the real one's: in a transaction only.
+            $this->transactions?->requireOpen();
+        }
 
         return \count(array_filter($this->redemptions, static function (CouponRedemption $redemption) use ($couponIds, $customerId, $email): bool {
             $customer = new \ReflectionProperty(CouponRedemption::class, 'customerId');
@@ -31,7 +38,14 @@ final class InMemoryRedemptionRepository implements RedemptionRepository
 
     public function takeFirstOrderTurn(?int $customerId, string $email): void
     {
-        $this->turns[] = [$customerId, EmailAddress::key($email)];
+        $email = EmailAddress::key($email);
+        // The turn is a row's lock, held until the transaction ends, taken in the same order as the real one's.
+        $who = array_values(array_filter([$customerId === null ? '' : "customer:{$customerId}", $email === '' ? '' : "email:{$email}"], static fn(string $key): bool => $key !== ''));
+        sort($who);
+        foreach ($who as $key) {
+            $this->transactions?->locked("turn:{$key}");
+        }
+        $this->turns[] = [$customerId, $email];
     }
 
     public function ofOrder(int $orderId): array

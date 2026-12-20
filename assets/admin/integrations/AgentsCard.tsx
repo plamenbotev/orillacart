@@ -336,7 +336,8 @@ function AccountLinking( {
 }
 
 /**
- * What agents did here lately, by platform, and the last errors they were answered: shown once there is any.
+ * What agents did here lately, by platform, with the paid orders it became for staff who may see the reports, and the
+ * last errors they were answered: shown once there is any.
  * @param props
  * @param props.activity
  */
@@ -344,6 +345,8 @@ function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
 	if ( activity.platforms.length === 0 && activity.errors.length === 0 ) {
 		return null;
 	}
+	// Sales are the reports' to show: staff who may not see them get none.
+	const sales = activity.sales;
 	return (
 		<>
 			{ activity.platforms.length > 0 && (
@@ -375,10 +378,16 @@ function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
 							<th scope="col">
 								{ __( 'Abandoned', 'orillacart' ) }
 							</th>
-							<th scope="col">
-								{ __( 'Paid orders', 'orillacart' ) }
-							</th>
-							<th scope="col">{ __( 'Sales', 'orillacart' ) }</th>
+							{ sales !== null && (
+								<>
+									<th scope="col">
+										{ __( 'Paid orders', 'orillacart' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Sales', 'orillacart' ) }
+									</th>
+								</>
+							) }
 							<th scope="col">
 								{ __( 'Last came', 'orillacart' ) }
 							</th>
@@ -392,10 +401,21 @@ function AgentsWork( { activity }: { activity: AgentCommerce[ 'activity' ] } ) {
 								<td>{ row.handed }</td>
 								<td>{ row.completed }</td>
 								<td>{ row.abandoned }</td>
-								<td>{ row.orders }</td>
-								<td>
-									{ money( row.total, activity.currency ) }
-								</td>
+								{ sales !== null && (
+									<>
+										<td>
+											{ sales.platforms[ row.platform ]
+												?.orders ?? 0 }
+										</td>
+										<td>
+											{ money(
+												sales.platforms[ row.platform ]
+													?.total ?? '0',
+												sales.currency
+											) }
+										</td>
+									</>
+								) }
 								<td>{ row.last }</td>
 							</tr>
 						) ) }

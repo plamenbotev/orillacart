@@ -112,7 +112,10 @@ Under **Shipments**, **Send** lists what is still to go, with how many of each a
 
 - **With a carrier connected to the shop**, **Book with …** books the parcel with the carrier, and the
   tracking number comes back by itself. **Print the label**, **Follow it** and **Cancel the shipment** are on
-  the shipment afterwards.
+  the shipment afterwards. When the carrier does not answer whether it booked the parcel, the shipment shows
+  **Not answered: check with the courier** and keeps its items, so they are not booked twice. Look in the
+  carrier's own account: if it booked the parcel, use that booking; if not, **Cancel the shipment** and book
+  again.
 - **By hand**, open **Record a shipment you sent**: who it was **Sent with**, the **tracking number** and
   **tracking link** of each parcel. **Add a parcel** when one order leaves in several boxes.
 - **For an order the customer collects**, **Tell the customer it is ready** and, later, **Collected**.
@@ -126,8 +129,10 @@ A paid order has a **Refunds** section. A refund is built from what you are givi
 
 1. For each line, how many **items to refund**.
 2. Whether to **refund the shipping**.
-3. The **Amount to refund** follows what you chose, tax included. Change it to keep a fee, or type an amount
-   alone to refund as a goodwill gesture.
+3. The **Amount to refund** is what the items and shipping you chose are worth, as a return of them would give
+   back: tax included, a coupon's share taken off, and the last item of a line taking the last cent. A deposit
+   for bottles goes back with the bottles by itself. Change the amount to keep a fee, or type an amount alone to
+   refund as a goodwill gesture.
 4. A **Reason (for the history)**.
 5. **Put the refunded items back in stock**, if they are sellable.
 6. **How the money goes back**:
@@ -146,6 +151,12 @@ provider*. If it fails, **Try again**, or **Give up (it did not go through)** an
 section always says how much *is left to refund*.
 
 An order refunded in part is marked **Partly refunded**; refunded in full, its status becomes **Refunded**.
+
+**A second payment.** A customer who left a payment open and paid again can pay an order twice. The order asks
+for your attention, and the Refunds section shows *A second payment of … through …*. **Give this payment back**
+sends all of it back through the provider; the order stays as it was, paid once. Its refund is listed as *a
+second payment given back*. A provider that cannot give money back from the shop is refunded at the provider;
+the shop records it when the provider tells of it.
 
 ## Returns
 

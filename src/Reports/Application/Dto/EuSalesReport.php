@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * A shop in the EU against the EU's threshold of distance sales: what it sold to consumers in other EU countries
  * this calendar year and the last. Over €10,000 in either, it charges the customer's country's VAT (OSS) from the
  * sale that crosses it.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class EuSalesReport
 {
     /**

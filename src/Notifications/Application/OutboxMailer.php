@@ -6,7 +6,12 @@ namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Notifications\Application\Dto\Email;
+use OrillaCart\Notifications\Domain\QueuedMail;
+use OrillaCart\Notifications\Domain\QueuedMails;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Shared\Security\LoggedText;
+use OrillaCart\Shared\Security\Signatures;
+use Psr\Clock\ClockInterface;
 
 /**
  * The shop's way to send an email (design 79, PLAN 1072). Sent while a transaction is open, the email is not sent:
@@ -17,6 +22,9 @@ use OrillaCart\Shared\Persistence\Transactions;
  *
  * Queued, the email counts as accepted: whether the mail system takes it is the job's to find out, and a refusal
  * is tried again there, then failed for the shop to see.
+ *
+ * The email is kept sealed in its own row, in the same transaction; the job holds only the row's id (PLAN 1148):
+ * a job's payload is kept unsealed, and the jobs screens are open to staff who may only see the settings.
  */
 final readonly class OutboxMailer implements Mailer
 {
@@ -24,6 +32,9 @@ final readonly class OutboxMailer implements Mailer
         private Mailer $mailer,
         private Transactions $transactions,
         private Jobs $jobs,
+        private QueuedMails $mails,
+        private ClockInterface $clock,
+        private ?Signatures $signatures = null,
     ) {}
 
     public function send(Email $email): bool
@@ -31,7 +42,8 @@ final readonly class OutboxMailer implements Mailer
         if (!$this->transactions->isOpen()) {
             return $this->mailer->send($email);
         }
-        $this->jobs->push(SendQueuedEmail::TYPE, SendQueuedEmail::payload($email));
+        $mail = $this->mails->keep(new QueuedMail(SendQueuedEmail::payload($email), $this->clock->now(), LoggedText::aboutMark($this->signatures, $email->to) ?? ''));
+        $this->jobs->push(SendQueuedEmail::TYPE, SendQueuedEmail::job($mail, $email));
 
         return true;
     }

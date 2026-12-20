@@ -50,7 +50,7 @@ final readonly class SellingStep implements SetupStep, AskedByCountry
             return [];
         }
         $countries = $this->countries($selling, $this->facts->country($answers));
-        $current = $this->settings->current()->sellTo;
+        $current = $this->settings->current()->sellTo ?? [];
         $sorted = $countries;
         sort($sorted);
         sort($current);
@@ -64,7 +64,9 @@ final readonly class SellingStep implements SetupStep, AskedByCountry
     public function apply(PlannedChange $change, SetupAnswers $answers): void
     {
         $countries = $change->data['countries'] ?? [];
-        $this->settings->sellTo(array_values(array_filter(\is_array($countries) ? $countries : [], \is_string(...))));
+        $countries = array_values(array_filter(\is_array($countries) ? $countries : [], \is_string(...)));
+        // No countries planned is everywhere, which the settings take as none named (PLAN 1141).
+        $this->settings->sellTo($countries === [] ? null : $countries);
     }
 
     /** @return list<string> empty for everywhere */

@@ -84,6 +84,8 @@ final class CheckoutRestTest extends RestTestCase
         if ($this->stripeFilter !== null) {
             remove_filter('pre_http_request', $this->stripeFilter);
         }
+        // The Stripe accounts the test's keys were found to be of (PLAN 1125).
+        delete_option('orillacart_stripe_accounts');
         unset($_COOKIE[CartCookie::NAME]);
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
@@ -519,7 +521,8 @@ final class CheckoutRestTest extends RestTestCase
         $this->keepCookie($this->request('POST', '/cart/items', ['product_id' => $this->product], nonce: true));
         $order = $this->data($this->request('POST', '/checkout', $this->order('stripe'), nonce: true));
         self::assertSame(['pending_payment', 'https://checkout.stripe.com/c/pay/cs_test_1'], [$order['status'], $order['redirect_url']]);
-        $create = $this->stripeCalls[0];
+        self::assertSame(['GET', 'https://api.stripe.com/v1/account'], [$this->stripeCalls[0]['method'], $this->stripeCalls[0]['url']], 'which account the key is of, asked first (PLAN 1125)');
+        $create = $this->stripeCalls[1];
         self::assertSame(['POST', 'https://api.stripe.com/v1/checkout/sessions', 'Bearer sk_test_Sh0p', WordPressStripeApi::VERSION], [$create['method'], $create['url'], $create['headers']['Authorization'] ?? null, $create['headers']['Stripe-Version'] ?? null]);
         parse_str($create['body'], $form);
         self::assertSame([['Lamp', '1', '3333'], ['Shipping', '1', '500']], array_map(static fn(mixed $line): array => [self::at($line, 'price_data', 'product_data', 'name'), self::at($line, 'quantity'), self::at($line, 'price_data', 'unit_amount')], (array) self::at($form, 'line_items')));
@@ -669,6 +672,7 @@ final class CheckoutRestTest extends RestTestCase
         $path = (string) parse_url($url, PHP_URL_PATH);
         $opened = \count(array_filter($this->stripeCalls, static fn(array $call): bool => $call['method'] === 'POST' && str_ends_with($call['url'], '/v1/checkout/sessions')));
         $answer = match (true) {
+            $method === 'GET' && $path === '/v1/account' => ['id' => 'acct_1TestShop', 'object' => 'account'],
             $method === 'POST' && $path === '/v1/checkout/sessions' => ['id' => "cs_test_{$opened}", 'url' => "https://checkout.stripe.com/c/pay/cs_test_{$opened}"],
             preg_match('#^/v1/checkout/sessions/(cs_test_\d+)$#', $path, $match) === 1 => self::paidSession($match[1], 'pi_' . substr($match[1], 8)),
             default => null,

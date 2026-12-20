@@ -11,6 +11,7 @@ use OrillaCart\Ordering\Domain\DownloadGrantRepository;
 use OrillaCart\Ordering\Domain\DownloadUnavailable;
 use OrillaCart\Shared\Files\ByteRange;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\OnceKept;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -25,6 +26,7 @@ final readonly class Downloads
         private OrderLinks $links,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private OnceKept $kept,
     ) {}
 
     /**
@@ -101,11 +103,14 @@ final readonly class Downloads
         );
     }
 
-    /** Deletes the stored copy of a file no product offers any more, once no order needs it. */
+    /**
+     * Deletes the stored copy of a file no product offers any more, once no order needs it, and once the database
+     * keeps the product's change: a change rolled back offers the file again (PLAN 1151).
+     */
     public function forgetFile(string $storageKey): void
     {
         if (!$this->grants->isStorageKeyUsed($storageKey)) {
-            $this->files->delete($storageKey);
+            $this->kept->defer(fn() => $this->files->delete($storageKey));
         }
     }
 }

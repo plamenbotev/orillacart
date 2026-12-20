@@ -77,6 +77,10 @@ minute. The screen says when it last ran.
 A failed job is not lost. **Retry** runs it again once the cause is fixed; **Delete** gives it up. Filter the
 list by **Type** to deal with one kind at a time.
 
+Opening a failed job shows its error and, for most kinds, the ids it works on. For jobs that may carry a
+customer's details or codes (an email, a confirmation link, a newsletter address) that part is not shown, so staff
+who may only see the settings never read them; what the job was for is always shown.
+
 A job is tried several times before it counts as failed, with a longer wait each time. A refused email, for
 example, is tried again after 1, 4, 16 and 64 minutes. So a short outage heals by itself, and what reaches
 **Failed** really needs you. An email that went out but could not be marked as sent is failed straight away

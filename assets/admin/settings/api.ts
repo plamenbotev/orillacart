@@ -22,7 +22,8 @@ export interface Settings {
 	/** Prices are not shown and products not sold online, unless a product says otherwise. */
 	hide_prices: boolean;
 	/** Countries the shop sells to; empty for everywhere. */
-	sell_to: string[];
+	/** The countries the shop sells to; null for everywhere. */
+	sell_to: string[] | null;
 	/** Sales show the lowest price of the 30 days before them (EU Omnibus). */
 	show_lowest_price: boolean;
 	/** Deleting the plugin removes the shop's data too. */
@@ -64,7 +65,6 @@ export type SettingsInput = Pick<
 	| 'currency_position'
 	| 'catalog_only'
 	| 'hide_prices'
-	| 'sell_to'
 	| 'show_lowest_price'
 	| 'remove_data_on_uninstall'
 	| 'low_stock_threshold'
@@ -76,7 +76,10 @@ export type SettingsInput = Pick<
 	| 'minimum_order'
 	| 'report_day'
 	| 'free_items_on_return'
->;
+> & {
+	/** The countries chosen; none for everywhere. */
+	sell_to: string[];
+};
 
 /**
  * What of the settings a save takes back: the read-only fields (units, decimals) left out.
@@ -107,7 +110,7 @@ export function settingsInput( settings: Settings ): SettingsInput {
 		minimum_order: settings.minimum_order,
 		report_day: settings.report_day,
 		free_items_on_return: settings.free_items_on_return,
-		sell_to: settings.sell_to,
+		sell_to: settings.sell_to ?? [],
 	};
 }
 
@@ -118,5 +121,11 @@ export function fetchSettings(): Promise< Settings > {
 }
 
 export function saveSettings( input: SettingsInput ): Promise< Settings > {
-	return apiFetch< Settings >( { path: PATH, method: 'PUT', data: input } );
+	// No country chosen is every country, which the request says by leaving the countries out (null): an empty
+	// list names none, and is refused (PLAN 1141).
+	const data = {
+		...input,
+		sell_to: input.sell_to.length === 0 ? null : input.sell_to,
+	};
+	return apiFetch< Settings >( { path: PATH, method: 'PUT', data } );
 }

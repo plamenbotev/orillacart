@@ -15,6 +15,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\ChangeDownloadAllowance;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\DownloadUnavailable;
+use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
@@ -155,6 +156,20 @@ final class DownloadsTest extends TestCase
 
         self::assertCount(1, $this->shop->files->deleted, 'only the file nobody bought is deleted');
         self::assertSame('%PDF guide', file_get_contents($this->shop->downloads->open($this->token($this->shop->orders->order($order->number)->downloads[0]->url))->path));
+    }
+
+    public function testAFileAGrantStillHoldsStaysWhenNoLineNamesItAnyMore(): void
+    {
+        $this->paid();
+        foreach ($this->shop->orderRecords->orders as $placed) {
+            foreach ($placed->lines() as $line) {
+                new \ReflectionProperty(OrderLine::class, 'downloads')->setValue($line, []);
+            }
+        }
+
+        $this->shop->downloadFiles->remove(20, $this->guide);
+
+        self::assertSame([], $this->shop->files->deleted, 'the database finds the grant first (PLAN 1147)');
     }
 
     public function testACustomerSeesTheDownloadsOfTheirPaidOrders(): void

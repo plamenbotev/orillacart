@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Domain;
 
-use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 
 /**
@@ -37,8 +36,9 @@ final class RefundTaxes
                 $covered[] = [$line, ...self::lineShare($order, $line, $line->quantity())];
             }
         }
-        // In the currency's cents, line by line: a credit note and the taxes report show 0.83 of 5 on 24, not 0.8333.
-        $decimals = new Currency($order->currency())->decimals();
+        // In the decimals the shop charges, line by line: a credit note and the taxes report show 0.83 of 5 on 24,
+        // not 0.8333; a shop of whole forints 167 of 1000 on 3600, not 166.67.
+        $decimals = $refund->decimals;
         $gross = Money::sum($covered, static fn(array $share): Money => $share[1]);
         $tax = Money::sum($covered, static fn(array $share): Money => $share[2]);
         $left = $refund->amount;

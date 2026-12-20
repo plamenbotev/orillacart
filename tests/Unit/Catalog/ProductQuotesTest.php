@@ -81,7 +81,7 @@ final class ProductQuotesTest extends TestCase
         $this->stockroom = new StockroomService($stockrooms, $levels, $events, new ImmediateTransactions())->create(new SaveStockroom('Sofia'))->id;
         $this->settings = new InMemorySettingsRepository(StoreSettings::defaults());
         $clock = new MockClock('2026-10-17 12:00:00 UTC');
-        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository())), new PriceResolver(new InMemoryPriceRuleRepository(), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository())), new MemoryLogger(), new ExtensionFailures()), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
+        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()), new PriceResolver(new InMemoryPriceRuleRepository(), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()), new MemoryLogger(), new ExtensionFailures()), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
     }
 
     public function testAQuoteHasTheChosenOptionsTheirPriceAndTheStock(): void

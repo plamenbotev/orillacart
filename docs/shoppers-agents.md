@@ -32,7 +32,8 @@ only agents that sign their requests (see Signed requests).
 - **The catalogue is the shop page's.** The same search, only what shoppers may find (published, not behind a
   password, not "ask for the price"), priced as a visitor sees prices, or, with a linked buyer's token that may
   gather a cart or a checkout, as that customer sees them. Amounts are in the currency's smallest unit
-  (`1250` is €12.50). The price filter reads the prices every visitor sees. A product's variants are its variations; a simple product is its own. A variant's id
+  as ISO 4217 counts it (`1250` is €12.50), whatever decimals the shop shows: a shop of whole forints still says
+  `199000` for 1990 Ft. The price filter reads the prices every visitor sees. A product's variants are its variations; a simple product is its own. A variant's id
   (`prod_12`, `prod_30_var_41`) is what a checkout takes.
 - **What a product says.** A product sold in variations lists what is chosen in `options` (each attribute's
   `name` and its `values`), and each variant says which it is in its own `options` (`name`, `label`, and the
@@ -90,6 +91,8 @@ only agents that sign their requests (see Signed requests).
   with another body is 409. The key is claimed before the change runs, in the database: a second request with it
   while the first runs changes nothing and gets 409 `idempotency_in_progress` (send it again in a moment). A
   claim whose request never answered runs out after a minute.
+- Every request but a GET (a change, a catalog search or lookup, every MCP tool call) is counted per caller's
+  network: 1200 in ten minutes, then 429 `rate_limited` with `Retry-After` (PLAN 1154).
 - Every answer of the checkout endpoints (REST and MCP) is sent `Cache-Control: no-store, private`: it holds the
   buyer's details.
 - Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
@@ -244,7 +247,8 @@ shop's own pages.
 - Extension scripts read it as the order map's `source` and hear `on agent_checkout_completed` (language 3).
 - Shop › Integrations shows, under the agents' switch, what each platform's agents did in the last 30 days:
   checkouts started, opened by the buyer (the link the agent handed them), ordered and abandoned, with the paid
-  orders and sales the report counts for it; and the last 20 errors agents were answered (platform, what it
+  orders and sales the report counts for it to staff who may see the reports (`activity.sales`, null for the
+  others, PLAN 1152); and the last 20 errors agents were answered (platform, what it
   tried, the error's code and words), so you see what stops agents buying: a product that cannot be ordered, a
   missing signature, a profile the shop could not read. Each platform's row says the last day it came.
   `activity` in `GET /agent-commerce`. The counts are kept

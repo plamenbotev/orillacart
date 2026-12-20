@@ -15,7 +15,8 @@ final readonly class OrderRefundsView
 {
     /**
      * @param string|null      $provider the payment method's name when it refunds through its provider: "PayPal"
-     * @param list<RefundView> $refunds  oldest first
+     * @param list<RefundView>         $refunds oldest first
+     * @param list<SurplusPaymentView> $surplus the payments that completed for the order after another paid it
      */
     public function __construct(
         public string $refundable,
@@ -23,5 +24,6 @@ final readonly class OrderRefundsView
         public bool $paid,
         public ?string $provider,
         public array $refunds,
+        public array $surplus = [],
     ) {}
 }

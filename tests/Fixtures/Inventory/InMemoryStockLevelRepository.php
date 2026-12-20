@@ -9,12 +9,15 @@ use OrillaCart\Inventory\Domain\StockItem;
 use OrillaCart\Inventory\Domain\StockLevel;
 use OrillaCart\Inventory\Domain\StockLevelRepository;
 use OrillaCart\Inventory\Domain\Stockroom;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryStockLevelRepository implements StockLevelRepository
 {
     /** @var list<StockLevel> */
     private array $levels = [];
+
+    public function __construct(private readonly ?ImmediateTransactions $transactions = null) {}
 
     public function stockOf(array $items): array
     {
@@ -26,7 +29,21 @@ final class InMemoryStockLevelRepository implements StockLevelRepository
 
     public function lockedStockOf(array $items, \Closure $work): mixed
     {
-        return $work($this->stockOf($items));
+        if ($this->transactions === null) {
+            return $work($this->stockOf($items));
+        }
+
+        // As the real one: in a transaction of its own when none is open, each item's levels locked and kept, to
+        // check the order the rows are locked in (PLAN 1146).
+        return $this->transactions->run(function () use ($items, $work): mixed {
+            $keys = array_map(static fn(StockItem $item): string => (string) $item, $items);
+            sort($keys);
+            foreach (array_unique($keys) as $key) {
+                $this->transactions?->locked("stock:{$key}");
+            }
+
+            return $work($this->stockOf($items));
+        });
     }
 
     public function atMost(int $quantity): array

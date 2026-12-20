@@ -73,9 +73,4 @@ final readonly class OrderSearch
         /** true for the test orders only, false for none of them, null for all (design 62) */
         public ?bool $test = null,
     ) {}
-
-    public static function ofCustomer(int $customerId): self
-    {
-        return new self(customerId: $customerId);
-    }
 }

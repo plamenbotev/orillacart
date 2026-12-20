@@ -68,8 +68,10 @@ interface OrderRepository
      * not cancelled or did not fail.
      *
      * @param int|null $exceptOrderId an order not to count: the one being priced again
+     * @param bool     $current       as committed now, under a shared lock, rather than as the transaction first saw
+     *                                them: for an answer read after waiting for a lock (PLAN 1127)
      */
-    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null): bool;
+    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null, bool $current = false): bool;
 
     /**
      * Which of the products the customer paid for, by account or by email, in an order not cancelled or failed.
@@ -86,6 +88,17 @@ interface OrderRepository
      * @return list<int>
      */
     public function idsAfter(int $afterId, int $limit): array;
+
+    /**
+     * The ids of a page of the orders of a person, oldest first, without reading the orders: for work that changes
+     * each, whose first read of it is the locked one (PLAN 1127).
+     *
+     * @param string|null $email      by their email, or by their account alone when null
+     * @param bool        $guestsOnly only the orders placed without an account
+     *
+     * @return list<int>
+     */
+    public function idsOfPerson(?string $email, ?int $customerId, int $offset, int $limit, bool $guestsOnly = false): array;
 
     /**
      * A page of the orders of a person, by their email or their account, oldest first.

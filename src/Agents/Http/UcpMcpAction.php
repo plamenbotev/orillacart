@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Http;
 
 use OrillaCart\Agents\Application\Dto\UcpRequest;
-use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Application\UcpError;
 use OrillaCart\Agents\Application\UcpService;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -99,8 +98,9 @@ final readonly class UcpMcpAction implements RequestHandlerInterface
             return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32602, 'message' => 'No such tool.']];
         }
         try {
-            if (\in_array($name, Ucp::CHANGES, true)
-                && $this->limits->hit(UcpRestAction::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()))) !== null) {
+            // Every tool's call is counted, as every REST request but a GET is (PLAN 1154): a catalog search changes
+            // nothing, but costs the shop a query all the same.
+            if ($this->limits->hit(UcpRestAction::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()))) !== null) {
                 throw new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.');
             }
             // A signed request names its agent in the UCP-Agent header, which the signature covers, and that is

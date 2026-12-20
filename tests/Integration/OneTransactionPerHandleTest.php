@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\PluginContext;
@@ -48,6 +49,106 @@ final class OneTransactionPerHandleTest extends TestCase
         } finally {
             $theirs->executeStatement('DROP TEMPORARY TABLE IF EXISTS oc_handle_test');
         }
+    }
+
+    /**
+     * PLAN 1150: the second container knows it works in the first one's transaction: it is open (nothing leaves the
+     * shop), its work after commit waits for the first one's commit, and it does not try the first one's work again.
+     */
+    public function testTheSecondContainerWorksInTheFirstOnesTransaction(): void
+    {
+        $theirs = $this->transactions(Plugin::booted()?->container());
+        $ours = $this->transactions(new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container());
+        $after = new \ReflectionProperty(DoctrineTransactions::class, 'afterCommit')->getValue($ours);
+        self::assertInstanceOf(AfterCommit::class, $after);
+        /** @var \ArrayObject<int, string> $ran */
+        $ran = new \ArrayObject();
+
+        $theirs->run(function () use ($ours, $after, $ran): void {
+            self::assertTrue($ours->isOpen(), 'open on the handle: a mail is queued, a request waits');
+            $ours->run(static function () use ($after, $ran): void {
+                $after->defer(static function () use ($ran): void {
+                    $ran[] = 'kept';
+                });
+            });
+            $after->afterwards(static function () use ($ran): void {
+                $ran[] = 'ended';
+            });
+            self::assertSame([], $ran->getArrayCopy(), 'waits for the transaction the work is in, not for its savepoint');
+        });
+
+        self::assertSame(['kept', 'ended'], $ran->getArrayCopy());
+        self::assertFalse($ours->isOpen());
+    }
+
+    /**
+     * PLAN 1150: what the database gave up, it gave up for both. Before, the first one went on as if nothing had
+     * happened, its statements kept one by one outside any transaction.
+     */
+    public function testATransactionLostInTheSecondIsLostForTheFirst(): void
+    {
+        $theirs = $this->connection(Plugin::booted()?->container());
+        $ours = $this->connection(new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container());
+        $theirs->beginTransaction();
+        try {
+            $ours->beginTransaction();
+            try {
+                // The deadlock's error, as the database reports it.
+                $ours->executeStatement("SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213, MESSAGE_TEXT = 'Deadlock found when trying to get lock'");
+                self::fail('The deadlock is heard of.');
+            } catch (\Doctrine\DBAL\Exception\DriverException $e) {
+                self::assertSame(1213, $e->getCode());
+            }
+            $ours->rollBack();
+            self::assertSame(0, $ours->getTransactionNestingLevel(), 'its savepoint went with the transaction: nothing to go back to');
+
+            try {
+                $theirs->fetchOne('SELECT 1');
+                self::fail('The first one\'s work is refused: its transaction is gone.');
+            } catch (\Doctrine\DBAL\Exception\DriverException $e) {
+                self::assertSame(1213, $e->getCode());
+            }
+        } finally {
+            $theirs->rollBack();
+        }
+        self::assertEquals(1, $theirs->fetchOne('SELECT 1'), 'rolled back, the connection works on');
+    }
+
+    /**
+     * PLAN 1137: WordPress caches what it writes, and its cache does not roll back. A rolled-back option was served
+     * as saved, and an update to the same value later wrote nothing.
+     */
+    public function testWhatWordPressWroteInARolledBackTransactionIsNotServedFromItsCache(): void
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $transactions = $this->transactions(Plugin::booted()?->container());
+        update_option('orillacart_rollback_test', 'before');
+        try {
+            try {
+                $transactions->run(static function (): never {
+                    update_option('orillacart_rollback_test', 'rolled back');
+
+                    throw new \DomainException('refused');
+                });
+            } catch (\DomainException) {
+            }
+
+            $row = $wpdb->get_var($wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, 'orillacart_rollback_test'));
+            self::assertSame('before', $row);
+            self::assertSame($row, get_option('orillacart_rollback_test'));
+        } finally {
+            delete_option('orillacart_rollback_test');
+        }
+    }
+
+    private function transactions(mixed $container): DoctrineTransactions
+    {
+        self::assertInstanceOf(ContainerInterface::class, $container);
+        $transactions = $container->get(Transactions::class);
+        self::assertInstanceOf(DoctrineTransactions::class, $transactions);
+
+        return $transactions;
     }
 
     private function connection(mixed $container): Connection

@@ -11,6 +11,10 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CreateOrder;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
+use OrillaCart\Ordering\Domain\OrderRuleViolation;
+use OrillaCart\Ordering\Domain\OrderStatus;
+use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +30,7 @@ final class OrderMoneyDescriptionTest extends TestCase
         $this->shop = new TestShop();
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', 'virtual'));
+        $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
     }
 
     public function testACustomersNameStaysOnTheShopsLine(): void
@@ -59,9 +64,54 @@ final class OrderMoneyDescriptionTest extends TestCase
         self::assertStringContainsString('Payment: bank_transfer. It is recorded as paid already.', $text);
     }
 
+    /**
+     * PLAN 1134: the approval page tells what the move does, from the order's own rule: a move that records no
+     * payment never says it does, a move the order refuses says so, for every status from every kind of order.
+     */
+    public function testAStatusChangeIsDescribedAsTheOrderWouldMakeIt(): void
+    {
+        foreach (['unpaid on hold' => [false, null], 'unpaid, being prepared' => [false, 'processing'], 'paid' => [true, null]] as $kind => [$paid, $first]) {
+            foreach (OrderStatus::cases() as $to) {
+                $order = $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(10, 1)], payment: 'bank_transfer', paid: $paid), 7)->number;
+                if ($first !== null) {
+                    $this->shop->orders->changeStatus($order, new ChangeOrderStatus($first), 7);
+                }
+                $from = $this->shop->orders->order($order)->status;
+                $text = (string) $this->description()->describe(self::tool('change_order_status'), ['id' => $order, 'status' => $to->value], new Caller(1, null, false));
+                $case = "{$kind} ({$from}) to {$to->value}: {$text}";
+
+                try {
+                    $this->shop->orders->changeStatus($order, new ChangeOrderStatus($to->value), 7);
+                    $refused = false;
+                } catch (OrderRuleViolation) {
+                    $refused = true;
+                }
+                $after = $this->shop->orders->order($order);
+
+                self::assertSame($refused, str_contains($text, 'The shop refuses this move'), $case);
+                self::assertStringNotContainsString('treats it as paid', $text, $case);
+                self::assertSame(!$paid && $after->paidAt !== null, str_contains($text, 'records it as paid'), $case);
+                self::assertSame(!$refused && $to === OrderStatus::Cancelled, str_contains($text, 'go back in stock'), $case);
+            }
+        }
+    }
+
+    /**
+     * PLAN 1133: a refund that leaves its amount out gives what the items are worth; the owner reads that amount.
+     */
+    public function testARefundOfItemsWithNoAmountSaysWhatTheyAreWorth(): void
+    {
+        $order = $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(10, 2)], payment: 'bank_transfer', paid: true), 7)->number;
+
+        $text = (string) $this->description()->describe(self::tool('refund_order'), ['id' => $order, 'lines' => [['line' => 0, 'quantity' => 1]]], new Caller(1, null, false));
+
+        self::assertStringStartsWith('Gives back what the items and shipping named are worth, 30 EUR, of order', $text);
+        self::assertStringContainsString('For 1 × Lamp.', $text);
+    }
+
     private function description(): OrderMoneyDescription
     {
-        return new OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->content);
+        return new OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->content, $this->shop->itemRefunds);
     }
 
     private static function tool(string $name): ToolDefinition

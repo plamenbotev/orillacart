@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Infrastructure\Doctrine;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use OrillaCart\Catalog\Infrastructure\Doctrine\MarkRows;
@@ -345,6 +346,22 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             ->getQuery()->getResult();
     }
 
+    public function idsOfPerson(?string $email, ?int $customerId, int $offset, int $limit, bool $guestsOnly = false): array
+    {
+        if ($email === null && $customerId === null) {
+            return [];
+        }
+        $query = $email === null
+            ? $this->entityManager->createQueryBuilder()->from(Order::class, 'o')->where('o.customerId = :customer')->setParameter('customer', $customerId)
+            : $this->person($email, $customerId);
+        if ($guestsOnly) {
+            $query->andWhere('o.customerId IS NULL');
+        }
+        $ids = $query->select('o.id')->orderBy('o.id', 'ASC')->setFirstResult($offset)->setMaxResults($limit)->getQuery()->getSingleColumnResult();
+
+        return array_values(array_map(intval(...), array_filter($ids, is_numeric(...))));
+    }
+
     /**
      * The orders of a person: by their email, or by their account. One query, the two indexes merged by the
      * database, so a person with thousands of orders is paged there and not in memory (design 55).
@@ -417,19 +434,26 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         return $spend;
     }
 
-    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null): bool
+    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null, bool $current = false): bool
     {
         // The email and the account each by its index: one query with OR between them reads every order.
-        $standing = function (string $who, string $name, int|string $value) use ($exceptOrderId): bool {
+        $standing = function (string $who, string $name, int|string $value) use ($exceptOrderId, $current): bool {
             $query = $this->entityManager->createQueryBuilder()->select('o.id')->from(Order::class, 'o')
                 ->where($who)->setParameter($name, $value)
                 ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', [OrderStatus::Cancelled, OrderStatus::Failed])
+                ->andWhere('o.test = false') // a test order makes no customer of anyone (design 62)
                 ->setMaxResults(1);
             if ($exceptOrderId !== null) {
                 $query->andWhere('o.id <> :except')->setParameter('except', $exceptOrderId);
             }
 
-            return $query->getQuery()->getOneOrNullResult() !== null;
+            $read = $query->getQuery();
+            if ($current) {
+                // A locking read sees the orders another request committed while this one waited for a lock.
+                $read->setLockMode(LockMode::PESSIMISTIC_READ);
+            }
+
+            return $read->getSingleColumnResult() !== [];
         };
 
         return $standing('o.emailKey = :email', 'email', EmailAddress::key($email)) || ($customerId !== null && $standing('o.customerId = :customer', 'customer', $customerId));
@@ -467,13 +491,15 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         if ($productIds === []) {
             return [];
         }
-        // The lines of the products, by the lines' product index, narrowed to the person's paid orders.
+        // The lines of the products, by the lines' product index, narrowed to the person's purchases: as
+        // Order::isPurchase() tells one, paid, not called off, no test.
         $person = $customerId === null ? 'o.emailKey = :email' : '(o.emailKey = :email OR o.customerId = :customer)';
         $query = $this->entityManager->createQueryBuilder()->select('DISTINCT l.productId')->from(OrderLine::class, 'l')->join('l.order', 'o')
             ->where('l.productId IN (:products)')->setParameter('products', $productIds)
             ->andWhere($person)->setParameter('email', EmailAddress::key($email))
             ->andWhere('o.paidAt IS NOT NULL')
-            ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', [OrderStatus::Cancelled, OrderStatus::Failed]);
+            ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', Order::NOT_PURCHASED)
+            ->andWhere('o.test = false');
         if ($customerId !== null) {
             $query->setParameter('customer', $customerId);
         }

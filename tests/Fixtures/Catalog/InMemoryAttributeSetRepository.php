@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Catalog;
 
 use OrillaCart\Catalog\Domain\AttributeSet;
 use OrillaCart\Catalog\Domain\AttributeSetRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryAttributeSetRepository implements AttributeSetRepository
 {
@@ -29,6 +30,7 @@ final class InMemoryAttributeSetRepository implements AttributeSetRepository
 
     public function save(AttributeSet $set): void
     {
+        MappedKeys::refuseTooLong($set);
         $this->ids->set($set);
         $this->sets[$set->id()] = $set;
     }

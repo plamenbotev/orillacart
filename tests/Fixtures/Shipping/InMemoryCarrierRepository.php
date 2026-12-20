@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\CarrierRepository;
 use OrillaCart\Shipping\Domain\ShippingRate;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
@@ -36,6 +37,7 @@ final class InMemoryCarrierRepository implements CarrierRepository
 
     public function save(Carrier $carrier): void
     {
+        MappedKeys::refuseTooLong($carrier);
         $this->written('A carrier');
         $id = new \ReflectionProperty(Carrier::class, 'id');
         if ($id->getValue($carrier) === null) {

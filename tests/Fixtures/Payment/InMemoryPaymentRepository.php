@@ -21,17 +21,19 @@ final class InMemoryPaymentRepository implements PaymentRepository
     public function find(int $id, bool $lock = false): ?Payment
     {
         if ($lock) {
-            $this->transactions?->requireOpen();
+            $this->transactions?->lockedFirst("payment:{$id}");
         }
 
-        return $this->payments[$id] ?? null;
+        $payment = $this->payments[$id] ?? null;
+
+        return $lock || $payment === null ? $payment : $this->read($payment);
     }
 
     public function findByReference(string $gateway, string $reference): ?Payment
     {
         foreach ($this->payments as $payment) {
             if ($payment->gateway() === $gateway && $payment->reference() === $reference) {
-                return $payment;
+                return $this->read($payment);
             }
         }
 
@@ -42,7 +44,7 @@ final class InMemoryPaymentRepository implements PaymentRepository
     {
         foreach ($this->payments as $payment) {
             if ($payment->gateway() === $gateway && $payment->transactionId() === $transactionId) {
-                return $payment;
+                return $this->read($payment);
             }
         }
 
@@ -51,7 +53,15 @@ final class InMemoryPaymentRepository implements PaymentRepository
 
     public function ofOrder(int $orderId): array
     {
-        return array_values(array_filter($this->payments, static fn(Payment $payment): bool => $payment->orderId() === $orderId));
+        return array_map($this->read(...), array_values(array_filter($this->payments, static fn(Payment $payment): bool => $payment->orderId() === $orderId)));
+    }
+
+    /** A payment read without a lock, as the transactions keep it: locked later in the same one is refused (PLAN 1127). */
+    private function read(Payment $payment): Payment
+    {
+        $this->transactions?->read("payment:{$payment->id()}");
+
+        return $payment;
     }
 
     public function openBetween(\DateTimeImmutable $from, \DateTimeImmutable $until, int $limit): array

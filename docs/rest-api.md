@@ -1873,17 +1873,26 @@ Shows an order's refunds and what is left to refund, and through which provider;
 
 ### `POST /orders/{id}/refunds`
 
-Gives money back for an order: through the provider that took the payment, as store credit, or as a record of money the shop paid back itself. Stock can be put back, and the customer is emailed.
+Gives money back for an order: through the provider that took the payment, as store credit, or as a record of money the shop paid back itself. Items named go back with the charges for them (a deposit for the bottles); with the amount left out, what they and the shipping are worth goes back, as a return of them would give. Stock can be put back, and the customer is emailed.
 
 - Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `amount` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `amount` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
   - `lines` (list<RefundLine>): at most 500 items
   - `shipping` (bool): default false
   - `restock` (bool): default false
   - `reason` (string): at most 2000 characters
   - `outside` (bool): default false
   - `store_credit` (bool): default false
+
+### `POST /orders/{id}/refunds/worth`
+
+What refunding some of an order's items, and its shipping, would give back: their share of what was paid, after the coupons and free items, with the charges that go with them (a deposit for the bottles), as a return of them would give. Changes nothing.
+
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `lines` (list<RefundLine>): at most 500 items
+  - `shipping` (bool): default false
 
 ### `POST /orders/{id}/restock`
 
@@ -1912,7 +1921,7 @@ Books a shipment of an order's items with its carrier's courier, and notes it in
 - Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `parcels` (int): 1 to 50; default 1
-  - `items` (list<ShipItem>): at most 500 items
+  - `items` (list<ShipItem>|null): 1 to 500 items
 
 ### `POST /orders/{id}/shipments/sent`
 
@@ -1922,7 +1931,7 @@ Records a shipment the shop sent itself, with each parcel's tracking number.
 - Body (JSON):
   - `carrier` (string): required; not empty; at most 100 characters
   - `parcels` (list<SaveParcel>): required; 1 to 50 items
-  - `items` (list<ShipItem>): at most 500 items
+  - `items` (list<ShipItem>|null): 1 to 500 items
 
 ### `GET /orders/{id}/shipping-options`
 
@@ -1992,6 +2001,12 @@ Providers send customers back here after they paid; the customer then sees the o
 Providers' notifications (webhooks). They carry no nonce: the gateway checks that the provider sent them before anything is read. Counted per caller, so a flood from one address is turned away before any gateway works.
 
 - Who: the payment provider, signed
+
+### `POST /payments/{id}/give-back`
+
+Gives back all that is left of a second payment that completed for an order another payment paid, through the provider that took it. The order stays as it is.
+
+- Who: staff who may give money back (`orillacart_refunds`); needs a nonce (not with an API key)
 
 ## /price-rules
 
@@ -2588,7 +2603,7 @@ Replaces all the shop's settings in one go, so every field must be sent. It can 
   - `currency_position` (string): one of before, before_space, after, after_space; default 'after_space'
   - `catalog_only` (bool): default false
   - `hide_prices` (bool): default false
-  - `sell_to` (list<string>)
+  - `sell_to` (list<string>|null): at least 1 items
   - `show_lowest_price` (bool): default false
   - `remove_data_on_uninstall` (bool): default false
   - `low_stock_threshold` (int): 0 or more; default 2

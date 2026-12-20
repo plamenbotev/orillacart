@@ -64,7 +64,8 @@ No email goes out about a test order, or to a test customer.
 
 - **Remind to pay after (days)**: for orders on hold for a bank transfer or cheque. Not cash on delivery.
 - **Remind of a cart left at checkout after (hours)**: sent once, to customers who ticked the box at
-  checkout. From then the cart counts as abandoned, for the report (Chapter 11).
+  checkout. From then the cart counts as abandoned, for the report (Chapter 11). A test customer's cart is not
+  counted, and a test order wins no cart back.
 
 **Coupon in the cart reminder** puts a code into that email, and its link puts the code into the cart. Used
 with care, it brings people back. Used always, it teaches them to leave the checkout and wait.

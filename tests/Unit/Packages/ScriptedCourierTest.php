@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Packages;
+
+use OrillaCart\Extension\ProviderUnavailable;
+use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\Shipping\Shipment;
+use OrillaCart\Extension\Shipping\ShipmentRefused;
+use OrillaCart\Extension\Shipping\ShipmentRequest;
+use OrillaCart\Packages\Application\Adapters\ScriptedCourier;
+use OrillaCart\Packages\Application\Host\ShippingFunctions;
+use OrillaCart\Packages\Application\PackageService;
+use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Domain\Package;
+use OrillaCart\Packages\Domain\PackageRepository;
+use OrillaCart\Scripting\Application\Compiler;
+use OrillaCart\Scripting\Application\Host\Builtins;
+use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
+
+/**
+ * PLAN 1138: a scripted courier says for sure that it did not book a shipment with `fail refused(…)`, which the
+ * shop reads as ShipmentRefused and lets the items go. Anything else that keeps it from answering with a booking
+ * (`fail unavailable`, an error, a wrong answer) leaves it unknown whether the courier booked it: ProviderUnavailable,
+ * after which the shop holds the items until it checked. Before, every failure was ProviderUnavailable, so a script
+ * courier could never say no for sure.
+ */
+final class ScriptedCourierTest extends TestCase
+{
+    private const string SCRIPT = <<<'OCS'
+        extension "couriers" { name: "Couriers", needs: { } }
+        shipping_method "relay" {
+          name: "Relay"
+          fn quote(shipment, settings) { return [] }
+          fn create_shipment(request, settings) {
+            if request.postcode == "0000" { fail refused("We do not deliver there.") }
+            if request.postcode == "9999" { fail unavailable("The courier timed out.") }
+            if request.postcode == "1111" { return 1 / 0 }
+            if request.postcode == "2222" { return "booked" }
+            return shipping.booked("R-" ~ request.reference)
+          }
+        }
+
+        OCS;
+
+    public function testOnlyARefusalSaysTheCourierDidNotBookIt(): void
+    {
+        $courier = $this->courier();
+
+        self::assertSame('R-100', $courier->createShipment($this->request('1000'), new Settings([]))->number);
+        try {
+            $courier->createShipment($this->request('0000'), new Settings([]));
+            self::fail('a refusal is a sure "not booked"');
+        } catch (ShipmentRefused $e) {
+            self::assertSame('We do not deliver there.', $e->getMessage());
+        }
+        foreach (['9999' => 'The courier timed out.', '1111' => 'Division by zero', '2222' => 'where BookedShipment was expected'] as $postcode => $why) {
+            try {
+                $courier->createShipment($this->request((string) $postcode), new Settings([]));
+                self::fail('not known whether it booked: ' . $postcode);
+            } catch (ProviderUnavailable $e) {
+                self::assertStringContainsString($why, $e->getMessage());
+            }
+        }
+    }
+
+    private function request(string $postcode): ShipmentRequest
+    {
+        return new ShipmentRequest('100', 'economy', 'Ada', '+359', 'ada@example.com', '1 Street', 'Sofia', $postcode, 'BG', null, null, new Shipment('BG', null, $postcode, [], '40.00', 'EUR', 'kg', 'cm'), null, '40.00');
+    }
+
+    private function courier(): ScriptedCourier
+    {
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions()->functions()]);
+        $at = new \DateTimeImmutable('2026-12-20');
+        $package = new Package('couriers', 'Couriers', $at);
+        $package->write('main.ocs', self::SCRIPT, $at);
+        $package->enable([], [], $at);
+        $repo = new class ($package) implements PackageRepository {
+            public function __construct(private readonly Package $p) {}
+
+            public function all(): array
+            {
+                return [$this->p];
+            }
+
+            public function enabled(): array
+            {
+                return [$this->p];
+            }
+
+            public function find(string $slug): ?Package
+            {
+                return $slug === $this->p->slug() ? $this->p : null;
+            }
+
+            public function save(Package $package): void {}
+
+            public function remove(Package $package): void {}
+        };
+        $transactions = new ImmediateTransactions();
+        $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
+        $service = new PackageService($repo, $scripts, new MockClock('2026-12-20 12:00:00'), new NullLogger(), $transactions);
+        $runner = new ScriptRunner($scripts, $service, new NullLogger(), $transactions);
+        $loaded = array_values($service->loaded())[0];
+        foreach ($loaded->manifest->all() as $declared) {
+            if ($declared['kind'] === 'shipping_method') {
+                return new ScriptedCourier($loaded, $declared, $runner);
+            }
+        }
+        self::fail('the script declares a shipping method');
+    }
+}

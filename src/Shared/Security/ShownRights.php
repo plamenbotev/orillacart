@@ -6,7 +6,8 @@ namespace OrillaCart\Shared\Security;
 
 /**
  * The rights the views in an answer need (#[Shows]): the answer's own, and those of every view it holds, however
- * deep. Only public properties are read: they are what the answer's JSON is made of.
+ * deep. Only public properties are read: they are what the answer's JSON is made of. Views already made plain
+ * data (NamesShownRights) name the rights they needed themselves.
  */
 final class ShownRights
 {
@@ -37,6 +38,13 @@ final class ShownRights
             return;
         }
         if (!\is_object($data)) {
+            return;
+        }
+        if ($data instanceof NamesShownRights) {
+            foreach ($data->shownRights() as $right) {
+                $rights[$right] = true;
+            }
+
             return;
         }
         [$own, $properties] = self::rightsOf($data::class);

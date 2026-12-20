@@ -8,6 +8,7 @@ use OrillaCart\Cart\Domain\AbandonedCart;
 use OrillaCart\Cart\Domain\AbandonedCartRepository;
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 {
@@ -24,6 +25,7 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
 
     public function save(AbandonedCart $abandoned): void
     {
+        MappedKeys::refuseTooLong($abandoned);
         $id = new \ReflectionProperty(AbandonedCart::class, 'id');
         if ($id->getValue($abandoned) === null) {
             $id->setValue($abandoned, $this->nextId++);
@@ -50,10 +52,11 @@ final class InMemoryAbandonedCartRepository implements AbandonedCartRepository
         }
     }
 
-    public function leftSince(\DateTimeImmutable $before, int $limit): array
+    public function leftSince(\DateTimeImmutable $before, int $limit, array $notOf = []): array
     {
         $placing = new \ReflectionProperty(Cart::class, 'placingSince');
         $left = array_values(array_filter($this->carts->carts, static fn(Cart $cart): bool => $cart->checkoutAt() !== null
+            && !\in_array($cart->customerId(), $notOf, true)
             && $cart->abandonedId() === null
             && $cart->checkoutAt() < $before
             && $cart->updatedAt() < $before

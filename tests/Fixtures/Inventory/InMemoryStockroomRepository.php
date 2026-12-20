@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Inventory;
 
 use OrillaCart\Inventory\Domain\Stockroom;
 use OrillaCart\Inventory\Domain\StockroomRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryStockroomRepository implements StockroomRepository
@@ -36,6 +37,7 @@ final class InMemoryStockroomRepository implements StockroomRepository
 
     public function save(Stockroom $stockroom): void
     {
+        MappedKeys::refuseTooLong($stockroom);
         $this->written('A stockroom');
         $id = new \ReflectionProperty(Stockroom::class, 'id');
         if ($id->getValue($stockroom) === null) {

@@ -200,14 +200,17 @@ final readonly class ProductService
     public function changePrice(int $id, string $price): void
     {
         $id = $this->translations->original($id);
-        $product = $this->get($id);
-        if (!self::pricedByItself($product)) {
-            throw new CatalogRuleViolation('Its variations, or the items of the bundle, have the prices: change them in the product\'s editor.', 'orillacart_price_not_its_own');
-        }
-        $details = $product->details();
-        $product->change($details->withPrice(new Pricing(Money::of($price), $details->pricing->sale())));
-        $product->touch($this->clock?->now() ?? new \DateTimeImmutable());
-        $this->products->save($product);
+        // Read and saved in one transaction (PLAN 1149): a product saved meanwhile is read again, never written over.
+        $this->transactions->runRetrying(function () use ($id, $price): void {
+            $product = $this->get($id);
+            if (!self::pricedByItself($product)) {
+                throw new CatalogRuleViolation('Its variations, or the items of the bundle, have the prices: change them in the product\'s editor.', 'orillacart_price_not_its_own');
+            }
+            $details = $product->details();
+            $product->change($details->withPrice(new Pricing(Money::of($price), $details->pricing->sale())));
+            $product->touch($this->clock?->now() ?? new \DateTimeImmutable());
+            $this->products->save($product);
+        });
         $this->events->dispatch(new ProductChanged($id));
     }
 
@@ -250,25 +253,30 @@ final readonly class ProductService
     public function addVariation(int $productId, SaveVariation $command): VariationView
     {
         $productId = $this->translations->original($productId);
-        $product = $this->get($productId);
-        // Any product or variation may already have the SKU, the product itself too: the variation is another item.
-        $this->refuseTakenSku($command->sku, null, null);
-        if (!$product->hasVariations()) {
-            $this->refuseIfBundled($productId, '%1$s is in the bundles %2$s, which hold it without variations: take it out of them before adding variations.');
-        }
-        $details = $this->variationDetails($command);
-        $names = $this->optionNames($product, $details->optionIds);
+        // The variation's post and the product saved with it in one transaction, read in it (PLAN 1149).
+        $variation = $this->transactions->runRetrying(function () use ($productId, $command): Variation {
+            $product = $this->get($productId);
+            // Any product or variation may already have the SKU, the product itself too: the variation is another item.
+            $this->refuseTakenSku($command->sku, null, null);
+            if (!$product->hasVariations()) {
+                $this->refuseIfBundled($productId, '%1$s is in the bundles %2$s, which hold it without variations: take it out of them before adding variations.');
+            }
+            $details = $this->variationDetails($command);
+            $names = $this->optionNames($product, $details->optionIds);
 
-        // The post first: the variation takes its id. Should the variation be refused, the post goes again.
-        $id = $this->content->createVariation($productId, trim($this->content->name($productId) . ' – ' . $names, ' –'));
-        try {
-            $variation = $product->addVariation($id, $details);
-            $this->products->save($product);
-        } catch (\Throwable $e) {
-            $this->content->deleteVariation($id);
+            // The post first: the variation takes its id. Should the variation be refused, the post goes again.
+            $id = $this->content->createVariation($productId, trim($this->content->name($productId) . ' – ' . $names, ' –'));
+            try {
+                $variation = $product->addVariation($id, $details);
+                $this->products->save($product);
+            } catch (\Throwable $e) {
+                $this->content->deleteVariation($id);
 
-            throw $e;
-        }
+                throw $e;
+            }
+
+            return $variation;
+        });
         $this->events->dispatch(new ProductChanged($productId));
 
         return VariationView::fromVariation($variation);
@@ -285,6 +293,14 @@ final readonly class ProductService
     {
         // A translation's row copies the product: its translations are texts of the original (design 51).
         $id = $this->translations->original($id);
+
+        // The copy's post, its details and its variations together, or none of them (PLAN 1140): a refusal halfway
+        // leaves no half copy behind.
+        return $this->transactions->runRetrying(fn(): ProductView => $this->copied($id));
+    }
+
+    private function copied(int $id): ProductView
+    {
         $original = $this->product($id);
         $copy = $this->content->copy($id);
         $attributes = array_map(static fn(AttributeView $attribute): SaveAttribute => new SaveAttribute(
@@ -323,10 +339,14 @@ final readonly class ProductService
     public function changeVariation(int $productId, int $variationId, SaveVariation $command): VariationView
     {
         $productId = $this->translations->original($productId);
-        $product = $this->get($productId);
-        $this->refuseTakenSku($command->sku, null, $variationId);
-        $variation = $product->changeVariation($variationId, $this->variationDetails($command));
-        $this->products->save($product);
+        $variation = $this->transactions->runRetrying(function () use ($productId, $variationId, $command): Variation {
+            $product = $this->get($productId);
+            $this->refuseTakenSku($command->sku, null, $variationId);
+            $variation = $product->changeVariation($variationId, $this->variationDetails($command));
+            $this->products->save($product);
+
+            return $variation;
+        });
         $this->events->dispatch(new ProductChanged($productId));
 
         return VariationView::fromVariation($variation);
@@ -339,17 +359,20 @@ final readonly class ProductService
     public function removeVariation(int $productId, int $variationId): void
     {
         $productId = $this->translations->original($productId);
-        $product = $this->get($productId);
-        $holding = array_values(array_filter(
-            $this->bundles($productId),
-            static fn(Product $bundle): bool => array_any($bundle->bundle()->items ?? [], static fn(BundleItem $item): bool => $item->productId === $productId && \in_array($variationId, $item->variationIds, true)),
-        ));
-        if ($holding !== []) {
-            throw new CatalogRuleViolation('The bundles %1$s hold this variation of %2$s: take it out of them first.', 'orillacart_bundled_item', values: [$this->names($holding), $this->content->name($productId)]);
-        }
-        $product->removeVariation($variationId);
-        $this->products->save($product);
-        $this->content->deleteVariation($variationId);
+        // The details and the variation's post together, or neither (PLAN 1149); the news once both are kept.
+        $this->transactions->runRetrying(function () use ($productId, $variationId): void {
+            $product = $this->get($productId);
+            $holding = array_values(array_filter(
+                $this->bundles($productId),
+                static fn(Product $bundle): bool => array_any($bundle->bundle()->items ?? [], static fn(BundleItem $item): bool => $item->productId === $productId && \in_array($variationId, $item->variationIds, true)),
+            ));
+            if ($holding !== []) {
+                throw new CatalogRuleViolation('The bundles %1$s hold this variation of %2$s: take it out of them first.', 'orillacart_bundled_item', values: [$this->names($holding), $this->content->name($productId)]);
+            }
+            $product->removeVariation($variationId);
+            $this->products->save($product);
+            $this->content->deleteVariation($variationId);
+        });
         $this->events->dispatch(new ProductChanged($productId));
         $this->events->dispatch(new CatalogItemsRemoved(variationIds: [$variationId]));
     }
@@ -519,18 +542,9 @@ final readonly class ProductService
      */
     public function convertMeasures(float $weightFactor, float $lengthFactor): void
     {
-        $after = 0;
-        do {
-            $ids = $this->products->ids($after, 100);
-            foreach ($ids as $id) {
-                $product = $this->products->find($id);
-                if ($product !== null) {
-                    $product->measuredIn($weightFactor, $lengthFactor);
-                    $this->products->save($product);
-                }
-                $after = $id;
-            }
-        } while (\count($ids) === 100);
+        // All of them in one transaction, the change of the unit's when it is changed with it (PLAN 1136): a few
+        // statements over the tables, which hold on a catalog of tens of thousands where a save each would not.
+        $this->transactions->run(fn() => $this->products->convertMeasures($weightFactor, $lengthFactor, $this->clock?->now() ?? new \DateTimeImmutable()));
     }
 
     private static function pricedByItself(Product $product): bool

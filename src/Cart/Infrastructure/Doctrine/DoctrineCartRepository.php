@@ -19,18 +19,30 @@ final readonly class DoctrineCartRepository implements CartRepository
         return $lock ? LockedReads::find($this->entityManager, Cart::class, $id) : $this->entityManager->find(Cart::class, $id);
     }
 
-    public function findByToken(#[\SensitiveParameter] string $token): ?Cart
+    public function findByToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart
     {
+        if ($lock) {
+            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.tokenHash = :hash')->setParameter('hash', Cart::hash($token)));
+        }
+
         return $this->entityManager->getRepository(Cart::class)->findOneBy(['tokenHash' => Cart::hash($token)]);
     }
 
-    public function findByRecoverToken(#[\SensitiveParameter] string $token): ?Cart
+    public function findByRecoverToken(#[\SensitiveParameter] string $token, bool $lock = false): ?Cart
     {
+        if ($lock) {
+            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.recoverHash = :hash')->setParameter('hash', Cart::hash($token)));
+        }
+
         return $this->entityManager->getRepository(Cart::class)->findOneBy(['recoverHash' => Cart::hash($token)]);
     }
 
-    public function findByCustomer(int $customerId): ?Cart
+    public function findByCustomer(int $customerId, bool $lock = false): ?Cart
     {
+        if ($lock) {
+            return LockedReads::one($this->entityManager, Cart::class, $this->entityManager->createQuery('SELECT c FROM ' . Cart::class . ' c WHERE c.customerId = :customer ORDER BY c.updatedAt DESC, c.id DESC')->setParameter('customer', $customerId));
+        }
+
         return $this->entityManager->getRepository(Cart::class)->findOneBy(['customerId' => $customerId], ['updatedAt' => 'DESC', 'id' => 'DESC']);
     }
 

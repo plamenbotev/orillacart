@@ -29,18 +29,29 @@ final readonly class DoctrineReturnRepository implements ReturnRepository
         return array_values(array_map(intval(...), array_filter($ids, is_numeric(...))));
     }
 
-    public function forOrder(int $orderId): array
+    public function forOrder(int $orderId, bool $lock = false): array
     {
-        /** @var list<ItemReturn> */
-        return $this->entityManager->createQueryBuilder()
+        $query = $this->entityManager->createQueryBuilder()
             ->select('r')
             ->from(ItemReturn::class, 'r')
             ->where('r.orderId = :order')
             ->setParameter('order', $orderId)
             ->orderBy('r.requestedAt')
             ->addOrderBy('r.id')
-            ->getQuery()
-            ->getResult();
+            ->getQuery();
+        if ($lock) {
+            return LockedReads::all($this->entityManager, ItemReturn::class, $query);
+        }
+
+        /** @var list<ItemReturn> */
+        return $query->getResult();
+    }
+
+    public function refunding(int $orderId): bool
+    {
+        return $this->entityManager->createQuery('SELECT r.id FROM ' . ItemReturn::class . ' r WHERE r.orderId = :order AND r.status = :status')
+            ->setParameter('order', $orderId)->setParameter('status', ReturnStatus::Refunding)->setMaxResults(1)
+            ->getSingleColumnResult() !== [];
     }
 
     public function save(ItemReturn $return): void

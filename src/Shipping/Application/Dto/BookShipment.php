@@ -13,14 +13,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class BookShipment
 {
     /**
-     * @param list<ShipItem> $items what it carries; empty for everything left to send
+     * @param list<ShipItem>|null $items what it carries, at least one; left out (null) for everything left to send, never an empty list (PLAN 1141)
      */
     public function __construct(
         /** How many parcels the shop packs it in. */
         #[Assert\Range(min: 1, max: 50)]
         public int $parcels = 1,
         #[Assert\Valid]
-        #[Assert\Count(max: 500)]
-        public array $items = [],
+        #[Assert\Count(min: 1, max: 500)]
+        public ?array $items = null,
     ) {}
 }

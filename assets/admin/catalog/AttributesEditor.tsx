@@ -9,6 +9,7 @@ import {
 import { useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { MoneyControl } from '../shared/MoneyControl';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import type { AttributeInput } from './api';
 import { SortableItem, move } from './SortableItem';
@@ -241,20 +242,47 @@ export function AttributesEditor( { attributes, onChange }: Props ) {
 									/>
 								</FlexItem>
 								<FlexItem>
-									<TextControl
-										__next40pxDefaultSize
-										label={ __(
-											'Price change',
-											'orillacart'
-										) }
-										value={ option.adjustment }
-										onChange={ ( adjustment ) =>
-											updateOption( index, optionIndex, {
-												...option,
-												adjustment,
-											} )
-										}
-									/>
+									{ option.adjustment_kind === 'percent' ? (
+										<TextControl
+											__next40pxDefaultSize
+											type="number"
+											step="any"
+											label={ __(
+												'Price change',
+												'orillacart'
+											) }
+											value={ option.adjustment }
+											onChange={ ( adjustment ) =>
+												updateOption(
+													index,
+													optionIndex,
+													{
+														...option,
+														adjustment,
+													}
+												)
+											}
+										/>
+									) : (
+										<MoneyControl
+											negative
+											label={ __(
+												'Price change',
+												'orillacart'
+											) }
+											value={ option.adjustment }
+											onChange={ ( adjustment ) =>
+												updateOption(
+													index,
+													optionIndex,
+													{
+														...option,
+														adjustment,
+													}
+												)
+											}
+										/>
+									) }
 								</FlexItem>
 								<FlexItem>
 									<SelectControl

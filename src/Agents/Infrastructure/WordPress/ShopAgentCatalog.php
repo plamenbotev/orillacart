@@ -19,6 +19,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 use OrillaCart\Reviews\Application\Dto\RatingView;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductCards;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
@@ -291,15 +292,12 @@ final readonly class ShopAgentCatalog implements AgentCatalog
      */
     private function price(string $amount, string $currency): array
     {
-        return ['amount' => (int) str_replace('.', '', $this->currencies->price(Money::of($amount), $currency)->format($this->currencies->decimals($currency))), 'currency' => $currency];
+        return ['amount' => MinorUnits::of($this->currencies->price(Money::of($amount), $currency), $currency), 'currency' => $currency];
     }
 
     /** An amount the agent gave in the request's currency, in the shop's own, as the listing filters by. */
     private function major(int $minor, string $currency): string
     {
-        $decimals = $this->currencies->decimals($currency);
-        $amount = $decimals === 0 ? (string) $minor : number_format($minor / 10 ** $decimals, $decimals, '.', '');
-
-        return $this->currencies->back(Money::of($amount), $currency)->toFixed();
+        return $this->currencies->back(Money::of(MinorUnits::major($minor, $currency)), $currency)->toFixed();
     }
 }

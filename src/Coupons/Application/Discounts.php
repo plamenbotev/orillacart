@@ -58,7 +58,7 @@ final readonly class Discounts
         if ($automatic === [] && $found === [] && $codes === []) {
             return new AppliedDiscounts();
         }
-        $now = $this->clock->now();
+        $now = $request->at ?? $this->clock->now();
         $words = $this->texts->translated(CouponTranslations::TYPE, array_map(static fn(Coupon $coupon): int => $coupon->id(), [...$automatic, ...array_values($found)]), 'description');
         $email = $request->email ?? '';
         $firstOrder = null;
@@ -215,6 +215,28 @@ final readonly class Discounts
     }
 
     /**
+     * Locks, at the start of a transaction that prices an order and then counts its uses (an order the shop takes,
+     * an edit), every coupon pricing may read: the codes, and the automatic discounts; after the customer's turn at
+     * a first order when one of them is for first orders, as redeem() takes them. Pricing then reads them locked:
+     * read first and locked after, what the transaction saw was fixed before the lock was waited for (PLAN 1127).
+     * Run it after the order's stock is locked, as every order takes its locks in that order (PLAN 1146).
+     *
+     * @param list<string> $codes as entered
+     */
+    public function lockFor(array $codes, ?int $customerId, string $email): void
+    {
+        $codes = array_values(array_filter(array_map(Coupon::normalize(...), $codes), static fn(string $code): bool => $code !== ''));
+        $candidates = array_values(array_unique([...$codes, ...$this->coupons->automaticCodes()]));
+        if ($candidates === []) {
+            return;
+        }
+        if (array_intersect($candidates, $this->coupons->codesOf($this->coupons->firstOrderOnlyIds())) !== []) {
+            $this->redemptions->takeFirstOrderTurn($customerId, $email);
+        }
+        $this->coupons->findByCodes($candidates, true);
+    }
+
+    /**
      * Counts the order's uses of its coupons. Run it in the transaction that saves the order.
      *
      * @param list<AppliedCoupon> $coupons
@@ -223,20 +245,58 @@ final readonly class Discounts
      */
     public function redeem(int $orderId, array $coupons, ?int $customerId, string $email): void
     {
-        if ($coupons === []) {
+        $this->counted($orderId, [], $coupons, $customerId, $email);
+    }
+
+    /**
+     * Gives back the uses an order on hold made and counts those of the coupons it is priced with now, in the
+     * transaction that saves its new items: the customer's turn at a first order, then every coupon of the two,
+     * locked once, as checkout locks them, so an edit and an order placed at once never hold what the other waits
+     * for (PLAN 1146). Priced before it, the order's own uses did not count against it (apply()).
+     *
+     * @param list<AppliedCoupon> $coupons
+     *
+     * @throws CouponRuleViolation when a coupon was used up by another order in the meantime
+     */
+    public function redeemAgain(int $orderId, array $coupons, ?int $customerId, string $email): void
+    {
+        $this->counted($orderId, $this->redemptions->ofOrder($orderId), $coupons, $customerId, $email);
+    }
+
+    /**
+     * @param list<CouponRedemption> $given the order's uses to give back first
+     * @param list<AppliedCoupon>    $coupons
+     *
+     * @throws CouponRuleViolation
+     */
+    private function counted(int $orderId, array $given, array $coupons, ?int $customerId, string $email): void
+    {
+        if ($coupons === [] && $given === []) {
             return;
         }
         $codes = array_map(static fn(AppliedCoupon $coupon): string => $coupon->code, $coupons);
+        // Codes only, not the coupons: the coupons' first read is the locked one below (PLAN 1127). Read before their
+        // lock, what the transaction saw of them was fixed then, as it was before another order's use it waited for.
+        $givenCodes = $this->coupons->codesOf(array_map(static fn(CouponRedemption $redemption): int => $redemption->couponId(), $given));
         $firstOrderIds = $this->coupons->firstOrderOnlyIds();
-        $firstOrder = array_filter($this->coupons->findByCodes($codes), static fn(Coupon $coupon): bool => \in_array($coupon->id(), $firstOrderIds, true)) !== [];
+        $firstOrder = $codes !== [] && array_intersect($codes, $this->coupons->codesOf($firstOrderIds)) !== [];
         if ($firstOrder) {
             // Before the coupons' locks, as every order takes them: the customer's first orders one at a time.
             $this->redemptions->takeFirstOrderTurn($customerId, $email);
         }
-        $locked = $this->coupons->findByCodes($codes, true);
+        // Those it gives back and those it counts, in one locked read: in the order of their ids, as every order.
+        $locked = $this->coupons->findByCodes(array_values(array_unique([...array_values($givenCodes), ...$codes])), true);
+        foreach ($given as $redemption) {
+            $locked[$givenCodes[$redemption->couponId()] ?? '']?->release();
+            $this->redemptions->delete($redemption);
+        }
+        foreach ($given === [] ? [] : $locked as $coupon) {
+            $this->coupons->save($coupon);
+        }
         // Counted before this order's own uses: of two first orders placed at once, the one that counted its use
         // first is the first order, whichever code each used.
-        $ordered = $firstOrder && ($this->redemptions->countByCustomer($firstOrderIds, $customerId, $email, true) > 0 || $this->orders->hasOrdered($customerId, $email, $orderId));
+        // Both as committed now (locking reads): an order placed while this one waited for the turn is seen.
+        $ordered = $firstOrder && ($this->redemptions->countByCustomer($firstOrderIds, $customerId, $email, true) > 0 || $this->orders->hasOrdered($customerId, $email, $orderId, current: true));
         foreach ($coupons as $applied) {
             $coupon = $locked[$applied->code] ?? throw new CouponRuleViolation('The code %s is no longer valid.', 'orillacart_coupon_refused', values: [$applied->code]);
             $refusal = $this->usedUp($coupon) ? Coupon::USED_BY_CUSTOMER : $this->customerRefusal($coupon, $customerId, $email, !$ordered);
@@ -276,7 +336,7 @@ final readonly class Discounts
             }
             if ($order->paidAt === null) {
                 // Paid now, it must hold now: on, not ended, and a first order's code for the customer's first.
-                $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId);
+                $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId, current: true);
                 if ($this->usedUp($coupon) || $this->customerRefusal($coupon, $order->customerId, $order->email, $firstOrder) === Coupon::USED_BY_CUSTOMER) {
                     throw new CouponRuleViolation('The code %s was used up since this order failed, so it cannot be paid now. Order again from the shop.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
                 }
@@ -320,14 +380,9 @@ final readonly class Discounts
         if ($redemptions === []) {
             return;
         }
-        $codes = [];
-        foreach ($redemptions as $redemption) {
-            $coupon = $this->coupons->find($redemption->couponId());
-            if ($coupon !== null) {
-                $codes[$coupon->id()] = $coupon->code();
-            }
-        }
-        // Locked, as redeem() locks them, so a use counted at the same moment is not lost.
+        // Codes only: the coupons are read first locked, as redeem() locks them, so a use counted at the same moment
+        // is not lost (PLAN 1127).
+        $codes = $this->coupons->codesOf(array_map(static fn(CouponRedemption $redemption): int => $redemption->couponId(), $redemptions));
         $locked = $this->coupons->findByCodes(array_values($codes), true);
         foreach ($redemptions as $redemption) {
             $locked[$codes[$redemption->couponId()] ?? '']?->release();

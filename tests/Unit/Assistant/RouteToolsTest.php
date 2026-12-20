@@ -127,6 +127,7 @@ final class RouteToolsTest extends TestCase
         'rebuild_reports',
         'rebuild_search_index',
         'receive_return',
+        'refund_worth',
         'rename_customer_group',
         'rename_download',
         'rename_shipping_class',

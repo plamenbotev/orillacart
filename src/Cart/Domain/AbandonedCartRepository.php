@@ -28,9 +28,11 @@ interface AbandonedCartRepository
      * Carts at checkout, not changed and not at checkout since the moment, that hold something and are not
      * counted abandoned yet; the oldest first.
      *
+     * @param list<int> $notOf customers whose carts are left out: those made to try the shop out (design 62)
+     *
      * @return list<Cart>
      */
-    public function leftSince(\DateTimeImmutable $before, int $limit): array;
+    public function leftSince(\DateTimeImmutable $before, int $limit, array $notOf = []): array;
 
     /**
      * What was left between the moments, in the currency; recovered: those whose order was paid.

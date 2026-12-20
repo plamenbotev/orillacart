@@ -25,11 +25,11 @@ final readonly class ReviewLinks
     ) {}
 
     /**
-     * @return array<int, string> by product id; none while the order is unpaid, or the shop takes no reviews
+     * @return array<int, string> by product id; none for an order that is no purchase (Order::isPurchase()), or while the shop takes no reviews
      */
     public function forOrder(OrderView $order): array
     {
-        if (!$this->reviews->shown() || $order->paidAt === null || \in_array($order->status, ['cancelled', 'failed'], true)) {
+        if (!$this->reviews->shown() || !$order->purchase) {
             return [];
         }
         $urls = $this->links->products(array_values(array_unique(array_map(static fn(OrderLineView $line): int => $line->productId, $order->lines))));

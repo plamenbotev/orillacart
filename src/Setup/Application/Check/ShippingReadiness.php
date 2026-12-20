@@ -52,7 +52,7 @@ final readonly class ShippingReadiness implements ReadinessCheck
         if ($reached === []) {
             return [Readiness::stop('shipping.none', Text::of('Nothing ships: customers cannot order goods that need shipping.'), 'shipping')];
         }
-        $countries = $shop->sellTo === [] ? array_map(static fn($country): string => $country->code, $this->geography->countries()) : $shop->sellTo;
+        $countries = $shop->sellTo ?? array_map(static fn($country): string => $country->code, $this->geography->countries());
         $missing = [];
         foreach ($countries as $country) {
             $covered = false;

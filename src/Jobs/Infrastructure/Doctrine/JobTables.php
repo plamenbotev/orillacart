@@ -16,8 +16,6 @@ use OrillaCart\Jobs\Domain\JobWorker;
  */
 final readonly class JobTables
 {
-    public const string MOMENT = 'Y-m-d H:i:s';
-
     public function __construct(private EntityManagerInterface $entityManager) {}
 
     public function connection(): Connection

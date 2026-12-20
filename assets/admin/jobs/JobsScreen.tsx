@@ -592,9 +592,18 @@ function FailedCard( { overview, changed, onDone, onError }: FailedCardProps ) {
 							<p className="orillacart-jobs__error">
 								{ open.error }
 							</p>
-							<pre>
-								{ JSON.stringify( open.payload, null, 2 ) }
-							</pre>
+							{ open.payload_shown ? (
+								<pre>
+									{ JSON.stringify( open.payload, null, 2 ) }
+								</pre>
+							) : (
+								<p>
+									{ __(
+										'What this job carries is not shown here: it may hold a customer’s details or codes.',
+										'orillacart'
+									) }
+								</p>
+							) }
 							<Button
 								variant="tertiary"
 								onClick={ () => setOpen( null ) }

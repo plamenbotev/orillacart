@@ -33,8 +33,7 @@ final readonly class AddressRules
      */
     public function require(AddressData $address, string $kind, bool $soldToCountry = true): AddressData
     {
-        $sellTo = $this->settings->current()->sellTo;
-        if ($soldToCountry && $sellTo !== [] && !\in_array($address->country, $sellTo, true)) {
+        if ($soldToCountry && !$this->settings->current()->sellsTo($address->country)) {
             throw new CheckoutRuleViolation($kind === 'billing' ? 'The shop does not sell to the country of the billing address.' : 'The shop does not sell to the country of the shipping address.', 'orillacart_country_not_served');
         }
         try {

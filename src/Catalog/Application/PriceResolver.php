@@ -35,15 +35,16 @@ final class PriceResolver
      * Made once per request for each shopper, as a cart prices each of its lines with them: made anew when what
      * they are made of changes (the rules, the shopper's groups, the add-ons, the currency) or the minute does.
      *
-     * @param int|null $customerId null for a guest, and for the search index
+     * @param int|null                $customerId null for a guest, and for the search index
+     * @param \DateTimeImmutable|null $at         the moment priced at, for an order priced twice (PLAN 1129); null for now
      */
-    public function forShopper(?int $customerId): ShopperPricing
+    public function forShopper(?int $customerId, ?\DateTimeImmutable $at = null): ShopperPricing
     {
         $rules = $this->rules->active();
         $groups = $this->groups->groupIdsOf($customerId);
         $adjusters = $this->extensions->priceAdjusters();
         $settings = $this->settings->current();
-        $now = $this->clock->now();
+        $now = $at ?? $this->clock->now();
         $key = implode('|', [
             (string) $customerId,
             implode(',', $groups),

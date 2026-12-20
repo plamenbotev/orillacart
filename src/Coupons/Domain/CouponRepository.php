@@ -22,8 +22,26 @@ interface CouponRepository
      */
     public function search(?string $search, int $page, int $perPage, bool $automatic = false): array;
 
+    /**
+     * The codes of the coupons, by id, read without reading the coupons: for work that locks them next, whose first
+     * read of a coupon is the locked one (PLAN 1127). A coupon deleted since is left out.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, string>
+     */
+    public function codesOf(array $ids): array;
+
     /** @return list<int> the coupons for a first order only, codes and automatic discounts */
     public function firstOrderOnlyIds(): array;
+
+    /**
+     * The codes of the automatic discounts switched on, read without reading the coupons: for work that locks them
+     * next (PLAN 1127).
+     *
+     * @return list<string>
+     */
+    public function automaticCodes(): array;
 
     /** @return list<Coupon> the automatic discounts switched on, oldest first */
     public function automatic(): array;

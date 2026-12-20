@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Infrastructure\WordPress;
 
 use OrillaCart\Integrations\Application\AuthorizationCodes;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * Authorization codes kept as transients under their hash: the code itself is never stored. Redeeming deletes the
@@ -20,7 +21,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
     public function issue(array $grant, int $seconds): string
     {
         $code = 'oac_' . bin2hex(random_bytes(24));
-        set_transient(self::KEY . hash('sha256', $code), $grant, $seconds);
+        set_transient(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
 
         return $code;
     }
@@ -30,12 +31,12 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
         if (preg_match('/^oac_[a-f0-9]{48}$/', $code) !== 1) {
             return null;
         }
-        $key = self::KEY . hash('sha256', $code);
+        $key = self::KEY . IssuedTokens::digest($code);
         $grant = get_transient($key);
         if (!\is_array($grant) || !delete_transient($key)) {
             return null;
         }
-        set_transient(self::SPENT . hash('sha256', $code), ['key' => $grant['key'] ?? null, 'client' => $grant['client'] ?? null], self::SPENT_SECONDS);
+        set_transient(self::SPENT . IssuedTokens::digest($code), ['key' => $grant['key'] ?? null, 'client' => $grant['client'] ?? null], self::SPENT_SECONDS);
 
         return array_filter($grant, \is_string(...), ARRAY_FILTER_USE_KEY);
     }
@@ -45,7 +46,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
         if (preg_match('/^oac_[a-f0-9]{48}$/', $code) !== 1) {
             return null;
         }
-        $spent = get_transient(self::SPENT . hash('sha256', $code));
+        $spent = get_transient(self::SPENT . IssuedTokens::digest($code));
 
         return \is_array($spent) ? array_filter($spent, \is_string(...), ARRAY_FILTER_USE_KEY) : null;
     }

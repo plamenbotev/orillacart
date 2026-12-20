@@ -16,6 +16,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class MakeRefund
 {
     /**
+     * @param string|null      $amount  how much goes back; left out, what the items and shipping named are worth with
+     *                                  their charges (ItemRefunds asks the returns' owner)
      * @param list<RefundLine> $lines   the items it covers, if any
      * @param bool             $outside the shop gave the money back itself; the gateway is not asked
      * @param bool             $storeCredit the money goes back as store credit (a gift card for a guest); the
@@ -23,7 +25,7 @@ final readonly class MakeRefund
      */
     public function __construct(
         #[Assert\Regex('/^\d{1,11}(\.\d{1,4})?$/', message: 'Use an amount with up to four decimals, such as 19.90.')]
-        public string $amount,
+        public ?string $amount = null,
         #[Assert\Valid]
         #[Assert\Count(max: 500)]
         public array $lines = [],
@@ -37,6 +39,6 @@ final readonly class MakeRefund
 
     public function forOrder(): RefundOrder
     {
-        return new RefundOrder($this->amount, $this->lines, $this->shipping, $this->restock, $this->reason);
+        return new RefundOrder($this->amount ?? throw new \LogicException('A refund of no amount was not worked out first (ItemRefunds).'), $this->lines, $this->shipping, $this->restock, $this->reason);
     }
 }

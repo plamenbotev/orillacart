@@ -96,9 +96,10 @@ final readonly class OrderCustomers implements CustomerOrders
     public function erasePage(string $email, ?int $customerId, int $perPage): int
     {
         // Erased orders no longer match the email, so each page starts at the first that still does.
-        $orders = $this->orders->ofPerson($email, $customerId, 1, $perPage);
-        foreach ($orders as $order) {
-            $this->orders->anonymise($order->number, null);
+        // Their ids, not the orders: each is read first under its lock as it is anonymised (PLAN 1127).
+        $orders = $this->orders->idsOfPerson($email, $customerId, $perPage);
+        foreach ($orders as $orderId) {
+            $this->orders->anonymise($orderId, null);
         }
 
         return \count($orders);

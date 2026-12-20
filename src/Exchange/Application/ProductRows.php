@@ -30,6 +30,7 @@ use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Inventory\Domain\StockReason;
 use OrillaCart\Settings\Application\ShopCalendar;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\TaxCode;
 use OrillaCart\Shared\Files\CsvFile;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -506,7 +507,7 @@ final readonly class ProductRows
             return null;
         }
         try {
-            return new \DateTimeImmutable($value, $zone);
+            return ShopTime::moment($value, $zone);
         } catch (\Exception) {
             throw new \InvalidArgumentException(\sprintf('%s: "%s" is not a date.', $column, $value));
         }

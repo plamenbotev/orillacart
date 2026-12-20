@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Shared\Http;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
+use OrillaCart\Agents\Application\Dto\AgentSales;
 use OrillaCart\Notifications\Application\Dto\EmailPreviewView;
 use OrillaCart\Ordering\Application\Dto\OrderPageView;
 use OrillaCart\Ordering\Application\Dto\OrderSummaryView;
@@ -42,6 +43,8 @@ final class ShownViewsTest extends TestCase
     private FakeAuthorization $authorization;
     /** @var object|array<string, mixed> */
     private object|array $answer = [];
+    /** Whether the action writes its answer as given, the view normalized inside it (JsonResponder::exact()). */
+    private bool $exact = false;
 
     protected function setUp(): void
     {
@@ -51,8 +54,12 @@ final class ShownViewsTest extends TestCase
     public function testEveryViewNamesTheRightItNeeds(): void
     {
         $root = \dirname(__DIR__, 4) . '/src/';
-        $views = glob($root . '*/Application/Dto/*View.php');
-        self::assertIsArray($views);
+        // Every answer's shape: a view, a page of them, a report, an overview, wherever its Dto folder is (PLAN 1154:
+        // only *View.php was read, so a page or a report of records named no right).
+        $views = array_filter(
+            [...self::files($root . '*/Application/Dto/*.php'), ...self::files($root . '*/Application/*/Dto/*.php')],
+            static fn(string $file): bool => preg_match('/(?:View|Page|Report|Overview)\.php$/', $file) === 1,
+        );
         $files = [...$views, $root . 'Shared/Extension/SettingsTestView.php'];
         self::assertGreaterThan(100, \count($files));
         $missing = [];
@@ -72,6 +79,7 @@ final class ShownViewsTest extends TestCase
         self::assertSame([Capability::VIEW_ORDERS], ShownRights::of(['page' => new OrderPageView([$this->summary()], 1, 1, 1)]));
         self::assertSame([], ShownRights::of(new EmailPreviewView('shop@example.com', 'Welcome', '<p>Hi</p>', 'Hi')));
         self::assertSame([Capability::VIEW_ORDERS], ShownRights::of(new EmailPreviewView('shop@example.com', 'Your order', '<p>Lamp</p>', 'Lamp', 1001)), 'an email preview needs the orders\' right only when it shows an order');
+        self::assertSame([Capability::VIEW_REPORTS], ShownRights::of(['days' => 30, 'sales' => new AgentSales('EUR', ['agent.example' => ['orders' => 2, 'total' => '20.00']])]), 'the agents\' sales are the reports\' (PLAN 1152)');
     }
 
     public function testAnOrderIsRefusedToStaffWithoutTheOrdersRightWhicheverRouteMadeIt(): void
@@ -88,6 +96,26 @@ final class ShownViewsTest extends TestCase
         self::assertSame(200, $allowed->getStatusCode());
         self::assertStringContainsString('Ada', (string) $allowed->getBody());
         self::assertFalse($allowed->hasHeader(JsonResponder::SHOWS), 'the header stays inside the shop');
+    }
+
+    /**
+     * PLAN 1152: an answer written as given (exact()), with views normalized into it, skipped the check, and the
+     * agents' sales went to staff who may only see the settings.
+     */
+    public function testAnAnswerWrittenAsGivenNamesTheRightsOfTheViewsNormalizedIntoIt(): void
+    {
+        $this->exact = true;
+        $this->answer = new EmailPreviewView('ada@example.com', 'Your order #1001', '<p>Ada Lovelace, 12 Analytical Way</p>', '', 1001);
+
+        $response = $this->send('GET', $this->route(['GET'], Capability::VIEW_SETTINGS));
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringNotContainsString('Ada', (string) $response->getBody());
+
+        $this->authorization->capabilities[] = Capability::VIEW_ORDERS;
+        $allowed = $this->send('GET', $this->route(['GET'], Capability::VIEW_SETTINGS));
+        self::assertSame(200, $allowed->getStatusCode());
+        self::assertStringContainsString('12 Analytical Way', (string) $allowed->getBody());
     }
 
     public function testACustomersOwnOrderAndAPublicReceiptProveWhoseRecordItIsThemselves(): void
@@ -138,23 +166,31 @@ final class ShownViewsTest extends TestCase
             new AuthorizationMiddleware(new RouteAccess($this->authorization)),
             new CsrfMiddleware(new FakeCsrfProtection(['wp_rest' => 'good-token'])),
             [],
-            new ActionDispatcher(new ServiceLocator(['shown' => fn(): RequestHandlerInterface => $this->action($responder)])),
+            new ActionDispatcher(new ServiceLocator(['shown' => fn(): RequestHandlerInterface => $this->action($responder, $this->exact)])),
         );
 
         return $kernel->handle($request);
     }
 
     /** An action that answers with the view it is given. */
-    private function action(JsonResponder $responder): RequestHandlerInterface
+    private function action(JsonResponder $responder, bool $exact): RequestHandlerInterface
     {
-        return new readonly class ($responder, $this->answer) implements RequestHandlerInterface {
+        return new readonly class ($responder, $this->answer, $exact) implements RequestHandlerInterface {
             /** @param object|array<string, mixed> $answer */
-            public function __construct(private JsonResponder $responder, private object|array $answer) {}
+            public function __construct(private JsonResponder $responder, private object|array $answer, private bool $exact) {}
 
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
-                return $this->responder->ok($this->answer);
+                return $this->exact ? $this->responder->exact(['view' => $this->responder->normalized($this->answer)]) : $this->responder->ok($this->answer);
             }
         };
+    }
+
+    /** @return list<string> */
+    private static function files(string $pattern): array
+    {
+        $files = glob($pattern);
+
+        return $files === false ? [] : $files;
     }
 }

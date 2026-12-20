@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures;
 
+use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
 
 /**
- * Runs the work as it is: in-memory repositories have nothing to roll back. It keeps count of how deep the work
- * runs, so in-memory repositories can refuse a lock outside a transaction as Doctrine does.
+ * Runs the work as it is, and keeps count of how deep it runs, so in-memory repositories can refuse a lock outside a
+ * transaction as Doctrine does. The stores as strict as the database (WrittenInTransactions) are rolled back as the
+ * database rolls back (PLAN 1144): what they held when a transaction or savepoint began is put back when its work
+ * throws, so a test sees what MySQL would keep. Other stores keep their writes.
  */
-final class ImmediateTransactions implements Transactions
+final class ImmediateTransactions implements Transactions, OnceKept
 {
     public int $runs = 0;
     /** How many transactions were begun outside any other: what the database would commit. */
@@ -20,8 +23,25 @@ final class ImmediateTransactions implements Transactions
     public array $locks = [];
     /** @var list<list<\Closure(): void>> what waits for each open transaction to be kept, innermost last */
     private array $kept = [];
+    /** @var list<list<\Closure(): void>> what waits for each open transaction to end, whatever its outcome */
+    private array $ended = [];
+    /** @var array<string, int> the rows read without a lock, by the outermost transaction they were read in */
+    private array $readUnlocked = [];
+    /** @var array<string, int> the rows locked, by the outermost transaction that holds them */
+    private array $lockedIn = [];
+    /** @var array<string, string> where in the shop's code each of those was read, for the message that refuses its lock */
+    private array $readAt = [];
+    /** @var \WeakMap<object, true> the stores rolled back with a transaction */
+    private \WeakMap $stores;
+    /** @var list<list<list<array{object, array<string, mixed>}>>> what the stores held when each open transaction began */
+    private array $held = [];
     /** How many transactions are open now, of every test's: for the fakes of what leaves the shop (Outbound). */
     private static int $open = 0;
+
+    public function __construct()
+    {
+        $this->stores = new \WeakMap();
+    }
 
     public function run(callable $work): mixed
     {
@@ -32,18 +52,28 @@ final class ImmediateTransactions implements Transactions
         ++$this->depth;
         ++self::$open;
         $this->kept[] = [];
+        $this->ended[] = [];
+        $this->held[] = $this->holding();
         try {
             $result = $work();
         } catch (\Throwable $e) {
-            // Rolled back (to its savepoint): what waited for it goes with it.
-            array_pop($this->kept);
-
-            throw $e;
-        } finally {
+            // Rolled back (to its savepoint): the stores hold again what they held when it began, and what waited
+            // for it to be kept goes with it.
             --$this->depth;
             --self::$open;
+            array_pop($this->kept);
+            foreach (array_pop($this->held) ?? [] as $state) {
+                self::restore($state);
+            }
+            $this->end(array_pop($this->ended) ?? []);
+
+            throw $e;
         }
+        --$this->depth;
+        --self::$open;
+        array_pop($this->held);
         $kept = array_pop($this->kept) ?? [];
+        $ended = array_pop($this->ended) ?? [];
         if ($this->kept !== []) {
             // A savepoint: kept only if the transaction around it is.
             $this->kept[array_key_last($this->kept)] = [...$this->kept[array_key_last($this->kept)], ...$kept];
@@ -52,8 +82,150 @@ final class ImmediateTransactions implements Transactions
                 $then();
             }
         }
+        $this->end($ended);
 
         return $result;
+    }
+
+    /**
+     * What waited for the end of a transaction that ended: it waits for the one around it, or runs when it was the
+     * outermost.
+     *
+     * @param list<\Closure(): void> $ended
+     */
+    private function end(array $ended): void
+    {
+        if ($this->ended !== []) {
+            $this->ended[array_key_last($this->ended)] = [...$this->ended[array_key_last($this->ended)], ...$ended];
+
+            return;
+        }
+        foreach ($ended as $then) {
+            $then();
+        }
+    }
+
+    public function afterwards(\Closure $work): void
+    {
+        if ($this->ended === []) {
+            $work();
+
+            return;
+        }
+        $this->ended[array_key_last($this->ended)][] = $work;
+    }
+
+    /** As the shop's OnceKept: run once the outermost transaction is kept. */
+    public function defer(\Closure $work): void
+    {
+        $this->whenKept($work);
+    }
+
+    /**
+     * A store as strict as the database: rolled back with the transactions open now and those begun later
+     * (WrittenInTransactions registers itself when it is given these transactions).
+     */
+    public function keeps(object $store): void
+    {
+        $this->stores[$store] = true;
+        $state = self::state($store);
+        foreach (array_keys($this->held) as $open) {
+            $this->held[$open][] = $state;
+        }
+    }
+
+    /** @return list<list<array{object, array<string, mixed>}>> */
+    private function holding(): array
+    {
+        $held = [];
+        foreach ($this->stores as $store => $_) {
+            $held[] = self::state($store);
+        }
+
+        return $held;
+    }
+
+    /**
+     * What the store holds, and what each object it holds holds, as they are now: put back in place on a rollback,
+     * the same objects with their values as they were, as a test that keeps an entity it saved still has it.
+     *
+     * @return list<array{object, array<string, mixed>}>
+     */
+    private static function state(object $store): array
+    {
+        $states = [];
+        $seen = new \SplObjectStorage();
+        $walk = static function (mixed $value) use (&$walk, &$states, $seen): void {
+            if (\is_array($value)) {
+                array_walk($value, $walk);
+
+                return;
+            }
+            if (!\is_object($value) || $value instanceof \UnitEnum || $value instanceof \Closure || $seen->offsetExists($value) || $value instanceof self || $value instanceof \Psr\Clock\ClockInterface || new \ReflectionClass($value)->isInternal()) {
+                return;
+            }
+            $seen->offsetSet($value);
+            $values = [];
+            foreach (self::properties($value) as $property) {
+                $values[$property->getName()] = $property->getValue($value);
+                $walk($values[$property->getName()]);
+            }
+            $states[] = [$value, $values];
+        };
+        $walk($store);
+
+        return $states;
+    }
+
+    /** @param list<array{object, array<string, mixed>}> $state */
+    private static function restore(array $state): void
+    {
+        foreach ($state as [$object, $values]) {
+            foreach (self::properties($object) as $property) {
+                if (\array_key_exists($property->getName(), $values) && !$property->isReadOnly()) {
+                    $property->setValue($object, $values[$property->getName()]);
+                }
+            }
+        }
+    }
+
+    /** @return list<\ReflectionProperty> what an object holds: for a store, not the transactions it is given */
+    private static function properties(object $store): array
+    {
+        $properties = [];
+        for ($class = new \ReflectionClass($store); $class !== false; $class = $class->getParentClass()) {
+            foreach ($class->getProperties() as $property) {
+                if ($property->getDeclaringClass()->getName() !== $class->getName() || $property->isStatic() || $property->hasHooks() || $property->getName() === 'transactions' || !$property->isInitialized($store)) {
+                    continue;
+                }
+                $properties[] = $property;
+            }
+        }
+
+        return $properties;
+    }
+
+    /**
+     * Runs the work as another request would, outside the transactions open now: for a test that plays a second
+     * request arriving while the first waits (a race), so what that one reads and locks is its own transaction's.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    public function apart(callable $work): mixed
+    {
+        $saved = [$this->depth, $this->kept, $this->ended, $this->held];
+        [$this->depth, $this->kept, $this->ended, $this->held] = [0, [], [], []];
+        self::$open -= $saved[0];
+        try {
+            return $work();
+        } finally {
+            self::$open += $saved[0];
+            [$this->depth, $this->kept, $this->ended, $this->held] = $saved;
+        }
     }
 
     public function isOpen(): bool
@@ -93,8 +265,36 @@ final class ImmediateTransactions implements Transactions
      */
     public function locked(string $row): void
     {
-        $this->requireOpen();
+        $this->lockedFirst($row);
         $this->locks[] = [$this->outermost, $row];
+    }
+
+    /**
+     * A repository read a row without locking it: inside a transaction, kept, so a later lock of the same row in it
+     * is refused (PLAN 1127).
+     */
+    public function read(string $row): void
+    {
+        // A row this transaction holds locked is read as it is: only a read before its lock fixes an older view.
+        if ($this->depth > 0 && ($this->lockedIn[$row] ?? null) !== $this->outermost) {
+            $this->readUnlocked[$row] = $this->outermost;
+            $this->readAt[$row] = implode(' < ', array_map(static fn(array $frame): string => basename($frame['file'] ?? '?') . ':' . ($frame['line'] ?? 0), \array_slice(array_values(array_filter(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 12), static fn(array $frame): bool => str_contains($frame['file'] ?? '', '/src/'))), 0, 4)));
+        }
+    }
+
+    /**
+     * A row is locked: refused when the same transaction read it without a lock before. Under MySQL's REPEATABLE
+     * READ that first read fixed what the transaction sees: what it reads besides the locked row after waiting for
+     * the lock is as it was before another's change it waited for. The first read of a row the work locks is the
+     * locking one (design 79).
+     */
+    public function lockedFirst(string $row): void
+    {
+        $this->requireOpen();
+        if (($this->readUnlocked[$row] ?? null) === $this->outermost && ($this->lockedIn[$row] ?? null) !== $this->outermost) {
+            throw new \LogicException(\sprintf('%s was read without a lock, then locked, in one transaction: read it locked the first time (PLAN 1127). Read at %s.', $row, $this->readAt[$row] ?? ''));
+        }
+        $this->lockedIn[$row] = $this->outermost;
     }
 
     /**

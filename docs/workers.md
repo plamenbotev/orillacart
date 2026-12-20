@@ -69,7 +69,11 @@ only the bad job waits. An email the mail server refused is tried again after 1,
 server took, whose mark as sent then failed to save, is failed at once and not sent again: it may have arrived,
 and its error says to check with the customer before sending it by hand. An email written while the shop saves a
 change (a gift card's code with the payment that bought it, say) waits in the `mail` lane as a `mail.queued` job
-saved with that change: if the change is undone, so is the email, and none reaches the customer. After its
+saved with that change: if the change is undone, so is the email, and none reaches the customer. The email itself
+waits sealed in its own row (`queued_mail`) and the job names only that row, its kind and its order; the row goes
+once the email is sent, or a month after its job was given up. The jobs screen shows of a job's payload only what
+its type allows (`ShowsPayload`): a confirmation link's token, an address or a whole email is left out, as the
+screen is open to staff who may only see the settings. After its
 last attempt (five for the search index and emails) it is **failed**: kept with its error
 for thirty days, until the shop retries or deletes it.
 

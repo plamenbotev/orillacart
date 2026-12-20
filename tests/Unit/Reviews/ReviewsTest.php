@@ -7,8 +7,11 @@ namespace OrillaCart\Tests\Unit\Reviews;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Checkout\Application\Dto\CreateOrder;
+use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Reviews\Application\Dto\ReviewInvitationView;
 use OrillaCart\Reviews\Application\Dto\UpdateReviewSettings;
@@ -86,6 +89,23 @@ final class ReviewsTest extends TestCase
 
         self::assertFalse($this->reviews->invitation(20, $ada)->verified);
         self::assertFalse($this->reviews->invitation(30, $ada)->verified);
+    }
+
+    /** PLAN 1135: a test order is no purchase (design 62), by account or by its review link; nor one called off. */
+    public function testATestOrderMakesNoBuyer(): void
+    {
+        $ada = $this->shop->accounts->add('ada@example.com', 'Ada', 'Lovelace');
+        $test = $this->shop->manualOrders->create(new CreateOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(20, 1)], customerId: $ada, paid: true, test: true), 7);
+
+        self::assertFalse($this->reviews->invitation(20, $ada)->verified, 'by the account');
+        self::assertFalse($this->reviews->invitation(20, null, $this->tokens->issue($test->number, 20))->verified, 'by the order\'s review link');
+        self::assertSame([], $this->shop->orders->boughtProducts($ada, 'ada@example.com', [20]));
+        self::assertFalse($test->purchase);
+
+        $sale = $this->order(30, 'ada@example.com', $ada, paid: true);
+        $this->shop->refunds->refund($sale, new MakeRefund('12'), 7);
+        self::assertSame('refunded', $this->shop->orders->order($sale)->status);
+        self::assertTrue($this->reviews->invitation(30, $ada)->verified, 'refunded in full, it was still bought: the buyer may say why it went back');
     }
 
     public function testTheReviewLinkOfAnOrderMakesAGuestABuyerOfWhatTheyPaidFor(): void

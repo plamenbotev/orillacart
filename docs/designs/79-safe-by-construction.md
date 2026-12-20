@@ -204,3 +204,28 @@ production builds.
 6. Import and export round trips, search, jobs (12, 16–19, 39–42, 45).
 7. Admin and storefront on the shared layer (2, 5, 28–33, 52–56).
 8. The rest (24, 25, 50, 51, 57), then a fresh review for the four causes above.
+
+## The fresh review, and what it added (PLAN 1118, 1123–1154)
+
+The review found each cause again where the first round had not reached, and each fix closed the cause rather than
+the case:
+
+- **One owner:** a shop's money decimals (`SettingsView::decimalsOf()`) and a payment API's minor units
+  (`MinorUnits`); what refunding items is worth (`ItemRefunds`, the returns' rule, which the refund form only
+  shows); what moving an order to a status does (`Order::move()`, which the approval page reads); who bought a
+  product (`Order::isPurchase()`); token digests (`IssuedTokens`).
+- **Safeguards that cannot be skipped:** a transaction is the database handle's, so a second container on the
+  same handle is inside it; only the shop's transactions satisfy the flush check; what must outlast a rollback
+  waits for `Transactions::afterwards()`; files go through `OnceKept`; a rollback in which WordPress wrote lets go
+  of its object cache; a queued email waits sealed in its own row and its job names only the row; a job's payload
+  is shown through its handler's allow-list; every JSON answer is held to the views' rights.
+- **Fakes as strict as the database:** every stored moment is UTC (`UtcDateTimeType`); text longer than its
+  column is refused; keys compare as the `_ci` collation does, rows saved with their parent included; the test
+  transactions roll back what the stores wrote, record locks and refuse a lock after an unlocked read.
+- **Checked before changed:** a unit change converts the catalog in the transaction that saves it; a settings
+  file is checked whole before it is written; a courier's booking frees its items only on a sure refusal;
+  "everything" is a field left out; the block editor saves the product's details before the post.
+
+What the review's checks could not close without a hand list (which AGENTS.md forbids) stays as PLAN rows: the
+real and fake pairs without a contract test, the screens that still put an answer into state by hand, and plain
+SQL writes outside the shop's transactions.

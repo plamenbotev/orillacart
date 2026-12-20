@@ -15,6 +15,7 @@ use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryOrderRepository implements OrderRepository
 {
@@ -34,9 +35,20 @@ final class InMemoryOrderRepository implements OrderRepository
     {
         if ($lock) {
             $this->transactions?->locked("order:{$id}");
-        }
 
-        return $this->orders[$id] ?? null;
+            return $this->orders[$id] ?? null;
+        }
+        $order = $this->orders[$id] ?? null;
+
+        return $order === null ? null : $this->read($order);
+    }
+
+    /** An order read without a lock, as the transactions keep it: locked later in the same one is refused (PLAN 1127). */
+    private function read(Order $order): Order
+    {
+        $this->transactions?->read("order:{$order->id()}");
+
+        return $order;
     }
 
     public function idsAfter(int $afterId, int $limit): array
@@ -49,7 +61,7 @@ final class InMemoryOrderRepository implements OrderRepository
 
     public function pendingPaymentSince(\DateTimeImmutable $before): array
     {
-        return array_values(array_filter($this->orders, static fn(Order $order): bool => $order->status() === OrderStatus::PendingPayment && $order->awaitingPaymentSince() < $before));
+        return array_map($this->read(...), array_values(array_filter($this->orders, static fn(Order $order): bool => $order->status() === OrderStatus::PendingPayment && $order->awaitingPaymentSince() < $before)));
     }
 
     public function unpaidOnHold(\DateTimeImmutable $placedFrom, \DateTimeImmutable $placedUntil, array $gateways): array
@@ -65,7 +77,17 @@ final class InMemoryOrderRepository implements OrderRepository
         $found = array_values(array_filter($this->orders, static fn(Order $order): bool => strcasecmp($order->email(), $email) === 0 || ($customerId !== null && $order->customerId() === $customerId)));
         usort($found, static fn(Order $a, Order $b): int => $a->id() <=> $b->id());
 
-        return \array_slice($found, $offset, $limit);
+        return array_map($this->read(...), \array_slice($found, $offset, $limit));
+    }
+
+    public function idsOfPerson(?string $email, ?int $customerId, int $offset, int $limit, bool $guestsOnly = false): array
+    {
+        $found = array_filter($this->orders, static fn(Order $order): bool => ($email !== null && strcasecmp($order->email(), $email) === 0 || ($customerId !== null && $order->customerId() === $customerId))
+            && (!$guestsOnly || $order->customerId() === null));
+        $ids = array_map(static fn(Order $order): int => $order->id(), array_values($found));
+        sort($ids);
+
+        return \array_slice($ids, $offset, $limit);
     }
 
     public function countByCustomers(array $customerIds): array
@@ -103,10 +125,10 @@ final class InMemoryOrderRepository implements OrderRepository
         return $spend;
     }
 
-    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null): bool
+    public function hasStandingOrder(?int $customerId, string $email, ?int $exceptOrderId = null, bool $current = false): bool
     {
         foreach ($this->orders as $order) {
-            if ($order->id() !== $exceptOrderId && !\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)
+            if ($order->id() !== $exceptOrderId && !$order->isTest() && !\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)
                 && (EmailAddress::key($order->email()) === EmailAddress::key($email) || ($customerId !== null && $order->customerId() === $customerId))) {
                 return true;
             }
@@ -131,7 +153,7 @@ final class InMemoryOrderRepository implements OrderRepository
     {
         $bought = [];
         foreach ($this->orders as $order) {
-            if ($order->paidAt() === null || \in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)
+            if (!$order->isPurchase()
                 || (EmailAddress::key($order->email()) !== EmailAddress::key($email) && ($customerId === null || $order->customerId() !== $customerId))) {
                 continue;
             }
@@ -156,7 +178,7 @@ final class InMemoryOrderRepository implements OrderRepository
             return $search->ascending ? $by : -$by;
         });
 
-        return [\array_slice($found, $offset, $limit), \count($found)];
+        return [array_map($this->read(...), \array_slice($found, $offset, $limit)), \count($found)];
     }
 
     public function searchAfter(OrderSearch $search, ?Order $after, int $limit): array
@@ -290,6 +312,7 @@ final class InMemoryOrderRepository implements OrderRepository
 
     public function save(Order $order): void
     {
+        MappedKeys::refuseDuplicate($order, $this->orders);
         $this->transactions?->written('An order');
         // Grants and notes get ids on save, as the database gives them.
         foreach ($order->notes() as $note) {

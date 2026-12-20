@@ -15,6 +15,7 @@ use OrillaCart\Jobs\Application\JobSites;
 use OrillaCart\Jobs\Application\JobWorkers;
 use OrillaCart\Jobs\Application\SiteTurns;
 use OrillaCart\Jobs\Application\WorkerMemory;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\WordPress\CliCommand;
 use Psr\Clock\ClockInterface;
 
@@ -320,7 +321,7 @@ final readonly class JobsCommand implements CliCommand
             \WP_CLI::log(\sprintf('  %s (%s): %d jobs, %d MB%s', $worker->name, $worker->queues === [] ? 'all lanes' : implode(', ', $worker->queues), $worker->jobsDone, intdiv($worker->memory, 1024 * 1024), $worker->working === null ? '' : ", on {$worker->working}"));
         }
         $cron = $this->workers->cronRanAt();
-        \WP_CLI::log('WP-Cron last ran: ' . ($cron === null ? 'never' : $cron->format('Y-m-d H:i:s') . ' UTC'));
+        \WP_CLI::log('WP-Cron last ran: ' . ($cron === null ? 'never' : UtcDateTimeType::text($cron) . ' UTC'));
         $left = $this->workers->leftOutBy();
         if ($left !== null) {
             \WP_CLI::warning(\sprintf('The network worker %s leaves this site out: its %s are not the ones the worker loaded. Give it a worker of its own (--url).', $left->worker, $left->reason === JobSites::THEME ? 'theme is' : 'plugins'));

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Notifications;
 
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemorySentEmails implements SentEmails
 {
@@ -19,6 +20,7 @@ final class InMemorySentEmails implements SentEmails
 
     public function remember(SentEmail $sent): void
     {
+        MappedKeys::refuseDuplicate($sent, $this->sent);
         $this->sent[$sent->job()] = $sent;
     }
 

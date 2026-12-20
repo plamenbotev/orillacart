@@ -8,12 +8,13 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 
 /**
  * Reminds a customer of the cart they left at checkout, in the mail lane. A mail the mail system refused is tried
  * again after a while; one sent is not sent again. Each reminder is reported as it is sent.
  */
-final readonly class SendCartReminder implements JobHandler
+final readonly class SendCartReminder implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'mail.cart_reminder';
 
@@ -71,6 +72,12 @@ final readonly class SendCartReminder implements JobHandler
         }
 
         return JobOutcome::done();
+    }
+
+    /** The abandoned cart's id. */
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['abandoned' => true]);
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

@@ -17,6 +17,7 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
@@ -233,7 +234,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
             }
             $data[$field] = $sum;
             // The version moves with it, so a save of a copy read before this is refused, not written over it.
-            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), $this->now()->format('Y-m-d H:i:s'), $id]);
+            $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), UtcDateTimeType::text($this->now()), $id]);
 
             return true;
         });

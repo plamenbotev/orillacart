@@ -8,6 +8,7 @@ use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Mysqli\Connection as MysqliConnection;
 use Doctrine\DBAL\Driver\Result;
 use Doctrine\DBAL\Driver\Statement;
+use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 
 /**
  * WordPress's own database connection, for Doctrine: one connection a request instead of two, so a transaction
@@ -19,22 +20,19 @@ use Doctrine\DBAL\Driver\Statement;
  * holds one handle per server and `dbh` is only the one its last query used. The drop-in is then asked which
  * server holds this site's shop tables, as it would be for a write to them (design 54), and that handle is kept
  * for as long as the drop-in keeps it open: a transaction stays on one server, and so does a read after a write.
+ *
+ * Two of these connections can share one handle: a container per site on a network whose sites share a server, or
+ * a test's own container beside the plugin's. MySQL's START TRANSACTION commits what is open on the handle, so the
+ * second one beginning there kept the first one's work half done, where it was meant to be kept whole or rolled
+ * back (design 79). A connection that begins where another's transaction is open begins a savepoint in it instead,
+ * and ends that. How deep the transaction is, and whether the database gave it up (no savepoint is left to go back
+ * to then), is the handle's (LostTransaction::on()), which the strict connection around this one keeps as each
+ * connection begins and ends (PLAN 1150).
  */
 final class WordPressConnection implements Connection
 {
     /** A shop table of the site, as the drop-in parses it out of a statement to choose the server; never run. */
     private const string ROUTING_TABLE = 'orillacart_orders';
-
-    /**
-     * How deep the shop's transactions are on each handle. Two of these connections can share one handle: a
-     * container per site on a network whose sites share a server, or a test's own container beside the plugin's.
-     * MySQL's START TRANSACTION commits what is open on the handle, so the second one beginning there kept the
-     * first one's work half done, where it was meant to be kept whole or rolled back (design 79). A connection that
-     * begins where another's transaction is open begins a savepoint in it instead, and ends that.
-     *
-     * @var \WeakMap<\mysqli, int>|null
-     */
-    private static ?\WeakMap $depth = null;
 
     private ?MysqliConnection $connection = null;
     private ?\mysqli $for = null;
@@ -73,15 +71,13 @@ final class WordPressConnection implements Connection
     public function beginTransaction(): void
     {
         $connection = $this->current();
-        $handle = $connection->getNativeConnection();
-        $depths = self::depths();
-        $depth = $depths[$handle] ?? 0;
+        $transaction = LostTransaction::on($connection->getNativeConnection());
+        $depth = $transaction->depth();
         if ($depth === 0) {
             $connection->beginTransaction();
-        } else {
+        } elseif (!$transaction->isLost()) {
             $connection->exec('SAVEPOINT ' . self::savepoint($depth));
         }
-        $depths[$handle] = $depth + 1;
     }
 
     public function commit(): void
@@ -98,29 +94,14 @@ final class WordPressConnection implements Connection
     private function ended(\Closure $outermost, string $inner): void
     {
         $connection = $this->current();
-        $handle = $connection->getNativeConnection();
-        $depths = self::depths();
-        $depth = $depths[$handle] ?? 1;
-        try {
-            if ($depth <= 1) {
-                $outermost($connection);
-            } else {
-                $connection->exec($inner . ' ' . self::savepoint($depth - 1));
-            }
-        } finally {
-            // Ended either way: a commit that failed has ended the transaction on the server as well.
-            if ($depth <= 1) {
-                unset($depths[$handle]);
-            } else {
-                $depths[$handle] = $depth - 1;
-            }
+        $transaction = LostTransaction::on($connection->getNativeConnection());
+        $depth = $transaction->depth();
+        if ($depth <= 1) {
+            $outermost($connection);
+        } elseif (!$transaction->isLost()) {
+            // A savepoint the database gave up with the whole transaction is not there to go back to.
+            $connection->exec($inner . ' ' . self::savepoint($depth - 1));
         }
-    }
-
-    /** @return \WeakMap<\mysqli, int> */
-    private static function depths(): \WeakMap
-    {
-        return self::$depth ??= new \WeakMap();
     }
 
     /** Not Doctrine's own names (DOCTRINE_n), which each connection counts for itself. */

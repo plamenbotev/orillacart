@@ -70,20 +70,20 @@ module.exports = [
 	},
 	{
 		files: [ 'assets/admin/**/*.ts', 'assets/admin/**/*.tsx' ],
+		// A request's answer is not put into state by hand: only the latest answer shows (tools/eslint/latest-answer.cjs).
+		plugins: { orillacart: require( './tools/eslint/latest-answer.cjs' ) },
 		rules: {
+			'orillacart/latest-answer': 'error',
 			'no-restricted-syntax': [
 				'error',
 				{
+					// An amount field written as free text, without the decimal keyboard the selector below looks for
+					// (PLAN 1154: three fees and amounts were plain text fields). A field is an amount by the name of what it holds;
+					// a percentage is a DecimalControl, a count a number field (type="number"), which is left alone.
 					selector:
-						"CallExpression[callee.property.name='then'] > Identifier.arguments[name=/^set[A-Z]/]",
+						"JSXOpeningElement[name.name='TextControl']:not(:has(JSXAttribute[name.name='type'])):has(JSXAttribute[name.name='value'] Identifier[name=/^(amount|fee|cap|price|regular_price|sale_price|cost|total|subtotal|min_subtotal|max_subtotal|adjustment|balance)$/])",
 					message:
-						"A request's answer put straight into state shows an older answer that came late. Read it with useServer() or useSearch() of shared/query; save through useForm().",
-				},
-				{
-					selector:
-						"CallExpression[callee.property.name='then'] > ArrowFunctionExpression.arguments[params.length=1] > CallExpression.body[callee.name=/^set[A-Z]/]",
-					message:
-						"A request's answer put straight into state shows an older answer that came late. Read it with useServer() or useSearch() of shared/query; save through useForm().",
+						'An amount is typed in MoneyControl (shared/MoneyControl): it takes a decimal comma and says what is wrong.',
 				},
 				{
 					selector:

@@ -16,7 +16,7 @@ use OrillaCart\Shipping\Domain\ParcelTracking;
 final readonly class ConsignmentView
 {
     /**
-     * @param string                $status   booking (the courier is being asked), booked, on_the_way, delivered, returned or cancelled
+     * @param string                $status   booking (the courier is being asked), unanswered (it never said whether it booked it), booked, on_the_way, delivered, returned or cancelled
      * @param string                $tracking the courier's last words about it
      * @param list<ShippedItemView> $items    what it carries
      * @param list<array{number: string, tracking_url: ?string}> $parcels each parcel's number, when there is one each

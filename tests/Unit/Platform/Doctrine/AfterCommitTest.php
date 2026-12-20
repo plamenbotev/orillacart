@@ -78,6 +78,36 @@ final class AfterCommitTest extends TestCase
         self::assertSame(['still told', 'after'], $this->ran, 'no transaction is left open');
     }
 
+    /** PLAN 1144: what must be kept whatever the outcome runs once the outermost transaction ends, kept or not. */
+    public function testWorkForAfterwardsRunsWhenTheOutermostEndsEitherWay(): void
+    {
+        $after = new AfterCommit();
+        $after->begin();
+        $after->begin();
+        $after->afterwards($this->note('failure counted'));
+        $after->defer($this->note('order announced'));
+        self::assertNull($after->rollBack(), 'a savepoint rolled back');
+        self::assertSame([], $this->ran, 'waits for the outermost');
+
+        self::assertNull($after->rollBack());
+
+        self::assertSame(['failure counted'], $this->ran);
+
+        $after->afterwards($this->note('outside'));
+        self::assertSame(['failure counted', 'outside'], $this->ran, 'outside any transaction: at once');
+    }
+
+    public function testAFailureOfWorkAfterARollbackIsPassedBackNotThrown(): void
+    {
+        $after = new AfterCommit();
+        $after->begin();
+        $after->afterwards(static fn() => throw new \RuntimeException('log full'));
+        $after->afterwards($this->note('still run'));
+
+        self::assertSame('log full', $after->rollBack()?->getMessage());
+        self::assertSame(['still run'], $this->ran);
+    }
+
     /**
      * @return \Closure(): void
      */

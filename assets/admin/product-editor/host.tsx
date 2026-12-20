@@ -5,6 +5,7 @@
  */
 import { dispatch, useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
+import { addFilter, removeFilter } from '@wordpress/hooks';
 import {
 	createContext,
 	useContext,
@@ -28,7 +29,10 @@ export interface EditorHost {
 	usePostId: () => number | null;
 	/** The post's meta as edited, and an edit, saved with the post. */
 	useMeta: () => [ Meta, ( edits: Meta ) => void ];
-	/** Runs the save with the post's: after it in the block editor, before the page is sent in the classic one. */
+	/**
+	 * Runs the save with the post's, before the post is saved: a refusal (a SKU another product has) keeps the post
+	 * as it was, with the reason shown, in the block editor as on the classic screen.
+	 */
 	useSaveWithPost: ( save: SaveWithPost ) => void;
 	notify: ( notice: HostNotice ) => void;
 	/** The notices the forms show themselves: the classic screen has no notices area of the editor's. */
@@ -36,6 +40,12 @@ export interface EditorHost {
 }
 
 const BLOCK_NOTICE = 'orillacart-product';
+
+/** What the block editor says of a save it is about to make. */
+type PreSaveOptions = { isAutosave?: boolean; isPreview?: boolean };
+
+/** Each form's own name for its filter, so two on one screen do not replace each other's. */
+let savesWithPost = 0;
 
 /** The block editor: its store has the post and its meta, and tells when it saves. */
 export const blockEditorHost: EditorHost = {
@@ -56,6 +66,32 @@ export const blockEditorHost: EditorHost = {
 		return [ meta, ( edits: Meta ) => editPost( { meta: edits } ) ];
 	},
 	useSaveWithPost: ( save ) => {
+		// The details are checked and saved before the post (editor.preSavePost, PLAN 1142): one the shop refuses
+		// stops the post's save, and the editor shows why, so the post is not saved, perhaps published, without
+		// them. The latest save, as the details typed change.
+		const latest = useRef( save );
+		latest.current = save;
+		// Whether the editor asked before the save that runs: one that does not (older than WordPress 6.7) saves
+		// the details after the post, as it did.
+		const askedBefore = useRef( false );
+		useEffect( () => {
+			const namespace = `orillacart/product-details-${ ++savesWithPost }`;
+			addFilter(
+				'editor.preSavePost',
+				namespace,
+				async ( edits: unknown, options?: PreSaveOptions ) => {
+					if ( options?.isAutosave || options?.isPreview ) {
+						return edits;
+					}
+					askedBefore.current = true;
+					await latest.current();
+					return edits;
+				}
+			);
+			return () => {
+				removeFilter( 'editor.preSavePost', namespace );
+			};
+		}, [] );
 		const { isSaving, isAutosaving, saveFailed } = useSelect(
 			( select ) => ( {
 				isSaving: select( editorStore ).isSavingPost(),
@@ -65,20 +101,24 @@ export const blockEditorHost: EditorHost = {
 			[]
 		);
 		const { createErrorNotice } = useDispatch( noticesStore );
-		// When a save that is not an autosave finishes.
+		// When a save that is not an autosave finishes, and the editor did not ask before it.
 		const wasSaving = useRef( false );
 		useEffect( () => {
 			if (
 				wasSaving.current &&
 				! isSaving &&
 				! isAutosaving &&
-				! saveFailed
+				! saveFailed &&
+				! askedBefore.current
 			) {
 				save().catch( ( error: unknown ) => {
 					void createErrorNotice( errorMessage( error ), {
 						id: BLOCK_NOTICE,
 					} );
 				} );
+			}
+			if ( wasSaving.current && ! isSaving ) {
+				askedBefore.current = false;
 			}
 			wasSaving.current = isSaving && ! isAutosaving;
 		}, [ isSaving, isAutosaving, saveFailed, save, createErrorNotice ] );

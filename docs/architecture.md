@@ -110,6 +110,8 @@ orillacart.php → Plugin::boot()
   networks work too (design 54).
 - **The database** is Doctrine ORM over WordPress's connection. The schema changes only by
   [migrations](../migrations/). Personal and secret columns are `sealed_json` / `sealed_string`, encrypted.
+  What the shop hands out and must recognise again (OAuth tokens, an API key's secret, an authorization code) is
+  kept only as its digest, by `Shared\Domain\IssuedTokens::digest()` alone (PLAN 1128, `TokenDigestsTest`).
 
 ## A request
 
@@ -133,7 +135,8 @@ names the right it needs with `#[Shows(Capability::VIEW_ORDERS)]` (orders, invoi
 `#[Shows(Capability::VIEW_CUSTOMERS)]` (customers, their addresses, notes, sign-ups, exemptions), or
 `#[Shows(Shows::ROUTES_RIGHT)]` when the route's right covers it; on a property, the right is needed when the
 property holds something (an email preview of an order). `JsonResponder` names the rights of every view in the
-answer, however deep, and `AuthorizationMiddleware` refuses the answer (403) to a member of staff without them,
+answer, however deep, in an answer written as given (`exact()`) too, where a view made plain by `normalized()`
+keeps the rights it needed (`NormalizedView`, PLAN 1152), and `AuthorizationMiddleware` refuses the answer (403) to a member of staff without them,
 whichever route made it, so a route under Settings cannot hand out an order. A customer's own account and the
 public routes prove whose record it is themselves, so the check holds for staff routes. A route that changes
 something first asks `RouteAccess::mayShow()` before it answers with a view; `ShownViewsTest` fails for a view
@@ -207,13 +210,15 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   data modules; a product, order or customer is `recordKey(kind, id)` on every screen, and a save puts its answer
   there (`remember`) or asks a list again (`reload`), so the record shows saved wherever it is shown. The server
   answers a read and a save of a record in one shape. Only `.ts` data modules import `apiFetch`; a request's
-  answer is never put straight into state (`.then(setX)`).
+  answer is never put straight into state (`.then(setX)`, or `.then(show)` where `show` sets state: the
+  `orillacart/latest-answer` rule in `tools/eslint/latest-answer.cjs`).
 - **Forms** use `useForm(loaded, …)` (`shared/useForm.ts`): the draft, the saved copy, the leave guard and the
   busy flag. A save keeps what was typed while it ran, and the record loaded anew replaces the draft only when
   nothing was typed. A control that saves at once (a group ticked) uses `useIntent`: it keeps the owner's intent
   and sends it in turn, the latest last.
 - **Pickers keep ids**, never names. **Amounts** are `MoneyControl` (`negative` where one may be below zero),
-  other numbers with decimals `DecimalControl`, never a plain `TextControl`. Both read what is typed as the
+  other numbers with decimals `DecimalControl`, never a plain `TextControl` (ESLint refuses a text field whose value
+  is named as an amount: `fee`, `amount`, `cap`, `price`, …). Both read what is typed as the
   server does (`readAmount` in `shared/money.ts`, the script's twin of `AmountText`): "19,90" is 19.90, and "1,299",
   which may group thousands, is refused with a word on how to write it.
 - **The storefront sends through `send(form, request)`** (`assets/storefront/send.ts`): the form is locked while
@@ -246,16 +251,36 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   transaction (the in-memory repositories fail a test that writes outside one), on the aggregate read again under
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.
 - **Every change in a transaction** (design 79, PLAN 1064–1067): Doctrine's `onFlush` listener
-  (`FlushInTransaction`) holds a `Contract` that a save runs inside `Transactions::run()`. A contract is a rule of
+  (`FlushInTransaction`) holds a `Contract` that a save runs inside `Transactions::run()`: only the shop's own
+  transactions count, as `DoctrineTransactions` marks them, not one a repository begins itself (PLAN 1149). Changing
+  the weight or size unit saves the unit last, in the transaction that converts the catalog (a few statements over
+  the products' and variations' tables, each row's version moved) and the carriers' ranges, so a failure leaves
+  both as they were (PLAN 1136); a settings file is checked and written in one transaction too (PLAN 1139). A contract is a rule of
   the code: it throws in tests and with `WP_DEBUG`, and is logged on a live shop (`Contract::configure()` in
   `Plugin::boot()`); PHP's `assert()` is not used for it, since production servers switch it off. An integration
   test that writes by itself does so through `RestTestCase::saved()`. A save that fails closes Doctrine's entity
   manager; `ReopenedEntityManager` opens it again at the next transaction (`FailedFlushTest`), so one refused
   row does not break the rest of a worker's batch. The in-memory stores refuse a second row with a unique key, as
-  the database does (`MappedKeys::refuseDuplicate()` reads the mapping; `StrictFakesTest` finds a store that does
-  not ask it). Two containers on WordPress's one database handle (a site's each, on a network) nest: a
+  the database does, comparing text as its `_ci` collations do (letter case, accents and trailing spaces aside),
+  and text longer than its column, which the database would cut without a word as WordPress turns strict mode off;
+  both also for the rows saved with an entity, such as a product's variations and an order's download grants, and
+  the products' store for the SKUs products and variations share (`MappedKeys` reads the mapping;
+  `StrictFakesTest` finds a store, `InMemory…` or `Memory…`, that does not ask it; PLAN 1145, 1147). A provider's
+  id (a payment's reference, a transaction's, a refund's, a notification's) longer than its column is refused
+  before anything changes (`ProviderId`). Every moment is stored in UTC: `UtcDateTimeType` takes the place of
+  Doctrine's `datetime_immutable`, which wrote a moment's wall-clock time and dropped its zone, and SQL written by
+  hand passes its moments through `UtcDateTimeType::text()` (PLAN 1143). Two containers on WordPress's one database handle (a site's each, on a network) nest: a
   transaction begun where another is open is a savepoint in it, never a START TRANSACTION that would commit the
-  other half done (`WordPressConnection`). The integration tests run in a shop whose zone is Europe/Sofia, so a date written in UTC where the
+  other half done (`WordPressConnection`). The transaction is the handle's, not a container's (PLAN 1150): how
+  deep it is and whether the database gave it up (`StrictMysqli\LostTransaction::on()`), and the work waiting for
+  it (`AfterCommit`), so the second container sees it open (`Transactions::isOpen()`: nothing leaves the shop), its
+  work after commit waits for the first one's commit, and a deadlock in it refuses the first one's work too. A
+  rollback of the outermost transaction in which WordPress ran queries lets go of WordPress's object cache, which
+  kept what WordPress wrote in it (`RolledBackObjectCache`, PLAN 1137). What must be kept whatever the work's
+  outcome (an extension's failure counted towards stopping it, its run's log line) waits for the outermost
+  transaction to end, committed or not (`Transactions::afterwards()`, PLAN 1144), except inside the extension's own
+  test run, whose failures are the test's report and leave the live extension's count alone (`ExtensionTestRun`); files are deleted once the
+  deletion of the rows naming them is kept (`OnceKept::defer()`, PLAN 1151). The integration tests run in a shop whose zone is Europe/Sofia, so a date written in UTC where the
   shop's zone was meant shows.
 - **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.
   `Transactions::runRetrying()` runs the outermost work once more, then refuses with "the shop is very busy"
@@ -263,6 +288,28 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   more run on the connection, so no statement is kept outside the transaction it was written for. The shop locks
   rows and reads them as they are then, so a second request waits for the first; MariaDB from 11.6.2 by default
   refuses such a read instead (`innodb_snapshot_isolation`), and the connection switches that off for its session.
+  Work that sells locks in one order (PLAN 1146): an order the shop edits first, then every item's stock it
+  frees and takes, at once and sorted (`StockService::lock()`), then the customer's turn at a first order, then
+  the coupons, those it gives back and those it counts in one read (`Discounts::redeemAgain()`); checkout and
+  the shop's own orders lock stock, turn and coupons the same way. The fakes record what they lock
+  (`ImmediateTransactions::$locks`), and `OrderLockOrderTest` holds the three to it. A row the work locks is
+  locked at its first read in the transaction (PLAN 1127): read before, it fixed what the transaction sees, so the
+  rows read after waiting for the lock were read as they were before it. The fakes of payments, orders, coupons,
+  carts and returns refuse a row read without a lock and then locked in one transaction
+  (`ImmediateTransactions::read()`, `lockedFirst()`, the message says where it was read). So: an order read
+  through its owner (`OrderChanges::get()`) and a cart a change finds (`CartService`) are read locked inside a
+  transaction; work that changes many orders lists their ids first (`OrderRepository::idsOfPerson()`); an order
+  the shop takes or edits locks, after the stock, the turn and every coupon its pricing may read
+  (`Discounts::lockFor()`) before pricing again in its transaction, and an edit reads its order again there,
+  refusing a change made meanwhile; a count read after a lock is a locking read (`hasStandingOrder(current: true)`,
+  as the coupons' uses). A return is settled (`Returns::settle()`) under the order's lock in a transaction of its
+  own, before a view reads it. The fakes
+  as strict as the database (`WrittenInTransactions`) are also rolled back as it is: what they held when a
+  transaction began is put back when its work throws (PLAN 1144).
+- **An order priced twice is priced at one moment** (PLAN 1129): priced before its transaction to ask the
+  couriers and the tax service, and again in it from their answers, both read the time once
+  (`OutsideAnswers::moment()`, `PricingRequest::$at`): its sales, price rules, coupons' dates and the day taxed
+  are those of the first, so midnight between them changes nothing.
 - **Two writers of one record** (design 79, PLAN 1070): an entity changed after it is made carries
   `#[ORM\Version]`, which Doctrine checks and counts up at each save; one only ever added is `readOnly`.
   `FreshEntitiesTest` fails for an entity that is neither, and for a statement past the entities (an UPDATE, an
@@ -281,18 +328,25 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   READ: READ COMMITTED is refused on hosts that log statements for replication.
 - **Nothing leaves inside a transaction** (PLAN 1072–1073): the `Mailer` is `OutboxMailer`, which sends at once
   outside a transaction and inside one queues the email as a job (`SendQueuedEmail`, the `mail` lane) in the same
-  transaction, so a rollback takes the email with the data it was about (`MailOutboxTest`). An outbound HTTP
+  transaction, so a rollback takes the email with the data it was about (`MailOutboxTest`). The email is kept
+  sealed in its own row (`QueuedMail`, a `sealed_json` column) and the job holds only the row's id (PLAN 1148);
+  the jobs screens show a job's payload only as its handler allows (`ShowsPayload`, an allow-list of keys), and
+  leave the payload and the unique key of any other type out (`QueuedMailShownTest`). An outbound HTTP
   request inside a transaction breaks a `Contract` (`RequestsOutsideTransactions`, on `pre_http_request`); the
   unit fakes of couriers, VAT registers and mailing lists ask the same (`Outbound::asked()`), and their mail fakes
   keep what was sent until the transaction is kept. A courier is booked in three steps: the shipment is reserved
-  (status `booking`), the courier asked outside any transaction, then its answer recorded.
+  (status `booking`), the courier asked outside any transaction, then its answer recorded. Only the courier's sure
+  refusal (`ShipmentRefused`) lets the items go; any other failure keeps the shipment `unanswered`, its items held,
+  until the shop checked with the courier and cancels it (PLAN 1138).
 - **Limits shared by buyers** (PLAN 1071): a delivery slot's orders a day are places in `delivery_bookings`,
   taken in the placing transaction by one conditional statement (`booked < limit`), never counted before;
   `DeliveryDays` owns them, and an order cancelled, failed or refunded gives its place back.
 - **One contract for a port's fake and its real side** (PLAN 1068): an abstract `*Contract` test in
   `tests/Fixtures` (the job queue, the clock, the delivery places, the used signatures, the search index) runs on the fake in
   `tests/Unit` and on the real side in `tests/Integration`; `PortContractsTest` fails for a contract that misses
-  a side, and for one of those ports without a contract.
+  a side, and for one of those ports without a contract. The search index's contract runs on OpenSearch's side too,
+  alone and within the shop's index, against a server in memory behind WordPress's HTTP API
+  (`FakeOpenSearchServer`, PLAN 1126).
 - **When CI fails**: the failed tests are annotations on the run (`bin/ci-annotate.php`), readable without a login.
 - **Static**, all in one command: `bin/check` runs what follows in CI's order and lists what failed; CI runs the
   same command, a group to a job (`bin/check php`, `js`, `repo`), so what passes here passes there. `bin/check site`

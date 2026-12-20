@@ -30,6 +30,7 @@ import {
 	savePaymentMethod,
 } from './api';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
+import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { remember, useServer } from '../shared/query';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 
@@ -403,8 +404,7 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 				</p>
 				<Row>
 					<Field size="xs">
-						<TextControl
-							__next40pxDefaultSize
+						<MoneyControl
 							label={ __( 'Fixed amount', 'orillacart' ) }
 							value={ draft.fee }
 							onChange={ ( fee ) =>
@@ -413,8 +413,7 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 						/>
 					</Field>
 					<Field size="xs">
-						<TextControl
-							__next40pxDefaultSize
+						<DecimalControl
 							label={ __( 'Percentage', 'orillacart' ) }
 							help={ __(
 								'Of the items and shipping.',

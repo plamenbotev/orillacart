@@ -148,6 +148,13 @@ interface ProductRepository
     public function forgetShippingClass(int $shippingClassId): void;
 
     /**
+     * The shop measures in other units now: every product's and variation's weight and sides multiplied by the
+     * factors, to four decimals, as Product::measuredIn() does, each product saved at $at. Runs inside the
+     * transaction that changes the unit, in a few statements however large the catalog (PLAN 1136).
+     */
+    public function convertMeasures(float $weightFactor, float $lengthFactor, \DateTimeImmutable $at): void;
+
+    /**
      * Whether a product or variation other than the given ones has this SKU.
      */
     public function isSkuTaken(string $sku, ?int $exceptProductId = null, ?int $exceptVariationId = null): bool;

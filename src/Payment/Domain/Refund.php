@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\References;
 
 /**
@@ -36,7 +37,7 @@ class Refund
     #[ORM\Column(length: 20, enumType: RefundStatus::class)]
     private RefundStatus $status;
 
-    #[ORM\Column(length: 100, nullable: true)]
+    #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $providerReference = null;
 
     /** The provider's answer when it refused, or could not be reached. */
@@ -233,11 +234,12 @@ class Refund
      */
     public function complete(string $providerReference, \DateTimeImmutable $at): bool
     {
+        $reference = self::reference($providerReference);
         if (!$this->isOpen()) {
             return false;
         }
         $this->status = RefundStatus::Done;
-        $this->providerReference = self::reference($providerReference) ?? $this->providerReference;
+        $this->providerReference = $reference ?? $this->providerReference;
         $this->error = null;
         $this->settledAt = $at;
 
@@ -251,11 +253,12 @@ class Refund
      */
     public function accept(string $providerReference): bool
     {
+        $reference = self::reference($providerReference);
         if ($this->status !== RefundStatus::Pending) {
             return false;
         }
         $this->status = RefundStatus::Accepted;
-        $this->providerReference = self::reference($providerReference);
+        $this->providerReference = $reference;
         $this->error = null;
 
         return true;
@@ -307,6 +310,6 @@ class Refund
     {
         $providerReference = trim($providerReference);
 
-        return $providerReference === '' ? null : mb_substr($providerReference, 0, 100);
+        return $providerReference === '' ? null : ProviderId::kept($providerReference);
     }
 }

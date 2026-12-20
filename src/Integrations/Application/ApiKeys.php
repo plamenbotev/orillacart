@@ -12,6 +12,7 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyRepository;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\ShopManagers;
@@ -61,7 +62,7 @@ final readonly class ApiKeys
     {
         $this->giveable($command->role, $userId);
         $secret = self::PREFIX . bin2hex(random_bytes(20));
-        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $command->role);
+        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), IssuedTokens::digest($secret), $this->clock->now(), $command->role);
         $this->transactions->run(function () use ($key): void {
             $this->keys->save($key);
         });
@@ -122,7 +123,7 @@ final readonly class ApiKeys
             $key = $this->keys->ofClient($client, $userId);
             if ($key === null) {
                 $secret = self::PREFIX . bin2hex(random_bytes(20));
-                $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), hash('sha256', $secret), $this->clock->now(), $role);
+                $key = new ApiKey(mb_substr($name, 0, ApiKey::MAX_NAME_LENGTH), $userId, $scope, substr($secret, 0, 11), IssuedTokens::digest($secret), $this->clock->now(), $role);
             }
             $key->connect($client, $scope, $role);
             $this->keys->save($key);
@@ -200,7 +201,7 @@ final readonly class ApiKeys
         if (preg_match(self::PATTERN, $secret) !== 1) {
             return null;
         }
-        $key = $this->keys->withHash(hash('sha256', $secret));
+        $key = $this->keys->withHash(IssuedTokens::digest($secret));
         if ($key === null) {
             return null;
         }

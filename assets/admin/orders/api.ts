@@ -269,6 +269,23 @@ export interface Refund {
 	error: string | null;
 	created_at: string;
 	settled_at: string | null;
+	/** It gave back a second payment the order did not need: the order is as it was. */
+	surplus?: boolean;
+}
+
+/** A second payment that completed for an order another payment paid: money the order never asked for. */
+export interface SurplusPayment {
+	id: number;
+	/** The payment method's name. */
+	method: string;
+	amount: string;
+	/** What is left of it to give back. */
+	left: string;
+	currency: string;
+	/** The provider's id of the payment, to find it there. */
+	reference: string | null;
+	/** Whether the shop can give it back through its provider now. */
+	given_back_here: boolean;
 }
 
 export interface OrderRefunds {
@@ -278,6 +295,16 @@ export interface OrderRefunds {
 	/** The payment method's name when it gives money back through its provider. */
 	provider: string | null;
 	refunds: Refund[];
+	/** Second payments the order did not need. */
+	surplus?: SurplusPayment[];
+}
+
+/** What refunding some items is worth, as the server works it out (as a return of them would give back). */
+export interface RefundWorth {
+	amount: string;
+	/** The items with the charges that go back with them (a deposit for the bottles). */
+	lines: { line: number; quantity: number }[];
+	shipping: boolean;
 }
 
 export interface NewRefund {
@@ -482,6 +509,38 @@ export function refundOrder(
 		path: `${ BASE }/orders/${ id }/refunds`,
 		method: 'POST',
 		data: refund,
+	} );
+}
+
+/**
+ * What refunding the items, and the shipping, would give back, and the charges that go with them: the server's
+ * answer, as a return of them would give, never worked out here.
+ *
+ * @param id             The order's number.
+ * @param asked          What to work out.
+ * @param asked.lines    The items, and charges set by hand, with their quantities.
+ * @param asked.shipping Whether the shipping goes back.
+ */
+export function fetchRefundWorth(
+	id: number,
+	asked: { lines: { line: number; quantity: number }[]; shipping: boolean }
+): Promise< RefundWorth > {
+	return apiFetch< RefundWorth >( {
+		path: `${ BASE }/orders/${ id }/refunds/worth`,
+		method: 'POST',
+		data: asked,
+	} );
+}
+
+/**
+ * Gives back all that is left of a second payment the order did not need, through its provider.
+ *
+ * @param id The payment's id.
+ */
+export function giveBackPayment( id: number ): Promise< OrderRefunds > {
+	return apiFetch< OrderRefunds >( {
+		path: `${ BASE }/payments/${ id }/give-back`,
+		method: 'POST',
 	} );
 }
 
@@ -896,6 +955,7 @@ export interface Shipment {
 	tracking_url: string | null;
 	status:
 		| 'booking'
+		| 'unanswered'
 		| 'booked'
 		| 'on_the_way'
 		| 'delivered'
@@ -932,13 +992,13 @@ export function fetchShipments( orderId: number ): Promise< OrderShipments > {
 	} );
 }
 
-/** What a new shipment carries: quantities of lines; empty for everything left. */
+/** What a new shipment carries: quantities of lines, at least one (an empty list is refused). */
 export type ShipItems = { line: number; quantity: number }[];
 
 export function bookShipment(
 	orderId: number,
 	parcels: number,
-	items: ShipItems = []
+	items: ShipItems
 ): Promise< Shipment > {
 	return apiFetch< Shipment >( {
 		path: `${ BASE }/orders/${ orderId }/shipments`,

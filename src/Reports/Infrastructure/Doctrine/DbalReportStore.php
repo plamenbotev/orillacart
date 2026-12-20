@@ -10,6 +10,7 @@ use OrillaCart\Reports\Domain\GivenRefund;
 use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldLine;
 use OrillaCart\Reports\Domain\UsedCoupon;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 
 /**
  * Writes a batch of orders' facts in a few statements: one delete per table for the whole batch, then multi-row
@@ -19,7 +20,6 @@ final readonly class DbalReportStore implements ReportStore
 {
     private const int CHUNK = 500;
     private const string DAY = 'Y-m-d';
-    private const string MOMENT = 'Y-m-d H:i:s';
 
     public function __construct(private ReportTables $tables) {}
 
@@ -39,7 +39,7 @@ final readonly class DbalReportStore implements ReportStore
             $this->insert($this->tables->orders(), ['order_id', 'day', 'placed_at', 'counted', 'status', 'currency', 'customer_key', 'customer_id', 'customer_name', 'country', 'payment', 'shipping', 'items', 'gross', 'discount', 'shipping_total', 'tax', 'total', 'region', 'reverse_charge', 'exchange_rate', 'source'], array_map(static fn(OrderFacts $facts): array => [
                 $facts->order->orderId,
                 $facts->order->day->format(self::DAY),
-                $facts->order->placedAt->format(self::MOMENT),
+                UtcDateTimeType::text($facts->order->placedAt),
                 (int) $facts->order->counted,
                 $facts->order->status,
                 $facts->order->currency,

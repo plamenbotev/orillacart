@@ -20,6 +20,7 @@ use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -31,6 +32,7 @@ final readonly class SettingsService
         private SettingsRepository $settings,
         private EventDispatcherInterface $events,
         private GeographyService $geography,
+        private Transactions $transactions,
     ) {}
 
     public function current(): SettingsView
@@ -46,12 +48,15 @@ final readonly class SettingsService
         if ($command->shopCountry !== null) {
             $this->geography->require($command->shopCountry, $command->shopState);
         }
-        $sellTo = array_values(array_unique($command->sellTo));
+        if ($command->sellTo === []) {
+            // An empty list names no country: everywhere is the field left out (PLAN 1141).
+            throw new RuleViolation('Name at least one country to sell to, or leave the countries out to sell everywhere.', 'orillacart_invalid_sell_to');
+        }
+        $sellTo = array_values(array_unique($command->sellTo ?? []));
         foreach ($sellTo as $country) {
             $this->geography->require($country, null);
         }
 
-        $previous = $this->settings->load();
         $current = new StoreSettings(
             new Currency($command->currency),
             $command->fewerDecimals,
@@ -78,10 +83,17 @@ final readonly class SettingsService
             GuestsAtUnpaidLimit::from($command->guestsAtUnpaidLimit),
         );
 
-        if (!$current->equals($previous)) {
-            $this->settings->save($current);
-            $this->events->dispatch(new SettingsChanged($previous, $current));
-        }
+        // The settings and what changing them sets off (the catalog's and the carriers' measures converted to a new
+        // unit, PLAN 1136) in one transaction, the settings read in it: a failure halfway leaves the unit as it was
+        // and nothing converted, and saving again does it all. The settings are saved last, so a refusal never
+        // leaves the new unit in WordPress's cache of options.
+        $this->transactions->runRetrying(function () use ($current): void {
+            $previous = $this->settings->load();
+            if (!$current->equals($previous)) {
+                $this->events->dispatch(new SettingsChanged($previous, $current));
+                $this->settings->save($current);
+            }
+        });
 
         return SettingsView::fromSettings($current);
     }
@@ -124,13 +136,14 @@ final readonly class SettingsService
     }
 
     /**
-     * The countries the shop sells to, empty for every country; the other settings as they are.
+     * The countries the shop sells to, null for every country (an empty list is refused); the other settings as
+     * they are.
      *
-     * @param list<string> $countries
+     * @param list<string>|null $countries
      *
      * @throws RuleViolation
      */
-    public function sellTo(array $countries): SettingsView
+    public function sellTo(?array $countries): SettingsView
     {
         $current = $this->current();
 
@@ -160,6 +173,7 @@ final readonly class SettingsService
             $current->guestsAtUnpaidLimit,
         ));
     }
+
 
     /**
      * The rules for selling to consumers: days to return, and showing a discount's lowest price of the last 30

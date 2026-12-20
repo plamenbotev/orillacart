@@ -50,7 +50,7 @@ final readonly class PricedOrderLines
      */
     public function lines(array $priced): array
     {
-        $this->stock->lock(array_merge(...array_map(static fn(array $line): array => self::stockRefs($line['quote']), $priced['lines'])));
+        $this->stock->lock($this->stockOf($priced));
 
         $items = $priced['bill']->charges(BilledCharge::ITEM);
         $lines = [];
@@ -62,6 +62,29 @@ final readonly class PricedOrderLines
         }
 
         return $lines;
+    }
+
+    /**
+     * Locks the stock the priced items take, first in a transaction that prices them again and takes it: as every
+     * order locks the stock before the customer's turn and the coupons (PLAN 1146, 1127).
+     *
+     * @param Priced $priced
+     */
+    public function lockStock(array $priced): void
+    {
+        $this->stock->lock($this->stockOf($priced));
+    }
+
+    /**
+     * The stock the priced items take: what an edit locks with the order's own, before the rest (PLAN 1146).
+     *
+     * @param Priced $priced
+     *
+     * @return list<StockItemRef>
+     */
+    public function stockOf(array $priced): array
+    {
+        return array_merge(...array_map(static fn(array $line): array => self::stockRefs($line['quote']), $priced['lines']));
     }
 
     /**

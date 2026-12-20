@@ -8,13 +8,13 @@ use OrillaCart\Coupons\Application\EarnedItems;
 use OrillaCart\Ordering\Application\Dto\LineTaxView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
+use OrillaCart\Ordering\Domain\Charge;
 use OrillaCart\Payment\Application\Dto\RefundView;
 use OrillaCart\Payment\Application\Refunds;
 use OrillaCart\Returns\Domain\ReturnRepository;
 use OrillaCart\Returns\Domain\ReturnStatus;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\FreeItemsOnReturn;
-use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 
 /**
@@ -33,7 +33,7 @@ final readonly class ReturnAmounts
 
     /**
      * What the customer paid for these items: each line's total less its discount, with its tax unless the prices
-     * include it, for the share of its items going back; in the currency's decimals. The return that takes back the
+     * include it, for the share of its items going back; in the decimals the shop charges the currency in. The return that takes back the
      * last of a line's items gets what is left of what was paid for it, so the returns of a line add up to it:
      * three returns of a 20.00 line come to 20.00, not 20.01.
      *
@@ -105,7 +105,7 @@ final readonly class ReturnAmounts
             }
         }
         $refunding = $refundId !== null;
-        $decimals = new Currency($order->currency)->decimals();
+        $decimals = $this->settings->current()->decimalsOf($order->currency);
         $amount = Money::zero();
         $policy = $this->settings->current()->freeItemsOnReturn;
         // The items of a deal that gave free ones refund their share of what its items cost together.
@@ -155,8 +155,12 @@ final readonly class ReturnAmounts
                 // items get all of that; the others their share, and never more than it.
                 $left = $whole->subtract($given[$position] ?? Money::zero())->subtract($worth($position, $others) ?? Money::zero());
                 if ($outside > 0) {
+                    // Each refund without a return took its items' worth as it counted it then: three refunds of
+                    // one of a 10.00 line took 3.33 each, so the last takes 3.34, not what two at once are worth.
                     $beyond ??= $this->givenBeyondWorth($order, $ofReturns, $worth, $decimals);
-                    $left = $left->subtract($worth($position, $outside) ?? Money::zero())->subtract($beyond[$position] ?? Money::zero());
+                    $units = min($outside, $beyond['units'][$position] ?? 0);
+                    $took = $units === ($beyond['units'][$position] ?? 0) ? ($beyond['worths'][$position] ?? Money::zero()) : ($worth($position, $units) ?? Money::zero());
+                    $left = $left->subtract($took)->subtract($worth($position, $outside - $units) ?? Money::zero())->subtract($beyond['over'][$position] ?? Money::zero());
                 }
                 $left = $left->atLeastZero();
                 $share = $worth($position, $quantity) ?? Money::zero();
@@ -187,20 +191,65 @@ final readonly class ReturnAmounts
     }
 
     /**
+     * The items going back with the charges for them: of a charge for some products (a deposit for the bottles),
+     * the share of it those of them that went back, go back and are going back come to, less what of it did. The one
+     * owner of which charges go with items, for a return and for a refund the shop makes (ItemRefunds).
+     *
+     * @param array<int, int> $items quantities by line position, going back now
+     *
+     * @return array<int, int> with the charges' places, in order
+     */
+    public function withCharges(OrderView $order, array $items): array
+    {
+        $back = $items;
+        foreach ($this->returns->forOrder($order->number) as $other) {
+            if ($other->status()->holdsItems()) {
+                foreach ($other->items() as $position => $quantity) {
+                    $back[$position] = ($back[$position] ?? 0) + $quantity;
+                }
+            }
+        }
+        foreach ($order->charges as $charge) {
+            $for = $charge->charge['for_product_ids'] ?? [];
+            if ($charge->type !== 'charge' || $for === []) {
+                continue;
+            }
+            $of = 0;
+            $gone = 0;
+            foreach ($order->lines as $position => $line) {
+                if (\in_array($line->productId, $for, true)) {
+                    $of += $line->quantity;
+                    $gone += $line->refundedQuantity + ($back[$position] ?? 0);
+                }
+            }
+            $owed = Charge::share(min($gone, $of), $of, $charge->quantity) - $charge->refundedQuantity - ($back[$charge->position] ?? 0);
+            if ($owed > 0) {
+                $items[$charge->position] = ($items[$charge->position] ?? 0) + $owed;
+            }
+        }
+        ksort($items);
+
+        return $items;
+    }
+
+    /**
      * What the refunds made without a return gave back beyond their items' worth, by line position: of two items
      * that cost 100, one refunded by hand with 80 leaves 20 for the other to give back, not its half. A refund's
      * money counts for its items, and its shipping, by what they are worth; one that names no item is no line's,
-     * and one that failed gave nothing.
+     * and one that failed gave nothing. With it, the items the refunds the order recorded named, and what each
+     * counted them worth, by line position.
      *
      * @param list<int>                  $ofReturns the refunds of the returns whose worths are counted themselves
      * @param \Closure(int, int): ?Money $worth     what so many items of the line at a position are worth
      *
-     * @return array<int, Money>
+     * @return array{over: array<int, Money>, worths: array<int, Money>, units: array<int, int>}
      */
     private function givenBeyondWorth(OrderView $order, array $ofReturns, \Closure $worth, int $decimals): array
     {
         $shipping = Money::of($order->shippingTotal)->add($order->pricesIncludeTax ? Money::zero() : Money::of($order->shippingTax));
         $beyond = [];
+        $counted = [];
+        $units = [];
         foreach ($this->refunds->forOrder($order->number)->refunds as $refund) {
             if ($refund->status === 'failed' || $refund->lines === [] || \in_array($refund->id, $ofReturns, true)) {
                 continue;
@@ -212,6 +261,11 @@ final readonly class ReturnAmounts
                 if ($part !== null) {
                     $worths[$line['line']] = ($worths[$line['line']] ?? Money::zero())->add($part);
                     $all = $all->add($part);
+                    if ($refund->status === 'done') {
+                        // Recorded on the order: among its refunded items.
+                        $counted[$line['line']] = ($counted[$line['line']] ?? Money::zero())->add($part);
+                        $units[$line['line']] = ($units[$line['line']] ?? 0) + $line['quantity'];
+                    }
                 }
             }
             $over = Money::of($refund->amount)->subtract($all);
@@ -223,7 +277,7 @@ final readonly class ReturnAmounts
             }
         }
 
-        return $beyond;
+        return ['over' => $beyond, 'worths' => $counted, 'units' => $units];
     }
 
     /**
@@ -308,7 +362,7 @@ final readonly class ReturnAmounts
             }
             $groups[] = $members;
         }
-        $decimals = new Currency($order->currency)->decimals();
+        $decimals = $this->settings->current()->decimalsOf($order->currency);
         $shares = [];
         foreach ($groups as $group) {
             $lines = array_intersect_key($order->lines, $group);

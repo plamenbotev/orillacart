@@ -26,6 +26,7 @@ use OrillaCart\Payment\Application\Dto\CreditRefund;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\OrderRefundsView;
 use OrillaCart\Payment\Application\Dto\RefundView;
+use OrillaCart\Payment\Application\Dto\SurplusPaymentView;
 use OrillaCart\Payment\Domain\Event\PaymentInQuestion;
 use OrillaCart\Payment\Domain\Payment;
 use OrillaCart\Payment\Domain\PaymentMethodNotFound;
@@ -49,7 +50,7 @@ use Psr\Log\LoggerInterface;
  * provider's refund is saved as pending first, so one the provider took while the shop timed out is tried again
  * under the same id, never sent twice. Refunds made at the provider's own site arrive as notifications. The order's
  * money is given back from the payment that paid it (PaymentThatPaid); money of a surplus payment that is given back
- * leaves the order as it is.
+ * (giveBackSurplus(), or at the provider) leaves the order as it is.
  */
 final readonly class Refunds
 {
@@ -83,13 +84,25 @@ final readonly class Refunds
     {
         $order = $this->orders->order($orderId);
         $payment = $this->refundablePayment($orderId);
+        $payments = $this->payments->ofOrder($orderId);
+        $surplus = array_values(array_filter($payments, static fn(Payment $payment): bool => PaymentThatPaid::isSurplus($payment, $payments, $order->paidAt !== null, $order->transactionId)));
+        $surplusIds = array_map(static fn(Payment $payment): int => $payment->id(), $surplus);
 
         return new OrderRefundsView(
             $order->refundable,
             $order->currency,
             $order->paidAt !== null && $order->status !== 'refunded',
             $payment === null ? null : $this->name($payment->gateway()),
-            array_map(RefundView::fromRefund(...), $this->refunds->ofOrder($orderId)),
+            array_map(static fn(Refund $refund): RefundView => RefundView::fromRefund($refund, \in_array($refund->paymentId(), $surplusIds, true)), $this->refunds->ofOrder($orderId)),
+            array_map(fn(Payment $payment): SurplusPaymentView => new SurplusPaymentView(
+                $payment->id(),
+                $this->name($payment->gateway()),
+                (string) $payment->amount(),
+                (string) $this->leftOf($payment),
+                $payment->currency(),
+                $payment->transactionId() ?? $payment->reference(),
+                $this->surplusRefusal($payment) === null,
+            ), $surplus),
         );
     }
 
@@ -101,34 +114,33 @@ final readonly class Refunds
      * @throws OrderNotFound
      * @throws OrderRuleViolation         for a refund the order does not allow
      * @throws PaymentRuleViolation       when the provider refused it, or another refund is still pending
-     *                                    or when the provider did not answer, and the refund waits to be tried again
+     *                                    or when the provider did not answer, and the refund waits to be tried again,
+     *                                    or for no amount: the lines it names, and its amount, are as given
      */
     public function refund(int $orderId, MakeRefund $command, ?int $userId, ?\Closure $recorded = null): OrderRefundsView
     {
+        if ($command->amount === null) {
+            // What items are worth is the returns' to say (ItemRefunds): a refund here gives what it is told.
+            throw new PaymentRuleViolation('Say how much to refund.', 'orillacart_invalid_refund_amount');
+        }
+        $amount = Money::of($command->amount);
         // Checked and saved with the order locked: a second click, or a request tried again after a slow answer,
         // finds the first one pending and is refused, rather than both reaching the provider.
-        [$refund, $payment, $credit] = $this->orders->whileLocked($orderId, function () use ($orderId, $command, $userId, $recorded): array {
+        [$refund, $payment, $credit] = $this->orders->whileLocked($orderId, function () use ($orderId, $command, $amount, $userId, $recorded): array {
             $order = $this->orders->order($orderId);
             if ($command->storeCredit && $order->test) {
                 // Design 62: a test order issues nothing the customer could spend, as it issues no gift card.
                 throw new PaymentRuleViolation('Order #%d is a test order: it gives no store credit or gift card. Record the refund as given back outside the shop.', 'orillacart_refund_test_credit', values: [$orderId]);
             }
             $this->orderRefunds->checkRefund($orderId, $command->forOrder());
-            foreach ($this->refunds->ofOrder($orderId) as $earlier) {
-                if ($earlier->status() === RefundStatus::Pending) {
-                    throw new PaymentRuleViolation('A refund of this order is still waiting for the provider: try it again or give it up first.', 'orillacart_refund_pending');
-                }
-                if ($earlier->status() === RefundStatus::Accepted) {
-                    throw new PaymentRuleViolation('The provider is still sending the money of a refund of this order; refund more once it is done.', 'orillacart_refund_pending');
-                }
-            }
+            $this->refuseWhileOneWaits($orderId);
             $payment = $command->outside || $command->storeCredit ? null : $this->refundablePayment($orderId);
             if ($payment !== null && PaymentAccount::left($payment, $this->gateways->get($payment->gateway()), $this->settings($payment->gateway()))) {
                 throw new PaymentRuleViolation('The payment through %s was made in another of its accounts or modes (sandbox or live) than the one set up now: switch back to refund it, or refund it at the provider and record it here as refunded outside the shop.', 'orillacart_refund_other_account', values: [$this->name($payment->gateway())]);
             }
             if ($payment !== null) {
                 $left = $this->leftOf($payment);
-                if (Money::of($command->amount)->compare($left) > 0) {
+                if ($amount->compare($left) > 0) {
                     throw new PaymentRuleViolation('The payment through %1$s has %2$s %3$s left to give back; refund the rest outside the shop.', 'orillacart_refund_over_payment', values: [$this->name($payment->gateway()), $left, $payment->currency()]);
                 }
             }
@@ -141,7 +153,7 @@ final readonly class Refunds
                     $payment === null => RefundMethod::Manual,
                     default => RefundMethod::Provider,
                 },
-                Money::of($command->amount),
+                $amount,
                 $order->currency,
                 self::quantities($command->forOrder()),
                 $command->shipping,
@@ -159,7 +171,7 @@ final readonly class Refunds
             $credit = null;
             if ($payment === null) {
                 $credit = $command->storeCredit
-                    ? $this->giftCards->refundAsCredit(CreditRefund::ofOrder($order, Money::of($command->amount), $userId))
+                    ? $this->giftCards->refundAsCredit(CreditRefund::ofOrder($order, $amount, $userId))
                     : null;
                 $this->taxed($refund, $this->orderRefunds->refund($orderId, $command->forOrder(), $credit->how ?? 'outside the shop', $userId, credit: $credit?->kind()));
             }
@@ -175,6 +187,101 @@ final readonly class Refunds
         }
 
         return $this->forOrder($orderId);
+    }
+
+    /**
+     * Gives back all that is left of a surplus payment (PaymentThatPaid), through the provider that took it: money
+     * the order never asked for, such as a payment the customer left open and finished after paying again. Checked
+     * and saved with the order locked, as every refund is; the order stays as it is, its history says where the
+     * money went, and its refunds show it as a second payment given back (PLAN 1123).
+     *
+     * @throws PaymentRuleViolation for a payment that paid the order, or one that cannot go back from here
+     * @throws OrderNotFound
+     */
+    public function giveBackSurplus(int $paymentId, ?int $userId): OrderRefundsView
+    {
+        $found = $this->payments->find($paymentId) ?? throw new PaymentRuleViolation('There is no payment %d.', 'orillacart_payment_not_found', values: [$paymentId]);
+        [$refund, $payment] = $this->orders->whileLocked($found->orderId(), function () use ($paymentId, $userId): array {
+            $payment = $this->payments->find($paymentId, true) ?? throw new PaymentRuleViolation('There is no payment %d.', 'orillacart_payment_not_found', values: [$paymentId]);
+            $why = $this->surplusRefusal($payment);
+            if ($why !== null) {
+                throw $why;
+            }
+            $this->refuseWhileOneWaits($payment->orderId());
+            $refund = new Refund(
+                $payment->orderId(),
+                $payment->id(),
+                $payment->gateway(),
+                RefundMethod::Provider,
+                $this->leftOf($payment),
+                $payment->currency(),
+                [],
+                false,
+                false,
+                'A second payment of the order, given back.',
+                $userId,
+                $this->clock->now(),
+            );
+            // Saved before the provider is asked: an answer lost on the way leaves it pending, never forgotten.
+            $this->refunds->save($refund);
+            $this->named($refund);
+
+            return [$refund, $payment];
+        });
+        $this->send($refund, $payment, $userId);
+
+        return $this->forOrder($payment->orderId());
+    }
+
+    /**
+     * Why a payment cannot be given back from here as surplus: it paid the order, its provider cannot refund it or
+     * the settings point at another of its accounts, or nothing is left of it. Null when it can.
+     */
+    private function surplusRefusal(Payment $payment): ?PaymentRuleViolation
+    {
+        if (!$this->isSurplus($payment)) {
+            return new PaymentRuleViolation('This payment paid the order: give its money back with a refund of the order.', 'orillacart_payment_not_surplus');
+        }
+        try {
+            $gateway = $this->gateways->get($payment->gateway());
+        } catch (PaymentMethodNotFound) {
+            $gateway = null;
+        }
+        if (!$gateway instanceof RefundsPayments) {
+            return new PaymentRuleViolation('%s cannot give money back from the shop: give the second payment back at the provider; the shop records it when the provider tells of it.', 'orillacart_refund_unsupported', values: [$this->name($payment->gateway())]);
+        }
+        if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {
+            return new PaymentRuleViolation('The payment through %s was made in another of its accounts or modes (sandbox or live) than the one set up now: switch back to give it back, or give it back at the provider.', 'orillacart_refund_other_account', values: [$this->name($payment->gateway())]);
+        }
+        if ($this->leftOf($payment)->isZero()) {
+            return new PaymentRuleViolation('All of this payment was given back already.', 'orillacart_surplus_given_back');
+        }
+
+        return null;
+    }
+
+    /**
+     * Refuses a refund while another of the order's waits for its provider: sent at once, the two could give back
+     * more than is left.
+     *
+     * @throws PaymentRuleViolation
+     */
+    private function refuseWhileOneWaits(int $orderId): void
+    {
+        foreach ($this->refunds->ofOrder($orderId) as $earlier) {
+            if ($earlier->status() === RefundStatus::Pending) {
+                throw new PaymentRuleViolation('A refund of this order is still waiting for the provider: try it again or give it up first.', 'orillacart_refund_pending');
+            }
+            if ($earlier->status() === RefundStatus::Accepted) {
+                throw new PaymentRuleViolation('The provider is still sending the money of a refund of this order; refund more once it is done.', 'orillacart_refund_pending');
+            }
+        }
+    }
+
+    /** The order a payment is of; null for no such payment. */
+    public function orderOfPayment(int $paymentId): ?int
+    {
+        return $this->payments->find($paymentId)?->orderId();
     }
 
     /** The order a refund is of; null for no such refund. */

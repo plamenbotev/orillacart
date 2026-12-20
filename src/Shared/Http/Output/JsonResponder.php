@@ -49,13 +49,14 @@ final readonly class JsonResponder
     }
 
     /**
-     * A view as the answer's JSON holds it, for an error's details: the same normalizing ok() does.
+     * A view as the answer's JSON holds it, for an error's details or a part of an answer written as given: the same
+     * normalizing ok() does. It keeps the rights the view needs (#[Shows]), so the answer it goes into names them.
      *
      * @param object|list<object>|array<string, mixed> $data
      */
-    public function normalized(object|array $data): mixed
+    public function normalized(object|array $data): NormalizedView
     {
-        return $this->normalizer->normalize($data, 'json');
+        return new NormalizedView($this->normalizer->normalize($data, 'json'), ShownRights::of($data));
     }
 
     public function noContent(): ResponseInterface
@@ -74,11 +75,15 @@ final readonly class JsonResponder
     }
 
     /**
-     * JSON written as given, without normalizing: an empty stdClass stays {}.
+     * JSON written as given, without normalizing: an empty stdClass stays {}. The rights its views need are named as
+     * ok() names them, those of the parts made with normalized() too (PLAN 1152).
      */
     public function exact(mixed $payload, int $status = 200): ResponseInterface
     {
-        return $this->json($payload, $status)->withHeader(self::KEEP_OBJECTS, '1');
+        $response = $this->json($payload, $status)->withHeader(self::KEEP_OBJECTS, '1');
+        $rights = ShownRights::of($payload);
+
+        return $rights === [] ? $response : $response->withHeader(self::SHOWS, implode(',', $rights));
     }
 
     private function json(mixed $payload, int $status): ResponseInterface

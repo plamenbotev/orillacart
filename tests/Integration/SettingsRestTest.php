@@ -89,10 +89,25 @@ final class SettingsRestTest extends RestTestCase
 
         self::assertSame(200, $response->get_status());
         self::assertSame(
-            ['currency' => 'EUR', 'price_decimals' => 2, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null, 'weight_units' => ['kg', 'g', 'lb', 'oz'], 'dimension_units' => ['cm', 'm', 'mm', 'in']]
-                + array_diff_key(self::UNSAID, ['show_lowest_price' => true]) + ['currency_positions' => ['before', 'before_space', 'after', 'after_space'], 'show_lowest_price' => false, 'fewer_decimals' => null, 'currency_decimals' => 2, 'remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'report_days' => ['paid', 'placed'], 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'],
+            array_replace(['currency' => 'EUR', 'price_decimals' => 2, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null, 'weight_units' => ['kg', 'g', 'lb', 'oz'], 'dimension_units' => ['cm', 'm', 'mm', 'in']]
+                + array_diff_key(self::UNSAID, ['show_lowest_price' => true]) + ['currency_positions' => ['before', 'before_space', 'after', 'after_space'], 'show_lowest_price' => false, 'fewer_decimals' => null, 'currency_decimals' => 2, 'remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'report_days' => ['paid', 'placed'], 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'], ['sell_to' => null]), // everywhere, as an update says it
             $this->data($response),
         );
+    }
+
+    /** PLAN 1141: "everywhere" reads back as an update says it (left out, null), so settings read are saved back as they are. */
+    public function testSettingsReadAreSavedBackUnchanged(): void
+    {
+        $this->actAs('administrator');
+        $read = $this->data($this->request('GET', self::ROUTE));
+        self::assertIsArray($read);
+        /** @var array<string, mixed> $read */
+        self::assertArrayHasKey('sell_to', $read);
+        self::assertNull($read['sell_to'], 'everywhere');
+
+        $saved = $this->request('PUT', self::ROUTE, array_diff_key($read, array_flip(['weight_units', 'dimension_units', 'currency_positions', 'price_decimals', 'currency_decimals', 'report_days'])), nonce: true);
+
+        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
     }
 
     public function testSavingNeedsAValidNonce(): void

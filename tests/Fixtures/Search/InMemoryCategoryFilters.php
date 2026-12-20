@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Search;
 
 use OrillaCart\Search\Domain\CategoryFilters;
 use OrillaCart\Search\Domain\CategoryFiltersRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /** The filters each category chose, in memory. */
@@ -23,6 +24,7 @@ final class InMemoryCategoryFilters implements CategoryFiltersRepository
 
     public function save(CategoryFilters $filters): void
     {
+        MappedKeys::refuseDuplicate($filters, $this->chosen);
         $this->written('A category\'s filters');
         $this->chosen[$filters->categoryId()] = $filters;
     }

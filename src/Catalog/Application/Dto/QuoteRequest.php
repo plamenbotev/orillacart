@@ -26,5 +26,7 @@ final readonly class QuoteRequest
         public ?int $customerId = null,
         public ?array $bundleChoices = null,
         public string $extra = '0',
+        /** The moment it is priced at: its sale and the price rules then (PLAN 1129); null for now. */
+        public ?\DateTimeImmutable $at = null,
     ) {}
 }

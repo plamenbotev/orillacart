@@ -10,6 +10,7 @@ use OrillaCart\Jobs\Application\WorkerRegistry;
 use OrillaCart\Jobs\Infrastructure\Doctrine\JobTables;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 
 /**
  * Workers in the job_workers table, a row each, so many workers never write the same row; the restart request and
@@ -21,7 +22,6 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
     public const string RESTART = 'orillacart_jobs_restart';
     public const string CRON = 'orillacart_jobs_cron';
     public const string LEFT_OUT = 'orillacart_jobs_left_out';
-    private const string MOMENT = JobTables::MOMENT;
 
     public function __construct(private JobTables $tables) {}
 
@@ -31,7 +31,7 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
             "INSERT INTO {$this->tables->workers()} (name, queues, started_at, seen_at, working, jobs_done, memory) VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE queues = VALUES(queues), started_at = VALUES(started_at), seen_at = VALUES(seen_at),
                  working = VALUES(working), jobs_done = VALUES(jobs_done), memory = VALUES(memory)",
-            [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), $beat->startedAt->format(self::MOMENT), $beat->now->format(self::MOMENT), $beat->working, $beat->jobsDone, $beat->memory],
+            [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), UtcDateTimeType::text($beat->startedAt), UtcDateTimeType::text($beat->now), $beat->working, $beat->jobsDone, $beat->memory],
         );
     }
 
@@ -44,7 +44,7 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
     {
         $rows = $this->tables->connection()->fetchAllAssociative(
             "SELECT name, queues, started_at, seen_at, working, jobs_done, memory FROM {$this->tables->workers()} WHERE seen_at >= ? ORDER BY name",
-            [$since->format(self::MOMENT)],
+            [UtcDateTimeType::text($since)],
         );
 
         return array_map(static fn(array $row): WorkerView => new WorkerView(
@@ -60,7 +60,7 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
 
     public function prune(\DateTimeImmutable $before): void
     {
-        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE seen_at < ?", [$before->format(self::MOMENT)]);
+        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE seen_at < ?", [UtcDateTimeType::text($before)]);
     }
 
     public function restartRequestedAt(): ?\DateTimeImmutable

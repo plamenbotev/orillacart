@@ -12,7 +12,6 @@ use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Ordering\Application\Dto\RefundOrder;
 use OrillaCart\Ordering\Application\OrderRefunds;
 use OrillaCart\Ordering\Application\OrderService;
-use OrillaCart\Ordering\Domain\Charge;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\RefundView;
@@ -136,7 +135,7 @@ final readonly class Returns
                 throw new ReturnRuleViolation('Send back %1$d of "%2$s" too: it came free with the items you return.', 'orillacart_return_free_items', values: [$units, $order->lines[$position]->name]);
             }
         }
-        $items = $this->withCharges($order, $items);
+        $items = $this->amounts->withCharges($order, $items);
         $return = new ItemReturn($order->number, $items, ReturnReason::from($command->reason), $command->comment, $this->clock->now());
         $this->returns->save($return);
         // The shop reads the items in its own words, the customer in theirs (design 51).
@@ -197,7 +196,7 @@ final readonly class Returns
             if ($items === []) {
                 throw new ReturnRuleViolation('Nothing of this order is left to withdraw from.', 'orillacart_nothing_to_withdraw');
             }
-            $items = $this->withCharges($order, $items);
+            $items = $this->amounts->withCharges($order, $items);
             // Declared when the consumer asked to withdraw, though confirmed from the emailed link later.
             $now = $command->declaredAt ?? $this->clock->now();
             $name = trim($command->name);
@@ -366,15 +365,15 @@ final readonly class Returns
 
             throw $e;
         }
-        $return = $this->get($id);
-        $made = array_values(array_filter($refunds->refunds, static fn(RefundView $refund): bool => $refund->id === $return->refundId()));
-        // Refunded once the money went: a provider that sends it later says so, and the return follows (settle()).
-        if (($made[0] ?? throw new \LogicException("Return {$id}'s refund was not recorded."))->status === 'done') {
-            $return->refunded($this->clock->now());
-            $this->returns->save($return);
+        $refundId = $this->get($id)->refundId();
+        if (array_filter($refunds->refunds, static fn(RefundView $refund): bool => $refund->id === $refundId) === []) {
+            throw new \LogicException("Return {$id}'s refund was not recorded.");
         }
+        // Refunded once the money went, under the order's lock in a transaction (settle()); a provider that sends it
+        // later says so, and the return follows then. Before, it was marked refunded with no lock and no transaction.
+        $this->settle($order->number);
 
-        return $this->returnView($this->orders->order($order->number), $return);
+        return $this->returnView($this->orders->order($order->number), $this->get($id));
     }
 
     /**
@@ -408,29 +407,38 @@ final readonly class Returns
      */
     public function settle(int $orderId): void
     {
-        $refunding = array_filter($this->returns->forOrder($orderId), static fn(ItemReturn $return): bool => $return->status() === ReturnStatus::Refunding);
-        if ($refunding === []) {
+        // Asked without reading the returns: most orders have none waiting, and a view asks each time it is read.
+        if (!$this->returns->refunding($orderId)) {
             return;
         }
-        $refunds = [];
-        foreach ($this->refunds->forOrder($orderId)->refunds as $refund) {
-            $refunds[$refund->id] = $refund;
-        }
-        foreach ($refunding as $return) {
-            $refund = $refunds[$return->refundId() ?? 0] ?? null;
-            if ($refund?->status === 'done') {
-                $return->refunded($refund->settledAt === null ? $this->clock->now() : ShopTime::kept($refund->settledAt));
-                $this->returns->save($return);
-            } elseif ($refund === null || $refund->status === 'failed') {
-                $return->refundFailed();
-                $this->returns->save($return);
-                $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The refund of return %d did not go through%s: refund it again.', $return->id(), $refund?->error === null ? '' : ' (' . $refund->error . ')')), null);
+        // The change in a transaction of its own, under the order's lock, the returns locked at their first read
+        // (PLAN 1127): a view read them, then changed them unlocked, beside a refund that changed them too.
+        $this->orders->whileLocked($orderId, function () use ($orderId): void {
+            $refunding = array_filter($this->returns->forOrder($orderId, true), static fn(ItemReturn $return): bool => $return->status() === ReturnStatus::Refunding);
+            if ($refunding === []) {
+                return;
             }
-        }
+            $refunds = [];
+            foreach ($this->refunds->forOrder($orderId)->refunds as $refund) {
+                $refunds[$refund->id] = $refund;
+            }
+            foreach ($refunding as $return) {
+                $refund = $refunds[$return->refundId() ?? 0] ?? null;
+                if ($refund?->status === 'done') {
+                    $return->refunded($refund->settledAt === null ? $this->clock->now() : ShopTime::kept($refund->settledAt));
+                    $this->returns->save($return);
+                } elseif ($refund === null || $refund->status === 'failed') {
+                    $return->refundFailed();
+                    $this->returns->save($return);
+                    $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The refund of return %d did not go through%s: refund it again.', $return->id(), $refund?->error === null ? '' : ' (' . $refund->error . ')')), null);
+                }
+            }
+        });
     }
 
     private function view(OrderView $order): OrderReturnsView
     {
+        // The change first, in its own locked transaction; then the read.
         $this->settle($order->number);
         $until = $this->until($order);
         $left = $this->returnable($order);
@@ -505,47 +513,6 @@ final readonly class Returns
             $return->receivedAt()?->format(\DATE_ATOM),
             $return->refundedAt()?->format(\DATE_ATOM),
         );
-    }
-
-    /**
-     * The items going back with the charges for them: of a charge for some products (a deposit for the bottles),
-     * the share of it those of them that went back, go back and are going back come to, less what of it did.
-     *
-     * @param array<int, int> $items quantities by line position, going back now
-     *
-     * @return array<int, int> with the charges' places, in order
-     */
-    private function withCharges(OrderView $order, array $items): array
-    {
-        $back = $items;
-        foreach ($this->returns->forOrder($order->number) as $other) {
-            if ($other->status()->holdsItems()) {
-                foreach ($other->items() as $position => $quantity) {
-                    $back[$position] = ($back[$position] ?? 0) + $quantity;
-                }
-            }
-        }
-        foreach ($order->charges as $charge) {
-            $for = $charge->charge['for_product_ids'] ?? [];
-            if ($charge->type !== 'charge' || $for === []) {
-                continue;
-            }
-            $of = 0;
-            $gone = 0;
-            foreach ($order->lines as $position => $line) {
-                if (\in_array($line->productId, $for, true)) {
-                    $of += $line->quantity;
-                    $gone += $line->refundedQuantity + ($back[$position] ?? 0);
-                }
-            }
-            $owed = Charge::share(min($gone, $of), $of, $charge->quantity) - $charge->refundedQuantity - ($back[$charge->position] ?? 0);
-            if ($owed > 0) {
-                $items[$charge->position] = ($items[$charge->position] ?? 0) + $owed;
-            }
-        }
-        ksort($items);
-
-        return $items;
     }
 
     /**

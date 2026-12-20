@@ -74,8 +74,11 @@ A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (e
 (a search counts one more for every five records it reads, and what a shop function gives counts against
 the values). A function checks the room left before it makes what it gives, so a value too large for
 the budget stops the run before it is made. A run that exceeds them is stopped; the script cannot catch that. `fail unavailable("…")` says a provider cannot be
-reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked, any other failure is
-a problem the shop logs. Ten failures in a row stop the extension; a manager enables it again after reading
+reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked (from a courier's
+`create_shipment`, the sure word that it did not book the shipment: the shop lets its items go; any other
+failure there leaves the shipment unanswered, its items held until staff checked with the courier), any other failure is
+a problem the shop logs. Ten failures in a row stop the extension (a failure inside the extension's own tests
+is in the tests' report and does not count); a manager enables it again after reading
 the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
 HTTP calls and pushes 10 000 jobs an hour; past that, or past a route's limit for its caller, the run
 stops as unavailable, the script cannot catch it either, and it is not a failure that counts towards

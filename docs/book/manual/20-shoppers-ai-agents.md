@@ -70,7 +70,8 @@ An account that manages the shop cannot be linked. A platform you take off the l
 - **Reports › Overview** splits the period's paid orders between your own checkout and each agent's platform.
 - **Home** shows how many of the last seven days' orders came through agents.
 - **Integrations**, under the switch, shows what each platform's agents did in the last 30 days: checkouts
-  started, opened by the buyer, ordered and abandoned, with the sales.
+  started, opened by the buyer, ordered and abandoned, with the sales to staff who may see the reports. A test
+  order an agent's checkout became is not counted.
 
 Below that is the most useful list: **the last errors agents were answered**. A product that cannot be
 ordered, a missing signature, a profile the shop could not read. It shows what stops agents buying from you,

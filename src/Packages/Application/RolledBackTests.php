@@ -29,7 +29,8 @@ final readonly class RolledBackTests implements TestIsolation
                 if ($this->broken !== null) {
                     return new TestResult($name, false, \sprintf('Not run: the shop\'s database refused a write in "%s", and nothing more can be written until the tests run again.', $this->broken), null, [], [], []);
                 }
-                $result = $this->caches === null ? $this->objects->isolated($one) : $this->caches->around(fn(): TestResult => $this->objects->isolated($one));
+                // A test's failures are its report's, not the live extension's (PLAN 1144).
+                $result = ExtensionTestRun::during(fn(): TestResult => $this->caches === null ? $this->objects->isolated($one) : $this->caches->around(fn(): TestResult => $this->objects->isolated($one)));
                 if (!$this->objects->intact()) {
                     $this->broken = $result->name;
                 }

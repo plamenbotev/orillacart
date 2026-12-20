@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The background jobs as the shop sees them: what waits in each lane, the workers, whether anything runs the
  * queue, what is scheduled ahead and what the jobs did lately.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class JobsOverview
 {
     /**

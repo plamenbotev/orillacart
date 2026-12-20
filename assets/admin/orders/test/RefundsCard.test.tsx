@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import type { Order, OrderRefunds } from '../api';
-import { RefundsCard, suggestedAmount, withCharges } from '../RefundsCard';
+import { RefundsCard } from '../RefundsCard';
 
 jest.mock( '@wordpress/api-fetch' );
 const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
@@ -64,12 +64,7 @@ type Request = { path: string; method?: string; data?: unknown };
 describe( 'RefundsCard', () => {
 	afterEach( () => mockedFetch.mockReset() );
 
-	it( 'suggests what the chosen items and shipping cost, tax included', () => {
-		expect( suggestedAmount( order, { 0: 2 }, true ) ).toBe( 30 );
-		expect( suggestedAmount( order, {}, false ) ).toBe( 0 );
-	} );
-
-	it( 'sends a deposit back with the bottles it is for', () => {
+	it( 'asks the server what the chosen bottles are worth, and shows their deposits going with them', async () => {
 		const bottles = {
 			...order,
 			lines: [
@@ -100,17 +95,97 @@ describe( 'RefundsCard', () => {
 				},
 			],
 		} as unknown as Order;
+		const requests: Request[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			requests.push( request );
+			return Promise.resolve(
+				request.path.endsWith( '/refunds/worth' )
+					? {
+							amount: '6.5',
+							lines: [
+								{ line: 0, quantity: 2 },
+								{ line: 1, quantity: 2 },
+							],
+							shipping: false,
+						}
+					: { ...refunds, refunds: [] }
+			);
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render(
+			<RefundsCard
+				order={ bottles }
+				onRefunded={ jest.fn() }
+				onError={ jest.fn() }
+			/>
+		);
 
-		expect( withCharges( bottles, { 0: 2 } ) ).toEqual( { 0: 2, 1: 2 } );
-		expect( suggestedAmount( bottles, { 0: 2, 1: 2 }, false ) ).toBe( 6.5 );
-		// With prices that include tax, it is in them already: two thirds of 30, and 5 of shipping.
+		const items = await screen.findByLabelText(
+			'Bottle: items to refund (of 6)'
+		);
+		await user.clear( items );
+		await user.type( items, '2' );
+
 		expect(
-			suggestedAmount(
-				{ ...order, prices_include_tax: true },
-				{ 0: 2 },
-				true
-			)
-		).toBe( 25 );
+			await screen.findByDisplayValue( '6.50' )
+		).toHaveAccessibleName( 'Amount to refund' );
+		expect(
+			screen.getByLabelText( 'Bottle deposit: items to refund (of 6)' )
+		).toHaveValue( 2 );
+		expect( requests ).toContainEqual( {
+			path: '/orillacart/v1/orders/7/refunds/worth',
+			method: 'POST',
+			data: { lines: [ { line: 0, quantity: 2 } ], shipping: false },
+		} );
+	} );
+
+	it( 'gives a second payment the order did not need back, and labels its refund', async () => {
+		const requests: Request[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			requests.push( request );
+			return Promise.resolve( {
+				...refunds,
+				refunds: [
+					{ ...refunds.refunds[ 0 ], lines: [], surplus: true },
+				],
+				surplus: [
+					{
+						id: 9,
+						method: 'Card',
+						amount: '36',
+						left: '36',
+						currency: 'EUR',
+						reference: 'pi_9',
+						given_back_here: true,
+					},
+				],
+			} );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render(
+			<RefundsCard
+				order={ order }
+				onRefunded={ jest.fn() }
+				onError={ jest.fn() }
+			/>
+		);
+
+		expect(
+			await screen.findByText( /a second payment given back/ )
+		).toBeVisible();
+		await user.click(
+			screen.getByRole( 'button', { name: 'Give this payment back' } )
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Give it back' } )
+		);
+
+		expect( requests ).toContainEqual( {
+			path: '/orillacart/v1/payments/9/give-back',
+			method: 'POST',
+		} );
 	} );
 
 	it( 'lists the refunds and refunds two items through PayPal', async () => {
@@ -118,6 +193,14 @@ describe( 'RefundsCard', () => {
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;
 			requests.push( request );
+			if ( request.path.endsWith( '/refunds/worth' ) ) {
+				// The server's answer: two of the three lamps' 36, as a return of them would give back.
+				return Promise.resolve( {
+					amount: '24',
+					lines: [ { line: 0, quantity: 2 } ],
+					shipping: false,
+				} );
+			}
 			return Promise.resolve(
 				request.method === 'POST'
 					? { ...refunds, refundable: '6' }
@@ -138,9 +221,9 @@ describe( 'RefundsCard', () => {
 		const items = screen.getByLabelText( 'Lamp: items to refund (of 2)' );
 		await user.clear( items );
 		await user.type( items, '2' );
-		expect( screen.getByLabelText( 'Amount to refund' ) ).toHaveValue(
-			'24.00'
-		);
+		expect(
+			await screen.findByDisplayValue( '24.00' )
+		).toHaveAccessibleName( 'Amount to refund' );
 		await user.type(
 			screen.getByLabelText( 'Reason (for the history)' ),
 			'Returned.'

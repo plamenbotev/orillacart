@@ -71,16 +71,27 @@ final class HostMemoryTest extends TestCase
         }
     }
 
+    /**
+     * PLAN 1154: the cases were chosen by hand, and nothing said one was missing. Every function of the namespaces
+     * this test builds has a case, but one that takes nothing, whose input cannot grow.
+     */
+    public function testEveryHostFunctionHereHasACase(): void
+    {
+        $covered = array_unique(array_column(self::cases(), 0));
+        $missing = [];
+        foreach (self::catalog()->all() as $name => $function) {
+            if ($function->mostArguments !== 0 && !\in_array($name, $covered, true)) {
+                $missing[] = $name;
+            }
+        }
+
+        self::assertSame([], $missing, 'give each host function a case of its largest input');
+    }
+
     /** Runs in the child PHP: each case, its name before and its outcome after, so one that ends PHP is named. */
     public static function child(): void
     {
-        $clock = new MockClock('2026-12-19 10:00:00', 'Europe/Sofia');
-        $catalog = new HostCatalog([new Builtins(), new RegexFunctions(), new TimeFunctions($clock), new EncodingFunctions(), new CryptoFunctions(), new WebhookFunctions($clock), new class implements \OrillaCart\Scripting\Application\Host\HostNamespace {
-            public function functions(): array
-            {
-                return new ContractFunctions()->functions();
-            }
-        }]);
+        $catalog = self::catalog();
         foreach (self::cases() as $name => [$function, $make]) {
             foreach (['' => 16 * self::MB - 64 * 1024, ', a megabyte' => self::MB] as $suffix => $size) {
                 echo 'case ', $name, $suffix, "\n";
@@ -100,6 +111,19 @@ final class HostMemoryTest extends TestCase
             }
         }
         echo "finished\n";
+    }
+
+    /** The host's own functions and the extensions' contract helpers, on a fixed clock. */
+    private static function catalog(): HostCatalog
+    {
+        $clock = new MockClock('2026-12-19 10:00:00', 'Europe/Sofia');
+
+        return new HostCatalog([new Builtins(), new RegexFunctions(), new TimeFunctions($clock), new EncodingFunctions(), new CryptoFunctions(), new WebhookFunctions($clock), new class implements \OrillaCart\Scripting\Application\Host\HostNamespace {
+            public function functions(): array
+            {
+                return new ContractFunctions()->functions();
+            }
+        }]);
     }
 
     /**
@@ -140,6 +164,17 @@ final class HostMemoryTest extends TestCase
             'keys of a long map' => ['keys', static fn(int $size): array => [array_fill_keys(array_map(strval(...), range(1, intdiv($size, 64))), 1)]],
             'values of a long map' => ['values', static fn(int $size): array => [array_fill_keys(array_map(strval(...), range(1, intdiv($size, 64))), 1)]],
             'min of a long list' => ['min', static fn(int $size): array => [array_fill(0, intdiv($size, 16), 1)]],
+            'max of a long list' => ['max', static fn(int $size): array => [array_fill(0, intdiv($size, 16), 1)]],
+            'crypto.random of many bytes' => ['crypto.random', static fn(int $size): array => [$size]],
+            'refused of a long message' => ['refused', static fn(int $size): array => [$a($size), [$a(intdiv($size, 2))]]],
+            'unavailable of a long message' => ['unavailable', static fn(int $size): array => [$a($size), [$a(intdiv($size, 2))]]],
+            'settings.get of a long key' => ['settings.get', static fn(int $size): array => [$a($size)]],
+            'cart.refuse of a long message' => ['cart.refuse', static fn(int $size): array => [$a($size)]],
+            'cart.refuse_line of a long message' => ['cart.refuse_line', static fn(int $size): array => [1, $a($size)]],
+            'fee.of of a long label' => ['fee.of', static fn(int $size): array => [$a($size), '1.00']],
+            'price.adjustment of a long label' => ['price.adjustment', static fn(int $size): array => [$a($size), '-1.00', null, $a(intdiv($size, 2))]],
+            'home.tile of long words' => ['home.tile', static fn(int $size): array => [$a(intdiv($size, 2)), $a(intdiv($size, 2)), $a(intdiv($size, 2))]],
+            'home.line of a long text' => ['home.line', static fn(int $size): array => [$a($size)]],
             'str of a long text' => ['str', static fn(int $size): array => [$a($size)]],
             'num of a long number' => ['num', static fn(int $size): array => [str_repeat('9', $size)]],
             'money of a long number' => ['money', static fn(int $size): array => [str_repeat('9', $size)]],

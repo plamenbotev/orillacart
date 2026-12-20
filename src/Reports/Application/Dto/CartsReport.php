@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Reports\Application\Dto;
 
 use OrillaCart\Cart\Application\Dto\AbandonedCartView;
+use OrillaCart\Shared\Security\Shows;
 
 /**
  * Carts left at checkout in a period: how many and worth what, how many were reminded and how many ordered after
  * all, and the latest of them.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class CartsReport
 {
     /**

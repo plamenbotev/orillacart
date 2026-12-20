@@ -7,13 +7,14 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
  * Writes to those waiting for an item that is back in stock, in the mail lane, a batch at a time. A mail the
  * mail system refused is tried again after a while; the ones already sent are forgotten, and not sent twice.
  */
-final readonly class SendBackInStock implements JobHandler
+final readonly class SendBackInStock implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'mail.back_in_stock';
 
@@ -66,6 +67,12 @@ final readonly class SendBackInStock implements JobHandler
         }
 
         return [];
+    }
+
+    /** The stock item's key. */
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['item' => true]);
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

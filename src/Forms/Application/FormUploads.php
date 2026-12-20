@@ -18,6 +18,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
@@ -65,6 +66,7 @@ final readonly class FormUploads
         private SettingsService $settings,
         private ProductTranslations $translations,
         private Transactions $transactions,
+        private OnceKept $kept,
     ) {}
 
     /**
@@ -275,11 +277,13 @@ final readonly class FormUploads
 
     private function delete(FormUpload $upload): void
     {
-        // The file goes once nothing names it.
-        $this->transactions->run(function () use ($upload): void {
+        // The file goes once nothing names it, and the database keeps that: deleted inside a transaction that then
+        // rolls back (an order's deletion refused), the row came back naming a file that was gone (PLAN 1151).
+        $key = $upload->storageKey();
+        $this->transactions->run(function () use ($upload, $key): void {
             $this->uploads->remove($upload);
+            $this->kept->defer(fn() => $this->files->delete($key));
         });
-        $this->files->delete($upload->storageKey());
     }
 
     /**

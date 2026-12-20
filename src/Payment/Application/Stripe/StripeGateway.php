@@ -27,7 +27,9 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\TestsSettings;
 use OrillaCart\Payment\Application\ProviderAnswer;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
+use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -54,6 +56,8 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
     public function __construct(
         private StripeApi $api,
         private ClockInterface $clock,
+        private StripeAccounts $accounts,
+        private Transactions $transactions,
     ) {}
 
     public function id(): string
@@ -69,7 +73,7 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
     public function settings(): array
     {
         return [
-            new Setting('secret_key', 'Secret key', Setting::SECRET, required: true, goesWith: [], help: 'From Developers → API keys in the Stripe dashboard: the secret key (sk_…), or a restricted key (rk_…) that may write Checkout Sessions and Refunds.'),
+            new Setting('secret_key', 'Secret key', Setting::SECRET, required: true, goesWith: [], help: 'From Developers → API keys in the Stripe dashboard: the secret key (sk_…), or a restricted key (rk_…) that may write Checkout Sessions and Refunds and read the account\'s details (which Stripe account it is of).'),
             new Setting('sandbox', 'Test mode', Setting::BOOLEAN, help: 'Take test payments with a test key (sk_test_…).'),
             new Setting('webhook_secret', 'Webhook signing secret', Setting::SECRET, goesWith: [], help: 'whsec_…, needed for live payments. In Stripe, add an endpoint at the shop\'s webhook address with the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, refund.created, refund.updated, charge.refunded and charge.dispute.created, .updated and .closed.'),
         ];
@@ -316,13 +320,60 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         return null;
     }
 
-    /** Test mode or live: a payment is asked about, and refunded, only there. */
+    /**
+     * Test mode or live, and in which Stripe account: a payment is asked about, and refunded, only there (PLAN 1125).
+     * Stripe is asked once per secret key which account it is of (GET /v1/account), outside any transaction, and
+     * the answer kept by a digest of the key: moving the shop to another live account is noticed, and the old one's
+     * sessions are left alone rather than read as gone. A key Stripe was not asked about yet, while a transaction is
+     * open or when Stripe cannot be reached, is refused: the shop does not guess the account.
+     *
+     * @throws ProviderUnavailable when the key's account is not known and cannot be asked now
+     */
     public function account(Settings $settings): string
     {
-        return $settings->flag('sandbox') ? 'test' : 'live';
+        $mode = $settings->flag('sandbox') ? 'test' : 'live';
+        $key = self::key($settings);
+        if ($key === '') {
+            throw new ProviderUnavailable('Stripe', 'Enter the secret key.');
+        }
+        $digest = self::digest($key);
+        $account = $this->accounts->known($digest);
+        if ($account === null) {
+            if ($this->transactions->isOpen()) {
+                throw new ProviderUnavailable('Stripe', 'Which Stripe account the secret key is of is not known yet: test the Stripe settings under Payments, then try again.');
+            }
+            $account = $this->askAccount($key);
+            $this->accounts->keep($digest, $account);
+        }
+
+        return "{$mode}:{$account}";
     }
 
-    /** Reads the balance with the key: Stripe's own answer when it refuses it. */
+    /** The account the key is of, as Stripe answers. */
+    private function askAccount(#[\SensitiveParameter] string $key): string
+    {
+        try {
+            $answer = $this->api->request($key, 'GET', '/v1/account');
+        } catch (PaymentProviderUnavailable $e) {
+            throw new ProviderUnavailable('Stripe', $e->detail !== '' ? $e->detail : $e->getMessage(), $e);
+        } catch (StripeRefused $e) {
+            throw new ProviderUnavailable('Stripe', 'Stripe would not say which account the secret key is of: ' . $e->getMessage(), $e);
+        }
+        $id = $answer['id'] ?? null;
+        if (!\is_string($id) || preg_match('/^acct_[A-Za-z0-9]{1,64}$/', $id) !== 1) {
+            throw new ProviderUnavailable('Stripe', 'Stripe did not say which account the secret key is of.');
+        }
+
+        return $id;
+    }
+
+    /** The key as it is kept to remember its account: a digest, never the key. */
+    private static function digest(#[\SensitiveParameter] string $key): string
+    {
+        return hash('sha256', 'orillacart-stripe-account|' . $key);
+    }
+
+    /** Reads the balance with the key, and learns the account it is of: Stripe's own answer when it refuses either. */
     public function test(Settings $settings): ?string
     {
         if (self::key($settings) === '') {
@@ -336,6 +387,12 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         } catch (PaymentProviderUnavailable $e) {
             return $e->detail !== '' ? $e->detail : $e->getMessage();
         } catch (StripeRefused $e) {
+            return $e->getMessage();
+        }
+        try {
+            // Which account the key is of, learnt now (PLAN 1125): payments and refunds need it.
+            $this->account($settings);
+        } catch (ProviderUnavailable $e) {
             return $e->getMessage();
         }
 
@@ -353,19 +410,13 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
     /** The amount in the currency's smallest unit, as Stripe counts it. */
     public static function minor(Money $amount, string $currency): int
     {
-        return (int) str_replace('.', '', $amount->format(self::exponent($currency)));
+        return MinorUnits::at($amount, self::exponent($currency));
     }
 
     /** An amount Stripe counted in the currency's smallest unit, as a decimal number. */
     public static function major(int $minor, string $currency): string
     {
-        $exponent = self::exponent($currency);
-        if ($exponent === 0) {
-            return (string) $minor;
-        }
-        $digits = str_pad((string) abs($minor), $exponent + 1, '0', STR_PAD_LEFT);
-
-        return ($minor < 0 ? '-' : '') . substr($digits, 0, -$exponent) . '.' . substr($digits, -$exponent);
+        return MinorUnits::majorAt($minor, self::exponent($currency));
     }
 
     private static function exponent(string $currency): int

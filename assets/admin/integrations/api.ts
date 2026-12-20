@@ -274,13 +274,14 @@ export interface AgentCommerce {
 	/** What agents did here in the last `days` days, and the last errors they were answered. */
 	activity: {
 		days: number;
-		currency: string;
 		platforms: AgentPlatformWork[];
 		errors: AgentError[];
+		/** The paid orders agents' checkouts became, by platform; null for staff who may not see the reports. */
+		sales: AgentSales | null;
 	};
 }
 
-/** One platform's checkout sessions, and the paid orders they became. */
+/** One platform's checkout sessions. */
 export interface AgentPlatformWork {
 	platform: string;
 	started: number;
@@ -289,8 +290,12 @@ export interface AgentPlatformWork {
 	/** The last day it did any of these, as YYYY-MM-DD. */
 	last: string;
 	abandoned: number;
-	orders: number;
-	total: string;
+}
+
+/** The paid orders agents' checkouts became and their total, by platform, as the sales report counts them. */
+export interface AgentSales {
+	currency: string;
+	platforms: Record< string, { orders: number; total: string } >;
 }
 
 export interface AgentError {

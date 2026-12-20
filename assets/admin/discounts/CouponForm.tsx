@@ -19,6 +19,7 @@ import { type FieldLabels } from '../shared/api';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import { fromLocal, toLocal } from '../shared/dates';
 import { Field, Row, Section } from '../shared/ui';
+import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
 import {
@@ -400,34 +401,43 @@ export function CouponForm( {
 						{ fields.kind !== 'free_shipping' &&
 							fields.kind !== 'free_gift' && (
 								<Field size="s">
-									<TextControl
-										__next40pxDefaultSize
-										label={ amountLabel( fields.kind ) }
-										help={
-											fields.kind === 'buy_get'
-												? __(
-														'Off the items given: 100 gives them free.',
-														'orillacart'
-													)
-												: undefined
-										}
-										value={ fields.amount }
-										onChange={ ( value ) =>
-											set( 'amount', value )
-										}
-										required
-									/>
+									{ fields.kind === 'percent' ||
+									fields.kind === 'buy_get' ? (
+										<DecimalControl
+											label={ amountLabel( fields.kind ) }
+											help={
+												fields.kind === 'buy_get'
+													? __(
+															'Off the items given: 100 gives them free.',
+															'orillacart'
+														)
+													: undefined
+											}
+											value={ fields.amount }
+											onChange={ ( value ) =>
+												set( 'amount', value )
+											}
+										/>
+									) : (
+										<MoneyControl
+											label={ amountLabel( fields.kind ) }
+											value={ fields.amount }
+											onChange={ ( value ) =>
+												set( 'amount', value )
+											}
+										/>
+									) }
 								</Field>
 							) }
 						{ ( fields.kind === 'percent' ||
 							fields.kind === 'buy_get' ) && (
 							<Field size="s">
-								<TextControl
-									__next40pxDefaultSize
+								<MoneyControl
 									label={ __(
 										'At most (optional)',
 										'orillacart'
 									) }
+									placeholder=""
 									value={ fields.cap ?? '' }
 									onChange={ ( value ) =>
 										set( 'cap', optional( value ) )
@@ -604,12 +614,12 @@ export function CouponForm( {
 					</Row>
 					<Row>
 						<Field size="s">
-							<TextControl
-								__next40pxDefaultSize
+							<MoneyControl
 								label={ __(
 									'Smallest order (before tax)',
 									'orillacart'
 								) }
+								placeholder=""
 								value={ fields.min_subtotal ?? '' }
 								onChange={ ( value ) =>
 									set( 'min_subtotal', optional( value ) )
@@ -617,9 +627,9 @@ export function CouponForm( {
 							/>
 						</Field>
 						<Field size="s">
-							<TextControl
-								__next40pxDefaultSize
+							<MoneyControl
 								label={ __( 'Largest order', 'orillacart' ) }
+								placeholder=""
 								value={ fields.max_subtotal ?? '' }
 								onChange={ ( value ) =>
 									set( 'max_subtotal', optional( value ) )

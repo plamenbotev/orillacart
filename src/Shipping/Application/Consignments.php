@@ -11,6 +11,7 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\CreatesShipments;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
+use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shipping\Tracking;
@@ -176,14 +177,17 @@ final readonly class Consignments
         [$reserved, $request, $method, $settings] = $this->underOrderLock($orderId, fn(): array => $this->reserved($orderId, $command));
         try {
             $booked = $method->createShipment($request, $settings);
-        } catch (\Throwable $e) {
+        } catch (ShipmentRefused $e) {
+            // The courier said no: nothing was booked, and the items are free to book again.
             $this->transactions->run(function () use ($reserved): void {
                 $this->consignments->remove($reserved);
             });
 
-            throw $e instanceof ProviderUnavailable
-                ? new ShippingRuleViolation('The courier did not book the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()])
-                : $this->broken('booking', $e);
+            throw new ShippingRuleViolation('The courier did not book the shipment: %s', 'orillacart_courier_refused', $e, values: [$e->getMessage()]);
+        } catch (\Throwable $e) {
+            // No answer that says it did not book it (PLAN 1138): it may have, so its items stay held and booking
+            // again cannot book and pay for them twice. The shop checks with the courier, then cancels it here.
+            throw $this->unanswered($reserved, $e, $userId);
         }
 
         $parcels = [];
@@ -204,6 +208,24 @@ final readonly class Consignments
 
             return ConsignmentView::fromConsignment($reserved, self::names($order));
         });
+    }
+
+    /**
+     * The courier was asked to book the shipment and no answer came that says it did not: kept unanswered, its
+     * items held, with a note on the order of what to do.
+     */
+    private function unanswered(Consignment $reserved, \Throwable $e, ?int $userId): ShippingRuleViolation
+    {
+        $this->transactions->run(function () use ($reserved, $userId): void {
+            $reserved->unanswered($this->clock->now());
+            $this->consignments->save($reserved);
+            $this->orders->addNote($reserved->orderId(), new AddOrderNote(\sprintf('%s was asked to book a shipment and did not answer whether it did. Check with the courier before booking these items again: if it booked them, use its shipment; if not, cancel the unanswered shipment to let them go.', $reserved->carrier())), $userId);
+        });
+        if (!$e instanceof ProviderUnavailable) {
+            return $this->broken('booking', $e);
+        }
+
+        return new ShippingRuleViolation('The courier did not answer whether it booked the shipment (%s). Check with the courier before booking again; cancel the unanswered shipment to let its items go.', 'orillacart_courier_unanswered', $e, values: [$e->getMessage()]);
     }
 
     /**
@@ -359,8 +381,9 @@ final readonly class Consignments
     public function cancel(int $id, ?int $userId): ConsignmentView
     {
         $consignment = $this->get($id);
-        $unanswered = $consignment->status() === ConsignmentStatus::Booking;
-        if ($unanswered && $consignment->bookedAt() > $this->clock->now()->modify(self::BOOKING_ANSWERED_IN)) {
+        // Being booked: the courier may still answer; unanswered (PLAN 1138): its answer will not come.
+        $unanswered = $consignment->status() === ConsignmentStatus::Booking || $consignment->status() === ConsignmentStatus::Unanswered;
+        if ($consignment->status() === ConsignmentStatus::Booking && $consignment->bookedAt() > $this->clock->now()->modify(self::BOOKING_ANSWERED_IN)) {
             throw new ShippingRuleViolation('The courier is being asked to book this shipment now: wait a moment and look again.', 'orillacart_shipment_being_booked');
         }
         if ($consignment->status() !== ConsignmentStatus::Booked && !$unanswered) {
@@ -494,21 +517,25 @@ final readonly class Consignments
     }
 
     /**
-     * The items a new shipment carries: those asked for, or everything left.
+     * The items a new shipment carries: those asked for, or everything left when none are named (null). An empty
+     * list names nothing, and is refused rather than read as everything (PLAN 1141).
      *
-     * @param list<ShipItem> $asked
+     * @param list<ShipItem>|null $asked
      *
      * @return array<int, int> quantities by line position
      *
-     * @throws ShippingRuleViolation for a closed order, or more of a line than is left to send
+     * @throws ShippingRuleViolation for a closed order, no items, or more of a line than is left to send
      */
-    private function sending(OrderView $order, array $asked): array
+    private function sending(OrderView $order, ?array $asked): array
     {
         if (\in_array($order->status, self::CLOSED, true)) {
             throw new ShippingRuleViolation('Order #%1$d is %2$s; it does not ship.', 'orillacart_shipment_not_bookable', values: [$order->number, $order->status]);
         }
-        $left = self::left($order, $this->consignments->forOrder($order->number));
         if ($asked === []) {
+            throw new ShippingRuleViolation('Choose the items the shipment carries, or leave the items out to send everything left.', 'orillacart_nothing_to_ship');
+        }
+        $left = self::left($order, $this->consignments->forOrder($order->number));
+        if ($asked === null) {
             return $left !== [] ? $left : throw new ShippingRuleViolation('Everything of order #%d is in a shipment already.', 'orillacart_nothing_to_ship', values: [$order->number]);
         }
         $items = [];

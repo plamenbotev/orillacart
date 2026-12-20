@@ -25,11 +25,11 @@ final readonly class AddressChoices
      */
     public function all(): array
     {
-        $sellTo = $this->settings->current()->sellTo;
+        $settings = $this->settings->current();
         $countries = [];
         $states = [];
         foreach ($this->geography->countries() as $country) {
-            if ($sellTo !== [] && !\in_array($country->code, $sellTo, true)) {
+            if (!$settings->sellsTo($country->code)) {
                 continue;
             }
             $countries[] = $country;

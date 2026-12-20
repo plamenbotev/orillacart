@@ -94,7 +94,7 @@ class Consignment
     /**
      * A shipment about to be booked through the carrier's shipping method: it holds its items while the courier is
      * asked, outside any transaction, so a second booking of them is refused (PLAN 1073). The courier's answer
-     * books it (booked()); a refusal takes it away.
+     * books it (booked()); a sure refusal takes it away; no answer leaves it unanswered() (PLAN 1138).
      *
      * @param array<int, int> $items quantities by line position
      */
@@ -125,6 +125,22 @@ class Consignment
         $this->number = mb_substr($number, 0, 64);
         $this->trackingUrl = self::link($trackingUrl);
         $this->parcels = array_map(static fn(ParcelTracking $parcel): array => ['number' => $parcel->number, 'tracking_url' => self::link($parcel->trackingUrl)], $parcels);
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * The courier was asked to book it and no answer came that says it did not (a timeout, an error): it may have
+     * booked it. Its items stay held, so booking them again cannot book and pay for them twice, until the shop
+     * checked with the courier and cancels it (PLAN 1138).
+     *
+     * @throws ShippingRuleViolation for one not being booked
+     */
+    public function unanswered(\DateTimeImmutable $at): void
+    {
+        if ($this->status !== ConsignmentStatus::Booking) {
+            throw new ShippingRuleViolation('Shipment %s is booked already.', 'orillacart_shipment_booked', values: [$this->number]);
+        }
+        $this->status = ConsignmentStatus::Unanswered;
         $this->updatedAt = $at;
     }
 
@@ -230,7 +246,7 @@ class Consignment
      */
     public function cancel(\DateTimeImmutable $at): void
     {
-        if ($this->status !== ConsignmentStatus::Booked && $this->status !== ConsignmentStatus::Booking) {
+        if (!\in_array($this->status, [ConsignmentStatus::Booked, ConsignmentStatus::Booking, ConsignmentStatus::Unanswered], true)) {
             throw new ShippingRuleViolation('Shipment %1$s is %2$s; only a booked one is cancelled.', 'orillacart_shipment_not_cancellable', values: [$this->number, str_replace('_', ' ', $this->status->value)]);
         }
         $this->status = ConsignmentStatus::Cancelled;

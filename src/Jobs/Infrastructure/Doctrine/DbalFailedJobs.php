@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\FailedJobs;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
@@ -17,8 +18,6 @@ use OrillaCart\Shared\Privacy\HeldEmail;
  */
 final readonly class DbalFailedJobs implements FailedJobs
 {
-    private const string MOMENT = JobTables::MOMENT;
-
     public function __construct(private JobTables $tables) {}
 
     public function list(?string $type, int $limit, int $offset = 0): array
@@ -64,7 +63,7 @@ final readonly class DbalFailedJobs implements FailedJobs
         }
         $jobs = $this->tables->jobs();
         $failed = $this->tables->failed();
-        $moment = $now->format(self::MOMENT);
+        $moment = UtcDateTimeType::text($now);
 
         return $this->tables->connection()->transactional(static function (Connection $connection) use ($ids, $jobs, $failed, $moment): int {
             [$where, $params] = self::which($ids);
@@ -117,13 +116,13 @@ final readonly class DbalFailedJobs implements FailedJobs
     public function prune(\DateTimeImmutable $before, array $keep = []): void
     {
         if ($keep === []) {
-            $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE failed_at < ?", [$before->format(self::MOMENT)]);
+            $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE failed_at < ?", [UtcDateTimeType::text($before)]);
 
             return;
         }
         $this->tables->connection()->executeStatement(
             "DELETE FROM {$this->tables->failed()} WHERE failed_at < ? AND type NOT IN (?)",
-            [$before->format(self::MOMENT), $keep],
+            [UtcDateTimeType::text($before), $keep],
             [ParameterType::STRING, ArrayParameterType::STRING],
         );
     }

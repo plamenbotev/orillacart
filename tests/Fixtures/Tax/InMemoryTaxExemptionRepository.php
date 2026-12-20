@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 use OrillaCart\Tax\Domain\ExemptionStatus;
 use OrillaCart\Tax\Domain\TaxExemption;
 use OrillaCart\Tax\Domain\TaxExemptionRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
@@ -32,6 +33,7 @@ final class InMemoryTaxExemptionRepository implements TaxExemptionRepository
 
     public function save(TaxExemption $exemption): void
     {
+        MappedKeys::refuseTooLong($exemption);
         $this->written('A tax exemption');
         $id = new \ReflectionProperty(TaxExemption::class, 'id');
         if ($id->getValue($exemption) === null) {

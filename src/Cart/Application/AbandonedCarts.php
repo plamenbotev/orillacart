@@ -9,6 +9,8 @@ use OrillaCart\Cart\Application\Dto\CartReminder;
 use OrillaCart\Cart\Domain\AbandonedCart;
 use OrillaCart\Cart\Domain\AbandonedCartRepository;
 use OrillaCart\Cart\Domain\CartRepository;
+use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -19,6 +21,7 @@ use Psr\Clock\ClockInterface;
  * Carts left at checkout. A cart nobody changed, and whose customer was not back at checkout, for the shop's hours
  * counts abandoned once: what it held is kept for the report, and a customer who asked at checkout is reminded of
  * it. An order placed from it after stops the reminder, and counts it recovered once paid. The email goes when the cart does.
+ * A customer made to try the shop out leaves no cart counted, and a test order recovers none (design 62, PLAN 1153).
  */
 final readonly class AbandonedCarts
 {
@@ -33,6 +36,8 @@ final readonly class AbandonedCarts
         private ClockInterface $clock,
         private Transactions $transactions,
         private Authorization $authorization,
+        private Accounts $accounts,
+        private OrderRepository $orders,
     ) {}
 
     /**
@@ -45,7 +50,7 @@ final readonly class AbandonedCarts
         $now = $this->clock->now();
         $currency = $this->settings->current()->currency;
         $remind = [];
-        foreach ($this->abandoned->leftSince($before, self::BATCH) as $found) {
+        foreach ($this->abandoned->leftSince($before, self::BATCH, $this->accounts->testIds()) as $found) {
             $view = $this->cartService->viewOf($found->id());
             // The count and the cart's mark of it are saved together, on the cart as it is under its lock: its
             // customer may be changing it, or ordering from it, right now.
@@ -153,9 +158,12 @@ final readonly class AbandonedCarts
         ];
     }
 
-    /** The order placed from a cart left at checkout was paid: the cart counts recovered from now. */
+    /** The order placed from a cart left at checkout was paid: the cart counts recovered from now; a test order's not. */
     public function orderPaid(int $orderId): void
     {
+        if ($this->orders->find($orderId)?->isTest() ?? false) {
+            return;
+        }
         $left = $this->abandoned->ofOrder($orderId);
         if ($left !== null && !$left->isRecovered()) {
             $left->recovered($this->clock->now());

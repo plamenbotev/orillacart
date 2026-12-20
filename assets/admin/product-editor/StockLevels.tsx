@@ -10,10 +10,12 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchStock,
+	stockKey,
 	type Stock,
 	type StockItemKind,
 	type Stockroom,
 } from '../inventory/api';
+import { reload, useServer } from '../shared/query';
 import { changeLevels, changedLevels } from '../stock/api';
 import { differs, useUnsavedChanges } from '../shared/useUnsavedChanges';
 
@@ -23,6 +25,18 @@ interface Props {
 	stockrooms: Stockroom[];
 	onError: ( error: unknown ) => void;
 }
+
+/**
+ * The levels as the fields show them, by stockroom.
+ * @param loaded The item's stock as read.
+ */
+const savedQuantities = ( loaded: Stock ): Record< number, string > =>
+	Object.fromEntries(
+		loaded.levels.map( ( level ) => [
+			level.stockroom_id,
+			String( level.quantity ),
+		] )
+	);
 
 /**
  * How many of one item each stockroom holds. An empty field means the stockroom holds none of it;
@@ -35,7 +49,12 @@ interface Props {
  * @param root0.onError
  */
 export function StockLevels( { kind, id, stockrooms, onError }: Props ) {
-	const [ stock, setStock ] = useState< Stock | null >( null );
+	// Read through the page's cache (design 79): only the latest answer for this item shows, and a save shows wherever
+	// its levels do (PLAN 1154).
+	const stock =
+		useServer( stockKey( kind, id ), () => fetchStock( kind, id ), {
+			onError,
+		} ).data ?? null;
 	const [ quantities, setQuantities ] = useState< Record< number, string > >(
 		{}
 	);
@@ -44,27 +63,17 @@ export function StockLevels( { kind, id, stockrooms, onError }: Props ) {
 		number,
 		number | null
 	> | null >( null );
-	const savedQuantities = ( loaded: Stock ): Record< number, string > =>
-		Object.fromEntries(
-			loaded.levels.map( ( level ) => [
-				level.stockroom_id,
-				String( level.quantity ),
-			] )
-		);
 	useUnsavedChanges(
 		stock !== null && differs( quantities, savedQuantities( stock ) )
 	);
 
-	const show = ( loaded: Stock ) => {
-		setStock( loaded );
-		setQuantities( savedQuantities( loaded ) );
-		setMoved( null );
-	};
-
+	// What the fields start from: the levels as read, again each time they are read anew (after a save).
 	useEffect( () => {
-		fetchStock( kind, id ).then( show ).catch( onError );
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- onError changes on every render
-	}, [ kind, id ] );
+		if ( stock !== null ) {
+			setQuantities( savedQuantities( stock ) );
+			setMoved( null );
+		}
+	}, [ stock ] );
 
 	if ( stock === null ) {
 		return null;
@@ -124,8 +133,7 @@ export function StockLevels( { kind, id, stockrooms, onError }: Props ) {
 			return;
 		}
 		changeLevels( changes )
-			.then( () => fetchStock( kind, id ) )
-			.then( show )
+			.then( () => reload( stockKey( kind, id ) ) )
 			.catch( ( error: unknown ) => {
 				const now = changedLevels( error );
 				if ( now === null ) {

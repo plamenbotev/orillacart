@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Agents;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 /**
  * Shoppers' agents' checkout sessions, in memory. Given the shop's transactions, a session saved outside one fails
@@ -47,6 +48,7 @@ final class InMemoryAgentCheckouts implements AgentCheckoutRepository
 
     public function save(AgentCheckout $checkout): void
     {
+        MappedKeys::refuseDuplicate($checkout, $this->sessions);
         $this->transactions?->written('An agent\'s checkout session');
         $this->sessions[$checkout->id()] = $checkout;
     }

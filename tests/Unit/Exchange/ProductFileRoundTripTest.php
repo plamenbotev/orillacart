@@ -48,7 +48,7 @@ final class ProductFileRoundTripTest extends TestCase
             }
         };
         $rows = new ProductRows($shop->products, new ProductLookup($shop->productRecords, $shop->content), $posts, $shop->stock, $columns, $calendar, $shop->transactions);
-        $imports = new ProductImports(new InMemoryProductImports(), $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
+        $imports = new ProductImports(new InMemoryProductImports(), $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];

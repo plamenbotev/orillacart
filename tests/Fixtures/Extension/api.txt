@@ -1,4 +1,4 @@
-version 36
+version 37
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -815,6 +815,7 @@ OrillaCart\Extension\Shipping\ShipmentItem::$quantity: int readonly
 OrillaCart\Extension\Shipping\ShipmentItem::$weight: ?string readonly
 OrillaCart\Extension\Shipping\ShipmentItem::$width: ?string readonly
 OrillaCart\Extension\Shipping\ShipmentItem::__construct(int $quantity, ?string $weight = optional, ?string $length = optional, ?string $width = optional, ?string $height = optional, ?string $name = optional): mixed
+OrillaCart\Extension\Shipping\ShipmentRefused is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Shipping\ShipmentRequest is final readonly class
 OrillaCart\Extension\Shipping\ShipmentRequest::$cashOnDelivery: ?string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$city: string readonly

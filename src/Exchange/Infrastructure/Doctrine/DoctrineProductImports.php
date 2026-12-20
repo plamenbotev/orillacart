@@ -7,6 +7,7 @@ namespace OrillaCart\Exchange\Infrastructure\Doctrine;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Exchange\Domain\ProductImport;
 use OrillaCart\Exchange\Domain\ProductImportRepository;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 
 final readonly class DoctrineProductImports implements ProductImportRepository
 {
@@ -41,7 +42,7 @@ final readonly class DoctrineProductImports implements ProductImportRepository
                 'updated' => $import->updated(),
                 'failed' => $import->failed(),
                 'errors' => (string) json_encode($import->errors(), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
-                'finished_at' => $import->finishedAt()?->format('Y-m-d H:i:s'),
+                'finished_at' => $import->finishedAt() === null ? null : UtcDateTimeType::text($import->finishedAt()),
             ],
             ['id' => $import->id()],
         );

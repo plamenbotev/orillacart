@@ -10,6 +10,7 @@ use OrillaCart\Notifications\Application\OutboxMailer;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use OrillaCart\Tests\Fixtures\Notifications\InMemoryQueuedMails;
 use OrillaCart\Tests\Fixtures\Notifications\InMemorySentEmails;
 use OrillaCart\Tests\Fixtures\Notifications\SentMail;
 use PHPUnit\Framework\TestCase;
@@ -30,8 +31,9 @@ final class OutboxMailerTest extends TestCase
         $this->mail = new SentMail();
         $this->transactions = new ImmediateTransactions();
         $this->jobs = new TestJobs();
-        $this->jobs->with(new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions));
-        $this->outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs);
+        $mails = new InMemoryQueuedMails();
+        $this->jobs->with(new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $mails));
+        $this->outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $mails, $this->jobs->clock);
     }
 
     public function testOutsideATransactionAnEmailGoesAtOnce(): void

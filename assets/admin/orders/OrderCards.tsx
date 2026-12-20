@@ -257,6 +257,7 @@ function DownloadRow( {
 
 const SHIPMENT_STATUS: Record< string, string > = {
 	booking: __( 'Being booked', 'orillacart' ),
+	unanswered: __( 'Not answered: check with the courier', 'orillacart' ),
 	booked: __( 'Booked', 'orillacart' ),
 	on_the_way: __( 'On the way', 'orillacart' ),
 	delivered: __( 'Delivered', 'orillacart' ),
@@ -436,7 +437,8 @@ function ShipmentRow( {
 			</FlexItem>
 			{ ! shipment.sent_by_shop &&
 				shipment.status !== 'cancelled' &&
-				shipment.status !== 'booking' && (
+				shipment.status !== 'booking' &&
+				shipment.status !== 'unanswered' && (
 					<FlexItem>
 						<Button
 							variant="secondary"
@@ -452,7 +454,8 @@ function ShipmentRow( {
 					</FlexItem>
 				) }
 			{ ( shipment.status === 'booked' ||
-				shipment.status === 'booking' ) && (
+				shipment.status === 'booking' ||
+				shipment.status === 'unanswered' ) && (
 				<FlexItem>
 					<Button
 						variant="tertiary"

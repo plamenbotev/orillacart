@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Mailer;
 use OrillaCart\Notifications\Application\OutboxMailer;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
+use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineQueuedMails;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressMailer;
-use OrillaCart\Platform\Doctrine\AfterCommit;
-use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
-use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * Design 79, PLAN 1072, on the database: an email sent while a transaction is open is queued in it, so a rollback
  * takes it away with the data it was about, and nothing reaches the mail system. One kept is sent by its job.
+ * The email waits sealed in its own row, and the job names only the row (PLAN 1148).
  */
 final class MailOutboxTest extends RestTestCase
 {
@@ -88,6 +88,33 @@ final class MailOutboxTest extends RestTestCase
         self::assertSame(0, $this->jobs()->pending(SendQueuedEmail::TYPE));
     }
 
+    public function testTheQueuedEmailIsKeptSealedAndItsJobNamesOnlyItsRow(): void
+    {
+        $this->transactions()->run(function (): void {
+            $this->mailer()->send(new Email(self::TO, 'Your codes', '<p>GC-SEALED-4242</p>', 'GC-SEALED-4242', 'Shop', 'shop@shop.example.org', kind: 'outbox_test', orderNumber: 4242));
+        });
+
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $payload = (string) $wpdb->get_var((string) $wpdb->prepare('SELECT payload FROM %i WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', SendQueuedEmail::TYPE));
+        $job = json_decode($payload, true);
+        self::assertIsArray($job);
+        self::assertSame(['mail', 'kind', 'order'], array_keys($job), 'the job names the row, the kind of email and its order');
+        self::assertIsInt($job['mail']);
+        $kept = (string) $wpdb->get_var((string) $wpdb->prepare('SELECT email FROM %i WHERE id = %d', $wpdb->prefix . 'orillacart_queued_mail', $job['mail']));
+        self::assertNotSame('', $kept, 'the email waits in its row');
+        foreach ([self::TO, 'GC-SEALED-4242', 'Your codes'] as $plain) {
+            self::assertStringNotContainsString($plain, $kept, 'sealed in the database');
+        }
+
+        $runner = self::kernel()->container()->get(JobRunner::class);
+        self::assertInstanceOf(JobRunner::class, $runner);
+        $runner->work(['mail'], 10, 'test');
+
+        self::assertSame(['Your codes'], $this->sent);
+        self::assertNull($wpdb->get_var((string) $wpdb->prepare('SELECT id FROM %i WHERE id = %d', $wpdb->prefix . 'orillacart_queued_mail', $job['mail'])), 'its row is gone once it went');
+    }
+
     private static function email(string $subject): Email
     {
         return new Email(self::TO, $subject, '<p>Hello</p>', 'Hello', 'Shop', 'shop@shop.example.org', kind: 'outbox_test');
@@ -98,18 +125,28 @@ final class MailOutboxTest extends RestTestCase
         $this->sent = [];
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);
+        $wpdb->query((string) $wpdb->prepare("DELETE q FROM %i q JOIN %i j ON j.type = %s AND JSON_EXTRACT(j.payload, '$.mail') = q.id", $wpdb->prefix . 'orillacart_queued_mail', $wpdb->prefix . 'orillacart_jobs', SendQueuedEmail::TYPE));
         $wpdb->query((string) $wpdb->prepare('DELETE FROM %i WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', SendQueuedEmail::TYPE));
     }
 
-    /** The shop's mail outbox, on WordPress's mail, with transactions on the shop's database handle. */
+    /** The shop's mail outbox, on WordPress's mail, with the shop's transactions and queued emails. */
     private function mailer(): Mailer
     {
-        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs());
+        $entities = new \ReflectionProperty(DoctrineTransactions::class, 'entityManager')->getValue($this->transactions());
+        self::assertInstanceOf(EntityManagerInterface::class, $entities);
+
+        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs(), new DoctrineQueuedMails($entities), new NativeClock());
     }
 
     private function transactions(): Transactions
     {
-        return $this->transactions ??= new DoctrineTransactions(new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create(), new AfterCommit());
+        if ($this->transactions === null) {
+            $transactions = self::kernel()->container()->get(Transactions::class);
+            self::assertInstanceOf(Transactions::class, $transactions);
+            $this->transactions = $transactions;
+        }
+
+        return $this->transactions;
     }
 
     private function jobs(): Jobs

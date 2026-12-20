@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Notifications;
 use OrillaCart\Notifications\Domain\EmailTemplate;
 use OrillaCart\Notifications\Domain\EmailTemplateRepository;
 use OrillaCart\Shared\View\EditedTemplates;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryEmailTemplates implements EmailTemplateRepository, EditedTemplates
 {
@@ -32,6 +33,7 @@ final class InMemoryEmailTemplates implements EmailTemplateRepository, EditedTem
 
     public function save(EmailTemplate $template): void
     {
+        MappedKeys::refuseDuplicate($template, $this->templates);
         $this->templates[$template->name() . '|' . $template->locale()] = $template;
     }
 

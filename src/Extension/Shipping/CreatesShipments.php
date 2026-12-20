@@ -16,7 +16,10 @@ interface CreatesShipments
     /**
      * Books the shipment.
      *
-     * @throws ProviderUnavailable also when the courier refuses it, with its reason
+     * @throws ShipmentRefused     when the courier answered that it will not book it: nothing was booked, and the
+     *                             shop lets its items go (since version 37)
+     * @throws ProviderUnavailable when the courier could not be reached, or its answer is not known: it may have
+     *                             booked it, so the shop holds the items until it checked with the courier
      */
     public function createShipment(ShipmentRequest $request, Settings $settings): BookedShipment;
 

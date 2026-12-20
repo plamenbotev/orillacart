@@ -10,6 +10,7 @@ use OrillaCart\Agents\Domain\AgentLink;
 use OrillaCart\Agents\Domain\AgentLinkRepository;
 use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 
 final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
 {
@@ -52,7 +53,7 @@ final readonly class DoctrineAgentLinkRepository implements AgentLinkRepository
             "INSERT INTO {$table} (customer_id, client_id, platform, scopes, access_hash, access_expires_at, refresh_hash, refresh_expires_at, created_at)"
             . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE version = version + 1, scopes = VALUES(scopes), access_hash = VALUES(access_hash), access_expires_at = VALUES(access_expires_at),'
             . ' refresh_hash = VALUES(refresh_hash), refresh_expires_at = VALUES(refresh_expires_at), previous_refresh_hash = NULL, rotated_at = NULL',
-            [$customerId, $clientId, $platform, implode(' ', $scopes), $tokens->accessHash, $tokens->accessExpiresAt->format('Y-m-d H:i:s'), $tokens->refreshHash, $tokens->refreshExpiresAt->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s')],
+            [$customerId, $clientId, $platform, implode(' ', $scopes), $tokens->accessHash, UtcDateTimeType::text($tokens->accessExpiresAt), $tokens->refreshHash, UtcDateTimeType::text($tokens->refreshExpiresAt), UtcDateTimeType::text($now)],
         );
         // What this entity manager holds of the link is older than the row now.
         $held = $this->forPair($customerId, $clientId);

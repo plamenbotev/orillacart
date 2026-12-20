@@ -33,7 +33,7 @@ final readonly class KeepShippedOrders
     public function readdressing(OrderReaddressing $event): void
     {
         foreach ($this->consignments->forOrder($event->orderId) as $consignment) {
-            if ($consignment->status()->isOpen() || $consignment->status() === ConsignmentStatus::Booking) {
+            if ($consignment->status()->isOpen() || $consignment->status() === ConsignmentStatus::Booking || $consignment->status() === ConsignmentStatus::Unanswered) {
                 throw new ShippingRuleViolation('Order #%1$d has a shipment booked with %2$s to its address: cancel the shipment to change where it goes.', 'orillacart_order_shipped', values: [$event->orderId, $consignment->carrier()]);
             }
         }

@@ -38,13 +38,15 @@ final readonly class CouponsOfClosedOrders implements GivenBackOnClosing
         } catch (OrderNotFound) {
             return null;
         }
-        $coupons = $this->coupons->findByCodes(array_map(static fn(OrderDiscountView $discount): string => $discount->code, $order->discounts));
+        // Asked with the order locked, the coupons locked at this first read (PLAN 1127), as Discounts::reclaim()
+        // locks them after: read before, what the transaction saw of them was fixed before the lock was waited for.
+        $coupons = $this->coupons->findByCodes(array_map(static fn(OrderDiscountView $discount): string => $discount->code, $order->discounts), true);
         $firstOrder = null;
         foreach ($coupons as $coupon) {
             if (!$coupon->dependsOnWho()) {
                 continue;
             }
-            $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId);
+            $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId, current: true);
             $refusal = $this->discounts->customerRefusal($coupon, $order->customerId, $order->email, $firstOrder);
             if ($refusal !== null) {
                 return $refusal === Coupon::NOT_FIRST_ORDER

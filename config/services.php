@@ -181,9 +181,11 @@ use OrillaCart\Notifications\Domain\AlertedStock;
 use OrillaCart\Notifications\Domain\BackInStockRequests;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Notifications\Domain\EmailTemplateRepository;
+use OrillaCart\Notifications\Domain\QueuedMails;
 use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineBackInStockRequests;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineEmailTemplates;
+use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineQueuedMails;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineSentEmails;
 use OrillaCart\Notifications\Infrastructure\WordPress\OptionAlertedStock;
 use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailSettingsRepository;
@@ -521,6 +523,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Registry::class, WordPressExtensions::class);
     $services->alias(PayPalApi::class, WordPressPayPalApi::class);
     $services->alias(StripeApi::class, WordPressStripeApi::class);
+    // Which Stripe account each secret key is of, asked once per key (PLAN 1125).
+    $services->alias(\OrillaCart\Payment\Application\Stripe\StripeAccounts::class, \OrillaCart\Payment\Infrastructure\Stripe\WordPressStripeAccounts::class);
     $services->alias(PaymentUrls::class, RestPaymentUrls::class);
 
     // Known only at runtime: set by the Kernel after the container is built.
@@ -616,6 +620,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(DownloadGrantRepository::class, DoctrineDownloadGrantRepository::class);
     $services->alias(EmailSettingsRepository::class, OptionEmailSettingsRepository::class);
     $services->alias(SentEmails::class, DoctrineSentEmails::class);
+    $services->alias(QueuedMails::class, DoctrineQueuedMails::class);
     $services->alias(AlertedStock::class, OptionAlertedStock::class);
     $services->alias(ExportChoices::class, OptionExportChoices::class);
     $services->alias(ColumnNames::class, TranslatedColumnNames::class);

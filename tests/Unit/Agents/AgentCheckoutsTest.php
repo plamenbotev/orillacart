@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Agents;
 
-use OrillaCart\Agents\Application\AgentActivityLog;
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\AgentEndpoints;
 use OrillaCart\Agents\Application\UcpError;
+use OrillaCart\Agents\Domain\Event\AgentCheckoutCompleted;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Checkout\Application\Dto\CreateOrder;
+use OrillaCart\Checkout\Application\Dto\EditedItem;
+use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
+use OrillaCart\Tests\Fixtures\Agents\CountingAgentActivityLog;
 use OrillaCart\Tests\Fixtures\Agents\InMemoryAgentCheckouts;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
@@ -28,6 +32,8 @@ final class AgentCheckoutsTest extends TestCase
 
     private TestShop $shop;
     private AgentCheckouts $checkouts;
+    private InMemoryAgentCheckouts $sessions;
+    private CountingAgentActivityLog $activity;
 
     protected function setUp(): void
     {
@@ -37,7 +43,7 @@ final class AgentCheckoutsTest extends TestCase
         $this->shop->content->add(11, 'Cork');
         $this->shop->products->save(11, new SaveProduct('1', weight: '1', stockMode: 'always_available'));
         $this->checkouts = new AgentCheckouts(
-            new InMemoryAgentCheckouts($this->shop->transactions),
+            $this->sessions = new InMemoryAgentCheckouts($this->shop->transactions),
             $this->shop->carts,
             $this->shop->checkout,
             $this->shop->catalog,
@@ -98,16 +104,7 @@ final class AgentCheckoutsTest extends TestCase
             $this->shop->clock,
             $this->shop->orders,
             $this->shop->events,
-            new class implements AgentActivityLog {
-                public function count(string $platform, string $what, \DateTimeImmutable $day): void {}
-
-                public function since(\DateTimeImmutable $day): array
-                {
-                    return [];
-                }
-
-                public function forgetBefore(\DateTimeImmutable $day): void {}
-            },
+            $this->activity = new CountingAgentActivityLog(),
             $this->shop->customers,
             $this->shop->transactions,
         );
@@ -171,6 +168,56 @@ final class AgentCheckoutsTest extends TestCase
 
         self::assertIsArray($answer['fulfillment'] ?? null, 'priced with the courier\'s rates');
         self::assertStringContainsString('Economy', (string) json_encode($answer['fulfillment']));
+    }
+
+    /**
+     * PLAN 1132: UCP counts amounts in ISO 4217's minor units, whatever decimals the shop shows: a shop of whole
+     * forints tells an agent 199000 for 1990 Ft (fillér), not 1990, which an agent reads as 19.90 Ft.
+     */
+    public function testAmountsAreIsoMinorUnitsWhateverDecimalsTheShopShows(): void
+    {
+        $this->shop->settings->save(new \OrillaCart\Settings\Domain\StoreSettings(new \OrillaCart\Shared\Domain\Currency('HUF'), 0, \OrillaCart\Settings\Domain\WeightUnit::Kilogram, \OrillaCart\Settings\Domain\DimensionUnit::Centimetre, 'BG'));
+        $this->shop->products->save(10, new SaveProduct('1990', weight: '1', stockMode: 'always_available'));
+
+        $answer = $this->checkouts->create(['line_items' => [['item' => ['id' => 'prod_10'], 'quantity' => 1]]], self::AGENT);
+
+        self::assertSame('HUF', $answer['currency'] ?? null);
+        $lines = $answer['line_items'] ?? null;
+        self::assertIsArray($lines);
+        self::assertIsArray($lines[0] ?? null);
+        self::assertIsArray($lines[0]['item'] ?? null);
+        self::assertSame(199000, $lines[0]['item']['price'] ?? null);
+    }
+
+    /** PLAN 1153: a test order (design 62) ends the agent's session, but is no agent's sale: not counted, not told. */
+    public function testATestOrderEndsTheSessionButIsNoAgentsSale(): void
+    {
+        $told = [];
+        $this->shop->events->addListener(AgentCheckoutCompleted::class, static function (AgentCheckoutCompleted $event) use (&$told): void {
+            $told[] = $event->orderId;
+        });
+        $tried = $this->sessions->find($this->started());
+        $bought = $this->sessions->find($this->started());
+        self::assertNotNull($tried);
+        self::assertNotNull($bought);
+        $this->activity->counted = [];
+
+        $test = $this->order(true);
+        $this->checkouts->ordered($tried->shopCartId(), $test);
+        $real = $this->order(false);
+        $this->checkouts->ordered($bought->shopCartId(), $real);
+
+        self::assertSame($test, $this->sessions->find($tried->id())?->orderId(), 'the session is the order\'s all the same');
+        self::assertSame(['agent.example completed'], $this->activity->counted, 'only the real order counts');
+        self::assertSame([$real], $told, 'and only it is told');
+    }
+
+    private function order(bool $test): int
+    {
+        $this->shop->content->add(12, 'Tasting voucher');
+        $this->shop->products->save(12, new SaveProduct('5', 'virtual'));
+
+        return $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(12, 1)], test: $test), 7)->number;
     }
 
     private function started(): string

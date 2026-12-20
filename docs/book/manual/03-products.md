@@ -19,8 +19,9 @@ sidebar. What makes it a product is the **Product data** box below the editor. I
 | **Bundle** | Other products it is made of |
 | **Variations** | Its versions, each with a price and stock of its own |
 
-The box saves by itself with **Save product details**. The editor's own **Save** button saves the name, the
-description and the sidebar. Press both when you changed both.
+The box saves by itself with **Save product details**. The editor's own **Save** or **Publish** saves the
+name, the description and the sidebar, and the details you changed in the box first: when the shop refuses
+them (a SKU another product has), the post is not saved either, and the editor says why at the top.
 
 If someone else saved the product while you were editing it, the shop does not overwrite their work. It tells
 you, and offers **Load it as it is now** or **Save mine over it**.

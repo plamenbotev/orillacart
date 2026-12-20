@@ -49,7 +49,8 @@ final class StripeGatewayTest extends TestCase
     {
         $placed = $this->place();
 
-        $created = $this->shop->stripeApi->requests[0];
+        self::assertSame(['GET', '/v1/account'], [$this->shop->stripeApi->requests[0]['method'], $this->shop->stripeApi->requests[0]['path']], 'which account the key is of, asked once (PLAN 1125)');
+        $created = $this->shop->stripeApi->requests[1];
         self::assertSame(['POST', '/v1/checkout/sessions'], [$created['method'], $created['path']]);
         self::assertStringEndsWith('&session_id={CHECKOUT_SESSION_ID}', self::sent($created['params'], 'success_url'));
         self::assertSame('ada@example.com', $created['params']['customer_email']);
@@ -262,10 +263,10 @@ final class StripeGatewayTest extends TestCase
 
     public function testTheTestButtonReadsTheBalanceWithTheKey(): void
     {
-        $gateway = new StripeGateway($api = new FakeStripeApi(), $this->shop->clock);
+        $gateway = new StripeGateway($api = new FakeStripeApi(), $this->shop->clock, new \OrillaCart\Tests\Fixtures\Payment\InMemoryStripeAccounts(), $this->shop->transactions);
 
         self::assertNull($gateway->test(new Settings(['secret_key' => 'sk_test_shop'])));
-        self::assertSame('/v1/balance', $api->requests[0]['path']);
+        self::assertSame(['/v1/balance', '/v1/account'], array_column($api->requests, 'path'), 'and learns the account the key is of');
         self::assertSame('Enter the secret key.', $gateway->test(new Settings([])));
     }
 

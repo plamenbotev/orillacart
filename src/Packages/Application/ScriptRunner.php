@@ -118,6 +118,10 @@ final readonly class ScriptRunner
 
     private function record(LoadedPackage $loaded, string $method, string $outcome, ?string $message, ?\OrillaCart\Scripting\Application\CompiledScript $script): void
     {
+        if (ExtensionTestRun::underway()) {
+            // A run inside the extension's own test is in the test's report, not the live run log (PLAN 1144).
+            return;
+        }
         $used = [];
         $stack = [];
         $recorder = null;
@@ -137,19 +141,28 @@ final readonly class ScriptRunner
         $now = $this->clock?->now() ?? new \DateTimeImmutable();
         // An error says where it happened; a refusal or "unavailable" is an answer, said as the script said it.
         $located = $message !== null && \in_array($outcome, [ExtensionRun::ERROR, ExtensionRun::STOPPED], true) ? Debugging::located($message, $scripts, $stack) : $message;
-        $this->transactions->run(fn() => $this->log?->record($loaded->slug, $what, $outcome, $located, $used, $now));
         $recordings = $this->recordings;
+        $recording = null;
         if ($recorder !== null && $recordings !== null) {
             if ($message !== null && $outcome !== ExtensionRun::OK) {
                 $recorder->failed($message, $stack[0]['line'] ?? 0, \count($stack));
             }
+            $recording = new ExtensionRecording($loaded->slug, ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now);
+        }
+        // Kept whatever becomes of the work the run was part of (PLAN 1144): a run that made the shop refuse an order
+        // is in its log, though the order's transaction rolled back.
+        $this->transactions->afterwards(function () use ($loaded, $what, $outcome, $located, $used, $now, $recordings, $recording): void {
+            $this->transactions->run(fn() => $this->log?->record($loaded->slug, $what, $outcome, $located, $used, $now));
+            if ($recordings === null || $recording === null) {
+                return;
+            }
             try {
-                $this->transactions->run(fn() => $recordings->save(new ExtensionRecording($loaded->slug, ExtensionRecording::LIVE, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : $recorder->clean($message), Debugging::recording($recorder, $scripts, $what, $outcome, $message, $stack), $now)));
+                $this->transactions->run(static fn() => $recordings->save($recording));
             } catch (\Throwable $e) {
                 // A recording is the developer's; the shop's run goes on without it, and keeps its log line.
                 $this->logger->warning('The capture of "{extension}" could not be saved: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage()]);
             }
-        }
+        });
     }
 
     /** What the method is in the script's own words: `shipping_method dpd: rates`, `on order_placed`, `job remind`, or the method. */

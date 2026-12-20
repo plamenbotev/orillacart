@@ -545,7 +545,11 @@ shipping_method "post" {
 | `track(number, settings)`            | the booked number                                                                                                                                                                                                 | `shipping.tracking(status, description?)`, status `booked`, `on_the_way`, `delivered` or `returned`                                 |
 
 A method with `create_shipment` is a courier: the order screen gets Book, Label, Track and Cancel buttons, each
-offered only when its handler exists. A label that is a PDF, PNG, GIF or JPEG opens to print; any other type
+offered only when its handler exists. When the courier answers that it will not book the shipment (an address it
+does not serve, a parcel too heavy), say so with `fail refused("why")`: nothing was booked, and the shop lets the
+items go to book again. Any other failure (`fail unavailable`, a timeout, an error) may have come after the courier
+booked it, so the shop keeps the shipment as unanswered, its items held, until staff checked with the courier and
+cancelled it or used its booking. A label that is a PDF, PNG, GIF or JPEG opens to print; any other type
 (ZPL, HTML, SVG) is downloaded as a file. A plain method has `quote` alone.
 
 ### Rules, fees and adjusters

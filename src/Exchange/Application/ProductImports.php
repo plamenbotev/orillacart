@@ -21,6 +21,7 @@ use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\TextEncoding;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -57,6 +58,7 @@ final readonly class ProductImports
         private Transactions $transactions,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private OnceKept $kept,
         private ?ChangeLog $changeLog = null,
     ) {}
 
@@ -212,7 +214,7 @@ final readonly class ProductImports
         // Blank lines at the batch's end, or the end itself.
         $this->imports->progress($import);
         if ($finished) {
-            $this->files->delete($import->fileKey());
+            $this->forgetFile($import);
             $this->logged($import);
         }
 
@@ -235,8 +237,18 @@ final readonly class ProductImports
     {
         $import->fail($why, $this->clock->now());
         $this->imports->progress($import);
-        $this->files->delete($import->fileKey());
+        $this->forgetFile($import);
         $this->logged($import);
+    }
+
+    /**
+     * The import's file goes once what ended the import is kept (PLAN 1151): run inside other work that is rolled
+     * back, the import comes back with a file that is gone.
+     */
+    private function forgetFile(ProductImport $import): void
+    {
+        $key = $import->fileKey();
+        $this->kept->defer(fn() => $this->files->delete($key));
     }
 
     /**
@@ -291,7 +303,7 @@ final readonly class ProductImports
             throw new ExchangeRuleViolation('The import is running; it ends by itself.', 'orillacart_import_running');
         }
         $this->transactions->run(fn() => $this->imports->remove($import));
-        $this->files->delete($import->fileKey());
+        $this->forgetFile($import);
     }
 
     /**

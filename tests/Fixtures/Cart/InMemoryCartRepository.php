@@ -21,37 +21,52 @@ final class InMemoryCartRepository implements CartRepository
 
     public function find(int $id, bool $lock = false): ?Cart
     {
-        if ($lock) {
-            $this->transactions?->requireOpen();
-        }
-
-        return $this->carts[$id] ?? null;
+        return $this->seen($this->carts[$id] ?? null, $lock, $id);
     }
 
-    public function findByToken(string $token): ?Cart
+    /**
+     * A cart read: locked, as SELECT … FOR UPDATE, or without a lock, as the transactions keep it: locked later in
+     * the same one is refused (PLAN 1127).
+     */
+    private function seen(?Cart $cart, bool $lock, ?int $id = null): ?Cart
+    {
+        $id ??= $cart?->id();
+        if ($lock) {
+            $this->transactions?->requireOpen();
+            if ($id !== null) {
+                $this->transactions?->lockedFirst("cart:{$id}");
+            }
+        } elseif ($id !== null) {
+            $this->transactions?->read("cart:{$id}");
+        }
+
+        return $cart;
+    }
+
+    public function findByToken(string $token, bool $lock = false): ?Cart
     {
         $hash = Cart::hash($token);
         foreach ($this->carts as $cart) {
             if (new \ReflectionProperty(Cart::class, 'tokenHash')->getValue($cart) === $hash) {
-                return $cart;
+                return $this->seen($cart, $lock);
             }
         }
 
-        return null;
+        return $lock ? $this->seen(null, true) : null;
     }
 
-    public function findByRecoverToken(string $token): ?Cart
+    public function findByRecoverToken(string $token, bool $lock = false): ?Cart
     {
         foreach ($this->carts as $cart) {
             if (new \ReflectionProperty(Cart::class, 'recoverHash')->getValue($cart) === Cart::hash($token)) {
-                return $cart;
+                return $this->seen($cart, $lock);
             }
         }
 
-        return null;
+        return $lock ? $this->seen(null, true) : null;
     }
 
-    public function findByCustomer(int $customerId): ?Cart
+    public function findByCustomer(int $customerId, bool $lock = false): ?Cart
     {
         $found = null;
         foreach ($this->carts as $cart) {
@@ -60,12 +75,14 @@ final class InMemoryCartRepository implements CartRepository
             }
         }
 
-        return $found;
+        return $this->seen($found, $lock);
     }
 
     public function takeUnowned(int $cartId, int $customerId): bool
     {
         $this->transactions?->written('A cart');
+        // An UPDATE: it locks the cart's row.
+        $this->transactions?->lockedFirst("cart:{$cartId}");
         $cart = $this->carts[$cartId] ?? null;
         if ($cart === null || $cart->customerId() !== null) {
             return false;

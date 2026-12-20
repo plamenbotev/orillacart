@@ -9,6 +9,7 @@ use OrillaCart\Integrations\Application\Dto\CreateApiKey;
 use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
@@ -42,6 +43,18 @@ final class ApiKeysTest extends TestCase
 
         self::assertSame(FixedStaffRoles::ORDER_DESK, $created->apiKey->role);
         self::assertSame(FixedStaffRoles::ORDER_DESK, $this->keys->authenticate($created->key)?->role);
+    }
+
+    /** PLAN 1128: the key's secret is kept by the one digest of tokens; a key made before still opens. */
+    public function testAKeyIsKeptByTheTokensDigestAndOneMadeBeforeStillOpens(): void
+    {
+        $created = $this->keys->create(new CreateApiKey('Desk', 'read', FixedStaffRoles::ORDER_DESK), 1);
+        self::assertNotNull($this->repository->withHash(IssuedTokens::digest($created->key)));
+
+        // The digest a key made before PLAN 1128 was kept by: sha256 of the secret, in hex.
+        $secret = 'oc_' . str_repeat('ab', 20);
+        $this->repository->save(new ApiKey('Before', 1, ApiKeyScope::Read, substr($secret, 0, 11), '07738c1e59b4c371ffa929f4226cfc8a55b7ee577290214b2d9afaf240a76943', $this->clock->now(), FixedStaffRoles::ORDER_DESK));
+        self::assertSame('Before', $this->keys->authenticate($secret)?->name);
     }
 
     public function testThereIsNoRoleAKeyGetsUnasked(): void

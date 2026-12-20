@@ -7,7 +7,8 @@ namespace OrillaCart\Shared\Domain;
 /**
  * A pair of OAuth tokens the shop gave out, as it keeps them: the digest of each, never the token, and when each
  * ends. The one owner of how a token is kept, for a buyer's link with an agent platform (design 76) and an API
- * key's tokens alike: the token is looked up by the same digest.
+ * key's tokens alike: the token is looked up by the same digest. An API key's secret and an OAuth authorization
+ * code, the shop's and the agents' link codes, are kept by the same digest too (PLAN 1128).
  */
 final readonly class IssuedTokens
 {

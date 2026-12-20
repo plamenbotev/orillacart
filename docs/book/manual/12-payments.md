@@ -48,8 +48,10 @@ key, for example. A method that is *Not ready* is never offered, however active.
 You need a Stripe account. Then:
 
 1. **Secret key**: from *Developers → API keys* in the Stripe dashboard. Either the secret key (`sk_…`), or
-   better, a restricted key (`rk_…`) that may write Checkout Sessions and Refunds and nothing else.
-2. **Test the keys** tells you at once whether Stripe accepts them.
+   better, a restricted key (`rk_…`) that may write Checkout Sessions and Refunds, read the account's details
+   (so the shop learns which Stripe account it is of), and nothing else.
+2. **Test the keys** tells you at once whether Stripe accepts them, and learns which Stripe account the key
+   belongs to.
 3. **Webhook signing secret** (`whsec_…`): in Stripe, add an endpoint at the **Webhook address** the screen
    shows, with the events the screen lists, and paste the signing secret here.
 
@@ -71,6 +73,13 @@ money. Use it to try the whole path before opening.
 While test mode is on, the screen warns you: *customers cannot pay for real*. Going live means unticking it
 **and** entering the live key **and** the live webhook signing secret. They are three different values from
 the test ones.
+
+Each payment remembers the mode, and the Stripe account its key belongs to, that it was made in. If you switch
+to test mode, or move the shop to another Stripe account, the shop leaves the earlier payments alone: it does not
+read them as gone, and it refunds them only once the settings point back there. A new key of the same account
+(one you rolled) changes nothing. The shop asks Stripe once for each key which account it belongs to; while
+Stripe cannot be asked, a new key takes no payments and no refunds: the shop says so rather than guess. Press
+**Test the keys** after entering a new key, and try again.
 
 ## PayPal
 

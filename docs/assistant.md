@@ -164,7 +164,8 @@ today's orders** and **What is running low**.
 An assistant that tries the shop out (a test customer, a test order, an extension's checkout) marks what it makes
 as test data: `create_customer` and `create_order` take `test: true`, and every order of a test customer is a test
 order too. Test data is never emailed, whatever its address; a test order takes no invoice number, issues no gift
-card, is told to no webhook and no tax service, and is left out of the reports, lifetime values and exports (the
+card, is told to no webhook and no tax service, and is left out of the reports, lifetime values and exports, of
+the carts counted abandoned or won back and of the agents' sales (PLAN 1153) (the
 orders list shows it with a "Test" badge; `GET /orders?test=yes` lists it). `show_test_data` counts it and
 `remove_test_data` removes it: open test orders are cancelled first, so their stock comes back, then they and the
 test customers' accounts go. Sales and real customers are never touched.

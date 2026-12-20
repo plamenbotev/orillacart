@@ -64,10 +64,36 @@ final class LostTransactionTest extends TestCase
         $transaction = new LostTransaction();
         $transaction->began();
         self::assertNotNull(self::refusal($transaction, static fn() => throw self::error(1213)));
+        // The commit refused with the error ends the transaction as well.
+        $transaction->ended();
 
         $transaction->began();
 
         self::assertFalse($transaction->isLost());
+    }
+
+    /**
+     * PLAN 1150: a second connection on the handle works inside the first one's transaction; what the database gave
+     * up, it gave up for both, until the first one rolls back.
+     */
+    public function testTheHandlesTransactionIsLostForEveryConnectionOnIt(): void
+    {
+        $handle = new \stdClass();
+        $first = LostTransaction::on($handle);
+        $first->began();
+        $second = LostTransaction::on($handle);
+        self::assertSame($first, $second, 'one transaction a handle');
+        $second->began();
+        self::assertSame(2, $second->depth());
+
+        self::assertNotNull(self::refusal($second, static fn() => throw self::error(1213)));
+        $second->ended();
+
+        self::assertTrue($first->isLost(), 'the first one\'s work is refused too: the database rolled it back');
+        self::assertNotSame($first, LostTransaction::on(new \stdClass()), 'another handle has its own');
+        $first->ended();
+        self::assertFalse($first->isLost());
+        self::assertSame(0, $first->depth());
     }
 
     /**

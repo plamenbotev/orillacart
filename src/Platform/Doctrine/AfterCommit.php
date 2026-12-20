@@ -4,49 +4,55 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine;
 
+use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Shared\Persistence\OnceKept;
 
 /**
  * Work that must wait until the database keeps what the transaction did, such as telling add-ons of an order:
  * it runs when the outermost transaction commits, and is dropped with a transaction or savepoint that rolls
- * back. Outside any transaction it runs at once. DoctrineTransactions marks where transactions begin and end.
+ * back. Work that must be done whatever the outcome (an extension's failure counted, PLAN 1144) runs when the
+ * outermost transaction ends, kept or rolled back. Outside any transaction both run at once. DoctrineTransactions
+ * marks where transactions begin and end.
+ *
+ * The waiting work is the database handle's, not this container's (PLAN 1150): a second container on WordPress's
+ * handle runs its work inside the first one's transaction (WordPressConnection), so what it defers waits for that
+ * transaction too, not for its own savepoint. Made without the entity manager (a test), it keeps its own.
  */
 final class AfterCommit implements OnceKept
 {
-    /** @var list<list<\Closure(): void>> one list of waiting work per open transaction, outermost first */
-    private array $open = [];
+    /** @var \WeakMap<object, WaitingWork>|null */
+    private static ?\WeakMap $handles = null;
+
+    private ?WaitingWork $own = null;
+    /** @var list<WaitingWork> where each transaction this one began waits, innermost last */
+    private array $began = [];
+
+    public function __construct(private readonly ?EntityManagerInterface $entities = null) {}
 
     public function begin(): void
     {
-        $this->open[] = [];
+        $waiting = $this->waiting();
+        $waiting->open[] = ['kept' => [], 'ended' => []];
+        $this->began[] = $waiting;
     }
 
     public function commit(): void
     {
-        $work = array_pop($this->open) ?? [];
-        if ($this->open !== []) {
-            // A savepoint: its work now waits for the transaction around it.
-            $this->open[array_key_last($this->open)] = [...$this->open[array_key_last($this->open)], ...$work];
-
-            return;
-        }
-        $failure = null;
-        foreach ($work as $run) {
-            try {
-                $run();
-            } catch (\Throwable $e) {
-                // The rest still runs: what one listener did wrong must not keep the news from the others.
-                $failure ??= $e;
-            }
-        }
+        $failure = $this->end(true);
         if ($failure !== null) {
             throw $failure;
         }
     }
 
-    public function rollBack(): void
+    /**
+     * After the rollback: the outermost one runs what waited for the end whatever its outcome.
+     *
+     * @return \Throwable|null the first failure of that work, passed back so it does not take the place of what
+     *                         caused the rollback
+     */
+    public function rollBack(): ?\Throwable
     {
-        array_pop($this->open);
+        return $this->end(false);
     }
 
     /**
@@ -54,11 +60,69 @@ final class AfterCommit implements OnceKept
      */
     public function defer(\Closure $work): void
     {
-        if ($this->open === []) {
+        $this->wait('kept', $work);
+    }
+
+    /**
+     * @param \Closure(): void $work
+     */
+    public function afterwards(\Closure $work): void
+    {
+        $this->wait('ended', $work);
+    }
+
+    /**
+     * @param 'kept'|'ended'   $until
+     * @param \Closure(): void $work
+     */
+    private function wait(string $until, \Closure $work): void
+    {
+        $waiting = $this->began === [] ? $this->waiting() : $this->began[array_key_last($this->began)];
+        if ($waiting->open === []) {
             $work();
 
             return;
         }
-        $this->open[array_key_last($this->open)][] = $work;
+        $waiting->open[array_key_last($waiting->open)][$until][] = $work;
+    }
+
+    private function end(bool $kept): ?\Throwable
+    {
+        $waiting = array_pop($this->began) ?? $this->waiting();
+        $ended = array_pop($waiting->open) ?? ['kept' => [], 'ended' => []];
+        if ($waiting->open !== []) {
+            // A savepoint: its work now waits for the transaction around it; what is done whatever the outcome
+            // stays even when the savepoint rolled back.
+            $around = array_key_last($waiting->open);
+            if ($kept) {
+                $waiting->open[$around]['kept'] = [...$waiting->open[$around]['kept'], ...$ended['kept']];
+            }
+            $waiting->open[$around]['ended'] = [...$waiting->open[$around]['ended'], ...$ended['ended']];
+
+            return null;
+        }
+        $failure = null;
+        foreach ([...$kept ? $ended['kept'] : [], ...$ended['ended']] as $run) {
+            try {
+                $run();
+            } catch (\Throwable $e) {
+                // The rest still runs: what one listener did wrong must not keep the news from the others.
+                $failure ??= $e;
+            }
+        }
+
+        return $failure;
+    }
+
+    /** What waits on the handle the shop's transactions run on, or this one's own list when it knows of none. */
+    private function waiting(): WaitingWork
+    {
+        $handle = $this->entities === null ? null : SharedHandle::of($this->entities->getConnection());
+        if ($handle === null) {
+            return $this->own ??= new WaitingWork();
+        }
+        $handles = self::$handles ??= new \WeakMap();
+
+        return $handles[$handle] ??= new WaitingWork();
     }
 }

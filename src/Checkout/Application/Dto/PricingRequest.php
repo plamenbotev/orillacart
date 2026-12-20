@@ -8,7 +8,6 @@ use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Checkout\Domain\Tax;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\LineTaxView;
-use OrillaCart\Ordering\Application\Dto\OrderFieldView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Shared\Domain\Money;
@@ -69,6 +68,8 @@ final readonly class PricingRequest
         private ?OrderView $kept = null,
         /** What services outside the shop answered, gathered before a transaction; null to ask them as needed. */
         public ?OutsideAnswers $answers = null,
+        /** The moment it is priced at: its prices, sales, coupons' dates and the day taxed (PLAN 1129); null for now. */
+        public ?\DateTimeImmutable $at = null,
     ) {}
 
     /** A cart's lines, codes and charges, as checkout and the cart price them. */
@@ -83,7 +84,10 @@ final readonly class PricingRequest
      * currency, way to pay, addresses and way to ship, its reverse charge and the import decision it was made on.
      * Priced unchanged, it comes to what the order says.
      */
-    public static function forOrder(OrderView $order): self
+    /**
+     * @param array<string, string> $fields the order's answers as the form sent them (CheckoutFields::keptValues())
+     */
+    public static function forOrder(OrderView $order, array $fields): self
     {
         $codes = [];
         $automatic = [];
@@ -111,7 +115,7 @@ final readonly class PricingRequest
             self::changesOf($order, array_keys($order->lines)),
             $automatic,
             charges: self::chargesOf($order),
-            fields: array_column(array_map(static fn(OrderFieldView $field): array => [$field->id, $field->value ?? $field->answer], $order->fields), 1, 0),
+            fields: $fields,
             import: $order->importScheme === null ? new ImportDecision() : new ImportDecision($order->importScheme, $order->importNumber, $order->importNumber !== null),
             kept: $order,
         );
@@ -150,6 +154,12 @@ final readonly class PricingRequest
     public function answeredBy(OutsideAnswers $answers): self
     {
         return clone($this, ['answers' => $answers]);
+    }
+
+    /** Priced at this moment, every part of it: what a pricing is given once it begins (OrderPricing::price()). */
+    public function at(\DateTimeImmutable $moment): self
+    {
+        return clone($this, ['at' => $moment]);
     }
 
     /** For a customer known by their email: limits per customer and first orders. */

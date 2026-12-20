@@ -37,7 +37,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route('/ucp/orders/{id}', methods: ['GET'], capability: Route::PUBLIC, requirements: ['id' => '[1-9][0-9]{0,17}'], signed: true, changes: false)]
 final readonly class UcpRestAction implements RequestHandlerInterface
 {
-    /** Agents' changes per caller: as many as two carts' worth a second, over ten minutes (TransientRateLimiter). */
+    /** Agents' requests but reads by GET, per caller: two a second, over ten minutes (TransientRateLimiter). */
     public const string GUARD = 'ucp';
 
     public function __construct(
@@ -81,7 +81,9 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if ($changes && $key === '') {
                 throw new UcpError(400, 'idempotency_key_required', 'A change carries an Idempotency-Key.');
             }
-            if ($changes && ($wait = $this->limits->hit(self::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams())))) !== null) {
+            // Every request but a GET is counted (PLAN 1154): a catalog search is a POST that changes nothing, but costs
+            // the shop a query all the same.
+            if ($request->getMethod() !== 'GET' && ($wait = $this->limits->hit(self::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams())))) !== null) {
                 return $this->failed(new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.'), $requestId)->withHeader('Retry-After', (string) $wait);
             }
             $arguments = $raw === '' ? [] : json_decode($raw, true);

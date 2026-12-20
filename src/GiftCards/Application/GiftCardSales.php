@@ -13,7 +13,8 @@ use OrillaCart\GiftCards\Domain\GiftCardRepository;
 use OrillaCart\GiftCards\Domain\GiftCardSettingsRepository;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
-use OrillaCart\Shared\Domain\Currency;
+use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
@@ -31,6 +32,8 @@ final readonly class GiftCardSales
         private GiftCardMail $mail,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private SettingsService $shop,
+        private ShopCalendar $calendar,
     ) {}
 
     /**
@@ -56,8 +59,9 @@ final readonly class GiftCardSales
                 continue;
             }
             $paid = Money::of($line->total)->subtract(Money::of($line->discount))->add($order->pricesIncludeTax ? Money::zero() : Money::of($line->tax));
-            // In the currency's cents, the last card taking what is left: three cards of 10.00 are 3.33, 3.33, 3.34.
-            $each = $paid->proportion(Money::of('1'), Money::of((string) $line->quantity))->rounded(new Currency($order->currency)->decimals());
+            // In the decimals the shop charges, the last card taking what is left: three cards of 10.00 are 3.33,
+            // 3.33, 3.34; of 2900 whole forints 967, 967, 966.
+            $each = $paid->proportion(Money::of('1'), Money::of((string) $line->quantity))->rounded($this->shop->current()->decimalsOf($order->currency));
             if ($each->isZero() || $each->isNegative()) {
                 continue;
             }
@@ -78,7 +82,7 @@ final readonly class GiftCardSales
         });
         $unsent = [];
         foreach ($made as [$code, $card]) {
-            if (!$this->mail->send(GiftCardLetter::ofPurchase($card, $code, $order->locale))) {
+            if (!$this->mail->send(GiftCardLetter::ofPurchase($card, $code, $order->locale, $this->calendar->timezone()))) {
                 $unsent[] = '····' . $card->codeEnd();
             }
         }

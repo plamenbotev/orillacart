@@ -79,6 +79,7 @@ const failed: FailedJobPage = {
 			attempts: 5,
 			failed_at: '2030-01-01T12:00:00+00:00',
 			about: 'Order #1042: order received email',
+			payload_shown: true,
 		},
 	],
 	total: 1,
@@ -139,6 +140,36 @@ describe( 'JobsScreen', () => {
 			data: { all: true },
 		} );
 		expect( job ).toBeInTheDocument();
+	} );
+
+	it( 'shows what a failed job carries only when its kind says it is safe to', async () => {
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path.startsWith( '/orillacart/v1/jobs/failed' ) ) {
+				return Promise.resolve( {
+					...failed,
+					jobs: [
+						{
+							...failed.jobs[ 0 ],
+							payload: [],
+							unique_key: null,
+							payload_shown: false,
+						},
+					],
+				} );
+			}
+			return Promise.resolve( overview() );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <JobsScreen /> );
+
+		await user.click(
+			await screen.findByText( 'Order #1042: order received email' )
+		);
+
+		expect(
+			await screen.findByText( /What this job carries is not shown here/ )
+		).toBeVisible();
 	} );
 
 	it( 'says when WP-Cron is turned off and nothing else runs the jobs', async () => {

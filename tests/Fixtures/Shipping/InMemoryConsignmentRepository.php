@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 
 use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\ConsignmentRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryConsignmentRepository implements ConsignmentRepository
@@ -46,6 +47,7 @@ final class InMemoryConsignmentRepository implements ConsignmentRepository
 
     public function save(Consignment $consignment): void
     {
+        MappedKeys::refuseTooLong($consignment);
         $this->written('A shipment');
         if (!\in_array($consignment, $this->consignments, true)) {
             $id = $this->nextId++;

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Catalog;
 
 use OrillaCart\Catalog\Domain\PriceRule;
 use OrillaCart\Catalog\Domain\PriceRuleRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryPriceRuleRepository implements PriceRuleRepository
 {
@@ -33,6 +34,7 @@ final class InMemoryPriceRuleRepository implements PriceRuleRepository
 
     public function save(PriceRule $rule): void
     {
+        MappedKeys::refuseTooLong($rule);
         $id = new \ReflectionProperty(PriceRule::class, 'id');
         if ($id->getValue($rule) === null) {
             $id->setValue($rule, $this->nextId++);

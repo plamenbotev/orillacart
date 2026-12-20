@@ -6,6 +6,7 @@ namespace OrillaCart\Ordering\Application;
 
 use OrillaCart\Catalog\Application\Dto\QuotedDownload;
 use OrillaCart\Customers\Application\Dto\LifetimeValueView;
+use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Inventory\Application\Dto\TakenStock;
 use OrillaCart\Inventory\Application\StockService;
@@ -56,6 +57,7 @@ use OrillaCart\Ordering\Domain\OrderSearch;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
 use OrillaCart\Ordering\Domain\ShippingChoice;
+use OrillaCart\Ordering\Domain\StatusMove;
 use OrillaCart\Ordering\Domain\TakenItem;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
@@ -176,6 +178,16 @@ final readonly class OrderService
     public function order(int $id): OrderView
     {
         return $this->changes->view($this->changes->get($id), true);
+    }
+
+    /**
+     * What moving the order to the status would do, as changeStatus() would do it: for telling of it first.
+     *
+     * @throws OrderNotFound
+     */
+    public function statusMove(int $id, OrderStatus $to): StatusMove
+    {
+        return $this->changes->get($id)->move($to);
     }
 
     /**
@@ -398,7 +410,18 @@ final readonly class OrderService
     }
 
     /**
-     * A page of a person's orders, by their email or their account, for a privacy export or erasure.
+     * The ids of the first orders of a person, by their email or their account, without reading the orders: for
+     * changing each, read first under its lock (PLAN 1127).
+     *
+     * @return list<int>
+     */
+    public function idsOfPerson(string $email, ?int $customerId, int $limit): array
+    {
+        return $this->orders->idsOfPerson($email, $customerId, 0, $limit);
+    }
+
+    /**
+     * A page of a person's orders, by their email or their account, for a privacy export.
      *
      * @return list<OrderView>
      */
@@ -556,9 +579,10 @@ final readonly class OrderService
     {
         $changed = 0;
         do {
-            [$orders] = $this->orders->search(OrderSearch::ofCustomer($customerId), 0, 100);
-            foreach ($orders as $order) {
-                $this->changes->changing($order->id(), function (Order $order) use ($customerId): void {
+            // Their ids, not the orders: each is read first under its lock (PLAN 1127).
+            $orders = $this->orders->idsOfPerson(null, $customerId, 0, 100);
+            foreach ($orders as $orderId) {
+                $this->changes->changing($orderId, function (Order $order) use ($customerId): void {
                     $order->changeCustomer(null);
                     $order->addNote(\sprintf('Made a guest order: the account of customer #%d was deleted.', $customerId), NoteAuthor::System, false, $this->clock->now());
                     $this->orders->save($order);
@@ -609,14 +633,11 @@ final readonly class OrderService
      */
     public function guestOrdersOf(string $email): array
     {
+        // Their ids, not the orders: whoever gives them to the account reads each first under its lock (PLAN 1127).
         $ids = [];
         for ($offset = 0; ; $offset += 100) {
-            $found = $this->orders->ofPerson($email, null, $offset, 100);
-            foreach ($found as $order) {
-                if ($order->customerId() === null) {
-                    $ids[] = $order->id();
-                }
-            }
+            $found = $this->orders->idsOfPerson($email, null, $offset, 100, guestsOnly: true);
+            array_push($ids, ...$found);
             if (\count($found) < 100) {
                 return $ids;
             }
@@ -724,7 +745,12 @@ final readonly class OrderService
      */
     public function deliveryHeld(int $id): ?array
     {
-        $order = $this->orders->find($id);
+        // Read through the owner of an order's reads: locked in a transaction, as its change will lock it (PLAN 1127).
+        try {
+            $order = $this->changes->get($id);
+        } catch (OrderNotFound) {
+            $order = null;
+        }
         $delivery = $order?->delivery();
         if ($order === null || $order->isTest() || $delivery?->key === null) {
             return null;
@@ -770,9 +796,9 @@ final readonly class OrderService
      *
      * @param int|null $exceptOrderId an order not to count: the one being priced again
      */
-    public function hasOrdered(?int $customerId, string $email, ?int $exceptOrderId = null): bool
+    public function hasOrdered(?int $customerId, string $email, ?int $exceptOrderId = null, bool $current = false): bool
     {
-        return $this->orders->hasStandingOrder($customerId, $email, $exceptOrderId);
+        return $this->orders->hasStandingOrder($customerId, $email, $exceptOrderId, $current);
     }
 
     /**
@@ -791,13 +817,18 @@ final readonly class OrderService
      * Frees the stock of an order on hold whose items the shop is about to change; replaceItems() takes the
      * new stock. Run both in one transaction.
      *
+     * @param list<StockItemRef> $taking the items the order will take: their stock is locked with its own, in one
+     *                                  order, as checkout locks it, before anything else is (PLAN 1146)
+     *
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order not on hold
      */
-    public function releaseStock(int $id): void
+    public function releaseStock(int $id, array $taking = []): void
     {
-        $this->changes->changing($id, function (Order $order): void {
-            $this->changes->giveBack($order->releaseStock(), new StockNote(StockReason::Release, $order->id()));
+        $this->changes->changing($id, function (Order $order) use ($taking): void {
+            $taken = $order->releaseStock();
+            $this->stock->lock([...array_map(static fn(TakenItem $item): StockItemRef => StockItemRef::fromString($item->item), $taken), ...$taking]);
+            $this->changes->giveBack($taken, new StockNote(StockReason::Release, $order->id()));
             $this->orders->save($order);
         });
     }

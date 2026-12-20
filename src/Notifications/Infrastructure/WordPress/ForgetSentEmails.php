@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Infrastructure\WordPress;
 
 use OrillaCart\Notifications\Application\SendOrderEmails;
+use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Shared\WordPress\ScheduledTask;
 
 /**
- * Every day: forgets which email jobs went out a month ago.
+ * Every day: forgets which email jobs went out a month ago, and the queued emails whose job was given up as long ago.
  */
 final readonly class ForgetSentEmails implements ScheduledTask
 {
-    public function __construct(private SendOrderEmails $emails) {}
+    public function __construct(
+        private SendOrderEmails $emails,
+        private SendQueuedEmail $queued,
+    ) {}
 
     public static function hook(): string
     {
@@ -27,5 +31,6 @@ final readonly class ForgetSentEmails implements ScheduledTask
     public function run(): void
     {
         $this->emails->forgetSent();
+        $this->queued->forgetLeft();
     }
 }

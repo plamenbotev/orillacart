@@ -110,7 +110,8 @@ should rarely need it.
 | **No reviews** | None |
 
 A verified buyer is a customer who bought the product, known by their account or by the link in their
-order's emails.
+order's emails. Bought means an order that was paid and not cancelled or failed; a test order never counts. An
+order refunded in full still does: the customer had the product, and may say why it went back.
 
 Reviews are WordPress comments. WordPress's **Settings › Discussion** decides whether they wait for your
 approval, the **Comments** screen is where you approve and answer them, and a product's *Allow comments* box

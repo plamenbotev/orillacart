@@ -560,6 +560,8 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertInstanceOf(AgentOrderUpdates::class, $updates);
             $updates->changed($number);
             self::assertSame(0, $waiting());
+            // A real order again: a test order is no agent's sale (PLAN 1153), and what follows is about a sale.
+            $this->db()->query((string) $this->db()->prepare('UPDATE %i SET test = 0 WHERE id = %d', $this->db()->prefix . 'orillacart_orders', $number));
 
             // PLAN 1019: days later the session is still the order's, without what it held of the buyer; one that
             // became no order is gone.

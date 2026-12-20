@@ -34,9 +34,12 @@ final readonly class RefundView
         public string $tax = '0',
         /** @var list<array{name: string, percent: string, amount: string, code?: string}> */
         public array $taxes = [],
+        /** Whether it gave back a second payment the order did not need: the order is as it was (PLAN 1124). */
+        public bool $surplus = false,
     ) {}
 
-    public static function fromRefund(Refund $refund): self
+    /** @param bool $surplus whether it gives back a payment that did not pay the order (PaymentThatPaid) */
+    public static function fromRefund(Refund $refund, bool $surplus = false): self
     {
         $lines = [];
         foreach ($refund->quantities() as $line => $quantity) {
@@ -59,6 +62,7 @@ final readonly class RefundView
             $refund->settledAt()?->format(\DATE_ATOM),
             (string) $refund->tax(),
             $refund->taxes(),
+            $surplus,
         );
     }
 }

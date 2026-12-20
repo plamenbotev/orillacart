@@ -70,7 +70,7 @@ final readonly class ProductQuotes
     {
         // A translation's post sells its original, the product (design 51); the name is the shopper's language's.
         $product = $this->products->find($this->translations->original($request->productId)) ?? throw new ProductNotFound($request->productId);
-        $now = $this->clock->now();
+        $now = $request->at ?? $this->clock->now();
         $configuration = $product->configure($request->optionIds, $now);
         $base = $product->priceAt($now);
         $details = $product->details();
@@ -101,7 +101,7 @@ final readonly class ProductQuotes
         // The shop's price rules change the product's (or variation's) price; options add their amounts, and
         // their percentages of the price the shopper pays.
         $own = $pricing->priceAt($now);
-        [$ruled, $coupons] = $this->prices->forShopper($request->customerId)->priced($own, new PricedItem($product->id(), $onSale, $terms['categories'], $terms['brands']), max(1, $request->quantity), $configuration->variation?->id(), $pricing->price());
+        [$ruled, $coupons] = $this->prices->forShopper($request->customerId, $now)->priced($own, new PricedItem($product->id(), $onSale, $terms['categories'], $terms['brands']), max(1, $request->quantity), $configuration->variation?->id(), $pricing->price());
         $unitPrice = array_reduce($configuration->options, static fn(Money $price, AttributeOption $option): Money => $price->add($option->adjustmentOn($ruled)), $ruled)->atLeastZero();
         $weight = $measures['weight'];
         $downloads = array_map(static fn(DownloadFile $file): QuotedDownload => new QuotedDownload($file->id(), $file->name(), $file->storageKey(), $file->mimeType()), $product->downloads());
@@ -119,7 +119,7 @@ final readonly class ProductQuotes
             $itemsWeight = Money::zero();
             $extras = $extrasWeight = Money::zero();
             foreach ($bundle->select($request->bundleChoices) as [$item, $variationId]) {
-                $quote = $this->quote(new QuoteRequest($item->productId, $this->signature($item->productId, $variationId), $item->quantity * max(1, $request->quantity), $request->customerId));
+                $quote = $this->quote(new QuoteRequest($item->productId, $this->signature($item->productId, $variationId), $item->quantity * max(1, $request->quantity), $request->customerId, at: $now));
                 $forSale = $forSale && $quote->forSale;
                 $coupons = $coupons && $quote->coupons;
                 if ($quote->available !== null) {
@@ -203,10 +203,10 @@ final readonly class ProductQuotes
      * What the product costs at the least, with nothing chosen that adds to it: its own price, or its cheapest
      * variation's where it is sold by variation. Null when it is not sold at all.
      */
-    public function leastPrice(int $productId, int $quantity, ?int $customerId): ?string
+    public function leastPrice(int $productId, int $quantity, ?int $customerId, ?\DateTimeImmutable $at = null): ?string
     {
         try {
-            return $this->quote(new QuoteRequest($productId, [], $quantity, $customerId))->unitPrice;
+            return $this->quote(new QuoteRequest($productId, [], $quantity, $customerId, at: $at))->unitPrice;
         } catch (ProductNotFound) {
             return null;
         } catch (InvalidSelection) {
@@ -215,7 +215,7 @@ final readonly class ProductQuotes
         $least = null;
         foreach ($this->products->find($this->translations->original($productId))?->variations() ?? [] as $variation) {
             try {
-                $price = Money::of($this->quote(new QuoteRequest($productId, $variation->signature(), $quantity, $customerId))->unitPrice);
+                $price = Money::of($this->quote(new QuoteRequest($productId, $variation->signature(), $quantity, $customerId, at: $at))->unitPrice);
             } catch (ProductNotFound|InvalidSelection) {
                 continue;
             }

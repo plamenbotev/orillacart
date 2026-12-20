@@ -24,7 +24,7 @@ const commerce = (
 	profile: 'https://shop.example/.well-known/ucp',
 	rest: 'https://shop.example/wp-json/orillacart/v1/ucp',
 	mcp: 'https://shop.example/wp-json/orillacart/v1/ucp/mcp',
-	activity: { days: 30, currency: 'EUR', platforms: [], errors: [] },
+	activity: { days: 30, platforms: [], errors: [], sales: null },
 	...changes,
 } );
 
@@ -77,7 +77,6 @@ describe( 'AgentsCard', () => {
 			commerce( {
 				activity: {
 					days: 30,
-					currency: 'EUR',
 					platforms: [
 						{
 							platform: 'assistant.example',
@@ -86,10 +85,14 @@ describe( 'AgentsCard', () => {
 							completed: 3,
 							last: '2026-12-14',
 							abandoned: 9,
-							orders: 2,
-							total: '180.5',
 						},
 					],
+					sales: {
+						currency: 'EUR',
+						platforms: {
+							'assistant.example': { orders: 2, total: '180.5' },
+						},
+					},
 					errors: [
 						{
 							at: '2026-12-15T10:00:00+00:00',
@@ -123,6 +126,37 @@ describe( 'AgentsCard', () => {
 		expect(
 			screen.getByText( 'This shop takes signed requests only.' )
 		).toBeInTheDocument();
+	} );
+
+	it( 'shows the sales only to staff who may see the reports', async () => {
+		mockedFetch.mockResolvedValueOnce(
+			commerce( {
+				activity: {
+					days: 30,
+					platforms: [
+						{
+							platform: 'assistant.example',
+							started: 12,
+							handed: 7,
+							completed: 3,
+							last: '2026-12-14',
+							abandoned: 9,
+						},
+					],
+					errors: [],
+					sales: null,
+				},
+			} )
+		);
+		render( <AgentsCard /> );
+
+		await screen.findByRole( 'rowheader', { name: 'assistant.example' } );
+		expect(
+			screen.queryByRole( 'columnheader', { name: 'Sales' } )
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'columnheader', { name: 'Paid orders' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'lets the owner say which platforms may buy, and names them only then', async () => {

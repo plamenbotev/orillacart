@@ -28,8 +28,8 @@ final class TaxExemptionsTest extends TestCase
         $this->customer = $accounts->add('buyer@example.com');
         $this->clock = new MockClock('2026-10-23 10:00:00');
         $records = new InMemoryTaxExemptionRepository();
-        $records->transactions = new ImmediateTransactions();
-        $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar(), $records->transactions);
+        $records->transactions = $transactions = new ImmediateTransactions();
+        $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar(), $transactions);
     }
 
     public function testAnExemptionCoversItsStatesUntilItsLastDay(): void

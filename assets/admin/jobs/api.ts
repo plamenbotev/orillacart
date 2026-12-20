@@ -79,7 +79,10 @@ export interface FailedJob {
 	queue: string;
 	type: string;
 	unique_key: string | null;
+	/** The part of the job's payload its type lets the screen show; empty where none. */
 	payload: Record< string, unknown >;
+	/** False where the job's payload and unique key may hold personal data or codes, and are left out. */
+	payload_shown: boolean;
 	error: string;
 	attempts: number;
 	failed_at: string;

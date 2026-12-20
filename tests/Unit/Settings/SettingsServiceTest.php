@@ -13,6 +13,7 @@ use OrillaCart\Settings\Domain\SettingsRepository;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -159,6 +160,6 @@ final class SettingsServiceTest extends TestCase
 
     private function service(): SettingsService
     {
-        return new SettingsService($this->repository, $this->dispatcher, new GeographyService(new InMemoryCountryRepository()));
+        return new SettingsService($this->repository, $this->dispatcher, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions());
     }
 }

@@ -620,32 +620,46 @@ final readonly class PackageService implements StoppedExtensions
 
     /**
      * A run of the extension failed in the shop: logged, counted, and after enough in a row the extension stops. A
-     * visitor's or customer's failures count once an hour each (AnonymousCaller).
+     * visitor's or customer's failures count once an hour each (AnonymousCaller). Counted once the transaction the
+     * run happened in ends, whatever its outcome (PLAN 1144): an order the failure made the shop refuse rolls back,
+     * and the count went with it, so a failing extension was never stopped. Not in the extension's own test run,
+     * whose failures are the test's report (ExtensionTestRun).
      */
     public function failed(string $slug, string $problem): void
     {
-        $package = $this->packages->find($slug);
-        if ($package === null) {
+        if (ExtensionTestRun::underway()) {
+            // A handler failing in the extension's own test is in the test's report; the live extension did not fail.
             return;
         }
         $caller = $this->callers?->who();
-        if ($caller !== null && $this->limits?->hit(self::FAILURES_GUARD, 'ext:' . $slug . '|' . $caller) !== null) {
-            $this->logger->warning('The extension "{extension}" failed again for the same caller, not counted towards stopping it: {problem}', ['extension' => $slug, 'problem' => $problem]);
+        $this->transactions->afterwards(function () use ($slug, $problem, $caller): void {
+            $package = $this->packages->find($slug);
+            if ($package === null) {
+                return;
+            }
+            if ($caller !== null && $this->limits?->hit(self::FAILURES_GUARD, 'ext:' . $slug . '|' . $caller) !== null) {
+                $this->logger->warning('The extension "{extension}" failed again for the same caller, not counted towards stopping it: {problem}', ['extension' => $slug, 'problem' => $problem]);
 
-            return;
-        }
-        $stopped = $this->transactions->run(function () use ($package, $problem): bool {
-            $stopped = $package->failed($problem, $this->clock->now());
-            $this->packages->save($package);
+                return;
+            }
+            $stopped = $this->transactions->run(function () use ($slug, $problem): bool {
+                // Read in the transaction that changes it: another request may have counted one meanwhile.
+                $package = $this->packages->find($slug);
+                if ($package === null) {
+                    return false;
+                }
+                $stopped = $package->failed($problem, $this->clock->now());
+                $this->packages->save($package);
 
-            return $stopped;
+                return $stopped;
+            });
+            if ($stopped) {
+                $this->assets?->publish($slug);
+                $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
+            } else {
+                $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
+            }
         });
-        if ($stopped) {
-            $this->assets?->publish($slug);
-            $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
-        } else {
-            $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
-        }
     }
 
     /**
@@ -657,15 +671,24 @@ final readonly class PackageService implements StoppedExtensions
         return $this->packages->find($slug)?->state() === PackageState::Stopped;
     }
 
+    /** A run went well: the failures in a row start again, once the transaction it ran in ends, as failed() counts. */
     public function succeeded(string $slug): void
     {
-        $package = $this->packages->find($slug);
-        if ($package !== null && $package->failures() > 0) {
-            $this->transactions->run(function () use ($package): void {
-                $package->succeeded();
-                $this->packages->save($package);
-            });
+        if (ExtensionTestRun::underway()) {
+            return;
         }
+        $this->transactions->afterwards(function () use ($slug): void {
+            if (($this->packages->find($slug)?->failures() ?? 0) === 0) {
+                return;
+            }
+            $this->transactions->run(function () use ($slug): void {
+                $package = $this->packages->find($slug);
+                if ($package !== null && $package->failures() > 0) {
+                    $package->succeeded();
+                    $this->packages->save($package);
+                }
+            });
+        });
     }
 
     /** Whether an extension's schedule is due now; the run is recorded when it is. */

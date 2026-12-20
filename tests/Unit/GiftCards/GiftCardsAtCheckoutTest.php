@@ -361,6 +361,14 @@ final class GiftCardsAtCheckoutTest extends TestCase
         self::assertSame(['21.67', '21.67', '21.66'], array_map(static fn(array $sent): string => $sent['amount'], $this->shop->giftCardMail->sent), '65 in three');
     }
 
+    public function testADayTheShopGivesIsTheShopsMidnightKeptInUtcAndTheLetterNamesTheShopsDay(): void
+    {
+        $issued = $this->shop->giftCards->issue(new IssueGiftCard('10', recipientEmail: 'ada@example.com', expiresAt: '2027-12-24'), 1);
+
+        self::assertSame('2027-12-23T22:00:00+00:00', $issued->card->expiresAt, 'midnight in Sofia, in UTC as the database keeps it');
+        self::assertSame(['2027-12-24'], $this->shop->giftCardMail->expiries);
+    }
+
     public function testAGuestsRefundAsAGiftCardDoesNotExpire(): void
     {
         $this->shop->giftCards->saveSettings(new GiftCardSettingsView([], 12));

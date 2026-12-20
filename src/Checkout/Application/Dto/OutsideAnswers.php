@@ -16,11 +16,15 @@ use OrillaCart\Shipping\Application\Dto\ShippingQuery;
  * What services outside the shop answered for an order's price: the couriers' rates and offices, the tax service's
  * taxes. Gathered by pricing the order before the transaction that records it, then sealed: priced again in the
  * transaction, the order is priced from these answers only, and nothing leaves the shop while it is open (design
- * 79). A question the first pricing did not ask breaks that contract; it is refused, never sent.
+ * 79). A question the first pricing did not ask breaks that contract; it is refused, never sent. The time is
+ * asked once too: both pricings price at the moment the first began, so an order priced across midnight, or as a
+ * coupon's dates or a sale turn, asks the same questions twice (PLAN 1129).
  */
 final class OutsideAnswers
 {
     private bool $sealed = false;
+
+    private ?\DateTimeImmutable $moment = null;
 
     /** @var array<string, list<ShippingOptionView>> */
     private array $options = [];
@@ -49,6 +53,21 @@ final class OutsideAnswers
     public function isGathering(): bool
     {
         return !$this->sealed;
+    }
+
+    /**
+     * The moment the order is priced at: the clock's, read by the first pricing and kept for the rest.
+     *
+     * @param \Closure(): \DateTimeImmutable $now
+     */
+    public function moment(\Closure $now): \DateTimeImmutable
+    {
+        if ($this->moment === null) {
+            $this->refuseIfSealed('the time');
+            $this->moment = $now();
+        }
+
+        return $this->moment;
     }
 
     /**

@@ -560,7 +560,9 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             "Gives back 25 EUR of {$order}.\nThe order came to 50 EUR; 0 is refunded already, 50 can be.\nRecorded only: the payment has no provider that can give money back.\nFor 1 × Lamp.\nThe items go back in stock.\nReason: \"Arrived broken\"\nThe customer is emailed about it.",
             $this->described('refund_order', ['id' => $number, 'amount' => '25', 'lines' => [['line' => 0, 'quantity' => 1]], 'restock' => true, 'reason' => 'Arrived broken']),
         );
-        self::assertStringStartsWith("Moves {$order} from processing to cancelled, 50 EUR.\nIts items go back in stock", (string) $this->described('change_order_status', ['id' => $number, 'status' => 'cancelled']));
+        // A paid order is never cancelled, so the owner is told the move is refused (PLAN 1134).
+        self::assertSame("Moves {$order} from processing to cancelled, 50 EUR.\nThe shop refuses this move: the order cannot become cancelled from processing, so nothing changes.", $this->described('change_order_status', ['id' => $number, 'status' => 'cancelled']));
+        self::assertStringStartsWith("Moves {$order} from processing to completed, 50 EUR.\nIt is paid.", (string) $this->described('change_order_status', ['id' => $number, 'status' => 'completed']));
         self::assertSame("Sends the \"order completed\" email of {$order} to ada@example.com.", $this->described('send_order_email', ['id' => $number, 'kind' => 'order_completed']));
         self::assertStringEndsWith('(the shop\'s own address).', (string) $this->described('send_order_email', ['id' => $number, 'kind' => 'new_order']), 'the shop\'s own email goes to the shop');
         self::assertSame("Emails ada@example.com this note on {$order}:\n\"It ships tomorrow.\"", $this->described('add_order_note', ['id' => $number, 'text' => 'It ships tomorrow.', 'for_customer' => true]));

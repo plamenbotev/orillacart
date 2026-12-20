@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Exchange;
 
 use OrillaCart\Exchange\Domain\ProductImport;
 use OrillaCart\Exchange\Domain\ProductImportRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryProductImports implements ProductImportRepository
@@ -29,6 +30,7 @@ final class InMemoryProductImports implements ProductImportRepository
 
     public function save(ProductImport $import): void
     {
+        MappedKeys::refuseTooLong($import);
         $this->written('A product import');
         $id = new \ReflectionProperty(ProductImport::class, 'id');
         if ($id->getValue($import) === null) {

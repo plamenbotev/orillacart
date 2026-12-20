@@ -66,7 +66,7 @@ final class ProductImportsTest extends TestCase
             }
         };
         $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions);
-        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
+        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
                 return [7 => 'Ada'];
@@ -205,7 +205,7 @@ final class ProductImportsTest extends TestCase
         self::assertSame(['draft'], array_values($this->posts->createdAs), 'made as a draft');
         self::assertEquals([new ProductPostChange(status: 'publish')], $this->posts->changes[$created[0]], 'published once its details were saved');
         self::assertSame(7, $this->posts->authors[$created[0]], 'as the user who uploaded the file');
-        self::assertSame('2029-12-31T22:00:00+00:00', $this->shop->products->product($created[0])->sale?->from?->setTimezone(new \DateTimeZone('UTC'))->format(\DATE_ATOM), 'a date without an offset is the shop\'s');
+        self::assertSame('2029-12-31T22:00:00+00:00', $this->shop->products->product($created[0])->sale?->from?->format(\DATE_ATOM), 'a date without an offset is the shop\'s, kept in UTC (PLAN 1143)');
         self::assertSame([3, 1, 1, 1], [$done->done, $done->created, $done->updated, $done->failed]);
         self::assertSame('5', $this->shop->products->product(10)->price, 'the SKU found the product whatever its letter case, as the database does');
     }
@@ -297,6 +297,29 @@ final class ProductImportsTest extends TestCase
         $this->imports->discard($view->id);
 
         self::assertNull($this->records->find($view->id));
+    }
+
+    /**
+     * PLAN 1151: a discard inside other work that is rolled back keeps the import and its file; the file goes once
+     * the discard is kept. Before, it was deleted right after the import's own transaction.
+     */
+    public function testADiscardRolledBackKeepsTheImportsFile(): void
+    {
+        $view = $this->upload("sku,price\nX,1\n");
+        $key = $this->records->find($view->id)?->fileKey() ?? '';
+
+        try {
+            $this->shop->transactions->run(function () use ($view): never {
+                $this->imports->discard($view->id);
+
+                throw new \DomainException('refused');
+            });
+        } catch (\DomainException) {
+        }
+
+        self::assertNotNull($this->shop->files->path($key), 'the file stays with the import the rollback kept');
+        $this->shop->transactions->run(fn() => $this->imports->discard($view->id));
+        self::assertNull($this->shop->files->path($key));
     }
 
     private function startWithoutJob(int $id): void

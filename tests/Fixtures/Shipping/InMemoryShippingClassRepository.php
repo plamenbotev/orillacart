@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Shipping;
 
 use OrillaCart\Shipping\Domain\ShippingClass;
 use OrillaCart\Shipping\Domain\ShippingClassRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
@@ -45,6 +46,7 @@ final class InMemoryShippingClassRepository implements ShippingClassRepository
 
     public function save(ShippingClass $class): void
     {
+        MappedKeys::refuseTooLong($class);
         $this->written('A shipping class');
         $id = new \ReflectionProperty(ShippingClass::class, 'id');
         if ($id->getValue($class) === null) {

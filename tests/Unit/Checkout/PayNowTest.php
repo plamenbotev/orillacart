@@ -84,7 +84,8 @@ final class PayNowTest extends TestCase
     {
         $placed = $this->place('stripe');
         $start = $this->shop->clock->now()->getTimestamp();
-        self::assertSame($start + 3 * 3600, $this->shop->stripeApi->requests[0]['params']['expires_at']);
+        // After Stripe was asked which account the key is of (PLAN 1125).
+        self::assertSame($start + 3 * 3600, $this->shop->stripeApi->requests[1]['params']['expires_at']);
 
         // Ten minutes left of the window: Stripe takes half an hour at least.
         $this->shop->clock->modify('+170 minutes');

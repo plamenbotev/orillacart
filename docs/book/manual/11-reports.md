@@ -91,7 +91,8 @@ orders it was used on: a discount is worth its cost when it brought orders you w
 | **Spent per customer** | Sales divided by customers |
 
 The chart splits orders into those of new and of returning customers, and **Who spent the most** lists the
-best.
+best. That list names customers, so it shows only to staff who may also see the customers; others see the report
+without it.
 
 A shop that grows only in new customers is buying its sales. One that grows in returning customers is keeping
 them.

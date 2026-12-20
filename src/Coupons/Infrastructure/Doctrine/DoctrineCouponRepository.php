@@ -56,6 +56,13 @@ final readonly class DoctrineCouponRepository implements CouponRepository
         return [$coupons, is_numeric($count) ? (int) $count : 0];
     }
 
+    public function automaticCodes(): array
+    {
+        $codes = $this->entityManager->createQuery('SELECT c.code FROM ' . Coupon::class . ' c WHERE c.automatic = true AND c.active = true ORDER BY c.id ASC')->getSingleColumnResult();
+
+        return array_values(array_filter($codes, \is_string(...)));
+    }
+
     public function automatic(): array
     {
         /** @var list<Coupon> */
@@ -67,6 +74,21 @@ final readonly class DoctrineCouponRepository implements CouponRepository
         // Every card's Product promotions block asks.
         /** @var list<Coupon> */
         return $this->kept(fn(): mixed => $this->entityManager->getRepository(Coupon::class)->findBy(['advertised' => true, 'active' => true], ['id' => 'ASC']));
+    }
+
+    public function codesOf(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $codes = [];
+        foreach ($this->entityManager->createQuery('SELECT c.id, c.code FROM ' . Coupon::class . ' c WHERE c.id IN (:ids)')->setParameter('ids', array_values(array_unique($ids)))->getArrayResult() as $row) {
+            if (\is_array($row) && is_numeric($row['id'] ?? null) && \is_string($row['code'] ?? null)) {
+                $codes[(int) $row['id']] = $row['code'];
+            }
+        }
+
+        return $codes;
     }
 
     public function firstOrderOnlyIds(): array

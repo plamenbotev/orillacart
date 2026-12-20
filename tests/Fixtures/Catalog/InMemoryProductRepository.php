@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Catalog;
 
+use Doctrine\DBAL\Driver\AbstractException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OrillaCart\Catalog\Domain\AttributeOption;
 use OrillaCart\Catalog\Domain\AttributeSet;
 use OrillaCart\Catalog\Domain\Bundle;
+use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Domain\MarkedProduct;
 use OrillaCart\Catalog\Domain\Pricing;
 use OrillaCart\Catalog\Domain\Product;
@@ -14,6 +17,7 @@ use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
 use OrillaCart\Catalog\Domain\Variation;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryProductRepository implements ProductRepository
@@ -22,6 +26,8 @@ final class InMemoryProductRepository implements ProductRepository
     private array $products = [];
     /** @var array<int, array<string, true>> add-ons' marks, by product */
     private array $marks = [];
+    /** Set, a save or removal outside a transaction fails the test, as Doctrine's FlushInTransaction does (PLAN 1149). */
+    public ?ImmediateTransactions $transactions = null;
 
     public function __construct(private readonly CatalogIds $ids = new CatalogIds()) {}
 
@@ -306,7 +312,14 @@ final class InMemoryProductRepository implements ProductRepository
 
     public function save(Product $product): void
     {
-        MappedKeys::refuseDuplicate($product, $this->products);
+        $this->transactions?->written('A product');
+        try {
+            // Its variations' SKUs too, and on the table of SKUs products and variations share (PLAN 1147).
+            MappedKeys::refuseDuplicate($product, $this->products);
+            $this->claimSkus($product);
+        } catch (UniqueConstraintViolationException $e) {
+            throw new CatalogRuleViolation('Another product or variation has one of these SKUs.', 'orillacart_duplicate_sku', $e);
+        }
         $this->ids->attributes($product->ownAttributes());
         foreach ($product->downloads() as $file) {
             $this->ids->download($file);
@@ -314,13 +327,52 @@ final class InMemoryProductRepository implements ProductRepository
         $this->products[$product->id()] = $product;
     }
 
+    /**
+     * One row a SKU, as the database's table of SKUs keeps them: a SKU another product or variation has, or two of
+     * this product's own, is refused, compared as the database compares text.
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    private function claimSkus(Product $product): void
+    {
+        $claims = static fn(Product $of): array => array_values(array_filter([
+            $of->details()->sku,
+            ...array_map(static fn(Variation $variation): ?string => $variation->sku(), $of->variations()),
+        ], static fn(?string $sku): bool => $sku !== null));
+        $own = $claims($product);
+        $taken = [];
+        foreach ($this->products as $other) {
+            if ($other !== $product && $other->id() !== $product->id()) {
+                $taken = [...$taken, ...$claims($other)];
+            }
+        }
+        foreach ($own as $index => $sku) {
+            foreach ([...$taken, ...\array_slice($own, $index + 1)] as $claimed) {
+                if (MappedKeys::same($sku, $claimed)) {
+                    throw new UniqueConstraintViolationException(new class (\sprintf('Duplicate entry "%s" for key skus.PRIMARY', $sku)) extends AbstractException {}, null);
+                }
+            }
+        }
+    }
+
     public function remove(Product $product): void
     {
+        $this->transactions?->written('A product');
         unset($this->products[$product->id()]);
+    }
+
+    public function convertMeasures(float $weightFactor, float $lengthFactor, \DateTimeImmutable $at): void
+    {
+        $this->transactions?->written('The products\' measures');
+        foreach ($this->products as $product) {
+            $product->measuredIn($weightFactor, $lengthFactor);
+            $product->touch($at);
+        }
     }
 
     public function forgetShippingClass(int $shippingClassId): void
     {
+        $this->transactions?->written('A product');
         foreach ($this->products as $product) {
             if ($product->details()->shippingClassId === $shippingClassId) {
                 $product->leaveShippingClass();
@@ -331,11 +383,11 @@ final class InMemoryProductRepository implements ProductRepository
     public function isSkuTaken(string $sku, ?int $exceptProductId = null, ?int $exceptVariationId = null): bool
     {
         foreach ($this->products as $product) {
-            if ($product->id() !== $exceptProductId && $product->details()->sku === $sku) {
+            if ($product->id() !== $exceptProductId && $product->details()->sku !== null && MappedKeys::same($product->details()->sku, $sku)) {
                 return true;
             }
             foreach ($product->variations() as $variation) {
-                if ($variation->id() !== $exceptVariationId && $variation->sku() === $sku) {
+                if ($variation->id() !== $exceptVariationId && $variation->sku() !== null && MappedKeys::same($variation->sku(), $sku)) {
                     return true;
                 }
             }

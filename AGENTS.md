@@ -89,25 +89,38 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
   (`wp_mail`, `get_the_title`, `set_role`, the default zone): PHPStan refuses them elsewhere.
 - **Nothing leaves inside a transaction.** Mail sent in one is queued with it; an outbound request in one is a
-  broken contract. Ask a provider before the transaction that records its answer, or after it.
+  broken contract. Ask a provider before the transaction that records its answer, or after it. A provider's
+  failure is a refusal only when it says so (`RefundRefused`, `ShipmentRefused`); any other is an unknown outcome
+  that keeps what it reserved.
 - **Every change runs in a transaction, and is checked before it starts.** Parse and refuse first, then change.
   A request says what it means: "all" is a field left out, never an empty list; a create refuses what exists.
+  Only `Transactions::run()` opens one (a repository never does); what must be kept whatever the outcome (a
+  failure counted, a run log) waits for `Transactions::afterwards()`, and a file is deleted through `OnceKept`.
 - **Two writers:** an entity changed after it is made carries `#[ORM\Version]`, one that is only added is
   `readOnly`; a statement past the entities moves the version. A limit shared by buyers is a conditional update
-  or a unique key, never a count read before the change.
+  or a unique key, never a count read before the change. What a transaction will change is read locked at its
+  first read (`OrderChanges::get()`, `CartService::held()`); a list of what to change is a list of ids. Work that
+  sells locks in one order: the order, all its stock sorted, the first-order turn, then the coupons.
 - **The fakes are as strict as the real thing.** An in-memory store of an entity with a unique key calls
-  `MappedKeys::refuseDuplicate()` (it reads the mapping); a port with a real and a fake implementation has one
-  contract test run on both.
-- **A view names the right it needs** (`#[Shows]`); the route's right is not enough.
+  `MappedKeys::refuseDuplicate()` (it reads the mapping, refuses text longer than its column and compares keys as
+  MySQL's `_ci` collation does), one without keys `refuseTooLong()`; a port with a real and a fake implementation
+  has one contract test run on both. The test transactions roll back what the stores wrote and refuse a lock
+  after an unlocked read of the same row.
+- **A view names the right it needs** (`#[Shows]`); the route's right is not enough. A job's payload shows in the
+  jobs screens only as far as its handler's `ShowsPayload` allow-list says.
 - **Bound before you build.** A host function of the script language checks the room left before it makes its
   output; a host limit is not catchable by the script.
 - **Time:** text without a zone is the shop's zone; store and compare in UTC; make dates through the clock, and
-  read text through `ShopTime` (a PHPStan rule refuses a date made from text without its zone).
+  read text through `ShopTime` (a PHPStan rule refuses a date made from text without its zone). Every stored moment
+  is written in UTC (`UtcDateTimeType`); SQL written by hand passes moments through `UtcDateTimeType::text()`.
+- **Money:** a shop's decimals have one owner (`SettingsView::decimalsOf()`); a payment API's minor units go
+  through `MinorUnits`. What refunding items is worth is the returns' answer (`ItemRefunds`), never a screen's.
 - **Contracts and invariants.** Data that must hold (money, stock) is an invariant that always throws. A rule
   of the code is `Contract::holds()`: it throws in tests and with `WP_DEBUG`, and logs in production. Do not
   use PHP's `assert()` for either: production servers switch it off.
-- **Admin scripts** load and save through TanStack Query and `useForm`; pickers keep ids; amounts are
-  `MoneyControl`. **Storefront** forms send through `send()`.
+- **Admin scripts** load and save through TanStack Query and `useForm` (`orillacart/latest-answer` refuses a
+  server's answer put into state by hand); pickers keep ids; amounts are `MoneyControl`. **Storefront** forms send
+  through `send()`.
 
 **Tests**
 

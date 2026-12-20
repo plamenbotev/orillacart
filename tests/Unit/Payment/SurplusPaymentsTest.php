@@ -13,6 +13,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Payment\Domain\Payment;
+use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Payment\Domain\PaymentThatPaid;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -61,10 +62,51 @@ final class SurplusPaymentsTest extends TestCase
         $order = $this->shop->orders->order($this->order);
         self::assertSame(['processing', '0', '8'], [$order->status, $order->refundedTotal, $order->refundable], 'the order was paid once, and is as it was');
         self::assertStringContainsString('of a second payment of this order went back through Card (refund re_dash)', $order->notes[\count($order->notes) - 1]->text);
-        self::assertSame([['external', 'done', '8', 're_dash']], array_map(static fn($refund): array => [$refund->method, $refund->status, (string) (int) $refund->amount, $refund->providerReference], $this->shop->refunds->forOrder($this->order)->refunds));
+        self::assertSame([['external', 'done', '8', 're_dash', true]], array_map(static fn($refund): array => [$refund->method, $refund->status, (string) (int) $refund->amount, $refund->providerReference, $refund->surplus], $this->shop->refunds->forOrder($this->order)->refunds));
 
         $this->shop->outcomes->notified('stripe', $this->refundEvent('re_dash_2', 'pi_9', 100));
         self::assertStringContainsString('more than the 0 left of it', (string) $this->shop->orders->order($this->order)->attention, 'no more than the payment had');
+    }
+
+    /**
+     * PLAN 1123, 1124: the shop gives a surplus payment back from the order, through the refunds' owner: the money
+     * goes back through the provider, the order stays as it was, and its refunds say whose money it was.
+     */
+    public function testTheShopGivesASurplusPaymentBackFromTheOrder(): void
+    {
+        $second = $this->shop->paymentRecords->ofOrder($this->order)[1];
+        $asked = new \OrillaCart\Assistant\Infrastructure\Descriptions\OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->content, $this->shop->itemRefunds);
+        self::assertStringStartsWith('Gives back 8 EUR through Card: all that is left of a second payment of order', (string) $asked->describe(new \OrillaCart\Assistant\Application\Dto\ToolDefinition('give_back_surplus_payment', '', '', ['type' => 'object'], false, true, false, 'money', 'Payment', 'manage_orillacart'), ['id' => $second->id()], new \OrillaCart\Assistant\Application\Dto\Caller(1, null, false)), 'the owner reads what goes back before it goes');
+        self::assertSame([[$second->id(), '8', '8', true]], array_map(static fn($payment): array => [$payment->id, $payment->amount, $payment->left, $payment->givenBackHere], $this->shop->refunds->forOrder($this->order)->surplus), 'the order shows the second payment, and that it can go back from here');
+
+        $view = $this->shop->refunds->giveBackSurplus($second->id(), 7);
+
+        $asked = array_values(array_filter($this->shop->stripeApi->requests, static fn(array $request): bool => $request['path'] === '/v1/refunds'));
+        self::assertSame([['pi_9', 800]], array_map(static fn(array $request): array => [$request['params']['payment_intent'] ?? null, $request['params']['amount'] ?? null], $asked), 'all of the second payment, through it');
+        $order = $this->shop->orders->order($this->order);
+        self::assertSame(['processing', '0', '8'], [$order->status, $order->refundedTotal, $order->refundable], 'the order was paid once, and is as it was');
+        self::assertSame([['provider', 'done', '8', true]], array_map(static fn($refund): array => [$refund->method, $refund->status, (string) (int) $refund->amount, $refund->surplus], $view->refunds), 'labelled as a second payment given back');
+        self::assertSame('0', $view->surplus[0]->left);
+
+        try {
+            $this->shop->refunds->giveBackSurplus($second->id(), 7);
+            self::fail('nothing is left of it');
+        } catch (PaymentRuleViolation $e) {
+            self::assertSame('orillacart_surplus_given_back', $e->errorCode);
+        }
+    }
+
+    public function testThePaymentThatPaidTheOrderIsNotGivenBackAsSurplus(): void
+    {
+        $first = $this->shop->paymentRecords->ofOrder($this->order)[0];
+
+        try {
+            $this->shop->refunds->giveBackSurplus($first->id(), 7);
+            self::fail('the order\'s own money goes back with a refund of the order');
+        } catch (PaymentRuleViolation $e) {
+            self::assertSame('orillacart_payment_not_surplus', $e->errorCode);
+        }
+        self::assertSame([], array_filter($this->shop->stripeApi->requests, static fn(array $request): bool => $request['path'] === '/v1/refunds'));
     }
 
     public function testOnePaymentPaysTheOrder(): void

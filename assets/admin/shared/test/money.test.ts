@@ -1,4 +1,9 @@
-import { currencyDecimals, money, roundDecimal } from '../money';
+import {
+	amountDecimals,
+	currencyDecimals,
+	money,
+	roundDecimal,
+} from '../money';
 
 describe( 'money', () => {
 	beforeEach( () => {
@@ -21,6 +26,20 @@ describe( 'money', () => {
 		expect( currencyDecimals( 'JPY' ) ).toBe( 0 );
 		expect( money( '1500.4', 'JPY' ) ).toBe( '1.500 JPY' );
 		expect( money( '12.3456', 'KWD' ) ).toBe( '12,346 KWD' );
+	} );
+
+	it( "takes the shop's decimals for its own currency, as the server splits and refunds it", () => {
+		// PLAN 1131: a shop of whole forints refunds 967, not 966.67, though ISO gives forints two decimals.
+		window.orillacartMoney = {
+			currency: 'HUF',
+			sign: 'Ft',
+			position: 'after_space',
+			decimals: 0,
+		};
+		expect( amountDecimals( 'HUF' ) ).toBe( 0 );
+		expect( amountDecimals( 'EUR' ) ).toBe( 2 );
+		// Another currency keeps its own: an old order's yen stay whole.
+		expect( amountDecimals( 'JPY' ) ).toBe( 0 );
 	} );
 
 	it( 'rounds exactly, as the storefront does', () => {

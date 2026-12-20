@@ -69,6 +69,12 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
 
     public function isStorageKeyUsed(string $storageKey): bool
     {
+        // A grant keeps its file's key when the line's list of files changed since (PLAN 1147), as the database's.
+        foreach ($this->all() as $grant) {
+            if ($grant->storageKey() === $storageKey) {
+                return true;
+            }
+        }
         foreach ($this->orders->orders as $order) {
             foreach ($order->lines() as $line) {
                 foreach ($line->downloads() as $file) {

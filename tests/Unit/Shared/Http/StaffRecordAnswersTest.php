@@ -39,10 +39,10 @@ final class StaffRecordAnswersTest extends TestCase
             $routes = new \ReflectionClass($class)->getAttributes(Route::class);
             $staff = array_any($routes, static fn(\ReflectionAttribute $route): bool => self::isStaff($route->newInstance()->capability));
             $parameters = $this->constructorTypes($class);
-            foreach ($this->recordsAnswered($source, $parameters) as $view) {
+            foreach ($this->recordsAnswered($source, $parameters) as [$view, $presented]) {
                 ++$answering;
                 $presenter = self::PRESENTERS[$view];
-                $presents = \in_array($presenter, $parameters, true) && str_contains($source, '->forStaff(');
+                $presents = \in_array($presenter, $parameters, true) && $presented;
                 if ($staff && !$presents) {
                     $missing[] = $class;
                 }
@@ -111,30 +111,64 @@ final class StaffRecordAnswersTest extends TestCase
     }
 
     /**
+     * PLAN 1154: one forStaff() anywhere in an action let every other record it answered with through. Each call
+     * that gives a record is judged on its own: handed straight to forStaff(), or kept in a variable that is.
+     */
+    public function testEachRecordAnActionAnswersWithIsPresentedOnItsOwn(): void
+    {
+        $source = <<<'PHP'
+            $order = $this->orders->order($id);
+            $shown = $this->presenter->forStaff($this->orders->order($id));
+            $kept = $this->orders->order($id);
+            $this->responder->ok($this->presenter->forStaff($kept));
+            PHP;
+
+        self::assertSame(
+            [[OrderView::class, false], [OrderView::class, true], [OrderView::class, true]],
+            $this->recordsAnswered($source, ['orders' => \OrillaCart\Ordering\Application\OrderService::class]),
+        );
+    }
+
+    /**
      * The record views the action's services answer it with: a call `$this->service->method(` whose method returns
-     * one.
+     * one, and whether that call's record is presented: handed straight to forStaff(), or kept in a variable that
+     * is handed to it.
      *
      * @param array<string, string> $parameters
      *
-     * @return list<class-string>
+     * @return list<array{class-string, bool}>
      */
     private function recordsAnswered(string $source, array $parameters): array
     {
-        preg_match_all('/\$this->(\w+)->(\w+)\(/', $source, $calls, \PREG_SET_ORDER);
+        preg_match_all('/\$this->(\w+)->(\w+)\(/', $source, $calls, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE);
         $views = [];
-        foreach ($calls as [, $property, $method]) {
+        foreach ($calls as [[$call, $at], [$property], [$method]]) {
             $service = $parameters[$property] ?? null;
-            if ($service === null || !method_exists($service, $method)) {
+            // The presenter gives the record presented; the records are what the other services give.
+            if ($service === null || !method_exists($service, $method) || \in_array($service, self::PRESENTERS, true)) {
                 continue;
             }
             $returns = (string) new \ReflectionMethod($service, $method)->getReturnType();
             foreach (array_keys(self::PRESENTERS) as $view) {
                 if (preg_match('/(^|[|?])\\\\?' . preg_quote($view, '/') . '($|\|)/', $returns) === 1) {
-                    $views[] = $view;
+                    $views[] = [$view, self::presented($source, $call, $at)];
                 }
             }
         }
 
-        return array_values(array_unique($views));
+        return $views;
+    }
+
+    /** Whether the record the call at the offset gives is handed to forStaff(), at once or through a variable. */
+    private static function presented(string $source, string $call, int $at): bool
+    {
+        if (preg_match('/->forStaff\(\s*$/', substr($source, 0, $at)) === 1) {
+            return true;
+        }
+        if (preg_match('/(\$\w+)\s*=\s*$/', substr($source, 0, $at), $kept) !== 1) {
+            return false;
+        }
+
+        return preg_match('/->forStaff\(\s*' . preg_quote($kept[1], '/') . '\b/', substr($source, $at + \strlen($call))) === 1;
     }
 }

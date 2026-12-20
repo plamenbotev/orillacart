@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Application\Dto;
 
+use OrillaCart\Shared\Security\Shows;
+
 /**
  * The shop's sales over a period, against the period it is compared with.
  */
+#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class SalesReport
 {
     /**

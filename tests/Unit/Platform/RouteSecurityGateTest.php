@@ -264,6 +264,33 @@ final class RouteSecurityGateTest extends TestCase
         self::assertSame(self::LIMITED_BY_THE_ACTION, $unguarded, 'A public write names a guard: #[Route(…, guard: …)].');
     }
 
+    /**
+     * PLAN 1154: the list above was trusted, and the agents' catalog search, a POST, was limited by nothing. Each
+     * route on it has an action that counts every call: a rate limiter hit, not only on a change. A payment
+     * provider's notification is the one checked by the provider's signature instead, which no caller can make.
+     */
+    public function testTheActionsThatLimitThemselvesDoSoOnEveryCall(): void
+    {
+        $unlimited = [];
+        foreach ($this->routes() as $route) {
+            foreach ($route->methods as $method) {
+                $name = "{$method} {$route->path}";
+                if (!\in_array($name, self::LIMITED_BY_THE_ACTION, true) || $name === 'POST /payments/{gateway}/webhook') {
+                    continue;
+                }
+                $file = class_exists($route->action) ? new \ReflectionClass($route->action)->getFileName() : false;
+                $source = $file === false ? '' : (string) file_get_contents($file);
+                $hits = preg_match_all('/[^;{}]*->hit\(/', $source, $statements);
+                $conditional = array_filter($statements[0], static fn(string $statement): bool => preg_match('/\$changes\b|CHANGES/', $statement) === 1);
+                if ($hits === 0 || $conditional !== []) {
+                    $unlimited[] = $name;
+                }
+            }
+        }
+
+        self::assertSame([], $unlimited, 'an action that limits its public route itself counts every call to it, not only its changes');
+    }
+
     public function testThePublicRoutesAreTheKnownOnes(): void
     {
         $public = [];

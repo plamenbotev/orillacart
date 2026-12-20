@@ -26,5 +26,7 @@ final readonly class DiscountRequest
         public string $rate = '1',
         /** @var list<string>|null the automatic discounts that may apply, by code: an order edited keeps its own; null for every one the shop has now */
         public ?array $automatic = null,
+        /** The moment the coupons are judged at: their dates, as the rest of the order is priced (PLAN 1129); null for now. */
+        public ?\DateTimeImmutable $at = null,
     ) {}
 }

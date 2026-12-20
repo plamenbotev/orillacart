@@ -9,6 +9,7 @@ use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\ReportDay;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Security\Shows;
 
 /**
@@ -20,7 +21,7 @@ final readonly class SettingsView
     /**
      * @param list<string> $weightUnits
      * @param list<string> $dimensionUnits
-     * @param list<string> $sellTo            countries the shop sells to; empty for everywhere
+     * @param list<string>|null $sellTo       countries the shop sells to; null for everywhere, as an update says it
      * @param list<string> $currencyPositions
      */
     public function __construct(
@@ -38,7 +39,7 @@ final readonly class SettingsView
         public string $currencyPosition = 'after_space',
         public bool $catalogOnly = false,
         public bool $hidePrices = false,
-        public array $sellTo = [],
+        public ?array $sellTo = null,
         public array $currencyPositions = [],
         public bool $showLowestPrice = false,
         /** The shop's choice of fewer decimals than the currency has; null for the currency's own. */
@@ -65,6 +66,17 @@ final readonly class SettingsView
         public string $guestsAtUnpaidLimit = 'confirm_email',
     ) {}
 
+    /**
+     * The decimals amounts in a currency are priced, charged, split and refunded in: the shop's choice for its own
+     * (whole forints, as PayPal takes them), ISO 4217's for any other. The one owner of a shop's money decimals: a
+     * share of a line, a gift card or a refund's tax rounded to ISO's beside it is 966.67 Ft in a shop of whole
+     * forints (PLAN 1131). Not ISO's minor units of a payment API: those are MinorUnits'.
+     */
+    public function decimalsOf(string $currency): int
+    {
+        return $currency === $this->currency ? $this->priceDecimals : new Currency($currency)->decimals();
+    }
+
     public static function fromSettings(StoreSettings $settings): self
     {
         return new self(
@@ -81,7 +93,7 @@ final readonly class SettingsView
             $settings->currencyPosition->value,
             $settings->catalogOnly,
             $settings->hidePrices,
-            $settings->sellTo,
+            $settings->sellTo === [] ? null : $settings->sellTo,
             CurrencyPosition::values(),
             $settings->showLowestPrice,
             $settings->fewerDecimals,
@@ -98,5 +110,11 @@ final readonly class SettingsView
             $settings->unpaidOrdersEach,
             $settings->guestsAtUnpaidLimit->value,
         );
+    }
+
+    /** Whether the shop sells to a country: every country when it names none. */
+    public function sellsTo(string $country): bool
+    {
+        return $this->sellTo === null || \in_array($country, $this->sellTo, true);
     }
 }

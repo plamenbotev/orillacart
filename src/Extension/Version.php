@@ -56,6 +56,7 @@ final class Version
      * 34: closing a payment the customer has not finished before the order is paid again (Payment\ClosesPayments).
      * 35: where an order came from, such as the AI agent's platform that prepared it (Order\OrderSummary::$source).
      * 36: finding a refund at the provider by the shop's id for it, before it is sent again (Payment\FindsRefunds).
+     * 37: a courier's sure refusal of a booking, after which the shop lets the items go (Shipping\ShipmentRefused).
      */
-    public const int CURRENT = 36;
+    public const int CURRENT = 37;
 }

@@ -201,8 +201,12 @@ final readonly class PaymentOutcomes
         $confirmed = $this->confirmed($gatewayId, $gateway, $outcome);
         // Acted on and remembered in one transaction: an event that broke on the way is handled when the provider
         // sends it again, and two copies at once act once (the second is refused as remembered already).
-        $this->transactions->run(function () use ($gatewayId, $gateway, $confirmed, $eventId): void {
-            $this->act($gatewayId, $gateway, $confirmed);
+        // Which payment it is, found before the transaction: its first read of the payment is the one that locks it
+        // (PLAN 1127). A read before the lock fixes what the transaction sees of every row, so the order's other
+        // payments, read after waiting for the lock, were read as they were before it.
+        $paymentId = $this->paymentOf($gatewayId, $confirmed);
+        $this->transactions->run(function () use ($gatewayId, $gateway, $confirmed, $eventId, $paymentId): void {
+            $this->act($gatewayId, $gateway, $confirmed, $paymentId === null ? null : $this->payments->find($paymentId, true));
             if ($eventId !== null) {
                 $this->handled->remember(new NotifiedEvent($gatewayId, $eventId, $this->clock->now()));
             }
@@ -234,14 +238,25 @@ final readonly class PaymentOutcomes
         return $checked->reference === $reference ? $checked : null;
     }
 
-    private function act(string $gatewayId, PaymentGateway&HandlesNotifications $gateway, ?PaymentOutcome $outcome): void
+    /** The payment the provider's word is about: by the shop's reference, or a refund's or dispute's by its transaction. */
+    private function paymentOf(string $gatewayId, ?PaymentOutcome $outcome): ?int
     {
         if ($outcome === null) {
-            return;
+            return null;
         }
         $payment = $outcome->reference === '' ? null : $this->payments->findByReference($gatewayId, $outcome->reference);
         if ($payment === null && $outcome->transactionId !== null && \in_array($outcome->status, [PaymentOutcome::REFUNDED, PaymentOutcome::DISPUTED], true)) {
             $payment = $this->payments->findByTransaction($gatewayId, $outcome->transactionId);
+        }
+
+        return $payment?->id();
+    }
+
+    /** @param Payment|null $payment the payment, locked */
+    private function act(string $gatewayId, PaymentGateway&HandlesNotifications $gateway, ?PaymentOutcome $outcome, ?Payment $payment): void
+    {
+        if ($outcome === null) {
+            return;
         }
         if ($payment === null || PaymentAccount::left($payment, $gateway, $this->settings($gatewayId))) {
             return;
@@ -292,8 +307,13 @@ final readonly class PaymentOutcomes
                 continue;
             }
             // Made in another account or mode (PayPal's sandbox, say) than the settings point at now: asking there
-            // would read it as unknown and cancel its order.
-            if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {
+            // would read it as unknown and cancel its order. One whose account cannot be told now waits for the next round.
+            try {
+                if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {
+                    continue;
+                }
+            } catch (PaymentProviderUnavailable $e) {
+                $this->logger->warning('Payment {payment} could not be checked at {gateway}: {message}', ['payment' => $payment->id(), 'gateway' => $payment->gateway(), 'message' => $e->getMessage()]);
                 continue;
             }
             ++$asked;

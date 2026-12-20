@@ -12,6 +12,7 @@ use OrillaCart\Search\Application\Dto\DocumentVariant;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 
 /**
  * Keeps documents in the database engine's tables: one row per product and language it has words in, one per
@@ -52,7 +53,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
                     (int) $document->featured,
                     (int) $document->onSale,
                     $document->menuOrder,
-                    $document->publishedAt->format('Y-m-d H:i:s'),
+                    UtcDateTimeType::text($document->publishedAt),
                 ];
             }
             foreach ($document->variants as $variant) {

@@ -39,6 +39,7 @@ final class ExemptionCertificatesTest extends TestCase
     private RecordingExemptionMail $mail;
     private MockClock $clock;
     private int $customer;
+    private ImmediateTransactions $transactions;
 
     protected function setUp(): void
     {
@@ -50,8 +51,8 @@ final class ExemptionCertificatesTest extends TestCase
         $this->settings->save(new TaxSettings(TaxBasis::ShippingAddress, null, acceptsCertificates: true));
         $this->files = new TemporaryPrivateFiles();
         $this->mail = new RecordingExemptionMail();
-        $this->mail->transactions = new ImmediateTransactions();
-        $this->certificates = new ExemptionCertificates($records, $this->settings, $accounts, $this->files, new SafeUploadInspector(), $this->mail, $this->clock, $this->mail->transactions, new SofiaCalendar());
+        $this->mail->transactions = $this->transactions = new ImmediateTransactions();
+        $this->certificates = new ExemptionCertificates($records, $this->settings, $accounts, $this->files, new SafeUploadInspector(), $this->mail, $this->clock, $this->mail->transactions, new SofiaCalendar(), $this->mail->transactions);
         $records->transactions = $this->mail->transactions;
         $this->exemptions = new TaxExemptions($records, $accounts, $this->clock, new SofiaCalendar(), $this->mail->transactions);
     }
@@ -96,6 +97,32 @@ final class ExemptionCertificatesTest extends TestCase
         $this->certificates->forgetCustomer($this->customer);
         self::assertCount(1, $this->files->deleted, 'the copy goes with the account');
         self::assertSame([], $this->certificates->mine($this->customer));
+    }
+
+    /**
+     * PLAN 1151: a customer's erasure that is rolled back after the certificates were forgotten (another part of it
+     * refused) keeps their copies: the files go once the deletion is kept. Before, they were deleted right after
+     * the certificates' own transaction, and a rollback brought back rows naming files that were gone.
+     */
+    public function testTheCopiesStayWhenTheErasureAroundThemIsRolledBack(): void
+    {
+        $sent = $this->send();
+
+        try {
+            $this->transactions->run(function (): never {
+                $this->certificates->forgetCustomer($this->customer);
+
+                throw new \DomainException('Another part of the erasure was refused.');
+            });
+        } catch (\DomainException) {
+        }
+
+        self::assertSame([], $this->files->deleted, 'the copy stays with the certificate the rollback kept');
+        self::assertSame([$sent->id], array_map(static fn($view): int => $view->id, $this->certificates->mine($this->customer)));
+        self::assertNotNull($this->certificates->file($this->customer, $sent->id));
+
+        $this->transactions->run(fn() => $this->certificates->forgetCustomer($this->customer));
+        self::assertCount(1, $this->files->deleted, 'once the erasure is kept');
     }
 
     public function testRefusesWhatCannotBeACertificate(): void

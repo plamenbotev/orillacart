@@ -195,6 +195,29 @@ final class AbandonedCartsTest extends TestCase
         self::assertSame(2, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['totals']['abandoned'], 'counted all the same');
     }
 
+    /** PLAN 1153: a customer made to try the shop out (design 62) is not counted, and a test order wins nothing back. */
+    public function testTestCustomersLeaveNoCartCountedAndATestOrderRecoversNone(): void
+    {
+        $tester = $this->shop->accounts->add('tester@example.com');
+        $this->shop->accounts->markTest($tester);
+        $this->atCheckout('tester@example.com', true, $tester);
+        $customer = $this->shop->accounts->add('ada@example.com');
+        $ada = $this->atCheckout('ada@example.com', false, $customer);
+        $this->shop->clock->modify('+5 hours');
+
+        self::assertSame(0, $this->shop->cartReminders->run(), 'the tester is not reminded');
+        [$from, $until] = $this->today();
+        self::assertSame(1, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['totals']['abandoned'], 'only the real customer\'s cart counts');
+
+        // Ada's account is made a tester's after her cart was counted: her order is a test order, and wins nothing back.
+        $this->shop->accounts->markTest($customer);
+        $order = $this->shop->checkout->placeOrder($ada, new PlaceOrder('ada@example.com', $this->address(), payment: 'bank_transfer'));
+        self::assertTrue($this->shop->orders->order($order->number)->test, 'a test order');
+        $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
+
+        self::assertSame(0, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['totals']['recovered']);
+    }
+
     public function testStaffWhoMayNotLookAtCustomersSeeTheCartsWithoutWhoseTheyWere(): void
     {
         $this->atCheckout('ada@example.com', true);

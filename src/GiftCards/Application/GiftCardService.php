@@ -31,6 +31,7 @@ use OrillaCart\Payment\Application\StoreCredit;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Users\UserNames;
 use Psr\Clock\ClockInterface;
@@ -245,13 +246,13 @@ final readonly class GiftCardService implements StoreCredit
     /** A time the shop manager gave without a zone, such as the end of a day, is the shop's time. */
     private function day(string $at): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($at, $this->calendar->timezone());
+        return ShopTime::moment($at, $this->calendar->timezone());
     }
 
     /** @param string|null $locale the reader's language; null for the site's */
     private function send(GiftCard $card, GiftCardCode $code, ?string $locale = null): bool
     {
-        return $card->recipientEmail() !== '' && $this->mail->send(GiftCardLetter::ofBalance($card, $code, $locale));
+        return $card->recipientEmail() !== '' && $this->mail->send(GiftCardLetter::ofBalance($card, $code, $locale, $this->calendar->timezone()));
     }
 
     private function detail(GiftCard $card): GiftCardDetailView

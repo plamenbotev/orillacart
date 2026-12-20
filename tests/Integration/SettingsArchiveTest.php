@@ -175,4 +175,34 @@ final class SettingsArchiveTest extends RestTestCase
             wp_delete_post($post, true);
         }
     }
+
+    /**
+     * PLAN 1139: each section was written and kept as it came, so a failure halfway kept the sections before it.
+     * The file is checked and written in one transaction: a failure keeps none of it.
+     */
+    public function testAnImportThatFailsHalfwayKeepsNothing(): void
+    {
+        self::assertSame(200, $this->request('PUT', '/review-settings', ['policy' => 'off'], nonce: true)->get_status());
+        $file = $this->data($this->request('GET', '/settings-archive'));
+        self::assertIsArray($file['settings']);
+        $file['settings']['reviews'] = ['policy' => 'buyers'];
+        $file['settings']['storefront'] = \is_array($file['settings']['storefront'] ?? null) ? $file['settings']['storefront'] : [];
+        $fails = static function (mixed $value): mixed {
+            if (\is_array($value)) {
+                throw new \RuntimeException('the database went away');
+            }
+
+            return $value;
+        };
+        add_filter('pre_update_option_orillacart_storefront', $fails);
+        // The shop logs the failure it answers with.
+        $this->expectOutputRegex('/the database went away/');
+        try {
+            self::assertSame(500, $this->request('PUT', '/settings-archive', self::body($file), nonce: true)->get_status());
+        } finally {
+            remove_filter('pre_update_option_orillacart_storefront', $fails);
+        }
+
+        self::assertSame(['policy' => 'off'], get_option('orillacart_reviews'), 'the section before the failure is not kept');
+    }
 }

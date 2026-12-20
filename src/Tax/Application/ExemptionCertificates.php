@@ -15,6 +15,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tax\Application\Dto\AccountTaxExemptionView;
 use OrillaCart\Tax\Application\Dto\ApproveTaxExemption;
@@ -51,6 +52,7 @@ final readonly class ExemptionCertificates
         private ClockInterface $clock,
         private Transactions $transactions,
         private ShopCalendar $calendar,
+        private OnceKept $kept,
     ) {}
 
     public function accepts(): bool
@@ -258,11 +260,17 @@ final readonly class ExemptionCertificates
         return $exemption;
     }
 
+    /**
+     * The copy goes once the removal of its exemption is kept (PLAN 1151): a removal inside other work, a customer's
+     * erasure, may still be rolled back after the exemptions' own transaction, and the row it brings back would name
+     * a file that is gone.
+     */
     private function forgetFile(TaxExemption $exemption): void
     {
         $file = $exemption->file();
         if ($file !== null) {
-            $this->files->delete($file['key']);
+            $key = $file['key'];
+            $this->kept->defer(fn() => $this->files->delete($key));
         }
     }
 

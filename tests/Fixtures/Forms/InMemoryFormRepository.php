@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Forms;
 use OrillaCart\Forms\Domain\Form;
 use OrillaCart\Forms\Domain\FormPlacement;
 use OrillaCart\Forms\Domain\FormRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryFormRepository implements FormRepository
 {
@@ -34,6 +35,7 @@ final class InMemoryFormRepository implements FormRepository
 
     public function save(Form $form): void
     {
+        MappedKeys::refuseTooLong($form);
         $id = new \ReflectionProperty(Form::class, 'id');
         if ($id->getValue($form) === null) {
             $id->setValue($form, $this->next++);

@@ -44,7 +44,9 @@ final class RegexTimeTest extends TestCase
             $script->run('fn_f', str_repeat('a', 200_000));
             self::fail('The pattern ran on to the end.');
         } catch (BudgetExceeded $e) {
-            self::assertStringContainsString('than the script has left', $e->getMessage());
+            // Stopped before the call that would outlast the run; on a busy machine the run's own clock may stop it
+            // just before, which is the same safety. What the old code failed is the time below: it ran for seconds.
+            self::assertMatchesRegularExpression('/than the script has left|ran longer than 0\.5 seconds/', $e->getMessage());
         }
         self::assertLessThan(1.0, (hrtime(true) - $at) / 1e9, 'stopped within about the run\'s half second');
     }

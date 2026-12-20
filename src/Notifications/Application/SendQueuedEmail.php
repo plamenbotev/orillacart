@@ -8,8 +8,10 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
+use OrillaCart\Notifications\Domain\QueuedMails;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -21,20 +23,37 @@ use Psr\Clock\ClockInterface;
  * order or a reserved address is still held. A mail the mail system refused is tried again after 1, 4, 16 and 64
  * minutes, then failed for the shop to look at. As with the order emails, a mail the mail system took is marked
  * sent, so a job run again never sends it twice.
+ *
+ * The email itself waits sealed in its own row (QueuedMail); the job names only that row, the kind of email and its
+ * order (PLAN 1148): a job's payload is shown in the jobs screens and kept unsealed.
  */
-final readonly class SendQueuedEmail implements JobHandler
+final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
 {
     public const string TYPE = 'mail.queued';
+
+    /** A queued email whose job was given up is kept as long as the failed job, then forgotten. */
+    public const string KEEP = 'P31D';
 
     public function __construct(
         private Mailer $mailer,
         private SentEmails $sent,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private QueuedMails $mails,
     ) {}
 
     /**
-     * The email as the job keeps it: its files' bytes in base64, as the payload is JSON.
+     * The job of an email kept as the given row: its id, and what the overview says the email is.
+     *
+     * @return array{mail: int, kind: ?string, order: ?int}
+     */
+    public static function job(int $mail, Email $email): array
+    {
+        return ['mail' => $mail, 'kind' => $email->kind, 'order' => $email->orderNumber];
+    }
+
+    /**
+     * The email as its row keeps it: its files' bytes in base64, as the column is JSON.
      *
      * @return array<string, mixed>
      */
@@ -55,7 +74,7 @@ final readonly class SendQueuedEmail implements JobHandler
     }
 
     /**
-     * The email a job keeps; null when the payload is not one.
+     * The email as it was kept (payload()); null when the array is not one.
      *
      * @param array<string, mixed> $payload
      */
@@ -120,9 +139,13 @@ final readonly class SendQueuedEmail implements JobHandler
 
     private function send(QueuedJob $job): ?JobOutcome
     {
-        $email = self::email($job->payload);
+        $row = \is_int($job->payload['mail'] ?? null) ? $job->payload['mail'] : null;
+        if ($row === null) {
+            return JobOutcome::fail('The job names no email.');
+        }
+        $email = self::email($this->mails->find($row)?->email() ?? []);
         if ($email === null) {
-            return JobOutcome::fail('The job holds no email.');
+            return JobOutcome::fail('The email is no longer kept: its recipient was erased, or it waited longer than a month.');
         }
         $mark = "queued:{$job->id}:{$job->version}";
         if ($this->sent->wasSent($mark)) {
@@ -132,14 +155,43 @@ final readonly class SendQueuedEmail implements JobHandler
             return JobOutcome::retry('The mail system refused the email.');
         }
         try {
-            $this->transactions->run(function () use ($mark): void {
+            $this->transactions->run(function () use ($mark, $row): void {
                 $this->sent->remember(new SentEmail($mark, $this->clock->now()));
+                $this->mails->forget($row);
             });
         } catch (\Throwable) {
             return JobOutcome::fail('The email went to the mail system, but marking it sent failed, so it is not sent again: it may have arrived.');
         }
 
         return null;
+    }
+
+    /**
+     * The emails kept for jobs given up a month ago.
+     *
+     * @return int how many were forgotten
+     */
+    public function forgetLeft(): int
+    {
+        return $this->transactions->run(fn(): int => $this->mails->forgetBefore($this->clock->now()->sub(new \DateInterval(self::KEEP))));
+    }
+
+    /**
+     * The emails waiting for a person erased: they are not written to afterwards.
+     */
+    public function forgetAbout(string $mark): void
+    {
+        if ($mark !== '') {
+            $this->transactions->run(fn(): int => $this->mails->forgetAbout($mark));
+        }
+    }
+
+    /**
+     * Only the row's id, the kind and the order.
+     */
+    public function shownPayload(array $payload): array
+    {
+        return array_intersect_key($payload, ['mail' => true, 'kind' => true, 'order' => true]);
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

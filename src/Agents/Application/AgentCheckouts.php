@@ -32,6 +32,7 @@ use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderSource;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Domain\InvalidFields;
+use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -488,16 +489,27 @@ final readonly class AgentCheckouts
         });
     }
 
-    /** The order the buyer placed from a session's cart (CartOrdered). */
+    /**
+     * The order the buyer placed from a session's cart (CartOrdered). A test order (design 62) ends the session as
+     * any does, but is no agent's sale: it is not counted, nor told (PLAN 1153).
+     */
     public function ordered(int $cartId, int $orderId): void
     {
-        $platform = $this->transactions->run(function () use ($cartId, $orderId): ?string {
+        try {
+            $test = $this->orders->order($orderId)->test;
+        } catch (OrderNotFound) {
+            $test = false;
+        }
+        $platform = $this->transactions->run(function () use ($cartId, $orderId, $test): ?string {
             $session = $this->sessions->forCart($cartId);
             if ($session === null || $session->isFinal()) {
                 return null;
             }
             $session->ordered($orderId, $this->clock->now());
             $this->sessions->save($session);
+            if ($test) {
+                return null;
+            }
             $this->counted($session, AgentActivityDay::COMPLETED);
             // The order says which platform prepared it (PLAN 669): the host of the agent's profile.
             $platform = parse_url($session->agent(), \PHP_URL_HOST);
@@ -1020,11 +1032,11 @@ final readonly class AgentCheckouts
     /** @return array<string, mixed> */
     private function line(CartLineView $line, ?\OrillaCart\Checkout\Application\Dto\CheckoutLineView $priced, string $currency): array
     {
-        $total = $this->minor($priced->total ?? $line->total, $currency);
+        $total = MinorUnits::of(Money::of($priced->total ?? $line->total), $currency);
 
         return [
             'id' => 'li_' . $line->id,
-            'item' => ['id' => 'prod_' . $line->productId . ($line->variationId === null ? '' : '_var_' . $line->variationId), 'title' => $line->name, 'price' => $this->minor($priced->unitPrice ?? $line->unitPrice, $currency)],
+            'item' => ['id' => 'prod_' . $line->productId . ($line->variationId === null ? '' : '_var_' . $line->variationId), 'title' => $line->name, 'price' => MinorUnits::of(Money::of($priced->unitPrice ?? $line->unitPrice), $currency)],
             'quantity' => $line->quantity,
             'totals' => [['type' => 'subtotal', 'amount' => $total], ['type' => 'total', 'amount' => $total]],
         ];
@@ -1043,18 +1055,18 @@ final readonly class AgentCheckouts
                 $fees = $fees->add(Money::of($fee));
             }
         }
-        $totals = [['type' => 'subtotal', 'amount' => $this->minor($view->subtotal, $view->currency)]];
+        $totals = [['type' => 'subtotal', 'amount' => MinorUnits::of(Money::of($view->subtotal), $view->currency)]];
         if (!Money::of($view->discount)->isZero()) {
-            $totals[] = ['type' => 'discount', 'amount' => $this->minor($view->discount, $view->currency)];
+            $totals[] = ['type' => 'discount', 'amount' => MinorUnits::of(Money::of($view->discount), $view->currency)];
         }
         if ($view->needsShipping) {
-            $totals[] = ['type' => 'fulfillment', 'amount' => $this->minor($view->shipping, $view->currency)];
+            $totals[] = ['type' => 'fulfillment', 'amount' => MinorUnits::of(Money::of($view->shipping), $view->currency)];
         }
         if (!$fees->isZero()) {
-            $totals[] = ['type' => 'fee', 'amount' => $this->minor($fees->toFixed(), $view->currency)];
+            $totals[] = ['type' => 'fee', 'amount' => MinorUnits::of($fees, $view->currency)];
         }
-        $totals[] = ['type' => 'tax', 'amount' => $this->minor($tax->toFixed(), $view->currency)];
-        $totals[] = ['type' => 'total', 'amount' => $this->minor($view->total, $view->currency)];
+        $totals[] = ['type' => 'tax', 'amount' => MinorUnits::of($tax, $view->currency)];
+        $totals[] = ['type' => 'total', 'amount' => MinorUnits::of(Money::of($view->total), $view->currency)];
 
         return $totals;
     }
@@ -1078,7 +1090,7 @@ final readonly class AgentCheckouts
             $group = [
                 'id' => 'group_1',
                 'line_item_ids' => $ids,
-                'options' => array_map(fn(ShippingChoiceView $o): array => ['id' => $o->id, 'title' => $o->name, 'description' => $o->carrier, 'totals' => [['type' => 'total', 'amount' => $this->minor($o->total, $currency)]]], $view->shippingOptions),
+                'options' => array_map(fn(ShippingChoiceView $o): array => ['id' => $o->id, 'title' => $o->name, 'description' => $o->carrier, 'totals' => [['type' => 'total', 'amount' => MinorUnits::of(Money::of($o->total), $currency)]]], $view->shippingOptions),
             ];
             if ($session->shippingOption() !== null) {
                 $group['selected_option_id'] = $session->shippingOption();
@@ -1087,12 +1099,6 @@ final readonly class AgentCheckouts
         }
 
         return ['methods' => [$method]];
-    }
-
-    /** An amount in the currency's smallest unit, as UCP counts it. */
-    private function minor(string $amount, string $currency): int
-    {
-        return (int) str_replace(['.', '-'], '', Money::of($amount)->format($this->currencies->decimals($currency))) * (str_starts_with(trim($amount), '-') ? -1 : 1);
     }
 
     /** A question of the shop's checkout in words: what it asks, whether it must be answered, what may be chosen. */

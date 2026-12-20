@@ -14,16 +14,20 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchRefunds,
+	fetchRefundWorth,
+	giveBackPayment,
 	giveUpRefund,
 	orderKeys,
 	type Order,
 	type OrderLine,
 	type OrderRefunds,
 	type Refund,
+	type RefundWorth,
+	type SurplusPayment,
 	refundOrder,
 	retryRefund,
 } from './api';
-import { currencyDecimals, money, roundDecimal } from '../shared/money';
+import { amountDecimals, money, roundDecimal } from '../shared/money';
 import { when } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
 import { reload, remember, useServer } from '../shared/query';
@@ -40,21 +44,13 @@ interface RefundsCardProps {
 
 /**
  * @param value    An amount.
- * @param decimals The decimals of the order's currency, as refunds are made in.
+ * @param decimals The decimals the shop charges the order's currency in.
  * @return The amount to those decimals.
  */
 const decimal = ( value: number, decimals: number ) =>
 	// Through six decimals first, which a sum of prices fits, then exactly: 1.005 is 1.01, as checkout has it.
 	roundDecimal( value.toFixed( 6 ), decimals ) ?? value.toFixed( decimals );
 
-/**
- * What the chosen items and shipping cost the customer, tax included and discounts taken off: the amount the
- * form suggests. With prices that include tax, the tax is in them already.
- *
- * @param order      The order.
- * @param quantities Items to refund by line position.
- * @param shipping   Whether the shipping charge is refunded.
- */
 /**
  * The lines refunds name so many of, with their places: the items, then the charges (a deposit, gift wrapping).
  *
@@ -72,72 +68,24 @@ export function byQuantity(
 }
 
 /**
- * The quantities with the charges for the items set to go with them: of a charge for some products (a deposit
- * for the bottles), the share of it the items of those refunded before and now come to, less what of it was.
+ * The items chosen without the charges set by hand: once the items change, the charges that go with them are the
+ * server's to add again.
  *
  * @param order      The order.
- * @param quantities Items to refund by line position.
+ * @param quantities Lines to refund by position.
  */
-export function withCharges(
+function itemsAlone(
 	order: Order,
 	quantities: Record< number, number >
 ): Record< number, number > {
-	const next = { ...quantities };
-	for ( const charge of order.charges ?? [] ) {
-		const forProducts = charge.charge?.for_product_ids ?? [];
-		if ( charge.type !== 'charge' || forProducts.length === 0 ) {
-			continue;
-		}
-		let of = 0;
-		let gone = 0;
-		order.lines.forEach( ( line, position ) => {
-			if ( forProducts.includes( line.product_id ) ) {
-				of += line.quantity;
-				gone +=
-					line.refunded_quantity + ( quantities[ position ] ?? 0 );
-			}
-		} );
-		const share =
-			of < 1
-				? 0
-				: Math.min(
-						charge.quantity,
-						Math.floor(
-							( Math.min( gone, of ) * charge.quantity ) / of
-						)
-					);
-		next[ charge.position ?? 0 ] = Math.max(
-			0,
-			share - charge.refunded_quantity
-		);
-	}
-	return next;
-}
-
-export function suggestedAmount(
-	order: Order,
-	quantities: Record< number, number >,
-	shipping: boolean
-): number {
-	const added = order.prices_include_tax ? 0 : 1;
-	let amount = 0;
-	byQuantity( order ).forEach( ( { line, position } ) => {
-		const quantity = quantities[ position ] ?? 0;
-		if ( quantity > 0 ) {
-			amount +=
-				( ( Number( line.total ) -
-					Number( line.discount ?? 0 ) +
-					added * Number( line.tax ) ) *
-					quantity ) /
-				line.quantity;
-		}
-	} );
-	if ( shipping ) {
-		amount +=
-			Number( order.shipping_total ) +
-			added * Number( order.shipping_tax );
-	}
-	return amount;
+	const charges = byQuantity( order )
+		.filter( ( { line } ) => line.type === 'charge' )
+		.map( ( { position } ) => position );
+	return Object.fromEntries(
+		Object.entries( quantities ).filter(
+			( [ position ] ) => ! charges.includes( Number( position ) )
+		)
+	);
 }
 
 const METHOD_LABELS: Record< Refund[ 'method' ], string > = {
@@ -192,6 +140,21 @@ export function RefundsCard( {
 			reason.trim() !== ''
 	);
 
+	// The items chosen, and any charge set by hand; the server adds the charges that go with the items.
+	const named = Object.entries( quantities )
+		.filter( ( [ , count ] ) => count > 0 )
+		.map( ( [ line, count ] ) => ( {
+			line: Number( line ),
+			quantity: count,
+		} ) );
+	const chosen = named.length > 0 || shipping;
+	// What they are worth is the server's answer, as a return of them would give back (PLAN 1133).
+	const worth = useServer< RefundWorth >(
+		orderKeys.part( order.number, 'refund-worth', named, shipping ),
+		() => fetchRefundWorth( order.number, { lines: named, shipping } ),
+		{ enabled: chosen, keepPrevious: true, onError }
+	).data;
+
 	if ( state === null ) {
 		return <Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />;
 	}
@@ -200,13 +163,27 @@ export function RefundsCard( {
 	}
 
 	const refundable = Number( state.refundable );
-	const suggested = Math.min(
-		refundable,
-		suggestedAmount( order, quantities, shipping )
-	);
-	const decimals = currencyDecimals( order.currency );
-	const value = amount ?? decimal( suggested, decimals );
-	const items = Object.values( quantities ).some( ( count ) => count > 0 );
+	const decimals = amountDecimals( order.currency );
+	let suggested = '0';
+	if ( chosen ) {
+		suggested =
+			worth === undefined
+				? ''
+				: ( roundDecimal( worth.amount, decimals ) ?? worth.amount );
+	}
+	const value = amount ?? suggested;
+	// What goes back of a line: as chosen, or for a charge not set by hand, as much as goes with its items.
+	const going = ( position: number ) => {
+		const set = quantities[ position ] ?? 0;
+		if ( set > 0 || ! chosen ) {
+			return set;
+		}
+		return (
+			worth?.lines.find( ( line ) => line.line === position )?.quantity ??
+			0
+		);
+	};
+	const items = named.length > 0;
 	const throughProvider = state.provider !== null && how === 'provider';
 
 	const run = ( work: Promise< OrderRefunds >, message: string ) => {
@@ -230,12 +207,7 @@ export function RefundsCard( {
 		run(
 			refundOrder( order.number, {
 				amount: value,
-				lines: Object.entries( quantities )
-					.filter( ( [ , count ] ) => count > 0 )
-					.map( ( [ line, count ] ) => ( {
-						line: Number( line ),
-						quantity: count,
-					} ) ),
+				lines: named,
 				shipping,
 				restock: items && restock,
 				reason,
@@ -310,6 +282,35 @@ export function RefundsCard( {
 						) ) }
 					</ul>
 				) }
+				{ ( state.surplus ?? [] ).map( ( payment ) => (
+					<SurplusRow
+						key={ payment.id }
+						payment={ payment }
+						busy={ busy }
+						onGiveBack={ () =>
+							confirm(
+								sprintf(
+									/* translators: 1: amount, 2: payment method */
+									__(
+										'Give %1$s back to the customer through %2$s? The money leaves at once; the order stays as it is.',
+										'orillacart'
+									),
+									money( payment.left, payment.currency ),
+									payment.method
+								),
+								() =>
+									run(
+										giveBackPayment( payment.id ),
+										__(
+											'The second payment was given back.',
+											'orillacart'
+										)
+									),
+								__( 'Give it back', 'orillacart' )
+							)
+						}
+					/>
+				) ) }
 				{ refundable > 0 &&
 					state.paid &&
 					may( 'orillacart_refunds' ) && (
@@ -345,7 +346,7 @@ export function RefundsCard( {
 												left
 											) }
 											value={ String(
-												quantities[ position ] ?? 0
+												going( position )
 											) }
 											onChange={ ( count ) => {
 												const changed = {
@@ -362,11 +363,12 @@ export function RefundsCard( {
 														)
 													),
 												};
-												// An item's deposit follows it; a charge set by hand stays as set.
+												// An item's deposit follows it (the server adds it); a charge set
+												// by hand stays as set until the items change again.
 												setQuantities(
 													line.type === 'charge'
 														? changed
-														: withCharges(
+														: itemsAlone(
 																order,
 																changed
 															)
@@ -391,9 +393,11 @@ export function RefundsCard( {
 													Number(
 														order.shipping_total
 													) +
-														Number(
-															order.shipping_tax
-														),
+														( order.prices_include_tax
+															? 0
+															: Number(
+																	order.shipping_tax
+																) ),
 													decimals
 												),
 												order.currency
@@ -409,7 +413,7 @@ export function RefundsCard( {
 							<MoneyControl
 								label={ __( 'Amount to refund', 'orillacart' ) }
 								help={ __(
-									'Follows the items and shipping you chose, tax included. Change it to keep a fee, or refund an amount alone as a goodwill gesture.',
+									'What the items and shipping you chose are worth, as a return of them would give back: tax, coupons and deposits included. Change it to keep a fee, or refund an amount alone as a goodwill gesture.',
 									'orillacart'
 								) }
 								value={ value }
@@ -583,6 +587,72 @@ export function RefundsCard( {
 	);
 }
 
+/**
+ * A second payment the order did not need, and a button to give it back through its provider.
+ *
+ * @param props            The row's properties.
+ * @param props.payment    The payment.
+ * @param props.busy       Whether something is being sent.
+ * @param props.onGiveBack Asks to give it back.
+ */
+function SurplusRow( {
+	payment,
+	busy,
+	onGiveBack,
+}: {
+	payment: SurplusPayment;
+	busy: boolean;
+	onGiveBack: () => void;
+} ) {
+	const left = Number( payment.left ) > 0;
+	let help: string = __(
+		'Nothing is left of it: it was given back.',
+		'orillacart'
+	);
+	if ( left ) {
+		help = payment.given_back_here
+			? __(
+					'The order was paid by another payment: give this one back.',
+					'orillacart'
+				)
+			: __(
+					'The order was paid by another payment. Give this one back at the provider: the shop records it when the provider tells of it.',
+					'orillacart'
+				);
+	}
+	return (
+		<div className="orillacart-refunds__surplus">
+			<p>
+				<strong>
+					{ sprintf(
+						/* translators: 1: amount, 2: payment method, 3: amount left to give back */
+						__(
+							'A second payment of %1$s through %2$s (%3$s left)',
+							'orillacart'
+						),
+						money( payment.amount, payment.currency ),
+						payment.method,
+						money( payment.left, payment.currency )
+					) }
+				</strong>
+				{ payment.reference !== null && ` · ${ payment.reference }` }
+				<br />
+				<small>{ help }</small>
+			</p>
+			{ left && payment.given_back_here && (
+				<Button
+					variant="secondary"
+					isBusy={ busy }
+					disabled={ busy }
+					onClick={ onGiveBack }
+				>
+					{ __( 'Give this payment back', 'orillacart' ) }
+				</Button>
+			) }
+		</div>
+	);
+}
+
 function RefundRow( {
 	refund,
 	order,
@@ -616,6 +686,11 @@ function RefundRow( {
 			<FlexItem isBlock>
 				<strong>{ money( refund.amount, refund.currency ) }</strong>{ ' ' }
 				{ how }
+				{ refund.surplus === true &&
+					` · ${ __(
+						'a second payment given back; the order is as it was',
+						'orillacart'
+					) }` }
 				{ refund.status === 'pending' && (
 					<strong className="orillacart-refunds__pending">
 						{ ' ' }

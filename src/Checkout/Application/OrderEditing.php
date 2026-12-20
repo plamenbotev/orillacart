@@ -15,6 +15,7 @@ use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\NewOrderItems;
+use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\PriceChangeView;
@@ -24,6 +25,7 @@ use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Application\Dto\PickupPointView;
 use OrillaCart\Shipping\Application\ShippingQuotes;
@@ -46,6 +48,7 @@ final readonly class OrderEditing
         private ShippingQuotes $shipping,
         private Discounts $discounts,
         private Languages $languages,
+        private CheckoutFields $fields,
     ) {}
 
     /**
@@ -59,7 +62,7 @@ final readonly class OrderEditing
     public function shippingOptions(int $orderId): array
     {
         // Priced as kept, its gift and add-on lines, changes, charges and answers with it (PricingRequest::forOrder()).
-        return $this->pricing->price(PricingRequest::forOrder($this->orders->order($orderId)))['options'];
+        return $this->pricing->price($this->request($this->orders->order($orderId)))['options'];
     }
 
     /**
@@ -86,7 +89,7 @@ final readonly class OrderEditing
     {
         $order = $this->orderOnHold($orderId);
 
-        return $this->reprice($order, PricingRequest::forOrder($order)->withEdits($command), $userId, $command->pickupPoint);
+        return $this->reprice($order, $this->request($order)->withEdits($command), $userId, $command->pickupPoint);
     }
 
     /**
@@ -106,7 +109,7 @@ final readonly class OrderEditing
         if ($command->line !== null && !isset($order->lines[$command->line])) {
             throw new CheckoutRuleViolation('Order #%1$d has no item %2$d.', 'orillacart_invalid_price_change', values: [$orderId, $command->line + 1]);
         }
-        $request = PricingRequest::forOrder($order)->plusChange([
+        $request = $this->request($order)->plusChange([
             'kind' => $kind,
             'source' => $source ?? ($userId === null ? 'shop' : (string) $userId),
             'label' => trim($command->label),
@@ -147,7 +150,7 @@ final readonly class OrderEditing
         if ($removed === null) {
             throw new CheckoutRuleViolation('The order has no such change to its price; coupons go with their codes.', 'orillacart_unknown_price_change');
         }
-        $this->reprice($order, PricingRequest::forOrder($order)->withoutChange($change), $userId);
+        $this->reprice($order, $this->request($order)->withoutChange($change), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The change "%s" to the price was taken off.', $removed->label)), $userId);
 
         return $this->orders->order($orderId);
@@ -163,7 +166,7 @@ final readonly class OrderEditing
     public function addCharge(int $orderId, AddOrderCharge $command, ?int $userId): OrderView
     {
         $order = $this->orderOnHold($orderId);
-        $this->reprice($order, PricingRequest::forOrder($order)->plusCharge(['label' => trim($command->label), 'amount' => $command->amount, 'quantity' => $command->quantity, 'taxable' => $command->taxable, 'tax_group_id' => $command->taxGroupId, 'source' => Charge::SHOP, 'given' => true]), $userId);
+        $this->reprice($order, $this->request($order)->plusCharge(['label' => trim($command->label), 'amount' => $command->amount, 'quantity' => $command->quantity, 'taxable' => $command->taxable, 'tax_group_id' => $command->taxGroupId, 'source' => Charge::SHOP, 'given' => true]), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s added: %d × %s %s.', trim($command->label), $command->quantity, $command->amount, $order->currency)), $userId);
 
         return $this->orders->order($orderId);
@@ -183,7 +186,7 @@ final readonly class OrderEditing
         if ($removed === null) {
             throw new CheckoutRuleViolation('The order has no charge of the shop\'s there; an add-on\'s charges go with what they came with.', 'orillacart_unknown_charge');
         }
-        $this->reprice($order, PricingRequest::forOrder($order)->withoutCharge($position), $userId);
+        $this->reprice($order, $this->request($order)->withoutCharge($position), $userId);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s was taken off.', $removed->name)), $userId);
 
         return $this->orders->order($orderId);
@@ -191,7 +194,7 @@ final readonly class OrderEditing
 
     /**
      * Prices the order again as the request says, all at once or not at all: its stock and its coupons' uses are
-     * let go of, then taken again as priced.
+     * let go of, then taken again as priced. Retried whole on a deadlock: it builds what it saves from the request.
      *
      * @param string|null $pickupPoint another office or locker the shop chose; null keeps the order's
      */
@@ -205,15 +208,27 @@ final readonly class OrderEditing
         // there is for it is decided there, once the order has let go of its own.
         $answers = OutsideAnswers::gathering();
         $request = $request->answeredBy($answers);
-        $this->pricing->pickupPoint($this->pricing->price($request), $shippingAddress->country, $shippingAddress->postcode, $point);
+        $first = $this->pricing->price($request);
+        $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $point);
         $answers->seal();
+        $taking = $this->orderLines->stockOf($first);
 
-        // Priced in the customer's language, so the order's lines read as theirs did (design 51).
-        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->run(function () use ($order, $orderId, $request, $shippingAddress, $userId, $point): OrderView {
-            $this->orders->releaseStock($orderId);
-            // Its own uses do not count against the limits while it is priced again.
-            $this->discounts->release($orderId);
-            // In the order's currency, with its own automatic discounts: not ones the shop started since.
+        // Priced in the customer's language, so the order's lines read as theirs did (design 51). The rows are
+        // locked as checkout locks them: the order, the stock (its own and what it will take, at once), the
+        // customer's turn at a first order, the coupons; two at once wait for each other, and a deadlock with
+        // other work is tried again (PLAN 1146).
+        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->runRetrying(function () use ($order, $orderId, $request, $shippingAddress, $userId, $point, $taking): OrderView {
+            // The order read again, locked at this first read in the transaction (PLAN 1127): what was priced above
+            // came from a copy read before it, which another change may have overtaken while this one waited.
+            $current = $this->orderOnHold($orderId);
+            if (json_encode($this->request($current), JSON_THROW_ON_ERROR) !== json_encode($this->request($order), JSON_THROW_ON_ERROR)) {
+                throw new ChangedMeanwhile();
+            }
+            $order = $current;
+            $this->orders->releaseStock($orderId, $taking);
+            $this->discounts->lockFor(array_map(static fn(OrderDiscountView $discount): string => $discount->code, $order->discounts), $order->customerId, $order->email);
+            // In the order's currency, with its own automatic discounts: not ones the shop started since. Its own
+            // coupons' uses do not count against their limits (Discounts::apply()).
             $priced = $this->pricing->price($request);
             if ($priced['needs_shipping'] && $priced['chosen']?->id !== $request->shippingOption) {
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to its address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
@@ -221,8 +236,9 @@ final readonly class OrderEditing
             $bill = $priced['bill'];
             // The order keeps its office or locker unless the shop chose another.
             $chosenPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $point);
-
-            $this->discounts->redeem($orderId, $priced['discounts']->coupons, $order->customerId, $order->email);
+            // The new items' stock taken, then the coupons counted again.
+            $lines = $this->orderLines->orderLines($priced);
+            $this->discounts->redeemAgain($orderId, $priced['discounts']->coupons, $order->customerId, $order->email);
             foreach ($priced['discounts']->refused as $code => $reason) {
                 $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The code %s no longer applies, so the order lost it: %s', $code, $reason)), $userId);
             }
@@ -234,7 +250,7 @@ final readonly class OrderEditing
             }
 
             return $this->orders->replaceItems($orderId, new NewOrderItems(
-                $this->orderLines->orderLines($priced),
+                $lines,
                 $this->pricing->shipping($priced, $chosenPoint),
                 $priced['needs_shipping'] ? $shippingAddress : null,
                 (string) $bill->total(),
@@ -245,6 +261,12 @@ final readonly class OrderEditing
                 $priced['import']->charges ? $priced['import']->number : null,
             ), $userId);
         }));
+    }
+
+    /** The order as kept, priced again: its answers read as the form sent them (PLAN 1130). */
+    private function request(OrderView $order): PricingRequest
+    {
+        return PricingRequest::forOrder($order, $this->fields->keptValues($order->fields));
     }
 
     /**

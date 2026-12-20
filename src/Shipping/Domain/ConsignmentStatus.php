@@ -11,6 +11,11 @@ enum ConsignmentStatus: string
      * the courier is asked, outside any transaction. It becomes Booked with the courier's answer, or goes.
      */
     case Booking = 'booking';
+    /**
+     * The courier was asked to book it and never said it did not (PLAN 1138): it may have booked it. Its items stay
+     * held until the shop checked with the courier and lets it go (cancels it), so booking again cannot book them twice.
+     */
+    case Unanswered = 'unanswered';
     /** The courier booked it; it has not picked it up, or has not said so. */
     case Booked = 'booked';
     case OnTheWay = 'on_the_way';

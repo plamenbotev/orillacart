@@ -23,6 +23,7 @@ use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Ordering\Domain\TaxLine;
+use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -38,6 +39,7 @@ final readonly class OrderRefunds
         private OrderRepository $orders,
         private EventDispatcherInterface $events,
         private ClockInterface $clock,
+        private SettingsService $shop,
     ) {}
 
     /**
@@ -48,7 +50,8 @@ final readonly class OrderRefunds
      */
     public function checkRefund(int $id, RefundOrder $command): void
     {
-        $this->changes->get($id)->checkRefund(self::orderRefund($command));
+        $order = $this->changes->get($id);
+        $order->checkRefund($this->orderRefund($order, $command));
     }
 
     /**
@@ -68,7 +71,7 @@ final readonly class OrderRefunds
     private function refunded(Order $order, RefundOrder $command, string $how, ?int $userId, bool $tellCustomer, ?string $credit = null): RefundedView
     {
         $previous = $order->status();
-        $refund = self::orderRefund($command);
+        $refund = $this->orderRefund($order, $command);
         $share = $order->refund($refund);
         $this->changes->giveBack($share->taken, new StockNote(StockReason::Return, $order->id(), $userId));
         $taxes = array_map(static fn(TaxLine $tax): TaxLineView => new TaxLineView($tax->name, $tax->percent, (string) $tax->amount, $tax->code), $share->taxes);
@@ -114,7 +117,7 @@ final readonly class OrderRefunds
         });
     }
 
-    private static function orderRefund(RefundOrder $command): OrderRefund
+    private function orderRefund(Order $order, RefundOrder $command): OrderRefund
     {
         $quantities = [];
         foreach ($command->lines as $line) {
@@ -123,6 +126,6 @@ final readonly class OrderRefunds
             }
         }
 
-        return new OrderRefund(Money::of($command->amount), $quantities, $command->shipping, $command->restock);
+        return new OrderRefund(Money::of($command->amount), $this->shop->current()->decimalsOf($order->currency()), $quantities, $command->shipping, $command->restock);
     }
 }

@@ -28,6 +28,8 @@ final class FakeStripeApi implements StripeApi
     /** @var array<string, array<string, mixed>> the refunds taken, by id */
     public array $refunds = [];
     public bool $reachable = true;
+    /** @var array<string, string> the account each secret key is of; any other key is of acct_1TestShop */
+    public array $accounts = [];
     /** @var array{request: string, code: string, message: string, status?: int}|null Stripe refusing the next requests of a kind ("POST /v1/refunds"): its code and message, and the HTTP status (400 unless given) */
     public ?array $refuses = null;
     /** Stripe takes the next refunds, but the answer is lost on the way. */
@@ -96,6 +98,9 @@ final class FakeStripeApi implements StripeApi
             $this->refunds[$match[1]]['status'] = $this->refundStatus;
 
             return $this->refunds[$match[1]];
+        }
+        if ($method === 'GET' && $path === '/v1/account') {
+            return ['id' => $this->accounts[$secretKey] ?? 'acct_1TestShop', 'object' => 'account'];
         }
         if ($path === '/v1/balance') {
             return ['object' => 'balance'];

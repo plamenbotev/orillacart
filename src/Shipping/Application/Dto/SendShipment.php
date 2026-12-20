@@ -14,7 +14,7 @@ final readonly class SendShipment
 {
     /**
      * @param list<SaveParcel> $parcels at least one
-     * @param list<ShipItem>   $items   what it carries; empty for everything left to send
+     * @param list<ShipItem>|null $items   what it carries, at least one; left out (null) for everything left to send, never an empty list (PLAN 1141)
      */
     public function __construct(
         #[Assert\NotBlank]
@@ -24,7 +24,7 @@ final readonly class SendShipment
         #[Assert\Count(min: 1, max: Consignment::MAX_PARCELS)]
         public array $parcels,
         #[Assert\Valid]
-        #[Assert\Count(max: 500)]
-        public array $items = [],
+        #[Assert\Count(min: 1, max: 500)]
+        public ?array $items = null,
     ) {}
 }

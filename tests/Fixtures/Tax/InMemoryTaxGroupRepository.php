@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Tax;
 use OrillaCart\Tax\Domain\TaxGroup;
 use OrillaCart\Tax\Domain\TaxGroupRepository;
 use OrillaCart\Tax\Domain\TaxRate;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 /**
@@ -36,6 +37,7 @@ final class InMemoryTaxGroupRepository implements TaxGroupRepository
 
     public function save(TaxGroup $group): void
     {
+        MappedKeys::refuseTooLong($group);
         $this->written('A tax group');
         $id = new \ReflectionProperty(TaxGroup::class, 'id');
         if ($id->getValue($group) === null) {

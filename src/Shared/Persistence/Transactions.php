@@ -43,4 +43,14 @@ interface Transactions
      * the shop (a mail is queued with it, an outbound request waits until after it, design 79).
      */
     public function isOpen(): bool;
+
+    /**
+     * Runs the work once the outermost transaction open now ends, committed or rolled back; at once when none is
+     * open. For what must be kept whatever becomes of the work around it, such as an extension's failure counted
+     * towards stopping it and its run's log line (PLAN 1144): written inside, a refusal after it rolled them back
+     * with the rest. The work starts its own transaction if it writes.
+     *
+     * @param \Closure(): void $work
+     */
+    public function afterwards(\Closure $work): void;
 }

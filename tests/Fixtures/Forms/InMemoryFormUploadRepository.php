@@ -7,9 +7,12 @@ namespace OrillaCart\Tests\Fixtures\Forms;
 use OrillaCart\Forms\Domain\FormUpload;
 use OrillaCart\Forms\Domain\FormUploadRepository;
 use OrillaCart\Tests\Fixtures\MappedKeys;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 
 final class InMemoryFormUploadRepository implements FormUploadRepository
 {
+    use WrittenInTransactions;
+
     /** @var array<int, FormUpload> */
     public array $uploads = [];
     private int $next = 1;
@@ -70,6 +73,7 @@ final class InMemoryFormUploadRepository implements FormUploadRepository
 
     public function save(FormUpload $upload): void
     {
+        $this->written('An upload');
         MappedKeys::refuseDuplicate($upload, $this->uploads);
         $id = new \ReflectionProperty(FormUpload::class, 'id');
         if ($id->getValue($upload) === null) {
@@ -80,6 +84,7 @@ final class InMemoryFormUploadRepository implements FormUploadRepository
 
     public function remove(FormUpload $upload): void
     {
+        $this->written('An upload');
         unset($this->uploads[$upload->id()]);
     }
 }

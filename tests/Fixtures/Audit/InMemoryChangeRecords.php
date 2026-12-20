@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Audit;
 
 use OrillaCart\Audit\Domain\ChangeRecord;
 use OrillaCart\Audit\Domain\ChangeRecordRepository;
+use OrillaCart\Tests\Fixtures\MappedKeys;
 
 final class InMemoryChangeRecords implements ChangeRecordRepository
 {
@@ -14,6 +15,7 @@ final class InMemoryChangeRecords implements ChangeRecordRepository
 
     public function save(ChangeRecord $record): void
     {
+        MappedKeys::refuseTooLong($record);
         new \ReflectionProperty(ChangeRecord::class, 'id')->setValue($record, \count($this->records) + 1);
         $this->records[] = $record;
     }

@@ -185,7 +185,79 @@ final class ConsignmentsTest extends TestCase
         } catch (ShippingRuleViolation $e) {
             self::assertSame(['orillacart_courier_failed', 'The shipping method failed: An add-on bug.'], [$e->errorCode, $e->getMessage()]);
         }
-        self::assertTrue($this->shop->consignments->forOrder($placed->number)->bookable, 'nothing was booked');
+        // It may have broken after the courier booked it (PLAN 1138): the items stay held until the shop checked.
+        self::assertSame(['unanswered'], array_map(static fn($shipment): string => $shipment->status, $this->shop->consignments->forOrder($placed->number)->shipments));
+    }
+
+    /**
+     * PLAN 1138: every failure of a booking let its items go, though a timeout may come after the courier booked
+     * it: booking again booked, and paid for, the same parcel twice. Only the courier's sure refusal lets them go;
+     * no answer keeps the shipment unanswered, its items held, until the shop checked with the courier.
+     */
+    public function testABookingWithNoAnswerHoldsItsItemsUntilTheShopCheckedWithTheCourier(): void
+    {
+        $order = $this->order('express', 'cash_on_delivery');
+        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Timeout Street', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
+
+        try {
+            $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+            self::fail('the courier did not answer');
+        } catch (ShippingRuleViolation $e) {
+            self::assertSame('orillacart_courier_unanswered', $e->errorCode);
+        }
+
+        $shipments = $this->shop->consignments->forOrder($placed->number);
+        self::assertFalse($shipments->bookable, 'its items are held: booking again could book them twice');
+        self::assertSame(['unanswered'], array_map(static fn($shipment): string => $shipment->status, $shipments->shipments));
+        self::assertStringContainsString('Check with the courier', implode(' ', array_map(static fn($note): string => $note->text, $this->shop->orders->order($placed->number)->notes)));
+        try {
+            $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+            self::fail('booked twice');
+        } catch (ShippingRuleViolation $e) {
+            self::assertSame('orillacart_nothing_to_ship', $e->errorCode);
+        }
+        self::assertCount(1, $this->courier->booked, 'the courier was asked once');
+
+        // The shop checked: nothing was booked. It lets the shipment go at once, with no number to cancel.
+        $this->shop->consignments->cancel($shipments->shipments[0]->id, 7);
+        self::assertTrue($this->shop->consignments->forOrder($placed->number)->bookable);
+    }
+
+    /** PLAN 1141: no items meant every item left; it is refused, and every item is the items left out. */
+    public function testAnEmptyListOfItemsIsRefusedAndItemsLeftOutAreEverythingLeft(): void
+    {
+        $placed = $this->shop->checkout->placeOrder($this->cart(), $this->order('express', 'cash_on_delivery'));
+
+        foreach ([fn() => $this->shop->consignments->book($placed->number, new BookShipment(items: []), 7), fn() => $this->shop->consignments->send($placed->number, new SendShipment('Post', [new SaveParcel('P1')], []), 7)] as $empty) {
+            try {
+                $empty();
+                self::fail('an empty list of items');
+            } catch (ShippingRuleViolation $e) {
+                self::assertSame('orillacart_nothing_to_ship', $e->errorCode);
+            }
+        }
+        self::assertSame([], $this->courier->booked, 'the courier was not asked');
+
+        $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+        self::assertNotSame([], $booked->items);
+        self::assertSame([], $this->shop->consignments->forOrder($placed->number)->left, 'everything left went');
+    }
+
+    public function testACouriersSureRefusalLetsTheItemsGo(): void
+    {
+        $order = $this->order('express', 'cash_on_delivery');
+        $placed = $this->shop->checkout->placeOrder($this->cart(), new PlaceOrder($order->email, new AddressData('Ada', 'Lovelace', 'Nowhere', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $order->shippingOption, payment: $order->payment));
+
+        try {
+            $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+            self::fail('refused');
+        } catch (ShippingRuleViolation $e) {
+            self::assertSame(['orillacart_courier_refused', 'The courier did not book the shipment: The address is not served.'], [$e->errorCode, $e->getMessage()]);
+        }
+
+        $shipments = $this->shop->consignments->forOrder($placed->number);
+        self::assertTrue($shipments->bookable, 'nothing was booked: the items are free');
+        self::assertSame([], $shipments->shipments);
     }
 
     /**

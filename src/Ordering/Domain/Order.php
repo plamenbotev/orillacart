@@ -10,6 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\EmailAddress;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\Text;
 
 /**
@@ -190,7 +191,7 @@ class Order
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $awaitingPaymentSince = null;
 
-    #[ORM\Column(length: 100, nullable: true)]
+    #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $transactionId = null;
 
     #[ORM\Column(type: 'text')]
@@ -472,7 +473,7 @@ class Order
     {
         $own = $this->shopWords['fields'] ?? [];
 
-        return array_map(static fn(FieldAnswer $field): FieldAnswer => isset($own[$field->id]) ? new FieldAnswer($field->id, $own[$field->id]['label'], $own[$field->id]['answer']) : $field, $this->fields());
+        return array_map(static fn(FieldAnswer $field): FieldAnswer => isset($own[$field->id]) ? new FieldAnswer($field->id, $own[$field->id]['label'], $own[$field->id]['answer'], $field->value) : $field, $this->fields());
     }
 
     /** The shop's words for the way it ships now, or none where they are the customer's. */
@@ -1232,6 +1233,7 @@ class Order
      */
     public function markPaid(?string $transactionId, \DateTimeImmutable $at, ?Money $amount = null): bool
     {
+        $transactionId = ProviderId::keptOrNull($transactionId);
         if ($this->paidAt !== null) {
             return false;
         }
@@ -1258,6 +1260,22 @@ class Order
     }
 
     /**
+     * The statuses of a paid order that is no purchase: called off. The one list a query of purchases narrows by
+     * (isPurchase()).
+     */
+    public const array NOT_PURCHASED = [OrderStatus::Cancelled, OrderStatus::Failed];
+
+    /**
+     * The person bought what the order holds: it was paid, is not called off, and is no test (design 62). The one
+     * owner of "this person bought it" (PLAN 1135): a verified buyer's review, the links to review an order's items.
+     * An order refunded in full still counts: the customer had the product, and may say why it went back.
+     */
+    public function isPurchase(): bool
+    {
+        return $this->paidAt !== null && !\in_array($this->status, self::NOT_PURCHASED, true) && !$this->test;
+    }
+
+    /**
      * The statuses the shop may move the order to: those of its status, and cancelling an unpaid order being
      * fulfilled (cash on delivery the customer did not take). A paid order is never cancelled: it leaves by
      * refunding it, so the shop never keeps money for an order it called off.
@@ -1272,6 +1290,20 @@ class Order
         }
 
         return $this->paidAt === null ? $next : array_values(array_filter($next, static fn(OrderStatus $status): bool => $status !== OrderStatus::Cancelled));
+    }
+
+    /** What moving the order to the status would do (moveTo() does it so): told before it is made. */
+    public function move(OrderStatus $to): StatusMove
+    {
+        $allowed = \in_array($to, $this->nextStatuses(), true);
+
+        return new StatusMove(
+            $to,
+            $allowed,
+            $allowed && $to === OrderStatus::Completed && $this->paidAt === null,
+            $allowed && $to === OrderStatus::Cancelled,
+            $this->paidAt !== null,
+        );
     }
 
     /**
@@ -1347,7 +1379,8 @@ class Order
      */
     public function moveTo(OrderStatus $status, \DateTimeImmutable $at): array
     {
-        if (!\in_array($status, $this->nextStatuses(), true)) {
+        $move = $this->move($status);
+        if (!$move->allowed) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot become %3$s.', 'orillacart_invalid_status_change', values: [$this->id(), $this->status->phrase(), $status->phrase()]);
         }
 
@@ -1360,7 +1393,7 @@ class Order
                 // Done: the courier handed over the cash of an order paid on delivery, or the shop says the money
                 // came, if nothing came before. Recorded as paid in full, so it can be refunded.
                 $this->status = OrderStatus::Completed;
-                if ($this->paidAt === null) {
+                if ($move->recordsPayment) {
                     $this->paidAt = $at;
                     $this->callerKey = null;
                     $this->paidAmount = $this->total()->toFixed();
@@ -1406,7 +1439,7 @@ class Order
     public function paidAgain(string $transactionId): bool
     {
         if ($this->transactionId === null) {
-            $this->transactionId = $transactionId;
+            $this->transactionId = ProviderId::kept($transactionId);
             $this->index();
 
             return false;
@@ -1487,6 +1520,7 @@ class Order
      */
     public function reopenPaid(?string $transactionId, \DateTimeImmutable $at, \Closure $take, ?Money $amount = null): void
     {
+        $transactionId = ProviderId::keptOrNull($transactionId);
         if (!\in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Failed], true) || $this->paidAt !== null) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be opened again.', 'orillacart_order_not_reopenable', values: [$this->id(), $this->status->phrase()]);
         }

@@ -94,6 +94,7 @@ final class LegacyTaxRulesTest extends TestCase
                     new InMemorySettingsRepository(new StoreSettings(StoreSettings::defaults()->currency, 2, StoreSettings::defaults()->weightUnit, StoreSettings::defaults()->dimensionUnit, $case['shop'][0], $case['shop'][1])),
                     new RecordingDispatcher(),
                     new GeographyService(new InMemoryCountryRepository()),
+                    new ImmediateTransactions(),
                 ),
                 new GeographyService(new InMemoryCountryRepository()),
                 new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()),

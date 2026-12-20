@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Agents\Infrastructure\WordPress;
 
 use OrillaCart\Agents\Application\LinkCodes;
+use OrillaCart\Shared\Domain\IssuedTokens;
 
 /**
  * Link codes as transients, under the code's hash. delete_transient() says whether it deleted, so of two
@@ -20,7 +21,7 @@ final readonly class TransientLinkCodes implements LinkCodes
     public function issue(array $grant, int $seconds): string
     {
         $code = 'ulc_' . bin2hex(random_bytes(24));
-        set_transient(self::KEY . hash('sha256', $code), $grant, $seconds);
+        set_transient(self::KEY . IssuedTokens::digest($code), $grant, $seconds);
 
         return $code;
     }
@@ -30,13 +31,13 @@ final readonly class TransientLinkCodes implements LinkCodes
         if (preg_match(self::PATTERN, $code) !== 1) {
             return null;
         }
-        $key = self::KEY . hash('sha256', $code);
+        $key = self::KEY . IssuedTokens::digest($code);
         $kept = get_transient($key);
         $grant = self::grant($kept);
         if ($grant === null || !delete_transient($key)) {
             return null;
         }
-        set_transient(self::SPENT . hash('sha256', $code), ['client' => $grant['client'], 'customer' => $grant['customer']], self::SPENT_SECONDS);
+        set_transient(self::SPENT . IssuedTokens::digest($code), ['client' => $grant['client'], 'customer' => $grant['customer']], self::SPENT_SECONDS);
 
         return $grant;
     }
@@ -46,7 +47,7 @@ final readonly class TransientLinkCodes implements LinkCodes
         if (preg_match(self::PATTERN, $code) !== 1) {
             return null;
         }
-        $spent = get_transient(self::SPENT . hash('sha256', $code));
+        $spent = get_transient(self::SPENT . IssuedTokens::digest($code));
 
         return \is_array($spent) && \is_string($spent['client'] ?? null) && \is_int($spent['customer'] ?? null) ? ['client' => $spent['client'], 'customer' => $spent['customer']] : null;
     }

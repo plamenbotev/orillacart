@@ -31,10 +31,9 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
         return $this->entityManager->getRepository(AbandonedCart::class)->findOneBy(['orderId' => $orderId]);
     }
 
-    public function leftSince(\DateTimeImmutable $before, int $limit): array
+    public function leftSince(\DateTimeImmutable $before, int $limit, array $notOf = []): array
     {
-        /** @var list<Cart> */
-        return $this->entityManager->createQueryBuilder()
+        $query = $this->entityManager->createQueryBuilder()
             ->select('c')
             ->from(Cart::class, 'c')
             ->where('c.checkoutAt IS NOT NULL')
@@ -45,9 +44,13 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
             ->andWhere('c.placingSince IS NULL OR c.placingSince < :before')
             ->setParameter('before', $before)
             ->orderBy('c.checkoutAt', 'ASC')
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults($limit);
+        if ($notOf !== []) {
+            $query->andWhere('c.customerId IS NULL OR c.customerId NOT IN (:notOf)')->setParameter('notOf', $notOf);
+        }
+
+        /** @var list<Cart> */
+        return $query->getQuery()->getResult();
     }
 
     public function totals(\DateTimeImmutable $from, \DateTimeImmutable $until, string $currency): array

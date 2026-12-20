@@ -40,6 +40,7 @@ use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
@@ -329,7 +330,7 @@ final class ExtensionTranslationsTest extends TestCase
         $loader = new PackageTemplateLoader($templates);
         $twig = new Environment(new ChainLoader([$loader, new ArrayLoader($plugin)]), ['strict_variables' => true, 'autoescape' => false]);
         $geography = new GeographyService(new InMemoryCountryRepository());
-        $twig->addExtension(new ShopExtension(new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography), $geography));
+        $twig->addExtension(new ShopExtension(new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre)), new RecordingDispatcher(), $geography, new ImmediateTransactions()), $geography));
         $twig->addExtension(new SandboxExtension(StorefrontSandbox::policy(), false, $loader));
         $twig->addExtension(new ExtensionWordsExtension($translations));
 

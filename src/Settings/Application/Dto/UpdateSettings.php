@@ -20,7 +20,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class UpdateSettings
 {
     /**
-     * @param list<string> $sellTo countries the shop sells to; empty for everywhere
+     * @param list<string>|null $sellTo countries the shop sells to, at least one; left out (null) for everywhere, never
+     *                                an empty list (PLAN 1141)
      */
     public function __construct(
         #[Assert\Regex('/^[A-Z]{3}$/', message: 'Use a three-letter currency code such as EUR.')]
@@ -45,7 +46,8 @@ final readonly class UpdateSettings
         public bool $catalogOnly = false,
         public bool $hidePrices = false,
         #[Assert\All([new Assert\Regex('/^[A-Z]{2}$/', message: 'Use two-letter country codes such as DE.')])]
-        public array $sellTo = [],
+        #[Assert\Count(min: 1, minMessage: 'Name at least one country, or leave the field out to sell everywhere.')]
+        public ?array $sellTo = null,
         public bool $showLowestPrice = false,
         public bool $removeDataOnUninstall = false,
         #[Assert\PositiveOrZero]

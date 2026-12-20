@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch, select } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
+import { applyFiltersAsync } from '@wordpress/hooks';
 import { store as noticesStore } from '@wordpress/notices';
 import type { ReactNode } from 'react';
 
@@ -283,6 +284,85 @@ describe( 'ProductPanels', () => {
 			} )
 		);
 		expect( notices() ).toEqual( [] );
+	} );
+
+	// PLAN 1142: the post was saved, perhaps published, before the details were checked; a refused SKU left it
+	// saved without them. The editor asks before it saves (editor.preSavePost), and a refusal stops its save.
+	it( 'saves the details before the post, and a refusal stops the post being saved', async () => {
+		let refuse = true;
+		serve( ( request ) =>
+			refuse
+				? Promise.reject( {
+						code: 'orillacart_duplicate_sku',
+						message:
+							'Another product or variation has the SKU "MUG".',
+						data: { status: 422 },
+					} )
+				: Promise.resolve( {
+						...product,
+						...( request.data as object ),
+					} )
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+		const price = await screen.findByLabelText( 'Price' );
+		await user.clear( price );
+		await user.type( price, '12.5' );
+
+		let refused: unknown = null;
+		await act( async () => {
+			try {
+				await applyFiltersAsync(
+					'editor.preSavePost',
+					{ title: 'Mug' },
+					{}
+				);
+			} catch ( error ) {
+				refused = error;
+			}
+		} );
+		expect( ( refused as Error | null )?.message ).toBe(
+			'Another product or variation has the SKU "MUG".'
+		);
+
+		refuse = false;
+		let edits: unknown = null;
+		await act( async () => {
+			edits = await applyFiltersAsync(
+				'editor.preSavePost',
+				{ title: 'Mug' },
+				{}
+			);
+		} );
+		expect( edits ).toEqual( { title: 'Mug' } );
+		expect( mockedFetch ).toHaveBeenLastCalledWith(
+			expect.objectContaining( {
+				path: '/orillacart/v1/products/10',
+				method: 'PUT',
+				data: expect.objectContaining( { price: '12.5' } ),
+			} )
+		);
+	} );
+
+	it( 'leaves an autosave to the post alone', async () => {
+		serve( ( request ) =>
+			Promise.resolve( { ...product, ...( request.data as object ) } )
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+		const price = await screen.findByLabelText( 'Price' );
+		await user.clear( price );
+		await user.type( price, '12.5' );
+
+		await applyFiltersAsync(
+			'editor.preSavePost',
+			{},
+			{ isAutosave: true }
+		);
+
+		expect( mockedFetch ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { method: 'PUT' } )
+		);
 	} );
 
 	it( 'sends nothing when the post is saved and the details did not change', async () => {

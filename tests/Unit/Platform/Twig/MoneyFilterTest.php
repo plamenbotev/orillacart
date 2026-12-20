@@ -16,6 +16,7 @@ use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Settings\ChosenCurrency;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
@@ -61,7 +62,7 @@ final class MoneyFilterTest extends TestCase
     private function money(StoreSettings $settings, ?ChosenCurrency $chosen = null, array $offered = []): \Closure
     {
         $geography = new GeographyService(new InMemoryCountryRepository());
-        $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), $geography);
+        $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), $geography, new ImmediateTransactions());
         $currencies = new MemoryCurrencySettings();
         $currencies->settings = new CurrencySettings($offered);
         $extension = new ShopExtension($shop, $geography, null, new Currencies($currencies, $shop, $chosen ?? new ChosenCurrency()));

@@ -28,7 +28,10 @@ use OrillaCart\Settings\Domain\SettingsChanged;
 use OrillaCart\Settings\Domain\SettingsRepository;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionCurrencySettingsRepository;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
+use OrillaCart\Shared\Files\DeliveryMethod;
+use OrillaCart\Shared\Files\DeliverySettings;
 use OrillaCart\Shared\Files\FileDelivery;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\SecretKeys;
 use OrillaCart\Storefront\Domain\StorefrontSettingsRepository;
 use OrillaCart\Storefront\Infrastructure\WordPress\OptionStorefrontSettingsRepository;
@@ -92,6 +95,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         private NexusThresholdsRepository $nexus,
         private ImportRegistrationsRepository $importSchemes,
         private EventDispatcherInterface $events,
+        private Transactions $transactions,
     ) {}
 
     public function export(): array
@@ -113,27 +117,83 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         ];
     }
 
+    /**
+     * Checks the whole file before anything is kept (PLAN 1139): what needs nothing written first (a section the
+     * shop has, a list, search where the shop has it, a download method it knows); then every other section is
+     * written and read back in one transaction, a section the shop cannot use put back as it was in it, and what
+     * changing the shop's settings sets off (weights converted to a new unit) runs in it too, so nothing is seen,
+     * nor kept, until all of it was checked. The download method last, through FileDelivery::change(), which tests
+     * it with the web server before it saves it, as the settings screen does, and outside the transaction, as the
+     * test is a request to the site.
+     */
     public function import(array $file, bool $administrator): array
     {
         if (($file['format'] ?? null) !== self::FORMAT || !\is_array($file['settings'] ?? null)) {
             return ['imported' => [], 'refused' => ['file' => 'This is not a file of the shop\'s settings.']];
         }
-        $imported = [];
         $refused = [];
         $sections = $this->sections();
+        /** @var array<string, array<array-key, mixed>> $taken the sections to write, as the file has them */
+        $taken = [];
+        $downloads = null;
         foreach ($file['settings'] as $section => $value) {
             if (!\is_string($section) || !isset($sections[$section])) {
                 $refused[(string) $section] = 'The shop has no such settings.';
-                continue;
-            }
-            if (!\is_array($value)) {
+            } elseif (!\is_array($value)) {
                 $refused[$section] = 'The settings are not a list.';
-                continue;
-            }
-            if ($section === 'search' && ($problem = $this->searchElsewhere($value, $administrator)) !== null) {
+            } elseif ($section === 'search' && ($problem = $this->searchElsewhere($value, $administrator)) !== null) {
                 $refused[$section] = $problem;
-                continue;
+            } elseif ($section === 'downloads') {
+                $downloads = self::delivery($value);
+                if ($downloads === null) {
+                    $refused[$section] = 'These are not values the shop can use: method.';
+                }
+            } else {
+                $taken[$section] = $value;
             }
+        }
+
+        try {
+            [$imported, $refusedInside] = $this->transactions->run(fn(): array => $this->written($taken, $sections));
+        } catch (\Throwable $e) {
+            // Rolled back: WordPress's cache of options still holds what was written.
+            foreach (array_keys($taken) as $section) {
+                wp_cache_delete($sections[$section][0], 'options');
+            }
+            wp_cache_delete('alloptions', 'options');
+            wp_cache_delete('notoptions', 'options');
+
+            throw $e;
+        }
+        $refused += $refusedInside;
+
+        if ($downloads !== null) {
+            $check = $this->downloads->change($downloads);
+            if ($check->works) {
+                $imported[] = 'downloads';
+            } else {
+                $refused['downloads'] = $check->message;
+            }
+        }
+
+        return ['imported' => $imported, 'refused' => $refused];
+    }
+
+    /**
+     * Writes each section and reads it back; one the shop does not keep as written is put back as it was. Runs in
+     * the import's transaction.
+     *
+     * @param array<string, array<array-key, mixed>>          $taken
+     * @param array<string, array{string, \Closure(): mixed}> $sections
+     *
+     * @return array{list<string>, array<string, string>} the sections imported, and those refused with why
+     */
+    private function written(array $taken, array $sections): array
+    {
+        $imported = [];
+        $refused = [];
+        $previousShop = $this->shop->load();
+        foreach ($taken as $section => $value) {
             [$option, $roundTrip] = $sections[$section];
             $before = get_option($option);
             if ($section === 'search') {
@@ -142,9 +202,6 @@ final readonly class OptionSettingsArchive implements SettingsArchive
                 // where the file leaves them out (the defaults would then stand in for them).
                 $value = ['engine' => $value['engine'] ?? SearchEngine::Database->value] + (\is_array($before) ? $before : []);
             }
-            // What changing the shop's settings sets off (weights converted to a new unit, the catalog indexed
-            // again) follows an import as it follows the settings screen.
-            $previousShop = $section === 'shop' ? $this->shop->load() : null;
             update_option($option, self::keepingSecrets(self::secretsOf($section), $value, \is_array($before) ? $before : []), true);
             try {
                 $roundTrip();
@@ -155,17 +212,34 @@ final readonly class OptionSettingsArchive implements SettingsArchive
             }
             if ($problem === null) {
                 $imported[] = $section;
-                $now = $previousShop === null ? null : $this->shop->load();
-                if ($previousShop !== null && $now !== null && !$now->equals($previousShop)) {
-                    $this->events->dispatch(new SettingsChanged($previousShop, $now));
-                }
             } else {
                 $before === false ? delete_option($option) : update_option($option, $before, true);
                 $refused[$section] = $problem;
             }
         }
+        // What changing the shop's settings sets off follows an import as it follows the settings screen, in the
+        // same transaction: a conversion that fails takes the import with it.
+        $now = $this->shop->load();
+        if (!$now->equals($previousShop)) {
+            $this->events->dispatch(new SettingsChanged($previousShop, $now));
+        }
 
-        return ['imported' => $imported, 'refused' => $refused];
+        return [$imported, $refused];
+    }
+
+    /**
+     * The file's download method, as the shop knows them; null for one it does not.
+     *
+     * @param array<array-key, mixed> $value
+     */
+    private static function delivery(array $value): ?DeliverySettings
+    {
+        $method = DeliveryMethod::tryFrom(\is_string($value['method'] ?? null) ? $value['method'] : DeliveryMethod::Php->value);
+        if ($method === null || (isset($value['prefix']) && !\is_string($value['prefix']))) {
+            return null;
+        }
+
+        return \is_string($value['prefix'] ?? null) ? new DeliverySettings($method, $value['prefix']) : new DeliverySettings($method);
     }
 
     /**
@@ -223,13 +297,8 @@ final readonly class OptionSettingsArchive implements SettingsArchive
                     }
                 }
             }],
-            'downloads' => [WebServerFileDelivery::OPTION, function (): void {
-                // Tested here as on the settings screen: X-Sendfile copied from another server may hand out nothing.
-                $check = $this->downloads->change($this->downloads->settings());
-                if (!$check->works) {
-                    throw new \RuntimeException($check->message);
-                }
-            }],
+            // Imported through FileDelivery::change(), which tests the method before it saves it (import()).
+            'downloads' => [WebServerFileDelivery::OPTION, static fn(): null => null],
             'search' => [OptionEngineSettingsRepository::OPTION, fn() => $this->search->save($this->search->load())],
         ];
     }

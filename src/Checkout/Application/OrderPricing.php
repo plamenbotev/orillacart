@@ -101,6 +101,9 @@ final readonly class OrderPricing
      */
     public function price(PricingRequest $request): array
     {
+        // One moment for the whole pricing, and for both of an order priced before its transaction and in it: the
+        // answers keep the first's (PLAN 1129).
+        $request = $request->at($request->at ?? $request->answers?->moment($this->clock->now(...)) ?? $this->clock->now());
         $currency = $request->currency ?? $this->settings->current()->currency;
         $reverse = $request->reverseCharge;
         $shipping = $request->shipping;
@@ -149,6 +152,12 @@ final readonly class OrderPricing
         }
 
         return false;
+    }
+
+    /** The moment the request is priced at (price() gives it one). */
+    private function moment(PricingRequest $request): \DateTimeImmutable
+    {
+        return $request->at ?? $this->clock->now();
     }
 
     /**
@@ -249,12 +258,12 @@ final readonly class OrderPricing
      *
      * @param array{product_id: int, option_ids: list<int>, bundle_choices?: list<int>, extra?: string, ...} $line
      */
-    private function costsNoMore(array $line, ItemQuote $quote, int $quantity, ?int $customerId): bool
+    private function costsNoMore(array $line, ItemQuote $quote, int $quantity, ?int $customerId, \DateTimeImmutable $at): bool
     {
         if ($line['option_ids'] === [] && ($line['bundle_choices'] ?? []) === [] && Money::of($line['extra'] ?? '0')->isZero()) {
             return true;
         }
-        $least = $this->quotes->leastPrice($line['product_id'], $quantity, $customerId);
+        $least = $this->quotes->leastPrice($line['product_id'], $quantity, $customerId, $at);
 
         return $least === null || Money::of($quote->unitPrice)->compare(Money::of($least)) <= 0;
     }
@@ -316,7 +325,7 @@ final readonly class OrderPricing
         $plain = [];
         foreach ($items as $index => $line) {
             try {
-                $quote = $this->quotes->quote(new QuoteRequest($line['product_id'], $line['option_ids'], max(1, $ofProduct[$line['product_id']]), $customerId, $line['bundle_choices'] ?? [], $line['extra'] ?? '0'));
+                $quote = $this->quotes->quote(new QuoteRequest($line['product_id'], $line['option_ids'], max(1, $ofProduct[$line['product_id']]), $customerId, $line['bundle_choices'] ?? [], $line['extra'] ?? '0', $this->moment($request)));
             } catch (NotFound|RuleViolation) {
                 throw new CheckoutRuleViolation('An item is no longer sold. Review the items and try again.', 'orillacart_cart_changed');
             }
@@ -338,7 +347,7 @@ final readonly class OrderPricing
                 throw new CheckoutRuleViolation('%s is not available in that quantity. Review the items and try again.', 'orillacart_cart_changed', values: [$quote->name]);
             }
             $quoted[$index] = $quote;
-            $plain[$index] = $this->costsNoMore($line, $quote, max(1, $ofProduct[$line['product_id']]), $customerId);
+            $plain[$index] = $this->costsNoMore($line, $quote, max(1, $ofProduct[$line['product_id']]), $customerId, $this->moment($request));
         }
         // The order's own decision while its goods are the same: its kept prices are what the customer paid, not
         // what the goods were worth when it was made (F4).
@@ -383,6 +392,7 @@ final readonly class OrderPricing
             $request->orderId,
             $this->currencies->rate($currency),
             $request->automatic,
+            $this->moment($request),
         ));
         $couponLines = PriceShares::roundedCoupons($discounts, array_map(static fn(array $line): Money => $line['total'], $lines), $decimals);
         foreach ($lines as $index => $line) {
@@ -610,7 +620,7 @@ final readonly class OrderPricing
         $question = new TaxRequest(
             $currency,
             // The shop's day: a sale late in the evening is not tomorrow's, nor one after midnight yesterday's.
-            $this->clock->now()->setTimezone($this->calendar->timezone())->format('Y-m-d'),
+            $this->moment($request)->setTimezone($this->calendar->timezone())->format('Y-m-d'),
             new ExtensionTaxAddress($shop->shopCountry ?? '', $shop->shopState, $shop->shopPostcode ?? ''),
             new ExtensionTaxAddress($to->country, $to->state, $to->postcode ?? '', $to->city ?? '', $to->street ?? ''),
             $lines,

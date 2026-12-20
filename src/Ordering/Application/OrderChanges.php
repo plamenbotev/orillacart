@@ -101,8 +101,14 @@ final readonly class OrderChanges
         return OrderView::fromOrder($order, $forShop, $this->links->downloadUrl(...), $shopWords, $this->clock->now());
     }
 
+    /**
+     * The order, the one way services read it: locked when a transaction is open (PLAN 1127). Work in a transaction
+     * reads an order to change it, or before something that changes it (a refund, an email, a return), and a lock
+     * taken after an unlocked read of it leaves what the transaction reads besides as it was before the change it
+     * waited for. Read locked the first time, it is current.
+     */
     public function get(int $id): Order
     {
-        return $this->orders->find($id) ?? throw new OrderNotFound();
+        return $this->orders->find($id, $this->transactions->isOpen()) ?? throw new OrderNotFound();
     }
 }

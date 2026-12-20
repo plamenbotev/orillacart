@@ -9,6 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CouponCode;
+use OrillaCart\Checkout\Application\Dto\CreateOrder;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\EditOrderItems;
 use OrillaCart\Checkout\Application\Dto\PayOrder;
@@ -241,6 +242,19 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('MINE'));
         $this->expectExceptionMessage('You have already used this code.');
         $this->shop->checkout->placeOrder($owner, $this->order());
+    }
+
+    /** Design 62: a test order makes no customer of anyone, so the first real order still counts as the first. */
+    public function testATestOrderLeavesTheFirstOrderCodeToTheFirstRealOrder(): void
+    {
+        $this->coupon('WELCOME', 'percent', '10', firstOrderOnly: true);
+        $this->shop->manualOrders->create(new CreateOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(20, 1)], shippingOption: "rate:{$this->rate}", paid: true, test: true), 7);
+
+        $owner = $this->cart([10, 1]);
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('WELCOME'));
+
+        $placed = $this->shop->checkout->placeOrder($owner, $this->order());
+        self::assertSame('WELCOME', $this->shop->orders->order($placed->number)->discounts[0]->code ?? null, 'the first real order keeps its first-order code');
     }
 
     public function testEditingAnOrderOnHoldPricesItsCouponAgain(): void

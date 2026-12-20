@@ -655,8 +655,7 @@ function CarrierCard( {
 										} )
 									}
 								/>
-								<TextControl
-									__next40pxDefaultSize
+								<MoneyControl
 									label={ __( 'Fee', 'orillacart' ) }
 									value={ place.fee }
 									onChange={ ( fee ) =>

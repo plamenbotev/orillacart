@@ -56,6 +56,15 @@ export function deleteStockroom( id: number ): Promise< unknown > {
 	} );
 }
 
+/**
+ * The key of one item's stock levels in the page's cache of server data (shared/query).
+ *
+ * @param kind A product or a variation.
+ * @param id   Its id.
+ */
+export const stockKey = ( kind: StockItemKind, id: number ) =>
+	[ 'stock', kind, id ] as const;
+
 export function fetchStock(
 	kind: StockItemKind,
 	id: number

@@ -224,7 +224,7 @@ final readonly class Reviews
             if ($order === null) {
                 throw new ReviewRuleViolation('The link to your order has expired: open the order from its latest email.', 'orillacart_review_receipt');
             }
-            $bought = $order->paidAt !== null && !\in_array($order->status, ['cancelled', 'failed'], true)
+            $bought = $order->purchase
                 && array_filter($order->lines, static fn(OrderLineView $line): bool => $line->productId === $productId) !== [];
 
             return ['name' => self::shortName($order->billing->firstName, $order->billing->lastName), 'email' => $order->email, 'customer' => $order->customerId, 'verified' => $bought];

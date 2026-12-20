@@ -69,7 +69,7 @@ final readonly class WordPressStripeApi implements StripeApi
 
         throw new PaymentProviderUnavailable('Stripe', match (true) {
             $status === 401 => 'Stripe refused the secret key; check it under Developers → API keys.',
-            $status === 403 => 'The restricted key may not do this; give it write access to Checkout Sessions and Refunds.',
+            $status === 403 => 'The restricted key may not do this; give it write access to Checkout Sessions and Refunds, and read access to the account.',
             default => "Stripe answered {$status}" . ($message === '' ? '.' : ": {$message}"),
         });
     }

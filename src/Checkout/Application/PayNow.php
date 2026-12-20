@@ -54,6 +54,7 @@ final readonly class PayNow
         private SettingsService $settings,
         private CallerKeys $callers,
         private ShopperLocks $shopperLocks,
+        private CheckoutFields $fields,
     ) {}
 
     /**
@@ -197,7 +198,7 @@ final readonly class PayNow
         // Priced as it was kept (PricingRequest::forOrder()): its changes, charges, answers, gift and add-on lines,
         // reverse charge and the prices the shop set, as editing prices it; the rest at the catalog's prices now.
         try {
-            $priced = $this->pricing->price(PricingRequest::forOrder($order)->atCatalogPrices());
+            $priced = $this->pricing->price(PricingRequest::forOrder($order, $this->fields->keptValues($order->fields))->atCatalogPrices());
         } catch (CheckoutRuleViolation $e) {
             throw new CheckoutRuleViolation('Some of the items sold out or are no longer sold: this order cannot be paid any more. Order them again from the shop.', 'orillacart_out_of_stock', $e);
         }

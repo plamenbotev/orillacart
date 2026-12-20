@@ -15,6 +15,7 @@ use OrillaCart\Extension\Shipping\PickupPoint;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Rate;
 use OrillaCart\Extension\Shipping\Shipment;
+use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shipping\Tracking;
@@ -107,7 +108,12 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
             throw new \TypeError('An add-on bug.');
         }
         if ($request->street === 'Nowhere') {
-            throw new ProviderUnavailable('Test Ship', 'The address is not served.');
+            throw new ShipmentRefused('The address is not served.');
+        }
+        if ($request->street === 'Timeout Street') {
+            // Cut off after the courier booked it: the shop cannot know it did.
+            $this->booked[] = $request;
+            throw new ProviderUnavailable('Test Ship', 'The courier did not answer in time.');
         }
         $this->booked[] = $request;
         $number = 'TS' . \count($this->booked);

@@ -21,6 +21,7 @@ use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Domain\Event\CatalogItemsRemoved;
 use OrillaCart\Catalog\Domain\Event\ProductChanged;
 use OrillaCart\Catalog\Domain\ProductNotFound;
+use OrillaCart\Catalog\Domain\Variation;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Shipping\Application\ShippingClassService;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
@@ -50,11 +51,12 @@ final class ProductServiceTest extends TestCase
     private TaxGroupService $taxGroups;
     private ProductService $products;
     private AttributeSetService $sets;
+    private InMemoryProductRepository $records;
 
     protected function setUp(): void
     {
         $ids = new CatalogIds();
-        $productRepository = new InMemoryProductRepository($ids);
+        $this->records = $productRepository = new InMemoryProductRepository($ids);
         $setRepository = new InMemoryAttributeSetRepository($ids);
         $this->events = new RecordingDispatcher();
         $this->content = new InMemoryProductContent([10 => ['Hoodie', true], 11 => ['Mug', true]]);
@@ -147,6 +149,30 @@ final class ProductServiceTest extends TestCase
         $this->expectException(CatalogRuleViolation::class);
         $this->expectExceptionMessage('Another product or variation has the SKU "SKU-1".');
         $this->products->save(11, new SaveProduct('1', sku: 'SKU-1'));
+    }
+
+    public function testASkuIsComparedAsTheDatabaseComparesTextWhateverItsCase(): void
+    {
+        $this->products->save(10, new SaveProduct('1', sku: 'SKU-1'));
+
+        $this->expectException(CatalogRuleViolation::class);
+        $this->expectExceptionMessage('Another product or variation has the SKU "sku-1 ".');
+        $this->products->save(11, new SaveProduct('1', sku: 'sku-1 '));
+    }
+
+    public function testTheStoreRefusesAVariationsSkuAnotherProductHasAsTheTableOfSkusDoes(): void
+    {
+        $set = $this->sets->create(new SaveAttributeSet('Clothing', attributes: [new SaveAttribute('Size', [new SaveOption('S')])]));
+        $this->products->save(10, new SaveProduct('40', setIds: [$set->id]));
+        $this->products->addVariation(10, new SaveVariation([$set->attributes[0]->options[0]->id], '38', sku: 'HOOD-S'));
+        $this->products->save(11, new SaveProduct('8', sku: 'MUG'));
+        $hoodie = $this->records->find(10);
+        self::assertNotNull($hoodie);
+        // As when two saves at once both found the SKU free before either kept it (PLAN 1147).
+        new \ReflectionProperty(Variation::class, 'sku')->setValue($hoodie->variations()[0], 'Mug');
+
+        $this->expectException(CatalogRuleViolation::class);
+        $this->records->save($hoodie);
     }
 
     public function testReferencesMustExist(): void

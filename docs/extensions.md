@@ -82,7 +82,7 @@ Implement `OrillaCart\Extension\Payment\PaymentGateway`:
 | `id()`, `defaultName()` | the shop renames the method as it likes |
 | `settings()` | see above |
 | `notReady($settings, $currency, $decimals)` | why checkout may not offer it (credentials missing, currency or its decimals not taken), or null |
-| `start($session, $settings)` | `PaymentStart::offline()` (the order waits on hold for the money), or `PaymentStart::redirect($url, $reference)` to send the customer to the provider (an https URL; any other fails the payment and the customer is told the method is unavailable); `$reference` is the provider's id of the payment |
+| `start($session, $settings)` | `PaymentStart::offline()` (the order waits on hold for the money), or `PaymentStart::redirect($url, $reference)` to send the customer to the provider (an https URL; any other fails the payment and the customer is told the method is unavailable); `$reference` is the provider's id of the payment. The provider's ids (a payment's reference, a transaction's, a refund's, a notification's) are at most 100 characters: a longer one is refused and nothing is recorded |
 
 Throw `ProviderUnavailable` when the provider cannot be reached or refuses; the customer sees a general message,
 the order is cancelled (its stock and coupon uses go back), and the customer keeps the cart to try again.
@@ -232,8 +232,12 @@ orders shipped by the carrier's services:
   the service, the recipient and address, the pickup point, the contents as a `Shipment`, the number of
   parcels, the declared value and, for an unpaid cash-on-delivery order, the amount the courier collects.
   Return a `BookedShipment` with the courier's number and the tracking link, and since version 5 each parcel's
-  own number when the courier gives them (`parcels`); throw `ProviderUnavailable` with the courier's reason
-  when it refuses: the shop manager sees it.
+  own number when the courier gives them (`parcels`). Throw `ShipmentRefused` (since version 37) with the
+  courier's reason when it answered that it will not book it: the shop manager sees it, and the items are free
+  to book again. Throw `ProviderUnavailable` only when the courier could not be reached or its answer is not
+  known (a timeout, an error): it may have booked the shipment, so the shop keeps it as "not answered" with its
+  items held, and its order says to check with the courier before booking them again; the shop manager cancels
+  it there once nothing was booked. Any other failure counts as not answered too.
 - An order may go in several shipments: the shop chooses which items each carries, and the `Shipment` holds
   only those. The amount to collect comes with the first shipment of the order only.
 - `label($number, $settings)` returns the `Label` (a PDF, usually) the shop prints. A PDF, PNG, GIF or JPEG
@@ -279,6 +283,9 @@ order (spread over its items, rounded so the shares add up), and a reason for th
 keeps each one with your adjuster's id (kind `adjuster`), and its tax is worked out on what is left, so it is
 filed right. Whenever the shop prices the order again (its items changed, or another change was made), your
 adjuster is asked again and its answer replaces what it said before; the shop cannot take it off by hand.
+Priced again, `fields` are what the form sent, as at checkout. An order taken before 20 December 2026 kept only the
+words of its answers, as does an answer the shop corrected: for your `CheckoutField` still registered, a ticked box
+("Yes") is read as "1" and a choice's label as its value; any other answer is its words.
 
 An adjustment that takes off more than its line costs refuses checkout with `orillacart_invalid_price_change`;
 an adjuster that throws, or answers with something that is not a number, is logged and skipped, unless it

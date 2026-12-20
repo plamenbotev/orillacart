@@ -15,7 +15,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Application\Dto\RefundView;
 use OrillaCart\Payment\Application\Refunds;
-use OrillaCart\Settings\Application\Currencies;
+use OrillaCart\Shared\Domain\MinorUnits;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shipping\Application\Dto\ConsignmentView;
 use OrillaCart\Shipping\Application\ShipmentTracking;
@@ -39,7 +39,6 @@ final readonly class AgentOrders
         private ShipmentTracking $shipments,
         private Refunds $refunds,
         private OrderLinks $links,
-        private Currencies $currencies,
     ) {}
 
     /**
@@ -95,9 +94,9 @@ final readonly class AgentOrders
             });
             $items[] = [
                 'id' => self::lineId($line),
-                'item' => ['id' => 'prod_' . $line->productId . ($line->variationId === null ? '' : '_var_' . $line->variationId), 'title' => $line->name, 'price' => $this->minor($line->unitPrice, $order->currency)],
+                'item' => ['id' => 'prod_' . $line->productId . ($line->variationId === null ? '' : '_var_' . $line->variationId), 'title' => $line->name, 'price' => MinorUnits::of(Money::of($line->unitPrice), $order->currency)],
                 'quantity' => ['original' => $line->quantity, 'total' => $total, 'fulfilled' => $fulfilled],
-                'totals' => [['type' => 'subtotal', 'amount' => $this->minor($line->total, $order->currency)], ['type' => 'total', 'amount' => $this->minor($line->total, $order->currency)]],
+                'totals' => [['type' => 'subtotal', 'amount' => MinorUnits::of(Money::of($line->total), $order->currency)], ['type' => 'total', 'amount' => MinorUnits::of(Money::of($line->total), $order->currency)]],
                 'status' => match (true) {
                     $total === 0 => 'removed',
                     $fulfilled === $total => 'fulfilled',
@@ -201,7 +200,7 @@ final readonly class AgentOrders
             'occurred_at' => $refund->settledAt ?? $refund->createdAt,
             'status' => self::REFUND_STATUSES[$refund->status],
             // Money back to the buyer is written below zero.
-            'totals' => [['type' => 'total', 'amount' => -$this->minor($refund->amount, $currency)]],
+            'totals' => [['type' => 'total', 'amount' => -MinorUnits::of(Money::of($refund->amount), $currency)]],
         ];
         $lines = array_values(array_map(static fn(array $line): array => ['id' => 'li_' . $line['line'], 'quantity' => -$line['quantity']], array_filter($refund->lines, static fn(array $line): bool => $line['quantity'] > 0)));
 
@@ -211,18 +210,18 @@ final readonly class AgentOrders
     /** @return list<array{type: string, amount: int}> */
     private function totals(OrderView $order): array
     {
-        $totals = [['type' => 'subtotal', 'amount' => $this->minor($order->subtotal, $order->currency)]];
+        $totals = [['type' => 'subtotal', 'amount' => MinorUnits::of(Money::of($order->subtotal), $order->currency)]];
         if (!Money::of($order->discountTotal)->isZero()) {
-            $totals[] = ['type' => 'discount', 'amount' => -abs($this->minor($order->discountTotal, $order->currency))];
+            $totals[] = ['type' => 'discount', 'amount' => -abs(MinorUnits::of(Money::of($order->discountTotal), $order->currency))];
         }
         if ($order->shipping !== null) {
-            $totals[] = ['type' => 'fulfillment', 'amount' => $this->minor($order->shippingTotal, $order->currency)];
+            $totals[] = ['type' => 'fulfillment', 'amount' => MinorUnits::of(Money::of($order->shippingTotal), $order->currency)];
         }
         if (!Money::of($order->feesTotal)->isZero()) {
-            $totals[] = ['type' => 'fee', 'amount' => $this->minor($order->feesTotal, $order->currency)];
+            $totals[] = ['type' => 'fee', 'amount' => MinorUnits::of(Money::of($order->feesTotal), $order->currency)];
         }
-        $totals[] = ['type' => 'tax', 'amount' => $this->minor($order->tax, $order->currency)];
-        $totals[] = ['type' => 'total', 'amount' => $this->minor($order->total, $order->currency)];
+        $totals[] = ['type' => 'tax', 'amount' => MinorUnits::of(Money::of($order->tax), $order->currency)];
+        $totals[] = ['type' => 'total', 'amount' => MinorUnits::of(Money::of($order->total), $order->currency)];
 
         return $totals;
     }
@@ -240,11 +239,5 @@ final readonly class AgentOrders
     private static function lineId(OrderLineView $line): string
     {
         return 'li_' . $line->position;
-    }
-
-    /** An amount in the currency's smallest unit, as UCP counts it. */
-    private function minor(string $amount, string $currency): int
-    {
-        return (int) str_replace(['.', '-'], '', Money::of($amount)->format($this->currencies->decimals($currency))) * (str_starts_with(trim($amount), '-') ? -1 : 1);
     }
 }

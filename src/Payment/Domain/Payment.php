@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\References;
 
 /**
@@ -37,11 +38,11 @@ class Payment
     private PaymentStatus $status = PaymentStatus::Pending;
 
     /** The provider's id of the payment session, such as a PayPal order id. */
-    #[ORM\Column(length: 100, nullable: true)]
+    #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $reference = null;
 
     /** The provider's id of the money movement, such as a PayPal capture id. */
-    #[ORM\Column(length: 100, nullable: true)]
+    #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $transactionId = null;
 
     #[ORM\Column(nullable: true)]
@@ -139,7 +140,7 @@ class Payment
     /** The provider opened a session for it, such as a PayPal order. */
     public function refer(string $reference): void
     {
-        $this->reference = $reference;
+        $this->reference = ProviderId::kept($reference);
     }
 
     /**
@@ -168,6 +169,7 @@ class Payment
      */
     public function completeLate(?string $transactionId, \DateTimeImmutable $at): bool
     {
+        $transactionId = ProviderId::keptOrNull($transactionId);
         if (!$this->endedUnpaid()) {
             return false;
         }
@@ -194,12 +196,13 @@ class Payment
     public function hold(string $transactionId): void
     {
         if (!$this->isSettled()) {
-            $this->transactionId = $transactionId;
+            $this->transactionId = ProviderId::kept($transactionId);
         }
     }
 
     private function settle(PaymentStatus $status, ?string $transactionId, \DateTimeImmutable $at): bool
     {
+        $transactionId = ProviderId::keptOrNull($transactionId);
         if ($this->isSettled()) {
             return false;
         }

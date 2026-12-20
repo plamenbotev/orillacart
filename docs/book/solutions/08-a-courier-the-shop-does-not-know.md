@@ -72,6 +72,12 @@ Its system will be down one day, at the worst moment. What happens then is decid
   sees no way to ship, and leaves.
 - A well-written courier extension can also fall back to a fixed price itself when the courier is down (Part
   III, Lesson 13). Then the shopper notices nothing.
+- **Booking is different: say no only when the courier said no.** When the courier answers that it will not
+  take the parcel, the extension ends `create_shipment` with `fail refused("why")`, and the shop lets the items
+  go to book again. When it cannot tell (the courier timed out, its answer made no sense), it fails any other
+  way: the courier may have booked the parcel, so the shop keeps the shipment as unanswered and its items held.
+  Staff check with the courier, then cancel the unanswered shipment to book again. That way a parcel is never
+  booked and paid for twice.
 
 **Recent runs**, on the extension's screen, shows each failure with its message. **Shop › System** counts the
 problems the shop logged.

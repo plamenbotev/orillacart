@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Returns;
 
 use OrillaCart\Returns\Domain\ItemReturn;
 use OrillaCart\Returns\Domain\ReturnRepository;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 
 /**
  * Another request's return repository: the first time a return is read under the lock, other work (the other
@@ -15,7 +16,8 @@ final class RacingReturnRepository implements ReturnRepository
 {
     private ?\Closure $beforeLockedRead;
 
-    public function __construct(private readonly ReturnRepository $inner, \Closure $beforeLockedRead)
+    /** @param ImmediateTransactions|null $transactions the first request's run apart from the second's, as another request's */
+    public function __construct(private readonly ReturnRepository $inner, \Closure $beforeLockedRead, private readonly ?ImmediateTransactions $transactions = null)
     {
         $this->beforeLockedRead = $beforeLockedRead;
     }
@@ -25,15 +27,20 @@ final class RacingReturnRepository implements ReturnRepository
         if ($lock && $this->beforeLockedRead !== null) {
             $first = $this->beforeLockedRead;
             $this->beforeLockedRead = null;
-            $first();
+            $this->transactions === null ? $first() : $this->transactions->apart($first);
         }
 
         return $this->inner->find($id, $lock);
     }
 
-    public function forOrder(int $orderId): array
+    public function forOrder(int $orderId, bool $lock = false): array
     {
-        return $this->inner->forOrder($orderId);
+        return $this->inner->forOrder($orderId, $lock);
+    }
+
+    public function refunding(int $orderId): bool
+    {
+        return $this->inner->refunding($orderId);
     }
 
     public function orderIds(): array

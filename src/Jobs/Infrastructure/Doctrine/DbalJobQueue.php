@@ -12,6 +12,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
+use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
@@ -22,7 +23,6 @@ use OrillaCart\Shared\Privacy\HeldEmail;
  */
 final readonly class DbalJobQueue implements JobQueue
 {
-    private const string MOMENT = JobTables::MOMENT;
     private const int CHUNK = 500;
 
     public function __construct(private JobTables $tables) {}
@@ -30,11 +30,11 @@ final readonly class DbalJobQueue implements JobQueue
     public function push(array $jobs, \DateTimeImmutable $now): void
     {
         $connection = $this->tables->connection();
-        $created = $now->format(self::MOMENT);
+        $created = UtcDateTimeType::text($now);
         $unique = [];
         $plain = [];
         foreach ($jobs as $job) {
-            $row = [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), $job->availableAt->format(self::MOMENT), $created];
+            $row = [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), UtcDateTimeType::text($job->availableAt), $created];
             if ($job->uniqueKey === null) {
                 $plain[] = $row;
             } else {
@@ -52,7 +52,7 @@ final readonly class DbalJobQueue implements JobQueue
                 $connection->executeStatement(
                     "INSERT INTO {$this->tables->jobs()} {$columns} VALUES {$placeholders(\count($chunk))}
                      ON DUPLICATE KEY UPDATE version = version + 1, payload = VALUES(payload), available_at = LEAST(available_at, ?), attempts = 0, last_error = NULL",
-                    [...array_merge(...$chunk), (string) $at],
+                    [...array_merge(...$chunk), $at],
                 );
             }
         }
@@ -63,7 +63,7 @@ final readonly class DbalJobQueue implements JobQueue
         // INSERT IGNORE: the unique key (type, unique_key) decides, so two adding at once add one.
         return $this->tables->connection()->executeStatement(
             "INSERT IGNORE INTO {$this->tables->jobs()} (queue, type, unique_key, payload, available_at, created_at, version, attempts) VALUES (?, ?, ?, ?, ?, ?, 1, 0)",
-            [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), $job->availableAt->format(self::MOMENT), $now->format(self::MOMENT)],
+            [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), UtcDateTimeType::text($job->availableAt), UtcDateTimeType::text($now)],
         ) > 0;
     }
 
@@ -75,7 +75,7 @@ final readonly class DbalJobQueue implements JobQueue
         $ids = array_map(static fn(QueuedJob $job): int => (int) $job->id, $jobs);
         $this->tables->connection()->executeStatement(
             "UPDATE {$this->tables->jobs()} SET locked_until = ? WHERE id IN (" . implode(', ', array_fill(0, \count($ids), '?')) . ')',
-            [$until->format(self::MOMENT), ...$ids],
+            [UtcDateTimeType::text($until), ...$ids],
         );
     }
 
@@ -83,7 +83,7 @@ final readonly class DbalJobQueue implements JobQueue
     {
         $connection = $this->tables->connection();
         $jobs = $this->tables->jobs();
-        $moment = $now->format(self::MOMENT);
+        $moment = UtcDateTimeType::text($now);
 
         return $connection->transactional(static function (Connection $connection) use ($jobs, $queues, $moment, $limit, $worker, $lockedUntil): array {
             $lanes = $queues === [] ? '' : 'queue IN (' . implode(', ', array_fill(0, \count($queues), '?')) . ') AND ';
@@ -104,7 +104,7 @@ final readonly class DbalJobQueue implements JobQueue
             $ids = array_map(static fn(array $row): int => self::int($row['id']), $rows);
             $connection->executeStatement(
                 "UPDATE {$jobs} SET locked_until = ?, locked_by = ?, attempts = attempts + 1 WHERE id IN (" . implode(', ', array_fill(0, \count($ids), '?')) . ')',
-                [$lockedUntil->format(self::MOMENT), mb_substr($worker, 0, 100), ...$ids],
+                [UtcDateTimeType::text($lockedUntil), mb_substr($worker, 0, 100), ...$ids],
             );
 
             return array_map(static fn(array $row): QueuedJob => new QueuedJob(
@@ -147,7 +147,7 @@ final readonly class DbalJobQueue implements JobQueue
     {
         $changed = $this->tables->connection()->executeStatement(
             "UPDATE {$this->tables->jobs()} SET available_at = ?, attempts = 0, locked_until = NULL, locked_by = NULL, last_error = NULL WHERE id = ? AND version = ?",
-            [$at->format(self::MOMENT), (int) $job->id, $job->version],
+            [UtcDateTimeType::text($at), (int) $job->id, $job->version],
         );
         if ($changed === 0) {
             $this->release([(int) $job->id]);
@@ -158,7 +158,7 @@ final readonly class DbalJobQueue implements JobQueue
     {
         $changed = $this->tables->connection()->executeStatement(
             "UPDATE {$this->tables->jobs()} SET available_at = ?, last_error = ?, locked_until = NULL, locked_by = NULL WHERE id = ? AND version = ?",
-            [$at->format(self::MOMENT), $error, (int) $job->id, $job->version],
+            [UtcDateTimeType::text($at), $error, (int) $job->id, $job->version],
         );
         if ($changed === 0) {
             $this->release([(int) $job->id]);
@@ -169,7 +169,7 @@ final readonly class DbalJobQueue implements JobQueue
     {
         return $this->tables->connection()->executeStatement(
             "DELETE FROM {$this->tables->jobs()} WHERE type = ? AND unique_key = ? AND (locked_until IS NULL OR locked_until <= ?)",
-            [$type, $uniqueKey, $now->format(self::MOMENT)],
+            [$type, $uniqueKey, UtcDateTimeType::text($now)],
         ) > 0;
     }
 
@@ -236,7 +236,7 @@ final readonly class DbalJobQueue implements JobQueue
                 'payload' => (string) wp_json_encode((object) $job->payload),
                 'error' => $error === '' ? 'No reason given.' : $error,
                 'attempts' => $job->attempts,
-                'failed_at' => $at->format(self::MOMENT),
+                'failed_at' => UtcDateTimeType::text($at),
             ]);
         });
     }
@@ -247,7 +247,7 @@ final readonly class DbalJobQueue implements JobQueue
             $this->tables->connection()->executeStatement(
                 "INSERT INTO {$this->tables->stats()} (hour, type, done, retried, failed, runtime_ms) VALUES (?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE done = done + ?, retried = retried + ?, failed = failed + ?, runtime_ms = runtime_ms + ?",
-                [$hour->format(self::MOMENT), $type, $counts['done'], $counts['retried'], $counts['failed'], $counts['ms'], $counts['done'], $counts['retried'], $counts['failed'], $counts['ms']],
+                [UtcDateTimeType::text($hour), $type, $counts['done'], $counts['retried'], $counts['failed'], $counts['ms'], $counts['done'], $counts['retried'], $counts['failed'], $counts['ms']],
             );
         }
     }
@@ -269,7 +269,7 @@ final readonly class DbalJobQueue implements JobQueue
 
     public function scheduled(\DateTimeImmutable $now, int $limit): array
     {
-        $moment = $now->format(self::MOMENT);
+        $moment = UtcDateTimeType::text($now);
         $rows = $this->tables->connection()->fetchAllAssociative(
             \sprintf(
                 'SELECT id, type, unique_key, payload, available_at FROM %s WHERE available_at > ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, id LIMIT %d',
@@ -292,7 +292,7 @@ final readonly class DbalJobQueue implements JobQueue
     {
         $rows = $this->tables->connection()->fetchAllAssociative(
             "SELECT hour, type, done, retried, failed, runtime_ms FROM {$this->tables->stats()} WHERE hour >= ? ORDER BY hour, type",
-            [$since->format(self::MOMENT)],
+            [UtcDateTimeType::text($since)],
         );
 
         return array_map(static function (array $row): JobCounts {
@@ -311,7 +311,7 @@ final readonly class DbalJobQueue implements JobQueue
 
     public function pruneStats(\DateTimeImmutable $before): void
     {
-        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->stats()} WHERE hour < ?", [$before->format(self::MOMENT)]);
+        $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->stats()} WHERE hour < ?", [UtcDateTimeType::text($before)]);
     }
 
     public function waitingOfType(string $type, \DateTimeImmutable $now): WaitingJobs
@@ -328,7 +328,7 @@ final readonly class DbalJobQueue implements JobQueue
      */
     private function waiting(string $by, \DateTimeImmutable $now, ?string $only = null): array
     {
-        $moment = $now->format(self::MOMENT);
+        $moment = UtcDateTimeType::text($now);
         // Those ahead that failed before (a retry sets last_error, a reschedule clears it): a range of the index
         // over what is scheduled ahead, usually few, then their rows.
         $retrying = [];

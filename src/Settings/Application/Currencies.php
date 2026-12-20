@@ -112,9 +112,7 @@ final readonly class Currencies
     /** The decimals amounts in the currency are priced in: the shop's choice for its own, ISO 4217's for others. */
     public function decimals(string $currency): int
     {
-        $shop = $this->shop->current();
-
-        return $currency === $shop->currency ? $shop->priceDecimals : new Currency($currency)->decimals();
+        return $this->shop->current()->decimalsOf($currency);
     }
 
     private function find(string $currency): ?OfferedCurrency

@@ -15,6 +15,7 @@ use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCart\Shared\Http\Security\RouteAccess;
 use OrillaCart\Shared\Security\Capability;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -30,6 +31,7 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
         private AgentEndpoints $endpoints,
         private JsonResponder $responder,
         private AgentsWork $work,
+        private RouteAccess $access,
         private AgentLinkSettings $linking,
         private AgentLinks $links,
         private LinkEndpoints $linkEndpoints,
@@ -89,7 +91,8 @@ final readonly class AgentCommerceAction implements RequestHandlerInterface
             'mcp' => $this->endpoints->mcp(),
             // What agents did here lately, and what stopped them (PLAN 695); normalized, so its words (the label of
             // the agents that did not sign, PLAN 1092) are in the site's language.
-            'activity' => $this->responder->normalized($this->work->overview()),
+            // Its sales only to staff who may see the reports (PLAN 1152): the answer names that right when it has them.
+            'activity' => $this->responder->normalized($this->work->overview($this->access->mayShow($sales = $this->work->sales()) ? $sales : null)),
         ]);
     }
 

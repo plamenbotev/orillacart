@@ -30,14 +30,20 @@ final readonly class GiftCardLetter
     ) {}
 
     /** A card the shop issued or gave as a refund: what is on it now, with the giver's message. */
-    public static function ofBalance(GiftCard $card, GiftCardCode $code, ?string $locale): self
+    public static function ofBalance(GiftCard $card, GiftCardCode $code, ?string $locale, \DateTimeZone $shop): self
     {
-        return new self($card->recipientEmail(), (string) $code, (string) $card->balance(), $card->currency(), $card->expiresAt()?->format('Y-m-d'), $card->recipientName(), $card->message(), $locale);
+        return new self($card->recipientEmail(), (string) $code, (string) $card->balance(), $card->currency(), self::lastDay($card, $shop), $card->recipientName(), $card->message(), $locale);
     }
 
     /** A card a customer bought: what it was bought for, to the buyer, in the order's language. */
-    public static function ofPurchase(GiftCard $card, GiftCardCode $code, ?string $locale): self
+    public static function ofPurchase(GiftCard $card, GiftCardCode $code, ?string $locale, \DateTimeZone $shop): self
     {
-        return new self($card->recipientEmail(), (string) $code, (string) $card->initial(), $card->currency(), $card->expiresAt()?->format('Y-m-d'), $card->recipientName(), '', $locale);
+        return new self($card->recipientEmail(), (string) $code, (string) $card->initial(), $card->currency(), self::lastDay($card, $shop), $card->recipientName(), '', $locale);
+    }
+
+    /** The day of the shop's calendar the card runs out on: the moment is kept in UTC, the day is the shop's. */
+    private static function lastDay(GiftCard $card, \DateTimeZone $shop): ?string
+    {
+        return $card->expiresAt()?->setTimezone($shop)->format('Y-m-d');
     }
 }

@@ -52,7 +52,7 @@ final class ErasedReturnsTest extends TestCase
         self::assertSame([], $data->personalData('grace@example.com', null));
 
         $shop->orders->anonymise($order, null);
-        new ForgetErasedReturns($shop->returnRecords)->anonymised(new OrderAnonymised($order, 'ada@example.com'));
+        new ForgetErasedReturns($shop->returnRecords, $shop->transactions)->anonymised(new OrderAnonymised($order, 'ada@example.com'));
 
         $kept = $shop->returnRecords->forOrder($order)[0];
         self::assertSame(['', '', [0 => 1]], [$kept->comment(), $kept->answer(), $kept->items()], 'the items stay for the books');
