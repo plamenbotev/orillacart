@@ -66,12 +66,9 @@ final class AfterCommitTest extends TestCase
         $after->defer(static fn() => throw new \RuntimeException('add-on broke'));
         $after->defer($this->note('still told'));
 
-        try {
-            $after->commit();
-            self::fail('The failure is passed on.');
-        } catch (\RuntimeException $e) {
-            self::assertSame('add-on broke', $e->getMessage());
-        }
+        $failure = $after->commit();
+
+        self::assertSame('add-on broke', $failure?->getMessage(), 'given back for the log, not thrown (PLAN 1227)');
         self::assertSame(['still told'], $this->ran);
 
         $after->defer($this->note('after'));

@@ -1699,6 +1699,15 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1222 | P3 | Two tests failed on a fresh test site. The settings test watched only an option's update, not its first save (now both). The other was a real fault: searching "#85" in a new shop also found orders with 85 in an email, address or phone; a number with its "#" now finds that order alone | a0580855 |
 | ✅ | 1223 | P3 | A real fault: two requests claiming the same thing at once (an agent's checkout key sent three times) could deadlock in the database, and one answered 500. A claim is now one statement; what ran out is cleared hourly instead of before each claim, and a task whose interval changes is rescheduled on upgrade | a0580855 |
 
+## Follow-up to the outside review (2026-12-20)
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 1224 | P1 | OC-013. A conflict in an add-on after an order was saved could place the order a second time. Stop retrying at the database commit, log the conflict and return the saved order | 164f03f4 |
+| ✅ | 1225 | P2 | OC-014. Creating or editing an order for an address no carrier serves could give a server error. Ask for an offered way to ship before saving anything | 164f03f4 |
+| ✅ | 1226 | P3 | OC-012. PHPUnit took over the log after setup, so two tests missed why an email was held. Read the log only while the request and its mail jobs run | 231279a7 |
+| ✅ | 1227 | P1 | Review of PR 1: an add-on that failed after an order was saved still made the screen show an error, so the person placed the order again; and retrying work the database gave up had caused a bug four times over (1013, 1065, 1070, 1224). The shop no longer retries: one way to run work, a conflict is answered "try again" with nothing saved, and once work is saved its answer stands, whatever fails after it is logged || 12f2add8 |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

@@ -15,83 +15,41 @@ use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class DoctrineTransactionsTest extends TestCase
 {
-    private int $tries = 0;
-
-    public function testAnOutermostTransactionTheDatabaseGaveUpOnRunsOnceMore(): void
+    /** PLAN 1227: the work runs once; the person asks again on what the database holds then. */
+    public function testAnOutermostTransactionTheDatabaseGaveUpIsABusyRefusalNotTriedAgain(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
         $tries = 0;
+        $heard = null;
 
-        $result = $transactions->runRetrying(function () use (&$tries): string {
-            if (++$tries === 1) {
+        try {
+            $transactions->run(static function () use (&$tries): never {
+                ++$tries;
+
                 throw self::deadlock();
-            }
-
-            return 'placed';
-        });
-
-        self::assertSame(['placed', 2], [$result, $tries]);
-    }
-
-    public function testTwiceIsAReadableRefusal(): void
-    {
-        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
-
-        $this->expectException(Contention::class);
-        $transactions->runRetrying(static fn() => throw self::deadlock());
+            });
+        } catch (Contention $e) {
+            $heard = $e;
+        }
+        self::assertInstanceOf(DeadlockException::class, $heard->getPrevious(), 'refused as busy');
+        self::assertSame(1, $tries);
     }
 
     /** PLAN 1013: MariaDB's refusal of a row that changed since it was read, which Doctrine has no name for. */
-    public function testWorkMariaDbGaveUpForARowThatChangedRunsOnceMore(): void
+    public function testWorkMariaDbGaveUpForARowThatChangedIsABusyRefusal(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
-        $tries = 0;
-
-        $result = $transactions->runRetrying(function () use (&$tries): string {
-            if (++$tries === 1) {
-                throw self::changedSinceRead();
-            }
-
-            return 'placed';
-        });
-
-        self::assertSame(['placed', 2], [$result, $tries]);
 
         $this->expectException(Contention::class);
-        $transactions->runRetrying(static fn() => throw self::changedSinceRead());
+        $transactions->run(static fn() => throw self::changedSinceRead());
     }
 
-    /**
-     * PLAN 1070: a save of a record someone else changed meanwhile (its version moved) is the database giving way:
-     * run again, the work reads the record as it is now. Outside runRetrying(), it is a refusal to look again (409).
-     */
-    public function testASaveOfARecordChangedMeanwhileRunsOnceMore(): void
-    {
-        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
-        $tries = 0;
-
-        $result = $transactions->runRetrying(function () use (&$tries): string {
-            if (++$tries === 1) {
-                throw OptimisticLockException::lockFailed(new \stdClass());
-            }
-
-            return 'saved';
-        });
-        self::assertSame(['saved', 2], [$result, $tries]);
-    }
-
-    public function testARecordChangedUnderEveryTryIsARefusalToLookAgainNotABusyDatabase(): void
-    {
-        $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
-
-        $this->expectExceptionObject(new ChangedMeanwhile());
-        $transactions->runRetrying(static fn() => throw OptimisticLockException::lockFailed(new \stdClass()));
-    }
-
-    public function testOutsideRunRetryingARecordChangedMeanwhileIsARefusal(): void
+    /** PLAN 1070: a save of a record someone else changed meanwhile (its version moved) is a refusal to look again (409). */
+    public function testARecordChangedMeanwhileIsARefusalToLookAgainNotABusyDatabase(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
 
@@ -99,21 +57,12 @@ final class DoctrineTransactionsTest extends TestCase
         $transactions->run(static fn() => throw OptimisticLockException::lockFailed(new \stdClass()));
     }
 
-    public function testAnotherFailureIsNotTriedAgain(): void
+    public function testAnotherFailureGoesOnAsItIs(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(false), new AfterCommit());
-        $tries = 0;
 
-        try {
-            $transactions->runRetrying(function () use (&$tries): never {
-                ++$tries;
-
-                throw new \DomainException('Out of stock.');
-            });
-        } catch (\DomainException) {
-        }
-
-        self::assertSame(1, $tries);
+        $this->expectExceptionObject(new \DomainException('Out of stock.'));
+        $transactions->run(static fn() => throw new \DomainException('Out of stock.'));
     }
 
     /** A commit that failed has ended the transaction: rolling back then would throw in the failure's place. */
@@ -126,24 +75,45 @@ final class DoctrineTransactionsTest extends TestCase
         $entityManager = self::createStub(EntityManagerInterface::class);
         $entityManager->method('getConnection')->willReturn($connection);
 
-        $this->expectException(DeadlockException::class);
-        new DoctrineTransactions($entityManager, new AfterCommit())->run(static fn(): string => 'placed');
+        try {
+            new DoctrineTransactions($entityManager, new AfterCommit())->run(static fn(): string => 'placed');
+            self::fail('the commit failed');
+        } catch (Contention $e) {
+            self::assertInstanceOf(DeadlockException::class, $e->getPrevious());
+        }
     }
 
-    public function testInsideOtherWorkNothingIsTriedAgain(): void
+    /** Inside other work the database's refusal goes on as it is, so the work around it rolls back too. */
+    public function testInsideOtherWorkTheDatabasesRefusalGoesOnAsItIs(): void
     {
         $transactions = new DoctrineTransactions($this->entityManager(true), new AfterCommit());
 
-        try {
-            $transactions->runRetrying(function (): never {
-                ++$this->tries;
+        $this->expectException(DeadlockException::class);
+        $transactions->run(static fn() => throw self::deadlock());
+    }
 
-                throw self::deadlock();
+    /**
+     * PLAN 1224, 1227: an add-on told of an order fails, of a conflict or of anything else. The order is kept, so
+     * the caller is given it: told of a failure, they would place it again.
+     */
+    public function testAFailureAfterTheCommitIsLoggedAndTheSavedAnswerStands(): void
+    {
+        foreach ([self::deadlock(), new ChangedMeanwhile(), new Contention(), new \RuntimeException('An add-on failed.')] as $failure) {
+            $after = new AfterCommit();
+            $logger = self::createMock(LoggerInterface::class);
+            $logger->expects(self::once())->method('error')->with(self::stringContains('commit'), self::callback(static fn(array $context): bool => $context['exception'] === $failure));
+            $transactions = new DoctrineTransactions($this->entityManager(false), $after, $logger);
+            $tries = 0;
+
+            $result = $transactions->run(static function () use ($after, $failure, &$tries): string {
+                ++$tries;
+                $after->defer(static fn() => throw $failure);
+
+                return 'placed';
             });
-        } catch (DeadlockException) {
-        }
 
-        self::assertSame(1, $this->tries, 'the outermost transaction decides');
+            self::assertSame(['placed', 1], [$result, $tries], $failure::class);
+        }
     }
 
     private function entityManager(bool $inTransaction): EntityManagerInterface

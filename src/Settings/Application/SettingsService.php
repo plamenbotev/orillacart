@@ -87,7 +87,7 @@ final readonly class SettingsService
         // unit, PLAN 1136) in one transaction, the settings read in it: a failure halfway leaves the unit as it was
         // and nothing converted, and saving again does it all. The settings are saved last, so a refusal never
         // leaves the new unit in WordPress's cache of options.
-        $this->transactions->runRetrying(function () use ($current): void {
+        $this->transactions->run(function () use ($current): void {
             $previous = $this->settings->load();
             if (!$current->equals($previous)) {
                 $this->events->dispatch(new SettingsChanged($previous, $current));

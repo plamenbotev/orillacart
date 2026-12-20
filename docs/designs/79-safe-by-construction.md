@@ -93,9 +93,8 @@ the same rule, and so does a test of `Mailer`.
 ### 3. Two writers cannot overwrite each other; the database holds shared limits
 
 - **Every entity that is changed after it is made carries a version** (`#[ORM\Version]`). Doctrine refuses to
-  save a copy someone else changed in the meantime (`OptimisticLockException`). `Transactions::runRetrying()`
-  takes that as the database giving way and runs the work again on fresh data; elsewhere the caller is answered
-  409, "it was changed meanwhile: look again". An entity that is only ever added is marked `readOnly`.
+  save a copy someone else changed in the meantime (`OptimisticLockException`). The caller is answered 409, "it
+  was changed meanwhile: look again"; the work is not run again (PLAN 1227). An entity that is only ever added is marked `readOnly`.
 - **A statement that goes past the entities** (`increment`, bulk updates) adds one to the version too.
 - **A limit shared by several buyers** (a delivery slot's orders a day) is one row changed by a conditional
   update (`… SET booked = booked + 1 WHERE booked < limit`): when no row changed, it is full. Two rows that must

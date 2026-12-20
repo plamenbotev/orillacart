@@ -14,6 +14,7 @@ use OrillaCart\Ordering\Application\Downloads;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Packages\Application\ObjectStore;
+use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
@@ -541,6 +542,52 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertSame(200, $restocked->get_status(), (string) wp_json_encode($restocked->get_data()));
         self::assertSame($before + 1, $this->data($this->request('GET', "/stock/product/{$this->lamp}"))['available'], 'the lamp refunded by amount came back');
         self::assertSame(422, $this->request('POST', "/orders/{$order['number']}/restock", ['lines' => []], nonce: true)->get_status());
+    }
+
+    public function testAConflictInTheOrderPlacedActionCannotPlaceASecondOrder(): void
+    {
+        $this->actAs('administrator');
+        $seen = [];
+        $listener = static function (int $number) use (&$seen): void {
+            $seen[] = $number;
+            if (\count($seen) === 1) {
+                throw new ChangedMeanwhile();
+            }
+        };
+        add_action('orillacart_order_placed', $listener);
+        try {
+            [$placed, $log] = self::withLog(fn() => $this->manualOrder($this->lamp));
+        } finally {
+            remove_action('orillacart_order_placed', $listener);
+        }
+
+        self::assertSame(201, $placed->get_status());
+        $number = $this->data($placed)['number'];
+        self::assertSame([$number], $seen);
+        $list = $this->data($this->request('GET', '/orders'));
+        self::assertSame([[$number], 1], [array_column($this->rows($list['orders']), 'number'), $list['total']]);
+        self::assertStringContainsString(ChangedMeanwhile::class, $log);
+    }
+
+    public function testAManualOrderWithoutACarrierIsRefusedBeforeItIsWritten(): void
+    {
+        $this->actAs('administrator');
+        $parcel = $this->product('Parcel', ['price' => '30', 'stock_mode' => 'always_available']);
+        $refused = $this->manualOrder($parcel);
+
+        self::assertSame(422, $refused->get_status());
+        self::assertSame('orillacart_shipping_required', $this->data($refused)['code']);
+        self::assertSame(0, $this->data($this->request('GET', '/orders'))['total']);
+    }
+
+    private function manualOrder(int $product): \WP_REST_Response
+    {
+        return $this->request('POST', '/orders', [
+            'email' => 'ada@example.com',
+            'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
+            'items' => [['product_id' => $product, 'quantity' => 1]],
+            'paid' => true,
+        ], nonce: true);
     }
 
     public function testTheOwnersYesSaysWhatARiskyCallWouldDo(): void

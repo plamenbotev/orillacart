@@ -22,9 +22,9 @@ use Psr\Log\LoggerInterface;
  * manager: an expected refusal, such as stock running out at checkout, leaves the request able to go on. When the
  * outermost transaction rolls back, the entity manager forgets what it had loaded, since those copies may hold
  * changes the database never got. A failed flush is different: Doctrine closes its entity manager then, and the
- * manager is opened again once the outermost transaction has ended (ReopenedEntityManager, PLAN 1065), so the retry
- * after a deadlock and the work after it run on one that works. Work deferred to AfterCommit runs once the
- * outermost transaction commits; work for afterwards() once it ends, whatever the outcome. A rollback of the outermost
+ * manager is opened again once the outermost transaction has ended (ReopenedEntityManager, PLAN 1065), so the work
+ * after it runs on one that works. Work deferred to AfterCommit runs once the outermost transaction commits, and
+ * its failure is logged, never thrown (PLAN 1227); work for afterwards() once it ends, whatever the outcome. A rollback of the outermost
  * transaction in which WordPress ran queries lets go of WordPress's object cache (RolledBackObjectCache).
  *
  * The outermost transaction is the database handle's: a second container on WordPress's handle (a site of a
@@ -38,39 +38,46 @@ final readonly class DoctrineTransactions implements Transactions
         private ?LoggerInterface $logger = null,
     ) {}
 
-    public function runRetrying(callable $work): mixed
-    {
-        if ($this->isOpen()) {
-            // Inside other work, this container's or another's on the handle: only the outermost transaction can
-            // be tried again.
-            return $this->run($work);
-        }
-        try {
-            return $this->run($work);
-        } catch (\Throwable $first) {
-            if (!self::gaveWay($first)) {
-                throw $first;
-            }
-            try {
-                return $this->run($work);
-            } catch (\Throwable $e) {
-                throw self::gaveWay($e) && !$e instanceof ChangedMeanwhile ? new Contention($e) : $e;
-            }
-        }
-    }
-
     /**
-     * Whether the database gave the work up for other work on the same rows, and it may be tried again: what
-     * Doctrine knows as such (a deadlock, a lock waited for too long), the errors it does not know by a name
-     * of their own, after which the transaction is gone as well (LostTransaction::GIVEN_UP), and a save of a record
-     * another changed meanwhile (its version moved, design 79): run again, the work reads it as it is now.
+     * Whether the database gave the outermost transaction up for other work on the same rows: what Doctrine knows
+     * as such (a deadlock, a lock waited for too long), and the errors it does not know by a name of their own,
+     * after which the transaction is gone as well (LostTransaction::GIVEN_UP).
      */
-    private static function gaveWay(\Throwable $e): bool
+    private static function givenUp(\Throwable $e): bool
     {
-        return $e instanceof RetryableException || $e instanceof ChangedMeanwhile || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
+        return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
     }
 
     public function run(callable $work): mixed
+    {
+        $outermost = !$this->isOpen();
+        try {
+            $result = $this->transaction($work);
+        } catch (\Throwable $e) {
+            // Not tried again here (PLAN 1227): the person asks again, on what the database holds then. Inside
+            // other work the error goes on as it is, so the work around it rolls back too.
+            throw $outermost && self::givenUp($e) ? new Contention($e) : $e;
+        }
+        // Once the database has kept the work, its answer stands: what waited for the commit (add-ons told of an
+        // order) is logged when it fails, never told to the caller, who would do the saved work again (PLAN 1227).
+        $failure = $this->afterCommit->commit();
+        if ($failure !== null) {
+            $this->logger?->error('Work after commit failed: {message}', ['message' => $failure->getMessage(), 'exception' => $failure]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * The transaction, through the database commit: run() then runs what waited for that commit.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    private function transaction(callable $work): mixed
     {
         $connection = $this->entityManager->getConnection();
         if (!$connection->isTransactionActive()) {
@@ -127,7 +134,6 @@ final readonly class DoctrineTransactions implements Transactions
         if ($handle !== null) {
             WritesInTransaction::ended($handle);
         }
-        $this->afterCommit->commit();
 
         return $result;
     }

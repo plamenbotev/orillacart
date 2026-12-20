@@ -368,6 +368,18 @@ final class ManualOrdersTest extends TestCase
         self::assertSame(['on_hold', 'DE'], [$order->status, $order->billing->country]);
     }
 
+    public function testNoRateToTheAddressIsNotAChoiceOfShipping(): void
+    {
+        try {
+            $this->shop->manualOrders->create(new CreateOrder('ada@example.com', self::address('DE'), [new EditedItem(10, 1)]), 7);
+            self::fail('the only rate ships to Bulgaria');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_shipping_required', $e->errorCode);
+            self::assertSame('The order cannot be shipped to this address.', $e->getMessage());
+        }
+        self::assertSame(5, $this->available());
+    }
+
     public function testAnOrderThatShipsNeedsARateAndAnAccountMustExist(): void
     {
         try {

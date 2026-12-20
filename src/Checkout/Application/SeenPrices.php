@@ -102,6 +102,6 @@ final readonly class SeenPrices
         return $priced['discounts']->refused === []
             && ($command->expectedTotal === null || $priced['bill']->total()->compare(Money::of($command->expectedTotal)) <= 0)
             && $this->minimum->of($priced['sized'], $currency)['minimumOrder'] === null
-            && (!$priced['needs_shipping'] || $priced['chosen']?->id === $command->shippingOption);
+            && CheckoutShipping::matches($priced, $command->shippingOption);
     }
 }

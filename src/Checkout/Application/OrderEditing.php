@@ -194,7 +194,7 @@ final readonly class OrderEditing
 
     /**
      * Prices the order again as the request says, all at once or not at all: its stock and its coupons' uses are
-     * let go of, then taken again as priced. Retried whole on a deadlock: it builds what it saves from the request.
+     * let go of, then taken again as priced.
      *
      * @param string|null $pickupPoint another office or locker the shop chose; null keeps the order's
      */
@@ -216,8 +216,8 @@ final readonly class OrderEditing
         // Priced in the customer's language, so the order's lines read as theirs did (design 51). The rows are
         // locked as checkout locks them: the order, the stock (its own and what it will take, at once), the
         // customer's turn at a first order, the coupons; two at once wait for each other, and a deadlock with
-        // other work is tried again (PLAN 1146).
-        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->runRetrying(function () use ($order, $orderId, $request, $shippingAddress, $userId, $point, $taking): OrderView {
+        // other work is answered "try again" (PLAN 1146, 1227).
+        return $this->languages->in($order->locale, fn(): OrderView => $this->transactions->run(function () use ($order, $orderId, $request, $shippingAddress, $userId, $point, $taking): OrderView {
             // The order read again, locked at this first read in the transaction (PLAN 1127): what was priced above
             // came from a copy read before it, which another change may have overtaken while this one waited.
             $current = $this->orderOnHold($orderId);
@@ -230,7 +230,7 @@ final readonly class OrderEditing
             // In the order's currency, with its own automatic discounts: not ones the shop started since. Its own
             // coupons' uses do not count against their limits (Discounts::apply()).
             $priced = $this->pricing->price($request);
-            if ($priced['needs_shipping'] && $priced['chosen']?->id !== $request->shippingOption) {
+            if (!CheckoutShipping::matches($priced, $request->shippingOption)) {
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to its address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
             }
             $bill = $priced['bill'];

@@ -15,6 +15,7 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\RouteAccess;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
+use OrillaCart\Shared\Persistence\Contention;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -85,8 +86,9 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
             return \is_int($details['retry_after'] ?? null) ? $response->withHeader('Retry-After', (string) $details['retry_after']) : $response;
         } catch (NotFound $e) {
             return $this->responder->error(404, $e->errorCode, $this->translations->text($e->text));
-        } catch (ChangedMeanwhile $e) {
-            // Saving would have undone someone else's change (design 79): look again.
+        } catch (ChangedMeanwhile|Contention $e) {
+            // Saving would have undone someone else's change (design 79), or the database gave the work up for
+            // another's on the same rows: nothing was saved, ask again (PLAN 1227).
             return $this->responder->error(409, $e->errorCode, $this->translations->text($e->text));
         } catch (Conflict $e) {
             // What the change would make is there already, and is kept.

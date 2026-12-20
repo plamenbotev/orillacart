@@ -56,6 +56,17 @@ final readonly class CheckoutShipping
     }
 
     /**
+     * Pricing may use the first rate until one is chosen. If nothing ships to the address, two missing
+     * choices do not agree either (PLAN 1225).
+     *
+     * @param Priced $priced
+     */
+    public static function matches(array $priced, ?string $shippingOption): bool
+    {
+        return !$priced['needs_shipping'] || ($priced['chosen'] !== null && $priced['chosen']->id === $shippingOption);
+    }
+
+    /**
      * The way to ship an order is placed with, in the order the shopper is told: the way priced must be the one
      * chosen, then the pickup point, then the day and the time of day.
      *
@@ -68,7 +79,7 @@ final readonly class CheckoutShipping
     public function required(array $priced, PlaceOrder $command, AddressData $shippingAddress, string $currency): array
     {
         $chosen = $priced['chosen'];
-        if ($priced['needs_shipping'] && ($chosen === null || $chosen->id !== $command->shippingOption)) {
+        if (!self::matches($priced, $command->shippingOption)) {
             if ($priced['options'] === [] && $priced['ships_from'] !== null) {
                 throw new CheckoutRuleViolation('Delivery to this address needs an order of at least %1$s %2$s.', 'orillacart_shipping_required', values: [Money::of($priced['ships_from'])->format($this->currencies->decimals($currency)), $currency]);
             }

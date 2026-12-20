@@ -150,6 +150,34 @@ abstract class RestTestCase extends TestCase
     }
 
     /**
+     * Read what this call logged. PHPUnit starts capturing error_log() after setUp(), so take it here and
+     * give it back as soon as the call ends, even when it throws (PLAN 1226).
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return array{T, string}
+     */
+    protected static function withLog(callable $work): array
+    {
+        $log = tempnam(sys_get_temp_dir(), 'oc-log');
+        self::assertIsString($log);
+        $before = ini_set('error_log', $log);
+        try {
+            self::assertIsString($before);
+            $answer = $work();
+
+            return [$answer, (string) file_get_contents($log)];
+        } finally {
+            if ($before !== false) {
+                ini_set('error_log', $before);
+            }
+            unlink($log);
+        }
+    }
+
+    /**
      * @param array<string, mixed> $body
      */
     protected function request(string $method, string $route, array $body = [], bool|string $nonce = false): \WP_REST_Response

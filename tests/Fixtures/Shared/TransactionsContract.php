@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Shared;
 
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
+use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Domain\ShippingClass;
 use OrillaCart\Shipping\Domain\ShippingClassRepository;
@@ -184,87 +185,66 @@ abstract class TransactionsContract extends TestCase
         }
         self::assertSame(['after a rollback'], $ran->getArrayCopy());
 
-        try {
-            $transactions->run(static function () use ($transactions, $classes, $ran): void {
-                $classes->save(new ShippingClass(self::PREFIX . 'kept'));
-                $transactions->afterwards(static fn() => throw new \LogicException('what waited fails'));
-                $transactions->afterwards(static function () use ($ran): void {
-                    $ran[] = 'after a commit';
-                });
+        $answer = $transactions->run(static function () use ($transactions, $classes, $ran): string {
+            $classes->save(new ShippingClass(self::PREFIX . 'kept'));
+            $transactions->afterwards(static fn() => throw new \LogicException('what waited fails'));
+            $transactions->afterwards(static function () use ($ran): void {
+                $ran[] = 'after a commit';
             });
-            self::fail('the failure of what waited is told once the rest ran');
-        } catch (\LogicException $e) {
-            self::assertSame('what waited fails', $e->getMessage());
-        }
+
+            return 'kept';
+        });
         $this->forget();
 
+        self::assertSame('kept', $answer, 'the work is kept, so its answer stands (PLAN 1227)');
         self::assertSame(['after a rollback', 'after a commit'], $ran->getArrayCopy(), 'the rest still ran');
         self::assertSame([self::PREFIX . 'kept'], $this->names(), 'the work stays kept');
         self::assertFalse($transactions->isOpen());
     }
 
-    public function testWorkRefusedForARecordChangedMeanwhileIsTriedOnceMore(): void
+    /** PLAN 1224, 1227: a conflict after the commit can neither repeat the work nor refuse its answer. */
+    public function testAConflictAfterCommitCannotRepeatTheWorkOrRefuseItsAnswer(): void
     {
         $transactions = $this->shopTransactions();
         $classes = $this->classes();
         $tries = self::log();
 
-        $answer = $transactions->runRetrying(static function () use ($classes, $tries): int {
+        $answer = $transactions->run(static function () use ($transactions, $classes, $tries): int {
             $tries[] = 'a try';
-            $classes->save(new ShippingClass(self::PREFIX . 'try ' . \count($tries)));
-            if (\count($tries) === 1) {
-                throw new ChangedMeanwhile();
-            }
+            $classes->save(new ShippingClass(self::PREFIX . 'kept ' . \count($tries)));
+            $transactions->afterwards(static fn() => throw new ChangedMeanwhile());
+            $transactions->afterwards(static fn() => throw new Contention());
 
             return \count($tries);
         });
         $this->forget();
 
-        self::assertSame(2, $answer);
-        self::assertSame([self::PREFIX . 'try 2'], $this->names(), 'the first try\'s writes are undone before the second');
+        self::assertSame(1, $answer);
+        self::assertSame([self::PREFIX . 'kept 1'], $this->names());
+        self::assertFalse($transactions->isOpen());
     }
 
-    public function testATryThatFailsTwiceOrForAnotherReasonIsNotTriedAgain(): void
+    /** PLAN 1227: nothing is tried again; the caller hears the refusal and nothing is kept. */
+    public function testWorkRefusedForARecordChangedMeanwhileIsNotTriedAgain(): void
     {
         $transactions = $this->shopTransactions();
+        $classes = $this->classes();
         $tries = self::log();
 
         try {
-            $transactions->runRetrying(static function () use ($tries): never {
+            $transactions->run(static function () use ($classes, $tries): never {
                 $tries[] = 'a try';
+                $classes->save(new ShippingClass(self::PREFIX . 'try'));
 
                 throw new ChangedMeanwhile();
             });
         } catch (ChangedMeanwhile) {
             $tries[] = 'refused';
         }
-        self::assertCount(3, $tries, 'once more, then the refusal to look again');
+        $this->forget();
 
-        $tries = self::log();
-        try {
-            $transactions->runRetrying(static function () use ($tries): never {
-                $tries[] = 'a try';
-
-                throw new \RuntimeException('refused');
-            });
-        } catch (\RuntimeException) {
-            $tries[] = 'refused';
-        }
-        self::assertCount(2, $tries, 'a refusal is not tried again');
-
-        $tries = self::log();
-        try {
-            $transactions->run(static function () use ($transactions, $tries): void {
-                $transactions->runRetrying(static function () use ($tries): never {
-                    $tries[] = 'a try';
-
-                    throw new ChangedMeanwhile();
-                });
-            });
-        } catch (ChangedMeanwhile) {
-            $tries[] = 'refused';
-        }
-        self::assertCount(2, $tries, 'inside other work only the outermost transaction can be tried again');
+        self::assertSame(['a try', 'refused'], $tries->getArrayCopy());
+        self::assertSame([], $this->names(), 'what it wrote is undone');
     }
 
     /** @return list<string> the names of the test's own classes, in the store's order */

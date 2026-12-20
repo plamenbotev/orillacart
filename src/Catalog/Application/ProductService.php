@@ -204,7 +204,7 @@ final readonly class ProductService
     {
         $id = $this->translations->original($id);
         // Read and saved in one transaction (PLAN 1149): a product saved meanwhile is read again, never written over.
-        $this->transactions->runRetrying(function () use ($id, $price): void {
+        $this->transactions->run(function () use ($id, $price): void {
             $product = $this->get($id);
             if (!self::pricedByItself($product)) {
                 throw new CatalogRuleViolation('Its variations, or the items of the bundle, have the prices: change them in the product\'s editor.', 'orillacart_price_not_its_own');
@@ -258,7 +258,7 @@ final readonly class ProductService
     {
         $productId = $this->translations->original($productId);
         // The variation's post and the product saved with it in one transaction, read in it (PLAN 1149).
-        $variation = $this->transactions->runRetrying(function () use ($productId, $command): Variation {
+        $variation = $this->transactions->run(function () use ($productId, $command): Variation {
             $product = $this->get($productId);
             // Any product or variation may already have the SKU, the product itself too: the variation is another item.
             $this->refuseTakenSku($command->sku, null, null);
@@ -300,7 +300,7 @@ final readonly class ProductService
 
         // The copy's post, its details and its variations together, or none of them (PLAN 1140): a refusal halfway
         // leaves no half copy behind.
-        return $this->transactions->runRetrying(fn(): ProductView => $this->copied($id));
+        return $this->transactions->run(fn(): ProductView => $this->copied($id));
     }
 
     private function copied(int $id): ProductView
@@ -343,7 +343,7 @@ final readonly class ProductService
     public function changeVariation(int $productId, int $variationId, SaveVariation $command): VariationView
     {
         $productId = $this->translations->original($productId);
-        $variation = $this->transactions->runRetrying(function () use ($productId, $variationId, $command): Variation {
+        $variation = $this->transactions->run(function () use ($productId, $variationId, $command): Variation {
             $product = $this->get($productId);
             $this->refuseTakenSku($command->sku, null, $variationId);
             $variation = $product->changeVariation($variationId, $this->variationDetails($command));
@@ -364,7 +364,7 @@ final readonly class ProductService
     {
         $productId = $this->translations->original($productId);
         // The details and the variation's post together, or neither (PLAN 1149); the news once both are kept.
-        $this->transactions->runRetrying(function () use ($productId, $variationId): void {
+        $this->transactions->run(function () use ($productId, $variationId): void {
             $product = $this->get($productId);
             $holding = array_values(array_filter(
                 $this->bundles($productId),

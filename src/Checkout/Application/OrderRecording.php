@@ -35,15 +35,14 @@ final readonly class OrderRecording
     ) {}
 
     /**
-     * @param \Closure(): NewOrder $order the order to record, made inside the transaction (made anew when it is
-     *                                    tried again)
+     * @param \Closure(): NewOrder $order the order to record, made inside the transaction
      *
      * @throws CheckoutRuleViolation while an order is being placed from the cart, or a gift card can no longer pay
      * @throws CartRuleViolation     for a cart emptied or changed since it was priced
      */
     public function record(CartContents $contents, \Closure $order, AppliedDiscounts $discounts, GiftCardPlan $plan): OrderView
     {
-        return $this->transactions->runRetrying(function () use ($contents, $order, $discounts, $plan): OrderView {
+        return $this->transactions->run(function () use ($contents, $order, $discounts, $plan): OrderView {
             return $this->claimed($contents, function () use ($order, $discounts, $plan): OrderView {
                 $new = $order();
 

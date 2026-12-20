@@ -119,10 +119,11 @@ final class ReportNewCustomersTest extends RestTestCase
 
         $answers = AtOnce::together(AtOnce::facts([$orders[1]]), AtOnce::facts([$orders[0]]));
 
-        // Two writers of one customer wait for each other: the database may stop one, whose job is run again.
+        // Two writers of one customer wait for each other: the database may stop one, refused as busy (Contention,
+        // PLAN 1227), whose job is run again.
         foreach ($answers as $index => $answer) {
             if ($answer['status'] !== 200) {
-                self::assertStringContainsStringIgnoringCase('deadlock', (string) json_encode($answer['data']), $answer['log']);
+                self::assertStringContainsString('Contention: ', (string) json_encode($answer['data']), $answer['log']);
                 self::assertSame([200], array_column(AtOnce::together(AtOnce::facts([$orders[1 - $index]])), 'status'));
             }
         }
