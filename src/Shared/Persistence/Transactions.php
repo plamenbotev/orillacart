@@ -24,7 +24,8 @@ interface Transactions
     /**
      * Like run(), and when the database gives up on the outermost transaction because other work holds the same
      * rows (a deadlock, a lock wait that timed out), runs the work once more. The work must build what it saves
-     * anew each time, from ids and values, never from entities it was handed.
+     * anew each time, from ids and values, never from entities it was handed. A conflict in work that waited
+     * for the commit leaves the saved answer standing: neither the shop nor the caller should try it again.
      *
      * @template T
      *

@@ -230,7 +230,7 @@ final readonly class OrderEditing
             // In the order's currency, with its own automatic discounts: not ones the shop started since. Its own
             // coupons' uses do not count against their limits (Discounts::apply()).
             $priced = $this->pricing->price($request);
-            if ($priced['needs_shipping'] && $priced['chosen']?->id !== $request->shippingOption) {
+            if (!CheckoutShipping::matches($priced, $request->shippingOption)) {
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to its address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
             }
             $bill = $priced['bill'];

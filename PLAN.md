@@ -1699,6 +1699,13 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1222 | P3 | Two tests failed on a fresh test site. The settings test watched only an option's update, not its first save (now both). The other was a real fault: searching "#85" in a new shop also found orders with 85 in an email, address or phone; a number with its "#" now finds that order alone | a0580855 |
 | ✅ | 1223 | P3 | A real fault: two requests claiming the same thing at once (an agent's checkout key sent three times) could deadlock in the database, and one answered 500. A claim is now one statement; what ran out is cleared hourly instead of before each claim, and a task whose interval changes is rescheduled on upgrade | a0580855 |
 
+## Follow-up to the outside review (2026-12-20)
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ⬜ | 1224 | P1 | OC-013. A conflict in an add-on after an order was saved could place the order a second time. Stop retrying at the database commit, log the conflict and return the saved order | |
+| ⬜ | 1225 | P2 | OC-014. Creating or editing an order for an address no carrier serves could give a server error. Ask for an offered way to ship before saving anything | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

@@ -159,7 +159,7 @@ final readonly class ManualOrders
             if ($this->failures->closedSince($failed)) {
                 throw new CheckoutRuleViolation('Some prices cannot be worked out right now: an add-on that sets them failed. Try again in a moment.', 'orillacart_prices_unavailable');
             }
-            if ($priced['needs_shipping'] && $priced['chosen']?->id !== $command->shippingOption) {
+            if (!CheckoutShipping::matches($priced, $command->shippingOption)) {
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to this address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
             }
             $bill = $priced['bill'];

@@ -46,17 +46,29 @@ final readonly class DoctrineTransactions implements Transactions
             return $this->run($work);
         }
         try {
-            return $this->run($work);
+            $result = $this->transaction($work);
         } catch (\Throwable $first) {
             if (!self::gaveWay($first)) {
                 throw $first;
             }
             try {
-                return $this->run($work);
+                $result = $this->transaction($work);
             } catch (\Throwable $e) {
                 throw self::gaveWay($e) && !$e instanceof ChangedMeanwhile ? new Contention($e) : $e;
             }
         }
+        // Outside both attempts: a listener's conflict belongs to its own work. The order is already kept,
+        // so neither place it again nor tell the caller to try again (PLAN 1224).
+        try {
+            $this->afterCommit->commit();
+        } catch (\Throwable $e) {
+            if (!$e instanceof Contention && !self::gaveWay($e)) {
+                throw $e;
+            }
+            $this->logger?->error('Work after commit failed: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
+        }
+
+        return $result;
     }
 
     /**
@@ -71,6 +83,23 @@ final readonly class DoctrineTransactions implements Transactions
     }
 
     public function run(callable $work): mixed
+    {
+        $result = $this->transaction($work);
+        $this->afterCommit->commit();
+
+        return $result;
+    }
+
+    /**
+     * A single attempt through the database commit. Only the caller runs what waited for that commit.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    private function transaction(callable $work): mixed
     {
         $connection = $this->entityManager->getConnection();
         if (!$connection->isTransactionActive()) {
@@ -127,7 +156,6 @@ final readonly class DoctrineTransactions implements Transactions
         if ($handle !== null) {
             WritesInTransaction::ended($handle);
         }
-        $this->afterCommit->commit();
 
         return $result;
     }

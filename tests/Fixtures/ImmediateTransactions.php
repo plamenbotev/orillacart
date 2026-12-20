@@ -48,6 +48,18 @@ final class ImmediateTransactions implements Transactions, OnceKept
 
     public function run(callable $work): mixed
     {
+        return $this->attempt($work, false);
+    }
+
+    /**
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    private function attempt(callable $work, bool $retrying): mixed
+    {
         ++$this->runs;
         if ($this->depth === 0) {
             ++$this->outermost;
@@ -77,7 +89,9 @@ final class ImmediateTransactions implements Transactions, OnceKept
         --self::$open;
         array_pop($this->held);
         $failure = $this->end(array_pop($this->kept) ?? [], array_pop($this->ended) ?? []);
-        if ($failure !== null) {
+        // A conflict in what waited for the commit is logged in the shop. The committed answer stands.
+        $conflict = $failure instanceof ChangedMeanwhile || $failure instanceof RetryableException || $failure instanceof Contention;
+        if ($failure !== null && !($retrying && $conflict)) {
             throw $failure;
         }
 
@@ -272,10 +286,10 @@ final class ImmediateTransactions implements Transactions, OnceKept
             return $this->run($work);
         }
         try {
-            return $this->run($work);
+            return $this->attempt($work, true);
         } catch (ChangedMeanwhile|RetryableException) {
             try {
-                return $this->run($work);
+                return $this->attempt($work, true);
             } catch (RetryableException $e) {
                 throw new Contention($e);
             }

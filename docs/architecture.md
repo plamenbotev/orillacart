@@ -343,7 +343,10 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   shop's zone was meant shows.
 - **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.
   `Transactions::runRetrying()` runs the outermost work once more, then refuses with "the shop is very busy"
-  (`Contention`). Between the error and the rollback the driver (`StrictMysqli\LostTransaction`) lets nothing
+  (`Contention`). Only the work through the database commit can be retried. A conflict in a listener that ran
+  after the commit is logged and the saved answer stands (PLAN 1224). For example, a single order placed by
+  the shop must give back its own number even if an add-on then loses a race updating another record.
+  Between the error and the rollback the driver (`StrictMysqli\LostTransaction`) lets nothing
   more run on the connection, so no statement is kept outside the transaction it was written for. The shop locks
   rows and reads them as they are then, so a second request waits for the first; MariaDB from 11.6.2 by default
   refuses such a read instead (`innodb_snapshot_isolation`), and the connection switches that off for its session.

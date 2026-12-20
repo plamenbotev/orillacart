@@ -22,6 +22,10 @@ Status: built (2026-10-20), PLAN item 92.
 - `ShippingQuotes::freeFrom` finds the least order value at which one of the shop's own free rates would take
   the parcel there; the cart and checkout say "Add 12.00 more to your order for free shipping" while none does.
   Couriers' quotes are not looked at.
+- A quote can count the first rate while the buyer or the shop is choosing. To place an order or change one
+  on hold, anything that ships needs a chosen rate offered for that address. If none is offered, the shop
+  refuses the change with `orillacart_shipping_required` (422) and leaves the order and stock as they were
+  (PLAN 1225). An order of virtual items alone needs no rate.
 
 ## Fees
 

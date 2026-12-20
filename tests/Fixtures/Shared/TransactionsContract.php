@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Shared;
 
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
+use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Domain\ShippingClass;
 use OrillaCart\Shipping\Domain\ShippingClassRepository;
@@ -222,6 +223,38 @@ abstract class TransactionsContract extends TestCase
 
         self::assertSame(2, $answer);
         self::assertSame([self::PREFIX . 'try 2'], $this->names(), 'the first try\'s writes are undone before the second');
+    }
+
+    public function testAConflictAfterCommitCannotRepeatTheWorkOrRefuseItsAnswer(): void
+    {
+        $transactions = $this->shopTransactions();
+        $classes = $this->classes();
+        $tries = self::log();
+
+        $answer = $transactions->runRetrying(static function () use ($transactions, $classes, $tries): int {
+            $tries[] = 'a try';
+            $classes->save(new ShippingClass(self::PREFIX . 'kept ' . \count($tries)));
+            $transactions->afterwards(static fn() => throw new ChangedMeanwhile());
+
+            return \count($tries);
+        });
+        $this->forget();
+
+        self::assertSame(1, $answer);
+        self::assertSame([self::PREFIX . 'kept 1'], $this->names());
+        self::assertFalse($transactions->isOpen());
+    }
+
+    public function testALaterTransactionThatExhaustsItsRetriesCannotRefuseTheFirstOne(): void
+    {
+        $transactions = $this->shopTransactions();
+        $answer = $transactions->runRetrying(static function () use ($transactions): string {
+            $transactions->afterwards(static fn() => throw new Contention());
+
+            return 'kept';
+        });
+
+        self::assertSame('kept', $answer);
     }
 
     public function testATryThatFailsTwiceOrForAnotherReasonIsNotTriedAgain(): void

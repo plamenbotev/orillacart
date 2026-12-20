@@ -85,6 +85,20 @@ final class OrderEditingTest extends TestCase
         $this->shop->editing->edit($order->number, new EditOrderItems([new EditedItem(10, 1)]), 7);
     }
 
+    public function testAnEditThatStartsShippingNeedsAnOfferedRate(): void
+    {
+        $order = $this->place([20, 1]);
+        $this->shop->carriers->delete($this->shop->carriers->carriers()[0]->id);
+
+        try {
+            $this->shop->editing->edit($order->number, new EditOrderItems([new EditedItem(10, 1)]), 7);
+            self::fail('no carrier can take the lamp');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_shipping_required', $e->errorCode);
+        }
+        self::assertSame(5, $this->available());
+    }
+
     public function testOnlyOrdersOnHoldChange(): void
     {
         $order = $this->place([20, 1]);

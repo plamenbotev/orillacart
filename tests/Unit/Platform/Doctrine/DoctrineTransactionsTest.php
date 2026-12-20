@@ -15,6 +15,7 @@ use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Shared\Persistence\Contention;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class DoctrineTransactionsTest extends TestCase
 {
@@ -29,6 +30,27 @@ final class DoctrineTransactionsTest extends TestCase
             if (++$tries === 1) {
                 throw self::deadlock();
             }
+
+            return 'placed';
+        });
+
+        self::assertSame(['placed', 2], [$result, $tries]);
+    }
+
+    public function testADeadlockInAListenerAfterTheRetryIsLoggedAndTheSavedAnswerStands(): void
+    {
+        $after = new AfterCommit();
+        $failure = self::deadlock();
+        $logger = self::createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')->with(self::stringContains('commit'), self::callback(static fn(array $context): bool => $context['exception'] === $failure));
+        $transactions = new DoctrineTransactions($this->entityManager(false), $after, $logger);
+        $tries = 0;
+
+        $result = $transactions->runRetrying(static function () use ($after, $failure, &$tries): string {
+            if (++$tries === 1) {
+                throw new ChangedMeanwhile();
+            }
+            $after->defer(static fn() => throw $failure);
 
             return 'placed';
         });
