@@ -302,8 +302,9 @@ final class ScriptedRoutesTest extends RestTestCase
 
         $route = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'GET /page'], nonce: true));
         self::assertSame('<p>Hello Ada added 12.5000 3.0000</p>', $route['html'], 'a route answering HTML, rendered');
-        $json = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo', 'body' => ['a' => 1]], nonce: true));
-        self::assertSame(['html' => '', 'data' => ['got' => ['a' => 1], 'manager' => true]], $json);
+        // A preview only reads: a route that is not GET is called as its own tool (PackagePreviewTest).
+        $changing = $this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo'], nonce: true);
+        self::assertSame([422, 'orillacart_extension_preview_reads'], [$changing->get_status(), $this->data($changing)['code'] ?? null]);
 
         $slot = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
         self::assertSame(['html' => '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><i>cart_after</i></div>', 'data' => null], $slot);

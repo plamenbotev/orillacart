@@ -47,9 +47,10 @@ final readonly class TwigFactory
         }
         $addOns = $this->addOns();
         if ($addOns !== null) {
-            $loaders[] = new UntrustedTemplateLoader(fn(): array => $this->untrustedFolders($addOns));
+            $loaders[] = new ShopTemplateFolders(new UntrustedTemplateLoader(fn(): array => $this->untrustedFolders($addOns)));
         }
-        $loaders[] = new FilesystemLoader($this->templatePaths());
+        // An extension's name (x/…) is its loader's alone: never the folders' (TemplateNames).
+        $loaders[] = new ShopTemplateFolders(new FilesystemLoader($this->templatePaths()));
         $loader = \count($loaders) === 1 ? $loaders[0] : new ChainLoader($loaders);
         $twig = new Environment($loader, [
             'autoescape' => 'html',

@@ -7,10 +7,10 @@ namespace OrillaCart\Packages\Infrastructure\WordPress\Hooks;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
@@ -120,7 +120,7 @@ final class ScriptedAdminPages
         try {
             // The template is sandboxed and cleaned as printed; the frame keeps its scripts from the admin's page.
             $template = $declaration['props']['template'];
-            $html = $this->templates->render(PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim(\is_string($template) ? $template : '', '/'), $data + ['page' => $path]);
+            $html = $this->templates->render(TemplateNames::of($loaded->slug, \is_string($template) ? $template : ''), $data + ['page' => $path]);
             echo $this->frame->render($loaded->slug, $html, $title, $loaded->name); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->slug, 'page' => $path, 'message' => $e->getMessage()]);

@@ -1191,14 +1191,13 @@ Puts an exported extension in place as a draft, when no extension has its id. PO
 
 ### `POST /extensions/{id}/preview`
 
-Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a route answering HTML) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would.
+Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
   - `kind` (string): required; one of page, admin_page, slot, route
   - `name` (string): required; not empty; at most 200 characters
   - `query` (array)
-  - `body` (array)
   - `arguments` (list<mixed>)
 
 ### `GET /extensions/{id}/recordings`

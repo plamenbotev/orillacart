@@ -11,15 +11,19 @@ use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\SlotContent;
 
 /**
- * An extension's views rendered on demand (`POST /extensions/{id}/preview`, the assistant's preview_extension):
- * what a page, an admin page, a slot or an HTML route would show, for whoever writes the extension without
- * opening a browser. The handler runs as the shop runs it, as a manager, with the query, body or arguments
- * given; a refusal is the answer, an error what the screen would say.
+ * An extension's views rendered on demand (`POST /extensions/{id}/preview`, the assistant's preview_package):
+ * what a page, an admin page, a slot or a GET route would show, for whoever writes the extension without
+ * opening a browser. The handler runs as the shop runs it, as a manager, with the query or arguments given, but
+ * only reading: a preview shows, and the assistant calls it without asking the owner, so nothing it runs may
+ * change the shop, mail, call out or push a job (a handler that tries is refused, as on a read-only key). A route
+ * that changes something is called as its own tool, which asks when the owner said to. A refusal is the answer,
+ * an error what the screen would say.
  */
 final readonly class PackagePreview
 {
@@ -28,6 +32,7 @@ final readonly class PackagePreview
         private ScriptRunner $runner,
         private TemplateRenderer $templates,
         private SlotContent $slots,
+        private ReadingRuns $reading,
     ) {}
 
     /**
@@ -36,7 +41,20 @@ final readonly class PackagePreview
      */
     public function render(string $slug, PreviewExtension $command): PreviewView
     {
-        $loaded = $this->loaded($slug);
+        // Every run below only reads, the other extensions' slots included: they run as part of this one.
+        $this->reading->enter(true);
+        try {
+            return $this->view($this->loaded($slug), $slug, $command);
+        } finally {
+            $this->reading->leave(true);
+        }
+    }
+
+    /**
+     * @throws PackageRuleViolation
+     */
+    private function view(LoadedPackage $loaded, string $slug, PreviewExtension $command): PreviewView
+    {
         if ($command->kind === PreviewExtension::SLOT) {
             if (!\in_array($command->name, SlotContent::SLOTS, true)) {
                 throw new PackageRuleViolation('There is no slot "%s"; the slots are %s.', 'orillacart_extension_no_such_view', values: [$command->name, implode(', ', SlotContent::SLOTS)]);
@@ -56,9 +74,9 @@ final readonly class PackagePreview
             if (!\is_string($template)) {
                 throw new PackageRuleViolation('The %s "%s" names no template.', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
             }
-            $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query, null)]);
+            $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query)]);
 
-            return new PreviewView($this->templates->render(PackageTemplates::PREFIX . $slug . '/' . ltrim($template, '/'), $data + ['page' => $path]), $data);
+            return new PreviewView($this->templates->render(TemplateNames::of($slug, $template), $data + ['page' => $path]), $data);
         }
 
         throw new PackageRuleViolation('The extension declares no %s "%s".', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
@@ -70,19 +88,22 @@ final readonly class PackagePreview
         $parts = $split === false ? [] : $split;
         [$method, $path] = \count($parts) === 2 ? [strtoupper($parts[0]), $parts[1]] : ['GET', $parts[0] ?? '/'];
         $path = '/' . trim($path, '/');
+        if ($method !== 'GET') {
+            throw new PackageRuleViolation('A preview shows what a GET route answers; a %s route changes something, so call it as its own tool, which asks first when the owner said so.', 'orillacart_extension_preview_reads', values: [$method]);
+        }
         foreach ($loaded->manifest->ofKind('route') as $declaration) {
             if (strtoupper($declaration['words'][0] ?? 'GET') !== $method || '/' . trim((string) $declaration['name'], '/') !== $path || $declaration['handler'] === null) {
                 continue;
             }
-            $request = ['method' => $method] + self::request($path, $command->query, $method === 'GET' ? null : $command->body);
+            $request = ['method' => $method] + self::request($path, $command->query);
             try {
-                $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request]);
+                $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], onlyReads: true);
             } catch (HandlerFailed $e) {
                 throw new PackageRuleViolation('The handler %s: %s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
             }
             if ($answer instanceof ScriptResponse) {
                 if ($answer->kind === ScriptResponse::HTML && $answer->template !== null) {
-                    return new PreviewView($this->templates->render(PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim($answer->template, '/'), $answer->data ?? []), $answer->data);
+                    return new PreviewView($this->templates->render(TemplateNames::of($loaded->slug, $answer->template), $answer->data ?? []), $answer->data);
                 }
 
                 return new PreviewView('', $answer->data ?? ['status' => $answer->status, 'message' => $answer->message, 'url' => $answer->url]);
@@ -103,7 +124,7 @@ final readonly class PackagePreview
     private function handled(LoadedPackage $loaded, string $method, array $args): array
     {
         try {
-            $answer = $this->runner->run($loaded, $method, $args);
+            $answer = $this->runner->run($loaded, $method, $args, onlyReads: true);
         } catch (HandlerFailed $e) {
             throw new PackageRuleViolation('The handler %s: %s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
         }
@@ -145,12 +166,11 @@ final readonly class PackagePreview
 
     /**
      * @param array<string, mixed>      $query
-     * @param array<string, mixed>|null $body
      *
      * @return array<string, mixed>
      */
-    private static function request(string $path, array $query, ?array $body): array
+    private static function request(string $path, array $query): array
     {
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => $body, 'raw' => '', 'headers' => [], 'user' => ['id' => null] + ScriptedRoutes::user(0, static fn(string $capability): bool => true)];
+        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ['id' => null] + ScriptedRoutes::user(0, static fn(string $capability): bool => true)];
     }
 }

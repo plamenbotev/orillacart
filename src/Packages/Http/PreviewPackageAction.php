@@ -16,8 +16,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a route answering HTML) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would. */
-#[Tool(unasked: 'one of an extension\'s views rendered, as a manager opening it would; the handler is the extension\'s own')]
+/** Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool. */
+#[Tool(unasked: 'one of an extension\'s views rendered, as a manager opening it would; what it runs only reads, so it changes nothing')]
 #[Route('/extensions/{id}/preview', methods: ['POST'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class PreviewPackageAction implements RequestHandlerInterface
 {

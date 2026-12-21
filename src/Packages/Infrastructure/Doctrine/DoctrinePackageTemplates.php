@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Infrastructure\Doctrine;
 use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Scripting\Application\TemplateNames;
 
 /** Reads the templates from the enabled packages' files, once per request; only names ending in .html.twig. */
 final class DoctrinePackageTemplates implements PackageTemplates
@@ -43,8 +44,9 @@ final class DoctrinePackageTemplates implements PackageTemplates
             return null;
         }
         if (str_starts_with($name, self::PREFIX)) {
-            $parts = explode('/', substr($name, \strlen(self::PREFIX)), 2);
-            if (\count($parts) !== 2) {
+            // Only a name TemplateNames writes: a path in the extension's templates folder, nothing climbing out.
+            $parts = TemplateNames::parts($name);
+            if ($parts === null) {
                 return null;
             }
             [$slug, $path] = $parts;

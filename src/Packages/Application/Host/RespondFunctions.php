@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\Values;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
+use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\RedirectTargets;
@@ -22,10 +23,16 @@ final readonly class RespondFunctions implements HostNamespace
     {
         return [
             new HostFunction('respond.json', static fn(Context $c, mixed $data, mixed $status = 200): ScriptResponse => ScriptResponse::json(self::answered($c, $data), self::status($status, 200, 299)), 1, 2, 'respond.json(data, status?): the data as JSON', writes: false),
-            new HostFunction('respond.html', static fn(Context $c, mixed $template, mixed $data = [], mixed $status = 200): ScriptResponse => new ScriptResponse(ScriptResponse::HTML, self::status($status, 200, 299), ScriptResponse::json(self::answered($c, $data))->data, Values::text($template)), 1, 3, 'respond.html(template, data?, status?): one of the extension\'s templates rendered with the data; a route answers it as JSON { html }', writes: false),
+            new HostFunction('respond.html', static fn(Context $c, mixed $template, mixed $data = [], mixed $status = 200): ScriptResponse => new ScriptResponse(ScriptResponse::HTML, self::status($status, 200, 299), ScriptResponse::json(self::answered($c, $data))->data, self::template(Values::text($template))), 1, 3, 'respond.html(template, data?, status?): one of the extension\'s templates rendered with the data; a route answers it as JSON { html }', writes: false),
             new HostFunction('respond.redirect', fn(Context $c, mixed $url, mixed $status = 302): ScriptResponse => new ScriptResponse(ScriptResponse::REDIRECT, self::redirectStatus($status), null, null, $this->target($c, Values::text($url))), 1, 2, 'respond.redirect(url, status?): send a visitor (301, 302, 303, 307 or 308; 302 when not said) to a path or address of the site, or to a host the extension declared under needs.http; a signed-in caller gets 409', writes: false),
             new HostFunction('respond.error', static fn(Context $c, mixed $status, mixed $message): ScriptResponse => new ScriptResponse(ScriptResponse::ERROR, self::status($status, 400, 599), null, null, null, Values::text($message)), 2, 2, 'respond.error(status, message): refuse the request with a status of 400 to 599 and a message', writes: false),
         ];
+    }
+
+    /** A template of the extension's own, by its path in its templates folder: nothing that climbs out of it. */
+    private static function template(string $path): string
+    {
+        return TemplateNames::isPath($path) ? $path : throw new ScriptError(\sprintf('respond.html takes a template of the extension\'s own, such as "card.html.twig" (lowercase letters, digits, _, ., - and /), not "%s"', $path));
     }
 
     /**

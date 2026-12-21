@@ -973,7 +973,11 @@ costs the shop once per choice.
 ## 10. Templates and slots
 
 An extension's templates are files under `templates/` in the package, addressed as
-`x/<extension>/<file>`. They are Twig, sandboxed: the tags `if for set include extends block macro import from
+`x/<extension>/<file>`. A `template:` of a page, an admin page or a slot, and the template of `respond.html`, is
+such a file's path inside `templates/` (`note.html.twig`, `parts/card.html.twig`): lowercase letters, digits, `_`,
+`.`, `-` and `/`, each folder starting with a letter, a digit or `_`, ending in `.html.twig`. A path with `..`,
+`./`, `\` or `@` is a finding, and `respond.html` refuses it: an extension names only its own templates, and the
+shop's folders never answer a name under `x/`. They are Twig, sandboxed: the tags `if for set include extends block macro import from
 with apply autoescape`, the storefront's filters and functions (`__`, `_x`, `_n`, `_nx`, `slot`, `date`, `range`, the price
 helpers), no raw PHP objects. `slot('<name>')` is written only in an override of the shop's template that
 slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string and nothing after it:
@@ -1825,9 +1829,12 @@ Every failure, recorded or not, says where it happened and what called it: the r
 
 **Seeing a screen without a browser.** `POST /extensions/<id>/preview` (the assistant's `preview_package`)
 renders one of the extension's views as the shop would show it and answers the HTML with the handler's data:
-`{ kind: "page" | "admin_page" | "slot" | "route", name, query, body, arguments }`, with `name` the page's or
-route's path (`"GET /page"` for a route; a path written as declared), or the slot's name, and `arguments` what the
-storefront would pass the slot. The handler runs as a manager opening the screen would; a refusal is the answer.
+`{ kind: "page" | "admin_page" | "slot" | "route", name, query, arguments }`, with `name` the page's or GET
+route's path (`"/page"` or `"GET /page"`; a path written as declared), or the slot's name, and `arguments` what the
+storefront would pass the slot. The handler runs as a manager opening the screen would, but only reading: the
+assistant calls the preview without asking, so a handler that would write, mail, call out or push a job is
+refused, as on a read-only key, and a route that is not GET is called as its own tool, which asks first when the
+owner said so. A refusal is the answer.
 
 ## 17. A complete example
 

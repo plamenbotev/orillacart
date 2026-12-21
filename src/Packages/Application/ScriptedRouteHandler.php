@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Application;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\HttpException;
@@ -72,7 +73,7 @@ final readonly class ScriptedRouteHandler
         }
         if ($answer instanceof ScriptResponse) {
             if ($answer->kind === ScriptResponse::HTML) {
-                return new ScriptResponse(ScriptResponse::HTML, $answer->status, $answer->data, PackageTemplates::PREFIX . $loaded->slug . '/' . ltrim((string) $answer->template, '/'));
+                return new ScriptResponse(ScriptResponse::HTML, $answer->status, $answer->data, TemplateNames::of($loaded->slug, (string) $answer->template));
             }
 
             return $answer;

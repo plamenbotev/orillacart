@@ -6,10 +6,10 @@ namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\Security\CallerKeys;
@@ -78,7 +78,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                     }
                 }
                 try {
-                    return ExtensionBox::around($this->templates->render(PackageTemplates::PREFIX . $slug . '/' . ltrim($template, '/'), $data + ['page' => $path]), $slug);
+                    return ExtensionBox::around($this->templates->render(TemplateNames::of($slug, $template), $data + ['page' => $path]), $slug);
                 } catch (\Throwable $e) {
                     $this->logger->warning('The extension "{extension}" could not render its page {page}: {message}', ['extension' => $slug, 'page' => $path, 'message' => $e->getMessage()]);
 

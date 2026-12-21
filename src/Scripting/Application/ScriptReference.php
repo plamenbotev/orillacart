@@ -129,7 +129,9 @@ final readonly class ScriptReference
             return \in_array($template, self::TEMPLATE_DATA_NEVER, true) ? false : (self::TEMPLATE_DATA_NEEDS[$template] ?? null);
         }
         // Its own are named x/<id>/…: any extension's while the id is not known, this one's when it is.
-        return str_starts_with($template, $extension === null ? 'x/' : 'x/' . $extension . '/') && !str_contains($template, '..') ? null : false;
+        $own = TemplateNames::parts($template);
+
+        return $own !== null && ($extension === null || $own[0] === $extension) ? null : false;
     }
 
     /** What the storefront passes each slot, as `context.arguments` of `slot "<name>" fn(context)`. */

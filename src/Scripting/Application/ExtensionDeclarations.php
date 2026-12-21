@@ -248,6 +248,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         } elseif ($rules['handler_required'] ?? false) {
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
         }
+        // A page's, an admin page's or a slot's template is one of the extension's own: its name is checked as
+        // the shop will use it (TemplateNames), so a name that climbs out of its folder is refused here.
+        if (\in_array($declaration->kind, ['page', 'admin_page', 'slot'], true) && isset($declaration->props['template'])) {
+            $template = $declaration->props['template'];
+            if (!$template instanceof Str || !TemplateNames::isPath($template->value)) {
+                $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html.twig" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
+            }
+        }
         if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {
             $written = $declaration->props['language'];
             $version = $written instanceof Literal && \is_int($written->value) ? $written->value : null;

@@ -42,6 +42,10 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'everything as a right' => ['assistant_tool "x" { right: manage_orillacart; fn run(input, call) { return {} } }', 'The shop has no right "manage_orillacart"'];
         yield 'a right on a route for visitors' => ['route GET "/x" { who: public, right: orders } fn(request) { }', 'A right is for a route of the staff: leave out who, or the right'];
         yield 'a home with nothing to show' => ['home "x" { }', 'home x needs "fn tiles()", "fn needs_you()" or both'];
+        yield 'a slot\'s template out of its folder' => ['slot "product_after_details" { template: "../../storefront/promotion-progress.html.twig" }', 'template is a path in the extension\'s templates folder'];
+        yield 'a page\'s template out of its folder' => ['page "/help" { template: "parts/../../../storefront/x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
+        yield 'an admin page\'s template out of its folder' => ['admin_page "/x" { title: "X", template: "./x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
+        yield 'a template that is no text' => ['slot "product_after_details" { template: 5 }', 'template is a path in the extension\'s templates folder'];
     }
 
     #[DataProvider('mistakes')]
