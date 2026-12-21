@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Platform\Scripting\CompiledScriptStore;
 use OrillaCart\Platform\WordPress\Cli\ShopManagerForCommand;
+use OrillaCart\Platform\WordPress\Cli\WpCli;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\ExtensionDeclarations;
@@ -16,7 +17,6 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptSession;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\WordPress\CliCommand;
-use Psy\Configuration;
 use Psy\Shell;
 
 /**
@@ -79,6 +79,10 @@ final readonly class ShellCommand implements CliCommand
      */
     public function __invoke(array $args, array $options): void
     {
+        // A prompt that runs any PHP: only for an operator at a terminal, whatever code reached this.
+        if (!WpCli::running()) {
+            throw new \LogicException('The shop\'s shell runs only from WP-CLI on the command line.');
+        }
         // PsySH's parser and completion take more than the 128 MB a site often allows: as much as WordPress gives
         // its own heavy work.
         wp_raise_memory_limit('cli');
@@ -96,8 +100,10 @@ final readonly class ShellCommand implements CliCommand
         $setup = RunSetup::granted($grant)->calling($readOnly ? ScriptRunner::readingOnly($scripts->catalog()) : null);
         $session = new ScriptSession($scripts, $setup, $extension ?? 'shell', $files);
 
-        $config = new Configuration(['updateCheck' => 'never', 'startupMessage' => self::welcome($extension, $readOnly)]);
-        $config->setUseExperimentalReadline(!isset($options['basic']));
+        $config = new ShellConfiguration(ABSPATH, self::welcome($extension, $readOnly), isset($options['basic']));
+        if ($config->forgetsHistory()) {
+            \WP_CLI::warning('PsySH\'s folder is inside the site\'s, where the web server could serve it: what you type is not kept after this session.');
+        }
         $shell = new Shell($config);
         $shell->addCommands([new ScriptLineCommand($session)]);
         $shell->setScopeVariables(['shop' => new ShopShell($this->transactions, $session)]);

@@ -25,7 +25,7 @@ final readonly class CliCommandRegistrar implements Registrar
 
     public function register(): void
     {
-        if (!\defined('WP_CLI') || !WP_CLI) {
+        if (!WpCli::running()) {
             return;
         }
         foreach (array_keys($this->commands->getProvidedServices()) as $name) {

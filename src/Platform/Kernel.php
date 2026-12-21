@@ -223,7 +223,8 @@ final class Kernel
         $filesystem = new Filesystem();
         $filesystem->dumpFile($dir . '/' . $class . '.php', self::dump($builder, $class));
 
-        $loader = "<?php\n\ndeclare(strict_types=1);\n\nrequire_once __DIR__ . '/{$class}.php';\n\nreturn new \\"
+        // Opened by a browser, it does nothing: the compiled class is loaded only when WordPress is.
+        $loader = "<?php\n\ndeclare(strict_types=1);\n\nif (!\\defined('ABSPATH')) {\n    return null;\n}\n\nrequire_once __DIR__ . '/{$class}.php';\n\nreturn new \\"
             . self::CONTAINER_NAMESPACE . '\\' . $class . "();\n";
         if ($cache !== null) {
             $cache->write($loader, $builder->getResources());

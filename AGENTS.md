@@ -189,3 +189,6 @@ Money, personal data and other people's code pass through this plugin.
   `GeneratedCodeGate`, and new template functions by the sandbox policy.
 - Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through
   `Shared\WordPress\OutboundRequests`.
+- A PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or starts
+  with `defined('ABSPATH') || exit;` (`NothingRunsWhenOpenedTest`). What only an operator may run checks
+  `WpCli::running()`, not the request it was reached from.

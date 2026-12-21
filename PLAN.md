@@ -1721,6 +1721,8 @@ the script language. Planned and deferred, then built the same day ([docs/shell.
 | ✅ | 1231 | P3 | Completion and colours for script mode from the same list of functions the editor and VS Code use | |
 | ✅ | 1232 | P3 | Shell options: whose rights it has (WP-CLI's `--user`), a read-only script mode, and the extension whose functions and permissions lines have | |
 | ✅ | 1233 | P3 | A docs page and a book chapter on the shell, saying plainly that its PHP mode skips the shop's safeguards, and tests of the helper and the modes | |
+| ✅ | 1235 | P2 | The shell opens only from WP-CLI on the command line, whatever code reaches it; it runs no PsySH config file of anyone else's (a `.psysh.php` in the folder it starts in, the user's, one named in the environment), and never keeps its history where the web server could serve it | |
+| ✅ | 1236 | P2 | Every PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or stops unless WordPress loaded it (a test reads them all); the generated container's loader now stops too | |
 
 ## Deliberately not carried over
 

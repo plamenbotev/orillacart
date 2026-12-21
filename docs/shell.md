@@ -42,6 +42,18 @@ Each line runs as an extension's console run does: compiled, sandboxed, within t
   Console does: an enabled one's files as enabled, a draft's as saved with nothing granted.
 - With `--read-only`, what would change the shop, send mail, call out or push a job is refused, as in a preview.
 
+## What guards it
+
+- It opens only from WP-CLI on the command line. Nothing else (a web request, another script that reaches the
+  class) can start it, and opening its files in a browser runs nothing: no PHP file the plugin ships does anything
+  when opened that way (a test reads them all).
+- It runs no PsySH config file: not a `.psysh.php` in the folder it starts in (anyone who can write there could
+  otherwise run code as you), not your `~/.config/psysh/config.php`, not one named by `PSYSH_CONFIG`.
+- What you type is kept in PsySH's history (`~/.config/psysh`), unless that folder is inside the site's, where the
+  web server could serve it: then it is kept only for the session, and the shell says so.
+- WP-CLI's own rules hold: it refuses to run as root without `--allow-root`. Run it as the user the site's files
+  belong to.
+
 ## What to keep in mind
 
 PHP at this prompt is the whole site. What it changes is not rate-limited, not checked by the admin screens' rules
