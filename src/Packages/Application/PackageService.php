@@ -333,7 +333,7 @@ final readonly class PackageService implements StoppedExtensions
     public function run(string $slug, RunFunction $command): RunResult
     {
         $package = $this->get($slug);
-        $source = self::approved($package) ? $package->runningSource() : $package->source();
+        [$source] = $this->consoleRun($slug);
         $compiled = $this->scripts->compile($source, $package->slug());
         if (!$compiled->ok()) {
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
@@ -765,6 +765,20 @@ final readonly class PackageService implements StoppedExtensions
     }
 
     /** Whether a manager approved the files it runs: enabled, or stopped after failing while enabled. */
+    /**
+     * What a console run of the extension runs, and with what: the files a manager approved and what was granted
+     * then for an enabled (or stopped) one; its files as saved with nothing granted for a draft or a disabled one.
+     * The console and the shell (design 80) both run this way.
+     *
+     * @return array{string, Grant}
+     */
+    public function consoleRun(string $slug): array
+    {
+        $package = $this->get($slug);
+
+        return [self::approved($package) ? $package->runningSource() : $package->source(), $this->grantOf($package)];
+    }
+
     private static function approved(Package $package): bool
     {
         return $package->state()->runs() || $package->state() === PackageState::Stopped;

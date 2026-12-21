@@ -88,6 +88,11 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Twig\\#'
+    # PsySH, the shell's prompt (design 80): only the Platform's shell knows it.
+    - name: Psysh
+      collectors:
+        - type: classNameRegex
+          value: '#^Psy\\#'
     # WordPress, with the HTTP library it bundles (WpOrg\Requests).
     - name: WordPress
       collectors:
@@ -172,5 +177,6 @@ deptrac:
       - Symfony
       - Psr
       - Twig
+      - Psysh
       - WordPress
       - Dompdf

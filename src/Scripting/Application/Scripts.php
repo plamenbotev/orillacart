@@ -22,6 +22,12 @@ final readonly class Scripts
         private ScriptStore $store,
     ) {}
 
+    /** The same compiler and host, keeping classes in another store (the shell's, in memory). */
+    public function withStore(ScriptStore $store): self
+    {
+        return new self($this->compiler, $this->catalog, $store);
+    }
+
     /**
      * Parses and compiles; a syntax error is a finding like any other.
      *

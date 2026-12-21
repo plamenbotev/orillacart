@@ -32,7 +32,17 @@ final readonly class CompiledScriptStore implements ScriptStore
     private const string PURPOSE = 'compiled-script';
     private const string TRAILER = "\n// signed ";
 
-    public function __construct(private PluginContext $context, private Signatures $signatures) {}
+    /**
+     * @param bool $keeps whether compiled classes are kept in the cache folder; the shell's are not, since each line
+     *                    typed is a class of its own (design 80)
+     */
+    public function __construct(private PluginContext $context, private Signatures $signatures, private bool $keeps = true) {}
+
+    /** The same store, keeping nothing on disk: what it is given is checked and defined in memory only. */
+    public function inMemory(): self
+    {
+        return new self($this->context, $this->signatures, false);
+    }
 
     public function site(): string
     {
@@ -117,7 +127,7 @@ final readonly class CompiledScriptStore implements ScriptStore
 
     private function path(string $key): ?string
     {
-        $folder = CacheFolders::path('scripts', $this->context->build);
+        $folder = $this->keeps ? CacheFolders::path('scripts', $this->context->build) : null;
 
         return $folder === null ? null : $folder . '/' . self::safe($key) . '.php';
     }

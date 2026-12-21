@@ -1711,16 +1711,17 @@ each with the findings it closes. "F" numbers are the review's.
 ## A shell for the shop (design 80, 2026-12-21)
 
 Like Laravel's Tinker: `wp orillacart shell`, a prompt with completion and colours for PHP, the REST API, WordPress and
-the script language. Planned and deferred: not critical.
+the script language. Planned and deferred, then built the same day ([docs/shell.md](docs/shell.md)).
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
-| ➖ | 1228 | P3 | Ship the shell's prompt library (PsySH) with the plugin, renamed like the others, and a `wp orillacart shell` command that starts from the built zip | |
-| ➖ | 1229 | P3 | A `$shop` helper in the shell: the plugin's services, the orders, products and customers, the REST API as the shell's user, and work run in a transaction | |
-| ➖ | 1230 | P3 | A script mode in the shell: each line runs as an extension's console does, within its budget, and variables carry to the next line | |
-| ➖ | 1231 | P3 | Completion and colours for script mode from the same list of functions the editor and VS Code use | |
-| ➖ | 1232 | P3 | Shell options: whose rights it has, a read-only script mode, and marking what it makes as test data | |
-| ➖ | 1233 | P3 | A docs page and a book chapter on the shell, saying plainly that its PHP mode skips the shop's safeguards, and tests of the helper and the modes | |
+| ✅ | 1228 | P3 | Ship the shell's prompt library (PsySH) with the plugin, renamed like the others, and a `wp orillacart shell` command that starts from the built zip | |
+| ✅ | 1229 | P3 | A `$shop` helper in the shell: the plugin's services, the orders, products and customers, the REST API as the shell's user, and work run in a transaction | |
+| ✅ | 1230 | P3 | A script mode in the shell: each line runs as an extension's console does, within its budget, and variables carry to the next line | |
+| ✅ | 1231 | P3 | Completion and colours for script mode from the same list of functions the editor and VS Code use | |
+| ✅ | 1232 | P3 | Shell options: whose rights it has (WP-CLI's `--user`), a read-only script mode, and the extension whose functions and permissions lines have | |
+| ➖ | 1234 | P3 | Shell: an option that makes what the shell creates (orders, customers) test data, so trying things out never mails, invoices or counts | |
+| ✅ | 1233 | P3 | A docs page and a book chapter on the shell, saying plainly that its PHP mode skips the shop's safeguards, and tests of the helper and the modes | |
 
 ## Deliberately not carried over
 

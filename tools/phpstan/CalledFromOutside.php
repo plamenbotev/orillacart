@@ -48,6 +48,9 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
         if (str_ends_with($class->getShortName(), 'Command')) {
             return VirtualUsageData::withNote('a WP-CLI subcommand');
         }
+        if ($class->getName() === 'OrillaCart\\Platform\\Shell\\ShopShell') {
+            return VirtualUsageData::withNote('`$shop` at the shell\'s prompt: whoever types there calls it (design 80)');
+        }
         if (\in_array($class->getName(), self::CALLED_BY_COMPILED_CODE, true)) {
             return VirtualUsageData::withNote('compiled scripts and templates call it');
         }

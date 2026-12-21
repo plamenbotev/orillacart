@@ -1,6 +1,13 @@
 # Design 80: a shell for the shop
 
-Status: planned, not now (PLAN 1228–1233). Asked for on 2026-12-21; deferred as not critical.
+Status: built 2026-12-21 (PLAN 1228–1233); marking what the shell makes as test data is left (PLAN 1234). How to
+use it: [the shell's page](../shell.md).
+
+As built, against this design: script lines are `ocs <line>`, a PsySH command, rather than a mode switched with
+`:ocs`; whose rights the shell has is WP-CLI's own `--user` (and the first shop manager otherwise), not `--as`;
+`$shop` has `rest()`, `run()` and `ocs()`, without the container and repository shortcuts (most services are
+private to the container, and the REST API is what the screens use); without `--extension`, script lines are
+compiled under an extension declaration that needs every permission but `http`, since the prompt can run any PHP.
 
 Laravel has Tinker: a prompt inside the running application where a developer types PHP and sees the answer. This
 is the same for OrillaCart: `wp orillacart shell`, a prompt inside a booted WordPress with the plugin's container,
