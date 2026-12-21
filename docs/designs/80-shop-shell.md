@@ -1,6 +1,6 @@
 # Design 80: a shell for the shop
 
-Status: built 2026-12-21 (PLAN 1228–1233); marking what the shell makes as test data is left (PLAN 1234). How to
+Status: built 2026-12-21 (PLAN 1228–1233). How to
 use it: [the shell's page](../shell.md).
 
 As built, against this design: script lines are `ocs <line>`, a PsySH command, rather than a mode switched with
@@ -53,7 +53,8 @@ completion and colours.
   user", since the REST API and the abilities check rights.
 - `--read-only`: script lines run as a preview does (writes, mail, outbound calls and jobs refused), and PHP mode
   says it cannot keep that promise, so it is script mode only.
-- `--test`: what the shell makes (orders, customers) is test data: it never mails, invoices or counts.
+- ~~`--test`~~: dropped (decided 2026-12-21). The shell is for troubleshooting a real shop, so what it makes is
+  real; to try things out without that, a developer runs it on a local copy, as Tinker is used.
 
 ## Issues
 

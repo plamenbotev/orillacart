@@ -46,7 +46,8 @@ Each line runs as an extension's console run does: compiled, sandboxed, within t
 
 PHP at this prompt is the whole site. What it changes is not rate-limited, not checked by the admin screens' rules
 and not written in the change log, unless it goes through `$shop->rest()`. Orders and customers it makes are real:
-they mail, invoice and count. Run it against a copy of the shop when trying things out.
+they mail, invoice and count, as they would from the admin. That is the point when troubleshooting a live shop; to
+try things out without it, run the shell on a local copy (`npx wp-env run cli wp orillacart shell`).
 
 The user is the one named with WP-CLI's `--user`, or else the first user who manages the shop (a super admin on a
 network). The shell raises PHP's memory limit as WordPress does for its own heavy work (`WP_MAX_MEMORY_LIMIT`,
