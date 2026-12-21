@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Shell;
 
+use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\PackageNotFound;
@@ -32,6 +33,7 @@ final readonly class ShellCommand implements CliCommand
         private PackageService $packages,
         private Transactions $transactions,
         private ShopManagerForCommand $manager,
+        private EntityManagerInterface $entities,
     ) {}
 
     public static function name(): string
@@ -47,6 +49,8 @@ final readonly class ShellCommand implements CliCommand
      *     get_option('blogname')                      WordPress, as PHP
      *     $shop->rest('GET', '/orders')               the shop's REST API, as the shell's user
      *     $shop->run(fn() => …)                       work in one of the shop's transactions
+     *     $em->getRepository(Order::class)->findBy([], ['id' => 'DESC'], 10)      Doctrine
+     *     $wpdb->get_results('SELECT …')              WordPress' database
      *     ocs let total = money("9.90") * 3           a line of OrillaScript; its variables are kept
      *     ocs total|amount
      *     help, doc, show, ls                         PsySH's own
@@ -106,7 +110,8 @@ final readonly class ShellCommand implements CliCommand
         }
         $shell = new Shell($config);
         $shell->addCommands([new ScriptLineCommand($session)]);
-        $shell->setScopeVariables(['shop' => new ShopShell($this->transactions, $session)]);
+        global $wpdb;
+        $shell->setScopeVariables(['shop' => new ShopShell($this->transactions, $session), 'em' => $this->entities, 'wpdb' => $wpdb]);
         $shell->run();
     }
 
@@ -145,7 +150,7 @@ final readonly class ShellCommand implements CliCommand
         $user = wp_get_current_user();
 
         return \sprintf(
-            "<info>OrillaCart shell</info> as %s%s%s. <comment>\$shop</comment> for the REST API and transactions, <comment>ocs <line></comment> for OrillaScript, <comment>help</comment> for more.\nPHP here skips the shop's safeguards: what it changes is not rate-limited, checked or written in the change log.",
+            "<info>OrillaCart shell</info> as %s%s%s. <comment>\$shop</comment> for the REST API and transactions, <comment>\$em</comment> for Doctrine, <comment>ocs <line></comment> for OrillaScript, <comment>help</comment> for more.\nPHP here skips the shop's safeguards: what it changes is not rate-limited, checked or written in the change log.",
             $user->user_login,
             $extension === null ? '' : ', OrillaScript with the extension "' . $extension . '"',
             $readOnly ? ', OrillaScript only reading' : '',

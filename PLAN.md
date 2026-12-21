@@ -1723,6 +1723,7 @@ the script language. Planned and deferred, then built the same day ([docs/shell.
 | ✅ | 1233 | P3 | A docs page and a book chapter on the shell, saying plainly that its PHP mode skips the shop's safeguards, and tests of the helper and the modes | |
 | ✅ | 1235 | P2 | The shell opens only from WP-CLI on the command line, whatever code reaches it; it runs no PsySH config file of anyone else's (a `.psysh.php` in the folder it starts in, the user's, one named in the environment), and never keeps its history where the web server could serve it | |
 | ✅ | 1236 | P2 | Every PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or stops unless WordPress loaded it (a test reads them all); the generated container's loader now stops too | |
+| ✅ | 1237 | P2 | The shell's changes through the REST API were refused for want of a nonce: they now carry the user's, and the route still checks rights and the request; `$em` (Doctrine) and `$wpdb` at the prompt | |
 
 ## Deliberately not carried over
 

@@ -6,6 +6,8 @@ namespace OrillaCart\Platform\Shell;
 
 use OrillaCart\Scripting\Application\ScriptSession;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
+use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Persistence\Transactions;
 
 /**
@@ -32,6 +34,9 @@ final readonly class ShopShell
         if (strtoupper($method) === 'GET') {
             $request->set_query_params($parameters);
         } else {
+            // The nonce the admin screens send for the shell's user: the shell is someone at the terminal, and the
+            // route checks the rest (rights, validation, the change log) as it would for them.
+            $request->set_header(CsrfMiddleware::HEADER, wp_create_nonce(Route::REST_NONCE));
             $request->set_header('Content-Type', 'application/json');
             $request->set_body((string) wp_json_encode($parameters));
         }
@@ -63,6 +68,6 @@ final readonly class ShopShell
 
     public function __toString(): string
     {
-        return '$shop->rest(method, path, parameters), $shop->run(fn() => …), $shop->ocs(line); and `ocs <line>`';
+        return '$shop->rest(method, path, parameters), $shop->run(fn() => …), $shop->ocs(line); `ocs <line>`; $em (Doctrine), $wpdb';
     }
 }

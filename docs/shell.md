@@ -16,8 +16,11 @@ wp --user=admin orillacart shell --extension=loyalty --read-only
 | --- | --- |
 | `get_option('blogname')`, `new WP_Query([...])` | WordPress, as PHP |
 | `$shop->rest('GET', '/orders', ['status' => 'processing'])` | the shop's REST API ([reference](rest-api.md)) as the shell's user: `['status' => 200, 'data' => …]` |
-| `$shop->rest('PUT', '/orders/1042/status', ['status' => 'completed'])` | the same for changes: the body is the parameters, as JSON |
+| `$shop->rest('PUT', '/orders/1042/status', ['status' => 'completed'])` | the same for changes: the body is the parameters, as JSON, with the user's nonce; the route checks the user's rights and the request as for the admin screens |
 | `$shop->run(fn() => …)` | work in one of the shop's transactions: all of it is kept, or none |
+| `$em->getRepository(Order::class)->findBy([], ['id' => 'DESC'], 10)` | Doctrine's entity manager: entities, repositories, DQL (`$em->createQuery('SELECT COUNT(o.id) FROM OrillaCart\Ordering\Domain\Order o')`) |
+| `$shop->run(fn() => $em->find(Order::class, 173)->…)` | a change to entities: inside `run()`, which saves it (flushes) and keeps all of it or none |
+| `$wpdb->get_results('SELECT …')` | WordPress' database, as SQL |
 | `ocs let total = money("9.90") * 3` | a line of OrillaScript; what it declares (`let`, `fn name(…) { … }`) is kept for the next |
 | `ocs total\|amount` | a value worked out is shown |
 | `ocs` | the variables kept |
