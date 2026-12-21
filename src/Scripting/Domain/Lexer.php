@@ -36,6 +36,12 @@ final class Lexer
         if (preg_match('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $source, $mark, PREG_OFFSET_CAPTURE) === 1) {
             throw self::misplaced($source, $mark[0][1], 'A mark that changes the direction text is shown in stands here: write it as an escape ("\\u202e") if it is meant');
         }
+        // A line ends with a line feed (after a carriage return or not), and with nothing else: an editor shows a
+        // new line at a lone carriage return or a line or paragraph separator, where the script has none, and what
+        // follows a comment there would look like code that runs.
+        if (preg_match('/\r(?!\n)|[\x{2028}\x{2029}\x{0085}]/u', $source, $mark, PREG_OFFSET_CAPTURE) === 1) {
+            throw self::misplaced($source, $mark[0][1], 'A line break other than a line feed stands here (a lone carriage return, or a line or paragraph separator): end lines with a line feed, and write it as an escape ("\\r") in a text if it is meant');
+        }
 
         return new self($source)->all();
     }

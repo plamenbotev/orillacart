@@ -10,7 +10,12 @@ import {
 } from 'vscode-languageclient/node';
 
 import { registerDebugger } from './debugging';
-import { extensionFiles, extensionFolder, extensionId } from './folder';
+import {
+	extensionFiles,
+	extensionFolder,
+	extensionId,
+	pulledPath,
+} from './folder';
 import { Site, SiteError } from './site';
 
 /**
@@ -98,10 +103,14 @@ async function pull(): Promise< void > {
 	try {
 		const extension = await shop.extension( id );
 		const folder = join( root, id );
-		for ( const file of extension.files ?? [] ) {
-			const target = join( folder, file.path );
+		// Every path is checked before any file is written, so a bad one leaves the folder as it was.
+		const targets = ( extension.files ?? [] ).map( ( file ) => ( {
+			target: pulledPath( folder, file.path ),
+			content: file.content ?? '',
+		} ) );
+		for ( const { target, content } of targets ) {
 			mkdirSync( dirname( target ), { recursive: true } );
-			writeFileSync( target, file.content ?? '' );
+			writeFileSync( target, content );
 		}
 		void vscode.window.showInformationMessage(
 			`Pulled ${ extension.files?.length ?? 0 } files of "${ extension.name }" into ${ id }/.`
@@ -111,7 +120,7 @@ async function pull(): Promise< void > {
 		);
 		if ( main ) {
 			await vscode.window.showTextDocument(
-				vscode.Uri.file( join( folder, main.path ) )
+				vscode.Uri.file( pulledPath( folder, main.path ) )
 			);
 		}
 	} catch ( e ) {

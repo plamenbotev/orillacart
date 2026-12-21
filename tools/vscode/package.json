@@ -179,7 +179,7 @@
 		"watch": "node build.mjs --watch",
 		"typecheck": "tsc --noEmit -p .",
 		"package": "npm run build && npx @vscode/vsce package --no-dependencies",
-		"test": "node build.mjs && node test/adapter.test.mjs"
+		"test": "node build.mjs && node test/adapter.test.mjs && node test/folder.test.mjs"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^9.0.1",

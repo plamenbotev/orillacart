@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import
  * replaces the files of the installed one with that id instead (it keeps running its old files until enabled
- * again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
+ * again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
  */
 #[Tool(path: '/extensions/import', unasked: 'a new extension\'s files put in place as a draft; nothing runs until enabled, which asks, and an installed one is replaced only by replace_extension, which asks')]
 #[Tool(path: '/extensions/{id}/import', name: 'replace_extension', description: 'Replaces the files of the installed extension with this id by an exported extension\'s. It keeps running its old files until enabled again. Its secrets are forgotten unless keep_secrets=1 says the files are its own new version.', risk: Tool::CHANGES)]

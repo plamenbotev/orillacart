@@ -45,6 +45,9 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a slot\'s template out of its folder' => ['slot "product_after_details" { template: "../../storefront/promotion-progress.html.twig" }', 'template is a path in the extension\'s templates folder'];
         yield 'a page\'s template out of its folder' => ['page "/help" { template: "parts/../../../storefront/x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
         yield 'an admin page\'s template out of its folder' => ['admin_page "/x" { title: "X", template: "./x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
+        yield 'order notes without the orders' => ['on order_note_added fn(event) { }', 'on order_note_added is given every note written on an order, those for the staff only included: ask for it with needs: { orders: read }'];
+        yield 'an order needing attention without the orders' => ['on order_needs_attention fn(event) { }', 'ask for it with needs: { orders: read }'];
+        yield 'an order search without the orders' => ['order_filter "refs" { label: "Ref"; fn find(text) { return [] } }', 'what the staff type to search the orders'];
         yield 'a template that is no text' => ['slot "product_after_details" { template: 5 }', 'template is a path in the extension\'s templates folder'];
     }
 

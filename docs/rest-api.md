@@ -1062,7 +1062,7 @@ Installs a new extension as a draft: its id, name and files, or no files to writ
 
 ### `POST /extensions/import`
 
-Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
+Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -1123,7 +1123,7 @@ Runs the static check over an extension's files: syntax, unknown names and funct
 
 The records an extension keeps (its objects), as JSON to keep before uninstalling it.
 
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
 
 ### `POST /extensions/{id}/debug`
 
@@ -1178,7 +1178,7 @@ The shop's own source of the template an extension's file overrides, for the dif
 
 ### `POST /extensions/{id}/import`
 
-Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets unless `keep_secrets=1` says these are its own new files (PLAN 965).
+Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -1204,13 +1204,13 @@ Renders one of an enabled extension's views as the shop would show it (a page, a
 
 The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any.
 
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
 
 ### `GET /extensions/{id}/recordings/{recording}`
 
 One recording of an extension's run, whole: the files it ran, every step with its line and variables, the calls to the shop with their answers, and where it failed.
 
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
 
 ### `DELETE /extensions/{id}/recordings/{recording}`
 
@@ -1232,7 +1232,7 @@ The console: runs one top-level function of an extension with the given argument
 
 The latest runs of an extension's handlers and console functions, newest first: what ran, how it ended, its message and the budget it used.
 
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
 
 ### `PUT /extensions/{id}/settings`
 

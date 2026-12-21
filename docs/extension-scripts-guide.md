@@ -138,7 +138,9 @@ fn statements(items, limit) {
 - A file compiles to a bounded amount of code: a large constant used in very many places, or thousands of
   functions made as values among thousands of variables, is a finding. Keep large data in a function that returns it.
 - The marks that make text show in another order than it is written (U+202A–202E, U+2066–2069) are refused in a
-  file; where one is meant, write its escape (`"\u202e"`).
+  file; where one is meant, write its escape (`"\u202e"`). So is a line break other than a line feed (a lone
+  carriage return, U+2028, U+2029, U+0085): an editor starts a new line there and the script does not, so what
+  follows a comment would look like code that runs. Windows line ends (`\r\n`) are line feeds.
 - A function is called with as many arguments as it takes: a top-level function's calls are checked as the
   package compiles, a closure's when it is called. The shop gives a handler what it has; one may take fewer
   (`fn quote(shipment)` without the settings).
@@ -225,9 +227,9 @@ it always reads text as UTF-8. `regex.find(text, pattern)` gives the first match
 (`$1` a group) or what `fn(match)` gives; `regex.split(text, pattern)` gives the pieces between matches. A pattern
 is at most 1000 characters, and one that would take too long (`/^(a+)+$/` on a long text) is an error the script
 may catch rather than the request's time. A pattern that is slow without backtracking, looking ahead over a long
-run of letters from every place in the text (`/(?=(a*)[bc])/`), takes the square of the text's length: on a text
-over 16 KB a pattern is first tried on the text's start, then on twice as much, and when the next try would take
-longer than the run has left, the run stops there, as any budget used up does.
+run of letters from every place in the text (`/(?=(a*)[bc])/`), takes the square of the text's length, or its
+cube: on a text over 512 bytes a pattern is first tried on the text's start, then on twice as much, and when the
+next try would take longer than the run has left, the run stops there, as any budget used up does.
 
 Money arithmetic is exact to four decimals: money plus or minus money or a number (`price + 1` adds one of the
 currency), money times or divided by a number, each rounded half away from zero; money divided by money is a
@@ -330,7 +332,8 @@ API or a form wants it (`"1450.00"`, two decimals unless given: `|amount(4)`, ex
 `"1.01"`). Templates format with `|money`, which adds the shop's currency.
 
 **Text for a provider.** `url.query({ email: email, page: 2 })` writes a query (`email=a%2Bb%40example.com&page=2`)
-and `http.get(url, { query: { … } })` adds one to the address; `url.encode(text)` makes one part safe.
+and `http.get(url, { query: { … } })` adds one to the address (nested at most 64 levels, the keys of each level
+counted as it is written); `url.encode(text)` makes one part safe.
 `base64.encode(id ~ ":" ~ secret)` is HTTP Basic sign-in's `Authorization: Basic …`. `crypto.hash("md5", text)`
 is a digest where a provider signs a payment's fields with one; `crypto.uuid()` an idempotency key.
 
@@ -418,12 +421,16 @@ the functions without a namespace (`len()`, `str()`, `money()`, `min()`), `json`
 `url`, `base64`, `html`, `webhook`, the filters and the extension's own functions, so a loop may use them on
 every pass. The 16 MB are what the run holds, not what it ever made: a text or a list built up piece by piece in
 a loop costs what it is at the end, and a value no variable keeps costs nothing. What a function of the host
-gives (a search's results, `json.parse`'s list) is held as what the run built itself, for as long as it keeps it;
+gives (a search's results, `json.parse`'s list) is held as what the run built itself, for as long as it keeps it,
+and what one gives as an object (`respond.json`'s answer, a booked shipment) holds all the memory its call took;
 the memory the shop takes for its own work is not the run's. Whatever the budget, a run stops before the server's
 own memory ends (`The server has too little memory left for the script to go on`), and before it begins work on
 large values the server has no room for: a script cannot end the request it runs in. The seconds hold inside one
 operation too: comparing, copying or telling apart a value asks the clock as it goes, so a list built to hold
-itself over and over (`l = [l, l]` in a loop) is stopped like any long loop. These are per handler call, not per
+itself over and over (`l = [l, l]` in a loop) is stopped like any long loop. A search that could compare more
+than about 500 million bytes at worst (the text's length times what it looks for, in `in`, `split` and `replace`,
+which tries every length of its keys) stops the run before it starts, and `json.parse` or an HTTP answer with an
+object of more than 10 000 members is not JSON a script can read. These are per handler call, not per
 request, and they are ample for anything an extension should do inline. Work that needs more belongs in a job
 (§12). The time counts what host calls wait for: no call starts once it is spent, and an HTTP call waits at most
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
@@ -653,7 +660,9 @@ order_filter "needs_invoice" {
 - `order_column` and `product_column`: `value(row)` answers the text of the cell in exports.
 - **A handler that is given an order or a customer needs the permission to read them**, so the manager who
   enables the extension is told: `order_action` and `order_column` need `orders: read` (they get the order, with
-  its customer's email and addresses); `order_adjuster`, a `checkout_field` with `check`, and the `account_after`
+  its customer's email and addresses), and so do `on order_note_added` (every note, those for the staff only
+  included), `on order_needs_attention` and an `order_filter` with `find` (what the staff type to search the
+  orders, often a customer's email, name or phone); `order_adjuster`, a `checkout_field` with `check`, and the `account_after`
   slot need `customers: read` (they get the customer's id and email). Without it the check says which to ask
   for. A carrier, a payment gateway and a mailing list get an address or an email as what they are for.
 - `order_filter` and `product_filter`: a filter of the admin lists. An extension puts records under it with
@@ -1635,8 +1644,9 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line
   takes `--replace`; the REST API replaces through `POST /extensions/<id>/upload` or `/extensions/<id>/import`
   (an assistant's tool for these asks the owner). The id is only a name the files give themselves, and the files
-  that take it get the extension's settings, records and jobs, so its secrets are forgotten unless you say the
-  file is a new version of the same extension (the screen's checkbox, `--keep-secrets`, `keep_secrets=1`). It
+  that take it get the extension's settings, records and jobs, so its secrets are forgotten, and with them what it
+  kept with `cache.*` (a provider's token got with those secrets), unless you say the file is a new version of the
+  same extension (the screen's checkbox, `--keep-secrets`, `keep_secrets=1`). It
   keeps running its old files, under their name, until enabled again, and keeps a version of the change. Records
   and field values are exported separately from `/extensions/<id>/data`.
 - **In VS Code.** The extension under `tools/vscode` (see its README) highlights `.ocs` files and runs a
@@ -1820,9 +1830,13 @@ A recording keeps at most 10,000 steps (it says so when the run went on past the
 lists and maps their first 50 items. Secrets are hidden: a secret setting's value wherever it is in a text (whole, a piece of it, or written in
 base64, hex or for an address, as in `"Basic " ~ base64.encode(user ~ ":" ~ key)`), anything under a name that
 says a password, a token, a key, a signature or an authorization, a value the run was given under such a name
-wherever it goes next, and all of these inside an error's message, are `•••`. A value a script works out of a
+wherever it goes next (`cache.get("access_token")`'s answer, `access_token=…` in a form's answer, a secret
+setting read as a number with `num()`), a value `settings.set` saves under a secret setting, and all of these
+inside an error's message, are `•••`. A secret the run learns late is hidden in what was recorded before it too,
+and in the run's later log lines and errors. A value a script works out of a
 secret in a way of its own (a digest, a cipher) is not known to be one: name the variable for what it holds. Recordings of live runs hold what those runs
-saw, customers' data among it: they are kept 24 hours, the latest 20 per extension, then deleted.
+saw, customers' data among it: they are kept 24 hours, the latest 20 per extension, then deleted. Recordings, the
+run log and the records an extension keeps are shown only to staff with the full extensions right.
 
 Every failure, recorded or not, says where it happened and what called it: the run log's message ends with
 `(at price.ocs:4 in price, from main.ocs:6 in total)`, a failed test has its `stack`, and so does a console run.

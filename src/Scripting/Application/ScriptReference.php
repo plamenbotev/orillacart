@@ -109,6 +109,9 @@ final readonly class ScriptReference
             $kind === 'checkout_field' && \in_array('check', $functions, true) => ['customers:read', 'the customer\'s id and email (in check\'s context)'],
             $kind === 'slot' && $name === 'account_after' => ['customers:read', 'the customer viewing their account'],
             $kind === 'on' && $name === 'person_erased' => ['customers:read', 'the email of the person erased'],
+            $kind === 'on' && $name === 'order_note_added' => ['orders:read', 'every note written on an order, those for the staff only included'],
+            $kind === 'on' && $name === 'order_needs_attention' => ['orders:read', 'the order and why it needs attention'],
+            $kind === 'order_filter' && \in_array('find', $functions, true) => ['orders:read', 'what the staff type to search the orders (often a customer\'s email, name or phone)'],
             $kind === 'personal_data' => ['customers:read', 'the email and id of the person who asks for their data'],
             default => null,
         };

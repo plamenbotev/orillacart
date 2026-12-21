@@ -645,6 +645,40 @@ describe( 'ExtensionsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'shows staff who may only look at extensions neither their runs nor their recordings', async () => {
+		const asked: string[] = [];
+		serve( ( { path } ) => {
+			asked.push( path );
+			return undefined;
+		} );
+		window.orillacartAdmin = {
+			page: 'extensions',
+			group: 'Extensions',
+			tabs: [],
+			rights: [ 'orillacart_view_extensions' ],
+		};
+		try {
+			const user = userEvent.setup( { delay: null } );
+			render( <ExtensionsScreen /> );
+			await user.click(
+				await screen.findByRole( 'button', { name: 'Greeter' } )
+			);
+
+			expect( await screen.findByText( 'Installed' ) ).toBeVisible();
+			expect( screen.queryByText( 'Recent runs' ) ).toBeNull();
+			expect( screen.queryByText( 'console: greet' ) ).toBeNull();
+			expect(
+				asked.filter(
+					( path ) =>
+						path.endsWith( '/runs' ) ||
+						path.includes( '/recordings' )
+				)
+			).toEqual( [] );
+		} finally {
+			delete window.orillacartAdmin;
+		}
+	} );
+
 	it( 'translates the words with a field per language and a plural per form', async () => {
 		let saved: unknown = null;
 		const words = {

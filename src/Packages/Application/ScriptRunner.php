@@ -71,11 +71,11 @@ final readonly class ScriptRunner
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
         $package = $loaded->package;
-        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest));
+        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest), Debugging::secretKeys($loaded->manifest));
         $script = null;
         $now = $this->clock->now();
         // A live capture armed for the extension records this run from its debug build (design 71).
-        $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder(Debugging::secrets($package, $loaded->manifest)) : null;
+        $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder($grant->secrets) : null;
         try {
             $host = $onlyReads || $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->readOnly?->readOnly() === true ? [] : self::OWN_NOTES) : null;
             $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant)->calling($host)->recordedBy($recorder)->spendingChecked($spending));

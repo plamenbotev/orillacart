@@ -339,8 +339,13 @@ final readonly class PackageService implements StoppedExtensions
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
         $scripts = self::approved($package) ? $package->runningScripts() : $package->savedScripts();
-        $recorder = $command->debug ? new Recorder(Debugging::secrets($package, $this->manifest($package))) : null;
         $grant = $this->grantOf($package);
+        // The recording hides what the running files hold secret, and what the saved ones do on top of it: an edit
+        // that renames or retypes a secret leaves the running one's value secret.
+        foreach (Debugging::secrets($package, $this->manifest($package)) as $secret) {
+            $grant->secrets->learn($secret);
+        }
+        $recorder = $command->debug ? new Recorder($grant->secrets) : null;
         $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->recordedBy($recorder));
         $method = 'fn_' . $command->function;
         if (!method_exists($script, $method)) {
@@ -751,7 +756,7 @@ final readonly class PackageService implements StoppedExtensions
         $running = $package->runningSource();
         $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::ofClass($this->scripts->load($running, $package->slug())::class) : null;
 
-        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest));
+        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($manifest));
     }
 
     private function get(string $slug): Package
@@ -789,7 +794,8 @@ final readonly class PackageService implements StoppedExtensions
 
     /**
      * Keeps of the saved settings only those that every declaration names as plain, not secret: a value no file
-     * declares, or one declared a secret by the old files or the new, goes.
+     * declares, or one declared a secret by the old files or the new, goes. What the extension cached goes too:
+     * a provider's token it kept there was got with those secrets, and the new code would read it with cache.get.
      *
      * @param list<Setting> $fields what the old files and the new declare
      */
@@ -808,6 +814,7 @@ final readonly class PackageService implements StoppedExtensions
         if ($kept !== $package->settings()) {
             $package->changeSettings($kept, $now);
         }
+        $this->cache?->forgetExtension($package->slug());
     }
 
     /** @return list<string> */

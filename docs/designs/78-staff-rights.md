@@ -21,7 +21,7 @@ few rights, gives roles made of them, and lets a key be given a role of its own.
 | `marketing` | Coupons, automatic discounts, gift cards, newsletter | Make and change them, issue gift cards |
 | `reports` | Home's figures, reports, their exports | (nothing to change) |
 | `settings` | Every settings tab, Status, background jobs | Change them, payment methods and their keys included |
-| `extensions` | Extensions, API keys, webhooks, the assistant's setup | Install and enable code, make keys |
+| `extensions` | Extensions and their code, API keys, webhooks, the assistant's setup | Install and enable code, make keys; read what an extension's runs touched (recordings, run log, its records), which holds customers' data and what it was given |
 
 Changing includes looking. `extensions` runs code in the shop, so it amounts to every other right: the screens
 say so where it is given.

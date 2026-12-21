@@ -92,6 +92,31 @@ final class StaffRightsTest extends RestTestCase
         }
     }
 
+    /**
+     * What an extension's runs touched (the shop's answers in its recordings, its run log, the records it keeps)
+     * holds customers' and orders' data and what it was given: staff who may only look at extensions see their
+     * list and their code, not that.
+     */
+    public function testLookingAtExtensionsShowsNotWhatTheirRunsTouched(): void
+    {
+        add_role('orillacart_test_extension_onlooker', 'Extension onlooker', ['read' => true, Capability::VIEW_EXTENSIONS => true]);
+        try {
+            $this->actAs('orillacart_test_extension_onlooker');
+
+            self::assertSame(200, $this->request('GET', '/extensions')->get_status());
+            foreach (['/extensions/no_such_extension/recordings', '/extensions/no_such_extension/recordings/1', '/extensions/no_such_extension/runs', '/extensions/no_such_extension/data'] as $route) {
+                self::assertSame(403, $this->request('GET', $route)->get_status(), $route);
+            }
+        } finally {
+            $user = get_user_by('login', 'orillacart_orillacart_test_extension_onlooker');
+            if ($user instanceof \WP_User) {
+                require_once ABSPATH . 'wp-admin/includes/user.php';
+                wp_delete_user($user->ID);
+            }
+            remove_role('orillacart_test_extension_onlooker');
+        }
+    }
+
     public function testAnExtensionsFieldsAreChangedByWhoeverMayChangeTheRecord(): void
     {
         $this->actAs(ShopCapabilities::ORDER_DESK);

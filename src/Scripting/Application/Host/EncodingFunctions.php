@@ -92,7 +92,7 @@ final readonly class EncodingFunctions implements HostNamespace
         }
         $made = 0;
 
-        return http_build_query(self::texts($values, 0, $room, $made), '', '&', PHP_QUERY_RFC3986);
+        return http_build_query(self::texts($values, 0, $room, $made, 0), '', '&', PHP_QUERY_RFC3986);
     }
 
     /** The bytes a text takes encoded in an address: three for each byte that is not a letter, a digit or -._~. */
@@ -104,12 +104,16 @@ final readonly class EncodingFunctions implements HostNamespace
     /**
      * @param array<mixed> $values
      * @param int          $path   the bytes the keys before these take in the query, encoded: written again before each
-     * @param int          $made   the bytes of the query so far
+     * @param int          $made   the bytes of the query so far, and the keys PHP holds while it writes deeper ones
+     * @param int          $depth  how deep these values are
      *
      * @return array<mixed>
      */
-    private static function texts(array $values, int $path, int $room, int &$made): array
+    private static function texts(array $values, int $path, int $room, int &$made, int $depth): array
     {
+        if ($depth >= Ops::DEPTH) {
+            throw new ScriptError(\sprintf('A query nests at most %d levels', Ops::DEPTH));
+        }
         Ops::walked(\count($values));
         $texts = [];
         foreach ($values as $key => $value) {
@@ -120,7 +124,11 @@ final readonly class EncodingFunctions implements HostNamespace
             $keyed = $path === 0 ? self::encodedLength((string) $key) : $path + 6 + self::encodedLength((string) $key);
             $value = Ops::items($value);
             if (\is_array($value) && $value !== []) {
-                $texts[$key] = self::texts($value, $keyed, $room, $made);
+                // PHP keeps the keys written so far while it writes the values under them.
+                if (($made += $keyed) > $room) {
+                    throw new BudgetExceeded(\sprintf('The script would make more than its %d bytes of values', $room));
+                }
+                $texts[$key] = self::texts($value, $keyed, $room, $made, $depth + 1);
 
                 continue;
             }

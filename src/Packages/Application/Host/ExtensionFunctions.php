@@ -78,6 +78,11 @@ final readonly class ExtensionFunctions implements HostNamespace
                     throw new ScriptError($e->getMessage());
                 }
                 $c->settingChanged($name, $saved);
+                // A renewed token is hidden from the rest of the run as the one it replaced was: in its log lines,
+                // its errors and its recording.
+                if (\is_string($saved) && $c->grant->namesASecret($name)) {
+                    $c->grant->secrets->learn($saved);
+                }
 
                 return null;
             }, 2, 2, 'settings.set(key, value): saves one of the extension\'s declared settings, as a manager would (a renewed token, a date it last synchronised); null clears it; settings.get gives the new value at once', null, HostFunction::QUERY, writes: true),

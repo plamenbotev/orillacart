@@ -83,6 +83,16 @@ final class Debugging
     }
 
     /**
+     * The settings the extension's files declare secret.
+     *
+     * @return list<string>
+     */
+    public static function secretKeys(?PackageManifest $manifest): array
+    {
+        return array_values(array_map(static fn(Setting $setting): string => $setting->key, array_filter($manifest?->settings() ?? [], static fn(Setting $setting): bool => $setting->type === Setting::SECRET)));
+    }
+
+    /**
      * The values a recording of the extension never shows: its secret settings'.
      *
      * @return list<string>

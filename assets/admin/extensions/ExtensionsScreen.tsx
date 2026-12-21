@@ -88,6 +88,7 @@ import { Debugger } from './editor/Debugger';
 import { outcomeTone } from './editor/debugging';
 import { Diff } from './editor/Diff';
 import type { Recording } from './editor/replay';
+import { may } from '../shared/rights';
 
 const STATES: Record< Extension[ 'state' ], { label: string; tone: Tone } > = {
 	draft: { label: __( 'Draft', 'orillacart' ), tone: 'neutral' },
@@ -858,7 +859,10 @@ function ExtensionEditor( {
 				onError={ setError }
 			/>
 
-			<Runs extension={ extension } />
+			{ /* What its runs touched holds customers' data: the full extensions right's alone. */ }
+			{ may( 'orillacart_extensions' ) && (
+				<Runs extension={ extension } />
+			) }
 
 			{ extension.settings !== null && extension.settings.length > 0 && (
 				<SettingsSection
@@ -877,12 +881,14 @@ function ExtensionEditor( {
 				onDebug={ debug }
 			/>
 
-			<Recordings
-				extension={ extension }
-				recorded={ recorded }
-				onOpen={ setDebugging }
-				onError={ setError }
-			/>
+			{ may( 'orillacart_extensions' ) && (
+				<Recordings
+					extension={ extension }
+					recorded={ recorded }
+					onOpen={ setDebugging }
+					onError={ setError }
+				/>
+			) }
 
 			<Section
 				title={ __( 'Uninstall', 'orillacart' ) }

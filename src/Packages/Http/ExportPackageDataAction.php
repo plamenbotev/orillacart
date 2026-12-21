@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** The records an extension keeps (its objects), as JSON to keep before uninstalling it. */
-#[Route('/extensions/{id}/data', methods: ['GET'], capability: Capability::VIEW_EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
+#[Route('/extensions/{id}/data', methods: ['GET'], capability: Capability::EXTENSIONS, requirements: ['id' => '[a-z][a-z0-9_]*'])]
 final readonly class ExportPackageDataAction implements RequestHandlerInterface
 {
     public function __construct(private PackageService $packages, private ObjectStore $store, private JsonResponder $responder) {}

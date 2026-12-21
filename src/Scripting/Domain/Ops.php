@@ -379,7 +379,27 @@ final class Ops
             return true;
         }
 
+        if (\is_string($a) && \is_string($b) && \strlen($a) === \strlen($b)) {
+            // Two long texts of one length are compared byte by byte: a list of them is a long time.
+            self::walked(\strlen($a) >> 10);
+        }
+
         return $a === $b;
+    }
+
+    /**
+     * The most bytes one search of a text may compare at worst: PHP's search takes up to the text's length times
+     * what it looks for (`a…a` searched for `a…ab`), in one call nothing interrupts, so a search that could take
+     * more is refused before it starts.
+     */
+    public const int MOST_SEARCH = 1 << 29;
+
+    /** Stops the run before a search of so many bytes for so many could outlast it (MOST_SEARCH). */
+    public static function searchable(int $text, int $sought, string $what): void
+    {
+        if ($sought > 1 && $text > self::MOST_SEARCH / $sought) {
+            throw new BudgetExceeded(\sprintf('%s would look for %d bytes in %d bytes, which may take longer than a script may run: look for less, or in a shorter text', $what, $sought, $text));
+        }
     }
 
     /** For `<`, `>`, `<=`, `>=`: numbers with numbers, strings with strings, money with money or a number. */
@@ -729,7 +749,13 @@ final class Ops
         }
         if (\is_string($haystack)) {
             // Nothing is in no text: null would otherwise be the empty text, which every text holds.
-            return $needle !== null && str_contains($haystack, self::text($needle));
+            if ($needle === null) {
+                return false;
+            }
+            $sought = self::text($needle);
+            self::searchable(\strlen($haystack), \strlen($sought), '"in"');
+
+            return str_contains($haystack, $sought);
         }
 
         throw new ScriptError(\sprintf('"in" looks in a list, a map or a string, not %s', self::kind($haystack)));
@@ -809,7 +835,7 @@ final class Ops
     }
 
     /** From so many bytes on, a text is tried by halves before a pattern runs on it whole (Ops::regex). */
-    public const int TRIED_FROM = 16 * 1024;
+    public const int TRIED_FROM = 512;
 
     /** @var (\Closure(): float)|null says the seconds the running script has left; null outside a run */
     private static ?\Closure $left = null;
@@ -1156,6 +1182,8 @@ final class Ops
                 }
                 $pairs = self::iterable($pairs);
                 $pairs = array_combine(array_map(strval(...), array_keys($pairs)), array_map(self::text(...), $pairs));
+                // PHP tries every length of what to replace at each place in the text.
+                self::searchable(\strlen($text), array_sum(array_unique(array_map(strlen(...), array_keys($pairs)))), '"replace"');
                 // Each match is replaced once, so the text plus every match's replacement bounds what it makes.
                 $size = \strlen($text);
                 foreach ($pairs as $from => $to) {
@@ -1238,6 +1266,7 @@ final class Ops
             case 'split':
                 $by = self::text($args[0] ?? '');
                 $text = self::text($value);
+                self::searchable(\strlen($text), \strlen($by), '"split"');
                 self::fits(($by === '' ? mb_strlen($text) : substr_count($text, $by) + 1) * self::PIECE + \strlen($text), $room);
 
                 return $by === '' ? mb_str_split($text) : explode($by, $text);
@@ -1485,11 +1514,25 @@ final class Ops
         }
         if (\is_array($value)) {
             self::walked(\count($value));
+            $packed = array_map(self::packed(...), $value);
 
-            return array_map(self::packed(...), $value);
+            // A map of the script's own that reads as one of pack()'s marks is kept escaped, to come back as it was.
+            return self::marked($value) ? ['$esc' => $packed] : $packed;
         }
 
         return self::copy($value);
+    }
+
+    /**
+     * Whether a map's keys are those of a mark pack() writes: money, a numbered map, an escaped map.
+     *
+     * @param array<mixed> $value
+     */
+    private static function marked(array $value): bool
+    {
+        $keys = array_keys($value);
+
+        return $keys === ['$map'] || $keys === ['$esc'] || \array_key_exists('$money', $value) && array_diff($keys, ['$money', 'currency']) === [];
     }
 
     /** What pack() kept, as the script had it: money again money, in its currency. */
@@ -1498,6 +1541,11 @@ final class Ops
         if (!\is_array($value) || $depth > self::DEPTH) {
             return $value;
         }
+        if (array_keys($value) === ['$esc'] && \is_array($value['$esc'])) {
+            self::walked(\count($value['$esc']));
+
+            return array_map(static fn(mixed $item): mixed => self::unpack($item, $depth + 1), $value['$esc']);
+        }
         if (isset($value['$money']) && \is_string($value['$money']) && array_diff(array_keys($value), ['$money', 'currency']) === []) {
             try {
                 $money = Money::of($value['$money']);
@@ -1505,7 +1553,12 @@ final class Ops
                 return $value;
             }
 
-            return \is_string($value['currency'] ?? null) ? self::inCurrency($money, $value['currency']) : $money;
+            try {
+                return \is_string($value['currency'] ?? null) ? self::inCurrency($money, $value['currency']) : $money;
+            } catch (ScriptError) {
+                // Not a currency: kept data that was never money comes back as it was kept.
+                return $value;
+            }
         }
 
         self::walked(\count($value));
@@ -1635,10 +1688,43 @@ final class Ops
         // PHP reads JSON in one call that takes many times the text while it works (a list of `[1]` about a hundred
         // and twenty times): what it may take, from what the text holds, is asked of the server first.
         self::mayTake(self::JSON_NESTING + \strlen($text) + 1024 * substr_count($text, '{') + 512 * substr_count($text, '[') + 64 * (substr_count($text, ',') + substr_count($text, ':')) + 48 * substr_count($text, '"'));
+        self::fewMembers($text);
         try {
             return self::maps(json_decode($text, false, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING));
         } catch (\JsonException $e) {
             throw new ScriptError('Not JSON: ' . $e->getMessage());
+        }
+    }
+
+    /** The most members a JSON object a script reads may have (Ops::fewMembers). */
+    public const int MOST_MEMBERS = 10_000;
+
+    /**
+     * Refuses JSON with an object of more than MOST_MEMBERS members before PHP reads it: names made to share one
+     * hash make each member cost as many as came before it, in one call nothing interrupts. Only a text with that
+     * many `:` at all is looked through, by its marks alone (`{`, `[`, `:`, `]`, `}`), the strings left out.
+     */
+    private static function fewMembers(string $text): void
+    {
+        if (substr_count($text, ':') <= self::MOST_MEMBERS) {
+            return;
+        }
+        $marks = preg_replace(['/"(?:[^"\\\\]++|\\\\.)*+"/s', '/[^{}\[\]:]++/'], '', $text);
+        if (!\is_string($marks)) {
+            // Not text PCRE can read: json_decode says what is wrong with it.
+            return;
+        }
+        $members = [];
+        $length = \strlen($marks);
+        for ($at = 0; $at < $length; ++$at) {
+            $mark = $marks[$at];
+            if ($mark === '{' || $mark === '[') {
+                $members[] = 0;
+            } elseif ($mark === '}' || $mark === ']') {
+                array_pop($members);
+            } elseif ($members !== [] && ++$members[array_key_last($members)] > self::MOST_MEMBERS) {
+                throw new ScriptError(\sprintf('Not JSON a script can read: an object in it has more than %d members', self::MOST_MEMBERS));
+            }
         }
     }
 

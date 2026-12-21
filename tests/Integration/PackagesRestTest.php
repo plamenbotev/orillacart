@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache;
+use Symfony\Component\Clock\NativeClock;
+
 /**
  * Design 56: an extension in the script language installed, written, checked, enabled with granted permissions,
  * run from the console, given settings, exported, disabled and uninstalled, over the REST API the admin uses.
@@ -297,15 +300,22 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(self::SCRIPT, $this->file('greeter'), 'nothing of it was replaced');
         self::assertSame(422, $this->request('POST', '/extensions/greeter/import', ['id' => 'someone'] + $export, nonce: true)->get_status(), 'a replacing file names the extension it replaces');
 
+        // A provider's token the old code got with its secrets, and kept.
+        $cache = new TransientExtensionCache(new NativeClock());
+        $cache->put('greeter', 'token', 'tok_live_1', 3600);
+
         $replaced = $this->data($this->request('POST', '/extensions/greeter/import', $export, nonce: true));
         self::assertSame(['Greeter', 'enabled'], [$replaced['name'], $replaced['state']], 'it runs its old files under their name until enabled again');
         self::assertSame($other, $this->file('greeter'));
         self::assertSame(['greeting' => ['Hello', false], 'token' => ['', false]], $this->settings('greeter'), 'the secret is forgotten; a plain setting both declare stays');
+        self::assertNull($cache->get('greeter', 'token'), 'and what the extension cached with it');
 
         // A new version of the same extension, said so, keeps them.
         $this->request('PUT', '/extensions/greeter/settings', ['settings' => ['token' => 'sk_live_2']], nonce: true);
+        $cache->put('greeter', 'token', 'tok_live_2', 3600);
         $this->request('POST', '/extensions/greeter/import?keep_secrets=1', ['id' => 'greeter', 'name' => 'Greeter', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
         self::assertTrue($this->settings('greeter')['token'][1], 'kept when asked');
+        self::assertSame('tok_live_2', $cache->get('greeter', 'token'), 'and its cache with them');
 
         // A zip, the same: refused unasked, replaced through the extension's own route.
         $path = tempnam(sys_get_temp_dir(), 'oc-zip');

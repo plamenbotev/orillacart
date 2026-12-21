@@ -1,10 +1,48 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import {
+	basename,
+	dirname,
+	isAbsolute,
+	join,
+	relative,
+	resolve,
+	sep,
+} from 'node:path';
 
 /**
  * An extension's folder on disk: named after its id, with its `.ocs` files and templates, the files Pull writes
  * and Push and the tests send.
  */
+
+/** A file's path in an extension, as the site names it: folders and a name of letters, digits, `_`, `.`, `-`. */
+const FILE_PATH =
+	/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+
+/**
+ * Where Pull writes a file the site names: inside the extension's folder, or nowhere. A path the site answers is
+ * the site's word, so one that is not a plain path (`..`, a leading `/`, a drive, a `\`) is refused, and so is any
+ * that would still resolve outside the folder.
+ *
+ * @param folder The extension's folder.
+ * @param path   The file's path as the site gave it.
+ */
+export function pulledPath( folder: string, path: string ): string {
+	const target = resolve( folder, path );
+	const inside = relative( resolve( folder ), target );
+	if (
+		! FILE_PATH.test( path ) ||
+		path.split( '/' ).some( ( part ) => part === '..' ) ||
+		inside === '' ||
+		inside.startsWith( '..' + sep ) ||
+		inside === '..' ||
+		isAbsolute( inside )
+	) {
+		throw new Error(
+			`The site named a file "${ path }" that is not a path inside the extension's folder: nothing was pulled.`
+		);
+	}
+	return target;
+}
 
 /** The id a folder's name makes, or null when it makes none. */
 export function extensionId( folder: string ): string | null {

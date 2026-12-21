@@ -29,6 +29,16 @@ final class RouteRightsTest extends TestCase
         'POST /staff-roles/{slug}/restore' => 'puts a shipped role back',
     ];
 
+    /**
+     * Reads that take the right to change: what they show is what the work's changers alone may see. Each says why.
+     */
+    private const array SEEN_BY_CHANGERS = [
+        'GET /extensions/{id}/recordings' => 'what an extension\'s runs touched: customers\' data, the shop\'s answers, what it was given',
+        'GET /extensions/{id}/recordings/{recording}' => 'the same, whole',
+        'GET /extensions/{id}/runs' => 'its runs\' log lines, which may quote what the runs were given',
+        'GET /extensions/{id}/data' => 'the records it keeps, customers\' among them',
+    ];
+
     public function testOnlyTheListedRoutesAreAFullManagersAlone(): void
     {
         $whole = [];
@@ -45,7 +55,12 @@ final class RouteRightsTest extends TestCase
     {
         foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3))->routes() as $route) {
             if ($route['method'] === 'GET') {
-                self::assertStringNotContainsString('may change', $route['access'], "GET {$route['path']} asks for a right to change: name its right for looking.");
+                if (isset(self::SEEN_BY_CHANGERS["GET {$route['path']}"])) {
+                    self::assertStringContainsString('may change', $route['access'], "GET {$route['path']} is listed as seen by changers alone");
+
+                    continue;
+                }
+                self::assertStringNotContainsString('may change', $route['access'], "GET {$route['path']} asks for a right to change: name its right for looking, or list it in SEEN_BY_CHANGERS with why.");
                 self::assertStringNotContainsString('give money back', $route['access'], "GET {$route['path']}");
             }
         }

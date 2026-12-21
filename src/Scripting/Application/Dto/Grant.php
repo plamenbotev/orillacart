@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Application\Dto;
 
+use OrillaCart\Scripting\Application\RunSecrets;
 use OrillaCart\Scripting\Application\SecretText;
 
 /**
@@ -13,30 +14,44 @@ use OrillaCart\Scripting\Application\SecretText;
  */
 final readonly class Grant
 {
+    /** What the run hides: the secret settings it started with and those it learned since. */
+    public RunSecrets $secrets;
+
     /**
      * @param list<string>               $permissions `orders:read`, `http`, …
      * @param list<string>               $hosts       the hosts `http` may call
      * @param array<string, string|bool> $settings    the extension's own settings
      * @param list<string>               $secrets     the values of its secret settings
+     * @param list<string>               $secretKeys  the settings its files declare secret: a value settings.set
+     *                                                saves under one is hidden from then on
      */
     public function __construct(
         public string $extension = '',
         public array $permissions = [],
         public array $hosts = [],
         public array $settings = [],
-        public array $secrets = [],
-    ) {}
+        array $secrets = [],
+        public array $secretKeys = [],
+    ) {
+        $this->secrets = new RunSecrets($secrets);
+    }
+
+    /** Whether a value kept under the setting's name is a secret: declared one, or named as one. */
+    public function namesASecret(string $key): bool
+    {
+        return \in_array($key, $this->secretKeys, true) || \OrillaCart\Scripting\Application\Recorder::namesASecret($key);
+    }
 
     /** The text with every secret it holds, written out or encoded, shown as dots (SecretText). */
     public function hidden(string $text): string
     {
-        return SecretText::hidden($text, $this->secrets);
+        return SecretText::hidden($text, $this->secrets->all());
     }
 
     /** A value with every text in it, keys too, hidden as hidden() does. */
     public function hiddenIn(mixed $value): mixed
     {
-        if ($this->secrets === []) {
+        if ($this->secrets->all() === []) {
             return $value;
         }
         if (\is_string($value)) {

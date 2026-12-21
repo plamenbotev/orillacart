@@ -8,6 +8,7 @@ use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\NumberedMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\Money;
@@ -141,7 +142,8 @@ final class Context
 
     /**
      * Runs a host function. What it gives back is the script's from then on, held as any value it built: counted
-     * by its size (Ops::size), within what the call took.
+     * by its size (Ops::size), within what the call took. An object it gives (an answer to send, a shipment
+     * booked) is not measured by size: all the call took is the script's, since the object may keep any of it.
      *
      * @param \Closure(): mixed $work
      */
@@ -151,7 +153,7 @@ final class Context
         $result = $this->outside($work);
         $took = $this->outside - $before;
         if ($took > 0) {
-            $this->outside -= min($took, Ops::sizeUpTo($result, $took));
+            $this->outside -= \is_object($result) && !$result instanceof NumberedMap ? $took : min($took, Ops::sizeUpTo($result, $took));
         }
         $this->holds();
 

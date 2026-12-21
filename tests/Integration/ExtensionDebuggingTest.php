@@ -13,7 +13,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     private const array FILES = [
         'main.ocs' => <<<'OCS'
             extension "dbg" { name: "Debugged" }
-            settings { token: secret { label: "Token", goes_with: [] } }
+            settings { token: secret { label: "Token", goes_with: [] }, access_key: secret { label: "Access key", goes_with: [] }, pin: secret { label: "Terminal PIN", goes_with: [] } }
 
             fn total(items) {
               let sum = 0
@@ -45,6 +45,20 @@ final class ExtensionDebuggingTest extends RestTestCase
               fail error("refused with " ~ settings.get("token"))
             }
             route GET "/leak" { who: public } fn(request) { return leak() }
+            OCS,
+        'renew.ocs' => <<<'OCS'
+            fn renew() {
+              settings.set("access_key", "fresh-access-0042")
+              log.warn("renewed to " ~ settings.get("access_key"))
+              return "renewed"
+            }
+            route GET "/renew" { who: public } fn(request) { return { said: renew() } }
+
+            fn use_key() {
+              let key = settings.get("access_key")
+              let pin = num(settings.get("pin"))
+              return "used"
+            }
             OCS,
         'price.ocs' => <<<'OCS'
             fn price(item) {
@@ -88,7 +102,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertIsArray($recording);
         self::assertIsInt($recording['id']);
         self::assertIsArray($recording['sources']);
-        self::assertSame(['main.ocs', 'price.ocs'], array_keys($recording['sources']));
+        self::assertSame(['main.ocs', 'price.ocs', 'renew.ocs'], array_keys($recording['sources']));
         $steps = self::rows($recording, 'steps');
         $lines = array_values(array_filter($steps, static fn(array $s): bool => $s['k'] === 'line'));
         self::assertSame(['main.ocs', 18], [$lines[0]['file'], $lines[0]['line']], 'the test\'s own line first');
@@ -156,6 +170,46 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertStringNotContainsString(base64_encode('shop:tok-secret-1'), $written, 'nor encoded (PLAN 1012)');
         self::assertStringContainsString('signing in with Basic •••', $written);
         self::assertStringContainsString('using •••', $written, 'the line is kept, the secret hidden');
+    }
+
+    /** A secret the run saves with settings.set is hidden in what the rest of the run writes, as the old one was. */
+    public function testATokenARunRenewsIsHiddenInItsLaterLines(): void
+    {
+        $this->expectOutputRegex('/^(?![\s\S]*fresh-access-0042)[\s\S]*Extension dbg: renewed to •••/');
+        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+
+        $GLOBALS['wp_rest_server'] = null;
+        $manager = get_current_user_id();
+        wp_set_current_user(0);
+        self::assertSame(200, $this->request('GET', '/x/dbg/renew')->get_status());
+        wp_set_current_user($manager);
+
+        $runs = (string) wp_json_encode(self::rows($this->request('GET', '/extensions/dbg/runs')->get_data(), 'runs'), JSON_UNESCAPED_UNICODE);
+        self::assertStringContainsString('renewed to •••', $runs);
+        self::assertStringNotContainsString('fresh-access-0042', $runs);
+    }
+
+    /**
+     * A console run debugged hides what the running files hold secret, though an edit saved since renamed it; and
+     * a secret read as a number (a PIN) is hidden as a number.
+     */
+    public function testARecordingHidesTheRunningFilesSecretsAndThoseReadAsNumbers(): void
+    {
+        $this->request('PUT', '/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1', 'access_key' => 'live-access-9876', 'pin' => '48213']], nonce: true);
+        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        $edited = str_replace('access_key: secret { label: "Access key", goes_with: [] }', 'region: text { label: "Region" }', self::FILES['main.ocs']);
+        self::assertSame(200, $this->request('PUT', '/extensions/dbg/files/main.ocs', ['content' => $edited], nonce: true)->get_status());
+
+        $answer = $this->request('POST', '/extensions/dbg/run', ['function' => 'use_key', 'arguments' => [], 'debug' => true], nonce: true);
+        self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+        $recording = self::map(self::map($answer->get_data())['recording']);
+        $kept = (string) wp_json_encode($this->request('GET', '/extensions/dbg/recordings/' . self::text($recording['id']))->get_data());
+
+        foreach ([(string) wp_json_encode($recording), $kept] as $written) {
+            self::assertStringContainsString('"key"', $written, 'the variables are recorded');
+            self::assertStringNotContainsString('live-access-9876', $written);
+            self::assertStringNotContainsString('48213', $written);
+        }
     }
 
     public function testARecordingIsGoneAfterItsDayWheneverItIsAskedFor(): void
