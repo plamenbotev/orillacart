@@ -35,7 +35,7 @@
         "symfony/property-info": "^8.0",
         "symfony/serializer": "^8.0",
         "symfony/validator": "^8.0",
-        "twig/twig": "^3.21"
+        "twig/twig": "^3.32.1"
     },
     "autoload": {
         "psr-4": {
