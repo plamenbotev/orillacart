@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\DependencyInjection;
 
+use OrillaCart\Shared\Container\PluginClasses;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -18,8 +19,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class LazyServicesPass implements CompilerPassInterface
 {
-    private const string OURS = 'OrillaCart\\';
-
     public function process(ContainerBuilder $container): void
     {
         foreach ($container->getDefinitions() as $id => $definition) {
@@ -27,7 +26,7 @@ final class LazyServicesPass implements CompilerPassInterface
                 continue;
             }
             $class = $definition->getClass() ?? $id;
-            if (!str_starts_with($class, self::OURS)) {
+            if (!PluginClasses::owns($class)) {
                 continue;
             }
             $reflection = $container->getReflectionClass($class, false);

@@ -5,8 +5,9 @@ use it: [the shell's page](../shell.md).
 
 As built, against this design: script lines are `ocs <line>`, a PsySH command, rather than a mode switched with
 `:ocs`; whose rights the shell has is WP-CLI's own `--user` (and the first shop manager otherwise), not `--as`;
-`$shop` has `rest()`, `run()` and `ocs()`, and the prompt has `$em` (Doctrine's entity manager, for entities,
-repositories and DQL) and `$wpdb`; without `--extension`, script lines are
+`$shop` has `rest()`, `run()` and `ocs()`, and the prompt has `$app` (any service, by its id or short name, on a
+container built for the shell with every working service reachable: PLAN 1238), `$em` (Doctrine's entity manager,
+for entities, repositories and DQL) and `$wpdb`; without `--extension`, script lines are
 compiled under an extension declaration that needs every permission but `http`, since the prompt can run any PHP. It opens only under WP-CLI on the command
 line, runs no PsySH config file but its own settings, and keeps no history inside the site's folder (PLAN 1235).
 

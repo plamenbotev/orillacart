@@ -16,6 +16,12 @@ namespace {
             return true;
         }
 
+        /** The runner: its `arguments` are the command being run, without WP-CLI's own flags. */
+        public static function get_runner(): \WP_CLI\Runner
+        {
+            return new \WP_CLI\Runner();
+        }
+
         public static function success(string $message): void {}
 
         public static function log(string $message): void {}
@@ -36,6 +42,15 @@ namespace {
         {
             exit(1);
         }
+    }
+}
+
+namespace WP_CLI {
+
+    final class Runner
+    {
+        /** @var list<string> */
+        public array $arguments = [];
     }
 }
 

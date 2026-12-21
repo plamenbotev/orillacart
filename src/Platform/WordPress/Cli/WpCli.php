@@ -14,4 +14,13 @@ final class WpCli
     {
         return \PHP_SAPI === 'cli' && \defined('WP_CLI') && WP_CLI === true;
     }
+
+    /** Whether this is WP-CLI running the command named by these words, as `wp orillacart shell` is ['orillacart', 'shell']. */
+    public static function runs(string ...$command): bool
+    {
+        if (!self::running() || !class_exists(\WP_CLI::class, false)) {
+            return false;
+        }
+        return \array_slice(\WP_CLI::get_runner()->arguments, 0, \count($command)) === $command;
+    }
 }

@@ -18,6 +18,7 @@ wp --user=admin orillacart shell --extension=loyalty --read-only
 | `$shop->rest('GET', '/orders', ['status' => 'processing'])` | the shop's REST API ([reference](rest-api.md)) as the shell's user: `['status' => 200, 'data' => …]` |
 | `$shop->rest('PUT', '/orders/1042/status', ['status' => 'completed'])` | the same for changes: the body is the parameters, as JSON, with the user's nonce; the route checks the user's rights and the request as for the admin screens |
 | `$shop->run(fn() => …)` | work in one of the shop's transactions: all of it is kept, or none |
+| `$app->get('OrderRepository')->find(173)` | any service of the plugin, by its class's short name or its id; Tab after `$app->get('` lists them, `$app` alone says how many there are, `$app->container()` is the container itself |
 | `$em->getRepository(Order::class)->findBy([], ['id' => 'DESC'], 10)` | Doctrine's entity manager: entities, repositories, DQL (`$em->createQuery('SELECT COUNT(o.id) FROM OrillaCart\Ordering\Domain\Order o')`) |
 | `$shop->run(fn() => $em->find(Order::class, 173)->…)` | a change to entities: inside `run()`, which saves it (flushes) and keeps all of it or none |
 | `$wpdb->get_results('SELECT …')` | WordPress' database, as SQL |
@@ -44,6 +45,14 @@ Each line runs as an extension's console run does: compiled, sandboxed, within t
 - With `--extension=<id>`, lines have that extension's functions and the permissions it was granted, as its
   Console does: an enabled one's files as enabled, a draft's as saved with nothing granted.
 - With `--read-only`, what would change the shop, send mail, call out or push a job is refused, as in a preview.
+
+## Its container
+
+The site runs on a container that keeps only each area's services and folds the rest (repositories, adapters,
+helpers) into them. For `wp orillacart shell`, and only for it, the plugin boots on a container built as the shell
+starts, about half a second, in which every working service is reachable by its id: the site's hooks, `$shop`,
+`$em` and `$app` all use that one container, so there is never a second copy of a service or of the database
+connection. Nothing else runs on it, and it is never kept.
 
 ## What guards it
 

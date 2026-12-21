@@ -48,6 +48,7 @@
     "autoload-dev": {
         "psr-4": {
             "OrillaCart\\Tests\\": "tests/",
+            "OrillaCart\\Vendor\\Example\\": "tests/Fixtures/Vendor/",
             "OrillaCart\\Tools\\PHPStan\\": "tools/phpstan/"
         }
     },

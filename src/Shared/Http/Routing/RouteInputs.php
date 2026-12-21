@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Http\Routing;
 
+use OrillaCart\Shared\Container\PluginClasses;
+
 /**
  * What a route's action says about itself, read from its code: what it does (the first paragraph of its
  * docblock), and the DTOs it maps the body and the query to, with their fields. The REST documentation and the
@@ -114,7 +116,7 @@ final class RouteInputs
             $type = preg_match('/^use ([\w\\\\]+\\\\' . $type . ');$/m', $code, $use) === 1 ? $use[1] : (new \ReflectionClass($dto)->getNamespaceName() . '\\' . $type);
         }
 
-        return str_starts_with($type, 'OrillaCart\\') && class_exists($type) && !enum_exists($type) ? $type : null;
+        return PluginClasses::owns($type) && class_exists($type) && !enum_exists($type) ? $type : null;
     }
 
     /**
@@ -136,7 +138,7 @@ final class RouteInputs
             $type = $parameter->getType();
             if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
                 $name = $type->getName();
-                if (str_starts_with($name, 'OrillaCart\\') && class_exists($name) && !enum_exists($name)) {
+                if (PluginClasses::owns($name) && class_exists($name) && !enum_exists($name)) {
                     $nested[] = $name;
                 }
             }

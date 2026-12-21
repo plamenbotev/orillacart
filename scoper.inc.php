@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Isolated\Symfony\Component\Finder\Finder;
+use OrillaCart\Shared\Container\PluginClasses;
 
 /*
  * Moves every bundled library under OrillaCart\Vendor so other plugins' copies of Symfony,
@@ -17,11 +18,22 @@ $wordpressExcludes = static function (string $kind): array {
     return array_values(array_filter((array) $names, 'is_string'));
 };
 
+// The prefix has one owner, which the plugin reads to tell its own classes from the libraries'.
+require_once __DIR__ . '/src/Shared/Container/PluginClasses.php';
+
 /** @var array{php_excluded: list<string>, data: list<string>} $vendorFiles */
 $vendorFiles = require __DIR__ . '/bin/vendor-files.php';
 
+// A library's own classes named in text its code writes ("\Twig\Extension\…", "\\Symfony\\Component\\…"): prefix every
+// "\Library\" (or "\\Library\\" in double quotes) not already preceded by a namespace part, with its own backslashes.
+$prefixNamedInText = static fn(string $library, string $prefix, string $contents): string => (string) preg_replace_callback(
+    '/(?<![A-Za-z0-9_\\\\])(\\\\{1,2})' . $library . '(?=\\\\{1,2}[A-Z])/',
+    static fn(array $match): string => $match[1] . str_replace('\\', $match[1], $prefix) . $match[1] . $library,
+    $contents,
+);
+
 return [
-    'prefix' => 'OrillaCart\\Vendor',
+    'prefix' => rtrim(PluginClasses::LIBRARIES, '\\'),
 
     'finders' => [
         Finder::create()->files()->in(['src', 'config', 'migrations', 'generated'])->name('*.php'),
@@ -106,16 +118,23 @@ return [
         // '$this->env->hasExtension(\Twig\Extension\SandboxExtension::class)' in a sandboxed call; those strings are
         // neither class names alone nor code PHP-Scoper reads, so templates would name the unprefixed classes.
         // Prefix every "\Twig\" (or "\\Twig\\" in double quotes) not already preceded by a namespace part.
-        static function (string $filePath, string $prefix, string $contents): string {
+        static function (string $filePath, string $prefix, string $contents) use ($prefixNamedInText): string {
             if (!str_contains($filePath, '/twig/twig/src/')) {
                 return $contents;
             }
 
-            return (string) preg_replace_callback(
-                '/(?<![A-Za-z0-9_\\\\])(\\\\{1,2})Twig(?=\\\\{1,2}[A-Z])/',
-                static fn(array $match): string => $match[1] . str_replace('\\', $match[1], $prefix) . $match[1] . 'Twig',
-                $contents,
-            );
+            return $prefixNamedInText('Twig', $prefix, $contents);
+        },
+        // Symfony writes the code of a lazy service's proxy, and parts of the container, from templates that name its
+        // own classes in text ('use \\Symfony\\Component\\VarExporter\\Internal\\LazyDecoratorTrait'). The release's
+        // container is written before the prefix is added, but the shell's is written as it starts (design 80):
+        // prefix every "\Symfony\" in those two files, as for Twig.
+        static function (string $filePath, string $prefix, string $contents) use ($prefixNamedInText): string {
+            if (!str_ends_with($filePath, '/symfony/var-exporter/ProxyHelper.php') && !str_ends_with($filePath, '/symfony/dependency-injection/Dumper/PhpDumper.php')) {
+                return $contents;
+            }
+
+            return $prefixNamedInText('Symfony', $prefix, $contents);
         },
         // dompdf and its font library build class names in strings with a part filled in: "Dompdf\\FrameDecorator\\$decorator",
         // '\\Dompdf\\Positioner\\' . $type, "FontLib\\Table\\Type\\$name". Prefix the namespace those strings start with,

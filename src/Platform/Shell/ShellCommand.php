@@ -11,6 +11,7 @@ use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Platform\Scripting\CompiledScriptStore;
 use OrillaCart\Platform\WordPress\Cli\ShopManagerForCommand;
 use OrillaCart\Platform\WordPress\Cli\WpCli;
+use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\RunSetup;
 use OrillaCart\Scripting\Application\ExtensionDeclarations;
@@ -19,6 +20,7 @@ use OrillaCart\Scripting\Application\ScriptSession;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\WordPress\CliCommand;
 use Psy\Shell;
+use Symfony\Component\DependencyInjection\Container as SymfonyContainer;
 
 /**
  * An interactive shell inside the shop (design 80), as Laravel's Tinker is: PHP with WordPress and the plugin
@@ -51,6 +53,7 @@ final readonly class ShellCommand implements CliCommand
      *     $shop->run(fn() => …)                       work in one of the shop's transactions
      *     $em->getRepository(Order::class)->findBy([], ['id' => 'DESC'], 10)      Doctrine
      *     $wpdb->get_results('SELECT …')              WordPress' database
+     *     $app->get('OrderRepository')                any service of the plugin, by its name or id (Tab completes it)
      *     ocs let total = money("9.90") * 3           a line of OrillaScript; its variables are kept
      *     ocs total|amount
      *     help, doc, show, ls                         PsySH's own
@@ -111,7 +114,13 @@ final readonly class ShellCommand implements CliCommand
         $shell = new Shell($config);
         $shell->addCommands([new ScriptLineCommand($session)]);
         global $wpdb;
-        $shell->setScopeVariables(['shop' => new ShopShell($this->transactions, $session), 'em' => $this->entities, 'wpdb' => $wpdb]);
+        // The container the plugin booted on: for this command, every service reachable (Kernel::shellContainer()).
+        $container = Plugin::booted()?->container();
+        $services = $container instanceof SymfonyContainer ? new ShellServices($container) : null;
+        $shell->setScopeVariables(['shop' => new ShopShell($this->transactions, $session), 'app' => $services, 'em' => $this->entities, 'wpdb' => $wpdb]);
+        if ($services !== null) {
+            $shell->addCompletionSources([new ServiceNames($services)]);
+        }
         $shell->run();
     }
 
@@ -150,7 +159,7 @@ final readonly class ShellCommand implements CliCommand
         $user = wp_get_current_user();
 
         return \sprintf(
-            "<info>OrillaCart shell</info> as %s%s%s. <comment>\$shop</comment> for the REST API and transactions, <comment>\$em</comment> for Doctrine, <comment>ocs <line></comment> for OrillaScript, <comment>help</comment> for more.\nPHP here skips the shop's safeguards: what it changes is not rate-limited, checked or written in the change log.",
+            "<info>OrillaCart shell</info> as %s%s%s. <comment>\$shop</comment> for the REST API and transactions, <comment>\$app</comment> for any service, <comment>\$em</comment> for Doctrine, <comment>ocs <line></comment> for OrillaScript, <comment>help</comment> for more.\nPHP here skips the shop's safeguards: what it changes is not rate-limited, checked or written in the change log.",
             $user->user_login,
             $extension === null ? '' : ', OrillaScript with the extension "' . $extension . '"',
             $readOnly ? ', OrillaScript only reading' : '',

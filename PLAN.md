@@ -1724,6 +1724,8 @@ the script language. Planned and deferred, then built the same day ([docs/shell.
 | ✅ | 1235 | P2 | The shell opens only from WP-CLI on the command line, whatever code reaches it; it runs no PsySH config file of anyone else's (a `.psysh.php` in the folder it starts in, the user's, one named in the environment), and never keeps its history where the web server could serve it | |
 | ✅ | 1236 | P2 | Every PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or stops unless WordPress loaded it (a test reads them all); the generated container's loader now stops too | |
 | ✅ | 1237 | P2 | The shell's changes through the REST API were refused for want of a nonce: they now carry the user's, and the route still checks rights and the request; `$em` (Doctrine) and `$wpdb` at the prompt | |
+| ✅ | 1238 | P3 | `$app` in the shell: any service of the plugin by its id or short name, with Tab completing the names; for `wp orillacart shell` only, the plugin boots on a container built with every working service reachable, so the site's hooks and the prompt share one set of services | |
+| ✅ | 1239 | P2 | A container built in the release while the site runs (the shell's) broke there alone: the lazy-loading step took the renamed libraries for the plugin's own classes (they start with the same name), and Symfony's code for a lazy service named its classes without the rename. One owner now says what is the plugin's own (also used by the REST inputs, which had the same mistake), the build renames those names too, and the build's check builds and uses the shell's container | |
 
 ## Deliberately not carried over
 

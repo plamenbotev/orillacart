@@ -96,6 +96,9 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   makes them differ, or names the PLAN row of a copy not yet fixed and leaves with the fix. An entry that excuses
   nothing any more fails the check. `bin/look-alikes <files>` lists the families of those files, siblings in one
   file included.
+- **The release renames its libraries** into `OrillaCart\Vendor\`: whether a class is the plugin's own is
+  `PluginClasses::owns()`, never a test of the name's start, and code a library writes as text at run time needs
+  its names renamed too (`scoper.inc.php`). `bin/check-build.php` runs what only shows in the release.
 - **Inputs are typed, not wide.** A public method in `Application` or `Domain` takes at most 6 parameters, 3 of
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
   (`wp_mail`, `get_the_title`, `set_role`, the default zone, `set_transient` through `Transients::keep()`, which

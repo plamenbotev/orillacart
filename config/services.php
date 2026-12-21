@@ -488,7 +488,7 @@ return static function (ContainerConfigurator $container): void {
             '../src/Shared/Files/CsvFile.php',
             '../src/Packages/Application/Adapters/',
             // The shell's session and its helpers are made when the shell opens, for that one session.
-            '../src/Platform/Shell/{ShopShell,ScriptLineCommand,ShellConfiguration}.php',
+            '../src/Platform/Shell/{ShopShell,ShellServices,ScriptLineCommand,ShellConfiguration,ServiceNames}.php',
         ]);
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
