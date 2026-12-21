@@ -79,7 +79,9 @@ final class PackagePreviewTest extends RestTestCase
     {
         $answer = $this->preview(['kind' => 'route', 'name' => '/count', 'body' => ['order' => 1]]);
 
-        self::assertSame([422, 'body'], [$answer->get_status(), $this->data($answer)['data']['violations'][0]['field'] ?? null], (string) wp_json_encode($answer->get_data()));
+        $said = (string) wp_json_encode($answer->get_data());
+        self::assertSame(422, $answer->get_status(), $said);
+        self::assertStringContainsString('{"field":"body","message":"This field is not expected."}', $said);
     }
 
     /** @param array<string, mixed> $body */
