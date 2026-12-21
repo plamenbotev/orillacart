@@ -1727,6 +1727,37 @@ the script language. Planned and deferred, then built the same day ([docs/shell.
 | ✅ | 1238 | P3 | `$app` in the shell: any service of the plugin by its id or short name, with Tab completing the names; for `wp orillacart shell` only, the plugin boots on a container built with every working service reachable, so the site's hooks and the prompt share one set of services | |
 | ✅ | 1239 | P2 | A container built in the release while the site runs (the shell's) broke there alone: the lazy-loading step took the renamed libraries for the plugin's own classes (they start with the same name), and Symfony's code for a lazy service named its classes without the rename. One owner now says what is the plugin's own (also used by the REST inputs, which had the same mistake), the build renames those names too, and the build's check builds and uses the shell's container | |
 
+## Extensions and OrillaScript as a companion plugin (design 81, 2026-12-22)
+
+The script language, extensions and the shell in a plugin of their own, built from this repository at the core's
+version, so the core can go to the WordPress.org directory with no code generation, `eval` or console of its own,
+and everything works as today when the companion is installed. The directory's Plugin Developer FAQ refuses new
+plugins "that allow arbitrary code insertion or execution", naming PHP or JavaScript editors and AI tools that
+generate code to run on the site, and asks for no development tools. Planned and deferred.
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ➖ | 1240 | P2 | The core's private loader for companion modules: services into its container, entities into Doctrine, migrations, routes and admin screens; refused unless the companion's version is the core's exactly | |
+| ➖ | 1241 | P2 | Hooks in the template engine for what the companion adds: templates replaced by extensions, extension words, extension assets, the frames' HTML cleaning | |
+| ➖ | 1242 | P2 | The MCP server's script tools as a tool source the companion adds; the kernel's registration of host functions moves with them | |
+| ➖ | 1243 | P2 | Move the script language and extensions (`src/Scripting`, `src/Packages`) into the companion, with the compiled scripts' store and its `eval` | |
+| ➖ | 1244 | P2 | Move the extensions' 37 routes, 2 hooks and their wiring out of the core's `config/services.php` into the companion's | |
+| ➖ | 1245 | P2 | Move the admin screens `extensions` and `extension-frame`, and the Shop menu entries, into the companion's build | |
+| ➖ | 1246 | P2 | The seven extension tables made by the companion's own migrations; the core's migrations stop making them (no production shops, so no data moves) | |
+| ➖ | 1247 | P3 | Move the shell (`wp orillacart shell`) and PsySH into the companion, so the core has no console | |
+| ➖ | 1248 | P2 | The libraries only the companion needs (PsySH, the PHP parser) shipped with it, renamed so they never meet another plugin's copy | |
+| ➖ | 1249 | P2 | A second build and zip for the companion, and the core's build checked to hold none of it | |
+| ➖ | 1250 | P2 | A layer rule: no core module names the companion's; the core alone installs and passes its tests | |
+| ➖ | 1251 | P2 | Tests move with what they test; the whole suite runs with the companion as today | |
+| ➖ | 1252 | P3 | What the admin sees without the companion: no Extensions menu; with it at another version, a notice saying which to install | |
+| ➖ | 1253 | P3 | Uninstalling the companion removes its tables and files; the core keeps the shop's own data | |
+| ➖ | 1254 | P3 | Docs: the guide, the reference, the generated pages and the book's script course move to the companion's docs; the core's docs name it | |
+| ➖ | 1255 | P3 | The VS Code extension talks to the companion's routes; its docs say it needs the companion | |
+| ➖ | 1256 | P3 | Release: both zips built and signed from one tag; the readme of the core names the companion without offering to download it (guideline 8) | |
+| ➖ | 1257 | P3 | Ask the directory's review team (plugins@wordpress.org) about the core before submitting it | |
+| ➖ | 1258 | P2 | The MCP and assistant tools that write or run extension code (the extension routes as tools, the script guide and reference) leave the core with the routes: the FAQ names AI tools that generate code to run on the site | |
+| ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
