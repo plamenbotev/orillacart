@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Extension\Registry;
-use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\Shared\InstalledExtensionsContract;
 
@@ -16,7 +16,6 @@ final class WordPressExtensionsTest extends InstalledExtensionsContract
 {
     protected function extensions(array $builtInGateways, array $gateways, array $cartRules): InstalledExtensions
     {
-        $unasked = static fn(): never => throw new \LogicException('Not asked of the registry here.');
         $addOn = new readonly class ($gateways, $cartRules) implements Registrant {
             /**
              * @param list<\OrillaCart\Extension\Payment\PaymentGateway> $gateways
@@ -35,6 +34,6 @@ final class WordPressExtensionsTest extends InstalledExtensionsContract
             }
         };
 
-        return new WordPressExtensions($builtInGateways, new MemoryLogger(), $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, [$addOn]);
+        return LoneRegistry::with(new MemoryLogger(), [$addOn], $builtInGateways);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Extension\Event\ShopEvent;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Domain\Event\PublicEvent;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +24,8 @@ final class ShopEventsTest extends TestCase
                 continue;
             }
             $class = 'OrillaCart\\' . str_replace('/', '\\', substr($file->getPathname(), \strlen(self::ROOT . '/src/'), -4));
-            if (class_exists($class) && is_subclass_of($class, PublicEvent::class)) {
+            // An add-on's own event is no event of the shop's.
+            if (class_exists($class) && is_subclass_of($class, PublicEvent::class) && $class !== AddOnEvent::class) {
                 $announced[] = new \ReflectionClass($class)->newInstanceWithoutConstructor()->hookName();
             }
         }

@@ -52,6 +52,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
+  42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
+  own (`event()`, `events()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1135,6 +1137,46 @@ public function mayDelete(int $order): ?string
   WordPress asks again the next day.
 - **Never asked about**: erasing a person's data, a refund, an order whose payment failed, was given up or never came,
   one whose customer withdrew from the purchase, and removing test orders or sample products.
+### Events of your own
+
+An add-on tells others of its own events as the shop does (version 42). Say once what the event is and what it gives,
+then announce it when it happens:
+
+```php
+use OrillaCart\Extension\Event\EventDeclaration;
+
+add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $registry->event(new EventDeclaration('bookings_appointment_made', 'A customer booked an appointment.', [
+        'appointment' => 'int',
+        'order' => '?int',
+    ]));
+    $registry->add(Appointments::class, static fn(): Appointments => new Appointments($registry->events()));
+});
+
+// In Appointments, once the appointment is kept:
+$this->events->announce('bookings_appointment_made', ['appointment' => $id, 'order' => $order]);
+```
+
+Another add-on listens by the name, and a script extension with `on addon_bookings_appointment_made`:
+
+```php
+use OrillaCart\Extension\Event\OnAddOnEvent;
+
+#[OnAddOnEvent('bookings_appointment_made')]
+public function note(int $appointment, ?int $order): void { … }
+```
+
+- Which add-on registers first does not matter. While the add-on that declares an event is switched off, its listeners
+  are never called, and work as before otherwise.
+- A name is unique in the shop, so begin it with your add-on's: an add-on that declares another's is left out, whole.
+  It is never one of the shop's: the WordPress action is `orillacart_addon_bookings_appointment_made`.
+- A value is an `int`, `float`, `string`, `bool` or `array` (of these and `null`), with `?` before one that may be null.
+  Announcing gives each by its name; one missing, not declared or of another kind is a `\LogicException`, and nobody is
+  told. So is an event no active add-on declares, and one announced while add-ons still register.
+- Announced while the shop saves something, it is heard once that is saved, and not at all if it is not. A listener that
+  fails is logged and stops no one, and `background: true` puts it in the queue, as for the shop's events.
+- An event is a promise: change it only by adding values at the end. Every add-on and script extension may listen,
+  whatever it is allowed to read, so give ids and never a name, an email or an address.
 
 ### Work in the background
 

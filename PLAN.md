@@ -1824,7 +1824,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1297 | P1 | Routes for plugins under a prefix of their own: each names who may call it, with the shop's rights or staff rights the plugin adds to the roles screen, and public ones that change something are rate limited | |
 | ✅ | 1298 | P2 | More public events: shipments, returns, customers and invoices | |
 | ✅ | 1299 | P2 | "May I?" questions before a change, such as deleting an order: a plugin can say no with a reason, and one that fails to answer counts as a no | |
-| ⬜ | 1300 | P2 | Plugins declare events of their own, which script extensions and other plugins can listen to as to the shop's | |
+| ✅ | 1300 | P2 | Plugins declare events of their own, which script extensions and other plugins can listen to as to the shop's | |
 | ✅ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
 | ✅ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
 | ✅ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |

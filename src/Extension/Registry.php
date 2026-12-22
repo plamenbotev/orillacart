@@ -25,6 +25,8 @@ use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
+use OrillaCart\Extension\Event\EventDeclaration;
+use OrillaCart\Extension\Event\Events;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
@@ -180,7 +182,8 @@ interface Registry
 
     /**
      * A class of the add-on's own, whose attributes say what its methods do: hear of the shop's events
-     * (Event\OnEvent), have a say before a change (Event\Asked), do work in the background when pushed (Background\Job) or on a schedule (Background\Every),
+     * (Event\OnEvent) or other add-ons' (Event\OnAddOnEvent), have a say before a change (Event\Asked), do work in the
+     * background when pushed (Background\Job) or on a schedule (Background\Every),
      * and answer routes of the site's REST API (Rest\Route). The
      * shop calls $make for its object the first time one is needed, at most once a request: the
      * add-on makes it as it likes, with `new` or from a container of its own. Since version 39.
@@ -197,6 +200,15 @@ interface Registry
 
     /** A screen of the add-on's own in the Shop menu, for the staff it names. Since version 42. */
     public function adminScreen(AdminScreen $screen): void;
+
+    /**
+     * An event of the add-on's own, for others to listen to; an add-on that declares another's name is left out, as is
+     * one that declares it wrongly. Since version 42.
+     */
+    public function event(EventDeclaration $event): void;
+
+    /** Announces the add-ons' own events. Since version 42. */
+    public function events(): Events;
 
     /** The shop's queue, for the add-ons' own jobs. Since version 40. */
     public function jobs(): Jobs;

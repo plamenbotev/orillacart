@@ -12,6 +12,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Order\FindsOrders;
@@ -39,6 +40,12 @@ final class FixedExtensions implements InstalledExtensions
 
     /** @var list<StaffRight> */
     public array $staffRights = [];
+
+    /** @var list<EventDeclaration> */
+    public array $addOnEvents = [];
+
+    /** @var array<string, list<\Closure(mixed...): void>> by the add-on's event they hear */
+    public array $listeners = [];
 
     /** @var list<PriceAdjuster> */
     public array $adjusters = [];
@@ -214,6 +221,16 @@ final class FixedExtensions implements InstalledExtensions
     public function staffRights(): array
     {
         return self::registered($this->staffRights, static fn(StaffRight $right): string => $right->name);
+    }
+
+    public function addOnEvents(): array
+    {
+        return self::registered($this->addOnEvents, static fn(EventDeclaration $event): string => $event->name);
+    }
+
+    public function hear(string $addOnEvent, \Closure $listener): void
+    {
+        $this->listeners[$addOnEvent][] = $listener;
     }
 
     /**

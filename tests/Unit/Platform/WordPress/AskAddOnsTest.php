@@ -28,6 +28,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\AskedAddOn;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
@@ -206,9 +207,8 @@ final class AskAddOnsTest extends TestCase
                 ($this->addOn)($registry);
             }
         };
-        $unread = static fn(): never => throw new \LogicException('Not read in this test.');
 
-        return new WordPressExtensions([], $logger ?? $this->logger, ...[...array_fill(0, 14, $unread), [$registrant]]);
+        return LoneRegistry::with($logger ?? $this->logger, [$registrant]);
     }
 
     /**

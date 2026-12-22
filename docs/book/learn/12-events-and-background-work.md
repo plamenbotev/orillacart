@@ -112,6 +112,10 @@ invoices, `event.customer` for the customers', `event.product` for the
 product and stock events, `event.cart` for the cart's. The whole list is in the
 [reference guide](../../extension-scripts-guide.md#12-background-work).
 
+A plugin on your shop, such as one for bookings, may have events of its own. They begin with `addon_`:
+`on addon_bookings_appointment_made fn(event)`. Its values have the names the plugin gave them, such as
+`event.appointment`. Ask the assistant which there are: it reads them in the shop's reference, under `addon_events`.
+
 ## Asking for a job
 
 `jobs.push(name, payload, options)` puts a job in the queue and answers its id.

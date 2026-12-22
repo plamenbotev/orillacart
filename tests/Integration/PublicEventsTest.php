@@ -11,6 +11,7 @@ use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Domain\Event\PublicEvent;
 use OrillaCart\Tests\Fixtures\Extension\ListeningAddOn;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -115,7 +116,7 @@ final class PublicEventsTest extends TestCase
     {
         remove_all_actions(WordPressExtensions::ACTION);
         add_action(WordPressExtensions::ACTION, $addOn);
-        new WordPressExtensions([], $logger, ...array_fill(0, 14, static fn() => throw new \LogicException('not read')))->shippingMethods();
+        LoneRegistry::with($logger)->shippingMethods();
     }
 
     private function happen(MemoryLogger $logger): void

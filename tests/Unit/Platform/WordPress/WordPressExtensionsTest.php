@@ -11,7 +11,7 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Version;
 use OrillaCart\Payment\Application\Gateway\BankTransfer;
 use OrillaCart\Payment\Application\Gateway\CashOnDelivery;
-use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +20,7 @@ final class WordPressExtensionsTest extends TestCase
     public function testTheShopsOwnGatewaysComeFirstAndATakenOrMalformedIdIsLeftOutAndLogged(): void
     {
         $logger = new MemoryLogger();
-        $extensions = new WordPressExtensions([new CashOnDelivery(), new BankTransfer(), self::gateway('bank_transfer'), self::gateway('Not An Id')], $logger, static fn() => throw new \LogicException('No orders in this test.'), static fn() => throw new \LogicException('No products in this test.'), static fn() => throw new \LogicException('No order prices in this test.'), static fn() => throw new \LogicException('No product languages in this test.'), ...array_fill(0, 10, static fn() => throw new \LogicException('Not read in this test.')));
+        $extensions = LoneRegistry::with($logger, gateways: [new CashOnDelivery(), new BankTransfer(), self::gateway('bank_transfer'), self::gateway('Not An Id')]);
 
         self::assertSame(['cash_on_delivery', 'bank_transfer'], array_map(static fn(PaymentGateway $gateway): string => $gateway->id(), $extensions->paymentGateways()));
         self::assertSame(['error', 'error'], array_column($logger->records, 'level'));
@@ -29,7 +29,7 @@ final class WordPressExtensionsTest extends TestCase
 
     public function testGatewaysAreRegisteredOnlyOnTheAction(): void
     {
-        $extensions = new WordPressExtensions([], new MemoryLogger(), static fn() => throw new \LogicException('No orders in this test.'), static fn() => throw new \LogicException('No products in this test.'), static fn() => throw new \LogicException('No order prices in this test.'), static fn() => throw new \LogicException('No product languages in this test.'), ...array_fill(0, 10, static fn() => throw new \LogicException('Not read in this test.')));
+        $extensions = LoneRegistry::with(new MemoryLogger());
 
         $this->expectException(\LogicException::class);
         $extensions->paymentGateway(self::gateway('late'));

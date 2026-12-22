@@ -9,6 +9,7 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Payment\Application\Gateway\CashOnDelivery;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
@@ -30,7 +31,7 @@ final class ExtensionRegistrationTest extends TestCase
         // The test add-on keeps the registry it was given last: this one only answers "not read" (review OC-011).
         $addOnsRegistry = TestAddOn::$registry;
         $logger = new MemoryLogger();
-        $registry = new WordPressExtensions([], $logger, ...array_fill(0, 14, static fn() => throw new \LogicException('not read')));
+        $registry = LoneRegistry::with($logger);
         try {
             // Only these two: the test site's own add-on takes the same id.
             remove_all_actions(WordPressExtensions::ACTION);
@@ -72,7 +73,7 @@ final class ExtensionRegistrationTest extends TestCase
         // The test add-on keeps the registry it was given last: this one only answers "not read" (review OC-011).
         $addOnsRegistry = TestAddOn::$registry;
         $logger = new MemoryLogger();
-        $registry = new WordPressExtensions([], $logger, ...array_fill(0, 14, static fn() => throw new \LogicException('not read')));
+        $registry = LoneRegistry::with($logger);
         try {
             $first = $registry->shippingMethods();
             $inTime = $logger->records;

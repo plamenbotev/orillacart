@@ -13,6 +13,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
@@ -189,4 +190,18 @@ interface InstalledExtensions
      * @return list<StaffRight>
      */
     public function staffRights(): array;
+
+    /**
+     * The events add-ons declare (extension API 42).
+     *
+     * @return list<EventDeclaration>
+     */
+    public function addOnEvents(): array;
+
+    /**
+     * Has the listener told of an add-on's event by its name, with the event's values, whether or not one declares it now.
+     *
+     * @param \Closure(mixed...): void $listener
+     */
+    public function hear(string $addOnEvent, \Closure $listener): void;
 }

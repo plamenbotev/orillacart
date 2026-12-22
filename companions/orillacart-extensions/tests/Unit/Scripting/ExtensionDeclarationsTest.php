@@ -19,6 +19,7 @@ final class ExtensionDeclarationsTest extends TestCase
     {
         yield 'a misspelt kind' => ['paymnet_gateway "x" { fn start(s) { return null } }', '"paymnet_gateway" is not something an extension declares: did you mean "payment_gateway"?'];
         yield 'an event the shop does not have' => ['on order_plced fn(event) { }', 'The shop has no event "order_plced": did you mean "order_placed"?'];
+        yield 'an add-on\'s event with no name' => ['on addon_ fn(event) { }', 'The shop has no event "addon_"'];
         yield 'a schedule there is not' => ['every "hourli" fn() { }', 'every runs hourly, twicedaily, daily, weekly, not "hourli"'];
         yield 'a slot there is not' => ['slot "product_afterdetails" { template: "x.html" }', 'did you mean "product_after_details"?'];
         yield 'a misspelt option' => ['payment_gateway "x" { nmae: "X"; fn start(s) { return null } }', 'payment_gateway x takes no "nmae": did you mean "name"?'];
@@ -86,6 +87,7 @@ final class ExtensionDeclarationsTest extends TestCase
             fields on product { colour: text { label: "Colour" } }
             object "ticket" { fields: { subject: text }, index: [subject] }
             on order_placed fn(event) { jobs.push("remind", { order: event.order }) }
+            on addon_bookings_made fn(event) { }
             job "remind" fn(payload) { }
             every "daily" fn() { }
             home "desk" { fn tiles() { return [] } }

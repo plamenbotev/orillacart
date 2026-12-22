@@ -1431,6 +1431,11 @@ every "daily" fn() {
   | `tax_rates_changed`                                              | `[tax_group_id]`                                                                                                     |
   | `settings_changed`                                               | `[settings_now, settings_before]`                                                                                    |
 
+  A plugin on the shop may declare events of its own, heard as `on addon_<its name>`: `on addon_bookings_appointment_made
+  fn(event)`. `event` then has each value under the name the plugin gave it (`event.appointment`), and all in order in
+  `event.arguments`. The reference lists those of this shop under `addon_events`. While the plugin is switched off the
+  handler never runs, and nothing else changes; so check the name, since a misspelt one is no finding.
+
   The reference (`GET /script-reference`, the assistant's `extensions_reference` resource) carries the same under
   `events` and `slots`, what each handler receives and answers under `handlers`, and `permissions`, `kinds`,
   `limits`, `template_sandbox` and the shop's `templates` with what each gets; this guide is `GET /script-guide`

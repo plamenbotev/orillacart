@@ -7,8 +7,10 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Background\Every;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Event\Asked;
+use OrillaCart\Extension\Event\OnAddOnEvent;
 use OrillaCart\Extension\Event\OnEvent;
 use OrillaCart\Extension\Rest\Route;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 
 /**
  * A class an add-on gave the shop (Registry::add(), design 84): what its attributes say it does, and its object, which
@@ -47,7 +49,7 @@ final class AddedClass
         $found = false;
         foreach (new \ReflectionClass($class)->getMethods() as $reflected) {
             $method = new AddedMethod($added, $reflected);
-            foreach ([OnEvent::class, Asked::class, Job::class, Every::class, Route::class] as $kind) {
+            foreach ([OnEvent::class, OnAddOnEvent::class, Asked::class, Job::class, Every::class, Route::class] as $kind) {
                 foreach ($reflected->getAttributes($kind) as $attribute) {
                     if (!$reflected->isPublic() || $reflected->isStatic()) {
                         throw new \LogicException(\sprintf('%s() has an attribute the shop reads but is not a public method of the object.', $method->name()));
@@ -64,7 +66,7 @@ final class AddedClass
     }
 
     /** @param \Closure(string, list<mixed>): void $later */
-    private static function add(OnEvent|Asked|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
+    private static function add(OnEvent|OnAddOnEvent|Asked|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
     {
         if ($says instanceof Route) {
             $route = AddedRoute::of($says, $method, $parts);
@@ -85,9 +87,13 @@ final class AddedClass
 
             return;
         }
-        if ($says instanceof OnEvent) {
-            $call = 'event:' . $says->event->value . ':' . $method->name();
-            $parts->handlers[] = new AddedHandler($method, $says->event, $says->background ? static fn(array $values) => $later($call, array_values($values)) : null);
+        if ($says instanceof OnEvent || $says instanceof OnAddOnEvent) {
+            if ($says instanceof OnAddOnEvent && !WordPressExtensions::isId($says->event)) {
+                throw new \LogicException(\sprintf('%s() hears of the event "%s", a name no add-on\'s event can have.', $method->name(), $says->event));
+            }
+            $event = $says instanceof OnEvent ? $says->event->value : AddOnEvent::PREFIX . $says->event;
+            $call = 'event:' . $event . ':' . $method->name();
+            $parts->handlers[] = new AddedHandler($method, $event, $says->background ? static fn(array $values) => $later($call, array_values($values)) : null);
             if (!$says->background) {
                 return;
             }

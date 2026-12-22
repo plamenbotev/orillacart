@@ -71,6 +71,8 @@ final class Version
      * 42: tables of the add-on's own (Registry::tables, Data\Tables, Data\Database), saved together with the shop's
      * changes (Registry::transactions). What the add-on keeps of people in the shop's export and erasure
      * (Registry::personalData, Privacy\HoldsPersonalData).
+     * 42: events of the add-on's own (Registry::event, Registry::events, Event\EventDeclaration), heard by other
+     * add-ons (Event\OnAddOnEvent) and script extensions.
      */
     public const int CURRENT = 42;
 }

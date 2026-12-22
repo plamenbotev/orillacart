@@ -389,6 +389,17 @@ OrillaCart\Extension\Data\Transactions::run(Closure $work): mixed
 OrillaCart\Extension\Event\Asked is final readonly class
 OrillaCart\Extension\Event\Asked::$question: OrillaCart\Extension\Event\Question readonly
 OrillaCart\Extension\Event\Asked::__construct(OrillaCart\Extension\Event\Question $question): mixed
+OrillaCart\Extension\Event\EventDeclaration is final readonly class
+OrillaCart\Extension\Event\EventDeclaration::$name: string readonly
+OrillaCart\Extension\Event\EventDeclaration::$says: string readonly
+OrillaCart\Extension\Event\EventDeclaration::$values: array readonly
+OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional): mixed
+OrillaCart\Extension\Event\Events is interface
+OrillaCart\Extension\Event\Events::announce(string $event, array $values = optional): void
+OrillaCart\Extension\Event\OnAddOnEvent is final readonly class
+OrillaCart\Extension\Event\OnAddOnEvent::$background: bool readonly
+OrillaCart\Extension\Event\OnAddOnEvent::$event: string readonly
+OrillaCart\Extension\Event\OnAddOnEvent::__construct(string $event, bool $background = optional): mixed
 OrillaCart\Extension\Event\OnEvent is final readonly class
 OrillaCart\Extension\Event\OnEvent::$background: bool readonly
 OrillaCart\Extension\Event\OnEvent::$event: OrillaCart\Extension\Event\ShopEvent readonly
@@ -812,6 +823,8 @@ OrillaCart\Extension\Registry::checkoutField(OrillaCart\Extension\Checkout\Check
 OrillaCart\Extension\Registry::customers(): OrillaCart\Extension\Customer\Customers
 OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvoiceSender $sender): void
 OrillaCart\Extension\Registry::emails(): OrillaCart\Extension\Notifications\Emails
+OrillaCart\Extension\Registry::event(OrillaCart\Extension\Event\EventDeclaration $event): void
+OrillaCart\Extension\Registry::events(): OrillaCart\Extension\Event\Events
 OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
 OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log

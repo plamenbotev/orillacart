@@ -19,6 +19,7 @@ use OrillaCart\Scripting\Domain\Ast\Spec;
 use OrillaCart\Scripting\Domain\Ast\Str;
 use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\View\ViewParser;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Security\Capability;
 
 /**
@@ -362,7 +363,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         if ($declaration->kind === 'fields' && ($words[0] !== 'on' || !\in_array($words[1], self::OWNERS, true))) {
             $findings[] = self::finding($declaration, \sprintf('Fields are written fields on %s { … }', implode('|', self::OWNERS)));
         }
-        if ($declaration->kind === 'on' && !isset(ScriptReference::EVENTS[$words[0]])) {
+        // An add-on's event is taken unknown: the add-on may be switched on later.
+        if ($declaration->kind === 'on' && !isset(ScriptReference::EVENTS[$words[0]]) && preg_match('/^' . AddOnEvent::PREFIX . '[a-z][a-z0-9_]{0,39}\z/', $words[0]) !== 1) {
             $near = self::nearest($words[0], array_keys(ScriptReference::EVENTS));
             $findings[] = self::finding($declaration, \sprintf('The shop has no event "%s"%s', $words[0], $near === null ? '' : \sprintf(': did you mean "%s"?', $near)));
         }

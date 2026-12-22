@@ -14,6 +14,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
@@ -94,6 +95,8 @@ final class RegisteredParts
     public array $templateFilters = [];
     /** @var array<class-string, true> the classes given to the shop (AddedClass) */
     public array $classes = [];
+    /** @var array<string, EventDeclaration> the add-ons' own events, by name */
+    public array $events = [];
     /** @var list<AddedHandler> */
     public array $handlers = [];
     /** @var array<string, list<AddedMethod>> the methods asked before a change, by the question's value */

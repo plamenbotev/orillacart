@@ -18,7 +18,7 @@ final class ScriptedEventsTest extends TestCase
     {
         // A page view would queue a job each time a page is shown; an erasure is told by its own notice, with the email.
         $shop = array_values(array_diff(array_column(ShopEvent::cases(), 'value'), [ShopEvent::ProductViewed->value]));
-        $heard = array_map(static fn(\ReflectionAttribute $hook): string => substr($hook->newInstance()->hook, \strlen(ScriptedEvents::PREFIX)), new \ReflectionClass(ScriptedEvents::class)->getAttributes(AsHook::class));
+        $heard = array_map(static fn(AsHook $hook): string => substr($hook->hook, \strlen(ScriptedEvents::PREFIX)), array_filter(array_map(static fn(\ReflectionAttribute $hook): AsHook => $hook->newInstance(), new \ReflectionClass(ScriptedEvents::class)->getAttributes(AsHook::class)), static fn(AsHook $hook): bool => $hook->method === 'heard'));
         $written = array_values(array_diff(array_keys(ScriptReference::EVENTS), [ErasureNotices::EVENT]));
         sort($shop);
         sort($heard);

@@ -8,7 +8,8 @@ routes and staff rights (1297);
 more events of the shop's (1298);
 admin screens (1301);
 a plugin's own tables, and saving together with the shop (1302);
-personal data (1303).
+personal data (1303);
+events of a plugin's own (1300).
 
 ## Why
 
@@ -88,7 +89,9 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   data is removed. Background work leaves what is refused and goes on. Not opened, until a plugin needs it: changing an
   order's address or items.
 - **A plugin's own events**, declared once with the names and kinds of their values. Script extensions and other
-  plugins can then listen to them as to the shop's, and the assistant can list them.
+  plugins can then listen to them as to the shop's, and the assistant can list them. They are WordPress actions named
+  `orillacart_addon_…`, so a plugin's name never meets one of the shop's, now or later. A plugin hears one by an
+  attribute of its own, `#[OnAddOnEvent('…')]`: `OnEvent` takes a `ShopEvent`, and the API changes only by adding.
 
 ### Routes, admin screens, tables, personal data
 

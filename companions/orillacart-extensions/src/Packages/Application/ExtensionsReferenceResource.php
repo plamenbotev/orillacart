@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Assistant\Application\McpResource;
-use OrillaCart\Scripting\Application\ScriptReference;
 
 /** The extension script language, for an agent writing an extension: a resource of the shop's MCP server. */
 final readonly class ExtensionsReferenceResource implements McpResource
 {
-    public function __construct(private ScriptReference $reference) {}
+    public function __construct(private AddOnEventReference $reference) {}
 
     public function describe(): array
     {
@@ -18,7 +17,7 @@ final readonly class ExtensionsReferenceResource implements McpResource
             'uri' => 'orillacart://extensions/reference',
             'name' => 'extensions_reference',
             'title' => 'How to write an extension',
-            'description' => 'The script language extensions are written in, the declarations the shop takes, every host function with what it takes and needs, what each event hands its handler and what each template slot passes. The guide (extensions_guide) explains them.',
+            'description' => 'The script language extensions are written in, the declarations the shop takes, every host function with what it takes and needs, what each event hands its handler, the events this shop\'s add-ons declare (addon_events) and what each template slot passes. The guide (extensions_guide) explains them.',
             'mimeType' => 'application/json',
         ];
     }

@@ -34,7 +34,10 @@ use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
+use OrillaCart\Extension\Event\EventDeclaration;
+use OrillaCart\Extension\Event\Events;
 use OrillaCart\Extension\Event\Question;
+use OrillaCart\Extension\Event\ShopEvent;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Log;
@@ -68,6 +71,7 @@ use OrillaCart\Platform\Twig\AddOnTemplates;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
 use OrillaCart\Platform\WordPress\SiteKernels;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
@@ -111,6 +115,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): Catalog        $catalog        a closure, as orders (design 74)
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
+     * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -144,6 +149,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $jobs,
         #[AutowireServiceClosure(AddOnTables::class)]
         private readonly \Closure $tables,
+        #[AutowireServiceClosure(AddOnEvents::class)]
+        private readonly \Closure $events,
         /** @var iterable<Registrant> */
         #[AutowireIterator(Registrant::TAG)]
         private readonly iterable $registrants = [],
@@ -493,6 +500,54 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             throw new \LogicException(\sprintf('Add a class on the %s action.', self::ACTION));
         }
         AddedClass::read($class, $make, $this->parts, fn(string $call, array $arguments) => $this->backgroundJobs()->later($call, array_values($arguments)));
+    }
+
+    public function event(EventDeclaration $event): void
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Declare an event on the %s action.', self::ACTION));
+        }
+        AddOnEvents::check($event);
+        if (isset($this->parts->events[$event->name])) {
+            // Not one left out: its listeners would be told of the other add-on's, with other values.
+            throw new \LogicException(\sprintf('The event "%s" is declared already.', $event->name));
+        }
+        $this->parts->events[$event->name] = $event;
+    }
+
+    public function events(): Events
+    {
+        $events = ($this->events)();
+        \assert($events instanceof Events);
+
+        return $events;
+    }
+
+    public function addOnEvents(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->events);
+    }
+
+    public function hear(string $addOnEvent, \Closure $listener): void
+    {
+        add_action(WordPressActionBridge::PREFIX . AddOnEvent::PREFIX . $addOnEvent, $listener, 10, \PHP_INT_MAX);
+    }
+
+    /**
+     * The event an active add-on declares by this name.
+     *
+     * @throws \LogicException while add-ons still register: who listens is not known yet
+     */
+    public function addOnEvent(string $name): ?EventDeclaration
+    {
+        if ($this->collecting) {
+            throw new \LogicException(\sprintf('The event "%s" was announced while add-ons register: announce it when it happens.', $name));
+        }
+        $this->collect();
+
+        return $this->parts->events[$name] ?? null;
     }
 
     public function staffRight(StaffRight $right): void
@@ -861,11 +916,16 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         }
     }
 
-    /** The add-ons' handlers hear of the shop's events from now on, each as a callback of its WordPress action. */
+    /** The add-ons' handlers hear of the shop's events and the add-ons' from now on, each as a callback of its WordPress action. */
     private function listen(): void
     {
         foreach ($this->parts->handlers as $handler) {
-            add_action(WordPressActionBridge::PREFIX . $handler->event->value, $handler, 10, \PHP_INT_MAX);
+            $name = substr($handler->event, \strlen(AddOnEvent::PREFIX));
+            if (str_starts_with($handler->event, AddOnEvent::PREFIX) && !isset($this->parts->events[$name]) && ShopEvent::tryFrom($name) !== null) {
+                // The add-on it waits for may be off; one that waits for the shop's own event is mistaken.
+                $this->logger->warning('{handler} waits for an add-on\'s event "{event}", which none declares; the shop\'s event of that name is heard with #[OnEvent] and ShopEvent.', ['handler' => $handler->name(), 'event' => $name]);
+            }
+            add_action(WordPressActionBridge::PREFIX . $handler->event, $handler, 10, \PHP_INT_MAX);
         }
     }
 

@@ -13,11 +13,11 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnHolders;
 use OrillaCart\Platform\WordPress\Extensions\AddOnPersonalData;
 use OrillaCart\Platform\WordPress\Extensions\AddOnPrivacyFailed;
 use OrillaCart\Platform\WordPress\Extensions\TablesNotReady;
-use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\HoldingAddOn;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
@@ -97,8 +97,7 @@ final class AddOnPersonalDataTest extends TestCase
 
     private function holders(Registrant ...$addOns): AddOnHolders
     {
-        $unread = static fn() => throw new \LogicException('Not read in this test.');
-        $extensions = new WordPressExtensions([], $this->logger, ...[...array_fill(0, 13, $unread), static fn() => throw new TablesNotReady('step 1 failed'), array_values($addOns)]);
+        $extensions = LoneRegistry::with($this->logger, array_values($addOns), tables: static fn() => throw new TablesNotReady('step 1 failed'));
 
         return new AddOnHolders($extensions, $this->logger);
     }

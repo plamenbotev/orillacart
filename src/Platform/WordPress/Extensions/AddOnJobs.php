@@ -58,8 +58,12 @@ final readonly class AddOnJobs implements Jobs
         return self::callOf($job) . ':' . $key;
     }
 
-    /** @param array<mixed> $values */
-    private static function plain(array $values): bool
+    /**
+     * Whether these are numbers, texts, true or false, null and lists of them: what add-ons may hand on.
+     *
+     * @param array<mixed> $values
+     */
+    public static function plain(array $values): bool
     {
         return array_all($values, static fn(mixed $value): bool => $value === null || \is_scalar($value) || \is_array($value) && self::plain($value));
     }

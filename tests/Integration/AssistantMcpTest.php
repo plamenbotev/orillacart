@@ -27,6 +27,7 @@ use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use Symfony\Component\Clock\NativeClock;
 
@@ -191,7 +192,7 @@ final class AssistantMcpTest extends RestTestCase
         $hook = $wp_filter[WordPressExtensions::ACTION] ?? null;
         $before = $hook instanceof \WP_Hook ? clone $hook : null;
         $logger = new MemoryLogger();
-        $registry = new WordPressExtensions([], $logger, ...array_fill(0, 14, static fn() => throw new \LogicException('not read')));
+        $registry = LoneRegistry::with($logger);
         $container = self::kernel()->container();
         $all = $container->get(AssistantTools::class);
         $log = $container->get(ChangeLog::class);

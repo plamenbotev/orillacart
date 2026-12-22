@@ -15,6 +15,7 @@ use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Shared\Persistence\KeptClaims;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\WorkingAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
@@ -161,7 +162,7 @@ final class AddOnWorkTest extends TestCase
         foreach ($addOns as $addOn) {
             add_action(WordPressExtensions::ACTION, $addOn);
         }
-        $this->extensions = new WordPressExtensions([], $this->logger, ...[...array_fill(0, 12, static fn() => throw new \LogicException('not read')), fn(): AddOnJobs => $this->queue, static fn() => throw new \LogicException('not read')]);
+        $this->extensions = LoneRegistry::with($this->logger, jobs: fn(): AddOnJobs => $this->queue);
         $this->queue = new AddOnJobs($this->jobs->jobs, $this->extensions);
         $this->jobs->with(new RunAddOnWork($this->extensions));
         $this->extensions->schedules();
