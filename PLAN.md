@@ -1828,17 +1828,17 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
 | ✅ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
 | ✅ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |
-| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own whose classes ask for the shop's public API in their constructors, tested with the shop; the add-on guide follows it | |
+| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own whose classes ask for the shop's public API in their constructors, tested with the shop; its bookings are kept in the shop's store for plugins (1308), and "one booking for each time" in a table of its own; the add-on guide follows it | |
 | ⬜ | 1305 | P2 | OrillaCart Extensions gets a container of its own, and the way companions join the core's container is removed: one container is left. After 1307–1314 | |
 | ⬜ | 1306 | P2 | On a network, a second site brought up in the same request connects the plugins' event handlers again, so one event could be heard twice | |
 | ⬜ | 1307 | P2 | A check lists the 113 classes of the core's inside that OrillaCart Extensions uses; it may only get shorter. What the API answers already moves to it at once | |
-| ⬜ | 1308 | P2 | Fields of a plugin's own on products, orders and customers: shown and saved on their screens, in REST answers, themes and filters | |
+| ⬜ | 1308 | P2 | One store for what plugins keep: their own fields on products, orders and customers, and objects of their own that may belong to one. The script extensions' store moves into the shop as it is; then PHP plugins may use it, with classes of their own that it fills and saves; the fields show on the records' screens, in REST answers, themes and filters | |
 | ⬜ | 1309 | P2 | Plugins can ask the shop for its currency, decimals and language, write an amount as the shop does, and know what page is shown | |
 | ⬜ | 1310 | P2 | Plugins get the shop's rate limits, safe calls to other servers and sealed settings, and a job can say it need not be tried again | |
 | ⬜ | 1311 | P2 | Plugins can have HTML and SVG cleaned as the shop cleans it, and learn what was taken out | |
 | ⬜ | 1312 | P2 | Routes of plugins finished: made at run time, answering with a status, headers, a file or a redirect, closed to API keys where the plugin says so, and usable by the assistant | |
 | ⬜ | 1313 | P2 | Words of a plugin's own that the owner translates in the shop, WPML and Polylang included | |
-| ⬜ | 1314 | P2 | The data of OrillaCart Extensions in tables of its own steps, written in the shop's transaction without the core's Doctrine | |
+| ⬜ | 1314 | P2 | The other data of OrillaCart Extensions (its files, versions, runs and recordings) in tables of its own steps, written in the shop's transaction without the core's Doctrine; its records and fields are in the shop's store by then (1308) | |
 | ⬜ | 1315 | P2 | A plugin's own event can go out as a webhook in one step: it says so where it declares the event, and the owner picks it on the webhooks screen; today it takes a WordPress filter and an action beside the declaration | |
 
 ## Deliberately not carried over

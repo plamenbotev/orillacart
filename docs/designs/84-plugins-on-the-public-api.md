@@ -110,6 +110,30 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   of the erasure and leaves the request open. The shop's part is not kept alone: its orders would no longer be found by
   the person, so what the plugin holds with them would never be asked for again.
 
+### What a plugin keeps
+
+Decided with the owner, 2026-12-22. A plugin keeps its data in the shop's store, unless it needs what only a table of
+its own gives:
+
+| It needs | It uses |
+| --- | --- |
+| Fields of its own on an order, a product or a customer | The store (1308) |
+| Objects of its own, such as bookings or tickets, that may belong to one of these | The store (1308) |
+| "No two alike", reports that join or sum much, records over 64 KB, millions of them | Tables of its own (1302) |
+
+The store is the one script extensions have had since design 56, moved out of the companion: declared fields, the
+indexed ones filtered and sorted by the database, pages, counters, a version against two writers, foreign keys to the
+order or product, the shop's transaction, and the shop's export and erasure of a person without a line by the
+plugin's author. Scripts and PHP plugins use the same one, each seeing only its own.
+
+It moves first, with no change in what it does, so the scripts' tests prove it; then PHP plugins may use it. A plugin
+may name a class of its own for an object: the store fills it when it reads and saves it back.
+
+Doctrine is not exposed, nor an object mapper over a plugin's own tables. A plugin that shared the shop's entity
+manager could stop the shop from saving (a failed save closes it) or save the shop's half-made changes, and every
+plugin would hold the shop to one version of it. A mapper with attributes of our own can come later, if the starter
+plugin or Extensions shows that the store and SQL leave a gap: a promise made is not taken back.
+
 ### A plugin's tables
 
 A plugin gives numbered steps of SQL when it registers. The core upgrades first, by itself, as now; then each plugin,
@@ -162,7 +186,7 @@ then the container of its own.
 
    | PLAN | Addition |
    | --- | --- |
-   | 1308 | Fields of a plugin's own on products, orders and customers: shown and saved on their screens, in REST answers, themes and filters |
+   | 1308 | The store for what plugins keep: fields on the shop's records, and objects of their own ("What a plugin keeps", below) |
    | 1309 | Facts of the shop (currency, decimals, language, an amount as text) and of the page shown |
    | 1310 | Jobs finished (fail now, what the jobs screen may show), rate limits, safe calls out, sealed settings |
    | 1311 | The shop's cleaning of HTML and SVG, with word of what it took out |
@@ -170,8 +194,9 @@ then the container of its own.
    | 1313 | Words of a plugin's own that the owner translates, WPML and Polylang included |
    | 1315 | A plugin's own event as a webhook, said where the event is declared and picked by the owner on the webhooks screen |
 
-3. **Its data** (1314): seven tables made by steps of its own and written in plain SQL through `Data\Database`, in the
-   shop's transaction, in place of the core's Doctrine. No shop is live, so no data moves.
+3. **Its other data** (1314): of its seven tables, records and fields are the shop's store by then (1308). The other
+   five are made by steps of its own and written in plain SQL through `Data\Database`, in the shop's transaction, in
+   place of the core's Doctrine. No shop is live, so no data moves.
 4. **The container of its own** (1305), and the companion mechanism is removed: the manifest, the module, the
    second compiled container, and the building of containers on a site.
 
@@ -192,8 +217,9 @@ Settled with it:
 3. Background work, events and routes (1296–1300).
 4. Screens, tables and personal data (1301–1303).
 5. The starter plugin (1304), begun with step 2 and grown with each part, so each is tried from outside.
-6. The list that only shrinks, and what the API lacks (1307–1313, 1315).
-7. Extensions' data (1314), then its own container, and the companion mechanism goes (1305).
+6. The list that only shrinks (1307), then the store (1308), which the starter plugin shows.
+7. What else the API lacks (1309–1313, 1315).
+8. Extensions' other data (1314), then its own container, and the companion mechanism goes (1305).
 
 ## Rejected
 
