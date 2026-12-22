@@ -5,7 +5,7 @@ import { MessageChannel as NodeChannel } from 'worker_threads';
 
 import apiFetch from '@wordpress/api-fetch';
 
-import { isOwnRoute, withKey } from '../channel';
+import { enclosed, isOwnRoute, withKey } from '../channel';
 import { attach, isAdminUrl } from '../host';
 import { FROM_FRAME, KEY_META } from '../protocol';
 
@@ -86,6 +86,25 @@ describe( 'a frame', () => {
 		}
 	} );
 
+	it( 'has its page in a frame that lets nothing in it load another site', () => {
+		const around = new DOMParser().parseFromString(
+			enclosed( '<p title="a">&amp;</p>', 'Gifts "x"' ),
+			'text/html'
+		);
+		expect(
+			around
+				.querySelector( 'meta[http-equiv="Content-Security-Policy"]' )
+				?.getAttribute( 'content' )
+		).toBe( "frame-src 'none'" );
+		const inner = around.querySelector( 'iframe' );
+		expect( inner?.getAttribute( 'srcdoc' ) ).toBe(
+			'<p title="a">&amp;</p>'
+		);
+		expect( inner?.getAttribute( 'sandbox' ) ).toBe( 'allow-scripts' );
+		expect( inner?.title ).toBe( 'Gifts "x"' );
+		expect( around.querySelector( 'script' ) ).toBeNull();
+	} );
+
 	it( "opens only the admin's screens", () => {
 		const admin = 'https://shop.example/wp-admin/';
 		expect(
@@ -153,10 +172,24 @@ function framed() {
 	return { holder, element };
 }
 
+/**
+ * The extension's page: in the frame inside the frame.
+ *
+ * @param element The frame.
+ */
+function pageOf( element: HTMLIFrameElement ): string {
+	return (
+		new DOMParser()
+			.parseFromString( element.srcdoc, 'text/html' )
+			.querySelector( 'iframe' )
+			?.getAttribute( 'srcdoc' ) ?? ''
+	);
+}
+
 function keyOf( element: HTMLIFrameElement ): string {
 	return (
 		new RegExp( `name="${ KEY_META }" content="([0-9a-f]+)"` ).exec(
-			element.srcdoc
+			pageOf( element )
 		)?.[ 1 ] ?? ''
 	);
 }
@@ -202,7 +235,6 @@ function hello(
 		received.push( data )
 	);
 	const event = new MessageEvent( 'message', {
-		source: element.contentWindow,
 		data: {
 			source: FROM_FRAME,
 			id: 0,
@@ -212,6 +244,10 @@ function hello(
 		},
 	} );
 	Object.defineProperty( event, 'ports', { value: [ channel.port2 ] } );
+	// The window of the frame inside the frame.
+	Object.defineProperty( event, 'source', {
+		value: { parent: element.contentWindow },
+	} );
 	window.dispatchEvent( event );
 	return { port: channel.port1, received };
 }
@@ -301,7 +337,7 @@ describe( 'a page the frame moves to (PLAN 968, 974)', () => {
 		const { holder, element } = framed();
 		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
 		// The frame, printed empty, is given its page with the key (PLAN 972).
-		expect( element.srcdoc ).toBe( withKey( PAGE, keyOf( element ) ) );
+		expect( pageOf( element ) ).toBe( withKey( PAGE, keyOf( element ) ) );
 		expect( keyOf( element ) ).toMatch( /^[0-9a-f]{32}$/ );
 
 		const strangers = [ null, '', 'f'.repeat( 32 ) ].map( ( key ) =>

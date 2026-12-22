@@ -7,6 +7,7 @@ namespace OrillaCart\Assistant\Infrastructure\WordPress;
 use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
 
 /**
  * Publishing a page or taking it down, as the page it is: its title, and whether its title or text changes too,
@@ -31,28 +32,18 @@ final readonly class PagePublishDescription implements CallDescription
         if (\is_string($arguments['title'] ?? null) && $arguments['title'] !== $post->post_title) {
             $lines[] = "Its title changes from \"{$post->post_title}\".";
         }
-        if (\is_string($arguments['content'] ?? null) && $arguments['content'] !== $post->post_content) {
-            // All of it: the owner says yes to what customers will read, not to its start.
-            $lines[] = 'With this text, all of it:' . "\n" . self::text($arguments['content']);
+        try {
+            $content = \is_string($arguments['content'] ?? null) ? WrittenBlocks::page($arguments['content'], $post->post_content) : $post->post_content;
+        } catch (\InvalidArgumentException $e) {
+            // The call will be refused with the same words.
+            return $e->getMessage();
+        }
+        if ($content !== $post->post_content || (($arguments['publish'] ?? true) !== false && $post->post_status !== 'publish')) {
+            // All of it, as it will be saved: the owner says yes to what customers will read, not to its start, nor to a
+            // draft that was changed without asking.
+            $lines[] = 'With this text, all of it:' . "\n" . WrittenBlocks::told($content);
         }
 
         return implode("\n", $lines);
-    }
-
-    /** The page's text as it reads: its blocks' markup gone, a paragraph per paragraph, a heading or a list item. */
-    public static function text(string $content): string
-    {
-        // The source's own line breaks are not the page's: only its blocks break it.
-        $flat = (string) preg_replace('/\s+/u', ' ', $content);
-        $broken = (string) preg_replace('#</(p|h[1-6]|li|div|blockquote|tr|figcaption)>|<br\s*/?>|<!-- /?wp:[^>]*-->#i', "$0\n", $flat);
-        $paragraphs = [];
-        foreach (explode("\n", wp_strip_all_tags($broken)) as $line) {
-            $line = trim((string) preg_replace('/[ \t\x{00a0}]+/u', ' ', html_entity_decode($line, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-            if ($line !== '') {
-                $paragraphs[] = $line;
-            }
-        }
-
-        return implode("\n", $paragraphs);
     }
 }

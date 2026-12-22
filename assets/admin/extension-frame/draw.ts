@@ -198,6 +198,10 @@ export function drawing(
 				set( on, asked.name, asked.value );
 				return;
 			case 'call':
+				// Not in the page, a link clicked would be followed: the click passes nothing that stops it (events.ts).
+				if ( ! on.isConnected ) {
+					return;
+				}
 				if ( mayCall( on, asked.name ) ) {
 					const answer = (
 						on as unknown as Record<

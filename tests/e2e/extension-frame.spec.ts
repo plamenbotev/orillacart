@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { remove } from './shop';
+import { framed, remove } from './shop';
 
 const SCREENS: Record< string, { ocs: string; html: string; js: string } > = {
 	framed: {
@@ -67,6 +67,20 @@ const attempt = async (name, make) => { try { await make(); } catch (e) { consol
   document.getElementById('send').click();
   document.getElementById('away').click();
   document.getElementById('js').click();
+  // A click the page does not hear: on a link no longer in it, and on a form whose field stands in for closest().
+  const gone = document.createElement('a');
+  gone.href = away + 'gone';
+  document.body.append(gone);
+  gone.remove();
+  gone.click();
+  raw([
+    { do: 'insert', into: 1, at: 0, node: { id: 5101, name: 'a', attributes: [['href', away + 'removed']], values: [], children: [] } },
+    { do: 'remove', id: 5101 },
+    { do: 'call', id: 5101, name: 'click', with: [] },
+    { do: 'insert', into: 1, at: 0, node: { id: 5102, name: 'a', attributes: [['href', away + 'named']], values: [], children: [
+      { id: 5103, name: 'form', attributes: [], values: [], children: [{ id: 5104, name: 'input', attributes: [['name', 'closest']], values: [], children: [] }] } ] } },
+    { do: 'call', id: 5103, name: 'click', with: [] },
+  ]);
   document.body.insertAdjacentHTML('beforeend', '<p id="done">Tried</p>');
 })();`,
 	},
@@ -144,7 +158,7 @@ test( "an extension's screen reaches only its own routes", async ( {
 } ) => {
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-framed' );
 
-	const frame = page.frameLocator( FRAME );
+	const frame = framed( page );
 	await expect( frame.locator( '#x-framed-hello' ) ).toHaveText(
 		'Hello Ada & <b>'
 	);
@@ -180,16 +194,16 @@ test( "a screen's code runs once, however late the admin's side loads", async ( 
 	} );
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-once' );
 
-	await expect(
-		page.frameLocator( FRAME ).locator( '#x-once-once' )
-	).toHaveText( 'Once' );
+	await expect( framed( page ).locator( '#x-once-once' ) ).toHaveText(
+		'Once'
+	);
 	await page.waitForTimeout( 1000 );
 	expect( runs ).toBe( 1 );
 } );
 
 test( 'a script with a mistake in it says so', async ( { admin, page } ) => {
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-broken' );
-	await expect( page.frameLocator( FRAME ).locator( 'body' ) ).toContainText(
+	await expect( framed( page ).locator( 'body' ) ).toContainText(
 		'did not start: '
 	);
 } );
@@ -221,7 +235,7 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 		return route.fulfill( { contentType: 'text/html', body: 'elsewhere' } );
 	} );
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-leaving' );
-	const frame = page.frameLocator( FRAME );
+	const frame = framed( page );
 	await expect( frame.locator( '#done' ) ).toHaveText( 'Tried' );
 	// By hand too: a link and a button of the screen.
 	await frame.locator( '#away' ).click();
@@ -248,10 +262,10 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 	expect( page.url() ).toContain( 'orillacart-x-leaving' );
 	// An <iframe> keeps its place, empty, and the page shows no site over it that was not granted (PLAN 1289).
 	await expect( page.locator( `${ FRAME } + div iframe` ) ).toHaveCount( 0 );
-	const inside = await page
-		.locator( FRAME )
+	const inside = await framed( page )
+		.locator( 'html' )
 		.elementHandle()
-		.then( ( element ) => element?.contentFrame() );
+		.then( ( root ) => root?.ownerFrame() );
 	expect(
 		inside
 			?.childFrames()
@@ -259,20 +273,22 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 			.filter( ( url ) => url !== '' && url !== 'about:blank' )
 	).toEqual( [] );
 	// Nothing of what was refused is in the page: only the shop's own script is.
-	const held = await page
-		.locator( FRAME )
-		.elementHandle()
-		.then( ( element ) => element?.contentFrame() )
-		.then( ( inner ) =>
-			inner?.evaluate( () => ( {
-				refused: document.querySelectorAll(
-					'body :is(script, meta, base, link, object, embed), iframe:is([src], [name], [allow], [sandbox]), [onclick], [onerror], [action], [href^="javascript"], [srcdoc]'
-				).length,
-				policies:
-					document.querySelectorAll( 'meta[http-equiv]' ).length,
-			} ) )
-		);
+	const held = await inside?.evaluate( () => ( {
+		refused: document.querySelectorAll(
+			'body :is(script, meta, base, link, object, embed), iframe:is([src], [name], [allow], [sandbox]), [onclick], [onerror], [action], [href^="javascript"], [srcdoc]'
+		).length,
+		policies: document.querySelectorAll( 'meta[http-equiv]' ).length,
+	} ) );
 	expect( held ).toEqual( { refused: 0, policies: 1 } );
+
+	// Were its window ever moved all the same, the frame around it lets it load no other site.
+	await inside
+		?.evaluate( () => {
+			window.location.href = 'https://elsewhere.example/moved';
+		} )
+		.catch( () => undefined );
+	await page.waitForTimeout( 1000 );
+	expect( asked ).toEqual( [] );
 } );
 
 test( 'a screen draws, sends a form to its routes and opens the admin', async ( {
@@ -280,7 +296,7 @@ test( 'a screen draws, sends a form to its routes and opens the admin', async ( 
 	page,
 } ) => {
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-drawn' );
-	const frame = page.frameLocator( FRAME );
+	const frame = framed( page );
 	await expect( frame.locator( '#x-drawn-size' ) ).toHaveText(
 		'Canvas 20 20'
 	);

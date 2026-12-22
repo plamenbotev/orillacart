@@ -60,7 +60,7 @@ Six boxes, all ticked to start:
 
 The question says what the call would do, in the shop's own words: a refund with its amount, the order and
 the customer, how the money goes back and whether the items return to stock; a setting, from what it is to
-what it becomes; a page, with its text.
+what it becomes; a page, with its text and every block in it.
 
 **A yes covers what you read.** If the thing changed between your reading and the call (the order's items
 were edited, a file was changed), the call does not run and the assistant must ask again.
@@ -104,7 +104,10 @@ pages. Each is one template, so a change shows on every page of that kind. A goo
 2. If you like it, ask for it on every product. The assistant asks you first, and lists every block.
 3. If you change your mind, ask it to **put the original back**.
 
-An administrator must have connected the assistant, and the theme must be a block theme. It works with blocks alone:
+The assistant builds pages and product texts from the same blocks: WordPress's layout, text and picture blocks, the
+shop's, and add-ons'. Blocks of other plugins are yours to add in the editor; the assistant leaves them as they are.
+
+For the templates, an administrator must have connected the assistant, and the theme must be a block theme. It works with blocks alone:
 it writes no files and no code, and it cannot touch the header, the footer, the cart or the checkout.
 
 Some things are left out on purpose. **API keys and webhooks are managed by a person logged in, never by an

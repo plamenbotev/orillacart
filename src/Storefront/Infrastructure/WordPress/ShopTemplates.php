@@ -49,7 +49,7 @@ final readonly class ShopTemplates
         return [
             'templates' => array_values(array_map(self::about(...), self::NAMES)),
             'trials' => $trials,
-            'blocks' => TemplateBlocks::names(),
+            'blocks' => WrittenBlocks::names(),
         ];
     }
 
@@ -67,7 +67,7 @@ final readonly class ShopTemplates
     public function change(string $name, string $was, string $content): array
     {
         $template = self::unchanged($name, $was);
-        self::save($template, $template->slug, $template->title, TemplateBlocks::checked($content, $template->content));
+        self::save($template, $template->slug, $template->title, WrittenBlocks::template($content, $template->content));
 
         return $this->show($name);
     }
@@ -94,7 +94,7 @@ final readonly class ShopTemplates
         }
         $chosen = get_post_meta($productId, self::CHOSEN, true);
         $trial = self::trial($productId);
-        $blocks = TemplateBlocks::checked($content, $trial->content ?? self::template('product')->content);
+        $blocks = WrittenBlocks::template($content, $trial->content ?? self::template('product')->content);
         self::save($trial, self::TRIAL . $productId, "Trial on product {$productId}", $blocks);
         if ($trial === null) {
             update_post_meta($productId, self::BEFORE, \is_string($chosen) ? $chosen : '');
@@ -129,6 +129,12 @@ final readonly class ShopTemplates
         delete_post_meta($productId, self::BEFORE);
 
         return ['product_id' => $productId, 'ended' => true, 'removed_content' => $trial->content];
+    }
+
+    /** The template's blocks with this content, as change() would save them. */
+    public function written(string $name, string $content): string
+    {
+        return WrittenBlocks::template($content, self::template($name)->content);
     }
 
     /** What the owner calls it, such as "Product". */

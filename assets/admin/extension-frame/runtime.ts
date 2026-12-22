@@ -118,7 +118,8 @@ port.onmessage = ( event: MessageEvent ) => {
 	waiting.get( message.id )?.( message );
 	waiting.delete( message.id );
 };
-window.parent.postMessage(
+// Past the frame around this one, which has no script (enclosed(), channel.ts), to the shop's page.
+window.parent.parent.postMessage(
 	{ source: FROM_FRAME, id: 0, kind: 'hello', payload: null, key },
 	'*',
 	[ port2 ]

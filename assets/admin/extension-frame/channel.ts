@@ -175,6 +175,28 @@ export function notOwn( extension: string ): ApiResult {
 	};
 }
 
+/**
+ * The page in a frame inside the frame. A page's policy cannot keep the page itself from moving to another address;
+ * that of the page around it can. This one, which holds nothing else and no script, lets no frame in it load
+ * another site, whatever moved it there. The page around has it for its own frames too, which adds nothing: it may
+ * load none.
+ *
+ * @param page  The page, with its key.
+ * @param title What the frame is called, for who hears the page read.
+ */
+export function enclosed( page: string, title: string ): string {
+	const inner = document.createElement( 'iframe' );
+	inner.setAttribute( 'sandbox', 'allow-scripts' );
+	inner.setAttribute( 'referrerpolicy', 'no-referrer' );
+	inner.setAttribute( 'title', title );
+	inner.setAttribute(
+		'style',
+		'display:block;width:100%;height:100vh;border:0'
+	);
+	inner.setAttribute( 'srcdoc', page );
+	return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="frame-src 'none'"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body>${ inner.outerHTML }</body></html>`;
+}
+
 /** The other sites' frames shown over each. */
 const placed = new Map< Framed, ReturnType< typeof placing > >();
 
@@ -189,8 +211,10 @@ const channels = new Map< Framed, MessagePort >();
  * @param event The message.
  */
 function receive( event: MessageEvent ): void {
+	// The page is in the frame inside the frame (enclosed()), and speaks past the one around it.
+	const around = ( event.source as Window | null )?.parent;
 	const frame = Array.from( frames.keys() ).find(
-		( candidate ) => candidate.element.contentWindow === event.source
+		( candidate ) => around && candidate.element.contentWindow === around
 	);
 	const message = event.data as FrameMessage | null;
 	const port = event.ports?.[ 0 ];
@@ -300,7 +324,7 @@ export function attach( frame: Framed ): () => void {
 	frames.set( frame, key );
 	channels.get( frame )?.close();
 	channels.delete( frame );
-	frame.element.srcdoc = page;
+	frame.element.srcdoc = enclosed( page, frame.element.title );
 	return () => {
 		frames.delete( frame );
 		placed.get( frame )?.clear();

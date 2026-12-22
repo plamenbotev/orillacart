@@ -27,6 +27,7 @@ use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Storefront\Application\ShopPagesService;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ShopPatterns;
+use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -217,8 +218,9 @@ final readonly class WordPressToolSource implements ToolSource
     {
         $name = self::requiredString($arguments, 'name', 200);
         $images = self::images($arguments);
+        $change = self::change($arguments, null);
         $id = $this->posts->create($name, 'draft');
-        $this->posts->change($id, self::change($arguments, null));
+        $this->posts->change($id, $change);
         if ($images !== null) {
             self::setImages($id, $images);
         }
@@ -250,7 +252,7 @@ final readonly class WordPressToolSource implements ToolSource
             // as they are when only their texts are sent: the owner said yes to those, not to a sale.
             $status ??= 'publish';
         }
-        $this->posts->change($id, self::change($arguments, $status));
+        $this->posts->change($id, self::change($arguments, $status, $id));
         if ($images !== null) {
             self::setImages($id, $images);
         }
@@ -538,7 +540,7 @@ final readonly class WordPressToolSource implements ToolSource
         }
         $content = self::optionalString($arguments, 'content');
         if ($content !== null && $content !== '') {
-            $parts[] = $content;
+            $parts[] = WrittenBlocks::page($content, '');
         }
         $id = wp_insert_post(wp_slash([
             'post_type' => 'page',
@@ -579,7 +581,7 @@ final readonly class WordPressToolSource implements ToolSource
             $post['post_title'] = self::requiredString($arguments, 'title', 200);
         }
         if (\array_key_exists('content', $arguments)) {
-            $post['post_content'] = self::optionalString($arguments, 'content') ?? '';
+            $post['post_content'] = WrittenBlocks::page(self::optionalString($arguments, 'content') ?? '', get_post($id)->post_content ?? '');
         }
         if ($status !== null) {
             $post['post_status'] = $status;
@@ -595,13 +597,20 @@ final readonly class WordPressToolSource implements ToolSource
     /**
      * @param array<string, mixed> $arguments
      */
-    private static function change(array $arguments, ?string $status): ProductPostChange
+    private static function change(array $arguments, ?string $status, ?int $id = null): ProductPostChange
     {
+        $post = $id === null ? null : get_post($id);
+        $text = static function (string $key, string $was) use ($arguments): ?string {
+            $given = self::optionalString($arguments, $key);
+
+            return $given === null ? null : WrittenBlocks::page($given, $was);
+        };
+
         return new ProductPostChange(
             isset($arguments['name']) ? self::requiredString($arguments, 'name', 200) : null,
             $status,
-            self::optionalString($arguments, 'description'),
-            self::optionalString($arguments, 'short_description'),
+            $text('description', $post->post_content ?? ''),
+            $text('short_description', $post->post_excerpt ?? ''),
             self::strings($arguments, 'categories'),
             self::strings($arguments, 'brands'),
             self::strings($arguments, 'tags'),

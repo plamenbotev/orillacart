@@ -81,6 +81,8 @@ test( "an extension's block is edited in its frame, holds blocks, and brings no 
 	await editor.openDocumentSettingsSidebar();
 	const frame = page
 		.locator( 'iframe[sandbox="allow-scripts"]' )
+		.contentFrame()
+		.locator( 'iframe' )
 		.contentFrame();
 	await frame.getByRole( 'button', { name: 'Set the heading' } ).click();
 	await expect( panel.locator( 'h2' ) ).toHaveText( 'From the frame', {

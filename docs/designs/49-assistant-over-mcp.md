@@ -90,7 +90,8 @@ itself.
   new text. `change_page` edits only a draft or a page pending review: a scheduled or private page is
   `publish_page`'s too.
 - **The templates of the product, category, brand and tag pages** ([design 85](85-templates-through-the-assistant.md)):
-  read, tried on one draft product, changed and put back, made of allowed blocks alone.
+  read, tried on one draft product, changed and put back, made of allowed blocks alone. The pages and the products'
+  texts take the same blocks, and `publish_page` tells the owner every block that goes live.
 
 **The setup as tools.** One tool per step, `setup_answer_business`, `setup_answer_tax` and so on, with the step's
 answers DTO as its schema. Add-ons' steps get theirs too. The setup's other routes are tools already:

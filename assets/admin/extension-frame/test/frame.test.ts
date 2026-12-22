@@ -16,6 +16,7 @@ describe( "an extension's document", () => {
 	let own: Mirror;
 	let theirs: any;
 	let steps: Step[];
+	let drawnNow: Drawing;
 
 	const heardBefore: Array< Parameters< Document[ 'addEventListener' ] > > =
 		[];
@@ -38,6 +39,7 @@ describe( "an extension's document", () => {
 			( type ) => heard.listen( type ),
 			( form, by ) => heard.submit( form, by )
 		);
+		drawnNow = drawn;
 		const heard = hearing(
 			document,
 			() => drawn,
@@ -256,5 +258,72 @@ describe( "an extension's document", () => {
 		expect( () => box.getContext( '2d' ) ).toThrow(
 			'await orillacart.canvas'
 		);
+	} );
+
+	it( 'follows no link it is asked to click, in the page or not', async () => {
+		await begin();
+		const followed: string[] = [];
+		const link = ( id: number, name: string, children: Read[] = [] ) =>
+			( {
+				do: 'insert',
+				into: 1,
+				at: 0,
+				node: {
+					id,
+					name: 'a',
+					attributes: [
+						[ 'href', `https://elsewhere.example/${ name }` ],
+					],
+					values: [],
+					children,
+				},
+			} ) as unknown as Step;
+		// What the browser does with a click nobody stopped, told by the link itself.
+		const click = HTMLElement.prototype.click;
+		HTMLElement.prototype.click = function () {
+			const event = new MouseEvent( 'click', {
+				bubbles: true,
+				cancelable: true,
+			} );
+			this.dispatchEvent( event );
+			if ( ! event.defaultPrevented ) {
+				followed.push( this.localName );
+			}
+		};
+		// A listener that throws is told to the window, and the click goes on.
+		const thrown = ( event: Event ) => event.preventDefault();
+		window.addEventListener( 'error', thrown );
+		try {
+			drawnNow.take( [
+				link( 9001, 'here' ),
+				{ do: 'call', id: 9001, name: 'click', with: [] },
+				link( 9002, 'removed' ),
+				{ do: 'remove', id: 9002 },
+				{ do: 'call', id: 9002, name: 'click', with: [] },
+				link( 9003, 'named', [
+					{
+						id: 9004,
+						name: 'form',
+						attributes: [],
+						values: [],
+						children: [
+							{
+								id: 9005,
+								name: 'input',
+								attributes: [ [ 'name', 'closest' ] ],
+								values: [],
+								children: [],
+							},
+						],
+					} as unknown as Read,
+				] ),
+				{ do: 'call', id: 9004, name: 'click', with: [] },
+			] );
+		} finally {
+			HTMLElement.prototype.click = click;
+			window.removeEventListener( 'error', thrown );
+		}
+		expect( document.querySelector( 'a form input' ) ).not.toBeNull();
+		expect( followed ).toEqual( [] );
 	} );
 } );

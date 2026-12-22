@@ -406,6 +406,14 @@ final class AssistantMcpTest extends RestTestCase
         $message = self::textAt($question, 'result', 'inputRequests', 'confirm', 'params', 'message');
         self::assertStringContainsString('Puts the page "Terms" live for customers', $message);
         self::assertStringContainsString("With this text, all of it:\nFinal terms.", $message);
+        // A draft's text was changed without asking: the owner reads it before it goes live, whoever wrote it.
+        $asItIs = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
+        self::assertStringContainsString('New terms.', self::textAt($asItIs, 'result', 'inputRequests', 'confirm', 'params', 'message'));
+        foreach (['change_page' => ['id' => $page], 'create_landing_page' => ['title' => 'X', 'patterns' => ['orillacart/shop-hero']], 'create_product' => ['name' => 'X']] as $name => $arguments) {
+            $feed = $this->mcp('tools/call', ['name' => $name, 'arguments' => $arguments + [$name === 'create_product' ? 'description' : 'content' => '<!-- wp:rss {"feedURL":"https://a.example/f"} /-->']]);
+            self::assertStringContainsString('core/rss may not be written here', self::textAt($feed, 'result', 'content', 0, 'text'), $name);
+        }
+        self::assertSame('New terms.', get_post_field('post_content', $page));
         // A long text is read whole: its start in the question, all of it on the shop's page.
         $long = implode('', array_map(static fn(int $n): string => "<!-- wp:paragraph --><p>Clause {$n}: the buyer and the shop agree on this, as written here.</p><!-- /wp:paragraph -->\n", range(1, 120)));
         $longQuestion = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'content' => $long], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
@@ -416,7 +424,7 @@ final class AssistantMcpTest extends RestTestCase
         $approvals = new TransientCallApprovals(new OnceClaims(ShopDatabase::keptClaims(), new NativeClock()), new NativeClock());
         $onPage = $approvals->byToken($token);
         self::assertNotNull($onPage);
-        self::assertStringContainsString("Clause 1: the buyer and the shop agree on this, as written here.\nClause 2:", $onPage->what, 'a paragraph a line');
+        self::assertStringContainsString("- Paragraph: \"Clause 1: the buyer and the shop agree on this, as written here.\"\n- Paragraph: \"Clause 2:", $onPage->what, 'a paragraph a line');
         self::assertStringContainsString('Clause 120: the buyer', $onPage->what, 'the whole text');
         $approvals->spend($onPage);
         wp_update_post(['ID' => $page, 'post_status' => 'publish']);

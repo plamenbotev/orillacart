@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { remove, setUpShop, tearDownShop, type Shop } from './shop';
+import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
 
 const SCRIPT = `
 extension "gifts" {
@@ -133,7 +133,7 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 	await page.goto( shop.lampUrl );
 	const element = page.locator( FRAME );
 	await element.scrollIntoViewIfNeeded();
-	const frame = page.frameLocator( FRAME );
+	const frame = framed( page );
 	const out = frame.locator( '#out' );
 	// Before the visitor did anything, it could fill no cart.
 	await expect( out ).toHaveText( `ready ${ shop.lamp } refused` );
@@ -193,13 +193,12 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 
 test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await page.goto( `/?page_id=${ plain }` );
-	await expect( page.frameLocator( FRAME ).locator( '#out' ) ).toHaveText(
+	await expect( framed( page ).locator( '#out' ) ).toHaveText(
 		'ready null refused'
 	);
 	// This one says theme: false.
 	expect(
-		await page
-			.frameLocator( FRAME )
+		await framed( page )
 			.locator( 'html' )
 			.evaluate( ( root ) => root.getAttribute( 'style' ) )
 	).toBeNull();
@@ -217,15 +216,15 @@ test( 'a frame runs its script only as its page named it', async ( {
 			asked.push( request.url() );
 		}
 	} );
-	const out = page.frameLocator( FRAME ).locator( '#out' );
+	const out = framed( page ).locator( '#out' );
 	await page.goto( `/?page_id=${ plain }` );
 	await expect( out ).toHaveText( 'ready null refused' );
 	expect( asked ).toHaveLength( 1 );
 
 	// Another script at its address, then none, as where a cache kept the page of an older version.
-	const missing = page
-		.frameLocator( FRAME )
-		.getByText( 'This part of the page could not be loaded.' );
+	const missing = framed( page ).getByText(
+		'This part of the page could not be loaded.'
+	);
 	for ( const answer of [
 		{ contentType: 'text/javascript', body: 'throw new Error();' },
 		{ status: 404, body: '' },
@@ -258,7 +257,7 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	} );
 	await page.goto( `/?page_id=${ film }` );
 	const address = page.url();
-	const frame = page.frameLocator( FRAME );
+	const frame = framed( page );
 	const place = frame.locator( '#film' );
 	const player = page.locator( 'iframe[title="The film"]' );
 	await expect(

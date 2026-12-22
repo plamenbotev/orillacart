@@ -1,6 +1,6 @@
 # 85. The shop's page templates, through the assistant
 
-Status: built 2026-12-22 (PLAN 1318).
+Status: built 2026-12-22 (PLAN 1318, 1319).
 
 The product list is a page, so the assistant could rearrange its blocks. A product's page is not: every product is
 shown through one template, as every category, brand and tag is. These tools change those templates.
@@ -32,14 +32,15 @@ edits the same ones.
 
 A change or a reset names `was`: a template changed since it was read, perhaps in the site editor, is not
 overwritten. The question to the owner names the template, says every page made from it changes, and lists every
-block with its text, links and settings.
+block as it will be saved: its text, links, settings and the attributes of its HTML but its classes. A mark at the
+end stands for the whole content, so a yes is for exactly that.
 
 A trial is a template of its own (`orillacart-trial-<product>`) that the draft chooses. A published, private or
 scheduled product is refused. The product's earlier choice is kept, and comes back when the trial ends.
 
-## What a template may be made of
+## What the assistant may write
 
-`TemplateBlocks` holds an allow-list: WordPress's layout, text and picture blocks and those of a product's or a
+One owner, `WrittenBlocks`, for the templates, the shop's pages and the products' texts (PLAN 1319). It holds an allow-list: WordPress's layout, text and picture blocks and those of a product's or a
 category's own page; the shop's blocks; and add-ons' (`orillacart-addon/…`), each only when the site has it
 registered.
 
@@ -48,7 +49,12 @@ registered.
   which its template's are not.
 - A template part must be one the theme in use has.
 - Allowed blocks are cleaned as a post is, settings included, and what is saved is the checked blocks written anew.
-- A block outside the list that the owner put in the template may stay, exactly as it is.
+  Checking the result again must change nothing. Comments in a block's HTML are refused, and of data attributes only
+  those WordPress's own blocks write are kept.
+- A bracket in the text is written so that no shortcode runs from it; in a block's settings it is refused.
+- What was there before may stay exactly as it is, such as a block outside the list that the owner put there.
+- A page and a product's text may also hold text outside blocks. A page about to go live is told to the owner whole,
+  also when its text was changed earlier, as a draft.
 
 ## Who may
 

@@ -239,9 +239,12 @@ export function hearing(
 	const stop = ( event: Event ): void => event.preventDefault();
 	const toStop = ( event: Event ): void => {
 		const target = event.target instanceof Element ? event.target : null;
-		const button = target?.closest( 'button,input' );
+		// The browser's own closest(), not the element's: a form's field may stand in its place.
+		const around = ( what: string ): Element | null =>
+			target && Element.prototype.closest.call( target, what );
+		const button = around( 'button,input' );
 		if (
-			target?.closest( 'a' ) ||
+			around( 'a' ) ||
 			( ( button instanceof HTMLButtonElement ||
 				button instanceof HTMLInputElement ) &&
 				button.type === 'submit' )

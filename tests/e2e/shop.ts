@@ -3,6 +3,7 @@
  */
 /// <reference types="node" />
 import { execSync } from 'child_process';
+import type { FrameLocator, Page } from '@playwright/test';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
 export type ShopPages = {
@@ -31,6 +32,17 @@ const BILLING = {
 	phone: '+359 2 000 0000',
 };
 export { BILLING };
+
+/**
+ * What an extension shows on a page: in the frame inside its frame, which keeps it from moving to another site.
+ *
+ * @param page The page.
+ */
+export function framed( page: Page ): FrameLocator {
+	return page
+		.frameLocator( 'iframe[data-orillacart-frame]' )
+		.frameLocator( 'iframe' );
+}
 
 /**
  * DELETE through the REST API. The shop's routes answer 204 with no body, which the

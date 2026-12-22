@@ -88,8 +88,14 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 **The worker**
 - The extension's JavaScript runs in a worker started inside the frame. A worker has no window, document or
   location, and inherits the frame's policy, so it has no network either.
-- The frame's window holds only the shop's script. Nothing an extension writes can call `location`, click a link
-  by script or add a meta refresh, so the frame cannot be navigated. This is closed, not merely detected.
+- The frame's window holds only the shop's script. Nothing an extension writes can call `location`, follow a link by
+  script or add a meta refresh.
+- **The browser holds the frame in place too** (PLAN 1320). A page's own policy cannot keep it from moving to another
+  address; the policy of the page around it can. So the extension's page is in a frame inside the frame: the outer
+  one is the shop's, with no script and the one rule `frame-src 'none'`, and lets nothing in it load another site,
+  whatever asked for it. The rule is not on the shop's page, where it would stop other plugins' players and payment
+  forms. The inner page greets the shop's page past the outer one and is answered through a channel of its own; the
+  granted sites' frames are the shop's page's, over the outer one.
 
 **Mirrored DOM**
 - The worker gets a stand-in DOM. Each change becomes a message, and the shop's script makes the same change in

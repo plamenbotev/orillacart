@@ -9,7 +9,7 @@ use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopTemplates;
-use OrillaCart\Storefront\Infrastructure\WordPress\TemplateBlocks;
+use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
 
 /**
  * The assistant's tools for the templates of the shop's product, category, brand and tag pages (design 85), which
@@ -78,7 +78,7 @@ final readonly class TemplateTools implements CallDescription
                 $lines[] = "It becomes the design on trial on the product {$product} (" . get_post_field('post_title', $product, 'raw') . '), which you can look at first: ' . (get_preview_post_link($product) ?? '');
             }
             $lines[] = 'The blocks it will have, all of them:';
-            $lines[] = TemplateBlocks::outline($this->content($arguments));
+            $lines[] = WrittenBlocks::told($this->templates->written(self::text($arguments, 'name'), $this->content($arguments)));
 
             return implode("\n", $lines);
         } catch (\InvalidArgumentException $e) {
