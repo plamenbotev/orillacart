@@ -16,6 +16,10 @@ namespace OrillaCart\Platform\Twig;
  * kept, styles (a stylesheet is a file of the package), frames, `<template>`, `<noscript>`, `<title>`,
  * MathML and `<foreignObject>`. Any other element not allowed goes and what it holds stays, cleaned.
  *
+ * An element stands only where a browser leaves it: an item of a list in its list, a link, a button or a heading not
+ * inside another. Elsewhere its tag closes one of the page's own around the piece, whatever box the piece is in, and
+ * what follows is outside that box (PLAN 1285).
+ *
  * Where the processor cannot follow a piece as a browser would (some tables with loose text, misnested formatting),
  * or the piece ends inside a tag or a comment, the whole piece is escaped: it reaches the page as text.
  */
@@ -24,15 +28,20 @@ final class ScriptFreeHtml
     /** Elements taken out with everything they hold: what they hold is not shown as it stands, or not as HTML. */
     private const array WHOLE = ['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'IFRAME', 'NOEMBED', 'NOFRAMES', 'XMP', 'OBJECT', 'EMBED', 'APPLET', 'MATH', 'FOREIGNOBJECT', 'HEAD'];
 
-    /** The piece as it may reach the page; `$extension` is whose template printed it (its own data attributes stay). */
-    public static function clean(string $html, ?string $extension = null): string
+    private const array HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+    /**
+     * The piece as it may reach the page; `$extension` is whose template printed it (its own data attributes stay).
+     * A `$part` is put into other HTML and cleaned again with it: items may stand alone in it, for a list around them.
+     */
+    public static function clean(string $html, ?string $extension = null, bool $part = false): string
     {
         if ($html === '') {
             return '';
         }
         if (!class_exists(\WP_HTML_Processor::class)) {
             // Outside WordPress (a build, a unit test) nothing reaches a browser; inside it, the processor is there (6.7).
-            return \defined('ABSPATH') ? self::escaped($html) : self::closed($html);
+            return \defined('ABSPATH') ? self::escaped($html) : self::noTagLeftOpen($html);
         }
         $processor = \WP_HTML_Processor::create_fragment($html);
         if ($processor === null) {
@@ -40,6 +49,7 @@ final class ScriptFreeHtml
         }
         $out = '';
         $skipping = null;
+        $open = [];
         while ($processor->next_token()) {
             $type = $processor->get_token_type();
             if ($skipping !== null) {
@@ -52,7 +62,7 @@ final class ScriptFreeHtml
             $out .= match ($type) {
                 '#text' => self::text($processor->get_modifiable_text()),
                 '#comment' => self::blockComment($processor->get_modifiable_text()),
-                '#tag' => self::tag($processor, $extension, $skipping),
+                '#tag' => self::tag($processor, $extension, $part, $open, $skipping),
                 default => '',
             };
         }
@@ -60,18 +70,61 @@ final class ScriptFreeHtml
             return self::escaped($html);
         }
 
-        return $out;
+        return $out . self::closed($open, 0);
     }
 
-    /** A tag as it may be printed, or nothing; `$skipping` is set when the element goes with what it holds. */
-    private static function tag(\WP_HTML_Processor $processor, ?string $extension, ?int &$skipping): string
+    /**
+     * The end tags of what was printed deeper than what is open now. The processor may take an element off without
+     * telling of its end (a link, once another begins): it is closed with what is around it.
+     *
+     * @param list<array{string, int}> $open
+     */
+    private static function closed(array &$open, int $depth): string
+    {
+        $ends = '';
+        while ($open !== [] && $open[\count($open) - 1][1] > $depth) {
+            $ends .= '</' . array_pop($open)[0] . '>';
+        }
+
+        return $ends;
+    }
+
+    /**
+     * Whether a browser would read the element elsewhere than where it stands, closing what is around it.
+     *
+     * @param list<string> $open the elements printed around it, innermost last
+     */
+    private static function misplaced(string $name, array $open, bool $part): bool
+    {
+        $parent = $open[\count($open) - 1] ?? null;
+        if ($part && $parent === null) {
+            return false;
+        }
+
+        return match (true) {
+            // Browsers differ on what else a list of choices may hold; the older ones close it there.
+            \in_array('select', $open, true) => !\in_array($name, ['option', 'optgroup', 'hr'], true),
+            $name === 'li' => !\in_array($parent, ['ul', 'ol', 'menu'], true),
+            $name === 'dt', $name === 'dd' => $parent !== 'dl' && !($parent === 'div' && ($open[\count($open) - 2] ?? null) === 'dl'),
+            \in_array($name, self::HEADINGS, true) => array_intersect($open, self::HEADINGS) !== [],
+            $name === 'a', $name === 'button' => \in_array($name, $open, true),
+            default => false,
+        };
+    }
+
+    /**
+     * A tag as it may be printed, or nothing; `$skipping` is set when the element goes with what it holds.
+     *
+     * @param list<array{string, int}> $open the elements printed and not closed yet, innermost last, with their depth
+     */
+    private static function tag(\WP_HTML_Processor $processor, ?string $extension, bool $part, array &$open, ?int &$skipping): string
     {
         $tag = (string) $processor->get_tag();
         $picture = $processor->get_namespace() === 'svg';
         $html = $processor->get_namespace() === 'html';
         $name = $html ? strtolower($tag) : (string) $processor->get_qualified_tag_name();
         if ($processor->is_tag_closer()) {
-            return PlainHtml::element($tag, $picture) && ($html || $picture) ? '</' . $name . '>' : '';
+            return self::closed($open, $processor->get_current_depth());
         }
         $kept = ($html || $picture) && PlainHtml::element($tag, $picture) && ($tag !== 'SCRIPT' || !$html || self::data($processor));
         if ($kept && $html && $tag === 'SCRIPT' && str_contains($processor->get_modifiable_text(), '<')) {
@@ -84,6 +137,12 @@ final class ScriptFreeHtml
             }
 
             return '';
+        }
+        if ($html && self::misplaced($name, array_column($open, 0), $part)) {
+            return '';
+        }
+        if ($processor->expects_closer() === true) {
+            $open[] = [$name, $processor->get_current_depth()];
         }
         $out = '<' . $name;
         foreach ($processor->get_attribute_names_with_prefix('') ?? [] as $attribute) {
@@ -212,7 +271,7 @@ final class ScriptFreeHtml
      * next to the others: a piece ending in "see <" is text here, and the start of a tag once the next piece
      * (`img src=x onerror=…>`) follows it. What comes after the last `>` is text, so a `<` there is written as one.
      */
-    private static function closed(string $html): string
+    private static function noTagLeftOpen(string $html): string
     {
         $end = strrpos($html, '>');
         $tail = $end === false ? $html : substr($html, $end + 1);

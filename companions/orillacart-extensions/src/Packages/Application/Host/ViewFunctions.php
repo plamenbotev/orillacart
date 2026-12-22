@@ -34,7 +34,7 @@ final readonly class ViewFunctions implements HostNamespace
                 // Cleaning reads and writes the piece again: a few times its size, asked before.
                 $c->makes(3 * \strlen($html));
 
-                return CleanHtml::cleaned($this->cleaner->clean($html, $c->grant->extension));
+                return CleanHtml::cleaned($this->cleaner->clean($html, $c->grant->extension, true));
             }, 1, 1, 'html.clean(html): the HTML with what a page may not hold taken out (scripts, styles, frames, handlers), to print in a template as it stands'),
             new HostFunction('price.text', function (Context $c, mixed $amount): string {
                 if (!$amount instanceof Money) {

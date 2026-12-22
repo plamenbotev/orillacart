@@ -19,12 +19,12 @@ final class AllowListHtmlCleaner implements HtmlCleaner
     public array $cleaned = [];
 
     /** Stricter than the shop's here too: a template's data scripts go with the rest. */
-    public function template(string $html, string $extension): string
+    public function template(string $html, string $extension, bool $part = false): string
     {
-        return $this->clean($html, $extension);
+        return $this->clean($html, $extension, $part);
     }
 
-    public function clean(string $html, ?string $extension = null): string
+    public function clean(string $html, ?string $extension = null, bool $part = false): string
     {
         $this->cleaned[] = $extension;
         $html = (string) preg_replace('~<(script|style)\b.*?</\1\s*>~is', '', $html);

@@ -15,13 +15,13 @@ use OrillaCart\Shared\View\HtmlCleaner;
  */
 final readonly class KsesHtmlCleaner implements HtmlCleaner
 {
-    public function clean(string $html, ?string $extension = null): string
+    public function clean(string $html, ?string $extension = null, bool $part = false): string
     {
-        return ScriptFreeHtml::clean(wp_kses_post($html), $extension);
+        return ScriptFreeHtml::clean(wp_kses_post($html), $extension, $part);
     }
 
-    public function template(string $html, string $extension): string
+    public function template(string $html, string $extension, bool $part = false): string
     {
-        return ScriptFreeHtml::clean($html, $extension);
+        return ScriptFreeHtml::clean($html, $extension, $part);
     }
 }

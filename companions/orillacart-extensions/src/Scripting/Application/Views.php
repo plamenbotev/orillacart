@@ -76,7 +76,7 @@ final class Views
     /** The same, as a value a script holds and another template prints as it stands (`view()`). */
     public function value(string $extension, string $path, mixed $data, Context $c): CleanHtml
     {
-        return CleanHtml::cleaned($this->render($extension, $path, $data, $c));
+        return CleanHtml::cleaned($this->cleaner->template($this->made($extension, $path, $data, $c), $extension, true));
     }
 
     /** @return list<ViewNode> */

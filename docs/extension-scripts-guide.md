@@ -1133,6 +1133,10 @@ admin screen); past them the render fails.
     other scripts, styles, frames, objects and embeds, `<template>`, `<noscript>`, `<title>`, MathML and
     `<foreignObject>`. Any other element goes and what it holds stays: a `<form>` (the page's own forms are the
     shop's), `<base>`, `<meta>`, `<link>`, `<dialog>`.
+  - **Where an element may stand**: an `<li>` in a `<ul>`, `<ol>` or `<menu>`; `<dt>` and `<dd>` in a `<dl>`; only
+    options in a `<select>`; no link, button or heading inside another. Elsewhere the tag goes and what it holds
+    stays: a browser would close the page's own list or link with it. `html.clean()` and `view()` may give a bare
+    `<li>` for a list in your template.
   - **Attributes**: `id`, `class`, `title`, `lang`, `dir`, `hidden`, `role`, `tabindex`, `style`, `aria-…`,
     microdata (`itemprop`, `itemscope`, `itemtype`), and each element's own (`href`, `src`, `alt`, a field's
     `name` and `value`…). Not `on…`, `form`, `formaction`, `ping`, `srcdoc`, `popover` or anything else unknown.
