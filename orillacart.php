@@ -21,7 +21,7 @@ if (PHP_VERSION_ID < 80500) {
     return;
 }
 
-// OrillaCart Network (network.php) may have defined it first, with the same version.
+// Network Updates for OrillaCart (network.php) may have defined it first, with the same version.
 defined('ORILLACART_VERSION') || define('ORILLACART_VERSION', '2.0.0-dev');
 
 // The release's libraries are renamed (PHP-Scoper): its loader also gives the polyfills' functions, such as mb_*,

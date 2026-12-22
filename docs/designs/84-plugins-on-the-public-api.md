@@ -16,7 +16,8 @@ the shop's cleaning of HTML and SVG, with word of what it took out (1311);
 routes finished, and the assistant (1312);
 words the owner translates (1313);
 a plugin's own event as a webhook (1315);
-the store for what plugins keep (1308).
+the store for what plugins keep (1308);
+the starter plugin, with a container of its own (1304).
 
 ## Why
 
@@ -232,6 +233,15 @@ Settled with it:
   money type of its own; one set of cases tests it and the core's.
 - **The frame's host script stays the core's**: its block editor uses it for any plugin's block.
 - **The routes of scripts move under `/addons/…`** as every plugin's, now, while no shop is live.
+
+### The starter plugin
+
+As built (1304): `examples/orillacart-bookings`, a plugin of another company as one would be written, tested with the shop.
+Its appointments are in the shop's store and "one booking for each time" in a table of its own; `Appointments` keeps the
+two, the reminder and its event in one transaction. Its container is Symfony's, compiled for a release by a script of its
+own. The helper is `Parts::all()`: a list of types and the registry's methods that give them, so it serves any container
+and a compiled one. The registry is the one thing put in from outside, and a part is made when something first needs it.
+A test holds the plugin to `OrillaCart\Extension` alone.
 
 ## Order
 

@@ -16,6 +16,10 @@ if (is_string($wpLoad) && $wpLoad !== '') {
         // and changes its clock in the year.
         'pre_option_timezone_string' => [10 => [['function' => static fn(): string => 'Europe/Sofia', 'accepted_args' => 1]]],
     ];
+    if (getenv('ORILLACART_STARTER') === '1') {
+        // The starter plugin (PLAN 1304) in a run of its own, active beside the shop: WordPress loads it, as any plugin.
+        $GLOBALS['wp_filter']['option_active_plugins'] = [10 => [['function' => static fn(mixed $active): array => [...(is_array($active) ? $active : []), 'orillacart/examples/orillacart-bookings/orillacart-bookings.php'], 'accepted_args' => 1]]];
+    }
     // A shop request runs WordPress's front controller; keys are honoured there only.
     $_SERVER['SCRIPT_FILENAME'] = dirname($wpLoad) . '/index.php';
     require $wpLoad;

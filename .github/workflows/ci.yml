@@ -89,6 +89,7 @@ jobs:
       - run: npm run build
       - run: npx wp-env start
       - run: npm run test:integration
+      - run: npm run test:starter
       - name: Tell of the tests that failed
         if: failure()
         run: php bin/ci-annotate.php

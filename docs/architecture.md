@@ -292,6 +292,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   jobs it runs. PHPUnit takes over the error log after `setUp()` (PLAN 1226).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
+- **The starter plugin** (`tests/Starter`): the same, with `examples/orillacart-bookings` on beside the shop
+  (`npm run test:starter`). Apart, so that no other test meets a second plugin.
   A race is tested as a race (`SimultaneousRequestsTest`): `AtOnce::together()` runs each request in a PHP
   process of its own, with its own database connection, holds them all at a gate (a database lock) until every
   one has loaded WordPress, then lets them go within a millisecond. The test asserts what must hold however they

@@ -7,8 +7,14 @@ and changes without notice. The release build also renames the libraries the plu
 even the PSR interfaces), so an add-on never sees them.
 
 An add-on does not join the shop's service container: it makes its own objects, with `new` or a container of its own,
-and takes what it needs of the shop from the registry below. A plugin with an `orillacart-companion.php` that is not
+and takes what it needs of the shop from the registry below (["A container of your own"](#a-container-of-your-own)). A plugin with an `orillacart-companion.php` that is not
 OrillaCart's own is refused, and the admin is told.
+
+**Start from [`examples/orillacart-bookings`](../examples/orillacart-bookings/README.md)**: a small working plugin that keeps
+appointments, and uses the store, a table, routes, a screen, events, jobs and a container of its own. It is tested with
+the shop.
+
+Say `Requires Plugins: orillacart` in your plugin's header: WordPress then turns it on only where the shop is on.
 
 ## Registering
 
@@ -62,6 +68,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since `Background\GiveUp`, `Job::$shows` and `Job::$keepFailed`, limits (`rateLimit()`, `limits()`), calls to addresses
   somebody typed (`web()`), sealed values (`secrets()`, `holdsSecrets()`) and the rules for settings (`settingRules()`).
   42 since the shop's cleaning of HTML and SVG (`markup()`).
+  42 since the parts of the shop by their types, for a container of the add-on's own (`Parts`).
   42 since fields of the add-on's own on products, orders and customers, and objects of its own in the shop's store
   (`store()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
@@ -69,6 +76,34 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   to do in them. Never log secrets or card data.
 - Call your own provider, whose address you wrote in the code, with the WordPress HTTP API (`wp_remote_post()` and
   friends); an address somebody typed goes through `web()` (below).
+
+## A container of your own
+
+A plugin of more than a few classes may bring a dependency injection container, of any library. The shop's parts become
+services of it, so a class asks for `Orders` or `Emails` in its constructor as for a class of the plugin's own.
+`Parts::all()` (version 42) names them: each type the registry hands out, and the registry's method that gives it. With
+Symfony's container:
+
+```php
+use OrillaCart\Extension\{Parts, Registry};
+
+$services->register(Registry::class)->setSynthetic(true)->setPublic(true);
+foreach (Parts::all() as $type => $method) {
+    $services->register($type, $type)->setFactory([new Reference(Registry::class), $method]);
+}
+
+add_action('orillacart_extensions', static function (Registry $registry): void {
+    $container = new CompiledServices();              // written when the plugin is released
+    $container->set(Registry::class, $registry);
+    $registry->add(Appointments::class, static fn(): Appointments => $container->get(Appointments::class));
+});
+```
+
+- **Make a new container in the callback**, each time it is called: on a network every site has a registry of its own.
+- **What you declare to get**, the `Store` of `store()` and the `Database` of `tables()`, you put in it as the registry
+  answers it.
+- **Rename the libraries you ship** under a namespace of your own (PHP-Scoper does it), as the shop does with its own: two
+  plugins with one library in two versions break each other.
 
 ## The shop and the page shown
 

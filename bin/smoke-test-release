@@ -411,7 +411,7 @@ grep -qx "wp_${third}_orillacart_migrations" <<< "$(site_tables "${third}\\_")" 
 wp site delete "$third" --yes > /dev/null
 [ -z "$(site_tables "${third}\\_")" ] || fail "a deleted site's tables were left"
 # After an update the network brings its quiet shops up to date in batches, from the main site's scheduled task;
-# with the shop on for some sites only, OrillaCart Network runs that on the main site.
+# with the shop on for some sites only, Network Updates for OrillaCart runs that on the main site.
 # From the table: a request to the second site would upgrade it itself.
 second_version() { docker exec "$DB" mysql -uwp -pwp wordpress -N -e "SELECT option_value FROM wp_2_options WHERE option_name = 'orillacart_version'" 2> /dev/null; }
 # WP-Cron may run the batch itself, over a loopback request: run what is due, and wait for the second site.
@@ -435,7 +435,7 @@ wp --url=http://localhost/second/ plugin activate orillacart > /dev/null
 wp --url=http://localhost/second/ option update orillacart_version 1.0.0 > /dev/null
 wp site option delete orillacart_network_upgrade > /dev/null
 wp eval '' > /dev/null
-walked || fail "OrillaCart Network's walk did not upgrade the second site on a main site without the shop"
+walked || fail "Network Updates for OrillaCart's walk did not upgrade the second site on a main site without the shop"
 # A shop deleted from such a network goes with its site; a site without one, and the shop beside it, are left alone.
 fourth="$(wp site create --slug=fourth --porcelain)"
 wp --url=http://localhost/fourth/ plugin activate orillacart > /dev/null

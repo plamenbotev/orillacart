@@ -48,7 +48,8 @@ final class ClockedNowRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $file = $scope->getFile();
-        if (!str_contains($file, '/src/') || array_any(self::ALLOWED, static fn(string $allowed): bool => str_ends_with($file, $allowed))) {
+        // The starter plugin is another company's: the shop's clock is not in the public API, and WordPress has its own.
+        if (!str_contains($file, '/src/') || str_contains($file, '/examples/') || array_any(self::ALLOWED, static fn(string $allowed): bool => str_ends_with($file, $allowed))) {
             return [];
         }
         if (!$this->readsNow($node, $scope)) {

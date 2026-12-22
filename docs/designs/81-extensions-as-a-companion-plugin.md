@@ -124,8 +124,9 @@ So:
   screen shows extension blocks through the frames' host. Their words are still the core's (`orillacart`): the
   manifest names no text domain yet.
 - **Not declared:** `Requires Plugins: orillacart`. WordPress reads that slug as the last plugin file of the
-  `orillacart` folder by name, which is OrillaCart Network (`network.php`), and then refuses to activate the
-  companion unless that one is on (PLAN 1271).
+  `orillacart` folder by name, which was OrillaCart Network (`network.php`), and then refuses to activate the
+  companion unless that one is on (PLAN 1271). Renamed "Network Updates for OrillaCart" (PLAN 1316), it comes first, and any plugin
+  may say it needs `orillacart`; Extensions does from its own container on (1305).
 - **The shell** went instead of moving (PLAN 1247).
 
 ### The release (built: PLAN 1249, 1270)

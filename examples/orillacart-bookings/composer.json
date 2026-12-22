@@ -1,0 +1,19 @@
+{
+	"name": "acme/orillacart-bookings",
+	"description": "A starter plugin for OrillaCart: appointments customers book with their orders.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.5",
+		"symfony/config": "^8.0",
+		"symfony/dependency-injection": "^8.0"
+	},
+	"autoload": {
+		"psr-4": {
+			"Acme\\Bookings\\": "src/"
+		}
+	},
+	"config": {
+		"sort-packages": true
+	}
+}

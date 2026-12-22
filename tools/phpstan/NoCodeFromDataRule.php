@@ -41,6 +41,8 @@ final class NoCodeFromDataRule implements Rule
         // The service container, compiled by Symfony from the plugin's own services (config/services.php) or
         // shipped prebuilt in the release; written to a folder only the site's owner may write to (CacheFolders).
         '/src/Platform/Kernel.php',
+        // The starter plugin's own container, which its release ships compiled (bin/compile).
+        '/examples/orillacart-bookings/src/Services.php',
         // A companion plugin's manifest: a PHP file it ships, returning literals.
         '/src/Platform/Companion/Companion.php',
         // A companion plugin's classes, by its autoload folders: files it ships.

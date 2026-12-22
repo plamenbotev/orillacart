@@ -45,6 +45,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Acme\\Bookings\\": "examples/orillacart-bookings/src/",
             "CompanionExample\\": "tests/Fixtures/Companions/example/src/",
             "OrillaCart\\Tests\\": ["tests/", "companions/orillacart-extensions/tests/"],
             "OrillaCart\\Vendor\\Example\\": "tests/Fixtures/Vendor/",

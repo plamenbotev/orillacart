@@ -28,6 +28,10 @@
             <directory>tests/Integration</directory>
             <directory>companions/orillacart-extensions/tests/Integration</directory>
         </testsuite>
+        <!-- The same with the starter plugin on (examples/), ORILLACART_STARTER=1: apart, so that no other test meets it. -->
+        <testsuite name="starter">
+            <directory>tests/Starter</directory>
+        </testsuite>
     </testsuites>
     <!-- What CI tells GitHub of when a test fails (bin/ci-annotate.php). -->
     <logging>

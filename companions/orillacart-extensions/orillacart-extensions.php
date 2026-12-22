@@ -14,6 +14,5 @@
 declare(strict_types=1);
 
 // A companion of OrillaCart (design 81): OrillaCart loads its code as it boots, by orillacart-companion.php; alone
-// it does nothing. No "Requires Plugins: orillacart": WordPress reads that slug as the last plugin file of the
-// orillacart folder by name, which is OrillaCart Network (network.php), not the shop (PLAN 1271).
+// it does nothing.
 defined('ABSPATH') || exit;

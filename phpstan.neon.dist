@@ -8,6 +8,8 @@ parameters:
         - src
         - tests
         - migrations
+        # The starter plugin others copy (PLAN 1304).
+        - examples/orillacart-bookings
         # The companions the repository carries (design 81), held to the same rules.
         - companions/orillacart-extensions
         - bin/compile-container.php
@@ -17,6 +19,8 @@ parameters:
         # What the builds write into a companion's folder: the scripts' asset lists, the containers of a release.
         - companions/*/build
         - companions/*/generated
+        - examples/*/generated (?)
+        - examples/*/vendor (?)
         # Run inside a WordPress with the old plugin, against its classes; see the files.
         - tests/Fixtures/Tax/record-legacy-tax.php
         - tests/Fixtures/Catalog/record-legacy-catalog.php
@@ -49,6 +53,7 @@ parameters:
             allowIn:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
+                - examples/*/*.php
                 - tests/*
                 - companions/*/tests/*
         -

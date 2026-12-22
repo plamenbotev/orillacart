@@ -1828,7 +1828,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
 | ✅ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
 | ✅ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |
-| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own whose classes ask for the shop's public API in their constructors, tested with the shop; its bookings are kept in the shop's store for plugins (1308), and "one booking for each time" in a table of its own; the add-on guide follows it | |
+| ✅ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own whose classes ask for the shop's public API in their constructors, tested with the shop; its bookings are kept in the shop's store for plugins (1308), and "one booking for each time" in a table of its own; the add-on guide follows it | |
 | ⬜ | 1305 | P2 | OrillaCart Extensions gets a container of its own, and the way companions join the core's container is removed: one container is left. After 1307–1314 | |
 | ✅ | 1306 | P2 | On a network, a second site brought up in the same request connects the plugins' event handlers again, so one event could be heard twice | |
 | ✅ | 1307 | P2 | A test lists the 115 classes of the shop's inside that OrillaCart Extensions uses; the list may only get shorter, and is gone with 1305 | |
@@ -1840,6 +1840,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1313 | P2 | Words of a plugin's own that the owner translates in the shop, WPML and Polylang included | |
 | ⬜ | 1314 | P2 | The other data of OrillaCart Extensions (its files, versions, runs and recordings) in tables of its own steps, written in the shop's transaction without the core's Doctrine; its records and fields are in the shop's store by then (1308) | |
 | ✅ | 1315 | P2 | A plugin's own event can go out as a webhook in one step: it says so where it declares the event, and the owner picks it on the webhooks screen; today it takes a WordPress filter and an action beside the declaration | |
+| ✅ | 1316 | P1 | WordPress would not turn on any plugin that says it needs OrillaCart: it took the second plugin of the shop's folder, "OrillaCart Network", for the shop. Renamed "Network Updates for OrillaCart", it comes before the shop in WordPress's list, where the last one counts; a test keeps it so. Found with the starter plugin (1304) | |
 
 ## Deliberately not carried over
 

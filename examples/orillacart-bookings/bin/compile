@@ -1,0 +1,34 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Writes the plugin's container into generated/, for a release. It needs the shop's public classes to read the plugin's:
+ *
+ *     bin/compile ../orillacart
+ */
+
+use Acme\Bookings\Services;
+use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+$shop = $argv[1] ?? '';
+if (!is_file($shop . '/vendor/autoload.php')) {
+    fwrite(STDERR, "Usage: bin/compile <folder of the OrillaCart plugin>\n");
+    exit(1);
+}
+if (is_file(dirname(__DIR__) . '/vendor/autoload.php')) {
+    require dirname(__DIR__) . '/vendor/autoload.php';
+}
+require $shop . '/vendor/autoload.php';
+
+$folder = $argv[2] ?? dirname(__DIR__) . '/generated';
+$code = new PhpDumper(Services::build())->dump(['class' => 'CompiledServices', 'namespace' => 'Acme\Bookings\Generated']);
+if (!is_string($code) || (!is_dir($folder) && !mkdir($folder, 0o755, true)) || file_put_contents($folder . '/CompiledServices.php', $code . "\nreturn new CompiledServices();\n") === false) {
+    fwrite(STDERR, "The container could not be written to {$folder}.\n");
+    exit(1);
+}
+echo "Written to {$folder}/CompiledServices.php\n";

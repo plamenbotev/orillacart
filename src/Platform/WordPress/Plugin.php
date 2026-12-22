@@ -150,7 +150,7 @@ final class Plugin
     /**
      * A site added to a network where the plugin is on for every site is set up like the others; a deleted
      * site's shop goes with it, its tables (WordPress drops only its own) and its download files. Hooked once,
-     * by the shop or by OrillaCart Network (NetworkControl): with the shop on only some sites, the main site runs
+     * by the shop or by Network Updates for OrillaCart (NetworkControl): with the shop on only some sites, the main site runs
      * just the network plugin, and a site deleted there kept its shop's tables (review OC-008).
      */
     public static function followTheNetwork(PluginContext $context): void

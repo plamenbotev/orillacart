@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Plugin Name:       OrillaCart Network
+ * Plugin Name:       Network Updates for OrillaCart
  * Description:       Brings a network's OrillaCart shops up to date after an update and shows how it goes in the network admin, also when the main site does not run the shop. Not needed when OrillaCart is on for the whole network.
  * Version:           2.0.0-dev
  * Requires at least: 6.7

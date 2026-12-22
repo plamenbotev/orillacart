@@ -178,7 +178,7 @@ and brings such changes begins the round again. One whose changes fail is left o
 Health says; the shop counts as upgraded.
 
 The main site runs this when the shop is on for the whole network. When the shop is on for some sites only, activate
-the bundled **OrillaCart Network** plugin for the network: it runs only the network's side of updates on the main
+the bundled **Network Updates for OrillaCart** plugin for the network: it runs only the network's side of updates on the main
 site, not the shop. It also removes a shop's tables when its site is deleted, which the main site cannot do
 without the shop. Without it, a worker for the network, WP-CLI and each shop's own visitors still bring them up to
 date, and the shops' admin screens remind super admins of it.

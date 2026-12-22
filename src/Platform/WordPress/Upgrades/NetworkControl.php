@@ -12,7 +12,7 @@ use OrillaCart\Platform\WordPress\Translations;
  * The network's side of an update, on the main site: it begins the walk (NetworkUpgrades), runs its batches as the
  * main site's scheduled task and tells the super admins in the network admin how it goes. It needs none of a
  * shop's services, so it runs where the main site has no shop: from the shop when it is on for the whole network,
- * or else from the bundled "OrillaCart Network" plugin (network.php).
+ * or else from the bundled "Network Updates for OrillaCart" plugin (network.php).
  */
 final class NetworkControl
 {
@@ -149,12 +149,12 @@ final class NetworkControl
         }
         printf(
             '<div class="notice notice-info"><p>%1$s <code>%2$s</code></p></div>',
-            esc_html__('OrillaCart is bringing the network\'s shops up to date after an update. To follow it in the network admin, activate "OrillaCart Network" for the network; to do them all now, run', 'orillacart'),
+            esc_html__('OrillaCart is bringing the network\'s shops up to date after an update. To follow it in the network admin, activate "Network Updates for OrillaCart" for the network; to do them all now, run', 'orillacart'),
             esc_html('wp orillacart migrate --network'),
         );
     }
 
-    /** Whether the main site runs this: the shop on for the whole network or on the main site itself, or OrillaCart Network. */
+    /** Whether the main site runs this: the shop on for the whole network or on the main site itself, or Network Updates for OrillaCart. */
     private static function controlled(): bool
     {
         \assert(self::$pluginFile !== null);

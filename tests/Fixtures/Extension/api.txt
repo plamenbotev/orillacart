@@ -773,6 +773,8 @@ OrillaCart\Extension\Order\ShippingChoice::$tax: string readonly
 OrillaCart\Extension\Order\ShippingChoice::$toPickupPoint: bool readonly
 OrillaCart\Extension\Order\ShippingChoice::$total: string readonly
 OrillaCart\Extension\Order\ShippingChoice::__construct(string $id, string $carrier, string $name, string $price, string $tax, string $total, bool $toPickupPoint = optional): mixed
+OrillaCart\Extension\Parts is final class
+OrillaCart\Extension\Parts::all(): array static
 OrillaCart\Extension\Payment\ChecksPayments is interface extends OrillaCart\Extension\Payment\PaymentGateway
 OrillaCart\Extension\Payment\ChecksPayments::check(string $reference, ?string $transactionId, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentOutcome
 OrillaCart\Extension\Payment\ChecksRefunds is interface extends OrillaCart\Extension\Payment\RefundsPayments
