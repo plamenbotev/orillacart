@@ -49,12 +49,9 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
-  42 since being asked before a change (`Event\Asked`).
-  42 since the events of shipments, returns, invoices and customers, and `CustomerSummary::$test`.
-  42 since screens in the Shop menu (`adminScreen()`).
-  42 since tables of the add-on's own (`tables()`) and saving together with the shop (`transactions()`).
-  42 since tables of the add-on's own (`tables()`), saving together with the shop (`transactions()`) and
-  personal data (`personalData()`).
+  42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
+  `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
+  saving together with the shop (`transactions()`) and personal data (`personalData()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.

@@ -208,7 +208,7 @@ final class AskAddOnsTest extends TestCase
         };
         $unread = static fn(): never => throw new \LogicException('Not read in this test.');
 
-        return new WordPressExtensions([], $logger ?? $this->logger, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, $unread, [$registrant]);
+        return new WordPressExtensions([], $logger ?? $this->logger, ...[...array_fill(0, 14, $unread), [$registrant]]);
     }
 
     /**
