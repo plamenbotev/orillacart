@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCart\Platform\WordPress\Rest;
 
 use OrillaCart\Shared\Http\RedirectTargets;
 

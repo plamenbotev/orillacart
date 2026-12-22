@@ -45,6 +45,7 @@ final readonly class RestRouteRegistrar implements Registrar
     {
         add_action('rest_api_init', $this->registerRoutes(...));
         add_filter('rest_post_dispatch', $this->challenge(...), 10, 3);
+        add_filter('rest_pre_serve_request', $this->sendAsIs(...), 10, 3);
     }
 
     /**
@@ -62,6 +63,20 @@ final readonly class RestRouteRegistrar implements Registrar
         }
 
         return $response;
+    }
+
+    /** Sends a file or a plain text as it is: WordPress has sent the headers, and would write the body as JSON. */
+    private function sendAsIs(mixed $served, mixed $result, mixed $request): mixed
+    {
+        if ($served === true || !$result instanceof SentAsIs) {
+            return $served;
+        }
+        $body = $result->get_data();
+        if (\is_string($body) && (!$request instanceof \WP_REST_Request || $request->get_method() !== 'HEAD')) {
+            echo $body;
+        }
+
+        return true;
     }
 
     private function registerRoutes(): void

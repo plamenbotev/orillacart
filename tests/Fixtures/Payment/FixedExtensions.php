@@ -41,6 +41,9 @@ final class FixedExtensions implements InstalledExtensions
     /** @var list<StaffRight> */
     public array $staffRights = [];
 
+    /** @var list<\OrillaCart\Extension\Assistant\AssistantText> */
+    public array $assistantTexts = [];
+
     /** @var list<EventDeclaration> */
     public array $addOnEvents = [];
 
@@ -221,6 +224,11 @@ final class FixedExtensions implements InstalledExtensions
     public function staffRights(): array
     {
         return self::registered($this->staffRights, static fn(StaffRight $right): string => $right->name);
+    }
+
+    public function assistantTexts(): array
+    {
+        return $this->assistantTexts;
     }
 
     public function addOnEvents(): array

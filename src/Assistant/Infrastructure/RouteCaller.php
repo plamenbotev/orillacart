@@ -9,6 +9,7 @@ use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Assistant\Infrastructure\WordPress\ToolFiles;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
+use OrillaCart\Shared\Http\Output\FileResponder;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -38,10 +39,11 @@ final readonly class RouteCaller
      *
      * @param array<string, mixed>  $arguments
      * @param array<string, string> $fixed     placeholder values the source gives, not the model
+     * @param RouteDefinition|null  $route     the tool's route, when it is an add-on's and not among the compiled ones
      */
-    public function call(RouteTool $routeTool, array $arguments, array $fixed = []): ToolOutcome
+    public function call(RouteTool $routeTool, array $arguments, array $fixed = [], ?RouteDefinition $route = null): ToolOutcome
     {
-        $route = $this->route($routeTool);
+        $route ??= $this->route($routeTool);
         if ($route === null) {
             return ToolOutcome::refused("The shop no longer has the tool {$routeTool->name}.");
         }
@@ -137,6 +139,9 @@ final readonly class RouteCaller
         $response = $this->kernel->handle($request);
         $text = (string) $response->getBody();
         $status = $response->getStatusCode();
+        if ($status < 300 && $response->hasHeader(FileResponder::AS_IS)) {
+            return ToolOutcome::done(['text' => $response->hasHeader('Content-Disposition') ? 'It answered with a file, which only a person can save from the site.' : $text]);
+        }
         if ($status < 300) {
             // Objects kept as objects, so an empty one stays {} for the client.
             return ToolOutcome::done($text === '' ? null : json_decode($text, false));

@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Rest;
 
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\HttpKernel;
+use OrillaCart\Shared\Http\Output\FileResponder;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use Psr\Http\Message\ResponseInterface;
@@ -105,16 +106,25 @@ final readonly class RestBridge
     public function toWordPress(ResponseInterface $response): \WP_REST_Response
     {
         $body = (string) $response->getBody();
+        if ($response->hasHeader(FileResponder::AS_IS)) {
+            return new SentAsIs($body, $response->getStatusCode(), self::headers($response->withoutHeader(FileResponder::AS_IS)));
+        }
         // Arrays for WordPress's filters and tests, unless the answer's empty objects must stay objects (MCP).
         $objects = $response->hasHeader(JsonResponder::KEEP_OBJECTS);
         $response = $response->withoutHeader(JsonResponder::KEEP_OBJECTS);
         $data = $body === '' ? null : json_decode($body, !$objects, 512, JSON_THROW_ON_ERROR);
 
+        return new \WP_REST_Response($data, $response->getStatusCode(), self::headers($response));
+    }
+
+    /** @return array<string, string> */
+    private static function headers(ResponseInterface $response): array
+    {
         $headers = [];
         foreach ($response->getHeaders() as $name => $values) {
-            $headers[$name] = implode(', ', $values);
+            $headers[(string) $name] = implode(', ', $values);
         }
 
-        return new \WP_REST_Response($data, $response->getStatusCode(), $headers);
+        return $headers;
     }
 }

@@ -14,6 +14,9 @@ final readonly class Request
      * @param string                  $raw     the body as sent, which a service's signature is of
      * @param array<string, string>   $headers by name in lowercase
      * @param int|null                $userId  who is logged in
+     * @param array<string, UploadedFile> $files the files of a form (multipart), by their fields. Since version 42
+     * @param bool                    $readOnly whether it came with an API key that only reads, so nothing may change:
+     *                                          asked by a GET that would write. Since version 42
      */
     public function __construct(
         public string $method,
@@ -23,5 +26,7 @@ final readonly class Request
         public string $raw,
         public array $headers,
         public ?int $userId,
+        public array $files = [],
+        public bool $readOnly = false,
     ) {}
 }

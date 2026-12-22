@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
  * a quote or a plan, which change nothing), and no key calls a route that is a shop manager's logged in only
  * (RouteDefinition::$keys): making, listing or revoking keys, seeing or changing webhooks (their secrets sign
  * what the shop sends, and their addresses receive its orders), and whatever else a route keeps from keys, as
- * every route kept from the AI assistant is unless it says otherwise.
+ * every route kept from the AI assistant is unless it says otherwise, and every add-on's that does not open to keys.
  */
 #[AutoconfigureTag(HttpKernel::MIDDLEWARE_TAG)]
 final readonly class ApiKeyScopeMiddleware implements MiddlewareInterface
@@ -33,7 +33,7 @@ final readonly class ApiKeyScopeMiddleware implements MiddlewareInterface
         $route = $request->getAttribute(RouteDefinition::ATTRIBUTE);
         if ($key !== null && $route instanceof RouteDefinition) {
             if (!$route->keys) {
-                throw new HttpException(403, 'orillacart_api_key_forbidden', 'This is a shop manager\'s logged in, not a key\'s: API keys, webhooks and the like are managed in the admin.');
+                throw new HttpException(403, 'orillacart_api_key_forbidden', 'API keys may not call this address: it is for someone logged in to the site.');
             }
             // A route that only works something out (a quote, a plan, the assistant's endpoint, whose tools are
             // checked again as their own routes) changes nothing, whatever its method.

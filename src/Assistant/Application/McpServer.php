@@ -11,6 +11,8 @@ use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\McpReply;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
+use OrillaCart\Extension\Assistant\AssistantText;
+use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Security\SecretKeys;
 
 /**
@@ -70,6 +72,9 @@ final readonly class McpServer
         'description' => 'Every route of the shop\'s REST API with its inputs and who may call it: for an extension\'s template or page script that calls the shop from the browser (window.orillacart.api), and for anything the tools do not cover.',
         'mimeType' => 'text/markdown',
     ];
+
+    /** The addresses of the shop's own texts, which no add-on's may have. */
+    public const array TEXTS = [self::OVERVIEW['uri'], self::REST_API['uri']];
 
     /** Ways to start, for the owner to pick in their client. */
     private const array PROMPTS = [
@@ -140,16 +145,13 @@ final readonly class McpServer
         'code' => 'It runs code whose effects depend on it: money may move, customers may hear of it, the shop may change.',
     ];
 
-    /**
-     * @param iterable<McpResource> $resources what companion plugins add (design 81), listed after the shop's overview
-     */
     public function __construct(
         private AssistantTools $tools,
         private AssistantContext $context,
         private RequestStates $states,
         private CallApprovals $approvals,
         private RestReference $restApi,
-        private iterable $resources = [],
+        private InstalledExtensions $extensions,
     ) {}
 
     /**
@@ -195,7 +197,7 @@ final readonly class McpServer
             'tools/call' => $this->callTool($params, $caller, $modern, $meta),
             'prompts/list' => self::list('prompts', array_map(static fn(array $prompt): array => array_diff_key($prompt, ['text' => true]), array_values(self::PROMPTS)), $modern),
             'prompts/get' => $this->prompt($params),
-            'resources/list' => self::list('resources', [self::OVERVIEW, ...array_values(array_map(static fn(McpResource $resource): array => $resource->describe(), [...$this->resources])), self::REST_API], $modern),
+            'resources/list' => self::list('resources', [self::OVERVIEW, ...array_map(static fn(AssistantText $text): array => ['uri' => $text->uri, 'name' => $text->name, 'title' => $text->title, 'description' => $text->description, 'mimeType' => $text->type], $this->extensions->assistantTexts()), self::REST_API], $modern),
             'resources/read' => $this->resource($params),
             'resources/templates/list' => self::list('resourceTemplates', [], $modern),
             default => null,
@@ -362,11 +364,9 @@ final readonly class McpServer
     private function resource(array $params): array|McpReply
     {
         $uri = $params['uri'] ?? null;
-        foreach ($this->resources as $resource) {
-            $described = $resource->describe();
-            if ($uri === $described['uri']) {
-                return ['contents' => [['uri' => $described['uri'], 'mimeType' => $described['mimeType'], 'text' => $resource->text()]]];
-            }
+        $text = array_find($this->extensions->assistantTexts(), static fn(AssistantText $text): bool => $text->uri === $uri);
+        if ($text !== null) {
+            return ['contents' => [['uri' => $text->uri, 'mimeType' => $text->type, 'text' => ($text->text)()]]];
         }
         if ($uri === self::REST_API['uri']) {
             return ['contents' => [['uri' => self::REST_API['uri'], 'mimeType' => 'text/markdown', 'text' => $this->restApi->markdown()]]];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Shared\Http\Input;
 
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -18,10 +19,12 @@ final class PathParameter
     public static function all(ServerRequestInterface $request, RouteDefinition $route): array
     {
         preg_match_all('/\{([A-Za-z_][A-Za-z0-9_]*)\}/', $route->path, $names);
+        // A request the shop built itself, for the assistant, has its values as they are.
+        $plain = $request->getAttribute(CsrfMiddleware::CHECKED) === true;
         $all = [];
         foreach ($names[1] as $name) {
             $value = $request->getAttribute($name);
-            $all[$name] = \is_scalar($value) ? rawurldecode((string) $value) : null;
+            $all[$name] = \is_scalar($value) ? ($plain ? (string) $value : rawurldecode((string) $value)) : null;
         }
 
         return $all;

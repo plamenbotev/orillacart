@@ -52,6 +52,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
+  42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
+  made at run time (`route()`) or used by the assistant (`Assistant\Tool`, `assistantText()`).
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
   own (`event()`, `events()`).
   42 since facts of the shop and of the page shown (`shop()`, `page()`).
@@ -877,6 +879,16 @@ if ($registry->version() >= 15) {
 - **A tool that changes something** is written into the change log as the assistant's, with the key's name.
 - **`ToolCall`** says whom the assistant acts as (`userId`) and with which key (`keyName`).
 
+A route the add-on has already can be a tool too ([Routes](#routes)). A text the assistant should read first, such as a
+guide to the tools, is a resource of the MCP server (version 42); every assistant of the shop's may read it:
+
+```php
+$registry->assistantText(new OrillaCart\Extension\Assistant\AssistantText(
+    'bookings://guide', 'bookings_guide', 'How bookings work', 'Read before using the bookings_ tools.',
+    fn(): string => file_get_contents(__DIR__ . '/guide.md'),
+));
+```
+
 ## Product blocks
 
 Version 16 lets an add-on give product pages, product cards and landing pages a block of its own, beside the
@@ -1374,14 +1386,59 @@ The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
 - **The path** starts with the add-on's own name. A `{name}` takes one part of it.
 - **Who may call it** is always said: `Access::Anyone`, `Access::Customer` (whoever is logged in: give them only what is
   theirs, by `$request->userId`), one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or the name of a
-  staff right of the add-on's. The shop checks it before the method runs. An API key may call what its role holds.
+  staff right of the add-on's. The shop checks it before the method runs.
 - **What changes something** is not a GET. It needs WordPress's REST nonce (`X-WP-Nonce`), as the shop's own routes do; a
   visitor's page takes one from `GET /session` and sends it as `X-OrillaCart-Nonce`. What anyone may change passes the
   site's human check, and one caller may do it 1,200 times in ten minutes (`addon_public` in
   `orillacart_rate_limits`). A route sets a lower limit of its own with `limit: 20`: do so where a code could be guessed.
 - **The answer** is what the method returns, as JSON; nothing returned is an answer without content. `Refused` tells the
   caller why not. Anything else thrown is logged, and the caller is told only that something went wrong.
-- `$request` holds what was sent, not checked: `params`, `query`, `body`, `raw`, `headers`.
+- `$request` holds what was sent, not checked: `params`, `query`, `body`, `raw`, `headers`, and since version 42 `files`
+  (below) and `readOnly`.
+
+Since version 42 a route says more, and answers with more than JSON:
+
+```php
+use OrillaCart\Extension\Assistant\{AssistantTool, Tool};
+use OrillaCart\Extension\Rest\Answer;
+
+#[Route('GET', '/bookings/appointments/{id}/calendar', 'bookings_manage', patterns: ['id' => '\d+'], keys: true)]
+public function calendar(Request $request): Answer
+{
+    return Answer::file($this->ics((int) $request->params['id']), 'appointment.ics');
+}
+
+#[Route('POST', '/bookings/appointments/{id}/move', 'bookings_manage', patterns: ['id' => '\d+'])]
+#[Tool('bookings_move', 'Move an appointment', 'Moves an appointment to another day and emails the customer.', [
+    'type' => 'object',
+    'properties' => ['id' => ['type' => 'integer'], 'day' => ['type' => 'string', 'format' => 'date']],
+    'required' => ['id', 'day'],
+    'additionalProperties' => false,
+], risk: AssistantTool::CUSTOMERS, describe: 'sayMove')]
+public function move(Request $request): array { … }
+
+public function sayMove(array $arguments): string { return sprintf('Moves appointment %d to %s.', …); }
+
+// Known only at run time, so by the registry:
+$registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), fn(Request $request): array => $this->feed($name));
+```
+
+- **`patterns:`** says what a `{name}` may be, as a regular expression of the whole of it; any other path is a 404. `'.+'`
+  takes slashes too. It is held against the path as sent and as decoded, so leave it out where spaces or accents may come.
+- **API keys** may not call a route unless it says `keys: true`. Then each key calls it as far as its role goes, and one that
+  only reads never reaches what changes something: a route that is no GET and yet only works something out says
+  `changes: false`, and a GET that would write asks `$request->readOnly` first.
+- **`Answer`**: `json($data, 201)`, `text()`, `file($contents, $name)`, which the browser saves and never shows, and
+  `redirect($url)`, to the site itself or a host the site allows (WordPress's filter `allowed_redirect_hosts`). A redirect is
+  for a visitor's browser: a caller who is logged in gets a 409 instead. `withHeader()` sets `Cache-Control` (left out for who
+  is logged in), `Content-Language`, `ETag`, `Last-Modified`, `Retry-After`, or a header of your own named `X-Addon-…`.
+- **Files** of a form come in `$request->files['photo']`, with `name`, `path` and `size`. They arrived whole, and are gone when
+  the request ends. Check what is in them: the name is only what the sender says.
+- **The assistant** may not use a route unless a `#[Tool]` says so; only staff's routes can. The owner finds it under the
+  add-on's name, the first part of the path in words ("parcel-co" is Parcel Co). It waits for their yes by its `risk:`:
+  `DELETING` for a DELETE and `CHANGES` for any other change when it names none. One that needs no yes says why with
+  `unasked:`. `describe:` tells the owner what one call would do; an `AssistantTool` does the same by implementing
+  `DescribesCalls`. The tool works for the assistant's key though the route is closed to keys elsewhere.
 
 A **staff right** of the add-on's own shows on Settings › Advanced › Staff roles beside the shop's. Only full managers
 hold it until the owner gives it to a role. The add-on's admin screens name it too (below); elsewhere it asks WordPress:

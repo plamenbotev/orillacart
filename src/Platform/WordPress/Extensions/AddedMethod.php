@@ -24,6 +24,17 @@ final readonly class AddedMethod
         return array_values(array_map(static fn(\ReflectionParameter $taken): string => $taken->getName(), array_filter($this->method->getParameters(), static fn(\ReflectionParameter $taken): bool => !$taken->isVariadic())));
     }
 
+    /** Another method of the class that the shop may call with one argument; null when it has none of that name. */
+    public function sibling(string $name): ?self
+    {
+        if (!method_exists($this->added->class, $name)) {
+            return null;
+        }
+        $method = new \ReflectionMethod($this->added->class, $name);
+
+        return $method->isPublic() && !$method->isStatic() && $method->getNumberOfRequiredParameters() <= 1 ? new self($this->added, $method) : null;
+    }
+
     /** Where it is, for the log and the jobs screen. */
     public function name(): string
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Assistant\Application\McpServer;
 use OrillaCart\Catalog\Application\AddOnAttributeSets;
 use OrillaCart\Catalog\Application\AddOnProducts;
 use OrillaCart\Catalog\Application\ProductTranslations;
@@ -13,7 +14,9 @@ use OrillaCart\Checkout\Application\ExtensionOrders;
 use OrillaCart\Customers\Application\CustomerSummaries;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Extension\Admin\AdminScreen;
+use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Background\Interval;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
@@ -62,6 +65,7 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\SettingRules;
+use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shop;
 use OrillaCart\Extension\Staff\StaffRight;
@@ -633,12 +637,43 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return array_map(strtolower(...), array_values(array_filter($hosts, \is_string(...))));
     }
 
+    public function route(Route $route, \Closure $answer, ?Tool $tool = null): void
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Register a route on the %s action.', self::ACTION));
+        }
+        if (\is_string($tool?->describe)) {
+            throw new \LogicException(\sprintf('The route "%s" has no class whose method "%s" says what a call would do: give a closure.', $route->path, $tool->describe));
+        }
+        AddedRoute::add($route, $answer, HookCallbacks::describe($answer), $tool, $tool?->describe, $this->parts);
+    }
+
     /** @return list<AddedRoute> */
     public function routes(): array
     {
         $this->collect();
 
         return array_values($this->parts->routes);
+    }
+
+    public function assistantText(AssistantText $text): void
+    {
+        if (preg_match('#^[a-z][a-z0-9-]*://[A-Za-z0-9._/-]{1,200}\z#', $text->uri) !== 1 || !\in_array($text->type, ['text/markdown', 'text/plain', 'application/json'], true)) {
+            throw new \LogicException(\sprintf('The assistant\'s text "%s" is not at an address such as bookings://guide, or is not markdown, plain text or JSON.', $text->uri));
+        }
+        if (\in_array($text->uri, McpServer::TEXTS, true) || array_any($this->parts->assistantTexts, static fn(AssistantText $other): bool => $other->uri === $text->uri)) {
+            throw new \LogicException(\sprintf('The assistant has a text at "%s" already.', $text->uri));
+        }
+        if ($this->accepts('text for the assistant', $text->name, $this->parts->assistantTexts[$text->name] ?? null, $text)) {
+            $this->parts->assistantTexts[$text->name] = $text;
+        }
+    }
+
+    public function assistantTexts(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->assistantTexts);
     }
 
     public function jobs(): Jobs

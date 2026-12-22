@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Background\Interval;
 use OrillaCart\Extension\Background\Job;
@@ -116,6 +117,8 @@ final class RegisteredParts
     public array $staffRights = [];
     /** @var array<string, AddedRoute> by their keys */
     public array $routes = [];
+    /** @var array<string, AssistantText> */
+    public array $assistantTexts = [];
     /** @var array<string, AddedScreen> */
     public array $screens = [];
     /** @var array<string, HoldsPersonalData> */

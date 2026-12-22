@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Forms\Infrastructure\WordPress;
 
 use OrillaCart\Forms\Application\FormUploads;
+use OrillaCart\Shared\Http\Output\FileResponder;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
 
@@ -48,15 +49,8 @@ final readonly class ServeOrderUpload
      */
     public static function headers(string $name, string $type, int $size): array
     {
-        $ascii = (string) preg_replace('/[^A-Za-z0-9._-]+/', '_', $name);
+        $headers = FileResponder::headers($name, $type) + ['Content-Length' => (string) $size];
 
-        return [
-            'Content-Type: ' . $type,
-            \sprintf('Content-Disposition: attachment; filename="%s"; filename*=UTF-8\'\'%s', $ascii === '' ? 'file' : $ascii, rawurlencode($name)),
-            'Content-Length: ' . $size,
-            'X-Content-Type-Options: nosniff',
-            "Content-Security-Policy: sandbox; default-src 'none'",
-            'Cross-Origin-Resource-Policy: same-origin',
-        ];
+        return array_map(static fn(string $header, string $value): string => $header . ': ' . $value, array_keys($headers), $headers);
     }
 }

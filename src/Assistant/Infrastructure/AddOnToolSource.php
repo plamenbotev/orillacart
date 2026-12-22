@@ -7,7 +7,7 @@ namespace OrillaCart\Assistant\Infrastructure;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
-use OrillaCart\Assistant\Application\McpServer;
+use OrillaCart\Assistant\Application\TakenToolNames;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Audit\Application\ChangeLog;
 use OrillaCart\Audit\Application\Dto\RecordedChange;
@@ -131,18 +131,7 @@ final class AddOnToolSource implements ToolSource
      */
     private function taken(): array
     {
-        if ($this->taken === null) {
-            $this->taken = array_fill_keys(McpServer::FINDER, true);
-            foreach ($this->others as $source) {
-                if ($source !== $this) {
-                    foreach ($source->tools() as $tool) {
-                        $this->taken[$tool->name] = true;
-                    }
-                }
-            }
-        }
-
-        return $this->taken;
+        return $this->taken ??= TakenToolNames::of($this->others, self::class);
     }
 
     public static function prefixed(string $name, string $addOn): bool

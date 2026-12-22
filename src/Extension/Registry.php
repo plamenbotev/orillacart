@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Extension;
 
 use OrillaCart\Extension\Admin\AdminScreen;
+use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
@@ -47,6 +49,8 @@ use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
+use OrillaCart\Extension\Rest\Request;
+use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -201,6 +205,19 @@ interface Registry
      * @param \Closure(): object $make
      */
     public function add(string $class, \Closure $make): void;
+
+    /**
+     * A route known only at run time, answered by a closure as a method with #[Route] answers its own; with a $tool the
+     * assistant may call it. Since version 42.
+     *
+     *     $registry->route(new Route('GET', '/bookings/calendars/' . $name, Access::Anyone), fn(Request $request): array => …);
+     *
+     * @param \Closure(Request): mixed $answer
+     */
+    public function route(Route $route, \Closure $answer, ?Tool $tool = null): void;
+
+    /** A text the shop's AI assistant can read, such as a guide to the add-on's tools. Since version 42. */
+    public function assistantText(AssistantText $text): void;
 
     /** A right of the add-on's own for the shop's staff roles; before the class or screen that names it. Since version 41. */
     public function staffRight(StaffRight $right): void;

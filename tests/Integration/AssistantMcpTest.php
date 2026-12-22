@@ -28,6 +28,7 @@ use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\ToolingAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use Symfony\Component\Clock\NativeClock;
 
@@ -56,11 +57,16 @@ final class AssistantMcpTest extends RestTestCase
         // The tax groups the tools made: later tests count the shop's groups.
         $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_tax_groups WHERE name IN ('Books', 'Logged in', 'By ability')");
         $_SERVER = $this->server;
+        self::disconnect();
+        parent::tearDown();
+    }
+
+    /** The key the last request came with is kept per PHP process: a request without one forgets it. */
+    private static function disconnect(): void
+    {
         unset($_SERVER['HTTP_AUTHORIZATION']);
-        // The key the last request came with is kept per PHP process: a request without one forgets it.
         apply_filters('determine_current_user', 0);
         wp_set_current_user(0);
-        parent::tearDown();
     }
 
     public function testAKeyListsTheToolsAndACallRunsItsRoute(): void
@@ -183,6 +189,37 @@ final class AssistantMcpTest extends RestTestCase
             $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A),
         );
         delete_option('orillacart_e2e_stamp');
+    }
+
+    public function testAnAddOnsRouteIsAToolWhenItSaysSo(): void
+    {
+        $this->connect('read');
+        $names = self::names(self::at($this->mcp('tools/list'), 'result', 'tools'));
+        self::assertContains('test_shop_days', $names);
+        self::assertNotContains('test_shop_move', $names, 'a key that only reads is not offered it');
+        self::assertStringContainsString('Tuesday', self::textAt($this->mcp('tools/call', ['name' => 'test_shop_days', 'arguments' => []]), 'result', 'content', 0, 'text'));
+        $guide = $this->post(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'resources/read', 'params' => ['uri' => 'test-shop://guide', '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new \stdClass()]]], ['MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => 'resources/read', 'Mcp-Name' => 'test-shop://guide']);
+        self::assertStringContainsString('# Bookings', (string) wp_json_encode($guide->get_data()));
+
+        ToolingAddOn::$moved = [];
+        self::disconnect();
+        $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::CUSTOMERS])));
+        $moved = $this->mcp('tools/call', ['name' => 'test_shop_move', 'arguments' => ['id' => 7, 'day' => 'Monday']]);
+        self::assertFalse(self::at($moved, 'result', 'isError'));
+        self::assertSame(['7 to Monday'], ToolingAddOn::$moved);
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        self::assertSame(
+            ['route' => 'POST /addons/test-shop/moves/{id}', 'via' => 'assistant', 'key_name' => 'Assistant (Shop manager)'],
+            $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A),
+        );
+
+        self::disconnect();
+        $this->connect('read_write');
+        $asked = $this->mcp('tools/call', ['name' => 'test_shop_move', 'arguments' => ['id' => 8, 'day' => 'Tuesday'], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
+        self::assertStringContainsString('Moves booking 8 to Tuesday.', (string) json_encode($asked));
+        self::assertSame(['7 to Monday'], ToolingAddOn::$moved, 'it waits for the owner');
+        ToolingAddOn::$moved = [];
     }
 
     public function testAnAddOnToolWithoutItsPrefixOrWithAShopToolsNameIsLeftOutAndLogged(): void

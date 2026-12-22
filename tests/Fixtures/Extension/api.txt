@@ -9,6 +9,14 @@ OrillaCart\Extension\Admin\AdminScreen::$style: ?string readonly
 OrillaCart\Extension\Admin\AdminScreen::$title: string readonly
 OrillaCart\Extension\Admin\AdminScreen::$version: string readonly
 OrillaCart\Extension\Admin\AdminScreen::__construct(string $id, string $title, OrillaCart\Extension\Rest\Access|string $access, string $script, array $dependencies = optional, string $version = optional, ?string $style = optional, ?string $menuTitle = optional): mixed
+OrillaCart\Extension\Assistant\AssistantText is final readonly class
+OrillaCart\Extension\Assistant\AssistantText::$description: string readonly
+OrillaCart\Extension\Assistant\AssistantText::$name: string readonly
+OrillaCart\Extension\Assistant\AssistantText::$text: Closure readonly
+OrillaCart\Extension\Assistant\AssistantText::$title: string readonly
+OrillaCart\Extension\Assistant\AssistantText::$type: string readonly
+OrillaCart\Extension\Assistant\AssistantText::$uri: string readonly
+OrillaCart\Extension\Assistant\AssistantText::__construct(string $uri, string $name, string $title, string $description, Closure $text, string $type = optional): mixed
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -25,6 +33,17 @@ OrillaCart\Extension\Assistant\AssistantTool::readOnly(): bool
 OrillaCart\Extension\Assistant\AssistantTool::risk(): ?string
 OrillaCart\Extension\Assistant\AssistantTool::run(array $arguments, OrillaCart\Extension\Assistant\ToolCall $call): ?array
 OrillaCart\Extension\Assistant\AssistantTool::title(): string
+OrillaCart\Extension\Assistant\DescribesCalls is interface
+OrillaCart\Extension\Assistant\DescribesCalls::describe(array $arguments): ?string
+OrillaCart\Extension\Assistant\Tool is final readonly class
+OrillaCart\Extension\Assistant\Tool::$describe: Closure|string|null readonly
+OrillaCart\Extension\Assistant\Tool::$description: string readonly
+OrillaCart\Extension\Assistant\Tool::$input: ?array readonly
+OrillaCart\Extension\Assistant\Tool::$name: string readonly
+OrillaCart\Extension\Assistant\Tool::$risk: ?string readonly
+OrillaCart\Extension\Assistant\Tool::$title: string readonly
+OrillaCart\Extension\Assistant\Tool::$unasked: ?string readonly
+OrillaCart\Extension\Assistant\Tool::__construct(string $name, string $title, string $description, ?array $input = optional, ?string $risk = optional, ?string $unasked = optional, Closure|string|null $describe = optional): mixed
 OrillaCart\Extension\Assistant\ToolCall is final readonly class
 OrillaCart\Extension\Assistant\ToolCall::$keyName: ?string readonly
 OrillaCart\Extension\Assistant\ToolCall::$userId: int readonly
@@ -838,6 +857,7 @@ OrillaCart\Extension\Registry is interface
 OrillaCart\Extension\Registry::add(string $class, Closure $make): void
 OrillaCart\Extension\Registry::addressCheck(OrillaCart\Extension\Checkout\AddressCheck $check): void
 OrillaCart\Extension\Registry::adminScreen(OrillaCart\Extension\Admin\AdminScreen $screen): void
+OrillaCart\Extension\Registry::assistantText(OrillaCart\Extension\Assistant\AssistantText $text): void
 OrillaCart\Extension\Registry::assistantTool(OrillaCart\Extension\Assistant\AssistantTool $tool): void
 OrillaCart\Extension\Registry::attributeSets(): OrillaCart\Extension\Catalog\AttributeSets
 OrillaCart\Extension\Registry::blockPattern(OrillaCart\Extension\Storefront\BlockPattern $pattern): void
@@ -879,6 +899,7 @@ OrillaCart\Extension\Registry::productSearch(OrillaCart\Extension\Catalog\FindsP
 OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\WritesProducts
 OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
 OrillaCart\Extension\Registry::rateLimit(OrillaCart\Extension\Limit\RateLimit $limit): void
+OrillaCart\Extension\Registry::route(OrillaCart\Extension\Rest\Route $route, Closure $answer, ?OrillaCart\Extension\Assistant\Tool $tool = optional): void
 OrillaCart\Extension\Registry::secrets(): OrillaCart\Extension\Security\Secrets
 OrillaCart\Extension\Registry::settingRules(): OrillaCart\Extension\SettingRules
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
@@ -916,24 +937,47 @@ OrillaCart\Extension\Rest\Access::ViewSettings case = "view_settings"
 OrillaCart\Extension\Rest\Access::cases(): array static
 OrillaCart\Extension\Rest\Access::from(string|int $value): static static
 OrillaCart\Extension\Rest\Access::tryFrom(string|int $value): ?static static
+OrillaCart\Extension\Rest\Answer is final readonly class
+OrillaCart\Extension\Rest\Answer::$data: mixed readonly
+OrillaCart\Extension\Rest\Answer::$fileName: ?string readonly
+OrillaCart\Extension\Rest\Answer::$headers: array readonly
+OrillaCart\Extension\Rest\Answer::$status: int readonly
+OrillaCart\Extension\Rest\Answer::$text: ?string readonly
+OrillaCart\Extension\Rest\Answer::$url: ?string readonly
+OrillaCart\Extension\Rest\Answer::file(string $contents, string $name): OrillaCart\Extension\Rest\Answer static
+OrillaCart\Extension\Rest\Answer::json(mixed $data, int $status = optional): OrillaCart\Extension\Rest\Answer static
+OrillaCart\Extension\Rest\Answer::redirect(string $url, int $status = optional): OrillaCart\Extension\Rest\Answer static
+OrillaCart\Extension\Rest\Answer::text(string $text, int $status = optional): OrillaCart\Extension\Rest\Answer static
+OrillaCart\Extension\Rest\Answer::withHeader(string $name, string $value): OrillaCart\Extension\Rest\Answer
 OrillaCart\Extension\Rest\Refused is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Rest\Refused::$status: int readonly
 OrillaCart\Extension\Rest\Refused::__construct(string $message, int $status = optional): mixed
 OrillaCart\Extension\Rest\Request is final readonly class
 OrillaCart\Extension\Rest\Request::$body: array readonly
+OrillaCart\Extension\Rest\Request::$files: array readonly
 OrillaCart\Extension\Rest\Request::$headers: array readonly
 OrillaCart\Extension\Rest\Request::$method: string readonly
 OrillaCart\Extension\Rest\Request::$params: array readonly
 OrillaCart\Extension\Rest\Request::$query: array readonly
 OrillaCart\Extension\Rest\Request::$raw: string readonly
+OrillaCart\Extension\Rest\Request::$readOnly: bool readonly
 OrillaCart\Extension\Rest\Request::$userId: ?int readonly
-OrillaCart\Extension\Rest\Request::__construct(string $method, array $params, array $query, array $body, string $raw, array $headers, ?int $userId): mixed
+OrillaCart\Extension\Rest\Request::__construct(string $method, array $params, array $query, array $body, string $raw, array $headers, ?int $userId, array $files = optional, bool $readOnly = optional): mixed
 OrillaCart\Extension\Rest\Route is final readonly class
 OrillaCart\Extension\Rest\Route::$access: OrillaCart\Extension\Rest\Access|string readonly
+OrillaCart\Extension\Rest\Route::$changes: bool readonly
+OrillaCart\Extension\Rest\Route::$keys: bool readonly
 OrillaCart\Extension\Rest\Route::$limit: ?int readonly
 OrillaCart\Extension\Rest\Route::$method: string readonly
 OrillaCart\Extension\Rest\Route::$path: string readonly
+OrillaCart\Extension\Rest\Route::$patterns: array readonly
 OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional): mixed
+OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional, array $patterns = optional, bool $keys = optional, bool $changes = optional): mixed
+OrillaCart\Extension\Rest\UploadedFile is final readonly class
+OrillaCart\Extension\Rest\UploadedFile::$name: string readonly
+OrillaCart\Extension\Rest\UploadedFile::$path: string readonly
+OrillaCart\Extension\Rest\UploadedFile::$size: int readonly
+OrillaCart\Extension\Rest\UploadedFile::__construct(string $name, string $path, int $size): mixed
 OrillaCart\Extension\Security\HoldsSecrets is interface
 OrillaCart\Extension\Security\HoldsSecrets::id(): string
 OrillaCart\Extension\Security\HoldsSecrets::replace(array $sealed): void

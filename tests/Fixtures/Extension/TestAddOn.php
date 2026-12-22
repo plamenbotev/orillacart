@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Extension;
 
 use OrillaCart\Extension\Admin\AdminScreen;
+use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Cart\CartRefusal;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\CheckedCart;
@@ -20,6 +21,9 @@ use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Pricing\PriceQuery;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Extension\Rest\Access;
+use OrillaCart\Extension\Rest\Request;
+use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Staff\StaffRight;
 
 /**
@@ -27,7 +31,7 @@ use OrillaCart\Extension\Staff\StaffRight;
  * its own, a checkout field, a price adjuster (off until a test
  * sets a price), a cart rule (at most 50 of an item), an order action (which marks the order exported) and an order column,
  * an order filter and search, a product filter and search, routes and an admin screen with a staff right of its own
- * (RoutingAddOn), and a say before the shop's changes (AskedAddOn).
+ * (RoutingAddOn), routes that answer files, redirects and the assistant (ToolingAddOn), and a say before the shop's changes (AskedAddOn).
  */
 final class TestAddOn
 {
@@ -166,6 +170,9 @@ final class TestAddOn
             $registry->add(RoutingAddOn::class, static fn(): RoutingAddOn => new RoutingAddOn());
         }
         if ($registry->version() >= 42) {
+            $registry->add(ToolingAddOn::class, static fn(): ToolingAddOn => new ToolingAddOn());
+            $registry->route(new Route('GET', '/test-shop/run-time', Access::Anyone), static fn(Request $request): array => ['method' => $request->method]);
+            $registry->assistantText(new AssistantText('test-shop://guide', 'test_shop_guide', 'How bookings work', 'Read before moving bookings.', static fn(): string => '# Bookings'));
             $registry->add(AskedAddOn::class, static fn(): AskedAddOn => new AskedAddOn());
             $registry->adminScreen(new AdminScreen('test_bookings', 'Bookings & <b>tables</b>', 'test_bookings', plugins_url('test-shop/bookings.js'), ['wp-element', 'wp-api-fetch'], '1.2', plugins_url('test-shop/bookings.css'), 'Tables <3'));
         }

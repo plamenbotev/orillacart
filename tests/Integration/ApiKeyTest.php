@@ -48,6 +48,22 @@ final class ApiKeyTest extends RestTestCase
         self::assertSame('orillacart_api_key_forbidden', $this->data($this->request('GET', '/api-keys'))['code'], 'keys are a logged-in manager\'s to manage');
     }
 
+    public function testAnAddOnsRouteIsClosedToKeysUnlessItOpens(): void
+    {
+        foreach (['read', 'read_write'] as $scope) {
+            $this->actAs('administrator');
+            $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Bookings', 'scope' => $scope, 'role' => ShopCapabilities::SHOP_MANAGER], nonce: true));
+            self::assertIsString($made['key']);
+            wp_set_current_user(0);
+            $this->authenticate($made['key']);
+
+            self::assertSame(['id' => 7, 'read_only' => $scope === 'read'], $this->data($this->request('GET', '/addons/test-shop/moves/7')));
+            self::assertSame('orillacart_api_key_forbidden', $this->data($this->request('GET', '/addons/test-shop/orders'))['code'], $scope);
+            self::assertSame('orillacart_api_key_forbidden', $this->data($this->request('POST', '/addons/test-shop/moves/7', ['day' => 'Monday']))['code'], $scope);
+            $this->authenticate(null);
+        }
+    }
+
     public function testAKeyDoesOnlyWhatItsRoleAllows(): void
     {
         $admin = $this->actAs('administrator');

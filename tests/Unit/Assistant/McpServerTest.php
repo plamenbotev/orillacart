@@ -19,6 +19,8 @@ use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Assistant\Application\ToolSources;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Tests\Fixtures\Assistant\MemoryCallApprovals;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -681,9 +683,9 @@ final class McpServerTest extends TestCase
                 return "# REST API\n";
             }
         };
-        $resources = [new \OrillaCart\Packages\Application\ExtensionsReferenceResource(new \OrillaCart\Packages\Application\AddOnEventReference(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([])), new \OrillaCart\Tests\Fixtures\Payment\FixedExtensions())), new \OrillaCart\Packages\Application\ExtensionsGuideResource($guide)];
+        $guides = new \OrillaCart\Packages\Application\AssistantGuides(new \OrillaCart\Packages\Application\AddOnEventReference(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([])), new \OrillaCart\Tests\Fixtures\Payment\FixedExtensions()), $guide);
 
-        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, $resources)->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
+        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, LoneRegistry::with(new MemoryLogger(), [$guides]))->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
     }
 
     /**

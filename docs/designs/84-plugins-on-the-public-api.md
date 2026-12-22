@@ -12,7 +12,8 @@ personal data (1303);
 events of a plugin's own (1300);
 facts of the shop and of the page shown (1309);
 jobs that give up, limits, safe calls out, sealed settings (1310);
-the shop's cleaning of HTML and SVG, with word of what it took out (1311).
+the shop's cleaning of HTML and SVG, with word of what it took out (1311);
+routes finished, and the assistant (1312).
 
 ## Why
 
@@ -103,6 +104,10 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
 
 - **Routes** under the plugin's own prefix. Each names who may call it, with the shop's rights or
   the plugin's own; one that names no one is refused, and a public one that changes something is rate limited.
+  As finished (1312): closed to API keys unless the route opens to them, and never the assistant's unless it says so with a
+  `#[Tool]`. The assistant's call goes through the shop's HTTP kernel as its own routes' do. A route answers a status, a
+  file, a text or a redirect; its headers are an allow-list. The run-time routes of scripts stay where they are until the
+  scripts' addresses move (1305).
 - **Staff rights** of the plugin's own, such as "Manage bookings" (decided by the owner, 2026-12-22): named under the
   plugin's prefix, listed on the roles screen beside the shop's, and held by no role but the full manager's until the
   owner gives them. A plugin cannot change or give out the shop's own rights.

@@ -25,6 +25,13 @@ final readonly class AddOnEventReference
         return $this->reference->reference() + ['addon_events' => $events];
     }
 
+    public function json(): string
+    {
+        $text = json_encode($this->reference(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        return $text === false ? '{}' : $text;
+    }
+
     private static function said(EventDeclaration $event): string
     {
         $values = array_map(static fn(string $name, string $kind): string => $name . ' (' . ltrim($kind, '?') . (str_starts_with($kind, '?') ? ' or null' : '') . ')', array_keys($event->values), $event->values);

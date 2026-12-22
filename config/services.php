@@ -462,7 +462,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
     $services->set(OrderPayments::class)->args(['$givenBack' => tagged_iterator(GivenBackOnClosing::TAG)])->public();
     // The MCP server's resources besides its own: those companion plugins add (design 81).
-    $services->set(\OrillaCart\Assistant\Application\McpServer::class)->args(['$resources' => tagged_iterator(\OrillaCart\Assistant\Application\McpResource::TAG)])->public();
+    $services->set(\OrillaCart\Assistant\Application\McpServer::class)->public();
     $services->alias(\OrillaCart\Assistant\Application\RestReference::class, \OrillaCart\Platform\Http\RestReferenceFile::class);
     $services->set(DocumentBuilder::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)])->public();
     $services->set(SearchFilters::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)]);
@@ -488,6 +488,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(InstalledExtensions::class, WordPressExtensions::class);
     // The add-ons' routes are known at run time: the action behind them has no #[Route] to find it by.
     $services->set(CallAddOnRoute::class)->tag(ActionDispatcher::ROUTE_TAG);
+    $services->alias(\OrillaCart\Shared\Http\RedirectTargets::class, \OrillaCart\Platform\WordPress\Rest\WordPressRedirectTargets::class);
     $services->alias(ClosedFailures::class, OptionClosedFailures::class);
     $services->alias(Registry::class, WordPressExtensions::class);
     $services->alias(Shop::class, AddOnShop::class);

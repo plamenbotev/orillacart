@@ -107,6 +107,68 @@ final class AddOnRoutesTest extends RestTestCase
         self::assertSame(403, $this->request('GET', '/staff-roles')->get_status());
     }
 
+    public function testAFileATextAndARedirectAreSentAsTheyAre(): void
+    {
+        $file = $this->request('GET', '/addons/test-shop/files/2027/may%20days.csv');
+        self::assertSame(200, $file->get_status());
+        self::assertSame('text/csv; charset=utf-8', $file->get_headers()['Content-Type'] ?? null);
+        self::assertStringStartsWith('attachment; filename="may_days.csv"', self::header($file, 'Content-Disposition'));
+        self::assertSame("a;b\r\n", $this->served('/addons/test-shop/files/2027/may%20days.csv', $file));
+
+        $text = $this->request('GET', '/addons/test-shop/challenge');
+        self::assertSame('<token>', $this->served('/addons/test-shop/challenge', $text));
+        self::assertSame('max-age=60', self::header($text, 'cache-control'));
+
+        $onward = $this->request('GET', '/addons/test-shop/onward?to=' . rawurlencode(home_url('/shop/')));
+        self::assertSame([303, home_url('/shop/')], [$onward->get_status(), self::header($onward, 'Location')]);
+        [$elsewhere, $log] = self::withLog(fn(): \WP_REST_Response => $this->request('GET', '/addons/test-shop/onward?to=' . rawurlencode('https://evil.example/')));
+        self::assertSame(500, $elsewhere->get_status());
+        self::assertStringContainsString('evil.example', $log);
+        $this->actAs('subscriber');
+        self::assertSame(409, $this->request('GET', '/addons/test-shop/onward?to=/')->get_status(), 'a script would follow it as them');
+    }
+
+    public function testARouteTakesFilesAndPatternsAndMayBeMadeAtRunTime(): void
+    {
+        self::assertSame(['method' => 'GET'], self::sent($this->request('GET', '/addons/test-shop/run-time')));
+        self::assertSame(404, $this->request('GET', '/addons/test-shop/moves/seven')->get_status());
+
+        $this->actAs(ShopCapabilities::ORDER_DESK);
+        self::assertSame(['id' => 7, 'read_only' => false], self::sent($this->request('GET', '/addons/test-shop/moves/7')));
+        $path = tempnam(sys_get_temp_dir(), 'oc-test');
+        self::assertIsString($path);
+        file_put_contents($path, 'hello');
+        try {
+            $answer = $this->upload('/addons/test-shop/photos', $path, 'me.txt');
+            self::assertSame([201, ['name' => 'me.txt', 'size' => 5, 'text' => 'hello']], [$answer->get_status(), self::sent($answer)]);
+            self::assertSame(['name' => null, 'size' => null, 'text' => null], self::sent($this->upload('/addons/test-shop/photos', $path, 'me.txt', genuine: false)), 'a path PHP did not receive is no file');
+        } finally {
+            unlink($path);
+        }
+    }
+
+    private static function header(\WP_REST_Response $answer, string $name): string
+    {
+        $value = array_change_key_case($answer->get_headers())[strtolower($name)] ?? '';
+        self::assertIsString($value);
+
+        return $value;
+    }
+
+    /** What WordPress writes for the answer, once the headers are sent. */
+    private function served(string $route, \WP_REST_Response $answer): string
+    {
+        ob_start();
+        try {
+            $served = apply_filters('rest_pre_serve_request', false, $answer, new \WP_REST_Request('GET', self::NAMESPACE . $route), rest_get_server());
+        } finally {
+            $body = (string) ob_get_clean();
+        }
+        self::assertTrue($served);
+
+        return $body;
+    }
+
     public function testARefusalIsShownAndAFailureIsLoggedAndNotShown(): void
     {
         $refused = $this->request('GET', '/addons/test-shop/refuses');

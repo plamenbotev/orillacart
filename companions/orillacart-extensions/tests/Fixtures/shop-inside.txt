@@ -2,7 +2,6 @@ OrillaCart\Assistant\Application\CallDescription
 OrillaCart\Assistant\Application\Dto\Caller
 OrillaCart\Assistant\Application\Dto\ToolDefinition
 OrillaCart\Assistant\Application\Dto\ToolOutcome
-OrillaCart\Assistant\Application\McpResource
 OrillaCart\Assistant\Application\ToolSource
 OrillaCart\Catalog\Application\Dto\ProductOffer
 OrillaCart\Customers\Application\Accounts

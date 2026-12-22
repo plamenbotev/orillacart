@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Background\Every;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Event\Asked;
 use OrillaCart\Extension\Event\OnAddOnEvent;
 use OrillaCart\Extension\Event\OnEvent;
+use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Shared\Domain\Event\AddOnEvent;
 
@@ -49,6 +51,9 @@ final class AddedClass
         $found = false;
         foreach (new \ReflectionClass($class)->getMethods() as $reflected) {
             $method = new AddedMethod($added, $reflected);
+            if ($reflected->getAttributes(Tool::class) !== [] && \count($reflected->getAttributes(Route::class)) !== 1) {
+                throw new \LogicException(\sprintf('%s() is a tool of the assistant\'s, so it answers one route, no more and no fewer.', $method->name()));
+            }
             foreach ([OnEvent::class, OnAddOnEvent::class, Asked::class, Job::class, Every::class, Route::class] as $kind) {
                 foreach ($reflected->getAttributes($kind) as $attribute) {
                     if (!$reflected->isPublic() || $reflected->isStatic()) {
@@ -69,11 +74,8 @@ final class AddedClass
     private static function add(OnEvent|OnAddOnEvent|Asked|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
     {
         if ($says instanceof Route) {
-            $route = AddedRoute::of($says, $method, $parts);
-            if (isset($parts->routes[$route->key()])) {
-                throw new \LogicException(\sprintf('The route "%s %s" of %s() is %s()\'s already.', $says->method, $says->path, $method->name(), $parts->routes[$route->key()]->method->name()));
-            }
-            $parts->routes[$route->key()] = $route;
+            $tool = ($reflected->getAttributes(Tool::class)[0] ?? null)?->newInstance();
+            AddedRoute::add($says, static fn(Request $request): mixed => $method->call([$request]), $method->name() . '()', $tool, self::describing($tool, $method), $parts);
 
             return;
         }
@@ -119,6 +121,22 @@ final class AddedClass
             $parts->schedules[$call] = $says->interval;
         }
         $parts->calls[$call] = $method;
+    }
+
+    /**
+     * @return (\Closure(array<string, mixed>): mixed)|null
+     *
+     * @throws \LogicException when the class has no such method
+     */
+    private static function describing(?Tool $tool, AddedMethod $method): ?\Closure
+    {
+        $describe = $tool?->describe;
+        if (!\is_string($describe)) {
+            return $describe;
+        }
+        $says = $method->sibling($describe) ?? throw new \LogicException(\sprintf('%s() says that %s() describes its calls, which is no public method of the class that takes the arguments.', $method->name(), $describe));
+
+        return static fn(array $arguments): mixed => $says->call([$arguments]);
     }
 
     public function object(): object

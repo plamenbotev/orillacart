@@ -7,7 +7,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Shared\Http\Routing\DynamicRoutes;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 
-/** The routes of the add-ons' classes (Registry::add(), design 84), for the site's REST API. */
+/** The add-ons' routes (Registry::add() and route(), design 84), for the site's REST API. */
 final readonly class AddOnRoutes implements DynamicRoutes
 {
     public function __construct(private WordPressExtensions $extensions) {}
@@ -21,6 +21,6 @@ final readonly class AddOnRoutes implements DynamicRoutes
     /** What answers a route it gave; null when its add-on is no longer there. */
     public function behind(RouteDefinition $definition): ?AddedRoute
     {
-        return array_find($this->extensions->routes(), static fn(AddedRoute $route): bool => $route->definition->path === $definition->path && $route->definition->methods === $definition->methods);
+        return array_find($this->extensions->routes(), static fn(AddedRoute $route): bool => $route->definition->path === $definition->path && $route->definition->methods === $definition->methods && $route->definition->requirements === $definition->requirements);
     }
 }

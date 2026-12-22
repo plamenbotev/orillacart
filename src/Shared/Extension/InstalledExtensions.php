@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Extension;
 
+use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
@@ -141,6 +142,9 @@ interface InstalledExtensions
      * @return list<AssistantTool>
      */
     public function assistantTools(): array;
+
+    /** @return list<AssistantText> what add-ons give the assistant to read */
+    public function assistantTexts(): array;
 
     /**
      * Add-ons' blocks for product pages, cards and landing pages, by id.

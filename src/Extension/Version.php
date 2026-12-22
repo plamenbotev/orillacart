@@ -79,6 +79,10 @@ final class Version
      * (Registry::rateLimit, Registry::limits), calls to public addresses only (Registry::web), sealed values
      * (Registry::secrets, Registry::holdsSecrets) and the rules for settings (Registry::settingRules, Settings::missing).
      * 42: the shop's cleaning of HTML and SVG, with word of what it took out (Registry::markup, Markup\Markup).
+     * 42: routes finished: known at run time (Registry::route), with patterns, open to API keys only when they say so
+     * (Rest\Route), and with files, statuses, headers and redirects (Rest\Request::$files, Rest\Answer); routes the
+     * assistant may call (Assistant\Tool), what a call would do in words (Assistant\DescribesCalls), and texts for it
+     * to read (Registry::assistantText).
      */
     public const int CURRENT = 42;
 }
