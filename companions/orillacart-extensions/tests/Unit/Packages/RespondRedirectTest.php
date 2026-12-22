@@ -13,7 +13,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\RedirectTargets;
-use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -69,7 +69,7 @@ final class RespondRedirectTest extends TestCase
                 return str_starts_with($url, '/') && !str_starts_with($url, '//') || str_starts_with($url, 'https://shop.example/') ? $url : null;
             }
         };
-        $catalog = HostCatalog::of(new RespondFunctions($targets, new Views(new TemplatesInMemory('pay'), new AllowListHtmlCleaner()))->functions());
+        $catalog = HostCatalog::of(new RespondFunctions($targets, new Views(new TemplatesInMemory('pay'), MarkupInMemory::with()))->functions());
         $context = new Context($catalog, new Budget(), new Grant('pay', ['http'], ['pay.example']));
         $answer = $context->call('respond.redirect', $status === null ? [$url] : [$url, $status]);
         self::assertInstanceOf(ScriptResponse::class, $answer);

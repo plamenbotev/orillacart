@@ -47,9 +47,9 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
-use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
@@ -127,7 +127,7 @@ final class PackageHostMemoryTest extends TestCase
         return new Views(new TemplatesInMemory('big', [
             'list.html' => '<ul>{{#items}}<li>{{ . }}</li>{{/items}}</ul>',
             'many.html' => str_repeat('{{> list.html }}', 64),
-        ]), new AllowListHtmlCleaner(), ShopInMemory::with());
+        ]), MarkupInMemory::with(), ShopInMemory::with());
     }
 
     /** The packages' host functions, with stand-ins of the shop that say where a case reached them. */
@@ -152,7 +152,7 @@ final class PackageHostMemoryTest extends TestCase
                     return str_starts_with($url, '/') ? $url : null;
                 }
             }, self::views()),
-            new ViewFunctions(self::views(), new AllowListHtmlCleaner()),
+            new ViewFunctions(self::views(), MarkupInMemory::with()),
             new TextFunctions(self::words($repository)),
             new HttpFunctions($quota, new AddOnRequests()),
             new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock),

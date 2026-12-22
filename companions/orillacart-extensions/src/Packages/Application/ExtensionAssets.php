@@ -8,7 +8,7 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Packages\Domain\PackageStates;
-use OrillaCart\Shared\View\PlainSvg;
+use OrillaCart\Scripting\Application\ExtensionMarkup;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -24,7 +24,7 @@ final class ExtensionAssets
     /** Before a host the extension's frames may show pages, pictures and films of: `embed:maps.example`. */
     private const string EMBED = 'embed:';
 
-    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ?PackageStates $states = null) {}
+    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly ?PackageStates $states = null) {}
 
     /** The URL the file is served at; null when it cannot be. Reads only: what is served was written when the extension was enabled. */
     public function url(string $extension, string $name): ?string
@@ -189,7 +189,7 @@ final class ExtensionAssets
         // An SVG opened at its own address is a document of the site: one that does more than draw is a script.
         if (str_ends_with($name, '.svg')) {
             // What is served is the picture as it was checked, not the bytes it was checked from (PLAN 961).
-            $content = PlainSvg::clean($content);
+            $content = $this->markup->of($package->slug())->svg($content)->svg;
             if ($content === null) {
                 return [null, 'The extension "{extension}" has an SVG {name} that does more than draw (a script, a style, a link, an event) or is not UTF-8: it is not served.'];
             }

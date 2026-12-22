@@ -78,6 +78,7 @@ final class Version
      * 42: jobs that give up, show some of their arguments or are not kept (Background\GiveUp, Background\Job), limits
      * (Registry::rateLimit, Registry::limits), calls to public addresses only (Registry::web), sealed values
      * (Registry::secrets, Registry::holdsSecrets) and the rules for settings (Registry::settingRules, Settings::missing).
+     * 42: the shop's cleaning of HTML and SVG, with word of what it took out (Registry::markup, Markup\Markup).
      */
     public const int CURRENT = 42;
 }

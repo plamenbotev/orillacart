@@ -1835,7 +1835,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ⬜ | 1308 | P2 | One store for what plugins keep: their own fields on products, orders and customers, and objects of their own that may belong to one. The script extensions' store moves into the shop as it is; then PHP plugins may use it, with classes of their own that it fills and saves; the fields show on the records' screens, in REST answers, themes and filters | |
 | ✅ | 1309 | P2 | Plugins can ask the shop for its currency, decimals and language, write an amount as the shop does, and know what page is shown | |
 | ✅ | 1310 | P2 | Plugins get the shop's rate limits, safe calls to other servers and sealed settings, and a job can say it need not be tried again | |
-| ⬜ | 1311 | P2 | Plugins can have HTML and SVG cleaned as the shop cleans it, and learn what was taken out | |
+| ✅ | 1311 | P2 | Plugins can have HTML and SVG cleaned as the shop cleans it, and learn what was taken out | |
 | ⬜ | 1312 | P2 | Routes of plugins finished: made at run time, answering with a status, headers, a file or a redirect, closed to API keys where the plugin says so, and usable by the assistant | |
 | ⬜ | 1313 | P2 | Words of a plugin's own that the owner translates in the shop, WPML and Polylang included | |
 | ⬜ | 1314 | P2 | The other data of OrillaCart Extensions (its files, versions, runs and recordings) in tables of its own steps, written in the shop's transaction without the core's Doctrine; its records and fields are in the shop's store by then (1308) | |

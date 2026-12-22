@@ -15,13 +15,12 @@ use OrillaCart\Scripting\Domain\View\ViewNode;
 use OrillaCart\Scripting\Domain\View\ViewParser;
 use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
 use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
  * Renders an extension's templates (design 83): the one owner of what a template prints. A template is read into
  * plain nodes (ViewParser) once a request, and rendered by walking them with the data the script prepared. Every
  * value is escaped, but the HTML the host cleaned (CleanHtml); what the whole template made is cleaned again as
- * the extension's HTML (HtmlCleaner) before it reaches a page; a frame's screen is read by the frame (screen()). Nothing is compiled, written as code or included.
+ * the extension's HTML (Markup) before it reaches a page; a frame's screen is read by the frame (screen()). Nothing is compiled, written as code or included.
  *
  * Each node rendered is a step and what it prints is held to the room the run has left: in a run (`view()`)
  * against the run's budget, and outside one (a slot's or a page's template) against a budget of its own.
@@ -41,7 +40,7 @@ final class Views
     /**
      * @param ?Shop $shop how money is written, as the shop writes prices; without it (a test of the language), as a script's text
      */
-    public function __construct(private readonly ViewSources $sources, private readonly HtmlCleaner $cleaner, private readonly ?Shop $shop = null) {}
+    public function __construct(private readonly ViewSources $sources, private readonly ExtensionMarkup $markup, private readonly ?Shop $shop = null) {}
 
     /**
      * The template rendered with the data, cleaned as the extension's HTML.
@@ -51,7 +50,7 @@ final class Views
      */
     public function render(string $extension, string $path, mixed $data, ?Context $c = null): string
     {
-        return $this->cleaner->template($this->made($extension, $path, $data, $c), $extension);
+        return $this->markup->of($extension)->template($this->made($extension, $path, $data, $c));
     }
 
     /**
@@ -76,7 +75,7 @@ final class Views
     /** The same, as a value a script holds and another template prints as it stands (`view()`). */
     public function value(string $extension, string $path, mixed $data, Context $c): CleanHtml
     {
-        return CleanHtml::cleaned($this->cleaner->template($this->made($extension, $path, $data, $c), $extension, true));
+        return CleanHtml::cleaned($this->markup->of($extension)->template($this->made($extension, $path, $data, $c), true));
     }
 
     /** @return list<ViewNode> */

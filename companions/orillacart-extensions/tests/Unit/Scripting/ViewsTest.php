@@ -19,6 +19,7 @@ use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -98,7 +99,7 @@ final class ViewsTest extends TestCase
         self::assertSame('<b>In den Warenkorb &lt;jetzt&gt;</b>', $this->render('buy.html', []));
         self::assertSame(
             [['text' => 'Add to cart', 'plural' => null, 'context' => '', 'line' => 1], ['text' => 'Sold out', 'plural' => null, 'context' => '', 'line' => 2]],
-            new ViewTemplateWords()->of('buy.html', "{{#a}}{{ \"Add to cart\" }}{{/a}}\n{{ \"Sold out\" }}"),
+            new ViewTemplateWords(MarkupInMemory::with())->of('buy.html', "{{#a}}{{ \"Add to cart\" }}{{/a}}\n{{ \"Sold out\" }}"),
         );
     }
 
@@ -159,13 +160,13 @@ final class ViewsTest extends TestCase
 
     public function testARefusalNamesItsLine(): void
     {
-        self::assertSame(['line' => 3, 'message' => 'The section {{#items}} is not closed with {{/items}}'], new ViewTemplateWords()->problem('shipping', 'list.html', "<ul>\n\n{{#items}}\n<li>"));
-        self::assertNull(new ViewTemplateWords()->problem('shipping', 'name.html', '<p>{{ name }}</p>'));
+        self::assertSame(['line' => 3, 'message' => 'The section {{#items}} is not closed with {{/items}}'], new ViewTemplateWords(MarkupInMemory::with())->problem('shipping', 'list.html', "<ul>\n\n{{#items}}\n<li>"));
+        self::assertNull(new ViewTemplateWords(MarkupInMemory::with())->problem('shipping', 'name.html', '<p>{{ name }}</p>'));
     }
 
     public function testTheTemplatesOwnTextIsCheckedAsAPageWouldKeepIt(): void
     {
-        $found = new ViewTemplateWords()->code('a.html', "<p>{{ name }}</p>\n<button onclick=\"go()\">{{ \"Go\" }}</button>\n<style>p{}</style>", 'shipping');
+        $found = new ViewTemplateWords(MarkupInMemory::with())->code('a.html', "<p>{{ name }}</p>\n<button onclick=\"go()\">{{ \"Go\" }}</button>\n<style>p{}</style>", 'shipping');
 
         self::assertSame([2, 3], array_column($found, 'line'));
     }
@@ -177,10 +178,10 @@ final class ViewsTest extends TestCase
 
         self::assertSame(
             '<form id="f"><input name="email" value="&quot;&gt;&lt;b&gt;"><canvas></canvas></form>',
-            new Views(new TemplatesInMemory('shipping', $this->templates), $this->cleaner)->screen('shipping', 'screen.html', ['email' => '"><b>']),
+            new Views(new TemplatesInMemory('shipping', $this->templates), MarkupInMemory::with($this->cleaner))->screen('shipping', 'screen.html', ['email' => '"><b>']),
         );
         self::assertSame([], $this->cleaner->cleaned);
-        $words = new ViewTemplateWords();
+        $words = new ViewTemplateWords(MarkupInMemory::with());
         self::assertNotSame([], $words->code('screen.html', $this->templates['screen.html'], 'shipping'));
         self::assertSame([], $words->code('screen.html', $this->templates['screen.html'], 'shipping', true));
         self::assertCount(1, $words->code('screen.html', '<form><button onclick="go()">Go</button></form>', 'shipping', true), 'a handler runs nowhere');
@@ -190,7 +191,7 @@ final class ViewsTest extends TestCase
     {
         $this->templates['price.html'] = '<p>{{ price }} / {{ dollars }}</p>';
         $shop = ShopInMemory::with(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre, currencySign: '€'));
-        $views = new Views(new TemplatesInMemory('shipping', $this->templates), $this->cleaner, $shop);
+        $views = new Views(new TemplatesInMemory('shipping', $this->templates), MarkupInMemory::with($this->cleaner), $shop);
 
         self::assertSame('<p>1,234.50 € / 5.00 USD</p>', $views->render('shipping', 'price.html', ['price' => Money::of('1234.5'), 'dollars' => Ops::inCurrency(Money::of('5'), 'USD')]), 'never converted: written in the currency it is in');
     }
@@ -199,6 +200,6 @@ final class ViewsTest extends TestCase
     {
         $sources = new TemplatesInMemory('shipping', $this->templates, ['Add to cart' => 'In den Warenkorb <jetzt>']);
 
-        return new Views($sources, $this->cleaner)->render('shipping', $path, $data);
+        return new Views($sources, MarkupInMemory::with($this->cleaner))->render('shipping', $path, $data);
     }
 }

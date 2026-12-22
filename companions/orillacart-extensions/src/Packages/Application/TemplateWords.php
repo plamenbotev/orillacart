@@ -32,5 +32,5 @@ interface TemplateWords
      *
      * @return list<array{line: int, message: string}>
      */
-    public function code(string $path, string $source, ?string $extension = null, bool $screen = false): array;
+    public function code(string $path, string $source, string $extension, bool $screen = false): array;
 }

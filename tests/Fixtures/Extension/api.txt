@@ -520,6 +520,20 @@ OrillaCart\Extension\Marketing\Subscriber::$lastName: string readonly
 OrillaCart\Extension\Marketing\Subscriber::$source: string readonly
 OrillaCart\Extension\Marketing\Subscriber::$subscribedAt: DateTimeImmutable readonly
 OrillaCart\Extension\Marketing\Subscriber::__construct(string $email, string $firstName, string $lastName, string $consent, DateTimeImmutable $subscribedAt, string $source): mixed
+OrillaCart\Extension\Markup\CleanSvg is final readonly class
+OrillaCart\Extension\Markup\CleanSvg::$svg: ?string readonly
+OrillaCart\Extension\Markup\CleanSvg::$takenOut: array readonly
+OrillaCart\Extension\Markup\CleanSvg::__construct(?string $svg, array $takenOut = optional): mixed
+OrillaCart\Extension\Markup\Markup is interface
+OrillaCart\Extension\Markup\Markup::html(string $html, bool $part = optional): string
+OrillaCart\Extension\Markup\Markup::svg(string $svg): OrillaCart\Extension\Markup\CleanSvg
+OrillaCart\Extension\Markup\Markup::takenOut(string $html): array
+OrillaCart\Extension\Markup\Markup::template(string $html, bool $part = optional): string
+OrillaCart\Extension\Markup\TakenOut is final readonly class
+OrillaCart\Extension\Markup\TakenOut::$line: int readonly
+OrillaCart\Extension\Markup\TakenOut::$runs: bool readonly
+OrillaCart\Extension\Markup\TakenOut::$why: string readonly
+OrillaCart\Extension\Markup\TakenOut::__construct(int $line, string $why, bool $runs = optional): mixed
 OrillaCart\Extension\Notifications\Emails is interface
 OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional): bool
 OrillaCart\Extension\Order\CreatesOrders is interface
@@ -843,6 +857,7 @@ OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
 OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
+OrillaCart\Extension\Registry::markup(string $id): OrillaCart\Extension\Markup\Markup
 OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void
 OrillaCart\Extension\Registry::orderAdjuster(OrillaCart\Extension\Pricing\OrderAdjuster $adjuster): void
 OrillaCart\Extension\Registry::orderColumn(OrillaCart\Extension\Order\OrderColumn $column): void

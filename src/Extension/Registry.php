@@ -32,6 +32,7 @@ use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
@@ -255,6 +256,16 @@ interface Registry
 
     /** The shop's rules for settings, for those an add-on keeps and shows itself. Since version 42. */
     public function settingRules(): SettingRules;
+
+    /**
+     * The shop's cleaning of HTML and SVG for this owner, whose ids and data attributes stay in it. Each id is given once:
+     * ask while registering and hand it on. One of another add-on's or a script extension's is refused. Since version 42.
+     *
+     * @param string $id lowercase letters, digits and underscores, up to 40
+     *
+     * @throws \LogicException for an id somebody has already
+     */
+    public function markup(string $id): Markup;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

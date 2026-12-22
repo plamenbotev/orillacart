@@ -7,7 +7,7 @@ namespace OrillaCart\Tests\Unit\Scripting;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\View\HtmlCleaner;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Xoshiro256StarStar;
@@ -63,7 +63,7 @@ final class HostileViewsTest extends TestCase
     {
         $sources = new TemplatesInMemory('toy', ['self.html' => $source, 'part.html' => '<i>{{ a }}</i>']);
         try {
-            return new Views($sources, self::createStub(HtmlCleaner::class))->screen('toy', 'self.html', ['a' => $value, 'b' => ['c' => $value], 'list' => [$value, $value]]);
+            return new Views($sources, MarkupInMemory::with())->screen('toy', 'self.html', ['a' => $value, 'b' => ['c' => $value], 'list' => [$value, $value]]);
         } catch (ScriptError|BudgetExceeded $refusal) {
             self::assertNotSame('', $refusal->getMessage());
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\View;
 
+use OrillaCart\Shared\Domain\Text;
+
 /**
  * Whether an SVG only draws: the shapes, paints and texts of a picture, and nothing that runs or loads. An SVG
  * opened at its own address (a link, a frame) is a document of the site, and a script in it would run as the
@@ -56,29 +58,51 @@ final class PlainSvg
     /** The picture written anew from what was checked; null when an element does more than draw, or it is not UTF-8. */
     public static function clean(string $content): ?string
     {
+        return self::read($content)[0];
+    }
+
+    /**
+     * The picture as clean() gives it, and what was left out of it or why there is none.
+     *
+     * @return array{string|null, list<LeftOut>}
+     */
+    public static function read(string $content): array
+    {
         // No document type: it is where entities are declared, and they would be read before anything is checked.
         if ($content === '' || !mb_check_encoding($content, 'UTF-8') || stripos($content, '<!DOCTYPE') !== false || stripos($content, '<!ENTITY') !== false || stripos($content, '<?xml-stylesheet') !== false) {
-            return null;
+            return self::refused(1, Text::of('An SVG is text in UTF-8, without a document type or a style sheet: the picture is refused.'));
         }
         // Read as UTF-8 only: a declaration naming any other encoding is refused, not followed.
         if (preg_match('/^\s*<\?xml\b[^>]*\bencoding\s*=\s*["\']([^"\']*)/i', $content, $declared) === 1 && strtolower($declared[1]) !== 'utf-8') {
-            return null;
+            return self::refused(1, Text::of('An SVG is text in UTF-8, without a document type or a style sheet: the picture is refused.'));
         }
         $document = new \DOMDocument();
         $before = libxml_use_internal_errors(true);
         try {
             $read = $document->loadXML($content, \LIBXML_NONET);
+            $error = libxml_get_last_error();
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($before);
         }
         $root = $document->documentElement;
-        if (!$read || $root === null || strtolower($root->localName ?? '') !== 'svg' || !self::draws($root)) {
-            return null;
+        if (!$read || $root === null || strtolower($root->localName ?? '') !== 'svg') {
+            return self::refused($error === false ? 1 : max(1, $error->line), Text::of('It does not read as an SVG: the picture is refused.'));
+        }
+        $leftOut = [];
+        $refused = self::notDrawing($root, $leftOut);
+        if ($refused !== null) {
+            return [null, [$refused]];
         }
         $written = $document->saveXML($root);
 
-        return \is_string($written) ? $written : null;
+        return [\is_string($written) ? $written : null, $leftOut];
+    }
+
+    /** @return array{null, list<LeftOut>} */
+    private static function refused(int $line, Text $why): array
+    {
+        return [null, [new LeftOut($line, $why)]];
     }
 
     /** Whether a picture may carry an attribute of this name. */
@@ -111,12 +135,18 @@ final class PlainSvg
         return true;
     }
 
-    private static function draws(\DOMElement $element): bool
+    /**
+     * What in the element does more than draw, and refuses the picture; null when nothing does. An attribute not known to
+     * draw, or one that points elsewhere, is taken off.
+     *
+     * @param list<LeftOut> $leftOut each attribute taken off is added
+     */
+    private static function notDrawing(\DOMElement $element, array &$leftOut): ?LeftOut
     {
-        if (!\in_array(strtolower($element->localName ?? ''), self::ELEMENTS, true)) {
-            return false;
+        $tag = $element->localName ?? '';
+        if (!\in_array(strtolower($tag), self::ELEMENTS, true)) {
+            return new LeftOut($element->getLineNo(), Text::of('A <%s> does more than draw: the picture is refused.', $tag), strtolower($tag) === 'script');
         }
-        // An attribute not known to draw, or one that points elsewhere, is left out of what is served.
         $out = [];
         foreach ($element->attributes ?? [] as $attribute) {
             $prefix = $attribute->prefix ?? '';
@@ -125,21 +155,23 @@ final class PlainSvg
             // A reference is to a part of this picture (#id), in href or in a paint (url(#id)): never an address.
             if (!self::attribute($name) || (($name === 'href' || $name === 'xlink:href') && !str_starts_with($value, '#')) || !self::paintsLocally($value)) {
                 $out[] = $attribute;
+                $leftOut[] = new LeftOut($element->getLineNo(), Text::of('The "%s" attribute is left out: it does not draw, or points outside the picture.', $name), str_starts_with($name, 'on'));
             }
         }
         foreach ($out as $attribute) {
             $element->removeAttributeNode($attribute);
         }
         foreach ($element->childNodes as $child) {
-            if ($child instanceof \DOMElement && !self::draws($child)) {
-                return false;
-            }
+            $refused = $child instanceof \DOMElement ? self::notDrawing($child, $leftOut) : null;
             // Text and comments are a picture's; an instruction to whatever reads it is not.
             if ($child instanceof \DOMProcessingInstruction || $child instanceof \DOMEntityReference) {
-                return false;
+                $refused = new LeftOut($child->getLineNo(), Text::of('An instruction or entity in it is no drawing: the picture is refused.'));
+            }
+            if ($refused !== null) {
+                return $refused;
             }
         }
 
-        return true;
+        return null;
     }
 }

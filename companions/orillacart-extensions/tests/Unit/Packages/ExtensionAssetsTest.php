@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -107,7 +108,7 @@ final class ExtensionAssetsTest extends TestCase
                 ($this->record)(strtr((string) $message, array_combine(array_map(static fn(string $key): string => '{' . $key . '}', array_keys($context)), array_map(static fn(mixed $value): string => \is_scalar($value) ? (string) $value : '', $context))));
             }
         };
-        $this->assets = new ExtensionAssets($repository, $files, $logger);
+        $this->assets = new ExtensionAssets($repository, $files, $logger, MarkupInMemory::with());
     }
 
     /** Design 83: a frame is given its scripts' text, by the rules a file is served by. */

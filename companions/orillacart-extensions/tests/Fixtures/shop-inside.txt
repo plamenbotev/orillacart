@@ -25,7 +25,6 @@ OrillaCart\Platform\CacheFolders
 OrillaCart\Platform\Companion\Companion
 OrillaCart\Platform\Doctrine\Migration
 OrillaCart\Platform\PluginContext
-OrillaCart\Platform\Twig\PlainHtml
 OrillaCart\Platform\WordPress\Translations
 OrillaCart\Reports\Application\StoppedExtensions
 OrillaCart\Search\Application\Dto\DocumentOption
@@ -73,8 +72,6 @@ OrillaCart\Shared\Security\ReadOnlyRequest
 OrillaCart\Shared\Security\Shows
 OrillaCart\Shared\Security\Signatures
 OrillaCart\Shared\Security\Uuid
-OrillaCart\Shared\View\HtmlCleaner
-OrillaCart\Shared\View\PlainSvg
 OrillaCart\Shared\View\TemplateContextSource
 OrillaCart\Shared\WordPress\AdminPage
 OrillaCart\Shared\WordPress\AsHook

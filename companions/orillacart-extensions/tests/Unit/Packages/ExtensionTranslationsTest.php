@@ -31,8 +31,8 @@ use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
 use OrillaCart\Translations\Application\ContentTranslations;
 use PHPUnit\Framework\TestCase;
@@ -144,7 +144,7 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testTheWordsAreListedFromDeclarationsScriptsAndTemplatesOnceEach(): void
     {
-        $words = new ExtensionWords($this->scripts, new ViewTemplateWords())->of($this->package);
+        $words = new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()))->of($this->package);
 
         self::assertSame([
             ['Greeter', null, '', ['extension: name']],
@@ -211,7 +211,7 @@ final class ExtensionTranslationsTest extends TestCase
         $this->package->enable([], [], $at);
         $this->package->write('main.ocs', str_replace('__("Free shipping")', '__("Edited since")', self::SCRIPT) . "\n", $at);
         $this->package->write('templates/note.html', "<p>{{ \"A new note\" }}</p>\n", $at);
-        $words = new ExtensionWords($this->scripts, new ViewTemplateWords());
+        $words = new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()));
 
         $texts = array_map(static fn(ExtensionWord $word): string => $word->text, $words->of($this->package));
         self::assertContains('Free shipping', $texts);
@@ -227,7 +227,7 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testTranslationsAreSavedByWordAndLanguageWithTheirFormsAndListed(): void
     {
-        $words = new ExtensionWords($this->scripts, new ViewTemplateWords());
+        $words = new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()));
         $service = new PackageTranslations($this->repository, $words, new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale), $this->translations, $this->transactions);
         $item = ExtensionWord::keyOf('%d item', '%d items');
         $hello = ExtensionWord::keyOf('Hello %s');
@@ -269,11 +269,11 @@ final class ExtensionTranslationsTest extends TestCase
         ]));
         $this->locale->locale = 'de_DE';
         $this->package->enable([], [], new \DateTimeImmutable('2026-11-10'));
-        $views = new Views(new PackageViewSources($this->repository, $this->translations), new AllowListHtmlCleaner());
+        $views = new Views(new PackageViewSources($this->repository, $this->translations), MarkupInMemory::with());
 
         self::assertSame("<p>Danke</p>\n<p>3</p>\n", $views->render('greeter', 'note.html', ['days' => 3]));
 
-        $words = new ViewTemplateWords();
+        $words = new ViewTemplateWords(MarkupInMemory::with());
         self::assertSame(['line' => 1, 'message' => 'Words are written in double quotes, with no quote or backslash inside: {{ "Add to cart" }}'], $words->problem('greeter', 'templates/bad.html', "{{ 'Thanks' }}"));
         self::assertNull($words->problem('greeter', 'templates/note.html', '{{ "Post" }}'));
     }

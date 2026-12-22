@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application\Adapters;
 
+use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockEditor;
 use OrillaCart\Extension\Storefront\BlockPlace;
@@ -17,7 +18,6 @@ use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
  * `site_block "id" { title, description, settings: { heading: text { label: "Heading" } },
@@ -35,7 +35,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         LoadedPackage $loaded,
         array $declaration,
         ScriptRunner $runner,
-        private readonly HtmlCleaner $cleaner,
+        private readonly Markup $markup,
         private readonly ?ExtensionAssets $assets = null,
         private readonly ?ExtensionFrames $frames = null,
         private readonly ?ShownViews $views = null,
@@ -92,18 +92,18 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         }
         $html = isset($this->declaration['props']['template']) ? ($this->views?->html($this->loaded->slug, $this->declaration, ShownViews::data($html)) ?? '') : Values::text($html);
         if ($mark === '') {
-            $html = $this->cleaner->clean($html, $this->loaded->slug);
+            $html = $this->markup->html($html);
         } else {
             // Cleaned whole, so the block's elements around the mark stay open around it; the mark is replaced only
             // where it stands as an element's content, never inside a tag (`<div title="mark">`), where the inner
             // blocks' own quotes and brackets would close an attribute of the extension's.
-            $clean = $this->cleaner->clean($html, $this->loaded->slug);
+            $clean = $this->markup->html($html);
             if (self::onlyAsContent($clean, $mark)) {
                 $html = str_contains($clean, $mark) ? str_replace($mark, $place->content, $clean) : $clean . $place->content;
             } else {
                 // Each part around the mark is cleaned by itself: the part before a mark inside a tag is no tag at
                 // all, and prints as text.
-                $parts = array_map(fn(string $part): string => $this->cleaner->clean($part, $this->loaded->slug), explode($mark, $html));
+                $parts = array_map(fn(string $part): string => $this->markup->html($part), explode($mark, $html));
                 $html = \count($parts) === 1 ? $parts[0] . $place->content : implode($place->content, $parts);
             }
         }

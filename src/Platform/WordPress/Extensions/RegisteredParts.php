@@ -110,6 +110,8 @@ final class RegisteredParts
     public array $jobs = [];
     /** @var array<string, RateLimit> */
     public array $limits = [];
+    /** @var array<string, true> the ids whose cleaning was given (Registry::markup()) */
+    public array $markups = [];
     /** @var array<string, HoldsSecrets> */
     public array $secretHolders = [];
     /** @var array<string, StaffRight> */

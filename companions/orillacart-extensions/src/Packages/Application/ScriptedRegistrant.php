@@ -26,10 +26,10 @@ use OrillaCart\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCart\Packages\Application\Adapters\ScriptedShippingMethod;
 use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
+use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\View\HtmlCleaner;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -44,7 +44,7 @@ final readonly class ScriptedRegistrant implements Registrant
     public function __construct(
         private PackageService $packages,
         private ScriptRunner $runner,
-        private HtmlCleaner $cleaner,
+        private ExtensionMarkup $markup,
         private LoggerInterface $logger,
         private Transactions $transactions,
         private ?ExtensionFields $fields = null,
@@ -61,6 +61,8 @@ final readonly class ScriptedRegistrant implements Registrant
         ExtensionLimits::register($registry);
         foreach ($this->packages->loaded() as $loaded) {
             try {
+                // Its id is its own from here on: the plugins register after the extensions.
+                $this->markup->of($loaded->slug);
                 // All made before the first is registered: an extension is taken whole or not at all.
                 $providers = $this->providers($loaded);
                 $columns = $this->columns($loaded);
@@ -100,8 +102,8 @@ final readonly class ScriptedRegistrant implements Registrant
                 'order_filter', 'product_filter' => new ScriptedFilter($loaded, $declaration, $this->runner),
                 'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner, $this->translations),
                 'assistant_tool' => new ScriptedAssistantTool($loaded, $declaration, $this->runner),
-                'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->views),
-                'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->assets, $this->frames, $this->views),
+                'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->views),
+                'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->assets, $this->frames, $this->views),
                 'pattern' => new ScriptedBlockPattern($loaded, $declaration, $this->runner),
                 'mailing_list' => new ScriptedMailingList($loaded, $declaration, $this->runner),
                 default => null,

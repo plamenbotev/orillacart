@@ -57,6 +57,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since facts of the shop and of the page shown (`shop()`, `page()`).
   42 since `Background\GiveUp`, `Job::$shows` and `Job::$keepFailed`, limits (`rateLimit()`, `limits()`), calls to addresses
   somebody typed (`web()`), sealed values (`secrets()`, `holdsSecrets()`) and the rules for settings (`settingRules()`).
+  42 since the shop's cleaning of HTML and SVG (`markup()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -170,6 +171,36 @@ final class BookingSecrets implements OrillaCart\Extension\Security\HoldsSecrets
   a secret left empty stays, and is forgotten when where it goes changes (`goesWith`, above). `$settings->missing($fields)`
   is the first required one without a value, and `shown($fields, $saved)` what a screen may show: never a secret, only that
   one is saved.
+
+## HTML and SVG from others
+
+An add-on that shows HTML it did not write (a supplier's text, a customer's, a template the owner may change) has it cleaned
+as the shop cleans its script extensions' (version 42). What is known to show something stays; anything else goes.
+
+```php
+$markup = $registry->markup('bookings');          // while registering, once: hand $markup on
+
+echo $markup->html($supplier->description);        // from elsewhere: what a post may hold
+echo $markup->template($owner->confirmationPage);  // of your own or the owner's making: fields, drawings and data scripts too
+
+foreach ($markup->takenOut($typed) as $gone) {     // for the editor, by line
+    printf('<li>%d: %s</li>', $gone->line, esc_html($gone->why));
+}
+
+$logo = $markup->svg($uploaded);
+if ($logo->svg === null) {
+    throw new Refused(422, $logo->takenOut[0]->why);
+}
+file_put_contents($path, $logo->svg);              // what was checked, never the file it was read from
+```
+
+- **The id** is whose HTML it is. Of ids, field names and data attributes only `x-bookings-…` and `data-x-bookings-…` stay,
+  which no other script or form reads. The shop gives an id once: an add-on that asks for another add-on's, or an enabled
+  script extension's, is left out, and the log says so.
+- **`takenOut()`** says what `template()` takes out, and why. It reads the text tag by tag, so it is a help while writing;
+  an empty list does not mean the HTML is safe to print as it is. Print only what `html()` or `template()` gave.
+- **`svg()`** refuses a picture that does more than draw (a script, a link, a style sheet) and leaves out attributes that do
+  not draw or that point outside it; `takenOut` says which.
 
 ## Payment gateways
 

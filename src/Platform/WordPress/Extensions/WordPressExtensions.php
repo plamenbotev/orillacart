@@ -45,6 +45,7 @@ use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Log;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
@@ -132,6 +133,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): Requests       $web            a closure, as orders (design 84)
      * @param \Closure(): Secrets        $secrets        a closure, as orders (design 84)
      * @param \Closure(): SettingRules   $settingRules   a closure, as orders (design 84)
+     * @param \Closure(): AddOnMarkups   $markups        a closure, as orders (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -179,6 +181,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $secrets,
         #[AutowireServiceClosure(AddOnSettingRules::class)]
         private readonly \Closure $settingRules,
+        #[AutowireServiceClosure(AddOnMarkups::class)]
+        private readonly \Closure $markups,
         #[AutowireServiceClosure(HookRegistrar::class)]
         private readonly \Closure $hooks,
         /** @var iterable<Registrant> */
@@ -803,6 +807,22 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $given = $make();
 
         return $given instanceof $kind ? $given : throw new \LogicException(\sprintf('The shop has no %s to give.', $kind));
+    }
+
+    public function markup(string $id): Markup
+    {
+        if (!self::isId($id)) {
+            throw new \LogicException(\sprintf('"%s" is no id: lowercase letters, digits and underscores, up to 40.', $id));
+        }
+        // Before the first late one: the extensions and add-ons that register have their ids first.
+        $this->collect();
+        if (isset($this->parts->markups[$id])) {
+            // Its ids and data attributes would be read by the other's scripts.
+            throw new \LogicException(\sprintf('The id "%s" is another\'s already: ask for it once, while registering, and hand on what is given.', $id));
+        }
+        $this->parts->markups[$id] = true;
+
+        return self::given($this->markups, AddOnMarkups::class)->of($id);
     }
 
     public function rateLimit(RateLimit $limit): void

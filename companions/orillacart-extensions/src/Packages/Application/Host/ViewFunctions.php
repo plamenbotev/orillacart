@@ -6,13 +6,13 @@ namespace OrillaCart\Packages\Application\Host;
 
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\CleanHtml;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
  * What an extension shows (design 83): `view()` renders one of its templates with the values the script prepared,
@@ -22,7 +22,7 @@ use OrillaCart\Shared\View\HtmlCleaner;
  */
 final readonly class ViewFunctions implements HostNamespace
 {
-    public function __construct(private Views $views, private HtmlCleaner $cleaner) {}
+    public function __construct(private Views $views, private ExtensionMarkup $markup) {}
 
     public function functions(): array
     {
@@ -33,7 +33,7 @@ final readonly class ViewFunctions implements HostNamespace
                 // Cleaning reads and writes the piece again: a few times its size, asked before.
                 $c->makes(3 * \strlen($html));
 
-                return CleanHtml::cleaned($this->cleaner->clean($html, $c->grant->extension, true));
+                return CleanHtml::cleaned($this->markup->of($c->grant->extension)->html($html, true));
             }, 1, 1, 'html.clean(html): the HTML with what a page may not hold taken out (scripts, styles, frames, handlers), to print in a template as it stands'),
             new HostFunction('price.text', function (Context $c, mixed $amount): string {
                 if (!$amount instanceof Money) {

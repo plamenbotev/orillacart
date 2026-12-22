@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use OrillaCart\Extension\Registry;
 use OrillaCart\Packages\Application\AnonymousCaller;
 use OrillaCart\Packages\Application\AssetFiles;
 use OrillaCart\Packages\Application\Captures;
@@ -47,6 +48,7 @@ use OrillaCart\Platform\Scripting\ShopTimeClock;
 use OrillaCart\Platform\Views\ViewTemplateWords;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensionFrames;
 use OrillaCart\Reports\Application\StoppedExtensions;
+use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
@@ -135,4 +137,6 @@ return static function (ContainerConfigurator $container): void {
 
     // Built when first asked for: the package service needs what needs these functions.
     $services->get(ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
+    // The registry asks the extensions what they register, which needs this.
+    $services->get(ExtensionMarkup::class)->arg('$registry', service_closure(Registry::class));
 };
