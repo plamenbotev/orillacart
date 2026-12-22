@@ -18,7 +18,7 @@ final class AddOnMarkupTest extends TestCase
         $html = '<b id="x-acme-a" data-x-acme-tab="1">a</b><b id="x-other-a" data-x-other-tab="1">b</b><iframe src="/x"></iframe><b onclick="go()">c</b>';
 
         self::assertSame('<b id="x-acme-a" data-x-acme-tab="1">a</b><b>b</b><b>c</b>', $markup->template($html));
-        self::assertSame($markup->template($html), $markup->html($html));
+        self::assertSame('<b data-x-acme-tab="1" id="x-acme-a">a</b><b>b</b><b>c</b>', $markup->html($html), 'the same, in WordPress\'s own order');
         self::assertCount(4, $markup->takenOut($html), 'the other\'s two names, the frame and the handler');
         self::assertSame([], $markup->takenOut($markup->template($html)));
 

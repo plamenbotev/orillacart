@@ -258,12 +258,12 @@ interface Registry
     public function settingRules(): SettingRules;
 
     /**
-     * The shop's cleaning of HTML and SVG for this owner, whose ids and data attributes stay in it. Each id is given once:
-     * ask while registering and hand it on. One of another add-on's or a script extension's is refused. Since version 42.
+     * The shop's cleaning of HTML and SVG for the owner of the id, whose ids and data attributes (`x-<id>-…`,
+     * `data-x-<id>-…`) stay in it, and no one else's. Since version 42.
      *
      * @param string $id lowercase letters, digits and underscores, up to 40
      *
-     * @throws \LogicException for an id somebody has already
+     * @throws \LogicException for a text that is no id
      */
     public function markup(string $id): Markup;
 

@@ -63,15 +63,15 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         self::assertIsArray($checked);
         $findings = array_map(static fn(mixed $f): string => \is_array($f) && \is_int($f['line'] ?? null) && \is_string($f['message'] ?? null) ? $f['line'] . ' ' . $f['message'] : '', \is_array($checked['findings'] ?? null) ? $checked['findings'] : []);
         self::assertSame([
-            '2 A script does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
-            '3 An "onclick" attribute does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
-            '3 A javascript: address does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
-            '5 A <form> is taken out of an extension\'s HTML, with its tags (what it holds stays): it holds only elements known to show something (docs/extension-scripts-guide.md, "What a template may print").',
-            '5 The "data-wp-on--click" attribute is taken out of an extension\'s HTML: name its data attributes data-x-draft-…, which no other script reads.',
-            '5 The "ping" attribute is taken out of a <b> in an extension\'s HTML: it holds only attributes known to show something.',
-            '5 The id "total" is taken out of an extension\'s HTML: name it x-draft-…, which no other script or form reads.',
-            '5 The style "position: fixed" is taken out of an extension\'s HTML: a style attribute sets how its element looks, not where it stands on the page or what it loads (docs/extension-scripts-guide.md, "What a template may print").',
-            '6 A <style> is taken out of an extension\'s HTML: the theme styles it, with WordPress\'s block classes and the style attributes it allows; an extension with a design of its own shows in a frame.',
+            '2 A script is taken out: none runs in this HTML. An extension\'s code runs in a frame of its own.',
+            '3 The "onclick" attribute is taken out: it would run a script. An extension\'s code runs in a frame of its own.',
+            '3 A javascript: address is taken out: it would run a script. An extension\'s code runs in a frame of its own.',
+            '5 The tags of a <form> are taken out and what it holds stays: only elements known to show something stay.',
+            '5 The "data-wp-on--click" attribute is taken out: name it data-x-draft-…, which no other script reads.',
+            '5 The "ping" attribute is taken out of a <b>: only attributes known to show something stay.',
+            '5 The id "total" is taken out: name it x-draft-…, which no other script or form reads.',
+            '5 The style "position: fixed" is taken out: a style attribute sets how its element looks, not where it stands on the page or what it loads.',
+            '6 A <style> is taken out: the theme styles the page, and a style attribute says how its own element looks.',
         ], $findings, 'data is no script; its own data attribute stays');
     }
 

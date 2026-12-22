@@ -178,7 +178,7 @@ An add-on that shows HTML it did not write (a supplier's text, a customer's, a t
 as the shop cleans its script extensions' (version 42). What is known to show something stays; anything else goes.
 
 ```php
-$markup = $registry->markup('bookings');          // while registering, once: hand $markup on
+$markup = $registry->markup('bookings');
 
 echo $markup->html($supplier->description);        // from elsewhere: what a post may hold
 echo $markup->template($owner->confirmationPage);  // of your own or the owner's making: fields, drawings and data scripts too
@@ -195,8 +195,7 @@ file_put_contents($path, $logo->svg);              // what was checked, never th
 ```
 
 - **The id** is whose HTML it is. Of ids, field names and data attributes only `x-bookings-…` and `data-x-bookings-…` stay,
-  which no other script or form reads. The shop gives an id once: an add-on that asks for another add-on's, or an enabled
-  script extension's, is left out, and the log says so.
+  which no other script or form reads.
 - **`takenOut()`** says what `template()` takes out, and why. It reads the text tag by tag, so it is a help while writing;
   an empty list does not mean the HTML is safe to print as it is. Print only what `html()` or `template()` gave.
 - **`svg()`** refuses a picture that does more than draw (a script, a link, a style sheet) and leaves out attributes that do

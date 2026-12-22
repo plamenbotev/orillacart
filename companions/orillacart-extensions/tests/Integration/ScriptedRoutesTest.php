@@ -352,7 +352,7 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertCount(1, $findings, (string) wp_json_encode($findings));
         $finding = \is_array($findings[0]) ? $findings[0] : [];
         self::assertSame(['templates/x.html', 1], [$finding['file'] ?? null, $finding['line'] ?? null]);
-        self::assertStringContainsString("does not run in an extension's HTML", self::text($finding['message'] ?? null));
+        self::assertStringContainsString('A script is taken out', self::text($finding['message'] ?? null));
         $this->request('DELETE', '/extensions/pages', nonce: true);
         self::assertDirectoryDoesNotExist($uploads['basedir'] . '/orillacart/extensions/pages', 'uninstalled, files and all');
     }

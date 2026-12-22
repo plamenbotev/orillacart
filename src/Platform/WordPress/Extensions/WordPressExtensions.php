@@ -814,13 +814,6 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         if (!self::isId($id)) {
             throw new \LogicException(\sprintf('"%s" is no id: lowercase letters, digits and underscores, up to 40.', $id));
         }
-        // Before the first late one: the extensions and add-ons that register have their ids first.
-        $this->collect();
-        if (isset($this->parts->markups[$id])) {
-            // Its ids and data attributes would be read by the other's scripts.
-            throw new \LogicException(\sprintf('The id "%s" is another\'s already: ask for it once, while registering, and hand on what is given.', $id));
-        }
-        $this->parts->markups[$id] = true;
 
         return self::given($this->markups, AddOnMarkups::class)->of($id);
     }

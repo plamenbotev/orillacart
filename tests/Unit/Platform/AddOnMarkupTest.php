@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Markup\TakenOut;
-use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnMarkups;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\Registrant;
@@ -20,37 +19,6 @@ use PHPUnit\Framework\TestCase;
 /** The shop's cleaning for an add-on: whose HTML it is, and word of what goes (design 84, PLAN 1311). */
 final class AddOnMarkupTest extends TestCase
 {
-    public function testAnIdIsGivenOnceSoNobodyHasAnothersNames(): void
-    {
-        $logger = new MemoryLogger();
-        /** @var list<Markup> $given */
-        $given = [];
-        $asks = static function (string $id) use (&$given): Registrant {
-            return new class ($id, static function (Markup $markup) use (&$given): void {
-                $given[] = $markup;
-            }) implements Registrant {
-                /** @param \Closure(Markup): void $keep */
-                public function __construct(private string $id, private \Closure $keep) {}
-
-                public function register(Registry $registry): void
-                {
-                    ($this->keep)($registry->markup($this->id));
-                }
-            };
-        };
-        $extensions = $this->registry($logger, $asks('acme'), $asks('acme'), $asks('other'));
-
-        try {
-            $extensions->markup('acme');
-            self::fail('It was given again.');
-        } catch (\LogicException $e) {
-            self::assertStringContainsString('another\'s already', $e->getMessage());
-        }
-        self::assertCount(2, $given, 'the second add-on that asks for it is left out, the next is not');
-        self::assertCount(1, $logger->records);
-        self::assertSame(['acme: a', 'other: a'], [$given[0]->html('a'), $given[1]->html('a')]);
-    }
-
     public function testAnIdIsPlain(): void
     {
         $this->expectException(\LogicException::class);

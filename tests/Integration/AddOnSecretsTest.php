@@ -14,6 +14,7 @@ use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Secrets;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
@@ -23,10 +24,19 @@ final class AddOnSecretsTest extends TestCase
     private MemoryLogger $logger;
     private Secrets $secrets;
 
+    private ?Registry $testAddOns = null;
+
     protected function setUp(): void
     {
+        $this->testAddOns = TestAddOn::$registry;
         $this->logger = new MemoryLogger();
         $this->secrets = SiteSignatures::createSecrets();
+    }
+
+    /** The registry made here called the test site's add-on too. */
+    protected function tearDown(): void
+    {
+        TestAddOn::$registry = $this->testAddOns;
     }
 
     public function testWhatAnEarlierKeySealedIsSealedAgainAndTheRestStays(): void
