@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\Twig;
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionTranslations;
 use OrillaCart\Platform\CacheFolders;
+use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
@@ -123,7 +124,8 @@ final readonly class TwigFactory
     }
 
     /**
-     * The theme's folders, then those add-ons give on the filter orillacart_template_paths, then the plugin's.
+     * The theme's folders, then those add-ons give on the filter orillacart_template_paths, then the plugin's, then
+     * the companions' (design 81): a companion adds templates of its own, and the core's stay the core's.
      *
      * @return list<string> existing folders, most specific first
      */
@@ -143,6 +145,7 @@ final readonly class TwigFactory
             }
         }
         $paths[] = $this->context->path(self::PLUGIN_FOLDER);
+        array_push($paths, ...$this->context->companions->folders(Companion::TEMPLATES_FOLDER));
 
         return array_values(array_unique(array_filter($paths, is_dir(...))));
     }

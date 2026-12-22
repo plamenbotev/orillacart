@@ -41,7 +41,7 @@ final class Plugin
 
     public static function boot(string $pluginFile, string $version): void
     {
-        $context = new PluginContext($pluginFile, $version);
+        $context = ActiveCompanions::context($pluginFile, $version);
         $kernel = self::$booted = new Kernel($context);
         // A rule of the code broken (design 79): a mistake to fix when debugging, reported on a live shop.
         Contract::configure(\defined('WP_DEBUG') && WP_DEBUG, static function (ContractBroken $broken) use ($kernel): void {

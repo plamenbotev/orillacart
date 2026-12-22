@@ -84,6 +84,11 @@ final class PortContractsTest extends TestCase
         }
         $faked = [];
         foreach (self::files('tests/Fixtures') as $source) {
+            // The example companion (tests/Fixtures/Companions) is a plugin whose classes are its own real parts,
+            // not stand-ins for the core's.
+            if (preg_match('/^namespace CompanionExample\b/m', $source) === 1) {
+                continue;
+            }
             foreach (self::implemented($source) as $port) {
                 if (isset($real[$port]) && str_starts_with($port, 'OrillaCart\\') && !\in_array($port, self::NOT_STAND_INS, true)) {
                     $faked[$port] = true;

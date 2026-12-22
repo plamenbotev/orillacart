@@ -106,6 +106,13 @@ orillacart.php → Plugin::boot()
   changes the mark too: activating or upgrading the plugin does.
 - **Attributes are the registration.** A new hook, route or listener is a class with its attribute; there is no
   list to keep.
+- **Companion plugins** ([design 81](designs/81-extensions-as-a-companion-plugin.md)) are plugins built from this
+  repository and released with the core, for what the WordPress.org directory does not take in it. The core finds
+  each active one as it boots, by the manifest in its folder (`ActiveCompanions`), and lists them on the
+  `PluginContext` (`Companions`): its `Module` adds its services after the core's, and its entities, migrations,
+  templates, admin scripts and words are read from its folder. A companion runs on the core's minor series it was
+  built for; the core holds back its own automatic update to another series while one is active. The release's
+  compiled container is the core's alone; with companions one is compiled on the site, once per build.
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **The database** is Doctrine ORM over WordPress's connection. The schema changes only by

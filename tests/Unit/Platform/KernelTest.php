@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Platform;
 
+use OrillaCart\Platform\Companion\Companion;
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\WordPress\HookRegistrar;
+use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
+use OrillaCart\Shared\WordPress\AdminPage;
+use OrillaCart\Tests\Unit\Platform\Companion\CompanionTest;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Reference;
@@ -60,5 +65,23 @@ final class KernelTest extends TestCase
         $builder->compile();
 
         self::assertTrue($builder->getDefinition(HookRegistrar::class)->isPublic(), 'a hook that fires while a step runs as another site resolves its class from that site\'s registrar');
+    }
+
+    public function testACompanionsServicesJoinTheCoresAndItsRoutesAndScreensAreFoundAsTheCoresAre(): void
+    {
+        $example = Companion::of(CompanionTest::EXAMPLE);
+        self::assertNotNull($example);
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::load([$example], '2.0.0'));
+        $builder->compile();
+
+        self::assertTrue($builder->has('CompanionExample\Notes\Application\ExampleNotes'));
+        self::assertTrue($builder->getDefinition('CompanionExample\Notes\Application\ExampleNotes')->isPublic(), 'its API, as a core module\'s');
+        self::assertArrayHasKey('CompanionExample\Notes\Http\ExampleNotesAction', $builder->findTaggedServiceIds(ActionDispatcher::ROUTE_TAG));
+        self::assertArrayHasKey('CompanionExample\Notes\Infrastructure\WordPress\Admin\ExamplePage', $builder->findTaggedServiceIds(AdminPage::TAG));
+        self::assertTrue($builder->has(PluginLifecycle::class), 'and the core\'s as before');
+
+        $alone = Kernel::buildContainer(\dirname(__DIR__, 3));
+        $alone->compile();
+        self::assertFalse($alone->has('CompanionExample\Notes\Application\ExampleNotes'), 'nothing of it without it');
     }
 }

@@ -1733,11 +1733,12 @@ The script language, extensions and the shell in a plugin of their own, built fr
 version, so the core can go to the WordPress.org directory with no code generation, `eval` or console of its own,
 and everything works as today when the companion is installed. The directory's Plugin Developer FAQ refuses new
 plugins "that allow arbitrary code insertion or execution", naming PHP or JavaScript editors and AI tools that
-generate code to run on the site, and asks for no development tools. Planned and deferred.
+generate code to run on the site, and asks for no development tools. Started 2026-12-22: the mechanism first,
+proved with an example companion in the tests, then the move.
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
-| ➖ | 1240 | P2 | The core's private loader for companion modules: services into its container, entities into Doctrine, migrations, routes and admin screens; refused unless the companion's version is the core's exactly | |
+| ✅ | 1240 | P2 | The core's private loader for companion plugins: found by a manifest in their folder as the core boots, their services into its container, entities into Doctrine, migrations after the core's, admin scripts, templates and words from their folders; a companion runs on the core's minor series it was built for, and the core holds back its own automatic update to another series while one is active (a notice says to update the companion first) | |
 | ➖ | 1241 | P2 | Hooks in the template engine for what the companion adds: templates replaced by extensions, extension words, extension assets, the frames' HTML cleaning | |
 | ➖ | 1242 | P2 | The MCP server's script tools as a tool source the companion adds; the kernel's registration of host functions moves with them | |
 | ➖ | 1243 | P2 | Move the script language and extensions (`src/Scripting`, `src/Packages`) into the companion, with the compiled scripts' store and its `eval` | |
@@ -1757,6 +1758,24 @@ generate code to run on the site, and asks for no development tools. Planned and
 | ➖ | 1257 | P3 | Ask the directory's review team (plugins@wordpress.org) about the core before submitting it | |
 | ➖ | 1258 | P2 | The MCP and assistant tools that write or run extension code (the extension routes as tools, the script guide and reference) leave the core with the routes: the FAQ names AI tools that generate code to run on the site | |
 | ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
+| ➖ | 1260 | P2 | A check that what companions use of the core does not change within a minor series, as the add-on API's check does, so a fix release of the core never switches a companion off | |
+
+## Scripts without generated code (design 82, 2026-12-22)
+
+For security: scripts run as a tree of PHP closures instead of compiled PHP source, so a compiler bug can give a
+wrong value but never code on the site; no `eval`, no generated file included. Planned, after the companion split.
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ➖ | 1261 | P2 | A script engine that turns the checked syntax tree into PHP closures instead of PHP source: every kind of node, variables and functions as numbered slots, script functions as closures a host function can call back | |
+| ➖ | 1262 | P2 | The engine keeps today's limits, debugger and recordings: steps counted at the same points, limits no `try` catches, function entries, lines and returns recorded, errors with their stack | |
+| ➖ | 1263 | P1 | Host functions bound when the tree is prepared, from the host catalog only, and each checks the extension's permission when called, so nothing a script's value names is ever called and a changed tree reaches nothing more | |
+| ➖ | 1264 | P2 | The prepared tree cached as plain data, signed with the site's key and build; an edited, moved or foreign entry is refused and prepared again from the source | |
+| ➖ | 1265 | P1 | Both engines run every script test, the guide's and the book's examples and a fuzz suite of generated scripts, with the same results, errors, step counts and limit stops, before the compiler goes | |
+| ➖ | 1266 | P2 | Benchmarks: the checkout's adjusters, a product listing running a price adjuster per product, a loop of 50 000 steps, preparing a large extension | |
+| ➖ | 1267 | P1 | Switch to the engine and remove the PHP writer, the gate on generated code, the store that includes and evals it, its signed files and cache folder | |
+| ➖ | 1268 | P1 | A PHPStan rule: no `eval`, no include of a file the plugin wrote, no call of a callable made from a value | |
+| ➖ | 1269 | P3 | Docs: the guide's and the architecture's pages on how scripts run, the security notes and AGENTS.md's rule on generated code | |
 
 ## Deliberately not carried over
 

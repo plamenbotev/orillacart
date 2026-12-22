@@ -16,6 +16,7 @@ use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\ToolEvents;
 use OrillaCart\Platform\CacheFolders;
+use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\Doctrine\StrictMysqli\Middleware;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
@@ -45,11 +46,13 @@ final readonly class EntityManagerFactory
     public function create(): ReopenedEntityManager
     {
         $entityDirectories = glob($this->context->path(self::ENTITY_DIRECTORIES), GLOB_ONLYDIR);
+        // The companions' entities join the core's (design 81): their tables are the shop's, in the same database.
+        $entityDirectories = [...($entityDirectories === false ? [] : $entityDirectories), ...$this->context->companions->folders(Companion::ENTITY_DIRECTORIES)];
 
         $devMode = \defined('WP_DEBUG') && WP_DEBUG;
         // An explicit cache: ORMSetup's own default probes Memcached and Redis on 127.0.0.1, wrong on shared hosts.
         $config = ORMSetup::createAttributeMetadataConfig(
-            paths: $entityDirectories === false ? [] : $entityDirectories,
+            paths: $entityDirectories,
             isDevMode: $devMode,
             cache: $devMode ? new ArrayAdapter() : $this->metadataCache(),
         );

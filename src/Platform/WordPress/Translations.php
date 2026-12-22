@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress;
 
+use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\PluginContext;
 
 /**
@@ -26,5 +27,11 @@ final readonly class Translations implements Registrar
     public function load(): void
     {
         load_plugin_textdomain(self::DOMAIN, false, \dirname(plugin_basename($this->context->pluginFile)) . '/' . self::FOLDER);
+        // Each companion's words, in its own domain and folder (design 81).
+        foreach ($this->context->companions->loaded as $companion) {
+            if ($companion->textDomain !== null) {
+                load_plugin_textdomain($companion->textDomain, false, \dirname(plugin_basename($companion->pluginFile)) . '/' . Companion::LANGUAGES_FOLDER);
+            }
+        }
     }
 }

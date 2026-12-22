@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Upgrades;
 
-use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\ActiveCompanions;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Translations;
 
@@ -37,7 +37,7 @@ final class NetworkControl
         self::$pluginFile = $pluginFile;
         self::$version = $version;
         // A site deleted on a network where the main site runs only this plugin still takes its shop with it.
-        Plugin::followTheNetwork(new PluginContext($pluginFile, $version));
+        Plugin::followTheNetwork(ActiveCompanions::context($pluginFile, $version));
         if (!is_main_site()) {
             // A shop's super admins learn how to follow the network's upgrade when nothing shows it.
             add_action('admin_notices', static fn() => self::hint());
@@ -45,7 +45,7 @@ final class NetworkControl
             return;
         }
         // The notices in the network admin's language also when the shop, which loads them otherwise, is not on here.
-        add_action('init', static fn() => new Translations(new PluginContext($pluginFile, $version))->load(), 0);
+        add_action('init', static fn() => new Translations(ActiveCompanions::context($pluginFile, $version))->load(), 0);
         // After the main site's own upgrade at 999, when the shop runs here too.
         add_action('init', static fn() => self::upgrades()->start(), 1000);
         add_action(NetworkUpgrades::HOOK, static fn() => self::upgrades()->step(self::BATCH_SECONDS));
@@ -57,7 +57,7 @@ final class NetworkControl
     {
         \assert(self::$pluginFile !== null && self::$version !== null);
         if (self::$upgrades === null) {
-            $context = new PluginContext(self::$pluginFile, self::$version);
+            $context = ActiveCompanions::context(self::$pluginFile, self::$version);
             self::$upgrades = new NetworkUpgrades(new SiteUpgrades($context), $context);
         }
 

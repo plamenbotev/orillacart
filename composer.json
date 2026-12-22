@@ -47,6 +47,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "CompanionExample\\": "tests/Fixtures/Companions/example/src/",
             "OrillaCart\\Tests\\": "tests/",
             "OrillaCart\\Vendor\\Example\\": "tests/Fixtures/Vendor/",
             "OrillaCart\\Tools\\PHPStan\\": "tools/phpstan/"

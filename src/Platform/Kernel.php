@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderMark;
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\DependencyInjection\EveryServiceReachable;
 use OrillaCart\Platform\DependencyInjection\HookPass;
 use OrillaCart\Platform\DependencyInjection\LazyServicesPass;
@@ -52,6 +53,10 @@ use Symfony\Component\Filesystem\Filesystem;
  * Builds the service container: the class compiled during the release build when it exists,
  * otherwise one compiled from config/services.php and cached in var/cache until a source file changes (development);
  * for a read-only plugin folder in wp-content/cache/orillacart/container.
+ *
+ * With companion plugins (design 81) their services join the core's, so the release's own container, compiled for
+ * the core alone, does not serve: one is compiled on the site once for each build of the core and its companions,
+ * and cached as the development one is.
  */
 final class Kernel
 {
@@ -90,7 +95,7 @@ final class Kernel
     /**
      * The container definition, used by the build to dump the compiled class and in development.
      */
-    public static function buildContainer(string $pluginDir): ContainerBuilder
+    public static function buildContainer(string $pluginDir, ?Companions $companions = null): ContainerBuilder
     {
         $builder = new ContainerBuilder();
 
@@ -147,6 +152,10 @@ final class Kernel
 
         $loader = new PhpFileLoader($builder, new FileLocator($pluginDir . '/config'));
         $loader->load('services.php');
+        $companions ??= Companions::none();
+        foreach ($companions->loaded as $companion) {
+            $companions->module($companion)->configure($builder, $companion);
+        }
 
         return $builder;
     }
@@ -166,26 +175,32 @@ final class Kernel
 
     private function loadContainer(): SymfonyContainer
     {
+        $companions = $this->context->companions;
         if (WpCli::runs('orillacart', 'shell')) {
-            return self::shellContainer($this->context->dir);
+            return self::shellContainer($this->context->dir, $companions);
         }
         $compiled = $this->context->path(self::COMPILED_CONTAINER_FILE);
-        if (is_file($compiled)) {
+        $release = is_file($compiled);
+        if ($release && $companions->loaded === []) {
             return self::requireContainer($compiled);
         }
 
+        // One class per build of the core and its companions: tests may make more than one in a process, and a
+        // release's cache is known by its build alone.
+        $class = $companions->loaded === [] ? self::DEV_CONTAINER_CLASS : self::DEV_CONTAINER_CLASS . substr(hash('sha256', $this->context->build), 0, 12);
         $builder = null;
-        foreach ($this->cacheFiles() as $file) {
-            $cache = new ConfigCache($file, true);
+        foreach ($this->cacheFiles($class) as $file) {
+            // A release's files change only with its build, which names the file: no file of it to watch.
+            $cache = new ConfigCache($file, !$release);
             if ($cache->isFresh()) {
                 return self::requireContainer($cache->getPath());
             }
             if ($builder === null) {
-                $builder = self::buildContainer($this->context->dir);
+                $builder = self::buildContainer($this->context->dir, $companions);
                 $builder->compile();
             }
             try {
-                self::writeContainer($builder, \dirname($cache->getPath()), self::DEV_CONTAINER_CLASS, $cache);
+                self::writeContainer($builder, \dirname($cache->getPath()), $class, $cache);
                 if (str_starts_with($cache->getPath(), CacheFolders::root() . '/')) {
                     CacheFolders::protect(CacheFolders::root());
                 }
@@ -206,13 +221,13 @@ final class Kernel
      * request runs on it. Written out and loaded as the release's own is, not run on the builder: the builder writes
      * a lazy service's code as text at run time, which names a library's class without the release's prefix.
      */
-    public static function shellContainer(string $pluginDir): SymfonyContainer
+    public static function shellContainer(string $pluginDir, ?Companions $companions = null): SymfonyContainer
     {
         // Building it takes more than the 128 MB a site often allows: as much as WordPress gives its own heavy work.
         if (\function_exists('wp_raise_memory_limit')) {
             wp_raise_memory_limit('cli');
         }
-        $builder = self::buildContainer($pluginDir);
+        $builder = self::buildContainer($pluginDir, $companions);
         $builder->addCompilerPass(new EveryServiceReachable(), PassConfig::TYPE_BEFORE_REMOVING);
         $builder->compile();
 
@@ -239,14 +254,15 @@ final class Kernel
      *
      * @return list<string>
      */
-    private function cacheFiles(): array
+    private function cacheFiles(string $class): array
     {
-        $files = [$this->context->path(self::DEV_CONTAINER_FILE)];
+        $name = $class === self::DEV_CONTAINER_CLASS ? 'container.php' : 'container-' . substr($class, \strlen(self::DEV_CONTAINER_CLASS)) . '.php';
+        $files = [\dirname($this->context->path(self::DEV_CONTAINER_FILE)) . '/' . $name];
         if (\defined('WP_CONTENT_DIR')) {
             // Not where every user on the server may write: the container is included as found (CacheFolders).
             $folder = CacheFolders::root() . '/' . CacheFolders::CONTAINER . '/' . substr(hash('sha256', $this->context->dir), 0, 16);
             if (CacheFolders::trusted($folder)) {
-                $files[] = $folder . '/container.php';
+                $files[] = $folder . '/' . $name;
             }
         }
 
