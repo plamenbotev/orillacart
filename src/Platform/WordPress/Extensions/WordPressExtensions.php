@@ -56,6 +56,7 @@ use OrillaCart\Extension\Version;
 use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
+use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
@@ -468,6 +469,17 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return ($this->productLanguages)();
     }
 
+    public function add(string $class, \Closure $make): void
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Add a class on the %s action.', self::ACTION));
+        }
+        if (isset($this->parts->handlers[$class])) {
+            throw new \LogicException(\sprintf('The class %s was given to the shop already.', $class));
+        }
+        $this->parts->handlers[$class] = AddedClass::handlers($class, $make);
+    }
+
     public function log(): Log
     {
         return new ExtensionLog($this->logger);
@@ -647,10 +659,21 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             if (\function_exists('do_action')) {
                 HookCallbacks::guard(self::ACTION, fn(\Closure $register, mixed $callback) => $this->whole($register, HookCallbacks::describe($callback)));
                 do_action(self::ACTION, $this);
+                $this->listen();
                 $this->heard = array_fill_keys(array_keys(HookCallbacks::of(self::ACTION)), true);
             }
         } finally {
             $this->collecting = false;
+        }
+    }
+
+    /** The add-ons' handlers hear of the shop's events from now on, each as a callback of its WordPress action. */
+    private function listen(): void
+    {
+        foreach ($this->parts->handlers as $handlers) {
+            foreach ($handlers as $handler) {
+                add_action(WordPressActionBridge::PREFIX . $handler->event->value, $handler, 10, $handler->arguments);
+            }
         }
     }
 

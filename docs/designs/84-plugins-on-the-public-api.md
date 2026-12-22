@@ -1,7 +1,7 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
 Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
-plugin's failure stays its own (1295).
+plugin's failure stays its own (1295); `add()` and the attribute for events (1294).
 
 ## Why
 
@@ -49,7 +49,7 @@ not know the plugin's classes. So the API has attributes that belong to it and d
 ```php
 final class Appointments
 {
-    #[OnEvent('order_paid', background: true)]
+    #[OnEvent(ShopEvent::OrderPaid, background: true)]
     public function book(int $order): void { … }
 
     #[Route('GET', '/appointments', capability: …)]

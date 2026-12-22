@@ -59,6 +59,8 @@ final class Version
      * 37: a courier's sure refusal of a booking, after which the shop lets the items go (Shipping\ShipmentRefused).
      * 38: reading the categories and attribute sets a part at a time (Catalog\Categories::slice,
      * Catalog\AttributeSets::slice).
+     * 39: a class whose attributes say what it does (Registry::add), and hearing of the shop's events by one
+     * (Event\OnEvent, Event\ShopEvent).
      */
-    public const int CURRENT = 38;
+    public const int CURRENT = 39;
 }

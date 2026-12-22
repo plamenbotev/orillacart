@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress;
 
+use OrillaCart\Platform\WordPress\Extensions\AddedHandler;
+
 /**
  * The callbacks other plugins hooked on one of the shop's actions, each run on its own (design 84): one that throws
  * is reported and stops neither the others nor the shop's work. WordPress itself runs them one after the other, so
@@ -54,6 +56,7 @@ final class HookCallbacks
             return match (true) {
                 \is_string($callback) => $callback,
                 \is_array($callback) && \count($callback) === 2 && \is_string($callback[1]) => (\is_object($callback[0]) ? $callback[0]::class : (\is_string($callback[0]) ? $callback[0] : '?')) . '::' . $callback[1],
+                $callback instanceof AddedHandler => $callback->name(),
                 $callback instanceof \Closure => self::closureAt(new \ReflectionFunction($callback)),
                 \is_object($callback) => $callback::class,
                 default => 'an unknown callback',

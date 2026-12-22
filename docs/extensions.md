@@ -46,7 +46,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   orders (`CreatesOrders::quote`); 28 since site blocks that hold blocks, know where they are and have an editing
   screen (`PlacedSiteBlock`), a block's own kinds of settings (`Setting::BLOCK_TYPES`) and block patterns
   (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
-  (`Orders::search` with an `OrderQuery`).
+  (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1039,7 +1039,9 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_order_changed` | order number (its items, its customer's details or whose order it is) |
 | `orillacart_order_refunded` | order number, amount, whether it is now refunded in full |
 | `orillacart_order_note_added` | order number, the note, whether it is for the customer |
+| `orillacart_order_needs_attention` | order number, the reason |
 | `orillacart_order_deleted` | order number |
+| `orillacart_agent_checkout_completed` | order number, the AI agent's platform: a buyer placed the order it prepared |
 | `orillacart_product_changed` | product id |
 | `orillacart_catalog_items_removed` | product ids, variation ids, option ids |
 | `orillacart_stock_changed` | item (`product:12`, `variation:30`, `option:7`), how many could be sold before and after (null: unlimited) |
@@ -1051,6 +1053,30 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_cart_item_removed` | product id, variation id, the quantity it had, customer id |
 | `orillacart_order_paid` | order number |
 | `orillacart_product_viewed` | product id, customer id (null for a guest); not for pages a page cache serves: count those in the browser (below) |
+
+A class of the add-on's own can hear of them by an attribute instead (version 39). `Event\ShopEvent` lists the events,
+so a misspelt one is an error in your editor:
+
+```php
+use OrillaCart\Extension\Event\{OnEvent, ShopEvent};
+
+final class Appointments
+{
+    public function __construct(private Calendar $calendar) {}
+
+    #[OnEvent(ShopEvent::OrderPaid)]
+    public function book(int $order): void { … }
+}
+
+add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $registry->add(Appointments::class, static fn(): Appointments => new Appointments(new Calendar()));
+});
+```
+
+The method takes the event's values in the order above, as many as it needs. The shop asks for the object the first
+time something happens, at most once a request, and never if nothing does; make it with `new` or take it from a
+container of your own. The handlers are connected when add-ons register, by `wp_loaded`: hook the WordPress action
+itself for what may happen earlier in a request. A library's attributes, such as Symfony's, tell the shop nothing.
 
 | filter | value | arguments |
 |---|---|---|

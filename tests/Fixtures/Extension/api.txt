@@ -1,4 +1,4 @@
-version 38
+version 39
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -340,6 +340,34 @@ OrillaCart\Extension\Customer\NewCustomer::$lastName: string readonly
 OrillaCart\Extension\Customer\NewCustomer::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
 OrillaCart\Extension\Customer\NewCustomer::$test: bool readonly
 OrillaCart\Extension\Customer\NewCustomer::__construct(string $email, string $firstName = optional, string $lastName = optional, ?OrillaCart\Extension\Order\OrderAddress $billing = optional, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, bool $test = optional): mixed
+OrillaCart\Extension\Event\OnEvent is final readonly class
+OrillaCart\Extension\Event\OnEvent::$event: OrillaCart\Extension\Event\ShopEvent readonly
+OrillaCart\Extension\Event\OnEvent::__construct(OrillaCart\Extension\Event\ShopEvent $event): mixed
+OrillaCart\Extension\Event\ShopEvent is enum implements BackedEnum, UnitEnum
+OrillaCart\Extension\Event\ShopEvent::$name: string readonly
+OrillaCart\Extension\Event\ShopEvent::$value: string readonly
+OrillaCart\Extension\Event\ShopEvent::AgentCheckoutCompleted case = "agent_checkout_completed"
+OrillaCart\Extension\Event\ShopEvent::CartItemAdded case = "cart_item_added"
+OrillaCart\Extension\Event\ShopEvent::CartItemChanged case = "cart_item_changed"
+OrillaCart\Extension\Event\ShopEvent::CartItemRemoved case = "cart_item_removed"
+OrillaCart\Extension\Event\ShopEvent::CatalogItemsRemoved case = "catalog_items_removed"
+OrillaCart\Extension\Event\ShopEvent::OrderChanged case = "order_changed"
+OrillaCart\Extension\Event\ShopEvent::OrderDeleted case = "order_deleted"
+OrillaCart\Extension\Event\ShopEvent::OrderNeedsAttention case = "order_needs_attention"
+OrillaCart\Extension\Event\ShopEvent::OrderNoteAdded case = "order_note_added"
+OrillaCart\Extension\Event\ShopEvent::OrderPaid case = "order_paid"
+OrillaCart\Extension\Event\ShopEvent::OrderPlaced case = "order_placed"
+OrillaCart\Extension\Event\ShopEvent::OrderRefunded case = "order_refunded"
+OrillaCart\Extension\Event\ShopEvent::OrderStatusChanged case = "order_status_changed"
+OrillaCart\Extension\Event\ShopEvent::PriceRulesChanged case = "price_rules_changed"
+OrillaCart\Extension\Event\ShopEvent::ProductChanged case = "product_changed"
+OrillaCart\Extension\Event\ShopEvent::ProductViewed case = "product_viewed"
+OrillaCart\Extension\Event\ShopEvent::SettingsChanged case = "settings_changed"
+OrillaCart\Extension\Event\ShopEvent::StockChanged case = "stock_changed"
+OrillaCart\Extension\Event\ShopEvent::TaxRatesChanged case = "tax_rates_changed"
+OrillaCart\Extension\Event\ShopEvent::cases(): array static
+OrillaCart\Extension\Event\ShopEvent::from(string|int $value): static static
+OrillaCart\Extension\Event\ShopEvent::tryFrom(string|int $value): ?static static
 OrillaCart\Extension\FailsClosed is interface
 OrillaCart\Extension\Home\HomeContributor is interface
 OrillaCart\Extension\Home\HomeContributor::id(): string
@@ -694,6 +722,7 @@ OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException
 OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
 OrillaCart\Extension\ProviderUnavailable::__construct(string $provider, string $detail, ?Throwable $previous = optional): mixed
 OrillaCart\Extension\Registry is interface
+OrillaCart\Extension\Registry::add(string $class, Closure $make): void
 OrillaCart\Extension\Registry::addressCheck(OrillaCart\Extension\Checkout\AddressCheck $check): void
 OrillaCart\Extension\Registry::assistantTool(OrillaCart\Extension\Assistant\AssistantTool $tool): void
 OrillaCart\Extension\Registry::attributeSets(): OrillaCart\Extension\Catalog\AttributeSets

@@ -89,4 +89,6 @@ final class RegisteredParts
     public array $untrustedFolders = [];
     /** @var array<string, TemplateFilter> */
     public array $templateFilters = [];
+    /** @var array<string, list<AddedHandler>> by the class added */
+    public array $handlers = [];
 }

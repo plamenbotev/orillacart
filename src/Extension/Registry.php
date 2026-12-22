@@ -171,6 +171,18 @@ interface Registry
     /** Renders the storefront's templates as the shop does. Since version 24. */
     public function templates(): Templates;
 
+    /**
+     * A class of the add-on's own, whose attributes say what its methods do: hear of the shop's events
+     * (Event\OnEvent). The shop calls $make for its object the first time one is needed, at most once a request: the
+     * add-on makes it as it likes, with `new` or from a container of its own. Since version 39.
+     *
+     *     $registry->add(Appointments::class, static fn(): Appointments => new Appointments());
+     *
+     * @param class-string $class
+     * @param \Closure(): object $make
+     */
+    public function add(string $class, \Closure $make): void;
+
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;
 }
