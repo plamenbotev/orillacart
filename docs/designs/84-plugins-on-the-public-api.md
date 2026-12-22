@@ -25,8 +25,11 @@ that may use any class of the core breaks when the core changes inside.
    Extensions does ("The companion goes last", below), and one container is left.
 2. **Other plugins give and take only through the public API**, `OrillaCart\Extension`: versioned, and changed only
    by adding. What the registry hands out (`orders()`, `emails()`…) is made by the core's container behind it.
-3. **How a plugin makes its own objects is its own business**: with `new`, or with a container of its own, into
-   which it may put what the registry hands out.
+3. **How a plugin makes its own objects is its own business**: with `new`, or with a container of its own, built and
+   shipped with it. What the registry hands out can be services of that container, so its classes ask for the shop's
+   `Orders` or `Emails` in their constructors as for its own; a small helper names them for the plugin (PLAN 1304).
+   They are the public API's types and nothing else: no container reaches the core's inside, nor another plugin's.
+   Two plugins that work together do it through events of their own (1300).
 
 A plugin can add to the shop, influence what the shop decides where the shop asks, and replace the parts made to be
 replaced (a tax service, templates). It cannot replace a service inside the core or change the core's tables. What

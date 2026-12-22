@@ -1828,7 +1828,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
 | ✅ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
 | ✅ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |
-| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own, tested with the shop; the add-on guide follows it | |
+| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own whose classes ask for the shop's public API in their constructors, tested with the shop; the add-on guide follows it | |
 | ⬜ | 1305 | P2 | OrillaCart Extensions gets a container of its own, and the way companions join the core's container is removed: one container is left. After 1307–1314 | |
 | ⬜ | 1306 | P2 | On a network, a second site brought up in the same request connects the plugins' event handlers again, so one event could be heard twice | |
 | ⬜ | 1307 | P2 | A check lists the 113 classes of the core's inside that OrillaCart Extensions uses; it may only get shorter. What the API answers already moves to it at once | |
