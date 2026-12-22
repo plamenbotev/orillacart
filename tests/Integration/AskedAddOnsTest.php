@@ -52,7 +52,7 @@ final class AskedAddOnsTest extends RestTestCase
 
         AskedAddOn::$answer = null;
         self::assertSame(204, $this->request('DELETE', "/orders/{$order}", nonce: true)->get_status());
-        self::assertSame(["cancel_order {$order}", "cancel_order {$order}", "delete_order {$order}", "delete_order {$order}"], AskedAddOn::$asked);
+        self::assertSame(["place_order {$order}", "cancel_order {$order}", "cancel_order {$order}", "delete_order {$order}", "delete_order {$order}"], AskedAddOn::$asked);
     }
 
     public function testAnAddOnThatCallsOutWhileAskedCountsAsANo(): void

@@ -28,6 +28,17 @@ interface Store
     public function setFields(ShopRecord $record, int $id, array $values): void;
 
     /**
+     * Adds to a number field, at once for everyone: two adding together both count, and one that is not set counts from
+     * 0. Take away with a number below 0 and look at the answer: below 0 there was not enough, so throw, and the
+     * transaction it is in keeps nothing. Since version 43.
+     *
+     * @return int|float what it is now
+     *
+     * @throws \InvalidArgumentException for a field that is no number, a sum it does not take, or a record that is not in the shop
+     */
+    public function increment(ShopRecord $record, int $id, string $field, int|float $by = 1): int|float;
+
+    /**
      * The add-on's objects of a kind declared without a class, as values by field.
      *
      * @return Objects<array<string, mixed>>

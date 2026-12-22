@@ -66,6 +66,7 @@ use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Rest\Route;
+use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\SettingRules;
@@ -145,6 +146,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): Requests       $web            a closure, as orders (design 84)
      * @param \Closure(): Secrets        $secrets        a closure, as orders (design 84)
      * @param \Closure(): SettingRules   $settingRules   a closure, as orders (design 84)
+     * @param \Closure(): SavedSettings  $savedSettings  a closure, as orders (design 84)
      * @param \Closure(): AddOnMarkups   $markups        a closure, as orders (design 84)
      */
     public function __construct(
@@ -195,6 +197,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $secrets,
         #[AutowireServiceClosure(AddOnSettingRules::class)]
         private readonly \Closure $settingRules,
+        #[AutowireServiceClosure(AddOnSavedSettings::class)]
+        private readonly \Closure $savedSettings,
         #[AutowireServiceClosure(AddOnMarkups::class)]
         private readonly \Closure $markups,
         #[AutowireServiceClosure(WordLists::class)]
@@ -882,6 +886,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function settingRules(): SettingRules
     {
         return self::given($this->settingRules, SettingRules::class);
+    }
+
+    public function savedSettings(): SavedSettings
+    {
+        return self::given($this->savedSettings, SavedSettings::class);
     }
 
     /**

@@ -24,6 +24,7 @@ use OrillaCart\Ordering\Application\Dto\NewOrder;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Ordering\Application\PaidOnWord;
 use OrillaCart\Ordering\Domain\WhoIsTold;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Settings\Application\SettingsService;
@@ -58,6 +59,7 @@ final readonly class ManualOrders
         private Languages $languages,
         private VatNumbers $vatNumbers,
         private CheckoutFields $fields,
+        private PaidOnWord $paidOnWord,
     ) {}
 
     /**
@@ -114,7 +116,10 @@ final readonly class ManualOrders
      *                               staff, or on a network for a user of another site
      * @throws CheckoutRuleViolation for an unknown address, items that cannot be ordered, stock that ran out,
      *                               a missing shipping rate, a payment method the shop does not offer, or
-     *                               a price an add-on that fails closed could not set
+     *                               a price an add-on that fails closed could not set; or for one placed as paid
+     *                               that nobody's word is enough for, or not this person's (PaidOnWord)
+     *
+     * @param int|null $userId who takes the order; null for an add-on
      */
     public function create(CreateOrder $command, ?int $userId): OrderView
     {
@@ -147,6 +152,11 @@ final readonly class ManualOrders
         $first = $this->pricing->price($request);
         $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
         $answers->seal();
+        // Asked of the products as priced, whichever language's the caller named.
+        $refusal = $command->paid && !$test ? $this->paidOnWord->refusal(array_map(static fn(array $line): int => $line['quote']->productId, $first['lines']), $userId) : null;
+        if ($refusal !== null) {
+            throw new CheckoutRuleViolation($refusal, 'orillacart_not_paid_on_word');
+        }
         $failed = $this->failures->mark();
         // In the site's language, which the order has for its emails, whichever the admin's is (design 51).
         $order = $this->languages->in(null, fn(): OrderView => $this->transactions->run(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test, $first): OrderView {

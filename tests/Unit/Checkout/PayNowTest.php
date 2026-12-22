@@ -11,7 +11,12 @@ use OrillaCart\Checkout\Application\Dto\PayOrder;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Extension\Checkout\Fee;
+use OrillaCart\Extension\Checkout\FeeQuery;
+use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Ordering\Application\Dto\OrderView;
+use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
@@ -166,6 +171,44 @@ final class PayNowTest extends TestCase
             self::assertSame('orillacart_earlier_payment_open', $e->errorCode);
         }
         self::assertCount(2, $this->shop->payPalApi->created);
+    }
+
+    public function testAWayToPayThatCostsAnAddOnsFeeIsNotOfferedForAnOrderPricedWithoutIt(): void
+    {
+        $this->shop->paymentMethods->update('cash_on_delivery', new SavePaymentMethod('Cash', true, 3));
+        $fee = new class implements OrderFee {
+            public bool $fails = false;
+
+            public function id(): string
+            {
+                return 'cod';
+            }
+
+            public function fee(FeeQuery $query): ?Fee
+            {
+                if ($this->fails) {
+                    throw new \RuntimeException('down');
+                }
+
+                return $query->paymentMethod === 'cash_on_delivery' ? new Fee('Cash on delivery', '2.50') : null;
+            }
+        };
+        $this->shop->extensions->fees[] = $fee;
+        $byTransfer = $this->shop->orders->order($this->place('bank_transfer')->number);
+        $byCash = $this->shop->orders->order($this->place('cash_on_delivery')->number);
+        $offered = fn(OrderView $order): array => array_map(static fn(PaymentOptionView $method): string => $method->gateway, $this->shop->payNow->methods($order));
+
+        self::assertSame(['stripe', 'bank_transfer'], $offered($byTransfer));
+        self::assertSame(['cash_on_delivery'], $offered($byCash));
+        try {
+            $this->shop->payNow->pay($this->shop->receipts->issue($byTransfer->number), new PayOrder('cash_on_delivery'));
+            self::fail('paid in a way that costs more than the order was priced with');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_payment_required', $e->errorCode);
+        }
+
+        $fee->fails = true;
+        self::assertSame(['bank_transfer'], $offered($byTransfer), 'what it would cost is not known now');
     }
 
     private function place(string $payment): PlacedOrderView

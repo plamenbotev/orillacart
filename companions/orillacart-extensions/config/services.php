@@ -28,6 +28,7 @@ use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\RunningExtensions;
 use OrillaCartExtensions\Packages\Application\ShownSlots;
 use OrillaCartExtensions\Packages\Application\SiteWords;
+use OrillaCartExtensions\Packages\Application\TakenWithOrders;
 use OrillaCartExtensions\Packages\Application\TemplateWords;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageStates;
@@ -159,6 +160,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Built when first asked for: the package service needs what needs these functions.
     $services->get(ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
+    $services->get(TakenWithOrders::class)->arg('$packages', service_closure(PackageService::class));
     // The registry asks the extensions what they register, which needs this.
     $services->get(ExtensionMarkup::class)->arg('$registry', service_closure(Registry::class));
 };

@@ -19,6 +19,7 @@ use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\SettingsTestView;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -74,12 +75,13 @@ final readonly class PaymentMethodService
         $found = $this->gateways->get($gateway);
         $texts = $command->translations === null ? [] : $this->translations->check(PaymentMethodTranslations::TYPE, $command->translations);
         $method = $this->method($found);
-        $settings = SettingValues::accept($found->settings(), $method->settings(), $command->settings, $found->defaultName());
+        $settings = SettingValues::accept($found->settings(), self::saved($found, $method)->all(), $command->settings, $found->defaultName());
         $missing = $command->active ? new Settings($settings)->missing($found->settings()) : null;
         if ($missing !== null) {
             throw new PaymentRuleViolation('%1$s needs "%2$s" before it can be turned on.', 'orillacart_payment_method_incomplete', values: [$command->name, $missing->label]);
         }
         $method->change($command->name, $command->active, $command->position, $command->countries, new PaymentMethodTexts($command->instructions, $command->receiptNote), $settings);
+        $method->holdSettingsFor(HeldSettings::holder($found));
         $method->chargeFee(Money::of($command->fee), $command->feePercent, $command->feeLabel);
         // The method and its words' translations together, or neither; a new method has its id once saved.
         $this->transactions->run(function () use ($method, $texts): void {
@@ -102,10 +104,28 @@ final readonly class PaymentMethodService
         if (!$found instanceof TestsSettings) {
             throw new PaymentRuleViolation('%s cannot test its settings.', 'orillacart_payment_method_untestable', values: [$found->defaultName()]);
         }
-        $settings = SettingValues::accept($found->settings(), $this->method($found)->settings(), $command->settings, $found->defaultName());
+        $settings = SettingValues::accept($found->settings(), self::saved($found, $this->method($found))->all(), $command->settings, $found->defaultName());
         $problem = $found->test(new Settings($settings));
 
         return new SettingsTestView($problem === null, $problem);
+    }
+
+    /** Extension\SavedSettings::forget(), for the ways to pay. */
+    public function forgetSettingsOf(string $holder): void
+    {
+        $this->transactions->run(function () use ($holder): void {
+            foreach ($this->methods->all() as $method) {
+                if ($method->settingsHolder() === $holder) {
+                    $method->forgetSettings();
+                    $this->methods->save($method);
+                }
+            }
+        });
+    }
+
+    private static function saved(PaymentGateway $gateway, PaymentMethod $method): Settings
+    {
+        return Gateways::settings($gateway, $method) ?? new Settings([]);
     }
 
     private function method(PaymentGateway $gateway): PaymentMethod
@@ -116,12 +136,13 @@ final readonly class PaymentMethodService
 
     private function view(PaymentGateway $gateway, PaymentMethod $method): PaymentMethodView
     {
-        [$settings, $secretsSet] = SettingValues::shown($gateway->settings(), $method->settings());
+        $saved = self::saved($gateway, $method);
+        [$settings, $secretsSet] = SettingValues::shown($gateway->settings(), $saved->all());
 
         return new PaymentMethodView(
             $gateway->id(),
             $method->name(),
-            $method->isActive(),
+            $method->isActive() && Gateways::settings($gateway, $method) !== null,
             $method->position(),
             $method->countries(),
             $method->instructions(),
@@ -129,7 +150,7 @@ final readonly class PaymentMethodService
             $settings,
             $secretsSet,
             $gateway->settings(),
-            $gateway->notReady(new Settings($method->settings()), $this->shop->current()->currency, $this->shop->current()->priceDecimals),
+            $gateway->notReady($saved, $this->shop->current()->currency, $this->shop->current()->priceDecimals),
             $gateway instanceof HandlesNotifications ? $this->urls->notificationUrl($gateway->id()) : null,
             (string) $method->fee(),
             $method->feePercent(),

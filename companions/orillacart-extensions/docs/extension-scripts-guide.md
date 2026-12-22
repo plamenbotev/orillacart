@@ -414,7 +414,9 @@ fn safely(number) {
 ```
 
 **Budgets.** One run has 100 000 steps (every loop iteration and call is a step), 2 seconds, 16 MB of values held
-at once, 5 000 calls, 5 HTTP calls, 5 emails and 50 queries (each `objects.*` query, find, count, create, update or
+at once, 5 000 calls, 5 HTTP calls, 5 emails and 50 queries, five more for
+each item when it is asked about a cart or an order (`cart_rule`, `order_fee`, `order_adjuster`), however many it
+holds (a query is each `objects.*` query, find, count, create, update or
 delete, and each `shop.*.find` or `shop.orders.create`). A call is a function that reaches the shop or past it
 (`shop.orders.find()`, `cache.get()`, `http.get()`); what only works a value out of its arguments is a step:
 the functions without a namespace (`len()`, `str()`, `money()`, `min()`), `json`, `time`, `regex`, `crypto`,
@@ -447,6 +449,8 @@ snake_case keys and money as money; it answers with a constructor from the match
 well-formed values. A handler the contract does not require may be left out.
 
 ### Payment gateways
+
+A gateway asks for `needs: { payments: take }`: the manager who enables it reads that it takes customers' payments.
 
 ```
 payment_gateway "payfast" {
@@ -487,9 +491,15 @@ payment_gateway "payfast" {
     return payment.pending(reference)
   }
   fn refund(request, settings) {
-    let answer = http.post("https://api.payfast.example/refunds", { json: { transaction: request.transaction_id, amount: str(request.amount) } })
-    if answer.status != 200 { fail refused("PayFast refused the refund: " ~ answer.json.message) }
-    return payment.refunded(request.reference, answer.json.id, request.amount)
+    # request.id is the same each time the shop tries this refund: with it the provider never pays it twice.
+    let answer = http.post("https://api.payfast.example/refunds", {
+      json: { transaction: request.transaction_id, amount: str(request.amount), currency: request.currency },
+      headers: { Authorization: "Bearer " ~ settings.api_key, "Idempotency-Key": request.id },
+    })
+    if answer.status in [200, 201] { return payment.refund_done(answer.json.id) }
+    # Refused only when the provider says so. After any other answer the money may have moved: the refund waits.
+    if answer.status in [400, 404, 422] { fail refused("PayFast refused the refund: " ~ (answer.json.message ?? "no reason given")) }
+    fail unavailable("PayFast did not say whether it made the refund")
   }
 }
 ```
@@ -502,7 +512,7 @@ payment_gateway "payfast" {
 | `returned(reference, back, settings)`        | as above                                                                                                                                                                                                                                                           | a `payment.*` outcome                                                          |
 | `notified(notification, settings)`           | `notification`: headers (lower-case names), body, raw (the body as sent), json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
 | `check(reference, transaction_id, settings)` | what the shop knows                                                                                                                                                                                                                                                | a `payment.*` outcome                                                          |
-| `refund(request, settings)`                  | `request`: id, order_number, reference, transaction_id, amount, currency, reason                                                                                                                                                                                   | `payment.refunded(…)`, `payment.refund_pending(…)` or `payment.refund_done(…)` |
+| `refund(request, settings)`                  | `request`: id, order_number, reference, transaction_id, amount, currency, reason                                                                                                                                                                                   | `payment.refund_done(refund_id)`, or `payment.refund_pending(refund_id)` when the provider makes it later. `fail refused(…)` only when the provider says no; anything else is `fail unavailable(…)`, and the shop tries again with the same `id` |
 
 A scripted gateway's notifications are not taken at their word. The `notification_url` the shop hands `start`
 carries a key of the shop's for the gateway (`?key=…`); give the provider that address exactly, as the payment
@@ -597,19 +607,56 @@ order_adjuster "loyalty" {
 }
 ```
 
+**What a discount uses up is taken with the order.** An adjuster that takes something off for what the customer has
+with it (points, a balance, a voucher of its own) says so in `take(order)`. The shop calls it while the order is being
+placed, and only when the order holds adjustments of this adjuster:
+
+```
+fields on customer { credit: number { label: "Credit" } }
+
+order_adjuster "credit" {
+  fn adjust(query) {
+    if query.customer_id == null { return [] }
+    let credit = fields.get("customer", query.customer_id, "credit") ?? 0
+    return credit > 0 ? [price.adjustment("Credit", money(credit * -1))] : []
+  }
+  fn take(order) {
+    for change in order.adjustments {
+      let left = fields.increment("customer", order.customer_id, "credit", num(change.amount))
+      if left < 0 { return "Your credit was used in another order. Look at the total again." }
+    }
+    return null
+  }
+}
+```
+
+What `take` writes is saved with the order or not at all, so two orders placed at once cannot spend the same credit:
+`fields.increment()` adds for one at a time, and the one that finds too little answers why, which the customer reads,
+and is not placed. If `take` breaks, the order is not placed either. It cannot use `http`: the shop's own work waits for
+it. Never take in `on order_placed` or `on order_paid`: those run later, when the order stands already.
+
 `query.fields` are the answers given so far to checkout's questions (the extension's own `checkout_field`s and the
 shop's forms), by field id, as text: a ticked box is `"1"`, one left unticked is absent. The checkout prices the
 order again whenever a box is ticked or a choice made (not at every text answer: the totals would redraw at each
 field), so a `checkout_field "use_points" { kind: checkbox }` switches a discount on: `if (query.fields.use_points ?? "") == "1" { … }`. An order the shop edits brings its own answers.
 What the adjuster took off is on the placed order's lines, under `adjustments` (§8, "The order map"), with the
-adjuster's id as `source`: `on order_paid` can then settle what was spent.
+adjuster's id as `source`.
 
 | Declaration             | Receives                                                                                                | Answers                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `cart_rule.check`       | the cart: customer_id, currency, lines[{id, product_id, variation_id, sku, name, quantity, unit_price}] | a list of `cart.refuse(message)` and `cart.refuse_line(line_id, message)`; empty or null for none |
 | `order_fee.fee`         | `query`: items, subtotal, shipping, shipping_option, payment_method, country, customer_id, currency     | `fee.of(label, amount, taxable?, tax_group_id?, as_line?)` or null                                |
 | `price_adjuster.adjust` | `query`: product_id, variation_id, quantity, customer_id, price, regular_price, currency                | the new price (money or text), or null to leave it                                                |
+| `order_adjuster.take`   | `order`: number, customer_id, currency, test, adjustments[{label, amount, reason}]                      | null, or why the order cannot be placed                                                           |
 | `order_adjuster.adjust` | `query`: lines, currency, customer_id, email, order_number, fields                                      | a list of `price.adjustment(label, amount, line?, reason?)`, negative to take off                 |
+
+- `price_adjuster`, `order_adjuster` and `order_fee` set what customers pay, down to nothing: they ask for
+  `needs: { prices: change }`, and the manager reads so when enabling.
+- **When one fails.** A cart that a `cart_rule` could not check (it broke, ran out of its budget or said
+  `unavailable`) cannot be ordered until it answers, and the owner is told: otherwise a cart it breaks on would be
+  the way past it. A rule that would rather let the cart through catches the failure and answers `[]`; keep what it
+  needs of a service in `cache.set` and `objects`, for a run makes at most 5 HTTP calls. A price, a fee or an
+  adjustment that fails is left out, and the order says so.
 
 ### Checkout fields, order actions, columns and filters
 
@@ -1727,7 +1774,8 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*
   takes `--replace`; the REST API replaces through `POST /addons/extensions/<id>/upload` or `/addons/extensions/<id>/import`
   (an assistant's tool for these asks the owner). The id is only a name the files give themselves, and the files
   that take it get the extension's settings, records and jobs, so its secrets are forgotten, and with them what it
-  kept with `cache.*` (a provider's token got with those secrets), unless you say the file is a new version of the
+  kept with `cache.*` (a provider's token got with those secrets) and what the shop saved for its payment gateways and
+  shipping methods, which are then off until they are set up again, unless you say the file is a new version of the
   same extension (the screen's checkbox, `--keep-secrets`, `keep_secrets=1`). It
   keeps running its old files, under their name, until enabled again, and keeps a version of the change. Records
   and field values are exported separately from `/addons/extensions/<id>/data`.

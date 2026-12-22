@@ -25,7 +25,7 @@ final readonly class ScriptReference
         'cart_rule "id" { fn check(cart) }' => 'refusals of a cart, with cart.refuse() and cart.refuse_line()',
         'order_fee "id" { fn fee(query) }' => 'a fee on the order, with fee.of()',
         'price_adjuster "id" { fn adjust(query) }' => 'a product\'s price for a shopper',
-        'order_adjuster "id" { fn adjust(query) }' => 'amounts added to or taken off an order, with price.adjustment()',
+        'order_adjuster "id" { fn adjust(query), fn take(order) }' => 'amounts added to or taken off an order, with price.adjustment()',
         'checkout_field "id" { label, kind, section, required, choices, help, longest; fn check(answer, context) }' => 'a field at checkout',
         'order_action "id" { label; fn available(order); fn run(order) }' => 'a button on an order',
         'order_column "id" { label; fn value(order) }, product_column "id" { label; fn value(item) }' => 'columns of the exports',
@@ -111,6 +111,21 @@ final readonly class ScriptReference
         };
     }
 
+    /**
+     * The permission a declaration needs for the money it moves, and what it does: the manager who enables the
+     * extension reads that it sets what customers pay, or takes it. Null for one that does neither.
+     *
+     * @return array{string, string}|null
+     */
+    public static function moneyNeeds(string $kind): ?array
+    {
+        return match ($kind) {
+            'price_adjuster', 'order_adjuster', 'order_fee' => ['prices:change', 'changes what customers pay'],
+            'payment_gateway' => ['payments:take', 'takes customers\' payments'],
+            default => null,
+        };
+    }
+
     /** What the storefront passes each slot, as `context.arguments` of `slot "<name>" fn(context)`. */
     public const array SLOTS = [
         'product_before_form' => '[product id]: the product shown',
@@ -135,6 +150,7 @@ final readonly class ScriptReference
      */
     public const array HANDLERS = [
         'order_adjuster.adjust(query)' => 'needs customers: read. query: { lines[{index, product_id, variation_id, name, quantity, net}], currency, customer_id, email, order_number, fields }; fields are the answers so far to checkout\'s questions by field id as text (a ticked box "1", an unticked one absent; the checkout prices again when a box or choice changes; an edited order brings its own). Answers a list of price.adjustment(label, amount, line?, reason?), amount below zero to take off. The order keeps each as an adjustment with this adjuster\'s id as source.',
+        'order_adjuster.take(order)' => 'called when an order this adjuster changed the price of is placed, with it: what it writes is saved with the order or not at all. order: { number, customer_id, currency, test, adjustments[{label, amount, reason}] }, its own adjustments. Take here what they were given for: fields.increment("customer", order.customer_id, "points", points * -1), then answer text when the sum fell below 0. Answers null, or why the order cannot be placed, which the customer reads. http cannot be used in it (jobs.push can).',
         'price_adjuster.adjust(query)' => 'query: { product_id, variation_id, quantity, customer_id, price, regular_price, currency }. Answers the new price (money or text) or null.',
         'order_fee.fee(query)' => 'query: { items[{product_id, variation_id, name, quantity, unit_price, total}], subtotal, shipping, shipping_option, payment_method, country, customer_id, currency }. Answers fee.of(label, amount, taxable?, tax_group_id?, as_line?) or null.',
         'cart_rule.check(cart)' => 'cart: { customer_id, currency, lines[{id, product_id, variation_id, sku, name, quantity, unit_price}] }. Answers a list of cart.refuse(message) and cart.refuse_line(line_id, message), empty or null for none.',
@@ -177,6 +193,8 @@ final readonly class ScriptReference
         'products: publish' => 'shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose',
         'customers: read' => 'shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
+        'prices: change' => 'price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing',
+        'payments: take' => 'payment_gateway: the extension takes customers\' payments, and says which orders are paid',
         'email: send' => 'shop.email.send: email in the shop\'s layout, from its address, five a run',
         'http: ["host.example", …]' => 'http.* calls to those hosts over HTTPS; the manager grants each host',
         'embed: ["host.example", …]' => 'the sites whose pages, pictures and films the extension\'s frames show, with an ordinary <iframe>, <img>, <video> or <audio>, over HTTPS; the manager grants each host',
@@ -199,6 +217,7 @@ final readonly class ScriptReference
         'calls' => 5000,
         'http_calls' => 5,
         'queries' => 50,
+        'queries_per_item' => 5,
         'emails' => 5,
         'emails_per_hour' => 50,
         'http_calls_per_hour' => 500,

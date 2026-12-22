@@ -48,6 +48,10 @@ class Carrier
     #[ORM\Column(type: 'sealed_json')]
     private array $methodSettings = [];
 
+    /** Whose the method's settings are (Extension\SettingsHolder); empty for a method that needs not say. */
+    #[ORM\Column(length: 120, options: ['default' => ''])]
+    private string $methodSettingsHolder = '';
+
     /** @var list<array{id: string, name: string, address: string, hours: string, fee: string}> where customers collect orders, for the shop's own pickup */
     #[ORM\Column(type: 'json')]
     private array $pickupLocations = [];
@@ -191,6 +195,24 @@ class Carrier
             $this->rates->clear();
             $this->pickupLocations = [];
         }
+    }
+
+    /** The method's settings are of this one from now on. */
+    public function holdMethodSettingsFor(string $holder): void
+    {
+        $this->methodSettingsHolder = $holder;
+    }
+
+    public function methodSettingsHolder(): string
+    {
+        return $this->methodSettingsHolder;
+    }
+
+    /** What the settings were for is gone, or is another's now: they go, and the carrier is off until it is set up again. */
+    public function forgetMethodSettings(): void
+    {
+        $this->methodSettings = [];
+        $this->active = false;
     }
 
     /**

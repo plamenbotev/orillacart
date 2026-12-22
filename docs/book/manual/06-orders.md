@@ -101,6 +101,8 @@ The history of such an order says *Taken by the shop*, and the list can filter b
 ## Payment
 
 - **Mark as paid** records that the money arrived: for a bank transfer, when you see it on the statement.
+  It needs the right to refund. So does completing an unpaid order, or taking one as already paid, when a gift
+  card is in it: a paid order makes the card (Chapter 10).
 - An order paid by card or PayPal is marked by the provider; you do nothing.
 - An unpaid order can be reminded: send the **Reminder to pay** email again from *Emails*.
 - The shop can cancel orders that stay unpaid: **Settings › General › Cancel unpaid orders after (days)**.

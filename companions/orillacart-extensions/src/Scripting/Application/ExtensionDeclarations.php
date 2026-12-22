@@ -44,7 +44,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'cart_rule' => ['name' => true, 'props' => [], 'functions' => ['check' => 1], 'required' => ['check']],
         'order_fee' => ['name' => true, 'props' => [], 'functions' => ['fee' => 1], 'required' => ['fee']],
         'price_adjuster' => ['name' => true, 'props' => [], 'functions' => ['adjust' => 1], 'required' => ['adjust']],
-        'order_adjuster' => ['name' => true, 'props' => [], 'functions' => ['adjust' => 1], 'required' => ['adjust']],
+        'order_adjuster' => ['name' => true, 'props' => [], 'functions' => ['adjust' => 1, 'take' => 1], 'required' => ['adjust']],
         'checkout_field' => ['name' => true, 'props' => ['label', 'kind', 'section', 'required', 'choices', 'help', 'longest'], 'functions' => ['check' => 2]],
         'order_action' => ['name' => true, 'props' => ['label'], 'functions' => ['available' => 1, 'run' => 1], 'required' => ['run']],
         'order_column' => ['name' => true, 'props' => ['label'], 'functions' => ['value' => 1], 'required' => ['value']],
@@ -84,6 +84,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'orders' => ['read', 'write', 'create'],
         'products' => ['read', 'write', 'publish'],
         'customers' => ['read', 'create'],
+        'prices' => ['change'],
+        'payments' => ['take'],
         'email' => ['send'],
         'assets' => ['serve'],
         'http' => null,
@@ -148,6 +150,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
             if ($need !== null && !\in_array($need[0], $needs, true)) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
+            }
+            $money = ScriptReference::moneyNeeds($declaration->kind);
+            if ($money !== null && !\in_array($money[0], $needs, true)) {
+                $findings[] = self::finding($declaration, \sprintf('%s %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $money[1], str_replace(':', ': ', $money[0])));
             }
         }
         foreach (self::calls($program) as $call) {

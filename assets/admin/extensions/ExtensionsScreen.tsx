@@ -997,7 +997,7 @@ function GrantDialog( {
 			{ extension.needs.length === 0 ? (
 				<p>
 					{ __(
-						'It asks for no permissions: it can read nothing of the shop and call nothing outside it.',
+						'It asks for no permissions: it can read nothing of the shop, change no price, take no payment and call nothing outside the shop.',
 						'orillacart'
 					) }
 				</p>
@@ -1013,6 +1013,24 @@ function GrantDialog( {
 						{ extension.needs.map( ( need ) => (
 							<li key={ need }>
 								<code>{ need }</code>
+								{ need === 'prices:change' && (
+									<>
+										{ ' ' }
+										{ __(
+											'(it changes what customers pay: prices, discounts or fees, down to nothing)',
+											'orillacart'
+										) }
+									</>
+								) }
+								{ need === 'payments:take' && (
+									<>
+										{ ' ' }
+										{ __(
+											'(it takes customers’ payments, and says which orders are paid)',
+											'orillacart'
+										) }
+									</>
+								) }
 								{ need.startsWith( 'embed:' ) && (
 									<>
 										{ ' ' }

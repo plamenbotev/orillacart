@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application;
 
 use OrillaCart\Extension\Payment\PaymentGateway;
-use OrillaCart\Extension\Settings;
 use OrillaCart\Payment\Application\Dto\PaymentFeeView;
 use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Payment\Application\Gateway\OfflineGateway;
@@ -115,7 +114,9 @@ final readonly class PaymentOptions
         }
         foreach ($this->gateways->all() as $gateway) {
             if ($gateway->id() === $method->gateway()) {
-                return $gateway->notReady(new Settings($method->settings()), $currency, $this->shop->current()->priceDecimals) === null;
+                $settings = Gateways::settings($gateway, $method);
+
+                return $settings !== null && $gateway->notReady($settings, $currency, $this->shop->current()->priceDecimals) === null;
             }
         }
 

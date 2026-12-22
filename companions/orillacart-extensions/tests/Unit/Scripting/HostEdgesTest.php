@@ -186,6 +186,10 @@ final class HostEdgesTest extends TestCase
         yield 'an order column' => ['order_column "vat" { label: "VAT" fn value(order) { return order.email } }', 'order_column vat is given the order, with its customer\'s email and addresses: ask for it with needs: { orders: read }'];
         yield 'an order action' => ['order_action "ship" { label: "Ship" fn available(order) { return true } fn run(order) { return "ok" } }', 'needs: { orders: read }'];
         yield 'an adjuster' => ['order_adjuster "club" { fn adjust(query) { return [] } }', 'needs: { customers: read }'];
+        yield 'an adjuster, for the money' => ['order_adjuster "club" { fn adjust(query) { return [] } }', 'order_adjuster club changes what customers pay: ask for it with needs: { prices: change }'];
+        yield 'a price' => ['price_adjuster "club" { fn adjust(query) { return null } }', 'needs: { prices: change }'];
+        yield 'a fee' => ['order_fee "club" { fn fee(query) { return null } }', 'needs: { prices: change }'];
+        yield 'a gateway' => ['payment_gateway "pay" { fn start(session, settings) { return null } }', 'payment_gateway pay takes customers\' payments: ask for it with needs: { payments: take }'];
         yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
         yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
         yield 'a person erased' => ['on person_erased fn(event) { return null }', 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
@@ -201,7 +205,7 @@ final class HostEdgesTest extends TestCase
             new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\"{$needs} }\n{$declaration}\n", 'given_' . md5($needs . $declaration))->findings,
         ));
         self::assertStringContainsString($finding, $findings(''));
-        self::assertSame('', $findings(', needs: { orders: read, customers: read }'));
+        self::assertSame('', $findings(', needs: { orders: read, customers: read, prices: change, payments: take }'));
     }
 
     public function testAHandlerGivenNoOneAsksForNothing(): void

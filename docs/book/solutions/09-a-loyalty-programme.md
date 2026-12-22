@@ -45,7 +45,7 @@ What it does:
 extension "points" {
   name: "Points"
   version: "1.0.0"
-  needs: { orders: read, customers: read }
+  needs: { orders: read, customers: read, prices: change }
 }
 
 settings {
@@ -105,31 +105,27 @@ fn paid_for_products(order) {
   return total
 }
 
-fn spent_on(order) {
-  for line in order.lines {
-    for change in line.adjustments ?? [] {
-      if str(change.reason ?? "") starts with "points:" { return num((change.reason|split(":"))[1]) }
-    }
+# The points the discount was given for leave with the order: null, or why it cannot be placed.
+fn take_spent(order) {
+  let spent = 0
+  for change in order.adjustments {
+    if str(change.reason ?? "") starts with "points:" { spent = spent + num((change.reason|split(":"))[1]) }
   }
-  return 0
+  if spent == 0 { return null }
+  let left = fields.increment("customer", order.customer_id, "points", spent * -1)
+  if left < 0 { return __("Your points were used in another order. Look at the total again.") }
+  fields.set("order", order.number, "points_spent", spent)
+  return null
 }
 
 # Once per order: the order remembers that it was done.
-fn take_spent(order) {
-  if order.customer_id == null { return 0 }
-  if fields.get("order", order.number, "points_spent") != null { return 0 }
-  let spent = spent_on(order)
-  fields.set("order", order.number, "points_spent", spent)
-  fields.set("customer", order.customer_id, "points", max(0, balance(order.customer_id) - spent))
-  return spent
-}
 
 fn give_earned(order) {
   if order.customer_id == null { return 0 }
   if fields.get("order", order.number, "points_earned") != null { return 0 }
   let earned = (num(paid_for_products(order)) * num(settings.get("per_unit") ?? 1)) // 1
   fields.set("order", order.number, "points_earned", earned)
-  fields.set("customer", order.customer_id, "points", balance(order.customer_id) + earned)
+  fields.increment("customer", order.customer_id, "points", earned)
   return earned
 }
 ```
@@ -138,8 +134,9 @@ Three things in it are the difference between a toy and something you can run:
 
 1. **Points spent earn no points.** `paid_for_products` adds up each line *after* its adjustments, the
    points' own included.
-2. **Everything happens once.** Events can arrive twice (Lesson 12). The order remembers what was done for
-   it, in `points_spent` and `points_earned`, and a second arrival finds the field set and does nothing.
+2. **Everything happens once.** Events can arrive twice (Lesson 12). The order remembers what it earned, in
+   `points_earned`, and a second arrival finds the field set and does nothing. And `fields.increment` adds for
+   one at a time: two orders placed in the same second cannot both spend the last points.
 3. **The cap.** Without `most_percent`, a customer could pay a whole order in points, and an order of zero
    raises questions with tax and with your payment provider that you do not want.
 
@@ -160,11 +157,7 @@ order_adjuster "points" {
     if plan.points == 0 { return [] }
     return [price.adjustment(__("Points"), plan.amount * -1, null, "points:" ~ plan.points)]
   }
-}
-
-on order_placed fn(event) {
-  let order = shop.orders.find(event.order)
-  if order != null { take_spent(order) }
+  fn take(order) { return take_spent(order) }
 }
 
 on order_paid fn(event) {
@@ -175,8 +168,10 @@ on order_paid fn(event) {
 
 - **`checkout_field`** is the tick box, and **`order_adjuster`** takes the amount off when it is ticked
   (Lesson 8). The reason it gives, `points:2000`, is how the order later knows what was spent.
-- **Spent points leave when the order is placed.** Otherwise the same points could pay for two orders placed
-  a minute apart.
+- **Spent points leave with the order.** The shop calls `take` while the order is being placed. What it writes
+  is saved with the order or not at all, and when too few points are left, its answer is what the customer
+  reads and the order is not placed. An event such as `order_placed` comes later, when the order already has its
+  discount: too late to say no.
 - **Earned points arrive when the order is paid.** An order that is never paid earns nothing.
 
 ### Its test
@@ -205,13 +200,13 @@ test "points are earned once, spent only when asked for, and pay at most half" f
   assert spend_plan(query).points == 0, "a guest has none"
 
   fields.set("customer", buyer, "points", 1000)
-  let order = { number: made.number, customer_id: buyer, lines: [{ unit_price: money("12.60"), quantity: 2, adjustments: [{ amount: money("-5.20"), reason: "points:520" }] }] }
-  assert take_spent(order) == 520
-  assert take_spent(order) == 0, "placing is heard twice: nothing more leaves"
+  assert take_spent({ number: made.number, customer_id: buyer, adjustments: [{ reason: "points:520", amount: money("-5.20") }] }) == null
   assert balance(buyer) == 480
+  let order = { number: made.number, customer_id: buyer, lines: [{ unit_price: money("12.60"), quantity: 2, adjustments: [{ amount: money("-5.20"), reason: "points:520" }] }] }
   assert give_earned(order) == 20, "25.20 less 5.20 is 20 points"
   assert give_earned(order) == 0, "a second payment event gives nothing"
   assert balance(buyer) == 500
+  assert take_spent({ number: made.number, customer_id: buyer, adjustments: [{ reason: "points:501", amount: money("-5.01") }] }) != null, "more than there is: the order is not placed"
 }
 ```
 
@@ -222,7 +217,7 @@ and leaves nothing behind (Lesson 16).
 
 1. **Settings › Extensions › New extension**, id `points`. Paste the four parts into `main.ocs`, in order.
 2. **Run tests.** One test, passing.
-3. **Enable.** It asks to read orders and customers. That is what it needs: an order to count, a customer to
+3. **Enable.** It asks to read orders and customers, and to change prices. That is what it needs: an order to count, a customer to
    credit.
 4. Fill in its settings, or leave them empty for 1 point per unit, 0.01 per point, at most half an order.
 5. Place a test order as a test customer (Solution 2), mark it paid, and look at the customer: **Points**

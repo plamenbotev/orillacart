@@ -1,4 +1,4 @@
-version 42
+version 43
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -490,6 +490,7 @@ OrillaCart\Extension\Data\Store is interface
 OrillaCart\Extension\Data\Store::all(): array
 OrillaCart\Extension\Data\Store::fields(OrillaCart\Extension\Data\ShopRecord $record, int $id): array
 OrillaCart\Extension\Data\Store::forget(): void
+OrillaCart\Extension\Data\Store::increment(OrillaCart\Extension\Data\ShopRecord $record, int $id, string $field, int|float $by = optional): int|float
 OrillaCart\Extension\Data\Store::index(int $most = optional): int
 OrillaCart\Extension\Data\Store::objects(string $name): OrillaCart\Extension\Data\Objects
 OrillaCart\Extension\Data\Store::objectsOf(string $class): OrillaCart\Extension\Data\Objects
@@ -550,6 +551,7 @@ OrillaCart\Extension\Event\Question::$value: string readonly
 OrillaCart\Extension\Event\Question::CancelOrder case = "cancel_order"
 OrillaCart\Extension\Event\Question::DeleteOrder case = "delete_order"
 OrillaCart\Extension\Event\Question::DeleteProduct case = "delete_product"
+OrillaCart\Extension\Event\Question::PlaceOrder case = "place_order"
 OrillaCart\Extension\Event\Question::cases(): array static
 OrillaCart\Extension\Event\Question::from(string|int $value): static static
 OrillaCart\Extension\Event\Question::tryFrom(string|int $value): ?static static
@@ -1024,6 +1026,7 @@ OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\Wr
 OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
 OrillaCart\Extension\Registry::rateLimit(OrillaCart\Extension\Limit\RateLimit $limit): void
 OrillaCart\Extension\Registry::route(OrillaCart\Extension\Rest\Route $route, Closure $answer, ?OrillaCart\Extension\Assistant\Tool $tool = optional): void
+OrillaCart\Extension\Registry::savedSettings(): OrillaCart\Extension\SavedSettings
 OrillaCart\Extension\Registry::secrets(): OrillaCart\Extension\Security\Secrets
 OrillaCart\Extension\Registry::settingRules(): OrillaCart\Extension\SettingRules
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
@@ -1108,6 +1111,8 @@ OrillaCart\Extension\Rest\UploadedFile::$name: string readonly
 OrillaCart\Extension\Rest\UploadedFile::$path: string readonly
 OrillaCart\Extension\Rest\UploadedFile::$size: int readonly
 OrillaCart\Extension\Rest\UploadedFile::__construct(string $name, string $path, int $size): mixed
+OrillaCart\Extension\SavedSettings is interface
+OrillaCart\Extension\SavedSettings::forget(string $holder): void
 OrillaCart\Extension\Security\HoldsSecrets is interface
 OrillaCart\Extension\Security\HoldsSecrets::id(): string
 OrillaCart\Extension\Security\HoldsSecrets::replace(array $sealed): void
@@ -1147,6 +1152,8 @@ OrillaCart\Extension\Settings::all(): array
 OrillaCart\Extension\Settings::flag(string $key): bool
 OrillaCart\Extension\Settings::missing(array $fields): ?OrillaCart\Extension\Setting
 OrillaCart\Extension\Settings::text(string $key): string
+OrillaCart\Extension\SettingsHolder is interface
+OrillaCart\Extension\SettingsHolder::settingsHolder(): string
 OrillaCart\Extension\Shipping\BookedShipment is final readonly class
 OrillaCart\Extension\Shipping\BookedShipment::$number: string readonly
 OrillaCart\Extension\Shipping\BookedShipment::$parcels: array readonly

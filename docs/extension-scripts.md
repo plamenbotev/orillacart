@@ -24,7 +24,7 @@ the code names but no declaration makes, are findings, each naming what was mean
 extension "payfast" {
   name: "PayFast"
   version: "1.0.0"
-  needs: { orders: read, http: ["api.payfast.example"] }
+  needs: { orders: read, payments: take, http: ["api.payfast.example"] }
 }
 
 settings {
@@ -57,6 +57,8 @@ listed with what it opens:
 - `products: publish`: shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose
 - `customers: read`: shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field's check, the account_after slot)
 - `customers: create`: shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose
+- `prices: change`: price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing
+- `payments: take`: payment_gateway: the extension takes customers' payments, and says which orders are paid
 - `email: send`: shop.email.send: email in the shop's layout, from its address, five a run
 - `http: ["host.example", …]`: http.* calls to those hosts over HTTPS; the manager grants each host
 - `embed: ["host.example", …]`: the sites whose pages, pictures and films the extension's frames show, with an ordinary <iframe>, <img>, <video> or <audio>, over HTTPS; the manager grants each host
@@ -69,7 +71,8 @@ orders the test needs, inside its rolled-back transaction.
 
 ## Budgets and failures
 
-A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
+A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries,
+five more for each item when it is asked about a cart or an order (cart_rule, order_fee, order_adjuster)
 (a search counts one more for every five records it reads, and what a shop function gives counts against
 the values). A function checks the room left before it makes what it gives, so a value too large for
 the budget stops the run before it is made: what a function sends on too (an HTTP call's body and query,
@@ -123,7 +126,7 @@ sending the input it breaks on ten times; a failure real traffic meets still sto
 - `cart_rule "id" { fn check(cart) }`: refusals of a cart, with cart.refuse() and cart.refuse_line()
 - `order_fee "id" { fn fee(query) }`: a fee on the order, with fee.of()
 - `price_adjuster "id" { fn adjust(query) }`: a product's price for a shopper
-- `order_adjuster "id" { fn adjust(query) }`: amounts added to or taken off an order, with price.adjustment()
+- `order_adjuster "id" { fn adjust(query), fn take(order) }`: amounts added to or taken off an order, with price.adjustment()
 - `checkout_field "id" { label, kind, section, required, choices, help, longest; fn check(answer, context) }`: a field at checkout
 - `order_action "id" { label; fn available(order); fn run(order) }`: a button on an order
 - `order_column "id" { label; fn value(order) }, product_column "id" { label; fn value(item) }`: columns of the exports
@@ -205,6 +208,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### fields
 
 - fields.get(kind, id, field): the extension's field on a product, order or customer
+- fields.increment(kind, id, field, by?): adds to a number field of the extension's on a product, order or customer (1 when not said, -1 to take away; one not set counts from 0), at once for every run: two adding together both count; answers what it is now
 - fields.of(kind, id): every field of the extension's on the record
 - fields.set(kind, id, field, value): writes the extension's field on a product, order or customer; null clears it
 

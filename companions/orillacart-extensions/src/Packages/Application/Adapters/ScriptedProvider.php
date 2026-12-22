@@ -52,6 +52,17 @@ abstract class ScriptedProvider
         return $this->loaded->translations?->settings($this->loaded->slug, ...$settings) ?? $settings;
     }
 
+    /** Whose the settings the shop saves for it are (SettingsHolder): this extension's, whatever another names its own. */
+    public function settingsHolder(): string
+    {
+        return self::holderOf($this->loaded->slug);
+    }
+
+    public static function holderOf(string $extension): string
+    {
+        return 'orillacart-extensions:' . $extension;
+    }
+
     /** What the shop calls the provider: its declared name, else the extension's. */
     protected function title(): string
     {
@@ -70,14 +81,15 @@ abstract class ScriptedProvider
      * shop expects of any provider.
      *
      * @param list<mixed> $args
+     * @param int         $items how many items of a cart or an order it is asked about (Budget::about())
      *
      * @throws ProviderUnavailable
      * @throws HandlerFailed for a `refused` failure, which each caller turns into its own answer
      */
-    protected function call(string $function, array $args, bool $onlyReads = false): mixed
+    protected function call(string $function, array $args, bool $onlyReads = false, int $items = 0): mixed
     {
         try {
-            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, onlyReads: $onlyReads);
+            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, onlyReads: $onlyReads, items: $items);
         } catch (HandlerFailed $e) {
             if ($e->kind === HandlerFailed::REFUSED) {
                 throw $e;

@@ -45,7 +45,7 @@ final readonly class ScriptDocumentation
             extension "payfast" {
               name: "PayFast"
               version: "1.0.0"
-              needs: { orders: read, http: ["api.payfast.example"] }
+              needs: { orders: read, payments: take, http: ["api.payfast.example"] }
             }
 
             settings {
@@ -84,7 +84,8 @@ final readonly class ScriptDocumentation
 
             ## Budgets and failures
 
-            A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries
+            A run has 100 000 steps, 2 seconds, 16 MB of values held at once, 5 000 calls (every function that reaches the shop or past it; the functions without a namespace, json, time, regex, crypto, url, base64, html, webhook, the filters and the extension's own functions only work a value out and are steps), 5 HTTP calls, 5 emails, 100 jobs pushed and 50 queries,
+            five more for each item when it is asked about a cart or an order (cart_rule, order_fee, order_adjuster)
             (a search counts one more for every five records it reads, and what a shop function gives counts against
             the values). A function checks the room left before it makes what it gives, so a value too large for
             the budget stops the run before it is made: what a function sends on too (an HTTP call's body and query,

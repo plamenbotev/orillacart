@@ -6,6 +6,7 @@ namespace OrillaCart\Records\Application\Plugin;
 
 use OrillaCart\Customers\Application\Accounts;
 use OrillaCart\Customers\Domain\CustomerNotFound;
+use OrillaCart\Extension\Data\Kind;
 use OrillaCart\Extension\Data\Objects;
 use OrillaCart\Extension\Data\ObjectType;
 use OrillaCart\Extension\Data\RecordField;
@@ -67,6 +68,21 @@ final readonly class PluginStore implements Store
         } catch (RecordRefused|CustomerNotFound $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
+    }
+
+    public function increment(ShopRecord $record, int $id, string $field, int|float $by = 1): int|float
+    {
+        if (($this->declared($record)[$field] ?? null)?->kind !== Kind::Number) {
+            throw new \InvalidArgumentException(\sprintf('The store "%s" has no number "%s" on this record to add to.', $this->declaration->name, $field));
+        }
+
+        return $this->transactions->run(function () use ($record, $id, $field, $by): int|float {
+            $kept = $this->store->lockedField($this->owner, $record->value, $id, $field);
+            $sum = (\is_int($kept) || \is_float($kept) ? $kept : 0) + $by;
+            $this->setFields($record, $id, [$field => $sum]);
+
+            return $sum;
+        });
     }
 
     public function objects(string $name): Objects

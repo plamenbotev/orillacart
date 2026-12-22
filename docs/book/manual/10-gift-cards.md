@@ -15,6 +15,10 @@ customer's account and only they can use it; a gift card belongs to whoever hold
 
 On **Shop › Marketing › Gift cards**, under **Selling gift cards**, name the **products sold as gift cards**.
 
+A paid order makes a card, which is money anyone can spend. So when no payment provider confirms the money (you
+mark the order paid, complete it unpaid, or take it as already paid), only staff who may give refunds can do it
+for an order with a gift card in it.
+
 Once an order is paid, each of those products in it becomes a gift card **worth what the customer paid for
 it**, emailed to the customer to give on.
 

@@ -7,14 +7,16 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\FieldCheck;
 use OrillaCart\Extension\Checkout\FieldContext;
+use OrillaCart\Extension\FailsClosed;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * `checkout_field "id" { label, kind, section, required, choices, help, longest; fn check(answer, context) }`:
- * the field as the add-on API declares it, with the script's check of an answer when it has one.
+ * the field as the add-on API declares it, with the script's check of an answer when it has one. An answer it could
+ * not check is not taken (FailsClosed); a check that would rather take it catches the failure itself.
  */
-final class ScriptedFieldCheck extends ScriptedProvider implements FieldCheck
+final class ScriptedFieldCheck extends ScriptedProvider implements FieldCheck, FailsClosed
 {
     public function field(): CheckoutField
     {

@@ -10,6 +10,7 @@ use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
@@ -65,7 +66,30 @@ final readonly class ScriptRunner
      *
      * @throws HandlerFailed
      */
-    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null, bool $onlyReads = false): mixed
+    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null, bool $onlyReads = false, int $items = 0): mixed
+    {
+        return $this->ran($loaded, $method, $args, Budget::about($items), $spending, $onlyReads);
+    }
+
+    /**
+     * As run(), inside the shop's transaction, which waits for it and saves what it writes with the rest: no other
+     * server is called there.
+     *
+     * @param list<mixed> $args
+     *
+     * @throws HandlerFailed
+     */
+    public function runWithin(LoadedPackage $loaded, string $method, array $args): mixed
+    {
+        return $this->ran($loaded, $method, $args, Budget::about(0), callsOut: false);
+    }
+
+    /**
+     * @param list<mixed> $args
+     *
+     * @throws HandlerFailed
+     */
+    private function ran(LoadedPackage $loaded, string $method, array $args, Budget $budget, ?\Closure $spending = null, bool $onlyReads = false, bool $callsOut = true): mixed
     {
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
@@ -77,7 +101,10 @@ final readonly class ScriptRunner
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder($grant->secrets) : null;
         try {
             $host = $onlyReads || $this->shop?->isReadOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->shop?->isReadOnly() === true ? [] : self::OWN_NOTES) : null;
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant)->calling($host)->recordedBy($recorder)->spendingChecked($spending));
+            if (!$callsOut) {
+                $host = self::staying($host ?? $this->scripts->catalog());
+            }
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant, $budget)->calling($host)->recordedBy($recorder)->spendingChecked($spending));
             $result = $script->run($method, ...$args);
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
@@ -217,11 +244,26 @@ final readonly class ScriptRunner
      */
     public static function readingOnly(HostCatalog $catalog, array $keep = []): HostCatalog
     {
+        return self::refusing($catalog, static fn(HostFunction $function): bool => self::writes($function) && !\in_array($function->name, $keep, true), static fn(string $name): never => throw new ScriptFailure(ScriptFailure::REFUSED, \sprintf('%s changes the shop or reaches outside it, and this request may only read (a read-only key, or a tool the extension lists as only reading: declare it as changing).', $name)));
+    }
+
+    /** The host for a run the shop's transaction waits for: a call to another server would hold its rows, and could not be taken back. */
+    private static function staying(HostCatalog $catalog): HostCatalog
+    {
+        return self::refusing($catalog, static fn(HostFunction $function): bool => $function->counts === HostFunction::HTTP, static fn(string $name): never => throw new ScriptError(\sprintf('%s cannot be called while an order is being placed: push a job, which runs once it is.', $name)));
+    }
+
+    /**
+     * @param \Closure(HostFunction): bool $which
+     * @param \Closure(string): never     $why
+     */
+    private static function refusing(HostCatalog $catalog, \Closure $which, \Closure $why): HostCatalog
+    {
         $refusing = [];
         foreach ($catalog->all() as $function) {
-            if (self::writes($function) && !\in_array($function->name, $keep, true)) {
+            if ($which($function)) {
                 $name = $function->name;
-                $refuse = static fn(): never => throw new ScriptFailure(ScriptFailure::REFUSED, \sprintf('%s changes the shop or reaches outside it, and this request may only read (a read-only key, or a tool the extension lists as only reading: declare it as changing).', $name));
+                $refuse = static fn(): never => $why($name);
                 $refusing[] = new HostFunction($name, $refuse, $function->leastArguments, $function->mostArguments, $function->summary, $function->needs, $function->counts, writes: true, madeInTests: $function->madeInTests === null ? null : $refuse);
             }
         }

@@ -6,6 +6,7 @@ namespace OrillaCart\Payment\Application;
 
 use OrillaCart\Extension\Payment\ChecksRefunds;
 use OrillaCart\Extension\Payment\FindsRefunds;
+use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Payment\PaymentOutcome;
 use OrillaCart\Extension\Payment\RefundRefused;
 use OrillaCart\Extension\Payment\RefundRequest;
@@ -33,6 +34,7 @@ use OrillaCart\Payment\Domain\PaymentMethodNotFound;
 use OrillaCart\Payment\Domain\PaymentMethodRepository;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
+use OrillaCart\Payment\Domain\PaymentStatus;
 use OrillaCart\Payment\Domain\PaymentThatPaid;
 use OrillaCart\Payment\Domain\Refund;
 use OrillaCart\Payment\Domain\RefundMethod;
@@ -138,7 +140,8 @@ final readonly class Refunds
             $this->orderRefunds->checkRefund($orderId, $command->forOrder());
             $this->refuseWhileOneWaits($orderId);
             $payment = $command->outside || $command->storeCredit ? null : $this->refundablePayment($orderId);
-            if ($payment !== null && PaymentAccount::left($payment, $this->gateways->get($payment->gateway()), $this->settings($payment->gateway()))) {
+            $gateway = $payment === null ? null : $this->gateways->get($payment->gateway());
+            if ($payment !== null && $gateway !== null && PaymentAccount::left($payment, $gateway, $this->settings($gateway))) {
                 throw new PaymentRuleViolation('The payment through %s was made in another of its accounts or modes (sandbox or live) than the one set up now: switch back to refund it, or refund it at the provider and record it here as refunded outside the shop.', 'orillacart_refund_other_account', values: [$this->name($payment->gateway())]);
             }
             if ($payment !== null) {
@@ -256,7 +259,7 @@ final readonly class Refunds
         if (!$gateway instanceof RefundsPayments) {
             return new PaymentRuleViolation('%s cannot give money back from the shop: give the second payment back at the provider; the shop records it when the provider tells of it.', 'orillacart_refund_unsupported', values: [$this->name($payment->gateway())]);
         }
-        if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {
+        if (PaymentAccount::left($payment, $gateway, $this->settings($gateway))) {
             return new PaymentRuleViolation('The payment through %s was made in another of its accounts or modes (sandbox or live) than the one set up now: switch back to give it back, or give it back at the provider.', 'orillacart_refund_other_account', values: [$this->name($payment->gateway())]);
         }
         if ($this->leftOf($payment)->isZero()) {
@@ -447,8 +450,18 @@ final readonly class Refunds
             return;
         }
 
+        if ($payment->status() !== PaymentStatus::Completed) {
+            // Money the shop never saw come: what the order was paid with is another payment's, and stays.
+            $this->logger->warning('{gateway} told of a refund of {amount} for payment {payment} of order {order}, which the shop has not seen paid.', ['gateway' => $payment->gateway(), 'amount' => (string) $amount, 'payment' => $payment->id(), 'order' => $payment->orderId()]);
+            $this->attention($payment->orderId(), \sprintf('%s told of a refund of %s %s for a payment the shop has not seen paid: check it at the provider.', $this->name($payment->gateway()), (string) $amount, $payment->currency()));
+
+            return;
+        }
         $order = $this->orders->order($payment->orderId());
+        // No more than the order has left, nor than this payment brought.
+        $ofPayment = $this->leftOf($payment);
         $left = Money::of($order->refundable);
+        $left = $ofPayment->compare($left) < 0 ? $ofPayment : $left;
         if ($amount->isZero() || $amount->compare($left) > 0) {
             $this->logger->warning('{gateway} refunded {amount} of order {order}, which has {left} left to refund; record it by hand.', ['gateway' => $payment->gateway(), 'amount' => (string) $amount, 'order' => $payment->orderId(), 'left' => (string) $left]);
             $this->attention($payment->orderId(), \sprintf('%s refunded %s %s from its own dashboard, more than the %s left to refund: check it at the provider, and record what went back as refunded outside the shop.', $this->name($payment->gateway()), (string) $amount, $payment->currency(), (string) $left));
@@ -509,7 +522,7 @@ final readonly class Refunds
         }
         $order = $this->orders->order($refund->orderId());
         $request = self::request($refund, $payment);
-        $settings = $this->settings($payment->gateway());
+        $settings = $this->settings($gateway);
         try {
             // One sent a day ago is looked up first (F7): what the provider made under its id is recorded, not made again.
             $found = $old && $gateway instanceof FindsRefunds ? $gateway->findRefund($request, $settings) : null;
@@ -574,9 +587,9 @@ final readonly class Refunds
         );
     }
 
-    private function settings(string $gateway): Settings
+    private function settings(PaymentGateway $gateway): Settings
     {
-        return new Settings($this->methods->findByGateway($gateway)?->settings() ?? []);
+        return Gateways::settings($gateway, $this->methods->findByGateway($gateway->id())) ?? new Settings([]);
     }
 
     /**
@@ -649,7 +662,7 @@ final readonly class Refunds
         } catch (PaymentMethodNotFound) {
             return null;
         }
-        $settings = $this->settings((string) $refund->gateway());
+        $settings = $this->settings($gateway);
         $reference = $refund->providerReference();
         if ($refund->status() === RefundStatus::Accepted) {
             return $gateway instanceof ChecksRefunds && $reference !== null ? $gateway->checkRefund($reference, $settings) : null;

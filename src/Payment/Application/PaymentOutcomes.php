@@ -32,6 +32,7 @@ use OrillaCart\Payment\Domain\PaymentNotFound;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
+use OrillaCart\Payment\Domain\PaymentStatus;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -135,9 +136,9 @@ final readonly class PaymentOutcomes
         if ($payment === null || !$gateway instanceof HandlesReturns || $reference === null || $payment->id() !== (int) $id) {
             throw new PaymentNotFound();
         }
-        if (!$payment->isSettled() && !PaymentAccount::left($payment, $gateway, $this->settings($gatewayId))) {
+        if (!$payment->isSettled() && !PaymentAccount::left($payment, $gateway, $this->settings($gateway))) {
             try {
-                $outcome = $gateway->returned($reference, $return, $this->settings($gatewayId));
+                $outcome = $gateway->returned($reference, $return, $this->settings($gateway));
             } catch (\Throwable $e) {
                 // The provider did not answer, or the gateway broke: the customer sees the receipt, and the
                 // provider's notification settles the payment later.
@@ -182,7 +183,7 @@ final readonly class PaymentOutcomes
             }
         }
         try {
-            $outcome = $gateway->notified($notification, $this->settings($gatewayId));
+            $outcome = $gateway->notified($notification, $this->settings($gateway));
         } catch (InvalidNotification $e) {
             throw new PaymentRuleViolation('The notification is not from the payment provider.', 'orillacart_invalid_notification', $e);
         } catch (ProviderUnavailable $e) {
@@ -222,7 +223,8 @@ final readonly class PaymentOutcomes
 
     /**
      * A gateway that confirms its notifications: money it says came is asked about at the provider first, under the
-     * shop's own reference of the payment, and only what the provider answers settles it.
+     * shop's own reference of the payment, and only what the provider answers settles it. A payment that failed or
+     * was given up is asked about too: its customer may have paid after all (settleLocked()).
      *
      * @throws PaymentProviderUnavailable when the provider cannot be asked now; it sends the notification again
      */
@@ -233,11 +235,11 @@ final readonly class PaymentOutcomes
         }
         $payment = $outcome->reference === '' ? null : $this->payments->findByReference($gatewayId, $outcome->reference);
         $reference = $payment?->reference();
-        if ($payment === null || $reference === null || $payment->isSettled()) {
+        if ($payment === null || $reference === null || $payment->status() === PaymentStatus::Completed) {
             return null;
         }
         try {
-            $checked = $gateway->check($reference, $outcome->transactionId, $this->settings($gatewayId));
+            $checked = $gateway->check($reference, $outcome->transactionId, $this->settings($gateway));
         } catch (\Throwable $e) {
             throw new PaymentProviderUnavailable($this->methods->findByGateway($gatewayId)?->name() ?? $gateway->defaultName(), $e->getMessage(), $e);
         }
@@ -278,7 +280,7 @@ final readonly class PaymentOutcomes
         if ($outcome === null) {
             return;
         }
-        if ($payment === null || PaymentAccount::left($payment, $gateway, $this->settings($gatewayId))) {
+        if ($payment === null || PaymentAccount::left($payment, $gateway, $this->settings($gateway))) {
             return;
         }
         if ($outcome->status === PaymentOutcome::DISPUTED) {
@@ -329,7 +331,7 @@ final readonly class PaymentOutcomes
             // Made in another account or mode (PayPal's sandbox, say) than the settings point at now: asking there
             // would read it as unknown and cancel its order. One whose account cannot be told now waits for the next round.
             try {
-                if (PaymentAccount::left($payment, $gateway, $this->settings($payment->gateway()))) {
+                if (PaymentAccount::left($payment, $gateway, $this->settings($gateway))) {
                     continue;
                 }
             } catch (PaymentProviderUnavailable $e) {
@@ -338,7 +340,7 @@ final readonly class PaymentOutcomes
             }
             ++$asked;
             try {
-                $outcome = $gateway->check($reference, $payment->transactionId(), $this->settings($payment->gateway()));
+                $outcome = $gateway->check($reference, $payment->transactionId(), $this->settings($gateway));
             } catch (\Throwable $e) {
                 $this->logger->warning('Payment {payment} could not be checked at {gateway}: {message}', ['payment' => $payment->id(), 'gateway' => $payment->gateway(), 'message' => $e->getMessage()]);
                 continue;
@@ -444,9 +446,9 @@ final readonly class PaymentOutcomes
         return false;
     }
 
-    private function settings(string $gatewayId): Settings
+    private function settings(PaymentGateway $gateway): Settings
     {
-        return new Settings($this->methods->findByGateway($gatewayId)?->settings() ?? []);
+        return Gateways::settings($gateway, $this->methods->findByGateway($gateway->id())) ?? new Settings([]);
     }
 
     /** Forgets the providers' events handled more than a month ago, daily: longer than any provider retries. */

@@ -76,7 +76,8 @@
         "options": [],
         "blocks": [],
         "functions": [
-            "adjust"
+            "adjust",
+            "take"
         ]
     },
     "checkout_field": {

@@ -212,6 +212,9 @@ final class BookingSecrets implements OrillaCart\Extension\Security\HoldsSecrets
 }
 ```
 
+- **`savedSettings()`** forgets what the shop keeps for a gateway or courier. It is for an add-on that brings those of
+  others, as OrillaCart Extensions does: each says whose its settings are (`SettingsHolder`), the shop gives them to
+  that one alone, and `forget($holder)` removes them and switches the payment method or carrier off when that one goes.
 - **`settingRules()`** is what the shop does with a gateway's settings, for a screen of your own: `accept($fields, $saved,
   $sent, 'Acme Bookings')` gives the settings to keep, or throws `\InvalidArgumentException` with words for the person;
   a secret left empty stays, and is forgotten when where it goes changes (`goesWith`, above). `$settings->missing($fields)`
@@ -464,6 +467,12 @@ adjuster is asked again and its answer replaces what it said before; the shop ca
 Priced again, `fields` are what the form sent, as at checkout. An order taken before 20 December 2026 kept only the
 words of its answers, as does an answer the shop corrected: for your `CheckoutField` still registered, a ticked box
 ("Yes") is read as "1" and a choice's label as its value; any other answer is its words.
+
+An adjustment given for something the customer has with you (points, a balance) is taken when the order is placed, in
+its transaction: `#[Asked(Question::PlaceOrder)]` on a method that reads the order, finds its own adjustments and takes
+what they were for, or answers why the order cannot be placed. Take it with a conditional update, or with
+`Store::increment()` and a look at what is left: two orders placed at once both saw the whole balance. Heard of later,
+in `OnEvent(ShopEvent::OrderPlaced)`, the order stands already.
 
 An adjustment that takes off more than its line costs refuses checkout with `orillacart_invalid_price_change`;
 an adjuster that throws, or answers with something that is not a number, is logged and skipped, unless it
@@ -1347,6 +1356,7 @@ public function mayDelete(int $order): ?string
 
 | question | the method gets | asked when |
 |---|---|---|
+| `Question::PlaceOrder` | order number | an order is being placed, by a customer or by staff: take here what your adjuster promised for it (points, a balance), saved with the order or not at all; since version 43 |
 | `Question::DeleteOrder` | order number | someone deletes a cancelled or failed order for good |
 | `Question::CancelOrder` | order number | someone cancels an unpaid order |
 | `Question::DeleteProduct` | product id | a product is deleted for good, by someone or by WordPress emptying its trash; not when it is put in the trash |
@@ -1721,6 +1731,8 @@ $appointments->delete($kept->id);
   `$store->objects('appointment')` gives and takes arrays.
 - **`update()`** takes the object as you read it. When someone changed it since, it throws `ChangedMeanwhile`: read it again
   and change that. `increment()` needs no reading: two at once both count.
+- **`$store->increment(ShopRecord::Customer, $id, 'points', -20)`** adds to a number field of a shop's record, one at a
+  time however many ask at once, and says what it is now: below 0, there was not enough, so throw and nothing is saved.
 - **`locked()`** reads an object and holds it until the transaction ends, so nobody changes it in between:
   `$transactions->run(fn() => $appointments->update($appointments->locked($id), ['seats' => 3]))`.
 - **A query** goes by the `indexed` fields, the orders, products and customers named, and `id`, `created_at` and

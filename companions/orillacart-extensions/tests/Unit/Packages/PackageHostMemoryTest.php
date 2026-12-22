@@ -190,6 +190,7 @@ final class PackageHostMemoryTest extends TestCase
             'fields.get of a long field' => ['fields.get', static fn(int $size): array => ['product', 1, $a($size)]],
             'fields.of of a long kind' => ['fields.of', static fn(int $size): array => [$a($size), 1]],
             'fields.set of a map of control characters' => ['fields.set', static fn(int $size): array => ['product', 12, 'extra', ['x' => $controls($size)]]],
+            'fields.increment of a long field' => ['fields.increment', static fn(int $size): array => ['product', 12, $a($size)]],
             'cache.get of a long key' => ['cache.get', static fn(int $size): array => [$a($size)]],
             'cache.set of control characters' => ['cache.set', static fn(int $size): array => ['k', $controls($size), 60]],
             'cache.set of a long list' => ['cache.set', static fn(int $size): array => ['k', $ints($size), 60]],

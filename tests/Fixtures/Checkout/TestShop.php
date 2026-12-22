@@ -115,6 +115,7 @@ use OrillaCart\GiftCards\Application\GiftCardPersonalData;
 use OrillaCart\GiftCards\Application\GiftCardProducts;
 use OrillaCart\GiftCards\Application\GiftCardSales;
 use OrillaCart\GiftCards\Application\GiftCardService;
+use OrillaCart\GiftCards\Application\GiftCardsPaidOnWord;
 use OrillaCart\GiftCards\Infrastructure\Events\GiftCardsWithOrders;
 use OrillaCart\Inventory\Application\StockroomService;
 use OrillaCart\Inventory\Application\StockService;
@@ -401,6 +402,7 @@ final class TestShop
     public readonly Consignments $consignments;
     public readonly ShippingClassService $shippingClasses;
     public readonly PaymentMethodService $paymentMethods;
+    public readonly InMemoryPaymentMethodRepository $paymentMethodRecords;
     public readonly InMemoryPaymentRepository $paymentRecords;
     public readonly FakePayPalApi $payPalApi;
     public readonly FakeStripeApi $stripeApi;
@@ -612,7 +614,7 @@ final class TestShop
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
         $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger, $this->clock);
 
-        $methodRecords = new InMemoryPaymentMethodRepository();
+        $this->paymentMethodRecords = $methodRecords = new InMemoryPaymentMethodRepository();
         $methodRecords->transactions = $this->transactions;
         $this->paymentRecords = new InMemoryPaymentRepository($this->transactions);
         $gateways = new Gateways($extensions);
@@ -641,12 +643,12 @@ final class TestShop
         $this->cartJoins = new CartJoins($this->cartChanges, $this->cartRecords, $addOnLines, $this->uploads, $this->clock);
         $this->cartContacts = new CartContacts($this->cartChanges, $this->cartRecords, $this->clock);
         $this->cartRetention = new CartRetention($this->cartRecords, $this->clock, $this->transactions);
-        $this->abandonedCarts = new AbandonedCarts($this->cartRecords, $this->abandonedCartRecords, $this->cartReads, $settings, $this->clock, $this->transactions, $this->staff = new FakeAuthorization(true, [Capability::VIEW_REPORTS, Capability::VIEW_CUSTOMERS], 1), $this->accounts, $this->orderRecords);
+        $this->abandonedCarts = new AbandonedCarts($this->cartRecords, $this->abandonedCartRecords, $this->cartReads, $settings, $this->clock, $this->transactions, $this->staff = new FakeAuthorization(true, [Capability::VIEW_REPORTS, Capability::VIEW_CUSTOMERS, Capability::REFUNDS], 1), $this->accounts, $this->orderRecords);
         $this->receipts = new ReceiptLinks($this->signatures, $this->clock);
         $links = new FakeOrderLinks($this->receipts);
         $this->orderLookups = new ListedOrderLookups($this->extensions, $this->logger);
         $changes = new OrderChanges($this->orderRecords, $this->stock, $this->events, $this->clock, $links, $this->transactions);
-        $this->orders = new OrderService($this->orderRecords, $this->stock, $this->events, $this->clock, $changes, $this->transactions, $this->receipts, $this->orderLookups, $this->erasers = new PersonalDataErasers([new ForgetErasedUploads($this->uploads)]), new SofiaCalendar());
+        $this->orders = new OrderService($this->orderRecords, $this->stock, $this->events, $this->clock, $changes, $this->transactions, $this->receipts, $this->orderLookups, $this->erasers = new PersonalDataErasers([new ForgetErasedUploads($this->uploads)]), new SofiaCalendar(), $paidOnWord = new GiftCardsPaidOnWord(new GiftCardProducts($this->giftCardSettings = new MemoryGiftCardSettings()), $this->staff));
         $this->giftCardRecords = new InMemoryGiftCards($this->transactions);
         $closedCards = new CardsOfClosedOrders($this->giftCardRecords, $this->clock);
         /** @var \ArrayObject<int, GivenBackOnClosing> $givenBack */
@@ -654,7 +656,6 @@ final class TestShop
         $this->orderPayments = new OrderPayments($changes, $this->orderRecords, $this->stock, $this->events, $this->clock, $givenBack);
         $this->orderRefunds = new OrderRefunds($changes, $this->orderRecords, $this->events, $this->clock, $settings);
         $this->refundRecords = new InMemoryRefundRepository($this->transactions);
-        $this->giftCardSettings = new MemoryGiftCardSettings();
         $this->giftCardMail = new SentGiftCards();
         $this->giftCardMail->transactions = $this->transactions;
         $this->giftCards = new GiftCardService($this->giftCardRecords, $this->giftCardSettings, $this->giftCardMail, $settings, $this->transactions, new FixedUserNames(), $this->clock, new SofiaCalendar(), $this->productTranslations);
@@ -717,7 +718,7 @@ final class TestShop
         $orderLines = new PricedOrderLines($this->stock, $this->shopForms);
         $checkoutFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
         $this->editing = new OrderEditing($this->orders, $this->pricing, $orderLines, $this->transactions, $shippingQuotes, $this->discounts, $this->languages, $checkoutFields);
-        $this->manualOrders = new ManualOrders($this->pricing, $orderLines, $this->orders, $this->orderPayments, $paymentOptions, new AddressRules($settings, $geography), $this->customers, $settings, $this->transactions, $this->discounts, $this->failures, $this->languages, $vatNumbers, $checkoutFields);
+        $this->manualOrders = new ManualOrders($this->pricing, $orderLines, $this->orders, $this->orderPayments, $paymentOptions, new AddressRules($settings, $geography), $this->customers, $settings, $this->transactions, $this->discounts, $this->failures, $this->languages, $vatNumbers, $checkoutFields, $paidOnWord);
         $this->shopperLocks = new FakeShopperLocks();
         $this->deliveryDays = new DeliveryDays($carrierRecords, $this->deliveryBookings = new InMemoryDeliveryBookings($this->transactions), new SofiaCalendar(), $this->clock);
         $this->addressChecks = new AddressChecks($extensions, $this->logger, $this->closedFailures);

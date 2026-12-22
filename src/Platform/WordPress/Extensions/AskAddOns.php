@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Domain\Event\ProductDeleting;
 use OrillaCart\Extension\Event\Question;
 use OrillaCart\Ordering\Domain\Event\OrderCancelling;
 use OrillaCart\Ordering\Domain\Event\OrderDeleting;
+use OrillaCart\Ordering\Domain\Event\OrderPlacing;
 use OrillaCart\Returns\Application\Dto\ReturnView;
 use OrillaCart\Returns\Application\Returns;
 use OrillaCart\Returns\Domain\ReturnReason;
@@ -35,6 +36,12 @@ final readonly class AskAddOns
         private Returns $returns,
         private LoggerInterface $logger,
     ) {}
+
+    #[AsEventListener(priority: self::LAST)]
+    public function placingOrder(OrderPlacing $event): void
+    {
+        $this->ask(Question::PlaceOrder, $event->orderId);
+    }
 
     #[AsEventListener(priority: self::LAST)]
     public function deletingOrder(OrderDeleting $event): void
@@ -67,6 +74,11 @@ final readonly class AskAddOns
                 $reason = $method->call([$id]);
             } catch (\Throwable $e) {
                 $this->logger->error('A plugin could not answer {question} for {id} ({callback}), so it was refused: {message}', ['question' => $question->value, 'id' => $id, 'callback' => $method->name(), 'message' => $e->getMessage(), 'exception' => $e]);
+
+                if ($question === Question::PlaceOrder) {
+                    // Read by the customer: which plugin it was is for the shop, in its log.
+                    throw new RuleViolation('The order could not be placed just now, and nothing was charged. Try again in a moment.', 'orillacart_plugin_no_answer', $e);
+                }
 
                 throw new RuleViolation('Nothing was changed: a plugin (%s) has a say in this and could not answer. Shop → Status → Problems tells what went wrong. If it goes on, ask the plugin\'s author, or switch the plugin off.', 'orillacart_plugin_no_answer', $e, [self::plain($method->name())]);
             }

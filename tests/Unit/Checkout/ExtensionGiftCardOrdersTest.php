@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Unit\Checkout;
 
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\ExtensionOrders;
-use OrillaCart\GiftCards\Application\GiftCardProducts;
 use OrillaCart\GiftCards\Domain\GiftCardSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCartExtensions\Packages\Application\Values;
@@ -24,7 +23,7 @@ final class ExtensionGiftCardOrdersTest extends TestCase
         $shop->content->add(20, 'Gift card');
         $shop->products->save(20, new SaveProduct('10', 'virtual'));
         $shop->giftCardSettings->save(new GiftCardSettings([20]));
-        $orders = new ExtensionOrders($shop->manualOrders, new GiftCardProducts($shop->giftCardSettings));
+        $orders = new ExtensionOrders($shop->manualOrders);
         $order = [
             'email' => 'someone@example.com',
             'billing' => ['first_name' => 'A', 'last_name' => 'B', 'street' => '1 St', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],

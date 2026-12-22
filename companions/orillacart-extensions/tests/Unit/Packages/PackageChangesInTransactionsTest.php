@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
+use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
@@ -48,6 +49,8 @@ final class PackageChangesInTransactionsTest extends TestCase
     private \ArrayObject $logged;
     /** @var \ArrayObject<int, string> what the run log was given */
     private \ArrayObject $recorded;
+    /** @var \ArrayObject<int, string> whose settings the shop was told to forget */
+    private \ArrayObject $forgotten;
     private PackageRepository $packages;
     private RunLog $runs;
     private Scripts $scripts;
@@ -57,6 +60,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $this->transactions = new ImmediateTransactions();
         $this->recorded = new \ArrayObject();
         $this->logged = new \ArrayObject();
+        $this->forgotten = new \ArrayObject();
     }
 
     public function testEachChangeToAnExtensionIsSavedInATransaction(): void
@@ -79,6 +83,21 @@ final class PackageChangesInTransactionsTest extends TestCase
 
         self::assertSame(0, $this->transactions->depth);
         self::assertGreaterThanOrEqual(13, $this->transactions->outermost);
+    }
+
+    /** What the shop saved for an extension's payment methods and couriers goes with it, and is not another's files' to read. */
+    public function testTheShopForgetsTheSettingsOfWhatIsReplacedOrRemoved(): void
+    {
+        $service = $this->service();
+        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
+        $files = new PackageExport('notes', 'Notes', '1.0', ['main.ocs' => self::SCRIPT]);
+
+        $service->import($files, replace: true, keepSecrets: true);
+        self::assertSame([], $this->forgotten->getArrayCopy(), 'its own new version');
+        $service->import($files, replace: true);
+        self::assertSame(['orillacart-extensions:notes'], $this->forgotten->getArrayCopy());
+        $service->uninstall('notes');
+        self::assertCount(2, $this->forgotten);
     }
 
     public function testAConsoleRunRecordsWhatItDidInATransactionAndRunsInNone(): void
@@ -230,6 +249,14 @@ final class PackageChangesInTransactionsTest extends TestCase
             {
                 $this->logged[] = (string) $message;
             }
-        }, $transactions, runs: $runs, settingRules: PlainSettingRules::make());
+        }, $transactions, runs: $runs, settingRules: PlainSettingRules::make(), savedSettings: new class ($this->forgotten) implements SavedSettings {
+            /** @param \ArrayObject<int, string> $forgotten */
+            public function __construct(private readonly \ArrayObject $forgotten) {}
+
+            public function forget(string $holder): void
+            {
+                $this->forgotten[] = $holder;
+            }
+        });
     }
 }

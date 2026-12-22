@@ -23,6 +23,7 @@ final class BookingsStore
             new RecordField(ShopRecord::Order, 'bookedAt', Kind::Date, 'Booked for', edited: true, themes: true),
             new RecordField(ShopRecord::Order, 'reminded', Kind::Bool, 'Reminded', shown: true),
             new RecordField(ShopRecord::Order, 'reference', Kind::Text, 'Reference'),
+            new RecordField(ShopRecord::Product, 'gifts', Kind::Number, 'Gifts left'),
             new RecordField(ShopRecord::Product, 'room', Kind::Choice, 'Room', of: ['Blue', 'Red'], edited: true, themes: true, filter: 'Room'),
             new RecordField(ShopRecord::Customer, 'favourites', Kind::List, 'Favourites', edited: true),
         ], [

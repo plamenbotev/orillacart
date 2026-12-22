@@ -8,9 +8,11 @@ use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Limit\Limits;
+use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
 use OrillaCart\Extension\Settings;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveFile;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
@@ -82,6 +84,7 @@ final readonly class PackageService
         private ?Jobs $jobs = null,
         private ?ListedExtensions $listedExtensions = null,
         private ?SettingRules $settingRules = null,
+        private ?SavedSettings $savedSettings = null,
     ) {}
 
     /** The guard that lets one anonymous caller's failures count once an hour (ExtensionLimits). */
@@ -261,6 +264,7 @@ final readonly class PackageService
             foreach ([ExtensionWork::RUN, ExtensionWork::ERASED] as $job) {
                 $this->jobs?->forget($job, 'extension', $slug);
             }
+            $this->savedSettings?->forget(ScriptedProvider::holderOf($slug));
             $this->packages->remove($package);
         });
         // Gone from the database first: its files then go, whatever request publishes after.
@@ -733,6 +737,10 @@ final readonly class PackageService
         $hosts = $this->compile($package)->ok() ? $this->manifest($package)->hosts() : [];
         $lines = [
             \sprintf('Switches on the extension "%s" (%s) with these permissions: %s.', $package->name(), $slug, $grant === [] ? 'none' : implode(', ', $grant)),
+            ...array_filter([
+                \in_array('prices:change', $grant, true) ? 'It changes what customers pay: prices, discounts or fees, down to nothing.' : null,
+                \in_array('payments:take', $grant, true) ? 'It takes customers\' payments, and says which orders are paid.' : null,
+            ]),
             $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
             'It runs these files as they are now; if any of them changes before the call runs, the call does not run:',
         ];
@@ -835,6 +843,8 @@ final readonly class PackageService
             $package->changeSettings($kept, $now);
         }
         $this->cache?->forgetExtension($package->slug());
+        // And what the shop keeps for the payment methods and couriers it brings.
+        $this->savedSettings?->forget(ScriptedProvider::holderOf($package->slug()));
     }
 
     /** @return list<string> */

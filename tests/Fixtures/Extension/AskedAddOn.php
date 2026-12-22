@@ -21,6 +21,12 @@ final class AskedAddOn
         self::$asked = [];
     }
 
+    #[Asked(Question::PlaceOrder)]
+    public function mayPlace(int $order): ?string
+    {
+        return self::say(Question::PlaceOrder, $order);
+    }
+
     #[Asked(Question::DeleteOrder)]
     public function mayDelete(int $order): ?string
     {

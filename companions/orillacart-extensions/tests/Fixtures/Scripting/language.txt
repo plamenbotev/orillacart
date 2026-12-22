@@ -1,4 +1,4 @@
-version 5
+version 6
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -64,6 +64,7 @@ declaration order_action option label
 declaration order_action requires fn run
 declaration order_adjuster = named
 declaration order_adjuster fn adjust = given 1
+declaration order_adjuster fn take = given 1
 declaration order_adjuster requires fn adjust
 declaration order_column = named
 declaration order_column fn value = given 1
@@ -255,6 +256,7 @@ function debug = 1 to 1 arguments, needs nothing
 function error = 1 to 2 arguments, needs nothing
 function fee.of = 2 to 5 arguments, needs nothing
 function fields.get = 3 to 3 arguments, needs nothing
+function fields.increment = 3 to 4 arguments, needs nothing
 function fields.of = 2 to 2 arguments, needs nothing
 function fields.set = 4 to 4 arguments, needs nothing
 function home.line = 1 to 3 arguments, needs nothing
@@ -404,6 +406,7 @@ limit nesting_depth = 200
 limit object_list_or_map_bytes = 65536
 limit public_route_writes_per_10_minutes = 1200
 limit queries = 50
+limit queries_per_item = 5
 limit query_in_values = 100
 limit query_records = 200
 limit regex_matches = 1000
@@ -445,6 +448,8 @@ permission http: hosts
 permission orders: create
 permission orders: read
 permission orders: write
+permission payments: take
+permission prices: change
 permission products: publish
 permission products: read
 permission products: write

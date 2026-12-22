@@ -10,6 +10,8 @@ use OrillaCart\Checkout\Application\Dto\PricingRequest;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Coupons\Domain\CouponRuleViolation;
+use OrillaCart\Extension\Checkout\FeeItem;
+use OrillaCart\Extension\Checkout\FeeQuery;
 use OrillaCart\Inventory\Domain\InsufficientStock;
 use OrillaCart\Ordering\Application\Dto\NewOrderFee;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
@@ -60,7 +62,8 @@ final readonly class PayNow
     /**
      * The ways the order can be paid now; none when it is paid, closed or being fulfilled. Only those that would cost
      * this order the fee it was priced with, which it keeps: its own way to pay, and those whose fee on it is the
-     * same, or none when it has none. A fee the shop set or changed since does not count.
+     * same, or none when it has none. A fee the shop set or changed since does not count. The fees add-ons ask are
+     * compared as they ask them now, of its own way to pay and of each other.
      *
      * @return list<PaymentOptionView>
      */
@@ -84,8 +87,27 @@ final readonly class PayNow
 
         return array_values(array_filter(
             $this->paymentOptions->available($order->billing->country, $order->currency),
-            static fn(PaymentOptionView $method): bool => $method->gateway === $order->paymentGateway || $would($method->gateway) === $charged,
+            fn(PaymentOptionView $method): bool => $method->gateway === $order->paymentGateway
+                || ($would($method->gateway) === $charged && $this->fees->sameAddOnFees($this->feeQuery($order, $order->paymentGateway), $this->feeQuery($order, $method->gateway))),
         ));
+    }
+
+    /** The order as its add-ons' fees were asked about it at checkout (OrderPricing), in the shop's currency. */
+    private function feeQuery(OrderView $order, ?string $gateway): FeeQuery
+    {
+        $back = fn(Money $amount): string => (string) $this->currencies->back($amount, $order->currency);
+        $net = static fn(OrderLineView $line): Money => Money::of($line->total)->subtract(Money::of($line->discount));
+
+        return new FeeQuery(
+            array_values(array_map(static fn(OrderLineView $line): FeeItem => new FeeItem($line->productId, $line->variationId, $line->name, $line->quantity, $back($net($line))), array_filter($order->lines, static fn(OrderLineView $line): bool => $line->charge === null))),
+            $back(Money::of($order->subtotal)->subtract(Money::of($order->discountTotal))),
+            $back(Money::of($order->shippingTotal)),
+            $order->shippingOption,
+            $gateway,
+            ($order->shippingAddress ?? $order->billing)->country,
+            $order->customerId,
+            $this->settings->current()->currency,
+        );
     }
 
     /**

@@ -44,6 +44,7 @@ final class Parts
             Web\Requests::class => 'web',
             Security\Secrets::class => 'secrets',
             SettingRules::class => 'settingRules',
+            SavedSettings::class => 'savedSettings',
             Log::class => 'log',
         ];
     }

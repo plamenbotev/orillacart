@@ -16,7 +16,7 @@ final class ScriptedOrderFee extends ScriptedProvider implements OrderFee
     public function fee(FeeQuery $query): ?Fee
     {
         try {
-            $answer = $this->call('fee', [Values::feeQuery($query)]);
+            $answer = $this->call('fee', [Values::feeQuery($query)], items: \count($query->items));
         } catch (HandlerFailed) {
             return null;
         }

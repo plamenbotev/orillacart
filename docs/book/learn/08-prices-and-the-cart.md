@@ -25,7 +25,7 @@ Start the extension:
 extension "house" {
   name: "House rules"
   version: "0.1.0"
-  needs: { customers: read }
+  needs: { customers: read, prices: change }
 }
 
 settings {
@@ -34,7 +34,7 @@ settings {
 }
 ```
 
-The line `needs: { customers: read }` is new. We come to it with the last declaration.
+The line that starts with `needs` is new. We come to it with the last declaration.
 
 ## Refusing a cart
 
@@ -193,7 +193,10 @@ order_adjuster "plain_pack" {
 - The checkout works the totals out again whenever a box is ticked or a choice is made, so the shopper sees the
   1.00 come off at once.
 
-## Your first permission
+## Your first permissions
+
+This extension sets what customers pay, down to nothing. A manager must agree to that, so it asks for
+`prices: change`. Every `price_adjuster`, `order_adjuster` and `order_fee` needs it.
 
 The adjuster's `query` also carries who is ordering: `customer_id` and `email`. That is personal data, and an
 extension gets personal data only when a manager has agreed to it.
@@ -203,17 +206,18 @@ So the extension says what it needs, in its `extension` block:
 ```
 extension "house" {
   name: "House rules"
-  needs: { customers: read }
+  needs: { customers: read, prices: change }
 }
 ```
 
-Leave the line out, and the check tells you which permission to ask for, and the extension cannot be enabled
+Leave one out, and the check tells you which permission to ask for, and the extension cannot be enabled
 until you do:
 
 > order_adjuster plain_pack is given the customer's id and email: ask for it with needs: { customers: read } in
 > the extension
 
-Put it in, and the **Enable the extension** dialog shows the manager that this extension reads customers.
+Put it in, and the **Enable the extension** dialog shows the manager that this extension reads customers and
+changes what they pay.
 Only when they grant it does the extension run.
 
 You cannot get more than you declared, and the owner always sees what they are agreeing to. Ask for as little as
@@ -266,7 +270,8 @@ Three things to know about such a test:
 
 ## What you have learned
 
-- `cart_rule` refuses with `cart.refuse(message)` and `cart.refuse_line(line_id, message)`; `[]` accepts.
+- `cart_rule` refuses with `cart.refuse(message)` and `cart.refuse_line(line_id, message)`; `[]` accepts. If your
+  rule breaks, the cart is not ordered until it answers again.
 - `price_adjuster` answers a new price or `null`; it runs often, so keep it light and round the result.
 - `order_fee` answers `fee.of(label, amount, taxable)` or `null`.
 - `checkout_field` asks a question; the answer is text under the order's `fields`, and a ticked box is `"1"`.

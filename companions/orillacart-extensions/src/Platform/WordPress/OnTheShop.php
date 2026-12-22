@@ -13,6 +13,7 @@ use OrillaCartExtensions\Packages\Application\ForgetExtensionRuns;
 use OrillaCartExtensions\Packages\Application\PersonalDataInExtensions;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
 use OrillaCartExtensions\Packages\Application\StoppedExtensions;
+use OrillaCartExtensions\Packages\Application\TakenWithOrders;
 use OrillaCartExtensions\Packages\Http\RouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
@@ -29,6 +30,7 @@ final readonly class OnTheShop
      * @param \Closure(): ExtensionWork       $work
      * @param \Closure(): ScriptedEvents      $events
      * @param \Closure(): ForgetExtensionRuns $forgetting
+     * @param \Closure(): TakenWithOrders     $taken
      */
     public function __construct(
         #[AutowireServiceClosure(ExtensionWork::class)]
@@ -37,6 +39,8 @@ final readonly class OnTheShop
         private \Closure $events,
         #[AutowireServiceClosure(ForgetExtensionRuns::class)]
         private \Closure $forgetting,
+        #[AutowireServiceClosure(TakenWithOrders::class)]
+        private \Closure $taken,
         private ExtensionTables $tables,
         private ExtensionStore $store,
         private ExtensionWordHolder $words,
@@ -63,6 +67,7 @@ final readonly class OnTheShop
         $registry->add(ExtensionWork::class, $this->work);
         $registry->add(ScriptedEvents::class, $this->events);
         $registry->add(ForgetExtensionRuns::class, $this->forgetting);
+        $registry->add(TakenWithOrders::class, $this->taken);
         $registry->homeContributor($this->stopped);
         $this->extensions->register($registry);
         $this->scriptedRoutes->register($registry);

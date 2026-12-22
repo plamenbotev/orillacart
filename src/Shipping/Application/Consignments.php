@@ -136,12 +136,12 @@ final readonly class Consignments
     /**
      * Everything arrived: the order is completed, which records its payment. Not so for an order still waiting for
      * a bank transfer or cheque that was sent first: arriving does not pay it, so it waits, shipped, for the shop to
-     * mark it paid or complete it.
+     * mark it paid or complete it. Nor for one whose payment no courier's word is enough for (PaidOnWord).
      */
     private function delivered(OrderView $order, Consignment $consignment): void
     {
         $arrived = \sprintf($consignment->isSentByShop() ? 'Shipment %s arrived.' : 'The courier delivered shipment %s.', $consignment->number());
-        if ($order->paidAt !== null || $this->payments->collectsOnDelivery($order->paymentGateway)) {
+        if ($order->paidAt !== null || ($this->payments->collectsOnDelivery($order->paymentGateway) && $this->orders->paidOnWordRefusal($order->number, null) === null)) {
             $this->orders->changeStatus($order->number, new ChangeOrderStatus('completed', note: $arrived), null);
 
             return;
@@ -597,8 +597,12 @@ final readonly class Consignments
         if ($carrier === null || !$method instanceof CreatesShipments) {
             return null;
         }
+        $settings = ShippingMethods::settings($method, $carrier);
+        if ($settings === null) {
+            return null;
+        }
 
-        return ['carrier' => $carrier, 'method' => $method, 'service' => $parts[2], 'settings' => new Settings($carrier->methodSettings())];
+        return ['carrier' => $carrier, 'method' => $method, 'service' => $parts[2], 'settings' => $settings];
     }
 
     /**
@@ -620,11 +624,12 @@ final readonly class Consignments
     {
         $carrier = $consignment->carrierId() === null ? null : $this->carriers->find($consignment->carrierId());
         $method = $consignment->method() === null ? null : $this->methods->find($consignment->method());
-        if (!$carrier instanceof Carrier || !$method instanceof CreatesShipments) {
+        $settings = $method === null ? null : ShippingMethods::settings($method, $carrier);
+        if ($settings === null || !$method instanceof CreatesShipments) {
             throw new ShippingRuleViolation($consignment->isSentByShop() ? 'Shipment %s was sent by the shop; it has no courier to ask.' : 'The shipping method that booked shipment %s is not active.', 'orillacart_unknown_shipping_method', values: [$consignment->number()]);
         }
 
-        return [$method, new Settings($carrier->methodSettings())];
+        return [$method, $settings];
     }
 
     /**

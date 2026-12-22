@@ -72,7 +72,7 @@ final class ExtensionDeclarationsTest extends TestCase
     public function testAPackageWrittenAsTheShopReadsItHasNone(): void
     {
         $source = <<<'OCS'
-            extension "desk" { name: "Desk", version: "1.0", needs: { orders: [read, write], customers: [read, create], http: ["api.desk.example"], assets: serve } }
+            extension "desk" { name: "Desk", version: "1.0", needs: { orders: [read, write], customers: [read, create], payments: take, http: ["api.desk.example"], assets: serve } }
             settings { key: secret { label: "Key" } }
             payment_gateway "pay" {
               name: "Pay"

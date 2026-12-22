@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application;
 
+use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\TestsSettings;
+use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shipping\Application\Dto\ShippingMethodView;
+use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
 
 /**
@@ -35,6 +38,12 @@ final readonly class ShippingMethods
         }
 
         return null;
+    }
+
+    /** The settings the carrier keeps for the method; null when it keeps none for it, or for another of its id. */
+    public static function settings(ShippingMethod $method, ?Carrier $carrier): ?Settings
+    {
+        return $carrier?->method() !== $method->id() ? null : HeldSettings::of($method, $carrier->methodSettingsHolder(), $carrier->methodSettings());
     }
 
     /**

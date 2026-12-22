@@ -106,15 +106,13 @@ final readonly class ObjectFunctions implements HostNamespace
                 if (($declared[$name][0] ?? null) !== 'number') {
                     throw new ScriptError(\sprintf('increment adds to a number field; "%s" is not one.', $name));
                 }
-                $amount = $by;
-                if (!\is_int($amount) && !\is_float($amount)) {
-                    throw new ScriptError('increment adds a number.');
-                }
+                $amount = self::amount($by);
 
                 return $this->records->increment($c->grant->extension, $type, Ops::integer($id), $name, $amount);
             }, 2, 3, 'objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null', null, HostFunction::QUERY, writes: true),
             new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => $this->records->fields($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id))[Ops::text($field)] ?? null, 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
             new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => $this->records->fields($c->grant->extension, $this->owner($c, $kind, null), Ops::integer($id)), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.increment', fn(Context $c, mixed $kind, mixed $id, mixed $field, mixed $by = 1): int|float => $this->records->incrementField($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id), Ops::text($field), self::amount($by)), 3, 4, 'fields.increment(kind, id, field, by?): adds to a number field of the extension\'s on a product, order or customer (1 when not said, -1 to take away; one not set counts from 0), at once for every run: two adding together both count; answers what it is now', null, HostFunction::QUERY, writes: true),
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $record = $this->owner($c, $kind, Ops::text($field));
                 $declared = $this->definitions->fields($c->grant->extension, $record->value);
@@ -185,5 +183,10 @@ final readonly class ObjectFunctions implements HostNamespace
         }
 
         return ShopRecord::from($owner);
+    }
+
+    private static function amount(mixed $by): int|float
+    {
+        return \is_int($by) || \is_float($by) ? $by : throw new ScriptError('increment adds a number.');
     }
 }

@@ -14,6 +14,7 @@ use OrillaCart\Extension\Payment\PaymentReturn;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\PaymentStart;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\SettingsHolder;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
@@ -25,7 +26,7 @@ use OrillaCartExtensions\Packages\Domain\HandlerFailed;
  * (ConfirmsNotifications): they come to an address with the shop's key, and money they tell of is asked about
  * with `check` before it settles the payment.
  */
-class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway, HandlesReturns, ConfirmsNotifications
+class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway, HandlesReturns, ConfirmsNotifications, SettingsHolder
 {
     public function defaultName(): string
     {

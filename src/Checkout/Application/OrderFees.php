@@ -45,6 +45,40 @@ final readonly class OrderFees
             // The label in the shop's own language too, for the order it keeps (design 51).
             $fees[] = ['label' => $payment->label, 'amount' => $amount, 'taxable' => true, 'tax_group_id' => null, 'shop_label' => $payment->shopLabel ?? $payment->label];
         }
+
+        return [...$fees, ...$this->addOnFees($query)];
+    }
+
+    /**
+     * Whether add-ons ask the same fees of the order paid one way as paid another: an order placed one way keeps the
+     * fees it was priced with, so it is paid later only in a way that costs no other. One whose fees cannot be
+     * worked out now is not the same.
+     */
+    public function sameAddOnFees(FeeQuery $one, FeeQuery $other): bool
+    {
+        if ($this->extensions->orderFees() === []) {
+            return true;
+        }
+        $mark = $this->failures->mark();
+        $same = self::said($this->addOnFees($one)) === self::said($this->addOnFees($other));
+
+        return $same && $this->failures->since($mark) === [];
+    }
+
+    /**
+     * @param list<PricedFee> $fees
+     *
+     * @return list<array{string, string, bool, ?int}>
+     */
+    private static function said(array $fees): array
+    {
+        return array_map(static fn(array $fee): array => [$fee['label'], (string) $fee['amount'], $fee['taxable'], $fee['tax_group_id']], $fees);
+    }
+
+    /** @return list<PricedFee> */
+    private function addOnFees(FeeQuery $query): array
+    {
+        $fees = [];
         foreach ($this->extensions->orderFees() as $orderFee) {
             try {
                 $fee = $orderFee->fee($query);

@@ -15,7 +15,7 @@ few rights, gives roles made of them, and lets a key be given a role of its own.
 | Right | Looking (`orillacart_view_…`) | Changing (`orillacart_…`) |
 | --- | --- | --- |
 | `orders` | Orders, shipments, returns, invoices | Take, edit, ship, cancel; record returns; send invoices |
-| `refunds` | (with orders) | Give money back: refunds, store credit, marking paid by hand |
+| `refunds` | (with orders) | Give money back: refunds, store credit, marking paid by hand; and saying in any other way that an order with a gift card in it is paid |
 | `customers` | Customers, their addresses and notes | Edit, group, export, erase |
 | `catalog` | Products, stock, price rules, attribute sets | Edit them, import, export |
 | `marketing` | Coupons, automatic discounts, gift cards, newsletter | Make and change them, issue gift cards |

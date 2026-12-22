@@ -291,6 +291,9 @@ interface Registry
     /** The shop's rules for settings, for those an add-on keeps and shows itself. Since version 42. */
     public function settingRules(): SettingRules;
 
+    /** The settings the shop keeps for gateways and couriers, to be forgotten. Since version 43. */
+    public function savedSettings(): SavedSettings;
+
     /**
      * The shop's cleaning of HTML and SVG for the owner of the id, whose ids and data attributes (`x-<id>-…`,
      * `data-x-<id>-…`) stay in it, and no one else's. Since version 42.

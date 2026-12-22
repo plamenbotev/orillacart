@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\SettingsHolder;
 use OrillaCart\Extension\Shipping\OffersPickupPoints;
 use OrillaCart\Extension\Shipping\PickupPoint;
 use OrillaCart\Extension\Shipping\PickupQuery;
@@ -20,7 +21,7 @@ use OrillaCartExtensions\Scripting\Domain\Ops;
  * settings)` (required) answering a list of shipping.rate(), `is_ready(settings)`, `pickup_points(query,
  * settings)`; with `create_shipment` it is a ScriptedCourier that books, labels and tracks.
  */
-class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod, OffersPickupPoints
+class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod, OffersPickupPoints, SettingsHolder
 {
     public function name(): string
     {

@@ -44,6 +44,8 @@ Read it as you would read what an app asks for on your phone.
 | read **products** | See the catalogue |
 | read **orders** | See what was bought, by whom, and where it was sent |
 | read **customers** | See names, emails and addresses |
+| change **prices** | Set what customers pay: prices, discounts and fees, down to nothing |
+| take **payments** | Take your customers' payments, and say which orders are paid |
 | reach an address on the internet | Send data to that address, and that one only |
 | **send email** | Write to your customers in your name |
 | serve **assets** | Show things with a script and a design of its own, in a closed frame that cannot reach the rest of your page |
@@ -66,7 +68,8 @@ A new version is imported over the old one with **Replace it**. Two things then 
 - **The shop keeps running the files that were enabled.** The new files do nothing until a manager presses
   **Enable the new files**. If the new version asks for more than the old one had, that is when you are
   asked.
-- **Replacing forgets the extension's secrets**, unless you say that the file is a new version of the same
+- **Replacing forgets the extension's secrets**, and those of the payment methods and couriers it brings, which
+  are then off until you set them up again; unless you say that the file is a new version of the same
   extension. An extension's id is only a name a file gives itself; a stranger's file could claim the same
   name, and must not inherit a key.
 

@@ -56,6 +56,10 @@ class PaymentMethod
     #[ORM\Column(type: 'sealed_json')]
     private array $settings;
 
+    /** Whose the settings are (Extension\SettingsHolder); empty for a gateway that needs not say. */
+    #[ORM\Column(length: 120, options: ['default' => ''])]
+    private string $settingsHolder = '';
+
     /** A fee for paying this way, as the shop's prices are (before tax, or including it). */
     #[ORM\Column(type: 'decimal', precision: Money::PRECISION, scale: Money::DECIMALS, options: ['default' => '0.0000'])]
     private string $fee = '0';
@@ -103,6 +107,24 @@ class PaymentMethod
         $this->instructions = $texts->instructions;
         $this->receiptNote = $texts->receiptNote;
         $this->settings = $settings;
+    }
+
+    /** The settings are of this one from now on. */
+    public function holdSettingsFor(string $holder): void
+    {
+        $this->settingsHolder = $holder;
+    }
+
+    public function settingsHolder(): string
+    {
+        return $this->settingsHolder;
+    }
+
+    /** What the settings were for is gone, or is another's now: they go, and the method is off until it is set up again. */
+    public function forgetSettings(): void
+    {
+        $this->settings = [];
+        $this->active = false;
     }
 
     /** Null until the shop first saves it. */

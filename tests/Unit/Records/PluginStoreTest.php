@@ -240,6 +240,21 @@ final class PluginStoreTest extends TestCase
         self::assertSame(0, $this->shop->jobs->jobs->pending(IndexProducts::TYPE));
     }
 
+    public function testANumberOnARecordIsAddedToAndTakenFrom(): void
+    {
+        self::assertSame(3, $this->store->increment(ShopRecord::Product, 12, 'gifts', 3), 'one not set counts from 0');
+        self::assertSame(1, $this->store->increment(ShopRecord::Product, 12, 'gifts', -2));
+        self::assertSame(2, $this->store->increment(ShopRecord::Product, 12, 'gifts'));
+        self::assertSame(2, $this->store->fields(ShopRecord::Product, 12)['gifts']);
+        foreach ([[12, 'room'], [12, 'none'], [99, 'gifts']] as [$product, $field]) {
+            try {
+                $this->store->increment(ShopRecord::Product, $product, $field);
+                self::fail('nothing to add to');
+            } catch (\InvalidArgumentException) {
+            }
+        }
+    }
+
     public function testAFieldShoppersFilterByPutsTheProductInTheSearchQueue(): void
     {
         $this->store->setFields(ShopRecord::Product, 12, ['room' => 'Blue']);

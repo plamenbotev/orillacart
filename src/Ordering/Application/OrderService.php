@@ -23,6 +23,7 @@ use OrillaCart\Ordering\Application\Dto\NewOrderLine;
 use OrillaCart\Ordering\Application\Dto\NewShipping;
 use OrillaCart\Ordering\Application\Dto\OrderFacetsView;
 use OrillaCart\Ordering\Application\Dto\OrderFieldView;
+use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderPageView;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Application\Dto\OrderSummaryView;
@@ -37,6 +38,7 @@ use OrillaCart\Ordering\Domain\Event\OrderDeleting;
 use OrillaCart\Ordering\Domain\Event\OrderNeedsAttention;
 use OrillaCart\Ordering\Domain\Event\OrderNoteAdded;
 use OrillaCart\Ordering\Domain\Event\OrderPlaced;
+use OrillaCart\Ordering\Domain\Event\OrderPlacing;
 use OrillaCart\Ordering\Domain\Event\OrderReaddressing;
 use OrillaCart\Ordering\Domain\Event\OrderRepricing;
 use OrillaCart\Ordering\Domain\FieldAnswer;
@@ -95,6 +97,7 @@ final readonly class OrderService
         // Asked for, with no default: an order service built without the erasers would erase from orders only.
         private PersonalDataErasers $erasers,
         private ShopCalendar $calendar,
+        private PaidOnWord $paidOnWord,
     ) {}
 
     /** The shop's zone: text without a zone is read in it (design 79, "Time"). */
@@ -150,6 +153,7 @@ final readonly class OrderService
         }
         $this->orders->save($order);
         $this->stock->record(self::takenOf($command->lines), new StockNote(StockReason::Sale, $order->id()));
+        $this->events->dispatch(new OrderPlacing($order->id()));
         $this->events->dispatch(new OrderPlaced($order->id()));
 
         return $this->changes->view($order);
@@ -510,6 +514,19 @@ final readonly class OrderService
     }
 
     /**
+     * Why the order may not be recorded as paid on this person's word (PaidOnWord), or on nobody's; null when it
+     * may. A test order pays for nothing and makes nothing.
+     *
+     * @throws OrderNotFound
+     */
+    public function paidOnWordRefusal(int $id, ?int $userId): ?string
+    {
+        $order = $this->order($id);
+
+        return $order->test ? null : $this->paidOnWord->refusal(array_map(static fn(OrderLineView $line): int => $line->productId, $order->lines), $userId);
+    }
+
+    /**
      * The shop moves an order along from its admin screen.
      *
      * @throws OrderNotFound
@@ -523,6 +540,11 @@ final readonly class OrderService
             // Asked before anything changes, and only of a move the order allows.
             if ($to === OrderStatus::Cancelled && $order->move($to)->allowed) {
                 $this->events->dispatch(new OrderCancelling($order->id()));
+            }
+            $move = $order->move($to);
+            $refusal = $move->allowed && $move->recordsPayment ? $this->paidOnWordRefusal($order->id(), $userId) : null;
+            if ($refusal !== null) {
+                throw new OrderRuleViolation($refusal, 'orillacart_not_paid_on_word');
             }
             $taken = $order->moveTo($to, $this->clock->now());
             $this->changes->changed($order, $previous, $taken, $command->note, $userId);

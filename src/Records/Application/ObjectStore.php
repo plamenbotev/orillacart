@@ -79,6 +79,9 @@ interface ObjectStore
     /** A field of the owner's on one of the shop's records. */
     public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed;
 
+    /** The field as it is kept now, held until the transaction ends: another that would change it waits. */
+    public function lockedField(RecordOwner $owner, string $kind, int $recordId, string $field): mixed;
+
     /** @return array<string, mixed> every field of the owner's on the record */
     public function fieldsOf(RecordOwner $owner, string $kind, int $recordId): array;
 

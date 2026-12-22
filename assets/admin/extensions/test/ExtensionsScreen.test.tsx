@@ -922,6 +922,30 @@ describe( 'ExtensionsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'says in words that an extension sets prices or takes payments', async () => {
+		serve( ( { path, method } ) =>
+			method === undefined &&
+			path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( {
+						...greeter,
+						needs: [ 'prices:change', 'payments:take' ],
+					} )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		const dialog = await screen.findByRole( 'dialog' );
+		expect( dialog ).toHaveTextContent( 'it changes what customers pay' );
+		expect( dialog ).toHaveTextContent( 'it takes customers’ payments' );
+	} );
+
 	it( 'says when the files of an enabled extension could not all be put on the web', async () => {
 		serve( ( { path, method } ) => {
 			if (

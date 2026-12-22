@@ -10,6 +10,7 @@ use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\PostcodePattern;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\SettingsTestView;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -125,10 +126,23 @@ final readonly class CarrierService
             throw new ShippingRuleViolation('%s cannot test its settings.', 'orillacart_shipping_method_untestable', values: [$method->name()]);
         }
         $carrier = $command->carrierId === null ? null : $this->get($command->carrierId);
-        $saved = $carrier !== null && $carrier->method() === $methodId ? $carrier->methodSettings() : [];
+        $saved = ShippingMethods::settings($method, $carrier)?->all() ?? [];
         $problem = $method->test(new Settings(SettingValues::accept($method->settings(), $saved, $command->settings, $method->name())));
 
         return new SettingsTestView($problem === null, $problem);
+    }
+
+    /** Extension\SavedSettings::forget(), for the carriers. */
+    public function forgetSettingsOf(string $holder): void
+    {
+        $this->transactions->run(function () use ($holder): void {
+            foreach ($this->carriers->all() as $carrier) {
+                if ($carrier->method() !== null && $carrier->methodSettingsHolder() === $holder) {
+                    $carrier->forgetMethodSettings();
+                    $this->carriers->save($carrier);
+                }
+            }
+        });
     }
 
     /**
@@ -195,13 +209,14 @@ final readonly class CarrierService
             throw new ShippingRuleViolation('A carrier whose shipping method prices it has no rates of its own.', 'orillacart_method_carrier_rates');
         }
         $method = $this->methods->get($command->method);
-        $saved = $carrier->method() === $command->method ? $carrier->methodSettings() : [];
+        $saved = ShippingMethods::settings($method, $carrier)?->all() ?? [];
         $settings = SettingValues::accept($method->settings(), $saved, $command->methodSettings, $method->name());
         $missing = $command->active ? new Settings($settings)->missing($method->settings()) : null;
         if ($missing !== null) {
             throw new ShippingRuleViolation('%1$s needs "%2$s" before the carrier can be turned on.', 'orillacart_shipping_method_incomplete', values: [$method->name(), $missing->label]);
         }
         $carrier->useMethod($command->method, $settings, $command->methodTaxable, $this->taxGroup($command->methodTaxGroupId));
+        $carrier->holdMethodSettingsFor(HeldSettings::holder($method));
     }
 
     private function view(Carrier $carrier, ?CarrierTexts $texts): CarrierView

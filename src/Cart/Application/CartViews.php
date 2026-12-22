@@ -244,7 +244,7 @@ final readonly class CartViews
                 if ($rule instanceof FailsClosed) {
                     $closed = true;
                     $whole[] = self::UNCHECKED;
-                    $this->closedFailures->failed('cart_rule:' . $rule->id(), \sprintf('The cart rule %s failed (%s): no cart can be ordered until it answers.', $rule->id(), mb_substr($e->getMessage(), 0, 200)));
+                    $this->closedFailures->failed('cart_rule:' . $rule->id(), \sprintf('The cart rule %s failed (%s): a cart it cannot check is not ordered until it answers.', $rule->id(), mb_substr($e->getMessage(), 0, 200)));
                 }
                 continue;
             }

@@ -17,7 +17,7 @@ final class ScriptedOrderAdjuster extends ScriptedProvider implements OrderAdjus
     public function adjust(AdjustmentQuery $query): array
     {
         try {
-            $answer = $this->call('adjust', [Values::adjustmentQuery($query)]);
+            $answer = $this->call('adjust', [Values::adjustmentQuery($query)], items: \count($query->lines));
         } catch (HandlerFailed) {
             return [];
         }

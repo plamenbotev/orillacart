@@ -18,6 +18,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Ordering\Domain\Event\OrderCancelling;
 use OrillaCart\Ordering\Domain\Event\OrderDeleting;
+use OrillaCart\Ordering\Domain\Event\OrderPlacing;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\WordPress\Extensions\AskAddOns;
@@ -84,6 +85,25 @@ final class AskAddOnsTest extends TestCase
         self::assertCount(1, $this->shop->orderRecords->orders);
         $this->refused('orillacart_plugin_refused', fn() => $this->shop->products->mayDelete(20));
         self::assertSame([], $this->logger->records, 'a no is an answer, not a problem');
+    }
+
+    /** What an adjuster promised is taken with the order, or there is no order. */
+    public function testAnOrderAnAddOnRefusesIsNotPlaced(): void
+    {
+        $ask = new AskAddOns($this->extensions(static fn(Registry $registry) => $registry->add(AskedAddOn::class, static fn(): AskedAddOn => new AskedAddOn())), $this->shop->returns, $this->logger);
+        $this->shop->events->addListener(OrderPlacing::class, $ask->placingOrder(...), -100);
+        $this->shop->transactions->keeps($this->shop->orderRecords);
+        $first = $this->place();
+        self::assertSame(["place_order {$first}"], AskedAddOn::$asked);
+
+        AskedAddOn::$answer = static fn(): string => 'Your points were used in another order.';
+        self::assertSame('Your points were used in another order.', $this->refused('orillacart_plugin_refused', $this->place(...)));
+        AskedAddOn::$answer = static fn(): never => throw new \RuntimeException('Table missing');
+        $words = $this->refused('orillacart_plugin_no_answer', $this->place(...));
+
+        self::assertStringNotContainsString(AskedAddOn::class, $words, 'the customer reads it');
+        self::assertSame(AskedAddOn::class . '::mayPlace', $this->logger->records[0]['context']['callback'] ?? null);
+        self::assertCount(1, $this->shop->orderRecords->orders);
     }
 
     public function testAnAddOnThatFailsToAnswerCountsAsANo(): void

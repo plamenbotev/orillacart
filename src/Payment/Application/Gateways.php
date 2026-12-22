@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application;
 
 use OrillaCart\Extension\Payment\PaymentGateway;
+use OrillaCart\Extension\Settings;
+use OrillaCart\Payment\Domain\PaymentMethod;
 use OrillaCart\Payment\Domain\PaymentMethodNotFound;
+use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /**
@@ -34,6 +37,12 @@ final readonly class Gateways
         }
 
         throw new PaymentMethodNotFound($id);
+    }
+
+    /** The settings saved for the gateway; null while none are, and when they were saved for another of its id. */
+    public static function settings(PaymentGateway $gateway, ?PaymentMethod $method): ?Settings
+    {
+        return $method === null ? null : HeldSettings::of($gateway, $method->settingsHolder(), $method->settings());
     }
 
     /** Its position when the shop never saved the method: as listed. */

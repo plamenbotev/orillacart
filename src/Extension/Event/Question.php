@@ -10,6 +10,13 @@ namespace OrillaCart\Extension\Event;
  */
 enum Question: string
 {
+    /**
+     * int $order: an order is being placed, by a customer or by staff. It is written, with its number, and saved only
+     * when every add-on lets it. An add-on whose adjuster took something off for what the customer has with it (points,
+     * a balance) takes that here: what it writes is saved with the order or not at all. Whoever places the order reads
+     * why not. Since version 43
+     */
+    case PlaceOrder = 'place_order';
     /** int $order: someone deletes an order, cancelled or failed and never paid, for good */
     case DeleteOrder = 'delete_order';
     /**

@@ -56,7 +56,7 @@ extension that keeps failing is switched off by the shop and the owner is told.
 extension "payfast" {
   name: "PayFast"
   version: "1.2.0"
-  needs: { orders: read, http: ["api.payfast.example"] }
+  needs: { orders: read, payments: take, http: ["api.payfast.example"] }
 }
 
 settings {

@@ -33,7 +33,7 @@ final class ScriptedProvidersTest extends RestTestCase
         extension "scripted" {
           name: "Scripted providers"
           version: "1.0"
-          needs: { http: ["pay.example"], orders: read, customers: read }
+          needs: { http: ["pay.example"], orders: read, customers: read, prices: change, payments: take }
         }
 
         payment_gateway "scriptpay" {
@@ -102,7 +102,7 @@ final class ScriptedProvidersTest extends RestTestCase
             $this->packages->uninstall($existing->id);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -196,7 +196,7 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertStringContainsString('Division by zero', (string) $package->lastProblem);
         self::assertSame([], $this->packages->loaded(), 'a stopped extension registers nothing');
 
-        $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true));
+        $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true));
         self::assertSame(['enabled', 0], [$enabled['state'], $enabled['failures']], 'a manager enables it again after reading the problem');
     }
 
@@ -273,7 +273,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn forget(email) { return null }
             }
             OCS], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');

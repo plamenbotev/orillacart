@@ -151,6 +151,13 @@ final class InMemoryObjectStore implements ObjectStore
         return $this->field($owner, $kind, $recordId, $field)?->value();
     }
 
+    public function lockedField(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
+    {
+        $this->written('An add-on\'s field, held');
+
+        return $this->field($owner, $kind, $recordId, $field)?->value();
+    }
+
     public function fieldsOf(RecordOwner $owner, string $kind, int $recordId): array
     {
         return $this->fieldsOfMany($owner, $kind, [$recordId])[$recordId] ?? [];

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application;
 
-use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\OffersPickupPoints;
 use OrillaCart\Extension\Shipping\PickupPoint;
 use OrillaCart\Extension\Shipping\PickupQuery;
@@ -217,11 +216,11 @@ final readonly class ShippingQuotes
     private function quoted(Carrier $carrier, ShippingQuery $query): array
     {
         $method = $carrier->method() === null ? null : $this->methods->find($carrier->method());
-        $settings = new Settings($carrier->methodSettings());
+        $settings = $method === null ? null : ShippingMethods::settings($method, $carrier);
         if ($carrier->method() === null || $query->country === null) {
             return [];
         }
-        if ($method === null || !$method->isReady($settings)) {
+        if ($method === null || $settings === null || !$method->isReady($settings)) {
             // The shop sees it among its problems: a carrier quietly gone from checkout reads as "cannot be shipped".
             $this->logger->warning($method === null
                 ? 'Carrier {carrier} uses the shipping method {method}, whose add-on is not on: checkout leaves the carrier out. Turn the add-on on, or choose another way to price it.'
@@ -281,7 +280,10 @@ final readonly class ShippingQuotes
         if ($carrier === null || !$method instanceof OffersPickupPoints) {
             return [];
         }
-        $settings = new Settings($carrier->methodSettings());
+        $settings = ShippingMethods::settings($method, $carrier);
+        if ($settings === null) {
+            return [];
+        }
         $query = new PickupQuery($parts[2], $country, $postcode, $city);
         $key = "points:{$carrier->id()}:" . hash('sha256', serialize([$method->id(), $settings->all(), $query]));
         $kept = $this->cache->get($key);

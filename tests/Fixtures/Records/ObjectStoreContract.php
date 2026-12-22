@@ -169,6 +169,7 @@ abstract class ObjectStoreContract extends TestCase
         $this->inTransaction(fn() => $this->store()->setField(self::plugin(), 'order', $one, 'gate', null));
         self::assertSame(['seats' => [1, 2]], $this->store()->fieldsOf(self::plugin(), 'order', $one));
         self::assertSame([], $this->store()->fieldsOf(self::plugin(), 'product', $one), 'another kind of record');
+        self::assertSame(['C3', null], $this->inTransaction(fn(): array => [$this->store()->lockedField(self::plugin(), 'order', $two, 'gate'), $this->store()->lockedField(self::plugin(), 'order', $one, 'gate')]));
         self::assertTrue($this->store()->exists('order', $one));
         self::assertFalse($this->store()->exists('product', 999_999_999));
     }
@@ -224,6 +225,7 @@ abstract class ObjectStoreContract extends TestCase
         $id = $this->create(['state' => 'open', 'points' => 1])->id;
         self::assertRefusedOutsideATransaction([
             'an addition' => fn(): ?StoredRecord => $this->store()->increment(self::plugin(), 'ticket', $id, 'points', 1, self::INDEXED),
+            'a field held' => fn(): mixed => $this->store()->lockedField(self::plugin(), 'order', $this->order(), 'gate'),
             'an owner forgotten' => fn() => $this->store()->forgetOwner(self::plugin()),
         ]);
     }

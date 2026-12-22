@@ -120,6 +120,14 @@ final readonly class ExtensionRecords
         }
     }
 
+    /** @throws ScriptError for a field that is no number, or a record that is not in the shop */
+    public function incrementField(string $extension, ShopRecord $record, int $id, string $name, int|float $by): int|float
+    {
+        $field = $this->declared($extension, $record)[$name] ?? throw new ScriptError(\sprintf('No field "%s" is declared on %s.', $name, $record->value));
+
+        return self::said(fn(): int|float => $this->part($extension)->increment($record, $id, $field->kept, $by));
+    }
+
     private function part(string $extension): Store
     {
         return $this->store->of($this->definitions->part($extension));

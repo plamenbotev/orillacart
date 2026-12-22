@@ -1851,6 +1851,12 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1319 | P1 | One owner for the blocks the assistant writes, in templates, pages and product texts, and for how the owner is told of them: every block as it will be saved, also of a draft about to go live | |
 | ✅ | 1320 | P2 | An extension's page is in a frame inside its frame, whose one rule lets it load no other site, so the browser itself keeps it in place; links are clicked only in the page | |
 | ✅ | 1321 | P3 | The pictures an extension names to choose from (`srcset`) are checked and written anew one by one, as its other addresses are, and a block the assistant writes keeps only an address of the web, of mail or of a telephone in its settings | |
+| ✅ | 1322 | P1 | An order with a gift card in it is taken as paid without a payment provider only by staff who may refund; an extension or a delivered parcel does not do it | |
+| ✅ | 1323 | P1 | A refund a provider tells of is recorded only for a payment the shop saw paid, and never for more than is left of it; money that comes after a customer cancelled is recorded; the guide's example gateway refunds once | |
+| ✅ | 1324 | P2 | A cart that an extension's rule or field check could not check is not ordered until it answers, and such a rule may look more up the more items there are; an extension's fee for a way to pay counts when an order is paid later too | |
+| ✅ | 1325 | P2 | An extension that sets prices or takes payments says so (`prices: change`, `payments: take`), and the manager reads it when enabling | |
+| ✅ | 1326 | P2 | The settings of a payment method and of a courier belong to the extension they were entered for: another of the same name gets none, and they go when it is replaced or removed | |
+| ✅ | 1327 | P2 | What a discount uses up (points, a balance) is taken with the order or the order is not placed: `take` on an order adjuster, `Question::PlaceOrder` for plugins, and adding to a number field at once for everyone | |
 
 ## Deliberately not carried over
 

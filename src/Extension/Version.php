@@ -100,6 +100,9 @@ final class Version
      * 42: a screen among the tabs of Settings, or one that draws its own heading (Admin\AdminScreen), WordPress's name of
      * a right (Rest\Access::capability), whether a request may only read (Shop::isReadOnly), an email checked and not
      * sent (Notifications\Emails::check), and finding a person's email in what the add-on keeps (Privacy\HeldEmail).
+     * 43: a say when an order is placed, to take what an adjuster promised with it (Event\Question::PlaceOrder), adding
+     * to a number field of a record at once for everyone (Data\Store::increment), and gateways and couriers an add-on
+     * brings for others: whose their settings are (SettingsHolder), and forgetting those (Registry::savedSettings).
      */
-    public const int CURRENT = 42;
+    public const int CURRENT = 43;
 }

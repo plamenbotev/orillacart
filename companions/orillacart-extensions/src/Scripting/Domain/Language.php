@@ -28,6 +28,8 @@ final class Language
      * 4: `needs: { embed: ["host"] }`, the sites an extension's frames show (design 83).
      * 5: the events order_ready_for_pickup, shipment_booked, shipment_delivered, return_status_changed, invoice_issued,
      * credit_note_issued, customer_registered and customer_deleted (design 84).
+     * 6: `needs: { prices: change }` and `needs: { payments: take }`, `take` on an order_adjuster, fields.increment(), and
+     * more queries for a cart rule, a fee and an adjuster asked about many items.
      */
-    public const int VERSION = 5;
+    public const int VERSION = 6;
 }

@@ -44,9 +44,10 @@ final readonly class Payments
     {
         $method = $this->methods->findByGateway($command->gateway) ?? throw new PaymentMethodNotFound($command->gateway);
         $gateway = $this->gateways->get($command->gateway);
+        $settings = Gateways::settings($gateway, $method) ?? throw new PaymentMethodNotFound($command->gateway);
         $this->closeOpen($command->orderId);
 
-        $payment = new Payment($command->orderId, $command->gateway, Money::of($command->amount), $command->currency, $this->clock->now(), PaymentAccount::of($gateway, new Settings($method->settings())));
+        $payment = new Payment($command->orderId, $command->gateway, Money::of($command->amount), $command->currency, $this->clock->now(), PaymentAccount::of($gateway, $settings));
         // Kept before the provider is asked, and what it answered kept after: never a transaction open while it is.
         $this->keep($payment);
 
@@ -64,7 +65,7 @@ final readonly class Payments
                 $command->shipTo,
                 $command->email,
                 $command->payBy,
-            ), new Settings($method->settings()));
+            ), $settings);
         } catch (ProviderUnavailable $e) {
             $payment->fail(null, $this->clock->now());
             $this->keep($payment);
@@ -116,7 +117,7 @@ final readonly class Payments
             } catch (PaymentMethodNotFound) {
                 continue;
             }
-            $settings = new Settings($this->methods->findByGateway($open->gateway())?->settings() ?? []);
+            $settings = Gateways::settings($gateway, $this->methods->findByGateway($open->gateway())) ?? new Settings([]);
             if (!$gateway instanceof ClosesPayments || PaymentAccount::left($open, $gateway, $settings)) {
                 continue;
             }
