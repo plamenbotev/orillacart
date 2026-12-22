@@ -25,6 +25,8 @@ use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\Store;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Event\EventDeclaration;
@@ -245,6 +247,13 @@ interface Registry
      * registers with it: so call it first in the callback, and do not catch what it throws. Since version 42.
      */
     public function tables(Tables $tables): Database;
+
+    /**
+     * What the add-on keeps in the shop's own store: fields of its own on products, orders and customers, and objects of
+     * its own. It needs no table and no SQL, and a person's export and erasure cover it by themselves. A name another
+     * add-on has, or a class that does not fit its fields, throws and leaves the add-on out. Since version 42.
+     */
+    public function store(StoreDeclaration $declaration): Store;
 
     /** Saves the add-on's own changes and the shop's together, or neither. Since version 42. */
     public function transactions(): Transactions;

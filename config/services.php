@@ -255,6 +255,7 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
 use OrillaCart\Platform\WordPress\Extensions\AddOnSettingRules;
 use OrillaCart\Platform\WordPress\Extensions\AddOnShop;
+use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
@@ -273,7 +274,10 @@ use OrillaCart\Platform\WordPress\WordPressIntegration;
 use OrillaCart\Platform\WordPress\WordPressLanguages;
 use OrillaCart\Platform\WordPress\WordPressShopManagers;
 use OrillaCart\Platform\WordPress\WordPressUserNames;
+use OrillaCart\Records\Application\DeclaresFields;
 use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Application\RecordFields;
+use OrillaCart\Records\Application\RecordFieldWriting;
 use OrillaCart\Records\Infrastructure\Doctrine\DoctrineObjectStore;
 use OrillaCart\Reports\Application\HomeCache;
 use OrillaCart\Reports\Application\ReportQueries;
@@ -294,6 +298,7 @@ use OrillaCart\Search\Application\FacetSource;
 use OrillaCart\Search\Application\ProductTexts;
 use OrillaCart\Search\Application\SearchFilters;
 use OrillaCart\Search\Application\SearchIndex;
+use OrillaCart\Search\Application\SearchIndexing;
 use OrillaCart\Search\Application\SearchServer;
 use OrillaCart\Search\Domain\CategoryFiltersRepository;
 use OrillaCart\Search\Domain\EngineSettingsRepository;
@@ -450,6 +455,7 @@ return static function (ContainerConfigurator $container): void {
             '../src/Shared/Http/Routing/{Route,RouteDefinition}.php',
             '../src/Shared/Security/',
             '../src/Shared/WordPress/AsHook.php',
+            '../src/Records/Application/Plugin/',
             '../src/Search/Infrastructure/Doctrine/SqlParams.php',
             '../src/Shared/Persistence/FullTextQuery.php',
             '../src/Exchange/Application/JsonFile.php',
@@ -459,7 +465,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Records/Application/Plugin/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
         ->public();
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
@@ -657,7 +663,10 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(StoreCredit::class, GiftCardService::class);
     $services->alias(ObjectStore::class, DoctrineObjectStore::class)->public();
     // Without the extensions companion no extension declares fields; it answers instead (design 81).
-    $services->alias(ExtensionFieldValues::class, \OrillaCart\Shared\Extension\NoExtensionFieldValues::class);
+    $services->set(RecordFields::class)->args(['$sources' => tagged_iterator(DeclaresFields::FIELDS_TAG)])->public();
+    $services->alias(ExtensionFieldValues::class, RecordFields::class);
+    // Built when first asked for: the search index is built from the add-ons' fields too.
+    $services->set(RecordFieldWriting::class)->arg('$indexing', service_closure(SearchIndexing::class));
     $services->alias(ShopEmail::class, EmailWriter::class);
     $services->alias(RequestApiKey::class, ApiKeyRequest::class);
     $services->alias(TaxGroups::class, TaxGroupService::class);
@@ -771,4 +780,5 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SealedValues::class)->public();
     $services->set(WordPressExtensions::class)->public();
     $services->set(AddOnTables::class)->public();
+    $services->set(AddOnStores::class)->public();
 };

@@ -217,7 +217,10 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
 4. **Records** (`src/Records`): the one store of what add-ons keep, which are script extensions and PHP plugins: objects
    of their own (`addon_records`), and the values their queries go by and their fields on products, orders and customers
    (`addon_fields`). Each call is for one owner (`RecordOwner`), whose kind is part of its key, so a script and a plugin
-   of the same name never meet. A person's export and erasure cover all of it (design 84).
+   of the same name never meet. A person's export and erasure cover all of it (design 84). A PHP plugin declares what it
+   keeps (`Registry::store()`), a script extension in its manifest; both give the shop their fields through
+   `DeclaresFields`, and `RecordFields` puts them on the records' screens (`/record-fields/{kind}`), in the REST answers,
+   in the templates and among the search filters. `AddOnStores` (Platform) keeps whose each plugin's part is.
 
 ## The browser's side
 

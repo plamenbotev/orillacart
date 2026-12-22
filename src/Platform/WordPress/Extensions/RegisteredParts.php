@@ -16,6 +16,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
@@ -128,6 +129,8 @@ final class RegisteredParts
     public array $personalData = [];
     /** @var array<string, true> the names of the add-ons with tables of their own */
     public array $tables = [];
+    /** @var array<string, StoreDeclaration> what the add-ons keep in the shop's store, by its name */
+    public array $stores = [];
     /** @var array<string, Interval> the calls that run on a schedule */
     public array $schedules = [];
 }

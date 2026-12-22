@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Packages\Application\Dto\PackageManifest;
+use OrillaCart\Records\Application\Dto\FieldSpec;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
@@ -21,8 +22,6 @@ use OrillaCart\Shared\Domain\Money;
 final class ObjectDefinitions
 {
     public const array OWNERS = ['product', 'order', 'customer'];
-    /** The most a list or map field holds, as JSON. */
-    public const int MOST_BYTES = 65536;
     public const array FIELD_KINDS = ['text', 'number', 'money', 'boolean', 'date', 'datetime', 'choice', 'list', 'map', 'product', 'order', 'customer', 'object'];
 
     /** @var array<string, array<string, array<string, array{string, array<string, mixed>}>>> extension → type → field → [kind, options] */
@@ -169,47 +168,26 @@ final class ObjectDefinitions
         if ($unknown !== []) {
             throw new ScriptError(\sprintf('A query takes where, order_by, limit and after, not "%s".', reset($unknown)));
         }
-        $where = [];
-        foreach (\is_array($map['where'] ?? null) ? $map['where'] : [] as $key => $value) {
-            $parts = explode(' ', trim((string) $key), 2);
-            $field = $parts[0];
-            $operator = trim($parts[1] ?? '=');
-            if (!\in_array($operator, ['=', '!=', '<', '<=', '>', '>=', 'in', 'not in'], true)) {
-                throw new ScriptError(\sprintf('"%s" is not a comparison; use =, !=, <, <=, >, >=, in or not in.', $operator));
+        // A script reads a field's kind where it is declared and indexed; an index of a field no longer declared is none.
+        $kinds = [];
+        foreach ($indexed as $field) {
+            if (isset($declared[$field])) {
+                $kinds[$field] = $declared[$field][0];
             }
-            $kind = $declared[$field][0] ?? null;
-            if ($field === 'id') {
-                $kind = 'id';
-            } elseif ($field === 'created_at' || $field === 'updated_at') {
-                $kind = 'moment';
-            } elseif ($kind === null || !\in_array($field, $indexed, true)) {
-                throw new ScriptError(\sprintf('"%s" is not indexed: a query filters on the fields the declaration indexes (%s), the references, id, created_at or updated_at.', $field, $indexed === [] ? 'none' : implode(', ', $indexed)));
-            }
-            $value = Ops::plain($value);
-            if ($operator === 'in' || $operator === 'not in') {
-                if (!\is_array($value) || !array_is_list($value) || \count($value) > ObjectQuery::MOST_IN) {
-                    throw new ScriptError(\sprintf('"%s %s" takes a list of at most %d values.', $field, $operator, ObjectQuery::MOST_IN));
-                }
-            } elseif ($value === null && $operator !== '=' && $operator !== '!=') {
-                throw new ScriptError(\sprintf('"%s %s" cannot compare with null: = null and != null find what is empty and what is not.', $field, $operator));
-            }
-            if (\in_array($kind, ['date', 'datetime', 'moment'], true) && $value !== null) {
-                $value = \is_array($value) ? array_map(static fn(mixed $one): ?string => $one === null ? null : self::compared($field, $kind, $one, $now), $value) : self::compared($field, $kind, $value, $now);
-            }
-            $where[] = [$field, $operator, $value, $kind];
         }
         $orderBy = Ops::text($map['order_by'] ?? 'id');
-        $descending = str_starts_with($orderBy, '-');
-        $orderBy = ltrim($orderBy, '-');
-        if (!\in_array($orderBy, ['id', 'created_at', 'updated_at', ...$indexed], true)) {
-            throw new ScriptError(\sprintf('"%s" is not indexed: a query orders by an indexed field, id, created_at or updated_at.', $orderBy));
+        try {
+            return ObjectQuery::of(
+                $kinds,
+                array_map(static fn(mixed $value): mixed => Ops::plain($value), \is_array($map['where'] ?? null) ? $map['where'] : []),
+                $orderBy,
+                Ops::integer($map['limit'] ?? 50),
+                self::cursor($map['after'] ?? null, ltrim($orderBy, '-')),
+                static fn(string $field, string $kind, mixed $value): mixed => \in_array($kind, ['date', 'datetime', 'moment'], true) ? self::compared($field, $kind, $value, $now) : $value,
+            );
+        } catch (RecordRefused $e) {
+            throw new ScriptError($e->getMessage(), 0, $e);
         }
-        $limit = Ops::integer($map['limit'] ?? 50);
-        if ($limit < 1 || $limit > ObjectQuery::MOST) {
-            throw new ScriptError(\sprintf('A query takes 1 to %d records.', ObjectQuery::MOST));
-        }
-
-        return new ObjectQuery($where, $orderBy, $descending, $limit, self::cursor($map['after'] ?? null, $orderBy));
     }
 
     /**
@@ -247,11 +225,7 @@ final class ObjectDefinitions
             return [(int) $after];
         }
 
-        try {
-            return ObjectQuery::cursorOf(\is_string($after) ? $after : '', $orderBy);
-        } catch (RecordRefused $e) {
-            throw new ScriptError($e->getMessage(), 0, $e);
-        }
+        return ObjectQuery::cursorOf(\is_string($after) ? $after : '', $orderBy);
     }
 
     private function read(string $extension): void
@@ -346,7 +320,7 @@ final class ObjectDefinitions
         switch ($kind) {
             case 'text':
                 $text = Ops::text($value);
-                $longest = isset($options['longest']) ? Ops::integer($options['longest']) : 2000;
+                $longest = isset($options['longest']) ? Ops::integer($options['longest']) : FieldSpec::LONGEST_TEXT;
 
                 return mb_strlen($text) > $longest ? throw new ScriptError(\sprintf('The field "%s" takes up to %d characters.', $field, $longest)) : $text;
             case 'number':
@@ -400,16 +374,16 @@ final class ObjectDefinitions
                 }
                 $packed = Ops::pack($value);
                 // Walked before it is written: a value many times the cap is never written whole only to be refused.
-                if (Ops::jsonOver($packed, self::MOST_BYTES)) {
-                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, and this takes far more: keep long lists in records of their own.', $field, self::MOST_BYTES));
+                if (Ops::jsonOver($packed, FieldSpec::MOST_BYTES)) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, and this takes far more: keep long lists in records of their own.', $field, FieldSpec::MOST_BYTES));
                 }
                 $json = json_encode($packed);
                 if ($json === false) {
                     throw new ScriptError(\sprintf('The field "%s" cannot be kept: %s.', $field, json_last_error_msg()));
                 }
                 $bytes = \strlen($json);
-                if ($bytes > self::MOST_BYTES) {
-                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, self::MOST_BYTES, $bytes));
+                if ($bytes > FieldSpec::MOST_BYTES) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, FieldSpec::MOST_BYTES, $bytes));
                 }
 
                 return $packed;

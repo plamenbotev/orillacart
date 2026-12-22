@@ -15,7 +15,8 @@ jobs that give up, limits, safe calls out, sealed settings (1310);
 the shop's cleaning of HTML and SVG, with word of what it took out (1311);
 routes finished, and the assistant (1312);
 words the owner translates (1313);
-a plugin's own event as a webhook (1315).
+a plugin's own event as a webhook (1315);
+the store for what plugins keep (1308).
 
 ## Why
 
@@ -148,6 +149,13 @@ Doctrine is not exposed, nor an object mapper over a plugin's own tables. A plug
 manager could stop the shop from saving (a failed save closes it) or save the shop's half-made changes, and every
 plugin would hold the shop to one version of it. A mapper with attributes of our own can come later, if the starter
 plugin or Extensions shows that the store and SQL leave a gap: a promise made is not taken back.
+
+As built (1308): `Registry::store(new StoreDeclaration('bookings', __FILE__, …))` answers a small `Store`: `fields()` and
+`setFields()` on the shop's records, and `objects()` or `objectsOf(Appointment::class)` for its own. A plugin's field is its
+own until it says that staff see or change it, that templates print it, or that shoppers filter by it. A class is
+checked when the plugin registers. An update takes the object as it was read, so no change is written over. Scripts
+keep their own rules over the same store (an update without a version, money as a kind), so Extensions does not use the
+public `Store`.
 
 ### A plugin's tables
 

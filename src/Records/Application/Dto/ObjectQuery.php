@@ -39,6 +39,58 @@ final readonly class ObjectQuery
     ) {}
 
     /**
+     * A query as an add-on writes it: fields and how they compare ("priority >"), over what the store can filter and
+     * sort by.
+     *
+     * @param array<string, string>                         $indexed the kinds of the object's indexed fields, by field
+     * @param array<mixed>                                  $where
+     * @param string                                        $orderBy a field, after a "-" for the other way
+     * @param list<mixed>|null                              $cursor  where the page starts (cursorOf())
+     * @param \Closure(string, string, mixed): mixed        $value   a value to compare the field with, as the store
+     *                                                               keeps them: given the field, its kind and the value
+     *
+     * @throws RecordRefused
+     */
+    public static function of(array $indexed, array $where, string $orderBy, int $limit, ?array $cursor, \Closure $value): self
+    {
+        $filters = [];
+        foreach ($where as $key => $compared) {
+            $parts = explode(' ', trim((string) $key), 2);
+            $field = $parts[0];
+            $operator = trim($parts[1] ?? '=');
+            if (!\in_array($operator, ['=', '!=', '<', '<=', '>', '>=', 'in', 'not in'], true)) {
+                throw new RecordRefused('"%s" is not a comparison; use =, !=, <, <=, >, >=, in or not in.', values: [$operator]);
+            }
+            $kind = match ($field) {
+                'id' => 'id',
+                'created_at', 'updated_at' => 'moment',
+                default => $indexed[$field] ?? throw new RecordRefused('"%s" is not indexed: a query filters on the fields the declaration indexes (%s), the references, id, created_at or updated_at.', values: [$field, $indexed === [] ? 'none' : implode(', ', array_keys($indexed))]),
+            };
+            if ($operator === 'in' || $operator === 'not in') {
+                if (!\is_array($compared) || !array_is_list($compared) || \count($compared) > self::MOST_IN) {
+                    throw new RecordRefused('"%s %s" takes a list of at most %d values.', values: [$field, $operator, self::MOST_IN]);
+                }
+                $compared = array_map(static fn(mixed $one): mixed => $one === null ? null : $value($field, $kind, $one), $compared);
+            } elseif ($compared !== null) {
+                $compared = $value($field, $kind, $compared);
+            } elseif ($operator !== '=' && $operator !== '!=') {
+                throw new RecordRefused('"%s %s" cannot compare with null: = null and != null find what is empty and what is not.', values: [$field, $operator]);
+            }
+            $filters[] = [$field, $operator, $compared, $kind];
+        }
+        $descending = str_starts_with($orderBy, '-');
+        $orderBy = ltrim($orderBy, '-');
+        if (!\in_array($orderBy, ['id', 'created_at', 'updated_at'], true) && !isset($indexed[$orderBy])) {
+            throw new RecordRefused('"%s" is not indexed: a query orders by an indexed field, id, created_at or updated_at.', values: [$orderBy]);
+        }
+        if ($limit < 1 || $limit > self::MOST) {
+            throw new RecordRefused('A query takes 1 to %d records.', values: [self::MOST]);
+        }
+
+        return new self($filters, $orderBy, $descending, $limit, $cursor);
+    }
+
+    /**
      * A cursor for the page after a record: what it is sorted by, then its id.
      *
      * @param list<mixed> $key

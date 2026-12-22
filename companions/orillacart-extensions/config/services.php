@@ -56,6 +56,7 @@ use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Application\ViewSources;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Extension\Registrant;
+use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Clock\ClockInterface;
@@ -121,7 +122,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
     // What the core answers alone, the extensions answer once they are here.
-    $services->alias(ExtensionFieldValues::class, ExtensionFields::class);
     $services->alias(StoppedExtensions::class, PackageService::class);
 
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",

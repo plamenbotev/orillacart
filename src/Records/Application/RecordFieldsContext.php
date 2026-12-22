@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCart\Records\Application;
 
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Customers\Application\Dto\CustomerView;
@@ -10,13 +10,13 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Shared\View\TemplateContextSource;
 
 /**
- * The extensions' fields on the record a template shows, under `ext.<extension>.product`, `.order` or
+ * The add-ons' fields on the record a template shows, under `ext.<add-on>.product`, `.order` or
  * `.customer`: on the product page `ext.lead_times.product.lead_time`, in an order's emails and invoice
  * `ext.courier.order.courier_ref`. A template whose context has none of the shop's records gets nothing.
  */
-final readonly class ExtensionFieldsContext implements TemplateContextSource
+final readonly class RecordFieldsContext implements TemplateContextSource
 {
-    public function __construct(private ExtensionFields $fields) {}
+    public function __construct(private RecordFields $fields) {}
 
     public function add(string $template, array $context): array
     {
@@ -42,7 +42,7 @@ final readonly class ExtensionFieldsContext implements TemplateContextSource
      */
     private function put(array &$added, string $owner, int $id): void
     {
-        foreach ($this->fields->of($owner, $id) as $extension => $values) {
+        foreach ($this->fields->forThemes($owner, $id) as $extension => $values) {
             $added[$extension][$owner] = $values;
         }
     }

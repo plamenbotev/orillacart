@@ -9,9 +9,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\AddOnField;
 use OrillaCart\Records\Domain\AddOnRecord;
+use OrillaCart\Records\Domain\RecordChanged;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Shared\Domain\Contract;
@@ -31,7 +33,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
 {
     public function __construct(private EntityManagerInterface $entityManager, private ClockInterface $clock, private Transactions $transactions, private LoadedEntities $loaded) {}
 
-    public function create(RecordOwner $owner, string $type, array $data, array $indexed): array
+    public function create(RecordOwner $owner, string $type, array $data, array $indexed): StoredRecord
     {
         $this->referencesExist($data);
         $object = new AddOnRecord($owner, $type, $data, $this->now());
@@ -39,7 +41,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->flush();
         $this->index($object, $indexed);
 
-        return $object->toArray();
+        return self::stored($object);
     }
 
     /** Now in UTC, as the moments are kept: Doctrine writes a moment's wall clock and drops its zone. */
@@ -48,12 +50,14 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
     }
 
-    public function find(RecordOwner $owner, string $type, int $id): ?array
+    public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
     {
-        return $this->object($owner, $type, $id)?->toArray();
+        $object = $this->object($owner, $type, $id);
+
+        return $object === null ? null : self::stored($object);
     }
 
-    public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed): ?array
+    public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed, ?int $version = null): ?StoredRecord
     {
         // The fields not given are kept as they are now, read under the row's lock as increment() reads them: an
         // earlier read of this request (the record found, then changed) may be older than another's increment, which
@@ -63,12 +67,15 @@ final readonly class DoctrineObjectStore implements ObjectStore
         if ($object === null) {
             return null;
         }
+        if ($version !== null && $version !== $object->version()) {
+            throw new RecordChanged('It was changed meanwhile: read it again, and change that.');
+        }
         $this->referencesExist($data + $object->data());
         $object->change($data + $object->data(), $this->now());
         $this->entityManager->flush();
         $this->index($object, $indexed);
 
-        return $object->toArray();
+        return self::stored($object);
     }
 
     public function delete(RecordOwner $owner, string $type, int $id): bool
@@ -110,7 +117,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         foreach ($rows as $row) {
             $object = $row instanceof AddOnRecord ? $row : $row[0];
             \assert($object instanceof AddOnRecord);
-            $records[] = $object->toArray();
+            $records[] = self::stored($object);
             $last = [$object, \is_array($row) ? $row : []];
         }
         $next = null;
@@ -118,7 +125,8 @@ final readonly class DoctrineObjectStore implements ObjectStore
             [$object, $scalars] = $last;
             $next = ObjectQuery::cursorAfter($query->orderBy, match ($query->orderBy) {
                 'id' => [$object->id()],
-                'created_at', 'updated_at' => [$object->toArray()[$query->orderBy], $object->id()],
+                'created_at' => [$object->createdAt()->format(\DATE_ATOM), $object->id()],
+                'updated_at' => [$object->updatedAt()->format(\DATE_ATOM), $object->id()],
                 default => [self::numberKey($scalars['sortNumber'] ?? null), self::textKey($scalars['sortText'] ?? null), $object->id()],
             });
         }
@@ -214,7 +222,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return is_numeric($count) ? (int) $count : 0;
     }
 
-    public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?array
+    public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?StoredRecord
     {
         $connection = $this->entityManager->getConnection();
         $table = $this->entityManager->getClassMetadata(AddOnRecord::class)->getTableName();
@@ -248,7 +256,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->refresh($object);
         $this->index($object, $indexed);
 
-        return $object->toArray();
+        return self::stored($object);
     }
 
     public function reindex(RecordOwner $owner, string $type, array $indexed, int $most = 5000): int
@@ -393,21 +401,38 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function forgetCustomer(int $customerId): void
     {
-        $this->forgetReferring('customer', $customerId);
-        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :c')->setParameter('k', 'customer')->setParameter('c', $customerId)->execute();
-        $this->loaded->reread(AddOnField::class);
+        $this->forgetAbout('customer', $customerId);
     }
 
     public function forgetOrder(int $orderId): void
     {
-        $this->forgetReferring('order', $orderId);
-        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
+        $this->forgetAbout('order', $orderId);
+    }
+
+    public function forgetProduct(int $productId): void
+    {
+        $this->forgetAbout('product', $productId);
+    }
+
+    /**
+     * The records that name one of the shop's records, and the add-ons' fields on it; and what was indexed of a record the
+     * database took already, with the product or order it named.
+     */
+    private function forgetAbout(string $kind, int $id): void
+    {
+        $this->forgetReferring($kind, $id);
+        $naming = $this->entityManager->createQuery('SELECT v.recordId FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.valueText = :reference AND v.valueNumber = :id')
+            ->setParameter('k', AddOnField::OBJECT)->setParameter('reference', AddOnField::REFERENCE . $kind)->setParameter('id', number_format($id, 4, '.', ''))->getSingleColumnResult();
+        foreach (array_chunk($naming, 500) as $chunk) {
+            $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId IN (:ids)')->setParameter('k', AddOnField::OBJECT)->setParameter('ids', $chunk)->execute();
+        }
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :id')->setParameter('k', $kind)->setParameter('id', $id)->execute();
         $this->loaded->reread(AddOnField::class);
     }
 
     public function holdingEmail(RecordOwner $owner, string $email): array
     {
-        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->holding($owner, $email));
+        return array_map(static fn(AddOnRecord $object): array => self::stored($object)->toArray(), $this->holding($owner, $email));
     }
 
     public function forgetHoldingEmail(string $email): void
@@ -511,12 +536,12 @@ final readonly class DoctrineObjectStore implements ObjectStore
 
     public function ofOrders(RecordOwner $owner, array $orderIds): array
     {
-        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->referring($owner, 'order', array_values($orderIds)));
+        return array_map(static fn(AddOnRecord $object): array => self::stored($object)->toArray(), $this->referring($owner, 'order', array_values($orderIds)));
     }
 
     public function ofCustomer(RecordOwner $owner, int $customerId): array
     {
-        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->referring($owner, 'customer', [$customerId]));
+        return array_map(static fn(AddOnRecord $object): array => self::stored($object)->toArray(), $this->referring($owner, 'customer', [$customerId]));
     }
 
     public function all(RecordOwner $owner): array
@@ -524,7 +549,12 @@ final readonly class DoctrineObjectStore implements ObjectStore
         /** @var list<AddOnRecord> $objects */
         $objects = $this->entityManager->getRepository(AddOnRecord::class)->findBy(['owner' => $owner->key()], ['id' => 'ASC']);
 
-        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $objects);
+        return array_map(static fn(AddOnRecord $object): array => self::stored($object)->toArray(), $objects);
+    }
+
+    private static function stored(AddOnRecord $object): StoredRecord
+    {
+        return new StoredRecord($object->id(), $object->type(), $object->version(), $object->createdAt(), $object->updatedAt(), $object->data());
     }
 
     private static function json(mixed $value): string
@@ -557,19 +587,12 @@ final readonly class DoctrineObjectStore implements ObjectStore
             $rows[$row->field()] = $row;
         }
         foreach ($indexed as $field) {
-            $value = $data[$field] ?? null;
             $row = $rows[$field] ?? null;
             if ($row === null) {
                 $row = new AddOnField($object->owner(), AddOnField::OBJECT, $object->id(), $field, null);
                 $this->entityManager->persist($row);
             }
-            if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
-                $row->setReference($value['$ref'], $value['id']);
-            } elseif (\is_array($value) && isset($value['$money']) && is_numeric($value['$money'])) {
-                $row->set((float) $value['$money']);
-            } else {
-                $row->set(\is_array($value) ? self::json($value) : $value);
-            }
+            $row->index($data[$field] ?? null);
         }
         $this->entityManager->flush();
     }

@@ -1353,6 +1353,7 @@ The shop shows and uses the fields without a line of script for it:
   the catalogue by it. A `list` gives one value per item, a `boolean` yes or no.
 
 The records and field values are the extension's: uninstalling asks for an export first and then deletes them.
+A field's value goes with the order or product it is on when that is deleted for good.
 `GET /extensions/<id>/data` exports them at any time.
 
 **What only the extension knows of a person.** Two declarations, both with `customers: read`, cover what the

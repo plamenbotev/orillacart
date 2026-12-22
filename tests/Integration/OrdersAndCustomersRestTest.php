@@ -13,6 +13,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Downloads;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
@@ -444,7 +445,7 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertInstanceOf(OrderPayments::class, $orders);
         self::assertInstanceOf(ObjectStore::class, $store);
         $orders->markPaid($placed['number'], 'txn_erased_' . $placed['number']);
-        $record = self::saved($container, static function () use ($store, $placed): array {
+        $record = self::saved($container, static function () use ($store, $placed): StoredRecord {
             $store->setField(RecordOwner::script('privacy-test'), 'order', $placed['number'], 'gift_for', 'Grace');
 
             return $store->create(RecordOwner::script('privacy-test'), 'note', ['order' => ['$ref' => 'order', 'id' => $placed['number']], 'text' => 'Ada asked for gift wrap'], []);
@@ -456,7 +457,7 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             $erased = $this->privacyCallback('wp_privacy_personal_data_erasers')('ada@example.com', 1);
             self::assertIsArray($erased);
 
-            self::assertNull($store->find(RecordOwner::script('privacy-test'), 'note', self::int($record['id'] ?? null)), 'the extension\'s record of the order');
+            self::assertNull($store->find(RecordOwner::script('privacy-test'), 'note', $record->id), 'the extension\'s record of the order');
             self::assertSame([], $store->fieldsOf(RecordOwner::script('privacy-test'), 'order', $placed['number']), 'its fields on the order');
             self::assertSame([], $this->rows($this->data($this->request('GET', '/orders?search=txn_erased_' . $placed['number']))['orders']), 'the transaction id stays, but finds no erased order');
         } finally {

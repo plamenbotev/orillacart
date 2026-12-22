@@ -25,13 +25,17 @@ export interface FieldSpec {
 	default: unknown;
 	/** The choices of a `choice`. */
 	of: string[];
-	/** Shown, written by the extension's scripts only. */
+	/** Shown, written by the extension or the plugin only. */
 	readonly: boolean;
 	filter: boolean;
 	column: boolean;
+	/** Always true here: the answer holds only what staff may see. */
+	shown: boolean;
+	/** The shop's templates may print it. */
+	themes: boolean;
 }
 
-/** The fields one extension declared on a kind: a block of the record's "Extensions" section. */
+/** The fields one extension or plugin declared on a kind: a block of the record's "Extensions" section. */
 export interface FieldSection {
 	extension: string;
 	name: string;
@@ -42,7 +46,7 @@ export interface FieldSection {
 export type ExtensionValues = Record< string, Record< string, unknown > >;
 
 /**
- * The fields the enabled extensions declare on a kind.
+ * The fields the enabled extensions and plugins declare on a kind.
  *
  * @param kind The kind.
  * @return The sections, one per extension that declares any.

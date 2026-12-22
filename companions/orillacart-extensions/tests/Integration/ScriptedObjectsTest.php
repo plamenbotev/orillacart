@@ -13,12 +13,12 @@ use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\ProductItem;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ExtensionFieldsContext;
 use OrillaCart\Packages\Application\ExtensionJobHandler;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRegistrant;
 use OrillaCart\Packages\Infrastructure\WordPress\RunExtensionSchedules;
+use OrillaCart\Records\Application\RecordFields;
+use OrillaCart\Records\Application\RecordFieldsContext;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\DocumentOption;
 use OrillaCart\Shared\Files\CsvFile;
@@ -330,10 +330,10 @@ final class ScriptedObjectsTest extends RestTestCase
             $container = self::kernel()->container();
             $packages = $container->get(PackageService::class);
             $registrant = $container->get(ScriptedRegistrant::class);
-            $fields = $container->get(ExtensionFields::class);
+            $fields = $container->get(RecordFields::class);
             self::assertInstanceOf(PackageService::class, $packages);
             self::assertInstanceOf(ScriptedRegistrant::class, $registrant);
-            self::assertInstanceOf(ExtensionFields::class, $fields);
+            self::assertInstanceOf(RecordFields::class, $fields);
             $column = null;
             foreach ($packages->loaded() as $loaded) {
                 foreach ($registrant->columns($loaded) as [$owner, $candidate]) {
@@ -364,9 +364,9 @@ final class ScriptedObjectsTest extends RestTestCase
             self::assertContains('Material', $this->data($this->request('GET', '/search-filters/attributes')), 'a search filter picks it as it picks an attribute');
 
             $catalog = self::kernel()->container()->get(ShopCatalog::class);
-            $context = self::kernel()->container()->get(ExtensionFieldsContext::class);
+            $context = self::kernel()->container()->get(RecordFieldsContext::class);
             self::assertInstanceOf(ShopCatalog::class, $catalog);
-            self::assertInstanceOf(ExtensionFieldsContext::class, $context);
+            self::assertInstanceOf(RecordFieldsContext::class, $context);
             $offer = $catalog->offers([$id])[$id] ?? null;
             self::assertNotNull($offer);
             self::assertSame(['tickets' => ['product' => ['lead_time' => 8.0, 'note' => null, 'material' => 'wool', 'score' => null]]], $context->add('storefront/product.html.twig', ['offer' => $offer]));

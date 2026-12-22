@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Records\Application\Plugin;
+
+use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Customers\Domain\CustomerNotFound;
+use OrillaCart\Extension\Data\Objects;
+use OrillaCart\Extension\Data\ObjectType;
+use OrillaCart\Extension\Data\RecordField;
+use OrillaCart\Extension\Data\ShopRecord;
+use OrillaCart\Extension\Data\Store;
+use OrillaCart\Extension\Data\StoreDeclaration;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Application\RecordFieldWriting;
+use OrillaCart\Records\Domain\RecordOwner;
+use OrillaCart\Records\Domain\RecordRefused;
+use OrillaCart\Shared\Persistence\Transactions;
+
+/** What one plugin keeps in the shop's store: every call is for that plugin alone, whatever name it gives. */
+final readonly class PluginStore implements Store
+{
+    private RecordOwner $owner;
+
+    /** @throws \LogicException for a class that does not fit its fields */
+    public function __construct(
+        private StoreDeclaration $declaration,
+        private ObjectStore $store,
+        private RecordFieldWriting $writing,
+        private Accounts $accounts,
+        private Transactions $transactions,
+    ) {
+        $this->owner = RecordOwner::plugin($declaration->name);
+        $classes = array_filter(array_column($declaration->objects, 'class'), is_string(...));
+        if ($classes !== array_unique($classes)) {
+            throw new \LogicException(\sprintf('Two objects of the store "%s" are of one class.', $declaration->name));
+        }
+        foreach ($declaration->objects as $type) {
+            if ($type->class !== null) {
+                PluginObjectClass::of($type, $type->class);
+            }
+        }
+    }
+
+    public function fields(ShopRecord $record, int $id): array
+    {
+        $kept = $this->store->fieldsOf($this->owner, $record->value, $id);
+        $fields = [];
+        foreach ($this->declared($record) as $name => $field) {
+            $fields[$name] = PluginValues::given($field->kind, $kept[$name] ?? null);
+        }
+
+        return $fields;
+    }
+
+    public function setFields(ShopRecord $record, int $id, array $values): void
+    {
+        $declared = $this->declared($record);
+        $checked = [];
+        $filters = false;
+        try {
+            foreach ($values as $name => $value) {
+                $field = $declared[$name] ?? throw new RecordRefused('The store "%s" declares no field "%s" on this record.', values: [$this->declaration->name, $name]);
+                $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value);
+                $filters = $filters || $field->filter !== null;
+            }
+            $this->writing->write($this->owner, $record->value, $id, $checked, $filters);
+        } catch (RecordRefused|CustomerNotFound $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+    }
+
+    public function objects(string $name): Objects
+    {
+        $type = array_find($this->declaration->objects, static fn(ObjectType $type): bool => $type->name === $name && $type->class === null)
+            ?? throw new \LogicException(\sprintf('The store "%s" declares no object "%s" without a class; one with a class is asked for by it (objectsOf()).', $this->declaration->name, $name));
+
+        return new PluginObjects($this->owner, $type, new PlainObjects($type), $this->store, $this->accounts, $this->transactions);
+    }
+
+    public function objectsOf(string $class): Objects
+    {
+        $type = array_find($this->declaration->objects, static fn(ObjectType $type): bool => $type->class === $class)
+            ?? throw new \LogicException(\sprintf('The store "%s" declares no object of the class %s.', $this->declaration->name, $class));
+
+        return new PluginObjects($this->owner, $type, PluginObjectClass::of($type, $class), $this->store, $this->accounts, $this->transactions);
+    }
+
+    /** @return array<string, RecordField> */
+    private function declared(ShopRecord $record): array
+    {
+        return array_column(array_filter($this->declaration->fields, static fn(RecordField $field): bool => $field->on === $record), null, 'name');
+    }
+}

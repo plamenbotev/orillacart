@@ -30,6 +30,7 @@ use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Application\Compiler;
@@ -308,19 +309,27 @@ final class PackageHostMemoryTest extends TestCase
     private static function store(): ObjectStore
     {
         return new class implements ObjectStore {
-            public function create(RecordOwner $owner, string $type, array $data, array $indexed): array
+            public function create(RecordOwner $owner, string $type, array $data, array $indexed): StoredRecord
             {
-                return ['id' => 1] + $data;
+                return self::stored(1, $data);
             }
 
-            public function find(RecordOwner $owner, string $type, int $id): ?array
+            public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
             {
                 return null;
             }
 
-            public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed): array
+            public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed, ?int $version = null): StoredRecord
             {
-                return ['id' => $id] + $data;
+                return self::stored($id, $data);
+            }
+
+            /** @param array<string, mixed> $data */
+            private static function stored(int $id, array $data): StoredRecord
+            {
+                $at = new \DateTimeImmutable('2026-12-22 10:00:00');
+
+                return new StoredRecord($id, 'thing', 1, $at, $at, $data);
             }
 
             public function delete(RecordOwner $owner, string $type, int $id): bool
@@ -330,7 +339,7 @@ final class PackageHostMemoryTest extends TestCase
 
             public function query(RecordOwner $owner, string $type, ObjectQuery $query): array
             {
-                return [['id' => 1]];
+                return [self::stored(1, [])];
             }
 
             public function count(RecordOwner $owner, string $type, ObjectQuery $query): int
@@ -343,7 +352,7 @@ final class PackageHostMemoryTest extends TestCase
                 return ['records' => [], 'next' => null, 'has_more' => false];
             }
 
-            public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?array
+            public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?StoredRecord
             {
                 return null;
             }
@@ -402,6 +411,8 @@ final class PackageHostMemoryTest extends TestCase
             public function forgetCustomer(int $customerId): void {}
 
             public function forgetOrder(int $orderId): void {}
+
+            public function forgetProduct(int $productId): void {}
 
             public function ofOrders(RecordOwner $owner, array $orderIds): array
             {

@@ -60,8 +60,6 @@ final class ExtensionErasureNoticeTest extends RestTestCase
             $store->create(RecordOwner::script('callers'), 'caller', ['key' => 'ann at example.com', 'phone' => '555 0100'], ['key']),
             $store->create(RecordOwner::script('callers'), 'caller', ['key' => 'bo at example.com', 'phone' => '555 0199'], ['key']),
         ]);
-        self::assertIsInt($theirs['id']);
-        self::assertIsInt($others['id']);
 
         $exported = (string) wp_json_encode(self::tool('wp_privacy_personal_data_exporters')('Ann@Example.com', 1));
         self::assertStringContainsString('555 0100', $exported, 'the export holds what the extension said it keeps of them');
@@ -70,12 +68,12 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         self::tool('wp_privacy_personal_data_erasers')('Ann@Example.com', 1);
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
-        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $theirs['id']), 'the shop cannot find it: no reference, no email');
+        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'the shop cannot find it: no reference, no email');
         self::assertSame(1, $jobs->pending(ExtensionJobHandler::TYPE), 'the extension is told, in a job');
 
         $this->work();
-        self::assertNull($store->find(RecordOwner::script('callers'), 'caller', $theirs['id']), 'and forgets what it knows of them');
-        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $others['id']));
+        self::assertNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'and forgets what it knows of them');
+        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $others->id));
         self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE));
     }
 

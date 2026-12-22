@@ -8,6 +8,7 @@ use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkControl;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
@@ -194,7 +195,7 @@ final class Plugin
         });
     }
 
-    /** A plugin deleted takes its own tables with it (design 84), on every site that kept some. */
+    /** A plugin deleted takes its own tables and what it kept in the shop's store with it (design 84), on every site that kept some. */
     private static function followDeletedPlugins(PluginContext $context): void
     {
         add_action('deleted_plugin', static function (string $plugin, bool $deleted) use ($context): void {
@@ -202,12 +203,15 @@ final class Plugin
                 return;
             }
             foreach (is_multisite() ? get_sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()] as $siteId) {
-                $kept = is_multisite() ? get_blog_option((int) $siteId, AddOnTables::OPTION) : get_option(AddOnTables::OPTION);
-                if (AddOnTables::hasTablesOf($kept, $plugin)) {
+                $kept = static fn(string $option): mixed => is_multisite() ? get_blog_option((int) $siteId, $option) : get_option($option);
+                if (AddOnTables::hasTablesOf($kept(AddOnTables::OPTION), $plugin) || AddOnStores::hasStoreOf($kept(AddOnStores::OPTION), $plugin)) {
                     self::onSite((int) $siteId, $context, static function (Kernel $kernel) use ($plugin): void {
                         $tables = $kernel->container()->get(AddOnTables::class);
                         \assert($tables instanceof AddOnTables);
                         $tables->pluginDeleted($plugin);
+                        $stores = $kernel->container()->get(AddOnStores::class);
+                        \assert($stores instanceof AddOnStores);
+                        $stores->pluginDeleted($plugin);
                     });
                 }
             }

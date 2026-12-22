@@ -8,11 +8,10 @@ use OrillaCart\Extension\Catalog\ImportsProductColumn;
 use OrillaCart\Extension\Catalog\ProductItem;
 use OrillaCart\Extension\Order\OrderColumn;
 use OrillaCart\Extension\Order\OrderSummary;
-use OrillaCart\Packages\Application\Dto\FieldSection;
-use OrillaCart\Packages\Application\Dto\FieldSpec;
 use OrillaCart\Packages\Application\ExtensionFields;
+use OrillaCart\Records\Application\Dto\FieldSection;
+use OrillaCart\Records\Application\Dto\FieldSpec;
 use OrillaCart\Records\Application\ObjectStore;
-use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Shared\Persistence\Transactions;
 
 /**
@@ -63,10 +62,10 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
     {
         if ($row instanceof ProductItem) {
             // The field is the product's: its variations' rows leave the cell empty, as the shop's own product columns do.
-            return $row->variationId !== null ? '' : ExtensionFields::text($this->field, $this->store->fieldValue(RecordOwner::script($this->section->extension), $this->owner, $row->productId, $this->field->name));
+            return $row->variationId !== null ? '' : $this->field->text($this->store->fieldValue($this->section->owner(), $this->owner, $row->productId, $this->field->name));
         }
 
-        return ExtensionFields::text($this->field, $this->store->fieldValue(RecordOwner::script($this->section->extension), $this->owner, $row->number, $this->field->name));
+        return $this->field->text($this->store->fieldValue($this->section->owner(), $this->owner, $row->number, $this->field->name));
     }
 
     public function import(ProductItem $item, string $value): void
@@ -77,6 +76,6 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         $parsed = $this->fields->parse($this->section, $this->field, $value);
         // An import saves its row in a transaction already; this one is a savepoint in it, and keeps a caller that
         // has none from saving outside one.
-        $this->transactions->run(fn() => $this->store->setField(RecordOwner::script($this->section->extension), $this->owner, $item->productId, $this->field->name, $parsed));
+        $this->transactions->run(fn() => $this->store->setField($this->section->owner(), $this->owner, $item->productId, $this->field->name, $parsed));
     }
 }

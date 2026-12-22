@@ -2274,7 +2274,7 @@ The customer holding the order's receipt asks to send some of its items back.
 
 ### `GET /record-fields/{kind}`
 
-The fields the enabled extensions declare on products, orders or customers: one section per extension, with each field's kind, label, help, choices and whether it is required or read-only. The admin builds the "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff answer that is the record: its view, and the answers to its changes alike. Nothing changes.
+The fields the add-ons declare on products, orders or customers: one section per add-on, with each field's kind, label, help, choices and whether it is required or read-only. The admin builds the "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff answer that is the record: its view, and the answers to its changes alike. Nothing changes.
 
 - Who: any of the shop's staff
 
@@ -3361,7 +3361,7 @@ Saves translations of a thing's words, by the word's key and the locale; the wor
 
 ### `PUT /{kind}/{id}/extensions/{extension}`
 
-Saves an extension's fields on a product, an order or a customer: the fields sent change, the others stay, null clears one. Each value is checked as the extension's own `fields.set` would be; a field the extension declared read-only is refused. Answers the extension's fields on the record afterwards.
+Saves an add-on's fields on a product, an order or a customer: the fields sent change, the others stay, null clears one. Each value is checked as the add-on's own write of it would be; a field the add-on declared read-only is refused. Answers the add-on's fields on the record afterwards.
 
 - Who: any of the shop's staff; needs a nonce (not with an API key)
 - Body (JSON):

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCart\Records\Application\Dto;
 
-/** The values of an extension's fields on a product, an order or a customer, as the admin saves them. */
+/** The values of an add-on's fields on a product, an order or a customer, as the admin saves them. */
 final readonly class SaveRecordFields
 {
     /**

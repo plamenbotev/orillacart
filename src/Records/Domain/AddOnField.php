@@ -92,11 +92,23 @@ class AddOnField
         }
     }
 
+    /** Keeps a value of an add-on's object, as its queries compare it. */
+    public function index(mixed $value): void
+    {
+        if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
+            $this->setReference($value['$ref'], $value['id']);
+        } elseif (\is_array($value) && isset($value['$money']) && is_numeric($value['$money'])) {
+            $this->set((float) $value['$money']);
+        } else {
+            $this->set(\is_array($value) ? (string) json_encode($value) : $value);
+        }
+    }
+
     /**
      * An indexed reference: the id as a number, its kind beside it as text (`ref:customer`), so the records that name
      * a customer in any of their fields are found on erasure.
      */
-    public function setReference(string $kind, int $id): void
+    private function setReference(string $kind, int $id): void
     {
         $this->value = ['v' => $id];
         $this->valueText = self::REFERENCE . $kind;

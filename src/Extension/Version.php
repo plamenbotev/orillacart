@@ -86,6 +86,8 @@ final class Version
      * 42: words of the add-on's own that the owner translates (Registry::words, Translation\HoldsWords,
      * Translation\Words).
      * 42: an event of the add-on's own as a webhook the owner picks (Event\EventDeclaration::$webhook, $order).
+     * 42: what the add-on keeps in the shop's store: fields of its own on products, orders and customers, and objects of
+     * its own, of its own classes (Registry::store, Data\StoreDeclaration, Data\Store, Data\Objects).
      */
     public const int CURRENT = 42;
 }

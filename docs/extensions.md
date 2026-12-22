@@ -62,6 +62,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since `Background\GiveUp`, `Job::$shows` and `Job::$keepFailed`, limits (`rateLimit()`, `limits()`), calls to addresses
   somebody typed (`web()`), sealed values (`secrets()`, `holdsSecrets()`) and the rules for settings (`settingRules()`).
   42 since the shop's cleaning of HTML and SVG (`markup()`).
+  42 since fields of the add-on's own on products, orders and customers, and objects of its own in the shop's store
+  (`store()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1560,9 +1562,117 @@ createRoot( document.getElementById( 'orillacart-addon-bookings_calendar' ) ).re
 
 A page PHP prints needs none of this: use WordPress's `add_submenu_page('orillacart', …)` on `admin_menu` at priority
 20, once the Shop menu is there, with the capability `orillacart_addon_bookings_manage`, or `manage_orillacart` for full managers.
+### What your add-on keeps
+
+An add-on keeps its data in the shop's own store (version 42): fields of its own on the shop's products, orders and
+customers, and objects of its own, such as appointments. It needs no table, no SQL and no code for a person's export and
+erasure. Say what you keep, once, in the callback:
+
+```php
+use OrillaCart\Extension\Data\{Field, Kind, ObjectQuery, ObjectType, RecordField, ShopRecord, Store, StoreDeclaration};
+
+final class Appointment
+{
+    public function __construct(
+        public readonly int $order,
+        public readonly DateTimeImmutable $startsAt,
+        public int $seats = 1,
+        public string $note = '',
+    ) {}
+}
+
+final class Appointments
+{
+    public function __construct(private Store $store) {}
+
+    public function book(int $order, DateTimeImmutable $at): int
+    {
+        $kept = $this->store->objectsOf(Appointment::class)->create(new Appointment($order, $at));
+        $this->store->setFields(ShopRecord::Order, $order, ['gate' => 'B2']);
+
+        return $kept->id;
+    }
+
+    /** @return list<Appointment> */
+    public function next(): array
+    {
+        $page = $this->store->objectsOf(Appointment::class)->query(
+            new ObjectQuery(['startsAt >=' => new DateTimeImmutable()], orderBy: 'startsAt', limit: 20),
+        );
+
+        return array_map(static fn($kept): Appointment => $kept->data, $page->objects);
+    }
+}
+
+add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $store = $registry->store(new StoreDeclaration('bookings', __FILE__, __('Bookings', 'bookings'), [
+        new RecordField(ShopRecord::Order, 'gate', Kind::Text, __('Gate', 'bookings'), edited: true),
+        new RecordField(ShopRecord::Product, 'room', Kind::Choice, __('Room', 'bookings'), of: ['Blue', 'Red'], edited: true, themes: true, filter: 'Room'),
+    ], [
+        new ObjectType('appointment', [
+            new Field('order', Kind::Order),
+            new Field('startsAt', Kind::Date, indexed: true),
+            new Field('seats', Kind::Number),
+            new Field('note', Kind::Text),
+        ], Appointment::class),
+    ]));
+    $registry->add(Appointments::class, static fn(): Appointments => new Appointments($store));
+});
+```
+
+- **The name** (`bookings`) is the add-on's for good: lowercase letters and digits, unique in the shop. A second add-on
+  of the name is left out. `__FILE__` is the plugin's main file, so call it there.
+- **The kinds**: `Text` (up to 2000 characters), `Number`, `Bool`, `Date` (a `DateTimeImmutable`, kept to the second and
+  given back in UTC), `Choice`, `List` and `Map` (plain values, up to 64 KB). Money is a text amount with its currency in
+  a text beside it. Every value is checked against the declaration; one that does not fit is an
+  `InvalidArgumentException`, and nothing is saved.
+- **`Order`, `Product` and `Customer`** hold an id of the shop's, which must be there. The object belongs to that record:
+  it goes when the order or product is deleted for good, or the person is erased.
+
+**Fields on the shop's records** are the add-on's alone until it says otherwise:
+
+| It says | Then |
+| --- | --- |
+| `shown: true` | Staff see it in the "Extensions" section of the record's screen, and it is in the REST answers to staff, under `extensions.bookings` |
+| `edited: true` | Staff who may change the record change it there too (it is shown then) |
+| `themes: true` | The shop's templates may print it, for anyone to read: `{{ ext.bookings.product.room }}`, and `.order` in an order's emails |
+| `filter: 'Room'` | Products only: the owner can offer it to shoppers as a search filter of that name. It is one name in every language, so it is not translated |
+
+A plugin and a script extension of one name keep their data apart, but only the plugin's fields are shown; the log says so.
+
+**Objects** come back as a `KeptObject`: the `id`, `version`, `createdAt`, `updatedAt`, and your object as `data`.
+
+```php
+$appointments = $store->objectsOf(Appointment::class);
+$kept = $appointments->find($id);                                // null when there is none
+$kept = $appointments->update($kept, ['note' => 'By the window']); // or a whole Appointment
+$appointments->increment($kept->id, 'seats', 2);
+$appointments->count(['order' => 17]);
+$appointments->delete($kept->id);
+```
+
+- **The class** has a public property for each field, of its name and type, and no other. The constructor takes fields, or
+  what is optional. A class that does not fit is refused when the add-on registers. Without a class in the `ObjectType`,
+  `$store->objects('appointment')` gives and takes arrays.
+- **`update()`** takes the object as you read it. When someone changed it since, it throws `ChangedMeanwhile`: read it again
+  and change that. `increment()` needs no reading: two at once both count.
+- **A query** goes by the `indexed` fields, the orders, products and customers named, and `id`, `created_at` and
+  `updated_at`, with `=`, `!=`, `<`, `<=`, `>`, `>=`, `in` and `not in` (up to 100 values), all of which must hold; `null`
+  is what is empty. Texts compare as the database does, letter case aside. A page holds up to 200; give its `next` as the
+  `after` of the next query. A field indexed in a later version finds the older objects too.
+- **A field added later** is empty in the objects kept before: its property takes null or has a default. The values of a
+  field you no longer declare stay in the store, unseen.
+- **Every change is saved with the shop's**: it joins the transaction open now, or runs in one of its own. To save several
+  together, use `$registry->transactions()->run()` (below).
+- **Personal data**: what belongs to a customer or an order, the fields on them, and any object with the person's email in
+  it are in their export and go with their erasure. Only what you know people by in another way needs `personalData()`.
+- **When the plugin is deleted** in WordPress, its data goes if the owner chose "Remove all shop data when the plugin is
+  deleted", and is kept for its return otherwise.
+
 ### Tables of your own
 
-An add-on that needs database tables gives the shop numbered steps of SQL, first thing in its callback, and gets back
+What the store does not do needs a table: a rule that no two rows are alike, reports that join or sum much, rows over
+64 KB, or millions of them. An add-on that needs database tables gives the shop numbered steps of SQL, first thing in its callback, and gets back
 what reads and writes them (version 42). It needs no library for it:
 
 ```php
@@ -1646,7 +1756,8 @@ $registry->transactions()->run(static function () use ($registry, $db, $order): 
 ### Personal data
 
 What an add-on keeps of people must be in the answer when someone asks the shop for their data, and go when they ask to
-be forgotten (Tools → Export and Erase Personal Data). An add-on that keeps any registers who holds it (version 42):
+be forgotten (Tools → Export and Erase Personal Data). The shop does it by itself for what is in its store (`store()`,
+above). An add-on that keeps any elsewhere, in tables of its own or with a service, registers who holds it (version 42):
 
 ```php
 use OrillaCart\Extension\Privacy\{HoldsPersonalData, PersonalRecord};

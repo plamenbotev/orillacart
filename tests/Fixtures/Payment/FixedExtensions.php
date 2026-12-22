@@ -12,6 +12,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
@@ -49,6 +50,9 @@ final class FixedExtensions implements InstalledExtensions
 
     /** @var list<EventDeclaration> */
     public array $addOnEvents = [];
+
+    /** @var list<StoreDeclaration> */
+    public array $stores = [];
 
     /** @var array<string, list<string>> the methods, by the add-on's event they hear */
     public array $listeners = [];
@@ -242,6 +246,11 @@ final class FixedExtensions implements InstalledExtensions
     public function addOnEvents(): array
     {
         return self::registered($this->addOnEvents, static fn(EventDeclaration $event): string => $event->name);
+    }
+
+    public function stores(): array
+    {
+        return self::registered($this->stores, static fn(StoreDeclaration $store): string => $store->name);
     }
 
     public function hear(string $addOnEvent, string $class, string $method): void

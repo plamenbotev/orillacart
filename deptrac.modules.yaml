@@ -498,6 +498,7 @@ deptrac:
       - Coupons
       - Cart
       - Shipping
+      - Search
     Storefront:
       - Extension
       - Jobs

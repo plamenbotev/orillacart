@@ -274,14 +274,12 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertStringContainsString('stays@example.com', $runs, 'another person\'s stay');
         self::assertStringContainsString('xerased.person@example.com', $runs, 'and so does what was kept of an address the erased one is only part of');
         self::assertCount(2, $recordings);
-        self::assertIsInt($theirs['id']);
-        self::assertIsInt($others['id']);
-        self::assertNull($store->find(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $theirs['id']), 'the record that held their email is gone');
-        self::assertNotNull($store->find(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $others['id']));
+        self::assertNull($store->find(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $theirs->id), 'the record that held their email is gone');
+        self::assertNotNull($store->find(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $others->id));
         self::assertNull($cache->get('dbg', 'last-lead'));
         self::assertNull($cache->get('dbg', 'points:erased.person@example.com'), 'a value kept under the email as its key');
         self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
-        self::saved($container, static fn(): bool => $store->delete(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $others['id']));
+        self::saved($container, static fn(): bool => $store->delete(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $others->id));
         $cache->forget('dbg', 'other-lead');
         self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
         // An uninstall takes the extension's own jobs, not one of another's that names it in what it carries.

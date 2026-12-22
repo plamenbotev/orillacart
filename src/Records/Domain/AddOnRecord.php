@@ -101,14 +101,19 @@ class AddOnRecord
         return $this->data;
     }
 
-    /**
-     * The record as an add-on sees it: its data with id, type and the moments.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(): array
+    public function version(): int
     {
-        return $this->data + ['id' => $this->id, 'type' => $this->type, 'created_at' => $this->createdAt->format(\DATE_ATOM), 'updated_at' => $this->updatedAt->format(\DATE_ATOM)];
+        return $this->version;
+    }
+
+    public function createdAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function updatedAt(): \DateTimeImmutable
+    {
+        return $this->updatedAt;
     }
 
     /**

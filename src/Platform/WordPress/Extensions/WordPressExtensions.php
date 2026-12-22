@@ -36,6 +36,8 @@ use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\Store;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Event\EventDeclaration;
@@ -135,6 +137,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
      * @param \Closure(): WordLists      $words          a closure, as orders (design 84)
+     * @param \Closure(): AddOnStores    $stores         a closure, as orders (design 84)
      * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
      * @param \Closure(): Shop           $shop           a closure, as orders (design 84)
      * @param \Closure(): Page           $page           a closure, as orders (design 84)
@@ -176,6 +179,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $jobs,
         #[AutowireServiceClosure(AddOnTables::class)]
         private readonly \Closure $tables,
+        #[AutowireServiceClosure(AddOnStores::class)]
+        private readonly \Closure $stores,
         #[AutowireServiceClosure(AddOnEvents::class)]
         private readonly \Closure $events,
         #[AutowireServiceClosure(AddOnShop::class)]
@@ -733,6 +738,30 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $this->collect();
 
         return array_values($this->parts->words);
+    }
+
+    public function store(StoreDeclaration $declaration): Store
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Declare what your add-on keeps on the %s action.', self::ACTION));
+        }
+        if (isset($this->parts->stores[$declaration->name])) {
+            // Not one left out: the second would read and write the first's.
+            throw new \LogicException(\sprintf('Another add-on\'s store is called "%s" already.', $declaration->name));
+        }
+        $stores = ($this->stores)();
+        \assert($stores instanceof AddOnStores);
+        $store = $stores->open($declaration);
+        $this->parts->stores[$declaration->name] = $declaration;
+
+        return $store;
+    }
+
+    public function stores(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->stores);
     }
 
     public function personalData(HoldsPersonalData $holder): void

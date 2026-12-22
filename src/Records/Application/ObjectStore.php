@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Records\Application;
 
 use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Application\Dto\StoredRecord;
+use OrillaCart\Records\Domain\RecordChanged;
 use OrillaCart\Records\Domain\RecordOwner;
+use OrillaCart\Records\Domain\RecordRefused;
 
 /**
  * The records an add-on keeps, a script extension or a PHP plugin: its own objects, and its fields on the shop's products, orders and customers.
@@ -17,25 +20,28 @@ interface ObjectStore
      * @param array<string, mixed> $data
      * @param list<string>         $indexed the fields to index, from the declaration
      *
-     * @return array<string, mixed> the record as saved
+     * @throws RecordRefused for a product or an order that is not in the shop
      */
-    public function create(RecordOwner $owner, string $type, array $data, array $indexed): array;
+    public function create(RecordOwner $owner, string $type, array $data, array $indexed): StoredRecord;
 
-    /** @return array<string, mixed>|null */
-    public function find(RecordOwner $owner, string $type, int $id): ?array;
+    public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord;
 
     /**
      * @param array<string, mixed> $data    the fields to change; the rest stay
      * @param list<string>         $indexed
+     * @param int|null             $version the version the change was made from; null for one made from what is there now
      *
-     * @return array<string, mixed>|null the record as saved, null when there is none
+     * @return StoredRecord|null as saved, null when there is none
+     *
+     * @throws RecordChanged when it has another version by now
+     * @throws RecordRefused as create()
      */
-    public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed): ?array;
+    public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed, ?int $version = null): ?StoredRecord;
 
     public function delete(RecordOwner $owner, string $type, int $id): bool;
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<StoredRecord>
      */
     public function query(RecordOwner $owner, string $type, ObjectQuery $query): array;
 
@@ -45,7 +51,7 @@ interface ObjectStore
      * A page of the records that match: the records, where the next page starts (null after the last), and whether
      * there are more.
      *
-     * @return array{records: list<array<string, mixed>>, next: ?string, has_more: bool}
+     * @return array{records: list<StoredRecord>, next: ?string, has_more: bool}
      */
     public function page(RecordOwner $owner, string $type, ObjectQuery $query): array;
 
@@ -54,9 +60,11 @@ interface ObjectStore
      *
      * @param list<string> $indexed
      *
-     * @return array<string, mixed>|null the record as saved, null when there is none
+     * @return StoredRecord|null as saved, null when there is none
+     *
+     * @throws RecordRefused for a field that holds no number, or a sum too large to be one
      */
-    public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?array;
+    public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?StoredRecord;
 
     /**
      * Indexes the records of the type that miss a value of one of the fields (an index added in a later version),
@@ -130,9 +138,12 @@ interface ObjectStore
 
     /**
      * Everything about an order, across owners: its fields and the records that refer to it, when its customer
-     * is erased from it.
+     * is erased from it, or it is deleted.
      */
     public function forgetOrder(int $orderId): void;
+
+    /** Everything about a product, across owners: when it is deleted for good. */
+    public function forgetProduct(int $productId): void;
 
     /**
      * The owner's records that refer to one of the orders, for the personal data export.

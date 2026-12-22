@@ -14,6 +14,7 @@ use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
@@ -208,6 +209,13 @@ interface InstalledExtensions
      * @return list<HeldWords>
      */
     public function heldWords(): array;
+
+    /**
+     * What add-ons keep in the shop's store (extension API 42).
+     *
+     * @return list<StoreDeclaration>
+     */
+    public function stores(): array;
 
     /**
      * Has a method of a hook class (#[AsHook]) told of an add-on's event, with the event's values, as the shop of the
