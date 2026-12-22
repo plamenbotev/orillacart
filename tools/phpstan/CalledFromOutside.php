@@ -22,6 +22,9 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
         'OrillaCart\\Platform\\Twig\\TemplateBudgetExtension',
     ];
 
+    /** The methods HookRegistrar::hear() is given by their names, for actions named only at run time. */
+    private const array HEARD = ['OrillaCart\\Platform\\WordPress\\Extensions\\AddOnListeners' => 'heard'];
+
     /** @var array<string, true>|null */
     private ?array $twigNames = null;
 
@@ -38,6 +41,9 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
             if (($arguments['method'] ?? $arguments[1] ?? '__invoke') === $name) {
                 return VirtualUsageData::withNote('WordPress calls it through #[AsHook]');
             }
+        }
+        if ((self::HEARD[$class->getName()] ?? null) === $name) {
+            return VirtualUsageData::withNote('HookRegistrar::hear() calls it by its name');
         }
         if ($method->hasPrototype() && str_starts_with($method->getPrototype()->getDeclaringClass()->getName(), 'OrillaCart\\Extension\\')) {
             return VirtualUsageData::withNote('the extension API: add-ons call it through its interface');

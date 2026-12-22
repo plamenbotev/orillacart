@@ -280,7 +280,7 @@ final class RichSiteBlocksTest extends RestTestCase
     public function testTheGuidesLayoutBlockPassesTheCheck(): void
     {
         $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/docs/extension-scripts-guide.md');
-        $start = strpos($guide, "site_block \"tabs\" {\n  title: \"Tabs\", inner: true");
+        $start = strpos($guide, "site_block \"tabs\" {\n  title: \"Tabs\"\n");
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);

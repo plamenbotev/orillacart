@@ -36,6 +36,7 @@ final class AskedAddOnsTest extends RestTestCase
 
     public function testAnOrderStaysWhileAnAddOnSaysSo(): void
     {
+        $this->expectErrorLog();
         $order = $this->order();
         AskedAddOn::$answer = static fn(): string => 'Booked at 100% <today>.';
 
@@ -56,6 +57,7 @@ final class AskedAddOnsTest extends RestTestCase
 
     public function testAnAddOnThatCallsOutWhileAskedCountsAsANo(): void
     {
+        $this->expectErrorLog();
         $product = $this->product();
         // Answered here, should the shop's check (RequestsOutsideTransactions) let it pass.
         $answered = static fn(): array => ['headers' => [], 'body' => '', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];

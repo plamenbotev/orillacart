@@ -70,7 +70,7 @@ use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
-use OrillaCart\Platform\WordPress\SiteKernels;
+use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
@@ -151,6 +151,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $tables,
         #[AutowireServiceClosure(AddOnEvents::class)]
         private readonly \Closure $events,
+        #[AutowireServiceClosure(HookRegistrar::class)]
+        private readonly \Closure $hooks,
         /** @var iterable<Registrant> */
         #[AutowireIterator(Registrant::TAG)]
         private readonly iterable $registrants = [],
@@ -530,9 +532,9 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return array_values($this->parts->events);
     }
 
-    public function hear(string $addOnEvent, \Closure $listener): void
+    public function hear(string $addOnEvent, string $class, string $method): void
     {
-        add_action(WordPressActionBridge::PREFIX . AddOnEvent::PREFIX . $addOnEvent, $listener, 10, \PHP_INT_MAX);
+        $this->registrar()->hear(WordPressActionBridge::PREFIX . AddOnEvent::PREFIX . $addOnEvent, $class, $method, "{$class}::{$method}");
     }
 
     /**
@@ -671,14 +673,13 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     /**
      * Runs the steps of the add-ons' tables that this site has not run: for an upgrade, once the shop's own tables are
-     * done. An add-on left out before is in from the next request on. In a container made for the upgrade of a site
-     * nobody listens to the shop's events: the add-ons hear of them through the container the request began with.
+     * done. An add-on left out before is in from the next request on.
      *
      * @return array<string, string> why, for each add-on whose tables are still not ready
      */
     public function bringTablesUp(): array
     {
-        $this->collect(listen: SiteKernels::current() === null);
+        $this->collect();
 
         return $this->addOnTables()->bringUpWaiting();
     }
@@ -882,7 +883,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return true;
     }
 
-    private function collect(bool $listen = true): void
+    private function collect(): void
     {
         if ($this->collected) {
             $this->warnOfLateCallbacks();
@@ -906,9 +907,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
                     $registry instanceof self ? $registry->whole($register, HookCallbacks::describe($callback)) : $register();
                 });
                 do_action(self::ACTION, $this);
-                if ($listen) {
-                    $this->listen();
-                }
+                $this->listen();
                 $this->heard = array_fill_keys(array_keys(HookCallbacks::of(self::ACTION)), true);
             }
         } finally {
@@ -919,14 +918,40 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** The add-ons' handlers hear of the shop's events and the add-ons' from now on, each as a callback of its WordPress action. */
     private function listen(): void
     {
+        if ($this->parts->handlers === []) {
+            return;
+        }
+        $registrar = $this->registrar();
         foreach ($this->parts->handlers as $handler) {
             $name = substr($handler->event, \strlen(AddOnEvent::PREFIX));
             if (str_starts_with($handler->event, AddOnEvent::PREFIX) && !isset($this->parts->events[$name]) && ShopEvent::tryFrom($name) !== null) {
                 // The add-on it waits for may be off; one that waits for the shop's own event is mistaken.
                 $this->logger->warning('{handler} waits for an add-on\'s event "{event}", which none declares; the shop\'s event of that name is heard with #[OnEvent] and ShopEvent.', ['handler' => $handler->name(), 'event' => $name]);
             }
-            add_action(WordPressActionBridge::PREFIX . $handler->event, $handler, 10, \PHP_INT_MAX);
+            $registrar->hear(WordPressActionBridge::PREFIX . $handler->event, AddOnListeners::class, 'heard', $handler->name(), [$handler->event, $handler->name()]);
         }
+    }
+
+    private function registrar(): HookRegistrar
+    {
+        $registrar = ($this->hooks)();
+        \assert($registrar instanceof HookRegistrar);
+
+        return $registrar;
+    }
+
+    /** Reads what the add-ons register, if nothing asked for it yet. */
+    public function collected(): void
+    {
+        $this->collect();
+    }
+
+    /** An active add-on's method hearing of the event, by its name; null when this site has none. */
+    public function handler(string $event, string $name): ?AddedHandler
+    {
+        $this->collect();
+
+        return array_find($this->parts->handlers, static fn(AddedHandler $handler): bool => $handler->event === $event && $handler->name() === $name);
     }
 
     /**

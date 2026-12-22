@@ -35,7 +35,6 @@ final class AddOnTablesTest extends TestCase
     private array $hooks = [];
     private ?Registry $testAddOns = null;
     private ?Database $database = null;
-    private string|false $log = false;
 
     protected function setUp(): void
     {
@@ -43,7 +42,6 @@ final class AddOnTablesTest extends TestCase
         self::assertIsArray($wp_filter);
         $this->hooks = array_map(static fn(mixed $hook): mixed => \is_object($hook) ? clone $hook : $hook, $wp_filter);
         $this->testAddOns = TestAddOn::$registry;
-        $this->log = ini_set('error_log', '/dev/null');
         add_filter('option_active_plugins', static fn(mixed $active): array => [...(\is_array($active) ? $active : []), self::PLUGIN]);
         $this->forget();
     }
@@ -55,7 +53,6 @@ final class AddOnTablesTest extends TestCase
         update_option(PluginLifecycle::VERSION_OPTION, SiteContext::now()->build);
         $wp_filter = $this->hooks;
         TestAddOn::$registry = $this->testAddOns;
-        ini_set('error_log', (string) $this->log);
     }
 
     public function testTheStepsRunOnceAndTheAddOnReadsAndWritesItsTables(): void
@@ -73,6 +70,7 @@ final class AddOnTablesTest extends TestCase
 
     public function testAFailedStepLeavesOnlyItsAddOnOutUntilItIsAskedForAgain(): void
     {
+        $this->expectErrorLog();
         $broken = [1 => self::STEPS[1], 2 => self::BROKEN];
         self::assertFalse($this->registers($broken), 'all it registers is left out');
         self::assertArrayHasKey('rooms', $this->tables()->failures());
@@ -85,6 +83,7 @@ final class AddOnTablesTest extends TestCase
 
     public function testAnUpgradeOfTheShopBringsTheTablesUpAndDoesNotFailWithThem(): void
     {
+        $this->expectErrorLog();
         update_option(PluginLifecycle::VERSION_OPTION, '1.0.0');
         self::assertFalse($this->registers(self::STEPS), 'the shop\'s own tables come first');
         self::assertFalse(get_option(AddOnTables::OPTION));
@@ -178,6 +177,7 @@ final class AddOnTablesTest extends TestCase
 
     public function testASecondAddOnWithTheNameIsLeftOutAndSoIsAnotherPluginsOnKeptTables(): void
     {
+        $this->expectErrorLog();
         self::assertTrue($this->registers(self::STEPS));
         add_filter('option_active_plugins', static fn(mixed $active): array => [...(\is_array($active) ? $active : []), 'other/other.php']);
         $other = static function (Registry $registry): void {

@@ -199,9 +199,10 @@ interface InstalledExtensions
     public function addOnEvents(): array;
 
     /**
-     * Has the listener told of an add-on's event by its name, with the event's values, whether or not one declares it now.
+     * Has a method of a hook class (#[AsHook]) told of an add-on's event, with the event's values, as the shop of the
+     * site it happened on.
      *
-     * @param \Closure(mixed...): void $listener
+     * @param class-string $class
      */
-    public function hear(string $addOnEvent, \Closure $listener): void;
+    public function hear(string $addOnEvent, string $class, string $method): void;
 }

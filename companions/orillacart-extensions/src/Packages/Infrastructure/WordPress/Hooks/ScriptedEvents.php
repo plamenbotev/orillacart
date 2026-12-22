@@ -51,20 +51,11 @@ final readonly class ScriptedEvents
 
     public function __construct(private PackageService $packages, private Jobs $jobs, private InstalledExtensions $extensions) {}
 
-    /** The add-ons' own events the extensions name; one no active add-on declares never comes. */
+    /** The add-ons' own events: every one declared, for each site of a network has extensions of its own. */
     public function listen(): void
     {
-        $events = [];
-        foreach ($this->packages->loaded() as $loaded) {
-            foreach ($loaded->manifest->ofKind('on') as $declaration) {
-                $event = $declaration['words'][0] ?? '';
-                if (str_starts_with($event, AddOnEvent::PREFIX)) {
-                    $events[$event] = true;
-                }
-            }
-        }
-        foreach (array_keys($events) as $event) {
-            $this->extensions->hear(substr($event, \strlen(AddOnEvent::PREFIX)), $this->heard(...));
+        foreach ($this->extensions->addOnEvents() as $event) {
+            $this->extensions->hear($event->name, self::class, 'heard');
         }
     }
 

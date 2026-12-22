@@ -48,6 +48,25 @@ final readonly class HookRegistrar implements Registrar
         }
     }
 
+    /**
+     * Has a method of a hook class hear an action named only at run time (an add-on's event), on the site the process
+     * is on when it fires, as the declared hooks do. Every container that asks for the same is heard once.
+     *
+     * @param list<mixed> $first what the method is given before the action's own values
+     */
+    public function hear(string $action, string $service, string $method, string $name, array $first = []): void
+    {
+        foreach (HookCallbacks::of($action) as $callback) {
+            if ($callback instanceof HeardAction && $callback->name === $name) {
+                return;
+            }
+        }
+        // A container made for a step ends with it: what it connects belongs to the one the process began with.
+        $booted = SiteKernels::current() === null ? null : Plugin::booted()?->container()->get(self::class);
+        $registrar = $booted instanceof self ? $booted : $this;
+        add_action($action, new HeardAction($name, static fn(array $values): mixed => $registrar->call($service, $method, [...$first, ...$values])), 10, \PHP_INT_MAX);
+    }
+
     /** The hook class as this registrar's container builds it. */
     public function service(string $id): object
     {

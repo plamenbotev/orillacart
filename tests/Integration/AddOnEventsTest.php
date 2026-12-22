@@ -12,11 +12,15 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnEvents;
 use OrillaCart\Platform\WordPress\Extensions\AddOnJobs;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Platform\WordPress\HookRegistrar;
+use OrillaCart\Platform\WordPress\SiteKernels;
 use OrillaCart\Tests\Fixtures\Extension\BookingsListener;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /** An add-on's own event as other plugins hear it, on WordPress's real actions (design 84, PLAN 1300). */
@@ -97,6 +101,43 @@ final class AddOnEventsTest extends TestCase
         self::assertSame([], $registry->addOnEvents());
         self::assertSame([], $this->logger->records);
         self::assertNotNull($registry->call('event:addon_bookings_made:' . BookingsListener::class . '::later'), 'it is registered all the same');
+    }
+
+    public function testOnANetworkItIsHeardOnceByTheSiteItHappenedOn(): void
+    {
+        $site = 1;
+        /** @var array<int, ContainerInterface> $containers */
+        $containers = [];
+        SiteKernels::pretend(static function () use (&$site): int {
+            return $site;
+        }, static function (int $asked) use (&$containers): ?ContainerInterface {
+            return $containers[$asked] ?? null;
+        });
+        try {
+            $listeners = [];
+            /** @var \ArrayObject<int, WordPressExtensions> $registries */
+            $registries = new \ArrayObject();
+            $of = static fn(int $at): WordPressExtensions => $registries[$at] ?? throw new \LogicException('Asked before it is made.');
+            foreach ([1, 2] as $site) {
+                $listener = $listeners[$site] = new BookingsListener();
+                remove_all_actions(WordPressExtensions::ACTION);
+                add_action(WordPressExtensions::ACTION, static fn(Registry $registry) => $registry->add(BookingsListener::class, static fn(): BookingsListener => $listener));
+                $at = $site;
+                $hooks = LoneRegistry::hooks(static fn(): WordPressExtensions => $of($at));
+                $registries[$at] = LoneRegistry::with($this->logger, hooks: static fn(): HookRegistrar => $hooks, jobs: fn(): AddOnJobs => new AddOnJobs($this->jobs->jobs, $of($at)));
+                $registries[$at]->collected();
+                $this->jobs->with(new RunAddOnWork($registries[$at]));
+                $containers[$at] = new ServiceLocator([HookRegistrar::class => static fn(): HookRegistrar => $hooks]);
+            }
+
+            foreach ([1, 2, 3] as $site) {
+                do_action('orillacart_addon_bookings_made', $site, null);
+            }
+        } finally {
+            SiteKernels::pretend(null, null);
+        }
+
+        self::assertSame([['booked 1 no order'], ['booked 2 no order']], [$listeners[1]->heard, $listeners[2]->heard], 'site 3 has no shop');
     }
 
     private static function declaring(Registry $registry): void

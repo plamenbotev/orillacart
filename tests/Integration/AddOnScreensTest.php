@@ -73,6 +73,7 @@ final class AddOnScreensTest extends RestTestCase
         $this->actAs(ShopCapabilities::ORDER_DESK);
 
         self::assertNotContains(self::SLUG, array_column($this->entries(), 2));
+        set_current_screen('dashboard');
         do_action('admin_enqueue_scripts', self::HOOK);
         self::assertFalse(wp_script_is(self::SLUG));
     }

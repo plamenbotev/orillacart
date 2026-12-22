@@ -18,7 +18,6 @@ final class AddOnPersonalDataTest extends TestCase
 {
     /** @var array<mixed> */
     private array $hooks = [];
-    private string|false $log = false;
     private HoldingAddOn $addOn;
     private PrivacyTools $tools;
 
@@ -27,7 +26,6 @@ final class AddOnPersonalDataTest extends TestCase
         global $wp_filter;
         self::assertIsArray($wp_filter);
         $this->hooks = array_map(static fn(mixed $hook): mixed => \is_object($hook) ? clone $hook : $hook, $wp_filter);
-        $this->log = ini_set('error_log', '/dev/null');
         $this->addOn = new HoldingAddOn();
         remove_all_actions(WordPressExtensions::ACTION);
         add_action(WordPressExtensions::ACTION, fn(Registry $registry) => $this->addOn->register($registry));
@@ -40,7 +38,6 @@ final class AddOnPersonalDataTest extends TestCase
     {
         global $wp_filter;
         $wp_filter = $this->hooks;
-        ini_set('error_log', (string) $this->log);
     }
 
     public function testTheAddOnIsAskedForAnExportAndToldOfAnErasure(): void
@@ -58,6 +55,7 @@ final class AddOnPersonalDataTest extends TestCase
 
     public function testAFailureLeavesTheRequestOpenAndNamesTheAddOn(): void
     {
+        $this->expectErrorLog();
         $this->addOn->fails = true;
         foreach ([$this->tools->exporters([]), $this->tools->erasers([])] as $tools) {
             $answer = $this->answerer($tools)('nobody-1303@example.com', 1);

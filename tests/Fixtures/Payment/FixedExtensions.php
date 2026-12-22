@@ -44,7 +44,7 @@ final class FixedExtensions implements InstalledExtensions
     /** @var list<EventDeclaration> */
     public array $addOnEvents = [];
 
-    /** @var array<string, list<\Closure(mixed...): void>> by the add-on's event they hear */
+    /** @var array<string, list<string>> the methods, by the add-on's event they hear */
     public array $listeners = [];
 
     /** @var list<PriceAdjuster> */
@@ -228,9 +228,9 @@ final class FixedExtensions implements InstalledExtensions
         return self::registered($this->addOnEvents, static fn(EventDeclaration $event): string => $event->name);
     }
 
-    public function hear(string $addOnEvent, \Closure $listener): void
+    public function hear(string $addOnEvent, string $class, string $method): void
     {
-        $this->listeners[$addOnEvent][] = $listener;
+        $this->listeners[$addOnEvent][] = "{$class}::{$method}";
     }
 
     /**
