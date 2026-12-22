@@ -6,6 +6,8 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Cart\Application\CartRetention;
 use OrillaCart\Customers\Application\PersonalData;
+use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\WordPress\AsHook;
 
 /**
@@ -18,7 +20,7 @@ use OrillaCart\Shared\WordPress\AsHook;
 #[AsHook('admin_init', method: 'policy')]
 final readonly class PrivacyTools
 {
-    public function __construct(private PersonalData $data) {}
+    public function __construct(private PersonalData $data, private Translations $translations) {}
 
     /**
      * @param array<string, mixed> $exporters
@@ -30,8 +32,12 @@ final readonly class PrivacyTools
         $exporters = \is_array($exporters) ? $exporters : [];
         $exporters['orillacart'] = [
             'exporter_friendly_name' => __('Shop orders and addresses', 'orillacart'),
-            'callback' => function (string $email, int $page = 1): array {
-                $result = $this->data->export($email, max(1, $page));
+            'callback' => function (string $email, int $page = 1): array|\WP_Error {
+                try {
+                    $result = $this->data->export($email, max(1, $page));
+                } catch (RuleViolation $e) {
+                    return $this->notDone($e);
+                }
 
                 return [
                     'data' => array_map(static fn(array $item): array => ['group_id' => $item['group'], 'group_label' => $item['label'], 'item_id' => $item['id'], 'data' => $item['data']], $result['items']),
@@ -53,8 +59,12 @@ final readonly class PrivacyTools
         $erasers = \is_array($erasers) ? $erasers : [];
         $erasers['orillacart'] = [
             'eraser_friendly_name' => __('Shop orders and addresses', 'orillacart'),
-            'callback' => function (string $email, int $page = 1): array {
-                $result = $this->data->erase($email, max(1, $page));
+            'callback' => function (string $email, int $page = 1): array|\WP_Error {
+                try {
+                    $result = $this->data->erase($email, max(1, $page));
+                } catch (RuleViolation $e) {
+                    return $this->notDone($e);
+                }
 
                 return [
                     'items_removed' => $result['removed'],
@@ -66,6 +76,12 @@ final readonly class PrivacyTools
         ];
 
         return $erasers;
+    }
+
+    /** WordPress leaves the request open, and shows whoever handles it that it failed. */
+    private function notDone(RuleViolation $e): \WP_Error
+    {
+        return new \WP_Error($e->errorCode, $this->translations->text($e->text));
     }
 
     public function policy(): void

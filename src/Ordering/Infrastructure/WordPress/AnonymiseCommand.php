@@ -7,6 +7,7 @@ namespace OrillaCart\Ordering\Infrastructure\WordPress;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\WordPress\CliCommand;
 
 /**
@@ -64,6 +65,8 @@ final readonly class AnonymiseCommand implements CliCommand
                 $this->orders->anonymise((int) $order, null);
             } catch (OrderNotFound) {
                 \WP_CLI::error("There is no order #{$order}.");
+            } catch (RuleViolation $e) {
+                \WP_CLI::error($e->getMessage());
             }
             \WP_CLI::success("Order #{$order} keeps no customer details now.");
 
@@ -78,7 +81,11 @@ final readonly class AnonymiseCommand implements CliCommand
         $messages = [];
         $page = 1;
         do {
-            $result = $this->personalData->erase($email, $page++);
+            try {
+                $result = $this->personalData->erase($email, $page++);
+            } catch (RuleViolation $e) {
+                \WP_CLI::error($e->getMessage());
+            }
             $removed = $removed || $result['removed'];
             array_push($messages, ...$result['messages']);
         } while (!$result['done']);

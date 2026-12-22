@@ -172,7 +172,7 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
         }
         // The process is on another site than it began on, with the plugins it began with.
         if (is_multisite() && ms_is_switched()) {
-            throw new TablesNotReady('the plugin is not on for this site');
+            throw new TablesNotReady('the plugin is not on for this site', onHere: false);
         }
 
         throw new \LogicException(\sprintf('The tables of "%s" name %s, which is not the main file of an active plugin.', $tables->name, $plugin));

@@ -53,6 +53,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since the events of shipments, returns, invoices and customers, and `CustomerSummary::$test`.
   42 since screens in the Shop menu (`adminScreen()`).
   42 since tables of the add-on's own (`tables()`) and saving together with the shop (`transactions()`).
+  42 since tables of the add-on's own (`tables()`), saving together with the shop (`transactions()`) and
+  personal data (`personalData()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1369,6 +1371,56 @@ $registry->transactions()->run(static function () use ($registry, $db, $order): 
   same rows, `run()` throws and nothing is saved; try again later.
 - The shop's events (`#[OnEvent]`) are heard after its change is saved, so a handler cannot join that change. One that
   must not be lost runs with `background: true`: it is tried again until it succeeds.
+
+### Personal data
+
+What an add-on keeps of people must be in the answer when someone asks the shop for their data, and go when they ask to
+be forgotten (Tools → Export and Erase Personal Data). An add-on that keeps any registers who holds it (version 42):
+
+```php
+use OrillaCart\Extension\Privacy\{HoldsPersonalData, PersonalRecord};
+
+final class BookedPeople implements HoldsPersonalData
+{
+    public function __construct(private Database $db) {}
+
+    public function id(): string { return 'bookings'; }
+
+    public function export(string $email, ?int $customerId, array $orders): array
+    {
+        return array_map(
+            static fn(array $row): PersonalRecord => new PersonalRecord(__('Appointments', 'bookings'), [__('Note', 'bookings') => (string) $row['note']]),
+            $this->db->rows('SELECT note FROM {appointments} WHERE email = ? OR order_id IN (?)', [$email, $orders]),
+        );
+    }
+
+    public function erasePerson(string $email, ?int $customerId): void
+    {
+        $this->db->execute('DELETE FROM {appointments} WHERE email = ?', [$email]);
+    }
+
+    public function eraseOrder(int $order, string $email): void
+    {
+        $this->db->execute("UPDATE {appointments} SET email = '', note = '' WHERE order_id = ?", [$order]);
+    }
+}
+
+$registry->personalData(new BookedPeople($db));
+```
+
+- **`export()`** is asked once, for everything: by the email, the account if there is one, and the numbers of all the
+  person's orders. Records of one group stand together in the file.
+- **`erasePerson()`** is called once for a request, and **`eraseOrder()`** for each of the person's orders, with the email
+  that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called.
+- Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send
+  nothing: for a service elsewhere, push a job, or use `transactions()->onceSaved()`. Give the job the service's own id for
+  the person, not the email: waiting jobs that hold the email of someone erased are removed.
+- **One that throws** ends the request: the export is not made, or nothing of that step is erased. Whoever handles it is
+  told which add-on it was, the log says why, and the request stays open to be tried again. An add-on left out because
+  its tables are not ready holds a request up in the same way, since nobody could say what it holds. So both methods may
+  be called again for the same person or order.
+- There is no way to refuse an erasure. What the law makes you keep, keep without the person's details.
+- An add-on that is switched off is not asked: what it holds stays until it is on again and the request is made anew.
 
 ### Events in the browser
 

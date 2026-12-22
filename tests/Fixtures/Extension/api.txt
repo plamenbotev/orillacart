@@ -785,6 +785,15 @@ OrillaCart\Extension\Pricing\PriceQuery::$quantity: int readonly
 OrillaCart\Extension\Pricing\PriceQuery::$regularPrice: string readonly
 OrillaCart\Extension\Pricing\PriceQuery::$variationId: ?int readonly
 OrillaCart\Extension\Pricing\PriceQuery::__construct(int $productId, ?int $variationId, int $quantity, ?int $customerId, string $price, string $regularPrice, string $currency): mixed
+OrillaCart\Extension\Privacy\HoldsPersonalData is interface
+OrillaCart\Extension\Privacy\HoldsPersonalData::eraseOrder(int $order, string $email): void
+OrillaCart\Extension\Privacy\HoldsPersonalData::erasePerson(string $email, ?int $customerId): void
+OrillaCart\Extension\Privacy\HoldsPersonalData::export(string $email, ?int $customerId, array $orders): array
+OrillaCart\Extension\Privacy\HoldsPersonalData::id(): string
+OrillaCart\Extension\Privacy\PersonalRecord is final readonly class
+OrillaCart\Extension\Privacy\PersonalRecord::$group: string readonly
+OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly
+OrillaCart\Extension\Privacy\PersonalRecord::__construct(string $group, array $values): mixed
 OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
 OrillaCart\Extension\ProviderUnavailable::__construct(string $provider, string $detail, ?Throwable $previous = optional): mixed
@@ -817,6 +826,7 @@ OrillaCart\Extension\Registry::orderPrices(): OrillaCart\Extension\Order\OrderPr
 OrillaCart\Extension\Registry::orderSearch(OrillaCart\Extension\Order\FindsOrders $search): void
 OrillaCart\Extension\Registry::orders(): OrillaCart\Extension\Order\Orders
 OrillaCart\Extension\Registry::paymentGateway(OrillaCart\Extension\Payment\PaymentGateway $gateway): void
+OrillaCart\Extension\Registry::personalData(OrillaCart\Extension\Privacy\HoldsPersonalData $holder): void
 OrillaCart\Extension\Registry::priceAdjuster(OrillaCart\Extension\Pricing\PriceAdjuster $adjuster): void
 OrillaCart\Extension\Registry::productBlock(OrillaCart\Extension\Storefront\ProductBlock $block): void
 OrillaCart\Extension\Registry::productColumn(OrillaCart\Extension\Catalog\ProductColumn $column): void

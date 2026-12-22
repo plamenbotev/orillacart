@@ -50,6 +50,7 @@ use OrillaCart\Extension\Order\Orders;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
+use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
@@ -87,6 +88,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public const string GATEWAY_TAG = 'orillacart.payment_gateway';
 
     private RegisteredParts $parts;
+    /** @var array<string, true> the add-ons left out because their tables are not ready, by the tables' name */
+    private array $withoutTables = [];
     private bool $collected = false;
     private bool $collecting = false;
     /** @var array<string, true> the action's callbacks when it ran, by priority and key */
@@ -563,10 +566,47 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             // Not one left out: the second would read and write the first's.
             throw new \LogicException(\sprintf('Another add-on\'s tables are called "%s" already.', $tables->name));
         }
-        $database = $this->addOnTables()->open($tables);
+        try {
+            $database = $this->addOnTables()->open($tables);
+        } catch (TablesNotReady $e) {
+            if ($e->onHere) {
+                $this->withoutTables[$tables->name] = true;
+            }
+
+            throw $e;
+        }
         $this->parts->tables[$tables->name] = true;
 
         return $database;
+    }
+
+    public function personalData(HoldsPersonalData $holder): void
+    {
+        $id = $holder->id();
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Register who holds personal data on the %s action.', self::ACTION));
+        }
+        if (!self::isId($id) || isset($this->parts->personalData[$id])) {
+            // Not one left out: what it holds would stay when a person is erased, and nobody would hear of it.
+            throw new \LogicException(\sprintf('The id "%s" of who holds personal data is another\'s, or is not lowercase letters, digits and underscores, up to 40.', $id));
+        }
+        $this->parts->personalData[$id] = $holder;
+    }
+
+    /** @return list<HoldsPersonalData> */
+    public function personalDataHolders(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->personalData);
+    }
+
+    /** @return list<string> the add-ons left out of this request because their tables are not ready */
+    public function withoutTheirTables(): array
+    {
+        $this->collect();
+
+        return array_keys($this->withoutTables);
     }
 
     public function transactions(): Transactions

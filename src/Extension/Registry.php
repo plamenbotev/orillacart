@@ -39,6 +39,7 @@ use OrillaCart\Extension\Order\Orders;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
+use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -209,6 +210,9 @@ interface Registry
 
     /** Saves the add-on's own changes and the shop's together, or neither. Since version 42. */
     public function transactions(): Transactions;
+
+    /** What the add-on keeps of people, for the shop's export and erasure of personal data. Since version 42. */
+    public function personalData(HoldsPersonalData $holder): void;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

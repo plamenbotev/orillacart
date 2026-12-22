@@ -106,6 +106,10 @@ The shop takes part in the tools WordPress already has:
   holds about them.
 - **Tools › Erase Personal Data** anonymises their orders and forgets the rest.
 
+Both also ask the add-ons that keep something of people. When one of them fails, the request stays open and nothing is
+half erased: **Shop › Status › Problems** names the add-on. Try again, and tell its makers if it keeps failing. With the
+add-on switched off the shop erases its own part, but what the add-on holds stays.
+
 Orders are anonymised, not deleted. The shop must keep its books, so the order stays with its amounts and its
 invoice number, and the person disappears from it.
 

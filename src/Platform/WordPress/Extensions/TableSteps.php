@@ -44,7 +44,7 @@ final readonly class TableSteps
                 if (!$cutOff || !\in_array($e->getCode(), self::MADE_ALREADY, true)) {
                     ($this->save)(new KeptTables($plugin, $done, null, ['step' => $step, 'hash' => $hashes[$step - 1], 'message' => mb_substr($e->getMessage(), 0, 500), 'at' => $now]));
 
-                    throw new TablesNotReady(\sprintf('step %d failed: %s', $step, $e->getMessage()), 0, $e);
+                    throw new TablesNotReady(\sprintf('step %d failed: %s', $step, $e->getMessage()), $e);
                 }
             }
             $done[] = $hashes[$step - 1];

@@ -24,6 +24,7 @@ use OrillaCart\Extension\Order\OrderFilter;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
+use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -105,6 +106,8 @@ final class RegisteredParts
     public array $routes = [];
     /** @var array<string, AddedScreen> */
     public array $screens = [];
+    /** @var array<string, HoldsPersonalData> */
+    public array $personalData = [];
     /** @var array<string, true> the names of the add-ons with tables of their own */
     public array $tables = [];
     /** @var array<string, Interval> the calls that run on a schedule */

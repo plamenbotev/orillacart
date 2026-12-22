@@ -7,7 +7,8 @@ routes and staff rights (1297);
 "May I?" questions (1299);
 more events of the shop's (1298);
 admin screens (1301);
-a plugin's own tables, and saving together with the shop (1302).
+a plugin's own tables, and saving together with the shop (1302);
+personal data (1303).
 
 ## Why
 
@@ -98,7 +99,10 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   owner gives them. A plugin cannot change or give out the shop's own rights.
 - **Admin screens** in the Shop menu, naming the right they need and their script.
 - **Tables** of the plugin's own, below.
-- **Personal data**: what the plugin holds of a person joins the shop's export and erasure.
+- **Personal data**: what the plugin holds of a person joins the shop's export and erasure. As built (1303): it is erased
+  in the shop's transaction, person by person and order by order, as the shop's own areas are. A failure undoes that step
+  of the erasure and leaves the request open. The shop's part is not kept alone: its orders would no longer be found by
+  the person, so what the plugin holds with them would never be asked for again.
 
 ### A plugin's tables
 
