@@ -1,10 +1,12 @@
 /**
  * What an extension's worker may draw in its frame (design 83): the one list of elements, attributes, properties,
  * methods and events, for the admin and the storefront. What is not named here is not drawn. The list leaves out what
- * runs code, moves the frame, loads a document or names an address to send to: script, meta, base, link, iframe,
+ * runs code, moves the frame, loads a document or names an address to send to: script, meta, base, link,
  * object, embed, on…, action, formaction, srcdoc, is, nonce, contenteditable; and `name` on a form and a picture,
  * which would put them in place of the document's own properties.
  */
+
+import { EMBED } from './embeds';
 
 export const HTML = 'http://www.w3.org/1999/xhtml';
 export const SVG = 'http://www.w3.org/2000/svg';
@@ -110,6 +112,8 @@ const HTML_ELEMENTS = new Map< string, Attributes >( [
 	[ 'video', PLAYER ],
 	[ 'track', { ...plain( 'kind srclang label default' ), src: media } ],
 	[ 'canvas', plain( 'width height' ) ],
+	// Empty here: the page around shows the other site over it (embeds.ts).
+	[ 'iframe', { ...plain( 'width height' ), src: address( [ 'https:' ] ) } ],
 	[ 'form', plain( 'novalidate autocomplete' ) ],
 	[
 		'input',
@@ -199,6 +203,19 @@ function elementOf( namespace: string, name: string ): Attributes | null {
 	return HTML_ELEMENTS.get( name ) ?? ( CUSTOM.test( name ) ? {} : null );
 }
 
+/**
+ * The name an attribute has on the page's element.
+ *
+ * @param element The element drawn.
+ * @param name    The attribute's name, as the worker has it.
+ */
+export function writtenAs( element: Element, name: string ): string {
+	if ( name === 'xlink:href' ) {
+		return 'href';
+	}
+	return element.localName === 'iframe' && name === 'src' ? EMBED : name;
+}
+
 export function mayDraw( namespace: string, name: string ): boolean {
 	return elementOf( namespace, name ) !== null;
 }
@@ -230,7 +247,7 @@ export function attributeOf(
 	const own = elementOf( element.namespaceURI ?? '', element.localName );
 	const check = own && Object.hasOwn( own, known ) ? own[ known ] : undefined;
 	const checked = check?.( value ) ?? null;
-	return checked === null ? null : [ known, checked ];
+	return checked === null ? null : [ writtenAs( element, known ), checked ];
 }
 
 const FIELDS = [ 'input', 'textarea', 'select' ];

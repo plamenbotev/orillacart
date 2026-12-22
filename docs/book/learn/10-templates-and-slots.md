@@ -230,7 +230,8 @@ them: `has-text-align-center`, `has-small-font-size`, `wp-block-button__link` fo
 A `style` attribute is fine for a frame and some padding. There is no stylesheet of your own on the shop's pages:
 a stylesheet styles the whole page, the checkout's fields included. An extension that needs a design of its own,
 or code that runs in the browser, names those files under `assets` and shows in a frame of its own, where it cannot
-reach the page around it (the reference guide, "In a frame of its own"). No frame shows on the checkout or the
+reach the page around it (the reference guide, "In a frame of its own"). A video or a map goes there too, as an
+ordinary `<iframe>`, once `needs: { embed: ["its.host"] }` names its site. No frame shows on the checkout or the
 account page.
 
 The full list is in the [reference guide](../../extension-scripts-guide.md#10-templates-and-slots), under "What

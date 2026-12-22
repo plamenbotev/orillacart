@@ -25,6 +25,7 @@ final class Language
      * 2: `assets` on a slot, a page and a block, which then shows in a frame of its own; `template` on a block, whose
      * render answers its data (design 83).
      * 3: `theme: false` on what shows in a frame, which then does not wear the theme (design 83).
+     * 4: `needs: { embed: ["host"] }`, the sites an extension's frames show (design 83).
      */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 }

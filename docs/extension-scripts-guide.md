@@ -1095,6 +1095,24 @@ admin screen); past them the render fails.
     may use `--oc-theme-text`, `-background`, `-link`, `-heading`, `-button`, `-button-text`, `-button-radius`,
     `-font`, `-heading-font`, `-heading-weight`, `-size` and `-line`; they follow the page when it turns dark.
     `theme: false` beside `assets` leaves the theme out.
+  - **Other sites: maps, videos, calendars.** Write them as on any page: `<iframe>` for another site's player or map,
+    `<img>`, `<video>` and `<audio>` for its files. Name each host under `needs`, and the manager grants it by name:
+
+    ```ocs
+    extension "tour" { name: "Tour", needs: { assets: serve, embed: ["www.youtube-nocookie.com", "tile.example.org"] } }
+    ```
+
+    ```html
+    <iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="A walk round the shop" width="560" height="315"></iframe>
+    ```
+
+    Only `https:` and only those hosts load, each exactly as named (`example.org` is not `www.example.org`). The shop's
+    page draws the `<iframe>` over the place yours takes, so size and place it with CSS as usual; it takes `src`,
+    `title`, `width` and `height`, at most 20 show at once, your own dialog or menu shows under it, and your script
+    cannot reach into it. The other site learns the visitor's network address when it loads: to ask first, show a
+    button and add the `<iframe>` when it is clicked. A library that measures the page as it draws (Leaflet, Google's
+    map script) does not run in a worker: use the map's `<iframe>`, or draw on a `<canvas>`. In an admin screen it
+    works the same; in a block's settings (`editor`) only pictures and films do.
   - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
     does nothing to a shopper who only looks at the page.
   - **No frame shows where a shopper pays or signs in**: the checkout, the account, a receipt, a page the owner put

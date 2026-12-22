@@ -1787,7 +1787,7 @@ file included. Built 2026-12-22.
 
 For security, without taking away an extension's freedom: no generated code on the server, and none of an extension's
 code in the shop's pages. The server's side (1275–1279) and the frame
-runtime the admin's frames run on (1280–1282, 1286) are built, and the storefront's frames with the theme inside them (1283, 1284).
+runtime the admin's frames run on (1280–1282, 1286) are built, and the storefront's frames with the theme and other sites' pages inside them (1283, 1284, 1289).
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
@@ -1805,7 +1805,7 @@ runtime the admin's frames run on (1280–1282, 1286) are built, and the storefr
 | ✅ | 1286 | P2 | The worker's document is Shopify's stand-in DOM (MIT), with `style`, form values and selectors added; what draws it in the page, and the one allow-list of elements and attributes for the admin and the storefront, are our own; the licence's notice and the GPL's text ship with the plugins, and the release checks them | |
 | 🔄 | 1287 | P3 | Docs and examples: the guide and the book's script course are rewritten for the templates; the example extensions, the VS Code extension and the frames' pages wait for the frames | |
 | ⬜ | 1288 | P2 | The notices of the other libraries built into the scripts (CodeMirror, TanStack Query and what they bring, MIT) ship with each plugin as Shopify's does, gathered by the build so none is forgotten | |
-| ⬜ | 1289 | P2 | Extensions' developers build maps, videos and the like themselves, with ordinary `<iframe>`, `<img>` and `<video>` of other sites in their frames: the extension names the hosts in its `needs`, the manager grants them on enabling it, and nothing else loads; no feature of the shop's for any of them, and no list of providers | |
+| ✅ | 1289 | P2 | Extensions' developers build maps, videos and the like themselves, with ordinary `<iframe>`, `<img>` and `<video>` of other sites in their frames: the extension names the hosts in its `needs`, the manager grants them on enabling it, and nothing else loads; no feature of the shop's for any of them, and no list of providers | |
 | ➖ | 1290 | P3 | File uploads from an extension's frame: put off by the owner (2026-12-22), since a stranger's file stays on the server; what it needs first is in design 83, "Put off" | |
 | ⬜ | 1291 | P3 | A storefront frame's scripts come inside each page that has it, so a large bundle makes those pages heavier: let the shop's script fetch them once and the browser keep them, with the same rule that the frame's window never runs them | |
 

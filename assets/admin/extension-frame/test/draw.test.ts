@@ -73,13 +73,33 @@ describe( 'a frame', () => {
 		expect( drawn.idOf( page.querySelector( 'h2' ) ) ).toBe( 13 );
 	} );
 
+	it( "keeps the place of another site's frame, and never its address where it would load", () => {
+		const src = 'https://player.example/film';
+		expect( shown( part( 10, 'iframe', { src, width: '300' } ) ) ).toBe(
+			`<iframe data-orillacart-embed="${ src }" width="300"></iframe>`
+		);
+	} );
+
+	it.each( [
+		[ 'src', 'javascript:alert(1)' ],
+		[ 'src', 'http://player.example/' ],
+		[ 'srcdoc', '<script>alert(1)</script>' ],
+		[ 'sandbox', 'allow-same-origin' ],
+		[ 'name', 'top' ],
+		[ 'allow', 'camera' ],
+	] )( 'takes no %s="%s" on it', ( name, value ) => {
+		expect( shown( part( 10, 'iframe', { [ name ]: value } ) ) ).toBe(
+			'<iframe></iframe>'
+		);
+		said();
+	} );
+
 	it.each( [
 		'script',
 		'SCRIPT',
 		'meta',
 		'base',
 		'link',
-		'iframe',
 		'frame',
 		'object',
 		'embed',

@@ -3,7 +3,15 @@
  * only what the list allows. The worker is not trusted: each step is checked here, whatever sent it, and one that
  * does not hold is left out, said in the console for who writes the extension.
  */
-import { attributeOf, HTML, mayCall, mayDraw, maySet, SVG } from './allowed';
+import {
+	attributeOf,
+	HTML,
+	mayCall,
+	mayDraw,
+	maySet,
+	SVG,
+	writtenAs,
+} from './allowed';
 import { BODY, HEAD, ROOT, type Drawn, type Step } from './wire';
 
 /** Data a screen's template carries for its script, and parts to copy: the worker's, and nothing to draw. */
@@ -56,7 +64,7 @@ export function drawing(
 		value: string | null
 	): void => {
 		if ( value === null ) {
-			on.removeAttribute( name === 'xlink:href' ? 'href' : name );
+			on.removeAttribute( writtenAs( on, name ) );
 			return;
 		}
 		const allowed = attributeOf( on, String( name ), String( value ) );
@@ -64,7 +72,7 @@ export function drawing(
 			on.setAttribute( ...allowed );
 		} else {
 			// What was allowed before does not stay in place of what was asked for.
-			on.removeAttribute( String( name ) );
+			on.removeAttribute( writtenAs( on, String( name ) ) );
 			refuse(
 				`${ on.localName }'s ${ name }="${ value.slice( 0, 100 ) }"`
 			);

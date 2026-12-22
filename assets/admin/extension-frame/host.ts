@@ -216,6 +216,7 @@ async function answer(
 			return media( message.payload ?? {} );
 		case 'hello':
 		case 'height':
+		case 'embeds':
 			return null;
 		case 'block.get':
 			if ( ! frame.block ) {

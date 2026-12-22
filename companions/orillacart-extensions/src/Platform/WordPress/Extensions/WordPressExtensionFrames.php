@@ -137,9 +137,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
             $themed ? ' data-orillacart-theme' : '',
             esc_attr($extension),
+            esc_attr(implode(' ', $this->assets->embeds($extension))),
             esc_attr($name),
             esc_attr($title),
             esc_attr($style),
@@ -189,14 +190,16 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $site = self::origin(home_url('/'));
         // The uploads may be another host's (a CDN); named once when they are the site's.
         $uploads = self::origin($folder) === $site ? '' : ' ' . self::origin($folder);
+        // Pictures and films of the sites the manager granted; their pages are the page's to show (embeds.ts).
+        $others = implode('', array_map(static fn(string $host): string => ' https://' . $host, $this->assets->embeds($extension)));
         $policy = implode('; ', [
             "default-src 'none'",
             'script-src ' . self::source($runtime) . ' ' . self::source($worker),
             'worker-src blob:',
             "style-src {$site}{$uploads} 'unsafe-inline'",
-            "img-src {$site}{$uploads} data: blob:",
+            "img-src {$site}{$uploads}{$others} data: blob:",
             "font-src {$site}{$uploads} data:",
-            "media-src {$site}{$uploads} data: blob:",
+            "media-src {$site}{$uploads}{$others} data: blob:",
             "connect-src 'none'",
             "form-action 'none'",
             "frame-src 'none'",

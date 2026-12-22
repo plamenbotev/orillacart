@@ -1017,6 +1017,15 @@ function GrantDialog( {
 						{ extension.needs.map( ( need ) => (
 							<li key={ need }>
 								<code>{ need }</code>
+								{ need.startsWith( 'embed:' ) && (
+									<>
+										{ ' ' }
+										{ __(
+											'(its pages, pictures and videos show in the extension; that site learns your visitors’ network addresses)',
+											'orillacart'
+										) }
+									</>
+								) }
 							</li>
 						) ) }
 					</ul>

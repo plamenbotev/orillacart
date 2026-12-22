@@ -4,6 +4,7 @@
  * what the visitor does, and passes its calls to the shop's page, which checks and answers them.
  */
 import { drawing, type Drawing } from './draw';
+import { watching } from './embeds';
 import { acts, hearing } from './events';
 import {
 	FROM_FRAME,
@@ -197,6 +198,9 @@ function start(): Worker {
 	return new Worker( url );
 }
 
+const embeds = watching( ( payload ) =>
+	post( { source: FROM_FRAME, id: 0, kind: 'embeds', payload } )
+);
 const acted = acts( window );
 const worker = start();
 let begun = false;
@@ -289,6 +293,7 @@ worker.onmessage = ( event: MessageEvent ) => {
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
 		drawn.take( message.steps );
+		embeds();
 		return;
 	}
 	const { ask, request } = message ?? {};

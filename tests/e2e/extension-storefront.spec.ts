@@ -9,11 +9,25 @@ import { remove, setUpShop, tearDownShop, type Shop } from './shop';
 const SCRIPT = `
 extension "gifts" {
   name: "Gifts"
-  needs: { assets: serve }
+  needs: { assets: serve, embed: ["player.example"] }
 }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
+site_block "film" { title: "E2E Film", template: "film.html", assets: ["film.js"]; fn render(settings) { return {} } }
+`;
+
+const FILM = `
+<div id="list" style="height:300px;overflow:auto">
+  <p style="height:40px;margin:0">A film</p>
+  <iframe id="film" title="The film" src="https://player.example/film" width="320" height="180"></iframe>
+  <iframe title="Another" src="https://other.example/film" width="320" height="180"></iframe>
+  <div style="height:900px"></div>
+</div>
+<img id="tile" alt="Tile" src="https://player.example/tile.svg"><img id="stray" alt="Stray" src="https://other.example/tile.svg">
+<button id="end">End</button>`;
+const FILM_CODE = `
+document.getElementById('end').addEventListener('click', () => document.getElementById('film').remove());
 `;
 
 const CODE = `
@@ -40,6 +54,7 @@ const FRAME = 'iframe[data-orillacart-frame]';
 let shop: Shop;
 let paying: number;
 let plain: number;
+let film: number;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	shop = await setUpShop( requestUtils );
@@ -56,6 +71,8 @@ test.beforeAll( async ( { requestUtils } ) => {
 				'main.ocs': SCRIPT,
 				'templates/gift.html':
 					'<p id="out">Gift for {{ id }}</p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+				'templates/film.html': FILM,
+				'assets/film.js': FILM_CODE,
 				'assets/gift.js': CODE,
 				'assets/gift.css': '#out { color: rgb(1, 2, 3); }',
 			},
@@ -64,7 +81,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/gifts/enable',
 		method: 'POST',
-		data: { grant: [ 'assets' ] },
+		data: { grant: [ 'assets', 'embed:player.example' ] },
 	} );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
@@ -87,11 +104,22 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	plain = other.id;
+	const showing = await requestUtils.rest< { id: number } >( {
+		path: '/wp/v2/pages',
+		method: 'POST',
+		data: {
+			title: 'E2E Film',
+			status: 'publish',
+			content: '<!-- wp:orillacart-addon/film /-->',
+		},
+	} );
+	film = showing.id;
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, `/wp/v2/pages/${ paying }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ plain }?force=true` );
+	await remove( requestUtils, `/wp/v2/pages/${ film }?force=true` );
 	await remove( requestUtils, '/orillacart/v1/extensions/gifts' );
 	await tearDownShop( requestUtils );
 } );
@@ -177,4 +205,68 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await page.goto( `/?page_id=${ paying }` );
 	await expect( page.locator( 'body' ) ).toBeVisible();
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );
+} );
+
+test( 'an extension shows a player and a picture of a site it was granted, and of no other', async ( {
+	page,
+} ) => {
+	const asked: string[] = [];
+	// No outside site is asked: these stand for them.
+	await page.route( /^https:\/\/(player|other)\.example\//, ( route ) => {
+		asked.push( route.request().url() );
+		return route.request().url().endsWith( '.svg' )
+			? route.fulfill( {
+					contentType: 'image/svg+xml',
+					body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
+				} )
+			: route.fulfill( {
+					contentType: 'text/html',
+					// It keeps something, as a player does, and tries to move the shop's page.
+					body: '<body><script>localStorage.setItem("a", "kept"); document.body.append(localStorage.getItem("a")); try { top.location = "https://other.example/moved"; } catch (e) { document.body.append(" held"); }</script>',
+				} );
+	} );
+	await page.goto( `/?page_id=${ film }` );
+	const address = page.url();
+	const frame = page.frameLocator( FRAME );
+	const place = frame.locator( '#film' );
+	const player = page.locator( 'iframe[title="The film"]' );
+	await expect(
+		page.frameLocator( 'iframe[title="The film"]' ).locator( 'body' )
+	).toContainText( 'kept held' );
+
+	const apart = async () => {
+		const [ one, two ] = await Promise.all( [
+			place.boundingBox(),
+			player.boundingBox(),
+		] );
+		// The place has the border a browser gives an <iframe>.
+		return one && two
+			? Math.max(
+					Math.abs( one.x + 2 - two.x ),
+					Math.abs( one.y + 2 - two.y ),
+					Math.abs( one.width - 4 - two.width )
+				)
+			: Infinity;
+	};
+	await expect.poll( apart ).toBeLessThan( 1 );
+	await frame
+		.locator( '#list' )
+		.evaluate( ( list ) => list.scrollTo( 0, 60 ) );
+	await expect.poll( apart ).toBeLessThan( 1 );
+
+	const width = ( image: Element ) =>
+		( image as HTMLImageElement ).naturalWidth;
+	await expect
+		.poll( () => frame.locator( '#tile' ).evaluate( width ) )
+		.toBe( 50 );
+	expect( await frame.locator( '#stray' ).evaluate( width ) ).toBe( 0 );
+	await expect( page.locator( 'iframe[title="Another"]' ) ).toHaveCount( 0 );
+
+	await frame.getByRole( 'button', { name: 'End' } ).click();
+	await expect( player ).toHaveCount( 0 );
+	expect( page.url() ).toBe( address );
+	expect( asked.sort() ).toEqual( [
+		'https://player.example/film',
+		'https://player.example/tile.svg',
+	] );
 } );

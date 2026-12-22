@@ -74,7 +74,13 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     /** The slots a frame may show in: not the checkout's, the account's or the receipt's, nor an email's (design 83). */
     private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after'];
 
-    /** What `needs` may ask for: each area with its levels; http a list of hosts. */
+    /**
+     * A host by its name, and nothing else: no address, port, path, number or *, which would name more than the one
+     * host a manager reads and agrees to.
+     */
+    public const string HOST = '(?=.{1,253}\z)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}\z';
+
+    /** What `needs` may ask for: each area with its levels; http and embed a list of hosts. */
     private const array NEEDS = [
         'orders' => ['read', 'write', 'create'],
         'products' => ['read', 'write', 'publish'],
@@ -82,6 +88,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'email' => ['send'],
         'assets' => ['serve'],
         'http' => null,
+        'embed' => null,
     ];
 
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
@@ -392,10 +399,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $items = $value instanceof ListLit ? $value->items : [$value];
             foreach ($items as $item) {
                 if ($levels === null) {
-                    // A host by its name, and nothing else: no address, port, path, number or *, which would
-                    // name more than the one host a manager reads and agrees to.
-                    if (!$item instanceof Str || preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $item->value) !== 1) {
-                        $findings[] = self::finding($item, 'http lists hosts by name, as strings: http: ["api.example.com"] (no https://, port, path, number or *)');
+                    if (!$item instanceof Str || preg_match('/^' . self::HOST . '/', $item->value) !== 1) {
+                        $findings[] = self::finding($item, \sprintf('%1$s lists hosts by name, as strings: %1$s: ["%2$s"] (no https://, port, path, number or *)', $area, $area === 'http' ? 'api.example.com' : 'maps.example.com'));
                     }
                     continue;
                 }

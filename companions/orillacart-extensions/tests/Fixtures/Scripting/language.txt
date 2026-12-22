@@ -1,4 +1,4 @@
-version 3
+version 4
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -432,6 +432,7 @@ permission assets: serve
 permission customers: create
 permission customers: read
 permission email: send
+permission embed: hosts
 permission http: hosts
 permission orders: create
 permission orders: read

@@ -4,6 +4,7 @@
  * through which alone it is answered. A page the frame moves itself to has no key, and the channel closes with the
  * page that opened it. What a call may do is each side's to say (host.ts, shop.ts).
  */
+import { placing } from './embeds';
 import {
 	FROM_FRAME,
 	FROM_HOST,
@@ -174,6 +175,9 @@ export function notOwn( extension: string ): ApiResult {
 	};
 }
 
+/** The other sites' frames shown over each. */
+const placed = new Map< Framed, ReturnType< typeof placing > >();
+
 /** The channel each frame's page opened with its key: its calls come and its answers go only through it. */
 const channels = new Map< Framed, MessagePort >();
 
@@ -203,6 +207,7 @@ function receive( event: MessageEvent ): void {
 	}
 	// The same page loaded again (it may reload itself) opens a channel anew; the old one is let go.
 	channels.get( frame )?.close();
+	placed.get( frame )?.clear();
 	channels.set( frame, port );
 	port.onmessage = ( request: MessageEvent ) =>
 		handle( frame, port, request.data as FrameMessage | null );
@@ -245,7 +250,12 @@ function handle(
 		const height = Number( message.payload );
 		if ( Number.isFinite( height ) && height > 0 ) {
 			frame.element.style.height = `${ Math.min( TALLEST, height ) }px`;
+			placed.get( frame )?.fit();
 		}
+		return;
+	}
+	if ( message.kind === 'embeds' ) {
+		placed.get( frame )?.take( message.payload );
 		return;
 	}
 	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
@@ -277,12 +287,24 @@ export function attach( frame: Framed ): () => void {
 	}
 	const key = newKey();
 	const page = withKey( frame.page, key );
+	placed.get( frame )?.clear();
+	placed.set(
+		frame,
+		placing(
+			frame.element,
+			( frame.element.dataset.embeds ?? '' )
+				.split( ' ' )
+				.filter( Boolean )
+		)
+	);
 	frames.set( frame, key );
 	channels.get( frame )?.close();
 	channels.delete( frame );
 	frame.element.srcdoc = page;
 	return () => {
 		frames.delete( frame );
+		placed.get( frame )?.clear();
+		placed.delete( frame );
 		channels.get( frame )?.close();
 		channels.delete( frame );
 	};

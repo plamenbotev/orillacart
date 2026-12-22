@@ -32,6 +32,8 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'fields on what has none' => ['fields on coupon { a: text }', 'Fields are written fields on product|order|customer'];
         yield 'a permission there is not' => ['extension "x" { needs: { order: read } }', 'An extension cannot ask for "order": did you mean "orders"?'];
         yield 'a level there is not' => ['extension "x" { needs: { customers: write } }', 'customers has no "write": it is asked for as read or create'];
+        yield 'a site to show that is an address' => ['extension "x" { needs: { embed: ["https://maps.example/x"] } }', 'embed lists hosts by name'];
+        yield 'a host with a line after it' => ['extension "x" { needs: { http: ["api.example\n"] } }', 'http lists hosts by name'];
         yield 'a host that is an address' => ['extension "x" { needs: { http: ["https://api.example"] } }', 'http lists hosts by name'];
         yield 'a declaration twice' => ["job \"a\" fn(p) { }\njob \"a\" fn(p) { }", '"job a" is declared twice (the first at line 1)'];
         yield 'settings inside a cart rule' => ["cart_rule \"x\" {\n  settings { a: text }\n  fn check(c) { return [] }\n}", '"settings" cannot be declared inside cart_rule'];

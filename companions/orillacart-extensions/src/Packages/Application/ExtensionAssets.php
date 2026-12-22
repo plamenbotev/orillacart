@@ -21,6 +21,8 @@ final class ExtensionAssets
 {
     public const string FOLDER = 'assets/';
     public const string PERMISSION = 'assets';
+    /** Before a host the extension's frames may show pages, pictures and films of: `embed:maps.example`. */
+    private const string EMBED = 'embed:';
 
     public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ?PackageStates $states = null) {}
 
@@ -61,6 +63,24 @@ final class ExtensionAssets
         }
 
         return $content;
+    }
+
+    /**
+     * The other sites a manager granted the extension's frames to show (PLAN 1289).
+     *
+     * @return list<string> hosts, in lower case
+     */
+    public function embeds(string $extension): array
+    {
+        $package = $this->packages->find($extension);
+        $hosts = [];
+        foreach ($package?->state() === PackageState::Enabled ? $package->granted() : [] as $permission) {
+            if (str_starts_with($permission, self::EMBED)) {
+                $hosts[] = strtolower(substr($permission, \strlen(self::EMBED)));
+            }
+        }
+
+        return $hosts;
     }
 
     /**

@@ -1,0 +1,101 @@
+/**
+ * Design 83: the other sites an extension's frame shows, placed by the page around it. That a player runs there, and
+ * stays over its place, is the browser test's.
+ */
+import { embedUrl, placing, type Embed } from '../embeds';
+
+const HOSTS = [ 'player.example' ];
+
+const FILM: Embed = {
+	id: 1,
+	src: 'https://player.example/film?x=1',
+	title: 'Film',
+	x: 10,
+	y: 20,
+	width: 300,
+	height: 200,
+};
+
+let element: HTMLIFrameElement;
+
+beforeEach( () => {
+	document.body.innerHTML = '<div><iframe></iframe><p>after</p></div>';
+	element = document.querySelector( 'iframe' )!;
+} );
+
+afterEach( () => jest.restoreAllMocks() );
+
+const others = () =>
+	Array.from( document.querySelectorAll( 'iframe' ) ).slice( 1 );
+
+it.each( [
+	'http://player.example/film',
+	'https://player.example.evil.test/film',
+	'https://sub.player.example/film',
+	'https://player.example:8443/film',
+	'https://user@player.example/film',
+	'https://player.example@evil.test/film',
+	'//player.example/film',
+	'javascript:alert(1)//player.example',
+	'data:text/html,player.example',
+	'blob:https://player.example/1',
+	'',
+] )( 'shows nothing of %s', ( src ) => {
+	expect( embedUrl( src, HOSTS ) ).toBeNull();
+	placing( element, HOSTS ).take( [ { ...FILM, src } ] );
+	expect( others() ).toHaveLength( 0 );
+	(
+		expect( console ) as unknown as { toHaveWarned: () => void }
+	 ).toHaveWarned();
+} );
+
+it( "never shows the shop's own site", () => {
+	expect(
+		embedUrl( `https://${ window.location.hostname }/`, [
+			window.location.hostname,
+		] )
+	).toBeNull();
+} );
+
+it( 'places the film where the frame says, and cuts off what reaches past it', () => {
+	placing( element, HOSTS ).take( [ FILM ] );
+	const [ film ] = others();
+	expect( film?.src ).toBe( FILM.src );
+	expect( film?.title ).toBe( 'Film' );
+	expect( film?.style ).toMatchObject( {
+		left: '10px',
+		top: '20px',
+		width: '300px',
+		height: '200px',
+	} );
+	expect( film?.parentElement?.style.overflow ).toBe( 'hidden' );
+	expect( film?.getAttribute( 'sandbox' ) ).not.toContain( 'top-navigation' );
+} );
+
+it( 'moves a film without loading it again, hides it, and takes it away', () => {
+	const films = placing( element, HOSTS );
+	films.take( [ FILM ] );
+	const [ film ] = others();
+	const set = jest.spyOn( film!, 'setAttribute' );
+	films.take( [ { ...FILM, y: 50 } ] );
+	expect( film?.style.top ).toBe( '50px' );
+	films.take( [ { ...FILM, width: 0, height: 0 } ] );
+	expect( film?.style.visibility ).toBe( 'hidden' );
+	expect( set ).not.toHaveBeenCalled();
+	films.take( [] );
+	expect( others() ).toHaveLength( 0 );
+} );
+
+it( 'takes what is no list for none, and shows at most twenty', () => {
+	const films = placing( element, HOSTS );
+	films.take( 'all' );
+	expect( others() ).toHaveLength( 0 );
+	films.take(
+		Array.from( { length: 30 }, ( _, id ) => ( { ...FILM, id } ) )
+	);
+	expect( others() ).toHaveLength( 20 );
+	films.clear();
+	expect( document.body.innerHTML ).toBe(
+		'<div><iframe></iframe><p>after</p></div>'
+	);
+} );

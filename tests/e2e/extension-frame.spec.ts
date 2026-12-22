@@ -235,6 +235,18 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 			.filter( ( url ) => url.includes( 'elsewhere' ) )
 	).toEqual( [] );
 	expect( page.url() ).toContain( 'orillacart-x-leaving' );
+	// An <iframe> keeps its place, empty, and the page shows no site over it that was not granted (PLAN 1289).
+	await expect( page.locator( `${ FRAME } + div iframe` ) ).toHaveCount( 0 );
+	const inside = await page
+		.locator( FRAME )
+		.elementHandle()
+		.then( ( element ) => element?.contentFrame() );
+	expect(
+		inside
+			?.childFrames()
+			.map( ( one ) => one.url() )
+			.filter( ( url ) => url !== '' && url !== 'about:blank' )
+	).toEqual( [] );
 	// Nothing of what was refused is in the page: only the shop's own script is.
 	const held = await page
 		.locator( FRAME )
@@ -243,7 +255,7 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 		.then( ( inner ) =>
 			inner?.evaluate( () => ( {
 				refused: document.querySelectorAll(
-					'body :is(script, iframe, meta, base, link, object, embed), [onclick], [onerror], [action], [href^="javascript"], [srcdoc]'
+					'body :is(script, meta, base, link, object, embed), iframe:is([src], [name], [allow], [sandbox]), [onclick], [onerror], [action], [href^="javascript"], [srcdoc]'
 				).length,
 				policies:
 					document.querySelectorAll( 'meta[http-equiv]' ).length,

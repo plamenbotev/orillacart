@@ -4,6 +4,8 @@
  * the frame by its parent's.
  */
 
+import type { Embed } from './embeds';
+
 export const FROM_FRAME = 'orillacart-frame';
 export const FROM_HOST = 'orillacart-host';
 
@@ -89,6 +91,7 @@ export type Request =
 	| { kind: 'cart.add'; payload: CartItem }
 	| { kind: 'cart.open'; payload: null }
 	| { kind: 'height'; payload: number }
+	| { kind: 'embeds'; payload: Embed[] }
 	| { kind: 'hello'; payload: null };
 
 /**

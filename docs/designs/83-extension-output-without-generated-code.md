@@ -2,8 +2,8 @@
 
 Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
 companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
-editors run on (PLAN 1280–1282, 1286), and frames on the storefront that wear the theme (PLAN 1283, 1284). Next: what
-other sites show, inside them (PLAN 1289). The owner's rule for every choice
+editors run on (PLAN 1280–1282, 1286), and frames on the storefront that wear the theme (PLAN 1283, 1284). What
+other sites show, inside them, is built too (PLAN 1289). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -94,7 +94,8 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 - The worker gets a stand-in DOM. Each change becomes a message, and the shop's script makes the same change in
   the real document. Events go back to the worker as messages.
 - The shop's script builds only what an allow-list of elements and attributes names. The list leaves out:
-  - `<script>`, `<meta>`, `<base>`, `<iframe>`, `<object>` and `<embed>`;
+  - `<script>`, `<meta>`, `<base>`, `<object>` and `<embed>`; an `<iframe>` stays empty in the frame ("Other sites
+    in a frame");
   - `on…` attributes, `javascript:` addresses, and SVG's `<set>` and `<animate>` on addresses;
   - `action` and `formaction`.
 - **CSS is free** inside the frame: `<style>` elements, package stylesheets, animations and package fonts. The frame
@@ -236,12 +237,16 @@ and no other.
 - **Why it must be granted:** an address carries what is written in it. A frame that could load from any site could
   send what it knows there (`https://elsewhere.example/?email=…`). A granted host may be sent such things too, which
   is what the manager agrees to.
-- **An `<iframe>` is drawn by the shop's page**, over the place the extension's frame keeps for it: a frame inside a
-  sandboxed one is held to the same sandbox, without an origin of its own, and a player that needs its storage may not
-  run. The developer writes a plain `<iframe>` and does not see this. To try first: whether players and maps run
-  inside the sandbox as they are; if they do, the shop's page has nothing to place.
+- **An `<iframe>` is drawn by the shop's page**, over the place the extension's frame keeps for it. A frame inside a
+  sandboxed one is held to the same sandbox, without an origin of its own. Tried on 2026-12-22 in Chromium: the maps
+  of OpenStreetMap and Google show there, but YouTube's player stays black and Vimeo's does not start; placed by the
+  page, YouTube's plays. The developer writes a plain `<iframe>` and does not see this.
 - It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
-- The other site learns the visitor's address. Whether it waits for a click is the owner's setting, on by default.
+- The other site learns the visitor's address, as on any page that shows it; the manager is told so where the host is
+  granted. The shop puts no button of its own before it: that would make maps and videos a feature of the shop's
+  again. An extension that asks first adds its `<iframe>` after a click.
+- **Each host is a permission of its own** (`embed:www.youtube-nocookie.com`), so the manager reads it by name, and one
+  added later waits for the extension to be enabled again.
 - None of it shows on the checkout, the account or a receipt, as no frame does there.
 - A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
   since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
