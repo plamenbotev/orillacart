@@ -56,6 +56,7 @@ use OrillaCart\Extension\Version;
 use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
+use OrillaCart\Platform\WordPress\HookCallbacks;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
@@ -75,62 +76,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** The container tag of the plugin's own payment gateways (config/services.php). */
     public const string GATEWAY_TAG = 'orillacart.payment_gateway';
 
-    /** @var array<string, PaymentGateway> */
-    private array $gateways = [];
-    /** @var array<string, ShippingMethod> */
-    private array $methods = [];
-    /** @var array<string, PriceAdjuster> */
-    private array $adjusters = [];
-    /** @var array<string, CartRule> */
-    private array $cartRules = [];
-
-    /** @var array<string, CartLineType> */
-    private array $cartLineTypes = [];
-    /** @var array<string, CheckoutField> */
-    private array $fields = [];
-    /** @var array<string, AddressCheck> */
-    private array $addressChecks = [];
-    /** @var array<string, OrderFee> */
-    private array $fees = [];
-    /** @var array<string, OrderAction> */
-    private array $actions = [];
-    /** @var array<string, MailingList> */
-    private array $mailingLists = [];
-    /** @var array<string, OrderColumn> */
-    private array $orderColumns = [];
-    /** @var array<string, ProductColumn> */
-    private array $productColumns = [];
-    /** @var array<string, OrderFilter> */
-    private array $orderFilters = [];
-    /** @var array<string, FindsOrders> */
-    private array $orderSearches = [];
-    /** @var array<string, ProductFilter> */
-    private array $productFilters = [];
-    /** @var array<string, FindsProducts> */
-    private array $productSearches = [];
-    /** @var array<string, TaxProvider> */
-    private array $taxProviders = [];
-
-    /** @var array<string, EInvoiceSender> */
-    private array $eInvoiceSenders = [];
-    /** @var array<string, OrderAdjuster> */
-    private array $orderAdjusters = [];
-
-    /** @var array<string, AssistantTool> */
-    private array $assistantTools = [];
-    /** @var array<string, ProductBlock> */
-    private array $productBlocks = [];
-    /** @var array<string, HomeContributor> */
-    private array $homeContributors = [];
-    /** @var array<string, SiteBlock> */
-    private array $siteBlocks = [];
-
-    /** @var array<string, BlockPattern> */
-    private array $blockPatterns = [];
-    /** @var list<UntrustedTemplateFolders> */
-    private array $untrustedFolders = [];
-    /** @var array<string, TemplateFilter> */
-    private array $templateFilters = [];
+    private RegisteredParts $parts;
     private bool $collected = false;
     private bool $collecting = false;
     /** @var array<string, true> the action's callbacks when it ran, by priority and key */
@@ -182,7 +128,9 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         /** @var iterable<Registrant> */
         #[AutowireIterator(Registrant::TAG)]
         private readonly iterable $registrants = [],
-    ) {}
+    ) {
+        $this->parts = new RegisteredParts();
+    }
 
     public function version(): int
     {
@@ -191,120 +139,120 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function paymentGateway(PaymentGateway $gateway): void
     {
-        if ($this->accepts('payment gateway', $gateway->id(), $this->gateways[$gateway->id()] ?? null, $gateway)) {
-            $this->gateways[$gateway->id()] = $gateway;
+        if ($this->accepts('payment gateway', $gateway->id(), $this->parts->gateways[$gateway->id()] ?? null, $gateway)) {
+            $this->parts->gateways[$gateway->id()] = $gateway;
         }
     }
 
     public function shippingMethod(ShippingMethod $method): void
     {
-        if ($this->accepts('shipping method', $method->id(), $this->methods[$method->id()] ?? null, $method)) {
-            $this->methods[$method->id()] = $method;
+        if ($this->accepts('shipping method', $method->id(), $this->parts->methods[$method->id()] ?? null, $method)) {
+            $this->parts->methods[$method->id()] = $method;
         }
     }
 
     public function priceAdjuster(PriceAdjuster $adjuster): void
     {
-        if ($this->accepts('price adjuster', $adjuster->id(), $this->adjusters[$adjuster->id()] ?? null, $adjuster)) {
-            $this->adjusters[$adjuster->id()] = $adjuster;
+        if ($this->accepts('price adjuster', $adjuster->id(), $this->parts->adjusters[$adjuster->id()] ?? null, $adjuster)) {
+            $this->parts->adjusters[$adjuster->id()] = $adjuster;
         }
     }
 
     public function cartRule(CartRule $rule): void
     {
-        if ($this->accepts('cart rule', $rule->id(), $this->cartRules[$rule->id()] ?? null, $rule)) {
-            $this->cartRules[$rule->id()] = $rule;
+        if ($this->accepts('cart rule', $rule->id(), $this->parts->cartRules[$rule->id()] ?? null, $rule)) {
+            $this->parts->cartRules[$rule->id()] = $rule;
         }
     }
 
     public function cartLineType(CartLineType $type): void
     {
-        if ($this->accepts('cart line type', $type->id(), $this->cartLineTypes[$type->id()] ?? null, $type)) {
-            $this->cartLineTypes[$type->id()] = $type;
+        if ($this->accepts('cart line type', $type->id(), $this->parts->cartLineTypes[$type->id()] ?? null, $type)) {
+            $this->parts->cartLineTypes[$type->id()] = $type;
         }
     }
 
     public function checkoutField(CheckoutField $field): void
     {
-        if ($this->accepts('checkout field', $field->id, $this->fields[$field->id] ?? null, $field)) {
-            $this->fields[$field->id] = $field;
+        if ($this->accepts('checkout field', $field->id, $this->parts->fields[$field->id] ?? null, $field)) {
+            $this->parts->fields[$field->id] = $field;
         }
     }
 
     public function addressCheck(AddressCheck $check): void
     {
-        if ($this->accepts('address check', $check->id(), $this->addressChecks[$check->id()] ?? null, $check)) {
-            $this->addressChecks[$check->id()] = $check;
+        if ($this->accepts('address check', $check->id(), $this->parts->addressChecks[$check->id()] ?? null, $check)) {
+            $this->parts->addressChecks[$check->id()] = $check;
         }
     }
 
     public function orderFee(OrderFee $fee): void
     {
-        if ($this->accepts('order fee', $fee->id(), $this->fees[$fee->id()] ?? null, $fee)) {
-            $this->fees[$fee->id()] = $fee;
+        if ($this->accepts('order fee', $fee->id(), $this->parts->fees[$fee->id()] ?? null, $fee)) {
+            $this->parts->fees[$fee->id()] = $fee;
         }
     }
 
     public function mailingList(MailingList $list): void
     {
-        if ($this->accepts('mailing list', $list->id(), $this->mailingLists[$list->id()] ?? null, $list)) {
-            $this->mailingLists[$list->id()] = $list;
+        if ($this->accepts('mailing list', $list->id(), $this->parts->mailingLists[$list->id()] ?? null, $list)) {
+            $this->parts->mailingLists[$list->id()] = $list;
         }
     }
 
     public function orderAction(OrderAction $action): void
     {
-        if ($this->accepts('order action', $action->id(), $this->actions[$action->id()] ?? null, $action)) {
-            $this->actions[$action->id()] = $action;
+        if ($this->accepts('order action', $action->id(), $this->parts->actions[$action->id()] ?? null, $action)) {
+            $this->parts->actions[$action->id()] = $action;
         }
     }
 
     public function orderColumn(OrderColumn $column): void
     {
-        if ($this->accepts('order column', $column->id(), $this->orderColumns[$column->id()] ?? null, $column)) {
-            $this->orderColumns[$column->id()] = $column;
+        if ($this->accepts('order column', $column->id(), $this->parts->orderColumns[$column->id()] ?? null, $column)) {
+            $this->parts->orderColumns[$column->id()] = $column;
         }
     }
 
     public function productColumn(ProductColumn $column): void
     {
-        if ($this->accepts('product column', $column->id(), $this->productColumns[$column->id()] ?? null, $column)) {
-            $this->productColumns[$column->id()] = $column;
+        if ($this->accepts('product column', $column->id(), $this->parts->productColumns[$column->id()] ?? null, $column)) {
+            $this->parts->productColumns[$column->id()] = $column;
         }
     }
 
     public function orderFilter(OrderFilter $filter): void
     {
-        if ($this->accepts('order filter', $filter->id(), $this->orderFilters[$filter->id()] ?? null, $filter)) {
-            $this->orderFilters[$filter->id()] = $filter;
+        if ($this->accepts('order filter', $filter->id(), $this->parts->orderFilters[$filter->id()] ?? null, $filter)) {
+            $this->parts->orderFilters[$filter->id()] = $filter;
         }
     }
 
     public function orderSearch(FindsOrders $search): void
     {
-        if ($this->accepts('order search', $search->id(), $this->orderSearches[$search->id()] ?? null, $search)) {
-            $this->orderSearches[$search->id()] = $search;
+        if ($this->accepts('order search', $search->id(), $this->parts->orderSearches[$search->id()] ?? null, $search)) {
+            $this->parts->orderSearches[$search->id()] = $search;
         }
     }
 
     public function productFilter(ProductFilter $filter): void
     {
-        if ($this->accepts('product filter', $filter->id(), $this->productFilters[$filter->id()] ?? null, $filter)) {
-            $this->productFilters[$filter->id()] = $filter;
+        if ($this->accepts('product filter', $filter->id(), $this->parts->productFilters[$filter->id()] ?? null, $filter)) {
+            $this->parts->productFilters[$filter->id()] = $filter;
         }
     }
 
     public function productSearch(FindsProducts $search): void
     {
-        if ($this->accepts('product search', $search->id(), $this->productSearches[$search->id()] ?? null, $search)) {
-            $this->productSearches[$search->id()] = $search;
+        if ($this->accepts('product search', $search->id(), $this->parts->productSearches[$search->id()] ?? null, $search)) {
+            $this->parts->productSearches[$search->id()] = $search;
         }
     }
 
     public function orderAdjuster(OrderAdjuster $adjuster): void
     {
-        if ($this->accepts('order adjuster', $adjuster->id(), $this->orderAdjusters[$adjuster->id()] ?? null, $adjuster)) {
-            $this->orderAdjusters[$adjuster->id()] = $adjuster;
+        if ($this->accepts('order adjuster', $adjuster->id(), $this->parts->orderAdjusters[$adjuster->id()] ?? null, $adjuster)) {
+            $this->parts->orderAdjusters[$adjuster->id()] = $adjuster;
         }
     }
 
@@ -315,8 +263,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function eInvoiceSender(EInvoiceSender $sender): void
     {
-        if ($this->accepts('e-invoice sender', $sender->id(), $this->eInvoiceSenders[$sender->id()] ?? null, $sender)) {
-            $this->eInvoiceSenders[$sender->id()] = $sender;
+        if ($this->accepts('e-invoice sender', $sender->id(), $this->parts->eInvoiceSenders[$sender->id()] ?? null, $sender)) {
+            $this->parts->eInvoiceSenders[$sender->id()] = $sender;
         }
     }
 
@@ -324,13 +272,13 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->eInvoiceSenders);
+        return array_values($this->parts->eInvoiceSenders);
     }
 
     public function taxProvider(TaxProvider $provider): void
     {
-        if ($this->accepts('tax provider', $provider->id(), $this->taxProviders[$provider->id()] ?? null, $provider)) {
-            $this->taxProviders[$provider->id()] = $provider;
+        if ($this->accepts('tax provider', $provider->id(), $this->parts->taxProviders[$provider->id()] ?? null, $provider)) {
+            $this->parts->taxProviders[$provider->id()] = $provider;
         }
     }
 
@@ -340,26 +288,26 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             throw new \LogicException(\sprintf('Register an assistant tool on the %s action.', self::ACTION));
         }
         $name = $tool->name();
-        if (isset($this->assistantTools[$name])) {
-            $this->logger->error('Two of the assistant tools use the name "{id}": {first} and {second}. The second is left out.', ['id' => $name, 'first' => $this->assistantTools[$name]::class, 'second' => $tool::class]);
+        if (isset($this->parts->assistantTools[$name])) {
+            $this->logger->error('Two of the assistant tools use the name "{id}": {first} and {second}. The second is left out.', ['id' => $name, 'first' => $this->parts->assistantTools[$name]::class, 'second' => $tool::class]);
 
             return;
         }
-        $this->assistantTools[$name] = $tool;
+        $this->parts->assistantTools[$name] = $tool;
     }
 
     public function assistantTools(): array
     {
         $this->collect();
 
-        return array_values($this->assistantTools);
+        return array_values($this->parts->assistantTools);
     }
 
     public function productBlock(ProductBlock $block): void
     {
         // Product and site blocks share the add-ons' block names (orillacart-addon/{id}).
-        if ($this->accepts('product block', $block->id(), $this->productBlocks[$block->id()] ?? $this->siteBlocks[$block->id()] ?? null, $block)) {
-            $this->productBlocks[$block->id()] = $block;
+        if ($this->accepts('product block', $block->id(), $this->parts->productBlocks[$block->id()] ?? $this->parts->siteBlocks[$block->id()] ?? null, $block)) {
+            $this->parts->productBlocks[$block->id()] = $block;
         }
     }
 
@@ -367,13 +315,13 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->productBlocks);
+        return array_values($this->parts->productBlocks);
     }
 
     public function siteBlock(SiteBlock $block): void
     {
-        if ($this->accepts('site block', $block->id(), $this->siteBlocks[$block->id()] ?? $this->productBlocks[$block->id()] ?? null, $block)) {
-            $this->siteBlocks[$block->id()] = $block;
+        if ($this->accepts('site block', $block->id(), $this->parts->siteBlocks[$block->id()] ?? $this->parts->productBlocks[$block->id()] ?? null, $block)) {
+            $this->parts->siteBlocks[$block->id()] = $block;
         }
     }
 
@@ -381,13 +329,13 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->siteBlocks);
+        return array_values($this->parts->siteBlocks);
     }
 
     public function blockPattern(BlockPattern $pattern): void
     {
-        if ($this->accepts('block pattern', $pattern->id(), $this->blockPatterns[$pattern->id()] ?? null, $pattern)) {
-            $this->blockPatterns[$pattern->id()] = $pattern;
+        if ($this->accepts('block pattern', $pattern->id(), $this->parts->blockPatterns[$pattern->id()] ?? null, $pattern)) {
+            $this->parts->blockPatterns[$pattern->id()] = $pattern;
         }
     }
 
@@ -395,7 +343,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->blockPatterns);
+        return array_values($this->parts->blockPatterns);
     }
 
     public function untrustedTemplates(UntrustedTemplateFolders $folders): void
@@ -403,20 +351,20 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Register untrusted template folders on the %s action.', self::ACTION));
         }
-        $this->untrustedFolders[] = $folders;
+        $this->parts->untrustedFolders[] = $folders;
     }
 
     public function untrustedTemplateFolders(): array
     {
         $this->collect();
 
-        return $this->untrustedFolders;
+        return $this->parts->untrustedFolders;
     }
 
     public function templateFilter(TemplateFilter $filter): void
     {
-        if ($this->accepts('template filter', $filter->name(), $this->templateFilters[$filter->name()] ?? null, $filter)) {
-            $this->templateFilters[$filter->name()] = $filter;
+        if ($this->accepts('template filter', $filter->name(), $this->parts->templateFilters[$filter->name()] ?? null, $filter)) {
+            $this->parts->templateFilters[$filter->name()] = $filter;
         }
     }
 
@@ -424,7 +372,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->templateFilters);
+        return array_values($this->parts->templateFilters);
     }
 
     public function templates(): Templates
@@ -437,8 +385,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function homeContributor(HomeContributor $contributor): void
     {
-        if ($this->accepts('home contributor', $contributor->id(), $this->homeContributors[$contributor->id()] ?? null, $contributor)) {
-            $this->homeContributors[$contributor->id()] = $contributor;
+        if ($this->accepts('home contributor', $contributor->id(), $this->parts->homeContributors[$contributor->id()] ?? null, $contributor)) {
+            $this->parts->homeContributors[$contributor->id()] = $contributor;
         }
     }
 
@@ -446,7 +394,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->homeContributors);
+        return array_values($this->parts->homeContributors);
     }
 
     public function orders(): Orders
@@ -529,126 +477,126 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     {
         $this->collect();
 
-        return array_values($this->gateways);
+        return array_values($this->parts->gateways);
     }
 
     public function shippingMethods(): array
     {
         $this->collect();
 
-        return array_values($this->methods);
+        return array_values($this->parts->methods);
     }
 
     public function priceAdjusters(): array
     {
         $this->collect();
 
-        return array_values($this->adjusters);
+        return array_values($this->parts->adjusters);
     }
 
     public function cartRules(): array
     {
         $this->collect();
 
-        return array_values($this->cartRules);
+        return array_values($this->parts->cartRules);
     }
 
     public function cartLineTypes(): array
     {
         $this->collect();
 
-        return array_values($this->cartLineTypes);
+        return array_values($this->parts->cartLineTypes);
     }
 
     public function checkoutFields(): array
     {
         $this->collect();
 
-        return array_values($this->fields);
+        return array_values($this->parts->fields);
     }
 
     public function addressChecks(): array
     {
         $this->collect();
 
-        return array_values($this->addressChecks);
+        return array_values($this->parts->addressChecks);
     }
 
     public function orderFees(): array
     {
         $this->collect();
 
-        return array_values($this->fees);
+        return array_values($this->parts->fees);
     }
 
     public function mailingLists(): array
     {
         $this->collect();
 
-        return array_values($this->mailingLists);
+        return array_values($this->parts->mailingLists);
     }
 
     public function orderActions(): array
     {
         $this->collect();
 
-        return array_values($this->actions);
+        return array_values($this->parts->actions);
     }
 
     public function orderColumns(): array
     {
         $this->collect();
 
-        return array_values($this->orderColumns);
+        return array_values($this->parts->orderColumns);
     }
 
     public function productColumns(): array
     {
         $this->collect();
 
-        return array_values($this->productColumns);
+        return array_values($this->parts->productColumns);
     }
 
     public function orderFilters(): array
     {
         $this->collect();
 
-        return array_values($this->orderFilters);
+        return array_values($this->parts->orderFilters);
     }
 
     public function orderSearches(): array
     {
         $this->collect();
 
-        return array_values($this->orderSearches);
+        return array_values($this->parts->orderSearches);
     }
 
     public function productFilters(): array
     {
         $this->collect();
 
-        return array_values($this->productFilters);
+        return array_values($this->parts->productFilters);
     }
 
     public function productSearches(): array
     {
         $this->collect();
 
-        return array_values($this->productSearches);
+        return array_values($this->parts->productSearches);
     }
 
     public function taxProviders(): array
     {
         $this->collect();
 
-        return array_values($this->taxProviders);
+        return array_values($this->parts->taxProviders);
     }
 
     public function orderAdjusters(): array
     {
         $this->collect();
 
-        return array_values($this->orderAdjusters);
+        return array_values($this->parts->orderAdjusters);
     }
 
     /**
@@ -694,16 +642,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             }
             // The plugin's own registrants (scripted extensions) go before the PHP add-ons, each on its own.
             foreach ($this->registrants as $registrant) {
-                try {
-                    $registrant->register($this);
-                } catch (\Throwable $e) {
-                    $this->logger->error('{registrant} failed while registering: {message}', ['registrant' => $registrant::class, 'message' => $e->getMessage(), 'exception' => $e]);
-                }
+                $this->whole(fn() => $registrant->register($this), $registrant::class);
             }
             if (\function_exists('do_action')) {
-                $this->isolateCallbacks();
+                HookCallbacks::guard(self::ACTION, fn(\Closure $register, mixed $callback) => $this->whole($register, HookCallbacks::describe($callback)));
                 do_action(self::ACTION, $this);
-                $this->heard = array_fill_keys(array_keys(self::callbackKeys()), true);
+                $this->heard = array_fill_keys(array_keys(HookCallbacks::of(self::ACTION)), true);
             }
         } finally {
             $this->collecting = false;
@@ -711,31 +655,21 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     }
 
     /**
-     * Each add-on registers on its own: one that throws is logged and left with what it registered before it
-     * threw, and the add-ons after it still register.
+     * One add-on's registration, taken whole or not at all: one that throws is logged and leaves nothing it had
+     * registered, since half an add-on may be a payment method without the rule that guards it. The shop and the
+     * add-ons after it go on.
+     *
+     * @param \Closure(): void $register
      */
-    private function isolateCallbacks(): void
+    private function whole(\Closure $register, string $addOn): void
     {
-        global $wp_filter;
-        $hook = \is_array($wp_filter) ? ($wp_filter[self::ACTION] ?? null) : null;
-        if (!$hook instanceof \WP_Hook) {
-            return;
+        $before = clone $this->parts;
+        try {
+            $register();
+        } catch (\Throwable $e) {
+            $this->parts = $before;
+            $this->logger->error('An add-on failed while registering and is left out, all it adds with it ({callback}): {message}', ['callback' => $addOn, 'message' => $e->getMessage(), 'exception' => $e]);
         }
-        $isolated = [];
-        foreach ($hook->callbacks as $priority => $callbacks) {
-            foreach ($callbacks as $key => $callback) {
-                $function = $callback['function'];
-                $isolated[$priority][$key] = ['function' => function (mixed ...$arguments) use ($function): void {
-                    try {
-                        $function(...$arguments);
-                    } catch (\Throwable $e) {
-                        // One broken add-on does not take the shop's checkout, or the add-ons after it, with it.
-                        $this->logger->error('An add-on failed while registering ({callback}): {message}', ['callback' => self::describe($function), 'message' => $e->getMessage(), 'exception' => $e]);
-                    }
-                }, 'accepted_args' => $callback['accepted_args']];
-            }
-        }
-        $hook->callbacks = $isolated;
     }
 
     /**
@@ -744,51 +678,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      */
     private function warnOfLateCallbacks(): void
     {
-        foreach (self::callbackKeys() as $key => $callback) {
+        foreach (HookCallbacks::of(self::ACTION) as $key => $callback) {
             if (isset($this->heard[$key])) {
                 continue;
             }
             $this->heard[$key] = true;
-            $this->logger->warning('An add-on hooked {action} after the shop read what add-ons register ({callback}); nothing it registers is used. Hook it when the plugin loads.', ['action' => self::ACTION, 'callback' => self::describe($callback)]);
+            $this->logger->warning('An add-on hooked {action} after the shop read what add-ons register ({callback}); nothing it registers is used. Hook it when the plugin loads.', ['action' => self::ACTION, 'callback' => HookCallbacks::describe($callback)]);
         }
-    }
-
-    /** @return array<string, mixed> the action's callbacks, by priority and key */
-    private static function callbackKeys(): array
-    {
-        global $wp_filter;
-        $hook = \is_array($wp_filter) ? ($wp_filter[self::ACTION] ?? null) : null;
-        if (!$hook instanceof \WP_Hook) {
-            return [];
-        }
-        $keys = [];
-        foreach ($hook->callbacks as $priority => $callbacks) {
-            foreach ($callbacks as $key => $callback) {
-                $keys["{$priority}/{$key}"] = $callback['function'];
-            }
-        }
-
-        return $keys;
-    }
-
-    /** Where a callback is, for the shop to find the add-on: a function or method name, or a closure's file and line. */
-    private static function describe(mixed $callback): string
-    {
-        try {
-            return match (true) {
-                \is_string($callback) => $callback,
-                \is_array($callback) && \count($callback) === 2 && \is_string($callback[1]) => (\is_object($callback[0]) ? $callback[0]::class : (\is_string($callback[0]) ? $callback[0] : '?')) . '::' . $callback[1],
-                $callback instanceof \Closure => self::closureAt(new \ReflectionFunction($callback)),
-                \is_object($callback) => $callback::class,
-                default => 'an unknown callback',
-            };
-        } catch (\ReflectionException) {
-            return 'an unknown callback';
-        }
-    }
-
-    private static function closureAt(\ReflectionFunction $function): string
-    {
-        return \sprintf('a closure in %s:%d', (string) $function->getFileName(), (int) $function->getStartLine());
     }
 }

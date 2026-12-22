@@ -1819,7 +1819,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 |---|---|---|---|---|
 | ✅ | 1293 | P1 | Only OrillaCart Extensions may join the core's container: any other plugin with a companion's manifest is refused, and the admin is told | |
 | ⬜ | 1294 | P1 | Attributes of the API's own and `add()`: a plugin hands over a class and how to make it; the shop connects what its attributes say and makes the object only when it is called | |
-| ⬜ | 1295 | P1 | A plugin is taken in whole or not at all: one that fails while registering is left out, logged and shown in the admin, and a failing handler stops neither the change nor other plugins | |
+| ✅ | 1295 | P1 | A plugin is taken in whole or not at all: one that fails while registering is left out, logged and shown in the admin, and a failing handler stops neither the change nor other plugins | |
 | ⬜ | 1296 | P1 | Background work for plugins: event handlers, jobs and schedules in the shop's queue, tried again when they fail and shown in the jobs screen | |
 | ⬜ | 1297 | P1 | Routes for plugins under a prefix of their own: each names who may call it, with the shop's rights or staff rights the plugin adds to the roles screen, and public ones that change something are rate limited | |
 | ⬜ | 1298 | P2 | More public events: shipments, returns, customers and invoices | |

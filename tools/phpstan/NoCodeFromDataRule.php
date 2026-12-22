@@ -56,8 +56,8 @@ final class NoCodeFromDataRule implements Rule
      * gave (WordPress, an add-on's plugin, the plugin's own declarations), never what a script or a request named.
      */
     private const array CALLS = [
-        // Each add-on's registering callback, as its plugin gave it to WordPress, called inside a try.
-        '/src/Platform/WordPress/Extensions/WordPressExtensions.php',
+        // Another plugin's callback on one of the shop's actions, as the plugin gave it to WordPress, called in a guard.
+        '/src/Platform/WordPress/GuardedCallback.php',
         // The REST handler WordPress chose for the route, called in the language of the post being previewed.
         '/src/Platform/WordPress/Languages/BlockPreviewLanguage.php',
         // The service and method an #[AsHook] class or a registrar of the plugin names.

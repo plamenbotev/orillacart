@@ -59,10 +59,13 @@ final readonly class ScriptedRegistrant implements Registrant
     {
         foreach ($this->packages->loaded() as $loaded) {
             try {
-                foreach ($this->providers($loaded) as $provider) {
+                // All made before the first is registered: an extension is taken whole or not at all.
+                $providers = $this->providers($loaded);
+                $columns = $this->columns($loaded);
+                foreach ($providers as $provider) {
                     $this->put($registry, $provider);
                 }
-                foreach ($this->columns($loaded) as [$owner, $column]) {
+                foreach ($columns as [$owner, $column]) {
                     $owner === 'order' ? $registry->orderColumn($column) : $registry->productColumn($column);
                 }
             } catch (\Throwable $e) {

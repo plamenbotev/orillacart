@@ -28,8 +28,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`cash_on_delivery`, `bank_transfer`, `cheque`, `stripe`, `paypal`) come first; a second registration of a kind with a
   taken id is logged and left out. Prefixing ids with the add-on's name (`acme_express`) keeps them apart from
   other add-ons'.
-- An add-on that throws while registering is logged with where its callback is, and keeps what it registered
-  before it threw; the add-ons after it still register.
+- An add-on is taken whole or not at all: one that throws while registering is logged with where its callback is,
+  and nothing its callback registered is kept; the other add-ons still register. So register everything in one callback.
 - `$registry->shippingMethod(...)` registers a shipping method the same way; method ids are unique among
   methods. Price adjusters, cart rules, checkout fields and order actions follow (version 2).
 - `$registry->version()` is the API's version (`OrillaCart\Extension\Version`): 2 since price adjusters, cart
@@ -1029,7 +1029,8 @@ stay as entered) or `AddressSuggestion::notFound($message)`. Register it with `$
 ## Actions and filters
 
 Besides the registry, the shop announces what happens as WordPress actions, after the change is saved, and
-lets plugins adjust a few things through filters. Arguments are ids and plain values.
+lets plugins adjust a few things through filters. Arguments are ids and plain values. A handler of one of the shop's
+events that throws is logged with where it is; the change stays, and the other plugins still hear of it.
 
 | action | arguments |
 |---|---|

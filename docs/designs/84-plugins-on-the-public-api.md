@@ -1,6 +1,7 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
-Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293).
+Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
+plugin's failure stays its own (1295).
 
 ## Why
 
@@ -101,8 +102,8 @@ official way to join the shop's transaction, with its rules: nothing leaves the 
 
 ### One plugin's failure stays its own
 
-Today a plugin that throws while registering keeps what it registered before, so half of it may run. Instead it is
-taken in whole or not at all: a failure leaves all of it out, is logged, and shows in the admin. A failure in a
+A plugin that threw while registering used to keep what it registered before, so half of it could run. Now it is
+taken in whole or not at all: a failure leaves all of it out, is logged, and shows in the admin (Shop → Status → Problems). A failure in a
 handler is logged under the plugin and stops neither the change that was announced nor the other plugins.
 
 ### The companion goes last

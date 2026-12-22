@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Payment\Application\Gateway\CashOnDelivery;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
@@ -13,12 +15,12 @@ use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Add-ons registering on the real orillacart_extensions action: one that throws is logged, and the ones after it
- * still register; one hooked after the action ran is warned of.
+ * Add-ons registering on the real orillacart_extensions action: one that throws is logged and left out whole, and the
+ * ones after it still register; one hooked after the action ran is warned of.
  */
 final class ExtensionRegistrationTest extends TestCase
 {
-    public function testAnAddOnThatThrowsLeavesTheOthersRegistered(): void
+    public function testAnAddOnThatThrowsIsLeftOutWholeAndTheOthersAreRegistered(): void
     {
         global $wp_filter;
         self::assertIsArray($wp_filter);
@@ -30,7 +32,11 @@ final class ExtensionRegistrationTest extends TestCase
         $logger = new MemoryLogger();
         $registry = new WordPressExtensions([], $logger, ...array_fill(0, 12, static fn() => throw new \LogicException('not read')));
         try {
-            add_action(WordPressExtensions::ACTION, static function (): void {
+            // Only these two: the test site's own add-on takes the same id.
+            remove_all_actions(WordPressExtensions::ACTION);
+            add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
+                $registry->paymentGateway(new CashOnDelivery());
+                $registry->shippingMethod(new TestShipMethod());
                 throw new \RuntimeException('Broken add-on');
             });
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
@@ -38,6 +44,7 @@ final class ExtensionRegistrationTest extends TestCase
             }, 20);
 
             $methods = $registry->shippingMethods();
+            $gateways = array_map(static fn(PaymentGateway $gateway): string => $gateway->id(), $registry->paymentGateways());
         } finally {
             if ($before === null) {
                 unset($wp_filter[WordPressExtensions::ACTION]);
@@ -48,6 +55,8 @@ final class ExtensionRegistrationTest extends TestCase
         }
 
         self::assertSame([TestShipMethod::ID], array_map(static fn(ShippingMethod $method): string => $method->id(), $methods));
+        self::assertNotContains(new CashOnDelivery()->id(), $gateways, 'nothing of what it registered before it threw');
+        self::assertCount(1, $logger->records, 'its id is free for the add-on after it');
         self::assertSame('error', $logger->records[0]['level'] ?? null);
         $callback = $logger->records[0]['context']['callback'] ?? null;
         self::assertIsString($callback);

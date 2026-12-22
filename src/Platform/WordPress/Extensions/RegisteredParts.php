@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Platform\WordPress\Extensions;
+
+use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Cart\CartLineType;
+use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Catalog\FindsProducts;
+use OrillaCart\Extension\Catalog\ProductColumn;
+use OrillaCart\Extension\Catalog\ProductFilter;
+use OrillaCart\Extension\Checkout\AddressCheck;
+use OrillaCart\Extension\Checkout\CheckoutField;
+use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCart\Extension\Home\HomeContributor;
+use OrillaCart\Extension\Invoice\EInvoiceSender;
+use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Order\FindsOrders;
+use OrillaCart\Extension\Order\OrderAction;
+use OrillaCart\Extension\Order\OrderColumn;
+use OrillaCart\Extension\Order\OrderFilter;
+use OrillaCart\Extension\Payment\PaymentGateway;
+use OrillaCart\Extension\Pricing\OrderAdjuster;
+use OrillaCart\Extension\Pricing\PriceAdjuster;
+use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Storefront\BlockPattern;
+use OrillaCart\Extension\Storefront\ProductBlock;
+use OrillaCart\Extension\Storefront\SiteBlock;
+use OrillaCart\Extension\Storefront\TemplateFilter;
+use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
+use OrillaCart\Extension\Tax\TaxProvider;
+
+/**
+ * Everything add-ons registered, in one place: a copy made before an add-on registers puts all of it back when the
+ * add-on fails, whatever kinds it had registered (design 84). A new kind of part belongs here, so none is forgotten.
+ */
+final class RegisteredParts
+{
+    /** @var array<string, PaymentGateway> */
+    public array $gateways = [];
+    /** @var array<string, ShippingMethod> */
+    public array $methods = [];
+    /** @var array<string, PriceAdjuster> */
+    public array $adjusters = [];
+    /** @var array<string, CartRule> */
+    public array $cartRules = [];
+    /** @var array<string, CartLineType> */
+    public array $cartLineTypes = [];
+    /** @var array<string, CheckoutField> */
+    public array $fields = [];
+    /** @var array<string, AddressCheck> */
+    public array $addressChecks = [];
+    /** @var array<string, OrderFee> */
+    public array $fees = [];
+    /** @var array<string, OrderAction> */
+    public array $actions = [];
+    /** @var array<string, MailingList> */
+    public array $mailingLists = [];
+    /** @var array<string, OrderColumn> */
+    public array $orderColumns = [];
+    /** @var array<string, ProductColumn> */
+    public array $productColumns = [];
+    /** @var array<string, OrderFilter> */
+    public array $orderFilters = [];
+    /** @var array<string, FindsOrders> */
+    public array $orderSearches = [];
+    /** @var array<string, ProductFilter> */
+    public array $productFilters = [];
+    /** @var array<string, FindsProducts> */
+    public array $productSearches = [];
+    /** @var array<string, TaxProvider> */
+    public array $taxProviders = [];
+    /** @var array<string, EInvoiceSender> */
+    public array $eInvoiceSenders = [];
+    /** @var array<string, OrderAdjuster> */
+    public array $orderAdjusters = [];
+    /** @var array<string, AssistantTool> */
+    public array $assistantTools = [];
+    /** @var array<string, ProductBlock> */
+    public array $productBlocks = [];
+    /** @var array<string, HomeContributor> */
+    public array $homeContributors = [];
+    /** @var array<string, SiteBlock> */
+    public array $siteBlocks = [];
+    /** @var array<string, BlockPattern> */
+    public array $blockPatterns = [];
+    /** @var list<UntrustedTemplateFolders> */
+    public array $untrustedFolders = [];
+    /** @var array<string, TemplateFilter> */
+    public array $templateFilters = [];
+}
