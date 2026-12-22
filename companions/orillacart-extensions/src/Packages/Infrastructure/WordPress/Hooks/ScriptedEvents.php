@@ -19,17 +19,25 @@ use OrillaCart\Shared\WordPress\AsHook;
 #[AsHook('orillacart_cart_item_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_cart_item_removed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_catalog_items_removed', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_credit_note_issued', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_customer_deleted', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_customer_registered', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_invoice_issued', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_deleted', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_needs_attention', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_note_added', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_paid', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_placed', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_order_ready_for_pickup', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_refunded', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_order_status_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_price_rules_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_product_changed', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_return_status_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_settings_changed', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_shipment_booked', method: 'heard', arguments: 5)]
+#[AsHook('orillacart_shipment_delivered', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_stock_changed', method: 'heard', arguments: 5)]
 #[AsHook('orillacart_tax_rates_changed', method: 'heard', arguments: 5)]
 final readonly class ScriptedEvents
@@ -66,8 +74,11 @@ final readonly class ScriptedEvents
     private static function named(string $event, array $arguments): array
     {
         $first = $arguments[0] ?? null;
-        if (str_starts_with($event, 'order_') || $event === 'agent_checkout_completed') {
+        if (preg_match('/^(order|shipment|return|invoice|credit_note)_/', $event) === 1 || $event === 'agent_checkout_completed') {
             return ['order' => $first];
+        }
+        if (str_starts_with($event, 'customer_')) {
+            return ['customer' => $first];
         }
         if (str_starts_with($event, 'product_') || str_starts_with($event, 'stock_')) {
             return ['product' => $first];

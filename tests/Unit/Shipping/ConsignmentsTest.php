@@ -35,6 +35,8 @@ use OrillaCart\Shipping\Application\Dto\TestShippingSettings;
 use OrillaCart\Shipping\Application\ShippingMethods;
 use OrillaCart\Shipping\Application\TrackConsignments;
 use OrillaCart\Shipping\Domain\Consignment;
+use OrillaCart\Shipping\Domain\Event\ConsignmentBooked;
+use OrillaCart\Shipping\Domain\Event\ConsignmentDelivered;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
@@ -287,6 +289,7 @@ final class ConsignmentsTest extends TestCase
 
     public function testTrackingFollowsTheShipmentAndADeliveryCompletesTheShippedOrder(): void
     {
+        $told = $this->shop->announced(ConsignmentBooked::class, ConsignmentDelivered::class);
         $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
         $booked = $this->shop->consignments->book($placed->number, new BookShipment(), 7);
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
@@ -303,6 +306,7 @@ final class ConsignmentsTest extends TestCase
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['shipped', null], [$order->status, $order->paidAt], 'arriving does not pay a bank transfer');
         self::assertStringContainsString('The order is not paid yet, so it stays shipped', $order->notes[\count($order->notes) - 1]->text);
+        self::assertSame([['shipment_booked', $placed->number, $booked->id, 'Speedy', 'TS1'], ['shipment_delivered', $placed->number, $booked->id]], $told->getArrayCopy(), 'what add-ons are told, once each');
     }
 
     public function testABookedShipmentTheCourierHasNotCollectedLeavesTheOrderAndCanStillBeCancelled(): void

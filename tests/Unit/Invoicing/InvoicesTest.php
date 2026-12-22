@@ -16,6 +16,8 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Invoicing\Application\Dto\InvoiceView;
 use OrillaCart\Invoicing\Application\Dto\UpdateInvoiceSettings;
+use OrillaCart\Invoicing\Domain\Event\CreditNoteIssued;
+use OrillaCart\Invoicing\Domain\Event\InvoiceIssued;
 use OrillaCart\Invoicing\Domain\InvoiceKind;
 use OrillaCart\Invoicing\Domain\InvoiceNotFound;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -69,10 +71,12 @@ final class InvoicesTest extends TestCase
 
     public function testMoneyGivenBackGetsACreditNoteOfItsOwnSeries(): void
     {
+        $told = $this->shop->announced(InvoiceIssued::class, CreditNoteIssued::class);
         $order = $this->place(2);
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
 
         $this->shop->refunds->refund($order->number, new MakeRefund('8', [new RefundLine(0, 1)]), 7);
+        self::assertSame([['invoice_issued', $order->number, 'INV-2026-00001'], ['credit_note_issued', $order->number, 'CN-2026-00001']], $told->getArrayCopy());
 
         $documents = $this->shop->invoices->ofOrder($order->number);
         self::assertSame(['INV-2026-00001', 'CN-2026-00001'], self::numbers($documents));

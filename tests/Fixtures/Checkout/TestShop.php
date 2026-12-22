@@ -209,6 +209,7 @@ use OrillaCart\Settings\Domain\SettingsChanged;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
+use OrillaCart\Shared\Domain\Event\PublicEvent;
 use OrillaCart\Shared\Extension\ExtensionFailures;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
@@ -748,14 +749,14 @@ final class TestShop
         $this->events->addListener(CartChanged::class, new KeepGivenItems($this->givenItems, $this->checkoutEstimates)->changed(...));
         $this->promotionProgress = new PromotionProgress($this->checkoutEstimates, $this->cartReads, $this->pricing, $this->promotions, $this->currencies, $quotes, $this->shownPrices);
         $this->reorder = new Reorder($this->orders, $this->cartAdding, $this->cartReads);
-        $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)));
+        $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)), $this->events);
         $this->itemRefunds = new ItemRefunds($this->orders, $returnAmounts, $this->refunds);
         $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->events, $this->logger));
         $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock);
         $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks, $checkoutFields);
         $this->invoiceRecords = new InMemoryInvoices($this->transactions);
         $this->invoiceSettings = new MemoryInvoiceSettings();
-        $this->invoices = new Invoices($this->invoiceRecords, $this->invoiceSettings, $this->orders, new FakeInvoiceLinks(), new SofiaCalendar(), $this->clock, $this->invoiceKeys = new InvoiceKeys($this->signatures, $this->clock));
+        $this->invoices = new Invoices($this->invoiceRecords, $this->invoiceSettings, $this->orders, new FakeInvoiceLinks(), new SofiaCalendar(), $this->clock, $this->invoiceKeys = new InvoiceKeys($this->signatures, $this->clock), $this->events);
 
         $this->mail = new SentMail();
         $this->mail->transactions = $this->transactions;
@@ -823,6 +824,26 @@ final class TestShop
         $this->events->addListener(PaymentHeld::class, $settle->held(...));
         $this->events->addListener(PaymentFailed::class, $settle->failed(...));
         $this->events->addListener(PaymentCancelled::class, $settle->cancelled(...));
+    }
+
+    /**
+     * What add-ons are told from now on (Shared\Domain\Event\PublicEvent), as [action, ...arguments].
+     *
+     * @param class-string<PublicEvent> ...$events
+     *
+     * @return \ArrayObject<int, list<mixed>>
+     */
+    public function announced(string ...$events): \ArrayObject
+    {
+        /** @var \ArrayObject<int, list<mixed>> $told */
+        $told = new \ArrayObject();
+        foreach ($events as $event) {
+            $this->events->addListener($event, static function (PublicEvent $event) use ($told): void {
+                $told->append([$event->hookName(), ...$event->hookArguments()]);
+            });
+        }
+
+        return $told;
     }
 
     /**

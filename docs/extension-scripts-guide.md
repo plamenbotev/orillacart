@@ -1387,7 +1387,8 @@ every "daily" fn() {
 - `on <event> fn(event)` runs after one of the shop's events, as a job in the `extensions` lane, never in the
   request that caused it. `event` has `event` (the name), `arguments` (the hook's arguments, in this order) and
   the first argument under a guessable name: `order` for `order_*`, `product` for `product_*` and `stock_*`,
-  `cart` for `cart_*`, and `order` for `agent_checkout_completed`. The events and their arguments:
+  `cart` for `cart_*`, `customer` for `customer_*`, and `order` for the shipments', returns', invoices' and credit
+  notes' events and `agent_checkout_completed`. The events and their arguments:
 
   | Event                                                            | `event.arguments`                                                                                                    |
   | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -1397,6 +1398,12 @@ every "daily" fn() {
   | `order_note_added`                                               | `[order_number, note, for_customer]`                                                                                 |
   | `order_needs_attention`                                          | `[order_number, reason]`                                                                                             |
   | `agent_checkout_completed`                                       | `[order_number, platform]`: a buyer placed the order an AI agent prepared; the platform as in the order's `source` |
+  | `order_ready_for_pickup`                                         | `[order_number]`: the customer can come and collect it; again each time the shop says so                             |
+  | `shipment_booked`                                                | `[order_number, shipment_id, carrier, number]`: a courier booked it, or the shop sent it itself                      |
+  | `shipment_delivered`                                             | `[order_number, shipment_id]`: the order may have others on their way                                                |
+  | `return_status_changed`                                          | `[order_number, return_id, status, items]`: `requested` (a withdrawal too), `approved`, `refused`, `received` or `refunded`; the items as `[{ line, quantity }]`, the line its place in the order's `lines`, from 0 |
+  | `invoice_issued`, `credit_note_issued`                           | `[order_number, document_number]`: never for a test order                                                            |
+  | `customer_registered`, `customer_deleted`                        | `[customer_id]`: a deletion may come twice                                                                           |
   | `product_changed`                                                | `[product_id]`                                                                                                       |
   | `stock_changed`                                                  | `[item, before, after]`: the item as `"product:12"` or `"variation:34"`, how many could be sold before and after (null: stock did not limit it) |
   | `cart_item_added`                                                | `[product_id, variation_id, quantity_added, customer_id]` (null for no variation, or a guest)                         |
@@ -1547,7 +1554,8 @@ fn every_product_of(category_id) {
 **The customer map**: id, email, first_name, last_name, registered_at, billing and shipping_address (as the
 order map's, or null), group_ids, orders (how many they placed), addresses_from_order. Where the account keeps no
 address but they ordered, billing and shipping_address are their latest order's and `addresses_from_order` is
-that order's number; it is null when the addresses are the account's. Nothing of their login.
+that order's number; it is null when the addresses are the account's. `test` is true for a customer made to try the
+shop out. Nothing of their login.
 
 **Finding and making customers.** `shop.customers.search({ email: "ada@example.com" })` answers the shop's
 customer with that whole address, any case, as `{ customers, next }` with one customer or none; `{ words:

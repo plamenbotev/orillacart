@@ -65,6 +65,8 @@ final class Version
      * (Background\Job, Registry::jobs) and schedules (Background\Every).
      * 41: routes of the add-on's own (Rest\Route) and rights of its own for staff roles (Registry::staffRight).
      * 42: being asked before a change, such as deleting an order (Event\Asked, Event\Question).
+     * 42: hearing of shipments, orders ready to collect, returns, invoices and customer accounts (Event\ShopEvent), and
+     * whether a customer was made to try the shop out (Customer\CustomerSummary::$test).
      */
     public const int CURRENT = 42;
 }

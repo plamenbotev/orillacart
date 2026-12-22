@@ -342,7 +342,8 @@ OrillaCart\Extension\Customer\CustomerSummary::$lastName: string readonly
 OrillaCart\Extension\Customer\CustomerSummary::$orders: int readonly
 OrillaCart\Extension\Customer\CustomerSummary::$registeredAt: DateTimeImmutable readonly
 OrillaCart\Extension\Customer\CustomerSummary::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
-OrillaCart\Extension\Customer\CustomerSummary::__construct(int $id, string $email, string $firstName, string $lastName, DateTimeImmutable $registeredAt, ?OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $groupIds, int $orders, ?int $addressesFromOrder = optional): mixed
+OrillaCart\Extension\Customer\CustomerSummary::$test: bool readonly
+OrillaCart\Extension\Customer\CustomerSummary::__construct(int $id, string $email, string $firstName, string $lastName, DateTimeImmutable $registeredAt, ?OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $groupIds, int $orders, ?int $addressesFromOrder = optional, bool $test = optional): mixed
 OrillaCart\Extension\Customer\Customers is interface
 OrillaCart\Extension\Customer\Customers::create(OrillaCart\Extension\Customer\NewCustomer $customer): OrillaCart\Extension\Customer\CustomerSummary
 OrillaCart\Extension\Customer\Customers::find(int $customerId): ?OrillaCart\Extension\Customer\CustomerSummary
@@ -384,18 +385,26 @@ OrillaCart\Extension\Event\ShopEvent::CartItemAdded case = "cart_item_added"
 OrillaCart\Extension\Event\ShopEvent::CartItemChanged case = "cart_item_changed"
 OrillaCart\Extension\Event\ShopEvent::CartItemRemoved case = "cart_item_removed"
 OrillaCart\Extension\Event\ShopEvent::CatalogItemsRemoved case = "catalog_items_removed"
+OrillaCart\Extension\Event\ShopEvent::CreditNoteIssued case = "credit_note_issued"
+OrillaCart\Extension\Event\ShopEvent::CustomerDeleted case = "customer_deleted"
+OrillaCart\Extension\Event\ShopEvent::CustomerRegistered case = "customer_registered"
+OrillaCart\Extension\Event\ShopEvent::InvoiceIssued case = "invoice_issued"
 OrillaCart\Extension\Event\ShopEvent::OrderChanged case = "order_changed"
 OrillaCart\Extension\Event\ShopEvent::OrderDeleted case = "order_deleted"
 OrillaCart\Extension\Event\ShopEvent::OrderNeedsAttention case = "order_needs_attention"
 OrillaCart\Extension\Event\ShopEvent::OrderNoteAdded case = "order_note_added"
 OrillaCart\Extension\Event\ShopEvent::OrderPaid case = "order_paid"
 OrillaCart\Extension\Event\ShopEvent::OrderPlaced case = "order_placed"
+OrillaCart\Extension\Event\ShopEvent::OrderReadyForPickup case = "order_ready_for_pickup"
 OrillaCart\Extension\Event\ShopEvent::OrderRefunded case = "order_refunded"
 OrillaCart\Extension\Event\ShopEvent::OrderStatusChanged case = "order_status_changed"
 OrillaCart\Extension\Event\ShopEvent::PriceRulesChanged case = "price_rules_changed"
 OrillaCart\Extension\Event\ShopEvent::ProductChanged case = "product_changed"
 OrillaCart\Extension\Event\ShopEvent::ProductViewed case = "product_viewed"
+OrillaCart\Extension\Event\ShopEvent::ReturnStatusChanged case = "return_status_changed"
 OrillaCart\Extension\Event\ShopEvent::SettingsChanged case = "settings_changed"
+OrillaCart\Extension\Event\ShopEvent::ShipmentBooked case = "shipment_booked"
+OrillaCart\Extension\Event\ShopEvent::ShipmentDelivered case = "shipment_delivered"
 OrillaCart\Extension\Event\ShopEvent::StockChanged case = "stock_changed"
 OrillaCart\Extension\Event\ShopEvent::TaxRatesChanged case = "tax_rates_changed"
 OrillaCart\Extension\Event\ShopEvent::cases(): array static

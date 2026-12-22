@@ -31,5 +31,7 @@ final readonly class CustomerSummary
         public array $groupIds,
         public int $orders,
         public ?int $addressesFromOrder = null,
+        /** Made to try the shop out: never emailed, not counted (API 42). */
+        public bool $test = false,
     ) {}
 }

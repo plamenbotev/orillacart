@@ -83,8 +83,8 @@ What a product holds:
 | `test` | `true` for a test order |
 
 `shop.customers.find(id)` gives a customer: `id`, `email`, `first_name`, `last_name`, `registered_at`,
-`billing`, `shipping_address`, `group_ids` and `orders`, the number of orders they placed. Nothing about their
-password or login is ever given.
+`billing`, `shipping_address`, `group_ids`, `orders` (the number of orders they placed) and `test`, `true` for one
+made to try the shop out. Nothing about their password or login is ever given.
 
 The reference guide lists every key of [the order](../../extension-scripts-guide.md#checkout-fields-order-actions-columns-and-filters)
 and of [the product and the customer](../../extension-scripts-guide.md#14-reading-the-shop).

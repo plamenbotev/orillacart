@@ -10,6 +10,8 @@ use OrillaCart\Invoicing\Application\Dto\InvoiceSettingsView;
 use OrillaCart\Invoicing\Application\Dto\InvoiceView;
 use OrillaCart\Invoicing\Application\Dto\Seller;
 use OrillaCart\Invoicing\Application\Dto\UpdateInvoiceSettings;
+use OrillaCart\Invoicing\Domain\Event\CreditNoteIssued;
+use OrillaCart\Invoicing\Domain\Event\InvoiceIssued;
 use OrillaCart\Invoicing\Domain\Invoice;
 use OrillaCart\Invoicing\Domain\InvoiceKind;
 use OrillaCart\Invoicing\Domain\InvoiceNotFound;
@@ -24,6 +26,7 @@ use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * The shop's invoices: one for each order once it is paid, and a credit note for each refund. Each takes the
@@ -39,6 +42,7 @@ final readonly class Invoices
         private ShopCalendar $calendar,
         private ClockInterface $clock,
         private InvoiceKeys $keys,
+        private EventDispatcherInterface $events,
     ) {}
 
     /**
@@ -275,6 +279,7 @@ final readonly class Invoices
         $number = $settings->prefix($kind) . ($settings->yearly ? $year . '-' : '') . str_pad((string) $sequence, 5, '0', \STR_PAD_LEFT);
         $buyer = InvoiceBuyer::of($this->orders->order($orderId))->stored();
         $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, $buyer));
+        $this->events->dispatch($kind === InvoiceKind::Invoice ? new InvoiceIssued($orderId, $number) : new CreditNoteIssued($orderId, $number));
 
         return $number;
     }

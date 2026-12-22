@@ -28,6 +28,25 @@ enum ShopEvent: string
     case OrderDeleted = 'order_deleted';
     /** int $order, string $platform: a buyer placed the order an AI agent prepared */
     case AgentCheckoutCompleted = 'agent_checkout_completed';
+    /** int $order: the customer can come for it; again each time the shop says so. Since version 42 */
+    case OrderReadyForPickup = 'order_ready_for_pickup';
+    /** int $order, int $shipment, string $carrier, string $number: booked with a courier, or sent by the shop. Since version 42 */
+    case ShipmentBooked = 'shipment_booked';
+    /** int $order, int $shipment: the order may have others on their way. Since version 42 */
+    case ShipmentDelivered = 'shipment_delivered';
+    /**
+     * int $order, int $return, string $status (requested, approved, refused, received or refunded), array $items: each
+     * its line (its place in the order's lines, from 0) and quantity. A withdrawal is one too. Since version 42
+     */
+    case ReturnStatusChanged = 'return_status_changed';
+    /** int $order, string $number. Since version 42 */
+    case InvoiceIssued = 'invoice_issued';
+    /** int $order, string $number. Since version 42 */
+    case CreditNoteIssued = 'credit_note_issued';
+    /** int $customer. Since version 42 */
+    case CustomerRegistered = 'customer_registered';
+    /** int $customer: the id their account had; twice is once. Since version 42 */
+    case CustomerDeleted = 'customer_deleted';
     /** int $product */
     case ProductChanged = 'product_changed';
     /** int $product, ?int $customer: not for pages a page cache serves */

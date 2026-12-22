@@ -2,8 +2,10 @@
 
 Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
 plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
-background work (1296); routes and staff rights (1297); "May I?" questions
-(1299).
+background work (1296);
+routes and staff rights (1297);
+"May I?" questions (1299);
+more events of the shop's (1298).
 
 ## Why
 
@@ -71,7 +73,9 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
 
 ### Events
 
-- **More of them**: shipments, returns, customers, invoices. Each is a promise, so they are chosen, not all opened.
+- **More of them**: shipments, returns, customers, invoices. Each is a promise, so they are chosen, not all opened:
+  a shipment booked and delivered, an order ready to collect, a return's status, an invoice and a credit note issued,
+  a customer registered and deleted. A return has one event with its status, as an order has.
 - **In the background**: a handler that runs in the shop's queue, is tried again when it fails, and shows in the
   jobs screen. Its job names the plugin and what it handles; what it carries is shown only as far as the plugin says.
 - **"May I?" questions** before a change, such as deleting an order. The answer is yes, or a reason to show. It is

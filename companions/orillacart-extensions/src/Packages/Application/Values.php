@@ -462,6 +462,7 @@ final class Values
             'group_ids' => $customer->groupIds,
             'orders' => $customer->orders,
             'addresses_from_order' => $customer->addressesFromOrder,
+            'test' => $customer->test,
         ];
     }
 

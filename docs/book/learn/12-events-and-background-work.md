@@ -96,12 +96,19 @@ So the habit is: an event decides *that* something must be done, and a job does 
 | `order_placed`, `order_paid`, `order_changed`, `order_deleted` | as named | `[order_number]` |
 | `order_status_changed` | an order moved on | `[order_number, new_status, previous_status]` |
 | `order_refunded` | money went back | `[order_number, amount, in_full]` |
+| `order_ready_for_pickup` | the customer can come and collect it | `[order_number]` |
+| `shipment_booked` | a parcel has its number | `[order_number, shipment_id, carrier, number]` |
+| `shipment_delivered` | a parcel arrived | `[order_number, shipment_id]` |
+| `return_status_changed` | a return was asked for, answered, came back or was paid back | `[order_number, return_id, status, items]` |
+| `invoice_issued`, `credit_note_issued` | an order was paid, or money given back | `[order_number, document_number]` |
+| `customer_registered`, `customer_deleted` | as named | `[customer_id]` |
 | `product_changed` | a product was saved | `[product_id]` |
 | `stock_changed` | pieces were sold, returned or counted | `[item, before, after]` |
 | `cart_item_added`, `cart_item_changed`, `cart_item_removed` | a shopper changed their cart | the product, the quantity, the customer |
 | `settings_changed` | the owner saved the extension's settings | `[settings_now, settings_before]` |
 
-The first argument also has a name of its own: `event.order` for the order events, `event.product` for the
+The first argument also has a name of its own: `event.order` for the events of orders, parcels, returns and
+invoices, `event.customer` for the customers', `event.product` for the
 product and stock events, `event.cart` for the cart's. The whole list is in the
 [reference guide](../../extension-scripts-guide.md#12-background-work).
 

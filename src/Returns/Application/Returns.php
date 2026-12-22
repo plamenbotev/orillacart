@@ -28,6 +28,7 @@ use OrillaCart\Returns\Application\Dto\ReturnItem;
 use OrillaCart\Returns\Application\Dto\ReturnView;
 use OrillaCart\Returns\Application\Dto\WithdrawableOrderView;
 use OrillaCart\Returns\Application\Dto\WithdrawalView;
+use OrillaCart\Returns\Domain\Event\ReturnStatusChanged;
 use OrillaCart\Returns\Domain\ItemReturn;
 use OrillaCart\Returns\Domain\ReturnNotFound;
 use OrillaCart\Returns\Domain\ReturnReason;
@@ -43,6 +44,7 @@ use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Items customers send back. Within the shop's return window, counted from when the order left, the customer asks
@@ -64,6 +66,7 @@ final readonly class Returns
         private Translations $translations,
         private Jobs $jobs,
         private ReturnAmounts $amounts,
+        private EventDispatcherInterface $events,
     ) {}
 
     /**
@@ -137,7 +140,7 @@ final readonly class Returns
         }
         $items = $this->amounts->withCharges($order, $items);
         $return = new ItemReturn($order->number, $items, ReturnReason::from($command->reason), $command->comment, $this->clock->now());
-        $this->returns->save($return);
+        $this->announced($return);
         // The shop reads the items in its own words, the customer in theirs (design 51).
         $this->orders->needsAttention($order->number, \sprintf('The customer asks to return %s: %s.%s', self::listed($this->orders->order($order->number), $items), strtolower((string) $return->reason()->label()), $return->comment() === '' ? '' : ' "' . $return->comment() . '"'));
 
@@ -202,7 +205,7 @@ final readonly class Returns
             $name = trim($command->name);
             $confirmation = trim($command->confirmationEmail);
             $return = new ItemReturn($order->number, $items, ReturnReason::Withdrawal, \sprintf('Declared by %s on %s; confirmation to %s.', $name, $now->format(DATE_ATOM), $confirmation), $now);
-            $this->returns->save($return);
+            $this->announced($return);
             $this->orders->needsAttention($order->number, \sprintf('The customer withdrew from %s (declared by %s on %s).', self::listed($this->orders->order($order->number), $items), $name, $now->format('Y-m-d H:i T')));
             $listed = [];
             foreach ($items as $line => $quantity) {
@@ -268,7 +271,7 @@ final readonly class Returns
     {
         return $this->changing($id, function (ItemReturn $return, OrderView $order) use ($command, $userId): void {
             $return->approve($command->answer, $this->clock->now());
-            $this->returns->save($return);
+            $this->announced($return);
             // The customer reads the note: the items in their words (design 51).
             $this->orders->addNote($order->number, new AddOrderNote(trim($this->translations->text(Text::of('Your return of %1$s is approved. %2$s', self::listed($this->orders->inCustomerWords($order->number), $return->items()), $return->answer()))), true), $userId);
         });
@@ -282,7 +285,7 @@ final readonly class Returns
     {
         return $this->changing($id, function (ItemReturn $return, OrderView $order) use ($command, $userId): void {
             $return->refuse($command->answer, $this->clock->now());
-            $this->returns->save($return);
+            $this->announced($return);
             $this->orders->addNote($order->number, new AddOrderNote($this->translations->text(Text::of('Your return of %1$s is refused: %2$s', self::listed($this->orders->inCustomerWords($order->number), $return->items()), $return->answer())), true), $userId);
         });
     }
@@ -295,7 +298,7 @@ final readonly class Returns
     {
         return $this->changing($id, function (ItemReturn $return, OrderView $order) use ($userId): void {
             $return->receive($this->clock->now());
-            $this->returns->save($return);
+            $this->announced($return);
             $this->orders->addNote($order->number, new AddOrderNote(\sprintf('The returned %s came back.', self::listed($order, $return->items()))), $userId);
         });
     }
@@ -395,7 +398,7 @@ final readonly class Returns
                 restock: $command->restock,
                 reason: \sprintf('Return %d', $id),
             ), 'with no money: the items cost nothing', $userId, false);
-            $this->returns->save($return);
+            $this->announced($return);
         });
 
         return $this->returnView($this->orders->order($order->number), $this->get($id));
@@ -426,7 +429,7 @@ final readonly class Returns
                 $refund = $refunds[$return->refundId() ?? 0] ?? null;
                 if ($refund?->status === 'done') {
                     $return->refunded($refund->settledAt === null ? $this->clock->now() : ShopTime::kept($refund->settledAt));
-                    $this->returns->save($return);
+                    $this->announced($return);
                 } elseif ($refund === null || $refund->status === 'failed') {
                     $return->refundFailed();
                     $this->returns->save($return);
@@ -523,6 +526,13 @@ final readonly class Returns
     private static function listed(OrderView $order, array $items): string
     {
         return implode(', ', array_map(static fn(int $line, int $quantity): string => \sprintf('%d × %s', $quantity, $order->lineAt($line)->name ?? (string) ($line + 1)), array_keys($items), $items));
+    }
+
+    /** Saves a return whose status changed and announces it, in the change's transaction. */
+    private function announced(ItemReturn $return): void
+    {
+        $this->returns->save($return);
+        $this->events->dispatch(new ReturnStatusChanged($return->orderId(), $return->id(), $return->status(), $return->items()));
     }
 
     private function get(int $id): ItemReturn

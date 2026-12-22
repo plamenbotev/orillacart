@@ -1,4 +1,4 @@
-version 4
+version 5
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -174,18 +174,26 @@ event cart_item_added
 event cart_item_changed
 event cart_item_removed
 event catalog_items_removed
+event credit_note_issued
+event customer_deleted
+event customer_registered
+event invoice_issued
 event order_changed
 event order_deleted
 event order_needs_attention
 event order_note_added
 event order_paid
 event order_placed
+event order_ready_for_pickup
 event order_refunded
 event order_status_changed
 event person_erased
 event price_rules_changed
 event product_changed
+event return_status_changed
 event settings_changed
+event shipment_booked
+event shipment_delivered
 event stock_changed
 event tax_rates_changed
 failure assertion

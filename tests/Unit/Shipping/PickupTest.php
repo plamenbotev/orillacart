@@ -15,6 +15,7 @@ use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SavePickupLocation;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
+use OrillaCart\Shipping\Domain\Event\OrderReadyForPickup;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
@@ -61,7 +62,9 @@ final class PickupTest extends TestCase
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         self::assertTrue($this->shop->consignments->forOrder($placed->number)->collectable);
 
+        $told = $this->shop->announced(OrderReadyForPickup::class);
         $this->shop->consignments->readyForPickup($placed->number, 7);
+        self::assertSame([['order_ready_for_pickup', $placed->number]], $told->getArrayCopy());
 
         $mails = $this->shop->mail->summary();
         self::assertSame("ada@example.com: [Lamp Shop] Your order #{$placed->number} is ready to collect", end($mails));

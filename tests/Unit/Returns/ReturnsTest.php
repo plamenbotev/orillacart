@@ -24,6 +24,7 @@ use OrillaCart\Returns\Application\Dto\ReturnedItemView;
 use OrillaCart\Returns\Application\Dto\ReturnItem;
 use OrillaCart\Returns\Application\ReturnAmounts;
 use OrillaCart\Returns\Application\Returns;
+use OrillaCart\Returns\Domain\Event\ReturnStatusChanged;
 use OrillaCart\Returns\Domain\ReturnRuleViolation;
 use OrillaCart\Returns\Domain\WithdrawalOrderNotFound;
 use OrillaCart\Settings\Domain\DimensionUnit;
@@ -117,6 +118,7 @@ final class ReturnsTest extends TestCase
     public function testTheShopHearsApprovesReceivesAndRefundsTheItems(): void
     {
         $this->shop->orders->changeStatus($this->order, new ChangeOrderStatus('shipped'), 7);
+        $told = $this->shop->announced(ReturnStatusChanged::class);
 
         $return = $this->shop->returns->request($this->receipt, new RequestReturn([new ReturnItem(0, 1)], 'damaged', 'The shade is cracked.'));
         self::assertSame(['requested', '30'], [$return->status, $return->amount]);
@@ -144,6 +146,7 @@ final class ReturnsTest extends TestCase
         $refunded = $this->shop->returns->refund($return->id, new RefundReturn(outside: true), 7);
 
         self::assertSame('refunded', $refunded->status);
+        self::assertSame(array_map(fn(string $status): array => ['return_status_changed', $this->order, $return->id, $status, [['line' => 0, 'quantity' => 1]]], ['requested', 'approved', 'received', 'refunded']), $told->getArrayCopy(), 'what add-ons are told: nothing of the refund on its way');
         $order = $this->shop->orders->order($this->order);
         self::assertSame(['30', 1, 'shipped'], [$order->refundedTotal, $order->lines[0]->refundedQuantity, $order->status]);
         self::assertSame([['Lamp', 1]], array_map(static fn(ReturnedItemView $item): array => [$item->name, $item->quantity], $this->shop->returns->forOrder($this->order)->returnable), 'the other may still go back');
@@ -250,7 +253,7 @@ final class ReturnsTest extends TestCase
         // The second request read the return as received; the first one refunds it while the second waits for the
         // order's lock, and the second reads the return again under it.
         $racing = new RacingReturnRepository($this->shop->returnRecords, fn() => $this->shop->returns->refund($return->id, new RefundReturn(outside: true), 7), $this->shop->transactions);
-        $second = new Returns($racing, $this->shop->orders, $this->shop->orderRefunds, $this->shop->refunds, $this->shop->settingsService, $this->shop->clock, new GettextTranslations(), $this->shop->jobs->jobs, new ReturnAmounts($racing, $this->shop->refunds, $this->shop->settingsService, new EarnedItems($this->shop->couponRecords, $this->shop->content, new \OrillaCart\GiftCards\Application\GiftCardProducts($this->shop->giftCardSettings))));
+        $second = new Returns($racing, $this->shop->orders, $this->shop->orderRefunds, $this->shop->refunds, $this->shop->settingsService, $this->shop->clock, new GettextTranslations(), $this->shop->jobs->jobs, new ReturnAmounts($racing, $this->shop->refunds, $this->shop->settingsService, new EarnedItems($this->shop->couponRecords, $this->shop->content, new \OrillaCart\GiftCards\Application\GiftCardProducts($this->shop->giftCardSettings))), $this->shop->events);
 
         try {
             $second->refund($return->id, new RefundReturn(outside: true), 7);

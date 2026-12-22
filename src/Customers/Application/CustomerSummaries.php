@@ -109,6 +109,7 @@ final readonly class CustomerSummaries implements Customers
             $customer->groupIds,
             $customer->orders,
             $fromOrder,
+            $customer->test,
         );
     }
 

@@ -43,6 +43,7 @@ use OrillaCart\Shipping\Domain\ConsignmentNotFound;
 use OrillaCart\Shipping\Domain\ConsignmentRepository;
 use OrillaCart\Shipping\Domain\ConsignmentStatus;
 use OrillaCart\Shipping\Domain\Event\ConsignmentBooked;
+use OrillaCart\Shipping\Domain\Event\ConsignmentDelivered;
 use OrillaCart\Shipping\Domain\Event\OrderReadyForPickup;
 use OrillaCart\Shipping\Domain\ParcelTracking;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
@@ -114,8 +115,10 @@ final readonly class Consignments
     public function readyForPickup(int $orderId, ?int $userId): void
     {
         $order = $this->collected($orderId);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Ready to collect at %s.', $order->pickupPoint ?? '')), $userId);
-        $this->events->dispatch(new OrderReadyForPickup($orderId));
+        $this->transactions->run(function () use ($orderId, $order, $userId): void {
+            $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Ready to collect at %s.', $order->pickupPoint ?? '')), $userId);
+            $this->events->dispatch(new OrderReadyForPickup($orderId));
+        });
     }
 
     /**
@@ -204,7 +207,7 @@ final readonly class Consignments
             $this->consignments->save($reserved);
             $order = $this->orders->order($reserved->orderId());
             $this->orders->addNote($reserved->orderId(), new AddOrderNote(\sprintf('Shipment %s booked with %s%s.', $booked->number, $reserved->carrier(), self::partly($order, $reserved->items()))), $userId);
-            $this->events->dispatch(new ConsignmentBooked($reserved->orderId(), $reserved->id()));
+            $this->events->dispatch(new ConsignmentBooked($reserved->orderId(), $reserved->id(), $reserved->carrier(), $reserved->number()));
 
             return ConsignmentView::fromConsignment($reserved, self::names($order));
         });
@@ -306,7 +309,7 @@ final readonly class Consignments
         $consignment = Consignment::sent($orderId, $command->carrier, $parcels, $this->clock->now(), $items);
         $this->consignments->save($consignment);
         $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Shipment %s sent with %s%s.', $consignment->number(), $consignment->carrier(), self::partly($order, $items))), $userId);
-        $this->events->dispatch(new ConsignmentBooked($orderId, $consignment->id()));
+        $this->events->dispatch(new ConsignmentBooked($orderId, $consignment->id(), $consignment->carrier(), $consignment->number()));
         $this->orderFollows($consignment, ConsignmentStatus::OnTheWay);
 
         return ConsignmentView::fromConsignment($consignment, self::names($order));
@@ -472,6 +475,9 @@ final readonly class Consignments
     private function orderFollows(Consignment $consignment, ConsignmentStatus $status): void
     {
         $orderId = $consignment->orderId();
+        if ($status === ConsignmentStatus::Delivered) {
+            $this->events->dispatch(new ConsignmentDelivered($orderId, $consignment->id()));
+        }
         try {
             $order = $this->orders->order($orderId);
             $consignments = $this->consignments->forOrder($orderId);

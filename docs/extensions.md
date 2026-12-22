@@ -50,6 +50,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   40 since work in the background (`jobs()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`).
+  42 since the events of shipments, returns, invoices and customers, and `CustomerSummary::$test`.
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1045,6 +1046,14 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_order_needs_attention` | order number, the reason |
 | `orillacart_order_deleted` | order number |
 | `orillacart_agent_checkout_completed` | order number, the AI agent's platform: a buyer placed the order it prepared |
+| `orillacart_order_ready_for_pickup` | order number: the customer can come and collect it; again each time the shop says so |
+| `orillacart_shipment_booked` | order number, shipment id, who carries it, its number: a courier booked it, or the shop sent it itself |
+| `orillacart_shipment_delivered` | order number, shipment id; the order may have others on their way |
+| `orillacart_return_status_changed` | order number, return id, its status (`requested`, `approved`, `refused`, `received`, `refunded`), its items: each its `line` (its place in the order's lines, from 0) and `quantity` |
+| `orillacart_invoice_issued` | order number, the invoice's number |
+| `orillacart_credit_note_issued` | order number, the credit note's number |
+| `orillacart_customer_registered` | customer id: they confirmed their email, or the shop made the account |
+| `orillacart_customer_deleted` | the id their account had |
 | `orillacart_product_changed` | product id |
 | `orillacart_catalog_items_removed` | product ids, variation ids, option ids |
 | `orillacart_stock_changed` | item (`product:12`, `variation:30`, `option:7`), how many could be sold before and after (null: unlimited) |
@@ -1056,6 +1065,17 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_cart_item_removed` | product id, variation id, the quantity it had, customer id |
 | `orillacart_order_paid` | order number |
 | `orillacart_product_viewed` | product id, customer id (null for a guest); not for pages a page cache serves: count those in the browser (below) |
+
+Those of shipments, returns, invoices and customers came with version 42:
+
+- A withdrawal is a return too: `requested`. A refund on its way says nothing until it is done.
+- A shipment a courier was asked for and has not booked is not told; nor is one cancelled, nor one coming back, which
+  is a note on the order.
+- Test orders are told like any other (`OrderSummary::$test` says which they are), but they take no invoice, so their
+  invoices never are. `CustomerSummary::$test` marks test customers.
+- An account made in WordPress and not through the shop is WordPress's `user_register` action. Every deleted account is
+  told, a staff member's too, and may be told twice: forgetting twice is forgetting.
+- No event carries a name, an email or an address: read them by the id, while they are there.
 
 A class of the add-on's own can hear of them by an attribute instead (version 39). `Event\ShopEvent` lists the events,
 so a misspelt one is an error in your editor:

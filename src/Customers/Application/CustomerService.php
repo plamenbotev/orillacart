@@ -24,6 +24,7 @@ use OrillaCart\Customers\Domain\CustomerSettings;
 use OrillaCart\Customers\Domain\CustomerSettingsRepository;
 use OrillaCart\Customers\Domain\Event\CustomerDeleted;
 use OrillaCart\Customers\Domain\Event\CustomerErased;
+use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
@@ -375,19 +376,23 @@ final readonly class CustomerService
             }
         }
         $elsewhere = $this->accounts->onNetwork() ? $this->accounts->elsewhere($email) : null;
-        if ($elsewhere !== null) {
-            // A user of another of the network's sites joins this one, their password and details as they are.
-            $this->accounts->join($elsewhere);
-            $id = $elsewhere;
-        } else {
-            // No password given: one nobody knows, until the customer sets theirs through the lost-password link.
-            $id = $this->accounts->register($email, $command->password ?? bin2hex(random_bytes(24)), trim($command->firstName), trim($command->lastName));
-        }
-        if ($command->test) {
-            $this->accounts->markTest($id);
-        }
 
-        return $this->customer($id);
+        return $this->customer($this->transactions->run(function () use ($command, $email, $elsewhere): int {
+            if ($elsewhere !== null) {
+                // A user of another of the network's sites joins this one, their password and details as they are.
+                $this->accounts->join($elsewhere);
+                $id = $elsewhere;
+            } else {
+                // No password given: one nobody knows, until the customer sets theirs through the lost-password link.
+                $id = $this->accounts->register($email, $command->password ?? bin2hex(random_bytes(24)), trim($command->firstName), trim($command->lastName));
+            }
+            if ($command->test) {
+                $this->accounts->markTest($id);
+            }
+            $this->events->dispatch(new CustomerRegistered($id));
+
+            return $id;
+        }));
     }
 
     /**
@@ -594,6 +599,7 @@ final readonly class CustomerService
             }
         }
         $this->pending->remove($account);
+        $this->events->dispatch(new CustomerRegistered($id));
 
         return [$account, $id, $joined];
     }

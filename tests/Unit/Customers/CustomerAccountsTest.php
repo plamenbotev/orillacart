@@ -11,6 +11,7 @@ use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Customers\Application\CustomerSummaries;
 use OrillaCart\Customers\Application\Dto\ConfirmAccount;
 use OrillaCart\Customers\Application\Dto\CreateCustomer;
 use OrillaCart\Customers\Application\Dto\CustomerQuery;
@@ -20,14 +21,18 @@ use OrillaCart\Customers\Application\Dto\SaveAddress;
 use OrillaCart\Customers\Application\Dto\SaveCustomerGroup;
 use OrillaCart\Customers\Application\Dto\SetCustomerGroups;
 use OrillaCart\Customers\Application\Dto\UpdateCustomerSettings;
+use OrillaCart\Customers\Domain\Event\CustomerDeleted;
+use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Validation\CommandChecks;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\Validation;
 
 final class CustomerAccountsTest extends TestCase
 {
@@ -348,7 +353,7 @@ final class CustomerAccountsTest extends TestCase
     public function testAnExtensionReadsTheLatestOrdersAddressesWhereTheAccountKeepsNone(): void
     {
         $id = $this->shop->accounts->add('ada@example.com');
-        $summaries = new \OrillaCart\Customers\Application\CustomerSummaries($this->shop->customers, new \OrillaCart\Shared\Validation\CommandChecks(\Symfony\Component\Validator\Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts);
+        $summaries = $this->summaries();
         self::assertNull($summaries->find($id)?->billing, 'no account address, no order');
 
         $order = $this->place(new CartOwner(null, $id), rememberAddresses: false);
@@ -442,6 +447,24 @@ final class CustomerAccountsTest extends TestCase
         self::assertSame([$group->id], $this->shop->customerGroups->groupIdsOf($grace));
     }
 
+    public function testAddOnsAreToldOfNewAndDeletedAccountsByTheirNumbersAlone(): void
+    {
+        $told = $this->shop->announced(CustomerRegistered::class, CustomerDeleted::class);
+        $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
+        self::assertCount(0, $told, 'asked for, not made');
+        $ada = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
+        $grace = $this->shop->customers->create(new CreateCustomer('grace@example.com', 'Grace', 'Hopper', test: true));
+        $this->shop->customers->forget($ada->id);
+
+        self::assertSame([['customer_registered', $ada->id], ['customer_registered', $grace->id], ['customer_deleted', $ada->id]], $told->getArrayCopy());
+        self::assertTrue($this->summaries()->find($grace->id)?->test, 'an add-on can leave test customers out');
+    }
+
+    private function summaries(): CustomerSummaries
+    {
+        return new CustomerSummaries($this->shop->customers, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts);
+    }
+
     private function cart(CartOwner $owner): CartOwner
     {
         $result = $this->shop->cartAdding->add($owner, new AddToCart(20));
@@ -478,7 +501,7 @@ final class CustomerAccountsTest extends TestCase
     {
         $staff = $this->shop->accounts->add('boss@example.com', 'Grace', 'Hopper');
         $this->shop->accounts->staff[] = $staff;
-        $summaries = new \OrillaCart\Customers\Application\CustomerSummaries($this->shop->customers, new \OrillaCart\Shared\Validation\CommandChecks(\Symfony\Component\Validator\Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts);
+        $summaries = $this->summaries();
 
         self::assertNull($summaries->find($staff), 'a script asking by number learns nothing');
         foreach ([
