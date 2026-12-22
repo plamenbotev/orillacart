@@ -13,7 +13,6 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\View\HtmlCleaner;
-use OrillaCart\Shared\View\MoneyText;
 
 /**
  * What an extension shows (design 83): `view()` renders one of its templates with the values the script prepared,
@@ -23,7 +22,7 @@ use OrillaCart\Shared\View\MoneyText;
  */
 final readonly class ViewFunctions implements HostNamespace
 {
-    public function __construct(private Views $views, private HtmlCleaner $cleaner, private MoneyText $money) {}
+    public function __construct(private Views $views, private HtmlCleaner $cleaner) {}
 
     public function functions(): array
     {
@@ -42,7 +41,7 @@ final readonly class ViewFunctions implements HostNamespace
                 }
                 $c->makes(64);
 
-                return $this->money->text($amount, Ops::currencyOf($amount));
+                return $this->views->price($amount);
             }, 1, 1, 'price.text(amount): the money written as the shop writes prices ("$4.90"), in its own currency, never converted; for a sentence a template prints (a template prints money so by itself)'),
         ]);
     }

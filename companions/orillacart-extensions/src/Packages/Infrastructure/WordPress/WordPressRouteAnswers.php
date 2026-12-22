@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
+use OrillaCart\Extension\Shop;
 use OrillaCart\Packages\Application\RouteAnswers;
-use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
-use OrillaCart\Settings\Application\Currencies;
-use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\WordPress\Transients;
 use Psr\Clock\ClockInterface;
 
 /**
  * Route answers in the site's persistent object cache where it has one, shared by every request; in transients
- * otherwise, which WordPress removes once they are old. The search index's generation is part of the key, so a
+ * otherwise, which WordPress removes once they are old. The catalogue's version is part of the key, so a
  * product changed is a new answer the next time, whatever the seconds left.
  */
 final readonly class WordPressRouteAnswers implements RouteAnswers
@@ -24,7 +22,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
     private const int MAX_ANSWER = 262144;
     private const int MAX_ANSWERS = 500;
 
-    public function __construct(private Currencies $currencies, private ContentLanguages $languages, private ClockInterface $clock) {}
+    public function __construct(private Shop $shop, private ClockInterface $clock) {}
 
     public function get(string $scope, string $path, array $query): ?array
     {
@@ -85,7 +83,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
     {
         self::sort($query);
 
-        return 'orillacart_route_' . md5(serialize([$scope, $path, $query, $this->languages->current()->locale ?? determine_locale(), $this->currencies->current(), IndexChanges::generation()]));
+        return 'orillacart_route_' . md5(serialize([$scope, $path, $query, $this->shop->language(), $this->shop->shopperCurrency(), $this->shop->catalogVersion()]));
     }
 
     /**

@@ -4,18 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
-use OrillaCart\Catalog\Application\ProductTranslations;
-use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
-use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\Companion\ExtensionsModule;
 use OrillaCart\Platform\PluginContext;
-use OrillaCart\Platform\WordPress\Storefront\StorefrontScripts;
 use OrillaCart\Platform\WordPress\Translations;
-use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
-use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontOrderLinks;
 
 /**
  * An extension's screen in the admin, in a frame of its own (design 83): a sandboxed iframe with no
@@ -31,8 +26,6 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     public const string HOST = 'orillacart-extension-frame';
     /** The storefront's side. */
     private const string SHOP = 'orillacart-extension-storefront';
-    /** The shop's blocks that ask for an address, a payment or a password, wherever the owner put them. */
-    private const array PRIVATE_BLOCKS = ['orillacart/checkout', 'orillacart/account', 'orillacart/withdrawal'];
     /** Where the storefront's script puts the theme's styles (extension-frame/theme.ts). */
     private const string THEME_PLACE = '<!--orillacart-theme-->';
     /** Where that script puts the extension's scripts it fetched (extension-frame/scripts.ts). */
@@ -49,7 +42,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     /** The plugin the frames' scripts are built into: this companion's, by the name its manifest gives. */
     private Companion $plugin;
 
-    public function __construct(private PluginContext $context, private ExtensionAssets $assets, private ShopLinks $links, private ProductTranslations $products)
+    public function __construct(private PluginContext $context, private ExtensionAssets $assets, private Page $page)
     {
         $this->plugin = $context->companions->named(ExtensionsModule::NAME) ?? throw new \LogicException('The extensions companion is not loaded.');
     }
@@ -72,18 +65,16 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             /* translators: %s: the name of an extension's block */
             return '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart'), $title)) . '</p>';
         }
-        if ($this->onPrivatePage()) {
+        // No frame of an extension's shows where the shop asks for an address, a payment or a password.
+        if ($this->page->isPrivate()) {
             return '';
         }
-        $this->side(self::SHOP, 'build/admin/extension-storefront', [StorefrontScripts::HANDLE]);
+        $this->side(self::SHOP, 'build/admin/extension-storefront', [Page::SCRIPT]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
             wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets()]) . ';', 'before');
         }
-        $page = [
-            'product' => is_singular(ProductPostType::NAME) ? $this->products->original(get_queried_object_id()) : null,
-            'category' => is_tax(ProductCategoryTaxonomy::NAME) ? get_queried_object_id() : null,
-        ];
+        $page = ['product' => $this->page->product(), 'category' => $this->page->category()];
 
         // What the shop's blocks and classes look like, then the theme over it, whose styles the page's script puts in.
         $blocks = $themed ? self::styleUrl('wp-block-library') : null;
@@ -156,17 +147,6 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         }
 
         return $sheets;
-    }
-
-    /** Whether the page asks for an address, a payment or a password: no frame of an extension's shows there. */
-    private function onPrivatePage(): bool
-    {
-        $shown = get_queried_object();
-
-        return $this->links->isPage('checkout')
-            || $this->links->isPage('account')
-            || isset($_GET[StorefrontOrderLinks::RECEIPT_QUERY]) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only
-            || ($shown instanceof \WP_Post && array_any(self::PRIVATE_BLOCKS, static fn(string $block): bool => has_block($block, $shown)));
     }
 
     /**

@@ -73,6 +73,8 @@ final class Version
      * (Registry::personalData, Privacy\HoldsPersonalData).
      * 42: events of the add-on's own (Registry::event, Registry::events, Event\EventDeclaration), heard by other
      * add-ons (Event\OnAddOnEvent) and script extensions.
+     * 42: facts of the shop, such as its currency and an amount written as it writes prices (Registry::shop, Shop), and
+     * which page is shown (Registry::page, Storefront\Page).
      */
     public const int CURRENT = 42;
 }

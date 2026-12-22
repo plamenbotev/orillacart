@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Assistant\Application\AssistantTools;
 use OrillaCart\Assistant\Application\Dto\Caller;
+use OrillaCart\Extension\Shop;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Platform\I18n\ShopMoneyText;
@@ -389,9 +390,7 @@ final class ScriptedRoutesTest extends RestTestCase
 
     public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
     {
-        $currencies = self::kernel()->container()->get(\OrillaCart\Settings\Application\Currencies::class);
-        self::assertInstanceOf(\OrillaCart\Settings\Application\Currencies::class, $currencies);
-        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers($currencies, self::createStub(\OrillaCart\Shared\I18n\ContentLanguages::class), new \Symfony\Component\Clock\NativeClock());
+        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
         $path = static fn(int $id): string => '/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
         // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
         for ($id = 1; $id <= 501; ++$id) {

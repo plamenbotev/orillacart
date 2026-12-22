@@ -18,7 +18,6 @@ use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Settings\Domain\SettingsRepository;
 use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -42,7 +41,6 @@ final readonly class ShopFunctions implements HostNamespace
         #[AutowireServiceClosure(PackageService::class)]
         private \Closure $packages,
         private ClockInterface $clock,
-        private ?SettingsRepository $settings = null,
     ) {}
 
     /** @param array<mixed> $order */
@@ -67,11 +65,11 @@ final readonly class ShopFunctions implements HostNamespace
      */
     private function priced(array $map, string ...$keys): array
     {
-        $shop = $this->settings?->load()->currency->code;
         foreach ($keys as $key) {
             $price = $map[$key] ?? null;
             $own = $price instanceof Money ? Ops::currencyOf($price) : null;
-            if ($own !== null && $shop !== null && $own !== $shop) {
+            $shop = $own === null ? null : $this->registry()->shop()->currency();
+            if ($own !== $shop) {
                 throw new ScriptError(\sprintf('The %s is in %s, and the shop prices in %s: convert it first.', str_replace('_', ' ', $key), $own, $shop));
             }
         }

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Scripting;
 
-use OrillaCart\Geography\Application\GeographyService;
-use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\Views\ViewTemplateWords;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
@@ -14,18 +12,14 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\View\ViewParser;
 use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
-use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
-use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\RecordingDispatcher;
+use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
-use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -195,9 +189,8 @@ final class ViewsTest extends TestCase
     public function testMoneyIsWrittenAsTheShopWritesPricesInItsOwnCurrency(): void
     {
         $this->templates['price.html'] = '<p>{{ price }} / {{ dollars }}</p>';
-        $geography = new GeographyService(new InMemoryCountryRepository());
-        $settings = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre, currencySign: '€')), new RecordingDispatcher(), $geography, new ImmediateTransactions());
-        $views = new Views(new TemplatesInMemory('shipping', $this->templates), $this->cleaner, new ShopMoneyText($settings));
+        $shop = ShopInMemory::with(new StoreSettings(new Currency('EUR'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre, currencySign: '€'));
+        $views = new Views(new TemplatesInMemory('shipping', $this->templates), $this->cleaner, $shop);
 
         self::assertSame('<p>1,234.50 € / 5.00 USD</p>', $views->render('shipping', 'price.html', ['price' => Money::of('1234.5'), 'dollars' => Ops::inCurrency(Money::of('5'), 'USD')]), 'never converted: written in the currency it is in');
     }

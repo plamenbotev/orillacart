@@ -45,6 +45,7 @@ use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
+use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
 use OrillaCart\Extension\Storefront\TemplateFilter;
@@ -225,6 +226,12 @@ interface Registry
 
     /** What the add-on keeps of people, for the shop's export and erasure of personal data. Since version 42. */
     public function personalData(HoldsPersonalData $holder): void;
+
+    /** The shop's currency, decimals and language, and amounts written as it writes prices. Since version 42. */
+    public function shop(): Shop;
+
+    /** Which page of the site the request shows: a product's, a category's, a private one. Since version 42. */
+    public function page(): Page;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

@@ -54,10 +54,44 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
   own (`event()`, `events()`).
+  42 since facts of the shop and of the page shown (`shop()`, `page()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
 - Call the provider with the WordPress HTTP API (`wp_remote_post()` and friends).
+
+## The shop and the page shown
+
+Version 42 tells an add-on what the shop's settings say of money and language, and which page a visitor looks at:
+
+```php
+$shop = $registry->shop();
+$price = $shop->money('12.50');           // "€12.50", as the shop writes prices; escape it in HTML
+$fee = round($fee, $shop->decimals());    // no cents in a shop of whole forints
+$key = 'acme_' . md5($shop->language() . $shop->shopperCurrency() . $shop->catalogVersion());
+
+add_action('wp_enqueue_scripts', static function () use ($registry): void {
+    $page = $registry->page();
+    if ($page->isPrivate()) {
+        return; // the checkout, the account, a receipt, a withdrawal: no chat or advert there
+    }
+    wp_enqueue_script('acme-stock', plugins_url('stock.js', __FILE__), [$page::SCRIPT], '1.0', true);
+    if ($page->product() !== null) {
+        wp_add_inline_script('acme-stock', 'window.acmeProduct = ' . $page->product(), 'before');
+    }
+});
+```
+
+- **`money()`** never converts: say the currency an amount is in when it is not the shop's own. `currency()` is what
+  prices are kept in, `shopperCurrency()` what this visitor chose to see and pay.
+- **`language()`** is the locale of the page, Polylang's and WPML's included.
+- **`historyDays()`** is how long the owner keeps history: delete your own logs after as many days, in a daily
+  schedule (below).
+- **`catalogVersion()`** changes whenever a product or category shoppers find does. In a cache's key it makes yesterday's
+  answer about products a miss.
+- **`isPrivate()`** is a safeguard, so it also says yes when the shop cannot tell: before WordPress's `wp` action, in the
+  admin and in the REST API. `product()` and `category()` are null there.
+- **`Page::SCRIPT`** is the handle of the storefront's script and stylesheet, for the dependencies of your own.
 
 ## Settings
 

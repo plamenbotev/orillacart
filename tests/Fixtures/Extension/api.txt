@@ -838,6 +838,7 @@ OrillaCart\Extension\Registry::orderFilter(OrillaCart\Extension\Order\OrderFilte
 OrillaCart\Extension\Registry::orderPrices(): OrillaCart\Extension\Order\OrderPrices
 OrillaCart\Extension\Registry::orderSearch(OrillaCart\Extension\Order\FindsOrders $search): void
 OrillaCart\Extension\Registry::orders(): OrillaCart\Extension\Order\Orders
+OrillaCart\Extension\Registry::page(): OrillaCart\Extension\Storefront\Page
 OrillaCart\Extension\Registry::paymentGateway(OrillaCart\Extension\Payment\PaymentGateway $gateway): void
 OrillaCart\Extension\Registry::personalData(OrillaCart\Extension\Privacy\HoldsPersonalData $holder): void
 OrillaCart\Extension\Registry::priceAdjuster(OrillaCart\Extension\Pricing\PriceAdjuster $adjuster): void
@@ -849,6 +850,7 @@ OrillaCart\Extension\Registry::productSearch(OrillaCart\Extension\Catalog\FindsP
 OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\WritesProducts
 OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
+OrillaCart\Extension\Registry::shop(): OrillaCart\Extension\Shop
 OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
 OrillaCart\Extension\Registry::staffRight(OrillaCart\Extension\Staff\StaffRight $right): void
 OrillaCart\Extension\Registry::tables(OrillaCart\Extension\Data\Tables $tables): OrillaCart\Extension\Data\Database
@@ -1024,6 +1026,14 @@ OrillaCart\Extension\Shipping\Units::convert(string $value, float $factor): stri
 OrillaCart\Extension\Shipping\Units::decimal(float $value): string static
 OrillaCart\Extension\Shipping\Units::lengthFactor(string $from, string $to): float static
 OrillaCart\Extension\Shipping\Units::weightFactor(string $from, string $to): float static
+OrillaCart\Extension\Shop is interface
+OrillaCart\Extension\Shop::catalogVersion(): string
+OrillaCart\Extension\Shop::currency(): string
+OrillaCart\Extension\Shop::decimals(?string $currency = optional): int
+OrillaCart\Extension\Shop::historyDays(): int
+OrillaCart\Extension\Shop::language(): string
+OrillaCart\Extension\Shop::money(string $amount, ?string $currency = optional): string
+OrillaCart\Extension\Shop::shopperCurrency(): string
 OrillaCart\Extension\Staff\StaffRight is final readonly class
 OrillaCart\Extension\Staff\StaffRight::$covers: string readonly
 OrillaCart\Extension\Staff\StaffRight::$label: string readonly
@@ -1045,6 +1055,11 @@ OrillaCart\Extension\Storefront\BlockPlace::$content: string readonly
 OrillaCart\Extension\Storefront\BlockPlace::$postId: ?int readonly
 OrillaCart\Extension\Storefront\BlockPlace::$preview: bool readonly
 OrillaCart\Extension\Storefront\BlockPlace::__construct(?int $postId = optional, bool $preview = optional, string $content = optional): mixed
+OrillaCart\Extension\Storefront\Page is interface
+OrillaCart\Extension\Storefront\Page::SCRIPT const = "orillacart-storefront"
+OrillaCart\Extension\Storefront\Page::category(): ?int
+OrillaCart\Extension\Storefront\Page::isPrivate(): bool
+OrillaCart\Extension\Storefront\Page::product(): ?int
 OrillaCart\Extension\Storefront\PlacedSiteBlock is interface extends OrillaCart\Extension\Storefront\SiteBlock
 OrillaCart\Extension\Storefront\PlacedSiteBlock::editor(): ?OrillaCart\Extension\Storefront\BlockEditor
 OrillaCart\Extension\Storefront\PlacedSiteBlock::inner(): bool

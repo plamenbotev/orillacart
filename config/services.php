@@ -100,6 +100,8 @@ use OrillaCart\Exchange\Infrastructure\Doctrine\DoctrineProductImports;
 use OrillaCart\Exchange\Infrastructure\WordPress\OptionExportChoices;
 use OrillaCart\Exchange\Infrastructure\WordPress\TranslatedColumnNames;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Extension\Shop;
+use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Forms\Application\TemporaryUploads;
 use OrillaCart\Forms\Domain\FormRepository;
 use OrillaCart\Forms\Domain\FormUploadRepository;
@@ -246,6 +248,7 @@ use OrillaCart\Platform\Twig\EmailTwig;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
 use OrillaCart\Platform\WordPress\AfterResponse\ShutdownWork;
+use OrillaCart\Platform\WordPress\Extensions\AddOnShop;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
@@ -369,6 +372,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\OptionStorefrontSettingsRepos
 use OrillaCart\Storefront\Infrastructure\WordPress\RenderedFreeShipping;
 use OrillaCart\Storefront\Infrastructure\WordPress\RenderedProductCards;
 use OrillaCart\Storefront\Infrastructure\WordPress\RenderedPromotions;
+use OrillaCart\Storefront\Infrastructure\WordPress\ShownPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontAccountLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontOrderLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontWishlistSetting;
@@ -480,6 +484,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CallAddOnRoute::class)->tag(ActionDispatcher::ROUTE_TAG);
     $services->alias(ClosedFailures::class, OptionClosedFailures::class);
     $services->alias(Registry::class, WordPressExtensions::class);
+    $services->alias(Shop::class, AddOnShop::class);
+    $services->alias(Page::class, ShownPage::class);
     $services->alias(PayPalApi::class, WordPressPayPalApi::class);
     $services->alias(StripeApi::class, WordPressStripeApi::class);
     // Which Stripe account each secret key is of, asked once per key (PLAN 1125).

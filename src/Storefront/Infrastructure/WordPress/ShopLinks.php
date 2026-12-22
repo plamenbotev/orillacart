@@ -62,6 +62,12 @@ final readonly class ShopLinks
             default => null,
         };
 
+        return $this->isShown($id);
+    }
+
+    /** Whether the request shows this page, or its version in another language. */
+    public function isShown(?int $id): bool
+    {
         return $id !== null && is_page($this->versions($id));
     }
 

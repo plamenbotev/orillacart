@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
-use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionTranslations;
@@ -25,7 +24,6 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
-use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
@@ -34,23 +32,20 @@ use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
+use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
-use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
-use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
-use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
 use OrillaCart\Translations\Application\ContentTranslations;
@@ -127,7 +122,7 @@ final class PackageHostMemoryTest extends TestCase
         return new Views(new TemplatesInMemory('big', [
             'list.html' => '<ul>{{#items}}<li>{{ . }}</li>{{/items}}</ul>',
             'many.html' => str_repeat('{{> list.html }}', 64),
-        ]), new AllowListHtmlCleaner());
+        ]), new AllowListHtmlCleaner(), ShopInMemory::with());
     }
 
     /** The packages' host functions, with stand-ins of the shop that say where a case reached them. */
@@ -152,10 +147,10 @@ final class PackageHostMemoryTest extends TestCase
                     return str_starts_with($url, '/') ? $url : null;
                 }
             }, self::views()),
-            new ViewFunctions(self::views(), new AllowListHtmlCleaner(), new ShopMoneyText(new SettingsService(new InMemorySettingsRepository(), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()))),
+            new ViewFunctions(self::views(), new AllowListHtmlCleaner()),
             new TextFunctions(self::words($repository)),
             new HttpFunctions($quota),
-            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock, new InMemorySettingsRepository()),
+            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock),
         ];
 
         return new HostCatalog($namespaces);

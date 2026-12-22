@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Storefront;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Registrar;
 use OrillaCart\Platform\WordPress\Translations;
@@ -19,7 +20,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
  */
 final readonly class StorefrontScripts implements Registrar
 {
-    public const string HANDLE = 'orillacart-storefront';
+    public const string HANDLE = Page::SCRIPT;
     public const string EDITOR = 'orillacart-blocks';
 
     public function __construct(

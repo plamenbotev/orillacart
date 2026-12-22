@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Application;
 
+use OrillaCart\Extension\Shop;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\CleanHtml;
 use OrillaCart\Scripting\Domain\EmptyMap;
@@ -15,7 +16,6 @@ use OrillaCart\Scripting\Domain\View\ViewParser;
 use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\View\HtmlCleaner;
-use OrillaCart\Shared\View\MoneyText;
 
 /**
  * Renders an extension's templates (design 83): the one owner of what a template prints. A template is read into
@@ -39,9 +39,9 @@ final class Views
     private static array $read = [];
 
     /**
-     * @param ?MoneyText $money how money is written, as the shop writes prices; without it (a test of the language), as a script's text
+     * @param ?Shop $shop how money is written, as the shop writes prices; without it (a test of the language), as a script's text
      */
-    public function __construct(private readonly ViewSources $sources, private readonly HtmlCleaner $cleaner, private readonly ?MoneyText $money = null) {}
+    public function __construct(private readonly ViewSources $sources, private readonly HtmlCleaner $cleaner, private readonly ?Shop $shop = null) {}
 
     /**
      * The template rendered with the data, cleaned as the extension's HTML.
@@ -215,15 +215,25 @@ final class Views
         };
     }
 
+    /** Money as the shop writes prices, in its own currency, never converted. */
+    public function price(Money $amount): string
+    {
+        try {
+            return $this->shop?->money((string) $amount, Ops::currencyOf($amount)) ?? Ops::text($amount);
+        } catch (\InvalidArgumentException $e) {
+            throw new ScriptError($e->getMessage(), 0, $e);
+        }
+    }
+
     private function printed(mixed $value, ViewNode $node): string
     {
         if ($value instanceof CleanHtml) {
             return $value->html;
         }
-        if ($value instanceof Money && $this->money !== null) {
-            return htmlspecialchars($this->money->text($value, Ops::currencyOf($value)), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5);
+        if ($value instanceof Money) {
+            return htmlspecialchars($this->price($value), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5);
         }
-        if ($value === null || \is_scalar($value) || $value instanceof Money) {
+        if ($value === null || \is_scalar($value)) {
             return htmlspecialchars(Ops::text($value), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5);
         }
 

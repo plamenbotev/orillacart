@@ -56,8 +56,10 @@ use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Shop;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
+use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
 use OrillaCart\Extension\Storefront\TemplateFilter;
@@ -75,6 +77,7 @@ use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
+use OrillaCart\Storefront\Infrastructure\WordPress\ShownPage;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -116,6 +119,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
      * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
+     * @param \Closure(): Shop           $shop           a closure, as orders (design 84)
+     * @param \Closure(): Page           $page           a closure, as orders (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -151,6 +156,10 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $tables,
         #[AutowireServiceClosure(AddOnEvents::class)]
         private readonly \Closure $events,
+        #[AutowireServiceClosure(AddOnShop::class)]
+        private readonly \Closure $shop,
+        #[AutowireServiceClosure(ShownPage::class)]
+        private readonly \Closure $page,
         #[AutowireServiceClosure(HookRegistrar::class)]
         private readonly \Closure $hooks,
         /** @var iterable<Registrant> */
@@ -722,6 +731,22 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         \assert($jobs instanceof AddOnJobs);
 
         return $jobs;
+    }
+
+    public function shop(): Shop
+    {
+        $shop = ($this->shop)();
+        \assert($shop instanceof Shop);
+
+        return $shop;
+    }
+
+    public function page(): Page
+    {
+        $page = ($this->page)();
+        \assert($page instanceof Page);
+
+        return $page;
     }
 
     public function log(): Log

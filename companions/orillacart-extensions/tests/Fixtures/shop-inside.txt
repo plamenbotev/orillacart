@@ -5,9 +5,6 @@ OrillaCart\Assistant\Application\Dto\ToolOutcome
 OrillaCart\Assistant\Application\McpResource
 OrillaCart\Assistant\Application\ToolSource
 OrillaCart\Catalog\Application\Dto\ProductOffer
-OrillaCart\Catalog\Application\ProductTranslations
-OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy
-OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType
 OrillaCart\Customers\Application\Accounts
 OrillaCart\Customers\Application\Dto\CustomerView
 OrillaCart\Customers\Application\PersonalDataSource
@@ -29,16 +26,11 @@ OrillaCart\Platform\Companion\Companion
 OrillaCart\Platform\Doctrine\Migration
 OrillaCart\Platform\PluginContext
 OrillaCart\Platform\Twig\PlainHtml
-OrillaCart\Platform\WordPress\Storefront\StorefrontScripts
 OrillaCart\Platform\WordPress\Translations
 OrillaCart\Reports\Application\StoppedExtensions
 OrillaCart\Search\Application\Dto\DocumentOption
 OrillaCart\Search\Application\FacetSource
-OrillaCart\Search\Infrastructure\WordPress\IndexChanges
-OrillaCart\Settings\Application\Currencies
-OrillaCart\Settings\Application\KeptHistory
 OrillaCart\Settings\Application\ShopCalendar
-OrillaCart\Settings\Domain\SettingsRepository
 OrillaCart\Shared\Domain\Conflict
 OrillaCart\Shared\Domain\Contract
 OrillaCart\Shared\Domain\Currency
@@ -68,7 +60,6 @@ OrillaCart\Shared\Http\Security\Authorization
 OrillaCart\Shared\Http\Security\CallerKeys
 OrillaCart\Shared\Http\Security\ClientAddress
 OrillaCart\Shared\Http\Security\RateLimiter
-OrillaCart\Shared\I18n\ContentLanguages
 OrillaCart\Shared\I18n\PluralForms
 OrillaCart\Shared\I18n\Translations
 OrillaCart\Shared\Lifecycle\Languages
@@ -87,7 +78,6 @@ OrillaCart\Shared\Security\Shows
 OrillaCart\Shared\Security\Signatures
 OrillaCart\Shared\Security\Uuid
 OrillaCart\Shared\View\HtmlCleaner
-OrillaCart\Shared\View\MoneyText
 OrillaCart\Shared\View\PlainSvg
 OrillaCart\Shared\View\TemplateContextSource
 OrillaCart\Shared\WordPress\AdminPage
@@ -104,8 +94,6 @@ OrillaCart\Shared\WordPress\ScheduledTask
 OrillaCart\Shared\WordPress\ShopMenu
 OrillaCart\Shared\WordPress\SlotContent
 OrillaCart\Shared\WordPress\Transients
-OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks
-OrillaCart\Storefront\Infrastructure\WordPress\StorefrontOrderLinks
 OrillaCart\Translations\Application\ContentTranslations
 OrillaCart\Translations\Application\Dto\ContentLanguageView
 OrillaCart\Translations\Application\Dto\PackageString

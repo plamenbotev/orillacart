@@ -10,7 +10,7 @@ use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
 
 /**
  * What the dead-code detector cannot see being used, because no PHP of ours calls it by name: the extension API
- * (add-ons call it), the methods WordPress calls through #[AsHook], WP-CLI's commands, what compiled scripts call
+ * (add-ons call it), the methods an attribute of it names, those WordPress calls through #[AsHook], WP-CLI's commands, what compiled scripts call
  * on Ops, and what the Twig templates read.
  */
 final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
@@ -40,6 +40,11 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
             $arguments = $attribute->getArguments();
             if (($arguments['method'] ?? $arguments[1] ?? '__invoke') === $name) {
                 return VirtualUsageData::withNote('WordPress calls it through #[AsHook]');
+            }
+        }
+        foreach ($method->getAttributes() as $attribute) {
+            if (str_starts_with($attribute->getName(), 'OrillaCart\\Extension\\')) {
+                return VirtualUsageData::withNote('the shop calls it by its attribute, in a class given to Registry::add()');
             }
         }
         if ((self::HEARD[$class->getName()] ?? null) === $name) {
