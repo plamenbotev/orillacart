@@ -1,6 +1,6 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
-Status: agreed in outline 2026-12-22, nothing built yet (PLAN 1293–1305).
+Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293).
 
 ## Why
 
@@ -78,8 +78,11 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
 
 ### Routes, admin screens, tables, personal data
 
-- **Routes** under the plugin's own prefix. Each names who may call it, with the shop's rights; one that names no one
-  is refused, and a public one that changes something is rate limited.
+- **Routes** under the plugin's own prefix. Each names who may call it, with the shop's rights or
+  the plugin's own; one that names no one is refused, and a public one that changes something is rate limited.
+- **Staff rights** of the plugin's own, such as "Manage bookings" (decided by the owner, 2026-12-22): named under the
+  plugin's prefix, listed on the roles screen beside the shop's, and held by no role but the full manager's until the
+  owner gives them. A plugin cannot change or give out the shop's own rights.
 - **Admin screens** in the Shop menu, naming the right they need and their script.
 - **Tables** of the plugin's own, below.
 - **Personal data**: what the plugin holds of a person joins the shop's export and erasure.
@@ -135,7 +138,3 @@ is still a companion: joining the two would be built only to be thrown away.
   services, and every place that collects routes, jobs or screens would have to join containers.
 - **An open core**, where a plugin may replace any service: every update becomes a risk to the shops that run it,
   and what protects money and stock could no longer be promised.
-
-## Open
-
-- Whether a plugin may add a staff right of its own to the roles screen, or uses the shop's rights only.

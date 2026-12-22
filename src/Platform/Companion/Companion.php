@@ -25,6 +25,13 @@ use OrillaCart\Platform\PluginContext;
 final readonly class Companion
 {
     public const string MANIFEST = 'orillacart-companion.php';
+
+    /**
+     * The companions a site may load, by name with the module each has: OrillaCart's own. Other companies' plugins
+     * use the public API and never join the core's container (design 84).
+     */
+    private const array OURS = ['extensions' => 'OrillaCart\Platform\Companion\ExtensionsModule'];
+
     public const string ENTITY_DIRECTORIES = 'src/*/Domain';
     public const string MIGRATIONS_FOLDER = 'migrations';
     public const string TEMPLATES_FOLDER = 'templates';
@@ -112,6 +119,12 @@ final readonly class Companion
         /** @var class-string<Module> $module checked once loaded (Companions::load) */
 
         return new self($name, $pluginFile, self::versionOf($pluginFile), $module, $core, $folders, $migrations, $textDomain);
+    }
+
+    /** Whether it is one of OrillaCart's own, the only ones that join the core on a site. */
+    public function isOurs(): bool
+    {
+        return (self::OURS[$this->name] ?? null) === $this->module;
     }
 
     /** Whether it runs on this version of the core: the same major and minor, as it was built and released with. */

@@ -6,6 +6,10 @@ which changes only by adding (see `OrillaCart\Extension\Version`). Every other c
 and changes without notice. The release build also renames the libraries the plugin ships (Doctrine, Symfony,
 even the PSR interfaces), so an add-on never sees them.
 
+An add-on does not join the shop's service container: it makes its own objects, with `new` or a container of its own,
+and takes what it needs of the shop from the registry below. A plugin with an `orillacart-companion.php` that is not
+OrillaCart's own is refused, and the admin is told.
+
 ## Registering
 
 The shop fires `orillacart_extensions` once per request, the first time it needs something add-ons register

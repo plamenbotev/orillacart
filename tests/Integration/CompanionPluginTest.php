@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\Companion\Companion;
+use OrillaCart\Platform\Companion\CompanionRefused;
 use OrillaCart\Platform\Companion\Companions;
+use OrillaCart\Platform\Companion\Refusal;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\PluginContext;
@@ -17,7 +19,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A companion plugin (design 81) on a real site: the example in tests/Fixtures/Companions adds a service, a route,
- * a table, a screen and a template the way the extensions companion adds its own.
+ * a table, a screen and a template the way the extensions companion adds its own. It is handed to the core here: on a
+ * site only OrillaCart's own are loaded (ActiveCompanionsTest).
  */
 final class CompanionPluginTest extends TestCase
 {
@@ -75,6 +78,32 @@ final class CompanionPluginTest extends TestCase
         self::assertNull($plugins->autoUpdate(null, (object) ['plugin' => $core, 'new_version' => '2.0.9']), 'WordPress\'s own choice stands');
         self::assertTrue($plugins->autoUpdate(true, (object) ['plugin' => 'akismet/akismet.php', 'new_version' => '9.0']), 'other plugins are not the core\'s to hold');
         self::assertSame(['example'], $plugins->waitingFor('3.0.0'));
+    }
+
+    public function testTheAdminIsToldThatAnotherCompanysPluginDoesNotJoinTheCore(): void
+    {
+        global $wp_filter;
+        self::assertIsArray($wp_filter);
+        // Copies: the hooks are objects, changed in place.
+        $before = array_map(static fn(mixed $hook): mixed => \is_object($hook) ? clone $hook : $hook, $wp_filter);
+        $user = get_current_user_id();
+        $refused = new CompanionRefused('acme', Refusal::NotOurs, 'not ours');
+        try {
+            $admin = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+            self::assertInstanceOf(\WP_User::class, $admin);
+            wp_set_current_user($admin->ID);
+            remove_all_actions('admin_notices');
+            new CompanionPlugins(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION, Companions::load([], ORILLACART_VERSION, [$refused])))->register();
+            ob_start();
+            do_action('admin_notices');
+            $shown = (string) ob_get_clean();
+        } finally {
+            $wp_filter = $before;
+            wp_set_current_user($user);
+        }
+
+        self::assertStringContainsString('What the plugin &quot;acme&quot; adds to the shop is off', $shown);
+        self::assertStringContainsString('add-on API', $shown);
     }
 
     private static function context(): PluginContext

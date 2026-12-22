@@ -61,6 +61,8 @@ final readonly class CompanionPlugins implements Registrar
             $this->notice(match ($refused->refusal) {
                 /* translators: %s: the companion plugin's name, such as "extensions" */
                 Refusal::Unreadable => \sprintf(__('The OrillaCart companion "%s" is not loaded: its files are not as OrillaCart expects. Install it again from its download.', 'orillacart'), $refused->companion),
+                /* translators: %s: the plugin's name, as it gives it to OrillaCart */
+                Refusal::NotOurs => \sprintf(__('What the plugin "%s" adds to the shop is off: it tries to join OrillaCart\'s own code, which only OrillaCart\'s own plugins may. Ask its maker for a version that uses OrillaCart\'s add-on API.', 'orillacart'), $refused->companion),
                 Refusal::OtherCore => \sprintf(
                     /* translators: 1: the companion's name, 2: its version, 3: the OrillaCart versions it runs on, such as "2.0.x", 4: the OrillaCart version installed */
                     __('The OrillaCart companion "%1$s" %2$s is not loaded: it runs on OrillaCart %3$s, and this site has OrillaCart %4$s. Install the companion\'s version for this OrillaCart. Until then what it adds is off.', 'orillacart'),

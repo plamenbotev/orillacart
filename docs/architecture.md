@@ -115,7 +115,8 @@ orillacart.php → Plugin::boot()
   compiled container is the core's alone; each companion's release ships the core's with it, used when the versions
   match, else the site compiles one, once per build. The
   extensions and their script language are such a companion, in `companions/orillacart-extensions` (the core uses
-  none of it: `deptrac.companions.yaml`).
+  none of it: `deptrac.companions.yaml`), and the only one a site loads: other companies' plugins use the public API
+  and never join the core's container ([design 84](designs/84-plugins-on-the-public-api.md)).
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **The database** is Doctrine ORM over WordPress's connection. The schema changes only by

@@ -12,7 +12,7 @@ use OrillaCart\Platform\PluginContext;
 
 /**
  * The companion plugins active on this site (design 81): each active plugin whose folder holds a companion's
- * manifest. Read by the core while WordPress includes it, before the plugins after it are included, so a
+ * manifest, and which is OrillaCart's own (design 84): any other is refused, none of its classes loaded. Read by the core while WordPress includes it, before the plugins after it are included, so a
  * companion's own file does nothing: the core loads it.
  *
  * On a network only a companion active for the whole network counts, so every shop of it runs the same build: the
@@ -58,7 +58,9 @@ final class ActiveCompanions
 
                 continue;
             }
-            if ($companion !== null && \in_array($plugin, $onOneSite, true)) {
+            if ($companion !== null && !$companion->isOurs()) {
+                $refused[] = new CompanionRefused($companion->name, Refusal::NotOurs, 'only OrillaCart\'s own companions join it: a plugin of another company uses the public API, OrillaCart\Extension (docs/extensions.md).');
+            } elseif ($companion !== null && \in_array($plugin, $onOneSite, true)) {
                 $refused[] = new CompanionRefused($companion->name, Refusal::OneSite, 'on a network it runs only when it is active for the whole network: activate it in the network admin.');
             } elseif ($companion !== null) {
                 $found[] = $companion;
