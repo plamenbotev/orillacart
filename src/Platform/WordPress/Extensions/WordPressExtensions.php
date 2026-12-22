@@ -1181,7 +1181,10 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** An active add-on's method hearing of the event, by its name; null when this site has none. */
     public function handler(string $event, string $name): ?AddedHandler
     {
-        $this->collect();
+        // Asked at every event: once it is read there is nothing to look for.
+        if (!$this->collected) {
+            $this->collect();
+        }
 
         return array_find($this->parts->handlers, static fn(AddedHandler $handler): bool => $handler->event === $event && $handler->name() === $name);
     }

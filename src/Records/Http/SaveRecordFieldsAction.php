@@ -26,7 +26,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Whoever may change the record may change its fields: the catalog's right for a product, the orders' for an
  * order, the customers' for a customer. The route is any staff's; the kind decides here.
  */
-#[Tool(area: 'Packages', unasked: 'an extension\'s fields on a product, an order or a customer, as the record\'s screen saves them; nobody is told')]
+#[Tool(unasked: 'an extension\'s fields on a product, an order or a customer, as the record\'s screen saves them; nobody is told')]
 #[Route('/{kind}/{id}/extensions/{extension}', methods: ['PUT'], capability: Capability::STAFF, requirements: ['kind' => 'products|orders|customers', 'id' => '\d+', 'extension' => '[a-z][a-z0-9_]*'])]
 final readonly class SaveRecordFieldsAction implements RequestHandlerInterface
 {

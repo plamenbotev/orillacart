@@ -65,11 +65,12 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         self::assertStringContainsString('555 0100', $exported, 'the export holds what the extension said it keeps of them');
         self::assertStringNotContainsString('555 0199', $exported);
 
-        self::tool('wp_privacy_personal_data_erasers')('Ann@Example.com', 1);
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
+        $before = $jobs->pending(RunAddOnWork::TYPE);
+        self::tool('wp_privacy_personal_data_erasers')('Ann@Example.com', 1);
         self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'the shop cannot find it: no reference, no email');
-        self::assertSame(1, $jobs->pending(RunAddOnWork::TYPE), 'the extension is told, in a job');
+        self::assertSame($before + 1, $jobs->pending(RunAddOnWork::TYPE), 'the extension is told, in a job');
 
         $this->work();
         self::assertNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'and forgets what it knows of them');
@@ -80,10 +81,11 @@ final class ExtensionErasureNoticeTest extends RestTestCase
     public function testANoticeThatFailsForGoodIsNotKeptWithTheErasedEmail(): void
     {
         $this->expectOutputRegex('/extensions_tell_erased \(extension: callers, what: on person_erased\) failed and is not kept/');
-        self::tool('wp_privacy_personal_data_erasers')('down@example.com', 1);
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
-        self::assertSame(1, $jobs->pending(RunAddOnWork::TYPE));
+        $before = $jobs->pending(RunAddOnWork::TYPE);
+        self::tool('wp_privacy_personal_data_erasers')('down@example.com', 1);
+        self::assertSame($before + 1, $jobs->pending(RunAddOnWork::TYPE));
 
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);

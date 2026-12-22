@@ -27,8 +27,9 @@ final readonly class AddedHandler
         }
     }
 
+    /** Its own among those of its event: one method may hear of it at once and in the background too. */
     public function name(): string
     {
-        return $this->method->name();
+        return $this->method->name() . ($this->later === null ? '' : ' (background)');
     }
 }

@@ -195,13 +195,13 @@ final class ScriptedRoutesTest extends RestTestCase
         $colour = 'c' . wp_generate_password(8, false);
         $first = $this->request('GET', '/addons/x/pages/listed?colour[]=' . $colour . '&colour[]=red');
         self::assertSame(200, $first->get_status(), (string) wp_json_encode($first->get_data()));
-        self::assertSame('miss', $first->get_headers()['X-Addon-Cache'] ?? null);
+        self::assertSame('miss', $first->get_headers()['x-addon-cache'] ?? null);
         $again = $this->request('GET', '/addons/x/pages/listed?colour[]=red&colour[]=' . $colour);
-        self::assertSame('hit', $again->get_headers()['X-Addon-Cache'] ?? null, 'the same choices in another order');
+        self::assertSame('hit', $again->get_headers()['x-addon-cache'] ?? null, 'the same choices in another order');
         self::assertSame($this->data($first), $this->data($again));
 
         $other = $this->request('GET', '/addons/x/pages/listed?colour[]=blue&colour[]=' . $colour);
-        self::assertSame('miss', $other->get_headers()['X-Addon-Cache'] ?? null, 'other choices are another answer');
+        self::assertSame('miss', $other->get_headers()['x-addon-cache'] ?? null, 'other choices are another answer');
 
         $this->actAs('administrator');
         $signedIn = $this->request('GET', '/addons/x/pages/listed?colour[]=' . $colour . '&colour[]=red');

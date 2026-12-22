@@ -717,7 +717,7 @@ final class AssistantMcpTest extends RestTestCase
                 // An add-on's own tools (an installed extension's routes): what they need is the add-on's to say.
                 continue;
             }
-            if ($tool->readOnly && $required === []) {
+            if ($tool->readOnly && ($required === [] || $required === ['kind'])) {
                 $byArea[$tool->area][] = $tool->name;
             } elseif ($tool->readOnly && $required === ['id']) {
                 $byId[$tool->area][] = $tool->name;
@@ -726,7 +726,7 @@ final class AssistantMcpTest extends RestTestCase
         $answered = [];
         foreach ($byArea as $area => $names) {
             sort($names);
-            $outcome = $tools->call($names[0], [], $caller);
+            $outcome = $tools->call($names[0], $area === 'Records' ? ['kind' => 'products'] : [], $caller);
             self::assertNotNull($outcome, $names[0]);
             self::assertFalse($outcome->isError(), "{$area}: {$names[0]} refused: " . ($outcome->refusal ?? ''));
             $answered[] = $area;

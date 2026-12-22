@@ -267,9 +267,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     {
         $answer = $this->request('POST', '/addons/extensions/probe/test', $files === null ? [] : ['files' => $files], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
-        $data = $answer->get_data();
-        self::assertIsArray($data);
-        $tests = \is_array($data['data'] ?? null) ? ($data['data']['tests'] ?? []) : ($data['tests'] ?? []);
+        $tests = $this->data($answer)['tests'] ?? [];
         self::assertIsArray($tests);
 
         /** @var list<array{name: string, ok: bool, effects: list<array{function: string}>, mocked?: list<array{function: string}>}> $tests */

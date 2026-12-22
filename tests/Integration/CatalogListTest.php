@@ -91,7 +91,7 @@ final class CatalogListTest extends RestTestCase
         $more = $next['products'] ?? null;
         self::assertIsArray($more);
         self::assertSame(['Lamp C'], array_column($more, 'name'));
-        self::assertSame('hit', $this->request('GET', '/addons/x/landing/products?category=' . $this->term)->get_headers()['X-Addon-Cache'] ?? null);
+        self::assertSame('hit', $this->request('GET', '/addons/x/landing/products?category=' . $this->term)->get_headers()['x-addon-cache'] ?? null);
     }
 
     public function testTheGuidesLandingRoutePassesTheCheck(): void

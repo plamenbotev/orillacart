@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Shared\WordPress;
+namespace OrillaCart\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Shared\Http\RedirectTargets;
+use OrillaCart\Packages\Application\RedirectTargets;
 
-/** The site's own addresses, as WordPress lets a redirect go to them. */
+/** The site's own addresses as WordPress validates a redirect: a path, the home host, or an `allowed_redirect_hosts` host. */
 final readonly class WordPressRedirectTargets implements RedirectTargets
 {
     public function sameSite(string $url): ?string

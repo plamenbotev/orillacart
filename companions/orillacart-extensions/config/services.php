@@ -49,6 +49,7 @@ use OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressCallerRights;
+use OrillaCart\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressSiteWords;
@@ -65,10 +66,7 @@ use OrillaCart\Scripting\Application\ScriptGuide;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Application\ViewSources;
-use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Extension\Registrant;
-use OrillaCart\Shared\Http\Routing\ActionDispatcher;
-use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -127,6 +125,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AnonymousCaller::class, WordPressAnonymousCaller::class);
     $services->alias(CallerRights::class, WordPressCallerRights::class);
     $services->alias(SiteWords::class, WordPressSiteWords::class);
+    $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
     $services->alias(PackageArchives::class, ZipPackageArchives::class);
     $services->alias(PackageVersions::class, DoctrinePackageVersions::class);
     $services->alias(RunLog::class, DoctrineRunLog::class);

@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff
  * answer that is the record: its view, and the answers to its changes alike. Nothing changes.
  */
-#[Tool(area: 'Packages')]
+#[Tool]
 #[Route('/record-fields/{kind}', methods: ['GET'], capability: Capability::STAFF, requirements: ['kind' => 'products|orders|customers'])]
 final readonly class ListRecordFieldsAction implements RequestHandlerInterface
 {
