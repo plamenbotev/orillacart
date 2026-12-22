@@ -1,6 +1,6 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
-Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
+Status: agreed in outline 2026-12-22, being built (PLAN 1293–1314). Built: only OrillaCart's own companion joins the core (1293); one
 plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
 background work (1296);
 routes and staff rights (1297);
@@ -148,13 +148,38 @@ to the API: routes, jobs, screens, tables, personal data, events. Once they exis
 a container of its own, as any plugin would, and the companion mechanism is removed: the manifest, the module, the
 second compiled container and the building of containers on a site for it. This also proves the API complete.
 
-Its seven tables and nine migrations become one first step of its own: no shop is live, so no data moves. It reads and
-writes them through the core's Doctrine today, and then through a copy of its own or plain SQL, in the shop's
-transaction.
+**What it uses, counted 2026-12-22:** 206 of the core's classes: 93 of the public API and 113 of the core's inside.
+Of those 113, 42 have their answer in the API already, 45 need an addition, 18 become a few lines of its own and 8
+are not needed. The owner decided the same day that this is done in full, with no lasting exception: first the API,
+then the container of its own.
 
-First each core service it uses is listed: already in the API, worth adding for everyone, or no longer needed. One that
-fits none of these comes back to the owner before anything moves. It does not get a container of its own while it
-is still a companion: joining the two would be built only to be thrown away.
+1. **A list that only shrinks** (1307). A check names the inside classes Extensions still uses and refuses a new
+   one; each row below takes names off it. At the end the list and the check's exception are gone.
+2. **What the API lacks**, each made for every plugin and then used by Extensions:
+
+   | PLAN | Addition |
+   | --- | --- |
+   | 1308 | Fields of a plugin's own on products, orders and customers: shown and saved on their screens, in REST answers, themes and filters |
+   | 1309 | Facts of the shop (currency, decimals, language, an amount as text) and of the page shown |
+   | 1310 | Jobs finished (fail now, what the jobs screen may show), rate limits, safe calls out, sealed settings |
+   | 1311 | The shop's cleaning of HTML and SVG, with word of what it took out |
+   | 1312 | Routes finished: known at run time, with a status, headers, files or a redirect, closed to API keys; and how the assistant may use one |
+   | 1313 | Words of a plugin's own that the owner translates, WPML and Polylang included |
+
+3. **Its data** (1314): seven tables made by steps of its own and written in plain SQL through `Data\Database`, in the
+   shop's transaction, in place of the core's Doctrine. No shop is live, so no data moves.
+4. **The container of its own** (1305), and the companion mechanism is removed: the manifest, the module, the
+   second compiled container, and the building of containers on a site.
+
+Settled with it:
+
+- **No exception stays**, the words the owner translates included, though nobody else asked for those yet.
+- **A plugin's table may refer to `orders` and `products` by their id**, with a foreign key: what belongs to an order
+  goes with it in the same moment. Those two names and their `id` are promised; nothing else of the shop's tables is.
+- **Money stays texts in the API** ("12.50"). The script language needs exact amounts inside, so Extensions brings a
+  money type of its own; one set of cases tests it and the core's.
+- **The frame's host script stays the core's**: its block editor uses it for any plugin's block.
+- **The routes of scripts move under `/addons/…`** as every plugin's, now, while no shop is live.
 
 ## Order
 
@@ -163,7 +188,8 @@ is still a companion: joining the two would be built only to be thrown away.
 3. Background work, events and routes (1296–1300).
 4. Screens, tables and personal data (1301–1303).
 5. The starter plugin (1304), begun with step 2 and grown with each part, so each is tried from outside.
-6. OrillaCart Extensions moves to the API and the companion mechanism goes (1305).
+6. The list that only shrinks, and what the API lacks (1307–1313).
+7. Extensions' data (1314), then its own container, and the companion mechanism goes (1305).
 
 ## Rejected
 
@@ -171,5 +197,9 @@ is still a companion: joining the two would be built only to be thrown away.
   plugin's mistake stops them all.
 - **A container for each plugin, joined to the core's** (PLAN 1274): plugins would still take the core's own
   services, and every place that collects routes, jobs or screens would have to join containers.
+- **One container that searches several**, each plugin's behind the core's (a composite PSR-11 container): the sets
+  no longer multiply, but every plugin could take the core's services and other plugins', which is what this design
+  ends. Symfony wires constructors and gathers tagged services while it builds one container, so neither would work
+  across them, and where two containers have the same name the first silently wins.
 - **An open core**, where a plugin may replace any service: every update becomes a risk to the shops that run it,
   and what protects money and stock could no longer be promised.
