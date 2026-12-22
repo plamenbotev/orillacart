@@ -85,6 +85,7 @@ final class Version
      * to read (Registry::assistantText).
      * 42: words of the add-on's own that the owner translates (Registry::words, Translation\HoldsWords,
      * Translation\Words).
+     * 42: an event of the add-on's own as a webhook the owner picks (Event\EventDeclaration::$webhook, $order).
      */
     public const int CURRENT = 42;
 }

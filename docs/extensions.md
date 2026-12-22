@@ -54,6 +54,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
   42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
   made at run time (`route()`) or used by the assistant (`Assistant\Tool`, `assistantText()`).
+  42 since an event of the add-on's own as a webhook (`EventDeclaration::$webhook`).
   42 since words of the add-on's own that the owner translates (`words()`).
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
   own (`event()`, `events()`).
@@ -1744,7 +1745,24 @@ secret, of `<time>.<body>`. Check it, and refuse an old time, before trusting th
 $ok = abs( time() - $time ) < 300 && hash_equals( hash_hmac( 'sha256', $time . '.' . $body, $secret ), $mac );
 ```
 
-An add-on adds topics of its own and sends their events:
+**An event of the add-on's own** ([Events of your own](#events-of-your-own)) is a webhook in one step (version 42): say so
+where it is declared, and `announce()` does the rest.
+
+```php
+$registry->event(new EventDeclaration('bookings_appointment_made', 'A customer booked an appointment.', [
+    'appointment' => 'int',
+    'order' => '?int',
+], webhook: true));
+```
+
+- The owner picks it on the webhooks screen by what it says: so say it plainly. Its topic is
+  `addon.bookings_appointment_made`, and `data` holds the values by their names: `{ "appointment": 7, "order": 1042 }`.
+- It is signed, queued with the change it tells of and tried again as the shop's own are.
+- Left out, no webhook can tell of the event: its values would leave the shop, so give ids, and think who may read them.
+- **Test orders** are told to no webhook. The value called `order`, when it is an int, is taken for the order's number;
+  name another with `order: 'for_order'`.
+
+For what is not an event, an add-on adds topics of its own and sends to them:
 
 ```php
 add_filter( 'orillacart_webhook_topics', fn( array $topics ) => $topics + [ 'loyalty.points_earned' => 'Points earned' ] );

@@ -8,6 +8,7 @@ use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Integrations\Application\DeliverWebhook;
 use OrillaCart\Integrations\Application\Dto\SaveWebhook;
@@ -25,6 +26,7 @@ use OrillaCart\Integrations\Infrastructure\Events\AnnounceToWebhooks;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Ordering\Domain\Event\OrderPlaced;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
@@ -39,6 +41,8 @@ final class WebhooksTest extends TestCase
     private RecordingSender $sender;
     private Webhooks $webhooks;
     private FixedShopManagers $managers;
+    /** @var \ArrayObject<string, string> the topics of the events add-ons declare */
+    private \ArrayObject $declared;
 
     protected function setUp(): void
     {
@@ -49,10 +53,14 @@ final class WebhooksTest extends TestCase
         $this->jobs->transactions = $this->shop->transactions;
         $this->repository = new InMemoryWebhooks();
         $this->sender = new RecordingSender();
-        $topics = new class implements WebhookTopics {
+        $this->declared = new \ArrayObject([WebhookTopics::ADD_ON . 'bookings_made' => 'A customer booked.']);
+        $topics = new readonly class ($this->declared) implements WebhookTopics {
+            /** @param \ArrayObject<string, string> $declared */
+            public function __construct(private \ArrayObject $declared) {}
+
             public function all(): array
             {
-                return [self::ORDER_PLACED => 'Order placed', self::PRODUCT_CHANGED => 'Product changed', 'loyalty.points' => 'Points earned'];
+                return [self::ORDER_PLACED => 'Order placed', self::PRODUCT_CHANGED => 'Product changed', 'loyalty.points' => 'Points earned', ...$this->declared->getArrayCopy()];
             }
         };
         $normalizer = new class implements ViewNormalizer {
@@ -231,7 +239,7 @@ final class WebhooksTest extends TestCase
     public function testTheShopsEventsAreQueuedForWebhooksInsideTheirTransaction(): void
     {
         $this->webhooks->create(new SaveWebhook('ERP', 'https://erp.example.com/hook', [WebhookTopics::ORDER_PLACED]), 7);
-        $announce = new AnnounceToWebhooks($this->webhooks, $this->shop->orderRecords);
+        $announce = new AnnounceToWebhooks($this->webhooks, $this->shop->orderRecords, $this->shop->extensions);
         $this->shop->events->addListener(OrderPaid::class, $announce->orderPaid(...));
         $this->shop->events->addListener(OrderPlaced::class, $announce->orderPlaced(...));
         $queuedAt = [];
@@ -247,6 +255,56 @@ final class WebhooksTest extends TestCase
         self::assertSame([[true, 1]], $queuedAt, 'the delivery job is part of the transaction that placed the order');
         $this->jobs->runAll();
         self::assertSame([WebhookTopics::ORDER_PLACED], array_column(array_column($this->sender->sent, 2), 'X-OrillaCart-Topic'), 'the webhook on order.placed alone hears of it');
+    }
+
+    public function testAnAddOnsEventGoesToWebhooksByTheNamesOfItsValuesWhenItSaysSo(): void
+    {
+        $this->webhooks->create(new SaveWebhook('CRM', 'https://crm.example.com/hook', ['addon.bookings_made']), 7);
+        $this->shop->extensions->addOnEvents = [
+            new EventDeclaration('bookings_made', 'A customer booked.', ['appointment' => 'int', 'order' => '?int'], webhook: true),
+            new EventDeclaration('bookings_lost', 'A booking was lost.', ['appointment' => 'int']),
+        ];
+        $announce = new AnnounceToWebhooks($this->webhooks, $this->shop->orderRecords, $this->shop->extensions);
+
+        $announce->addOnEvent(new AddOnEvent('bookings_made', [7, null]));
+        $announce->addOnEvent(new AddOnEvent('bookings_lost', [7]));
+        $this->jobs->runAll();
+
+        self::assertCount(1, $this->sender->sent, 'one that does not say so stays in the shop');
+        $event = json_decode($this->sender->sent[0][1], true);
+        self::assertIsArray($event);
+        self::assertSame(['addon.bookings_made', ['appointment' => 7, 'order' => null]], [$event['topic'], $event['data']]);
+    }
+
+    public function testAnAddOnsEventAboutATestOrderIsToldToNoWebhook(): void
+    {
+        $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
+        $order = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        $this->webhooks->create(new SaveWebhook('CRM', 'https://crm.example.com/hook', ['addon.bookings_made']), 7);
+        $this->shop->extensions->addOnEvents = [new EventDeclaration('bookings_made', 'A customer booked.', ['for' => 'int'], webhook: true, order: 'for')];
+        $announce = new AnnounceToWebhooks($this->webhooks, $this->shop->orderRecords, $this->shop->extensions);
+
+        $announce->addOnEvent(new AddOnEvent('bookings_made', [$order]));
+        self::assertSame(1, $this->jobs->jobs->pending(DeliverWebhook::TYPE), 'a real order\'s is told');
+        $this->jobs->runAll();
+        $record = $this->shop->orderRecords->find($order);
+        self::assertNotNull($record);
+        $record->markAsTest();
+        $announce->addOnEvent(new AddOnEvent('bookings_made', [$order]));
+
+        self::assertSame(0, $this->jobs->jobs->pending(DeliverWebhook::TYPE));
+    }
+
+    public function testAWebhookOfAPluginThatIsOffCanStillBeChangedAndSwitchedOff(): void
+    {
+        $hook = $this->webhooks->create(new SaveWebhook('CRM', 'https://crm.example.com/hook', ['addon.bookings_made']), 7);
+        $this->declared->exchangeArray([]);
+
+        self::assertFalse($this->webhooks->update($hook->id, new SaveWebhook('CRM', 'https://crm.example.com/hook', ['addon.bookings_made'], active: false), 7)->active);
+        $this->webhooks->update($hook->id, new SaveWebhook('CRM', 'https://crm.example.com/hook', [WebhookTopics::ORDER_PLACED]), 7);
+        $this->expectException(IntegrationRuleViolation::class);
+        $this->webhooks->update($hook->id, new SaveWebhook('CRM', 'https://crm.example.com/hook', ['addon.bookings_made']), 7);
     }
 
     public function testAWebhookGoesToHttpsAndToTopicsTheShopHas(): void

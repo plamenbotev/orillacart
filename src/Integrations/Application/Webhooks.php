@@ -73,7 +73,8 @@ final readonly class Webhooks
     {
         return $this->transactions->run(function () use ($id, $command, $by): WebhookView {
             $webhook = $this->get($id);
-            $this->knownTopics($command->topics);
+            // One it has already may be a plugin's that is off now: the webhook can still be changed or switched off.
+            $this->knownTopics(array_values(array_diff($command->topics, $webhook->topics())));
             $webhook->change($command->name, $command->url, $command->topics, $command->active, $by, $command->failureLimit);
             $this->webhooks->save($webhook);
 

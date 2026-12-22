@@ -64,6 +64,27 @@ describe( 'WebhooksCard', () => {
 		);
 	} );
 
+	it( 'lists the event of a plugin that is off, so it can be taken off the webhook', async () => {
+		mockedFetch.mockResolvedValue( {
+			webhooks: [
+				webhook( {
+					topics: [ 'order.placed', 'addon.bookings_made' ],
+				} ),
+			],
+			topics: { 'order.placed': 'Order placed' },
+		} );
+		render( <WebhooksCard /> );
+		await userEvent.click(
+			await screen.findByRole( 'button', { name: 'Edit' } )
+		);
+
+		expect(
+			screen.getByRole( 'checkbox', {
+				name: 'Of a plugin that is off (addon.bookings_made)',
+			} )
+		).toBeChecked();
+	} );
+
 	it( 'saves how many failed events in a row switch a webhook off', async () => {
 		mockedFetch.mockImplementation( ( options ) =>
 			Promise.resolve(

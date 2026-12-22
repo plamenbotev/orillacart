@@ -413,9 +413,11 @@ OrillaCart\Extension\Event\Asked::$question: OrillaCart\Extension\Event\Question
 OrillaCart\Extension\Event\Asked::__construct(OrillaCart\Extension\Event\Question $question): mixed
 OrillaCart\Extension\Event\EventDeclaration is final readonly class
 OrillaCart\Extension\Event\EventDeclaration::$name: string readonly
+OrillaCart\Extension\Event\EventDeclaration::$order: ?string readonly
 OrillaCart\Extension\Event\EventDeclaration::$says: string readonly
 OrillaCart\Extension\Event\EventDeclaration::$values: array readonly
-OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional): mixed
+OrillaCart\Extension\Event\EventDeclaration::$webhook: bool readonly
+OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional, bool $webhook = optional, ?string $order = optional): mixed
 OrillaCart\Extension\Event\Events is interface
 OrillaCart\Extension\Event\Events::announce(string $event, array $values = optional): void
 OrillaCart\Extension\Event\OnAddOnEvent is final readonly class

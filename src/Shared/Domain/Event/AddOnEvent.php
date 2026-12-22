@@ -13,7 +13,7 @@ final readonly class AddOnEvent implements PublicEvent
     public const string PREFIX = 'addon_';
 
     /** @param list<scalar|array<array-key, mixed>|null> $values */
-    public function __construct(private string $name, private array $values) {}
+    public function __construct(public string $name, private array $values) {}
 
     public function hookName(): string
     {

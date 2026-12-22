@@ -417,6 +417,8 @@ function WebhookForm( {
 }: WebhookFormProps ) {
 	const form = useForm( saved, { onError, scope } );
 	const { draft: webhook, busy } = form;
+	// What it was saved with and no active plugin has: still listed, so it can be taken off.
+	const gone = saved.topics.filter( ( topic ) => ! ( topic in topics ) );
 	return (
 		<form
 			className="orillacart-webhook__form"
@@ -452,7 +454,13 @@ function WebhookForm( {
 			/>
 			<fieldset>
 				<legend>{ __( 'Tells of', 'orillacart' ) }</legend>
-				{ Object.entries( topics ).map( ( [ topic, label ] ) => (
+				{ [
+					...Object.entries( topics ),
+					...gone.map( ( topic ): [ string, string ] => [
+						topic,
+						__( 'Of a plugin that is off', 'orillacart' ),
+					] ),
+				].map( ( [ topic, label ] ) => (
 					<CheckboxControl
 						key={ topic }
 						label={ `${ label } (${ topic })` }

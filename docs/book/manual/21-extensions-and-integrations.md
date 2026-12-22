@@ -136,6 +136,9 @@ something happens.
 | **Product changed** | A product is edited |
 | **Stock changed** | A count changes |
 
+Plugins may add events of their own, such as *A customer booked an appointment*; they stand in the same list, and
+leave it while the plugin is off. Before you tick one, ask the plugin's maker what it sends.
+
 Each event is sent to the address, signed with the webhook's secret, so that the receiver can check it truly
 came from your shop.
 

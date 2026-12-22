@@ -14,7 +14,8 @@ facts of the shop and of the page shown (1309);
 jobs that give up, limits, safe calls out, sealed settings (1310);
 the shop's cleaning of HTML and SVG, with word of what it took out (1311);
 routes finished, and the assistant (1312);
-words the owner translates (1313).
+words the owner translates (1313);
+a plugin's own event as a webhook (1315).
 
 ## Why
 
@@ -100,6 +101,8 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   plugins can then listen to them as to the shop's, and the assistant can list them. They are WordPress actions named
   `orillacart_addon_…`, so a plugin's name never meets one of the shop's, now or later. A plugin hears one by an
   attribute of its own, `#[OnAddOnEvent('…')]`: `OnEvent` takes a `ShopEvent`, and the API changes only by adding.
+  As a webhook (1315): only an event that says so, since its values then leave the shop. The owner picks it on the
+  webhooks screen, and what is sent is queued with the change, as for the shop's own. Test orders are told to none.
 
 ### Routes, admin screens, tables, personal data
 

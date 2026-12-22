@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Infrastructure\Events;
 
 use OrillaCart\Catalog\Domain\Event\ProductChanged;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Integrations\Application\Webhooks;
 use OrillaCart\Integrations\Application\WebhookTopics;
 use OrillaCart\Inventory\Domain\Event\StockChanged;
@@ -14,10 +15,12 @@ use OrillaCart\Ordering\Domain\Event\OrderPlaced;
 use OrillaCart\Ordering\Domain\Event\OrderRefunded;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
 use OrillaCart\Ordering\Domain\OrderRepository;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
+use OrillaCart\Shared\Extension\InstalledExtensions;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * Turns the shop's events into webhook deliveries, from the domain events themselves, inside the transaction
+ * Turns the shop's events, and those add-ons declare for webhooks, into webhook deliveries, from the domain events themselves, inside the transaction
  * they happen in: the delivery job is part of the change, so a process killed between the commit and the push
  * cannot lose it, and a change rolled back announces nothing. The data a webhook carries is what the event
  * announces to WordPress too (its hook arguments), so add-ons and webhooks see one and the same event. A test
@@ -25,7 +28,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  */
 final readonly class AnnounceToWebhooks
 {
-    public function __construct(private Webhooks $webhooks, private OrderRepository $orders) {}
+    public function __construct(private Webhooks $webhooks, private OrderRepository $orders, private InstalledExtensions $extensions) {}
 
     #[AsEventListener]
     public function orderPlaced(OrderPlaced $event): void
@@ -82,6 +85,22 @@ final readonly class AnnounceToWebhooks
     public function stockChanged(StockChanged $event): void
     {
         $this->webhooks->announce(WebhookTopics::STOCK_CHANGED, ['item' => $event->item, 'before' => $event->before, 'after' => $event->after]);
+    }
+
+    /** An add-on's own event, when it says webhooks may tell of it: its values by the names it declares. */
+    #[AsEventListener]
+    public function addOnEvent(AddOnEvent $event): void
+    {
+        $declared = array_find($this->extensions->addOnEvents(), static fn(EventDeclaration $one): bool => $one->name === $event->name);
+        if ($declared?->webhook !== true) {
+            return;
+        }
+        $values = array_combine(array_keys($declared->values), $event->hookArguments());
+        $order = $declared->order === null ? null : $values[$declared->order];
+        if (\is_int($order) && $this->test($order)) {
+            return;
+        }
+        $this->webhooks->announce(WebhookTopics::ADD_ON . $event->name, $values);
     }
 
     /** A test order is told to no other system (design 62). */

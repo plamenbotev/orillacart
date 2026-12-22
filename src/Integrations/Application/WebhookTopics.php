@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Integrations\Application;
 
-/** What webhooks can tell of: the shop's events, and those add-ons add (orillacart_webhook_topics). */
+/** What webhooks can tell of: the shop's events, those add-ons declare for webhooks, and topics they add (orillacart_webhook_topics). */
 interface WebhookTopics
 {
     public const string ORDER_PLACED = 'order.placed';
@@ -14,6 +14,8 @@ interface WebhookTopics
     public const string ORDER_DELETED = 'order.deleted';
     public const string PRODUCT_CHANGED = 'product.changed';
     public const string STOCK_CHANGED = 'stock.changed';
+    /** Before the name of an event an add-on declares for webhooks (EventDeclaration::$webhook). */
+    public const string ADD_ON = 'addon.';
     /** The test the screen sends: to one webhook, whatever its topics. */
     public const string PING = 'webhook.ping';
 

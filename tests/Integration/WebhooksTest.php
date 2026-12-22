@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 
 /**
  * Webhooks in a real WordPress: a change the shop announces reaches the webhooks that listen, through the
@@ -84,6 +85,30 @@ final class WebhooksTest extends RestTestCase
         self::assertIsArray($last);
         self::assertIsArray($last[1]['headers']);
         self::assertSame('webhook.ping', $last[1]['headers']['X-OrillaCart-Topic']);
+    }
+
+    public function testAnAddOnsEventIsPickedByWhatItSaysAndSentWithItsValues(): void
+    {
+        $this->actAs('administrator');
+        $topics = $this->data($this->request('GET', '/webhooks'))['topics'];
+        self::assertIsArray($topics);
+        self::assertSame('A customer booked an appointment.', $topics['addon.test_booked'] ?? null);
+        self::assertArrayNotHasKey('addon.test_lost', $topics, 'one that does not say webhooks may tell of it');
+        self::assertSame(201, $this->request('POST', '/webhooks', ['name' => 'CRM', 'url' => 'https://crm.example.com/hook', 'topics' => ['addon.test_booked']], nonce: true)->get_status());
+
+        $registry = TestAddOn::$registry;
+        self::assertNotNull($registry);
+        $registry->events()->announce('test_booked', ['appointment' => 7, 'order' => null]);
+        // The action is for topics that are no event: it cannot speak for one.
+        do_action('orillacart_send_webhook', 'addon.test_booked', ['appointment' => 8]);
+        self::assertSame([], $this->sent, 'not in the request');
+        $this->work();
+
+        self::assertCount(1, $this->sent);
+        [$url, $args] = $this->sent[0];
+        self::assertSame('https://crm.example.com/hook', $url);
+        self::assertIsString($args['body']);
+        self::assertSame(['appointment' => 7, 'order' => null], self::at(json_decode($args['body'], true), 'data'));
     }
 
     public function testAWebhookStopsWhenTheManagerItWasSavedByIsDemotedOrDeleted(): void

@@ -1839,7 +1839,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1312 | P2 | Routes of plugins finished: made at run time, answering with a status, headers, a file or a redirect, closed to API keys where the plugin says so, and usable by the assistant | |
 | ✅ | 1313 | P2 | Words of a plugin's own that the owner translates in the shop, WPML and Polylang included | |
 | ⬜ | 1314 | P2 | The other data of OrillaCart Extensions (its files, versions, runs and recordings) in tables of its own steps, written in the shop's transaction without the core's Doctrine; its records and fields are in the shop's store by then (1308) | |
-| ⬜ | 1315 | P2 | A plugin's own event can go out as a webhook in one step: it says so where it declares the event, and the owner picks it on the webhooks screen; today it takes a WordPress filter and an action beside the declaration | |
+| ✅ | 1315 | P2 | A plugin's own event can go out as a webhook in one step: it says so where it declares the event, and the owner picks it on the webhooks screen; today it takes a WordPress filter and an action beside the declaration | |
 
 ## Deliberately not carried over
 

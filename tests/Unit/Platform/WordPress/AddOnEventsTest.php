@@ -71,6 +71,8 @@ final class AddOnEventsTest extends TestCase
         yield 'a name with a capital' => [new EventDeclaration('Bookings', 'Booked.')];
         yield 'a name with a line after it' => [new EventDeclaration("bookings\n", 'Booked.')];
         yield 'nothing said' => [new EventDeclaration('bookings', ' ')];
+        yield 'an order it does not give' => [new EventDeclaration('bookings', 'Booked.', ['appointment' => 'int'], order: 'order')];
+        yield 'an order that is a text' => [new EventDeclaration('bookings', 'Booked.', ['for' => 'string'], order: 'for')];
         // As a plugin nobody checks writes them.
         yield 'a kind there is not' => [new EventDeclaration('bookings', 'Booked.', self::unchecked(['order' => 'Order']))];
         yield 'values without names' => [new EventDeclaration('bookings', 'Booked.', self::unchecked(['int']))];

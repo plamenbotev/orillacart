@@ -13,6 +13,7 @@ use OrillaCart\Extension\Cart\CheckedLine;
 use OrillaCart\Extension\Catalog\FindsProducts;
 use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Checkout\CheckoutField;
+use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
 use OrillaCart\Extension\Order\OrderColumn;
@@ -32,7 +33,7 @@ use OrillaCart\Extension\Staff\StaffRight;
  * sets a price), a cart rule (at most 50 of an item), an order action (which marks the order exported) and an order column,
  * an order filter and search, a product filter and search, routes and an admin screen with a staff right of its own
  * (RoutingAddOn), routes that answer files, redirects and the assistant (ToolingAddOn),
- * words to translate (WordyAddOn), and a say before the shop's changes (AskedAddOn).
+ * words to translate (WordyAddOn), an event webhooks may tell of, and a say before the shop's changes (AskedAddOn).
  */
 final class TestAddOn
 {
@@ -170,8 +171,10 @@ final class TestAddOn
             $registry->staffRight(new StaffRight('test_bookings', 'Bookings', 'Cancels test bookings.'));
             $registry->add(RoutingAddOn::class, static fn(): RoutingAddOn => new RoutingAddOn());
         }
-        $registry->words(new WordyAddOn());
         if ($registry->version() >= 42) {
+            $registry->event(new EventDeclaration('test_booked', 'A customer booked an appointment.', ['appointment' => 'int', 'order' => '?int'], webhook: true));
+            $registry->event(new EventDeclaration('test_lost', 'An appointment was lost.', ['appointment' => 'int']));
+            $registry->words(new WordyAddOn());
             $registry->add(ToolingAddOn::class, static fn(): ToolingAddOn => new ToolingAddOn());
             $registry->route(new Route('GET', '/test-shop/run-time', Access::Anyone), static fn(Request $request): array => ['method' => $request->method]);
             $registry->assistantText(new AssistantText('test-shop://guide', 'test_shop_guide', 'How bookings work', 'Read before moving bookings.', static fn(): string => '# Bookings'));
