@@ -69,6 +69,13 @@ final class PackagesRestTest extends RestTestCase
         $this->request('DELETE', '/extensions/kept', nonce: true);
     }
 
+    public function testWhoMayCallARouteIsShownAsItIs(): void
+    {
+        $shown = $this->data($this->request('POST', '/extensions', ['id' => 'asked', 'name' => 'Asked', 'files' => ['main.ocs' => "extension \"asked\" { name: \"Asked\" }\nroute GET \"/a\" { who: public } fn(request) { return {} }\nroute GET \"/b\" { who: account } fn(request) { return {} }\nroute GET \"/c\" { who: manager } fn(request) { return {} }\n"]], nonce: true));
+        self::assertSame(['public', 'account', 'manager'], array_column($this->rows($shown['routes']), 'who'));
+        $this->request('DELETE', '/extensions/asked', nonce: true);
+    }
+
     public function testTheExtensionsOwnTestsRunOverSavedOrSentFilesAndLeaveNoRecords(): void
     {
         $script = <<<'OCS'

@@ -59,7 +59,7 @@ listed with what it opens:
 - `customers: create`: shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose
 - `email: send`: shop.email.send: email in the shop's layout, from its address, five a run
 - `http: ["host.example", …]`: http.* calls to those hosts over HTTPS; the manager grants each host
-- `assets: serve`: the package's stylesheets and SVG under assets/ served to browsers, printed by asset() in its templates; a stylesheet styles the whole page it is on, the checkout included
+- `assets: serve`: the package's scripts, stylesheets and SVG under assets/, for the extension's frames: what a slot, a page, a block or an admin screen names under assets loads there, and never in the shop's own pages
 
 A function that needs one the extension was not granted is refused by the static check before, and by the
 runtime after. Nothing else is reachable: no PHP, no files, no queries, no WordPress. In a test's own

@@ -880,7 +880,7 @@ final readonly class PackageService implements StoppedExtensions
             $needs = $manifest->needs();
             $routes = [];
             foreach ($manifest->ofKind('route') as $declaration) {
-                $routes[] = ['method' => strtoupper($declaration['words'][0] ?? 'GET'), 'path' => '/' . trim((string) $declaration['name'], '/'), 'who' => \is_string($declaration['props']['who'] ?? null) ? $declaration['props']['who'] : 'manager'];
+                $routes[] = ['method' => strtoupper($declaration['words'][0] ?? 'GET'), 'path' => '/' . trim((string) $declaration['name'], '/'), 'who' => ScriptedRoutes::who($declaration)];
             }
         }
         $fields = $this->settingFields($package, $compiled);
