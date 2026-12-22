@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Installs the release zip on a clean WordPress (PHP 8.5, MySQL 8.4) in throwaway containers and
-# checks the whole lifecycle: activate, CLI, upgrade on an admin request, uninstall.
+# Installs the release zips on a clean WordPress (PHP 8.5, MySQL 8.4) in throwaway containers and
+# checks the whole lifecycle: activate, CLI, upgrade on an admin request, uninstall. OrillaCart Extensions and Network
+# Updates for OrillaCart are taken from beside the shop's zip, of the same version.
 #
 #   bin/smoke-test-release [dist/orillacart-<version>.zip]
 #
@@ -17,10 +18,15 @@ MYSQL_IMAGE="mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f
 WORDPRESS_IMAGE="wordpress@sha256:1065422531e9f1741e393ebd27e235a92edeb3336142b66d781ff5d8c90e0392" # wordpress:php8.5-apache
 WP_CLI_VERSION="2.12.0"
 WP_CLI_SHA256="ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c"
-# The zip is the one built when its checksum file says so.
-if [ -f "$ZIP.sha256" ]; then
-    (cd "$(dirname "$ZIP")" && sha256sum --quiet -c "$(basename "$ZIP").sha256") || { echo "FAIL: $ZIP does not match its checksum" >&2; exit 1; }
-fi
+EXTENSIONS_ZIP="${ZIP/orillacart-/orillacart-extensions-}"
+NETWORK_ZIP="${ZIP/orillacart-/orillacart-network-}"
+# Each zip is the one built when its checksum file says so.
+for file in "$ZIP" "$EXTENSIONS_ZIP" "$NETWORK_ZIP"; do
+    [ -f "$file" ] || { echo "FAIL: there is no $file" >&2; exit 1; }
+    if [ -f "$file.sha256" ]; then
+        (cd "$(dirname "$file")" && sha256sum --quiet -c "$(basename "$file").sha256") || { echo "FAIL: $file does not match its checksum" >&2; exit 1; }
+    fi
+done
 RUN="orillacart-smoke-$$"
 NET="$RUN-net"
 DB="$RUN-db"
@@ -74,6 +80,8 @@ echo "    WordPress $(wp core version), $(docker exec "$WP" php -r 'echo PHP_VER
 
 echo "==> Install and activate $(basename "$ZIP")"
 docker cp "$ZIP" "$WP:/tmp/orillacart.zip"
+docker cp "$EXTENSIONS_ZIP" "$WP:/tmp/orillacart-extensions.zip"
+docker cp "$NETWORK_ZIP" "$WP:/tmp/orillacart-network.zip"
 wp plugin install /tmp/orillacart.zip --activate > /dev/null
 [ "$(wp plugin get orillacart --field=status)" = "active" ] || fail "plugin is not active"
 grep -qx 'wp_orillacart_migrations' <<< "$(plugin_tables)" || fail "activation did not create the migrations table"
@@ -368,6 +376,26 @@ left="$(wp eval "
 [ "$left" = none ] || fail "deleting the German category left its English translation"
 wp plugin deactivate polylang --uninstall > /dev/null
 
+echo "==> OrillaCart Extensions"
+# It needs the shop, and WordPress knows which plugin that is.
+wp plugin deactivate orillacart > /dev/null
+wp plugin install /tmp/orillacart-extensions.zip > /dev/null
+wp plugin activate orillacart-extensions > /dev/null 2>&1 && fail "OrillaCart Extensions was switched on without the shop"
+wp plugin activate orillacart > /dev/null
+wp plugin activate orillacart-extensions > /dev/null || fail "OrillaCart Extensions was not switched on beside the shop"
+# As on small hosting: 128 MB for a request, and plugins the web server cannot write to.
+wp config set WP_MAX_MEMORY_LIMIT 128M > /dev/null
+[ "$(docker exec "$WP" php -r 'echo ini_get("memory_limit");')" = 128M ] || fail "PHP here does not have 128 MB"
+docker exec -u www-data "$WP" test ! -w /var/www/html/wp-content/plugins/orillacart-extensions || fail "the web server may write to the plugin"
+extensions() {
+    docker exec "$WP" curl -s -u "admin:$PASS" -X "$1" "http://localhost/?rest_route=/orillacart/v1/addons/extensions$2" -H 'Content-Type: application/json' -d "$3"
+}
+extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension \"smoke\" { name: \"Smoke\", version: \"1.0\", needs: { } }\nroute GET \"/sum\" { who: public } fn(request) { return { sum: 20 + 22 } }\n"}}' > /dev/null
+grep -q '"enabled"' <<< "$(extensions POST /smoke/enable '{"grant":[]}')" || fail "an extension was not enabled"
+answer="$(docker exec "$WP" curl -s 'http://localhost/?rest_route=/orillacart/v1/addons/x/smoke/sum')"
+[ "$answer" = '{"sum":42}' ] || fail "an extension's route answered $answer"
+wp plugin uninstall orillacart-extensions --deactivate > /dev/null
+
 echo "==> Uninstall"
 # Deleting the plugin keeps the shop's data unless its settings ask for it to go.
 remove_all_data() {
@@ -424,7 +452,7 @@ walked() {
     return 1
 }
 build="$(wp option get orillacart_version)"
-wp plugin activate orillacart/network --network > /dev/null
+wp plugin install /tmp/orillacart-network.zip --activate-network > /dev/null
 # An update brings a new build, and with it a new walk: forget the one the steps above finished.
 wp site option delete orillacart_network_upgrade > /dev/null
 wp --url=http://localhost/second/ option update orillacart_version 1.0.0 > /dev/null
@@ -446,7 +474,7 @@ plain="$(wp site create --slug=plain --porcelain)"
 wp site delete "$plain" --yes > /dev/null
 grep -qx 'wp_2_orillacart_countries' <<< "$(site_tables '2\_')" || fail "deleting another site took the second site's shop"
 wp --url=http://localhost/second/ plugin deactivate orillacart > /dev/null
-wp plugin deactivate orillacart/network --network > /dev/null
+wp plugin deactivate orillacart-network --network > /dev/null
 wp plugin activate orillacart --network > /dev/null
 wp plugin deactivate orillacart --network > /dev/null
 remove_all_data

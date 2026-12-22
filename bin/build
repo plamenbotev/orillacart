@@ -4,7 +4,9 @@
 # libraries prefixed under OrillaCart\Vendor, authoritative class map; and OrillaCart Extensions', a plugin of its own
 # (design 84), with its own libraries under OrillaCartExtensions\Vendor and its own compiled container.
 #
-#   bin/build            -> dist/orillacart-<version>.zip, dist/orillacart-extensions-<version>.zip
+# The third zip is the small plugin for networks (companions/orillacart-network), whose code is the shop's network.php.
+#
+#   bin/build            -> dist/orillacart-<version>.zip, dist/orillacart-extensions-<version>.zip, dist/orillacart-network-<version>.zip
 #   COMPOSER_BIN=... bin/build   (when composer is not on PATH)
 #
 # The .pot is written with WP-CLI (bin/make-pot); without a `wp` on PATH the phar is downloaded once into var/tools.
@@ -124,7 +126,8 @@ fi
 php "$ROOT/bin/check-build.php" "$OUT" "$EXTENSIONS_OUT"
 
 step "Zip"
-for plugin in orillacart orillacart-extensions; do
+cp -R "$ROOT/companions/orillacart-network" "$WORK/"
+for plugin in orillacart orillacart-extensions orillacart-network; do
     ZIP="$ROOT/dist/$plugin-$VERSION.zip"
     rm -f "$ZIP"
     (cd "$WORK" && zip -qr "$ZIP" "$plugin")

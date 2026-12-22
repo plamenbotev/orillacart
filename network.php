@@ -2,17 +2,10 @@
 
 declare(strict_types=1);
 
-/**
- * Plugin Name:       Network Updates for OrillaCart
- * Description:       Brings a network's OrillaCart shops up to date after an update and shows how it goes in the network admin, also when the main site does not run the shop. Not needed when OrillaCart is on for the whole network.
- * Version:           2.0.0-dev
- * Requires at least: 6.7
- * Requires PHP:      8.5
- * Network:           true
- * License:           GPL-3.0-or-later
- * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
- * Text Domain:       orillacart
- * Domain Path:       /languages
+/*
+ * The network's side of updates, for a network whose main site does not run the shop. The plugin "Network Updates for
+ * OrillaCart" (companions/orillacart-network) loads it: a plugin of its own, since WordPress takes one plugin of a folder for
+ * the folder's, the first when it installs a zip and the last when another plugin requires it (PLAN 1317).
  */
 
 defined('ABSPATH') || exit;

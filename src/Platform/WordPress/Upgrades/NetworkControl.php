@@ -12,13 +12,15 @@ use OrillaCart\Platform\WordPress\Translations;
  * The network's side of an update, on the main site: it begins the walk (NetworkUpgrades), runs its batches as the
  * main site's scheduled task and tells the super admins in the network admin how it goes. It needs none of a
  * shop's services, so it runs where the main site has no shop: from the shop when it is on for the whole network,
- * or else from the bundled "Network Updates for OrillaCart" plugin (network.php).
+ * or else from the small plugin "Network Updates for OrillaCart" (network.php).
  */
 final class NetworkControl
 {
     private const string RETRY = 'orillacart_retry_network_upgrade';
     /** How long a scheduled batch goes on: well within a web request's time. */
     private const int BATCH_SECONDS = 20;
+    /** "Network Updates for OrillaCart", as WordPress names it. */
+    private const string PLUGIN = 'orillacart-network/orillacart-network.php';
     /** The failed sites the notice names. */
     private const int NAMED = 5;
 
@@ -149,7 +151,7 @@ final class NetworkControl
         }
         printf(
             '<div class="notice notice-info"><p>%1$s <code>%2$s</code></p></div>',
-            esc_html__('OrillaCart is bringing the network\'s shops up to date after an update. To follow it in the network admin, activate "Network Updates for OrillaCart" for the network; to do them all now, run', 'orillacart'),
+            esc_html__('OrillaCart is bringing the network\'s shops up to date after an update. To follow it in the network admin, install "Network Updates for OrillaCart" and activate it for the network; to do them all now, run', 'orillacart'),
             esc_html('wp orillacart migrate --network'),
         );
     }
@@ -162,7 +164,7 @@ final class NetworkControl
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
         $shop = plugin_basename(self::$pluginFile);
-        if (is_plugin_active_for_network($shop) || is_plugin_active_for_network(plugin_basename(\dirname(self::$pluginFile) . '/network.php'))) {
+        if (is_plugin_active_for_network($shop) || is_plugin_active_for_network(self::PLUGIN)) {
             return true;
         }
         $main = get_blog_option(get_main_site_id(), 'active_plugins');

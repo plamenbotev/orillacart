@@ -32,8 +32,8 @@ The first request after the update brings the shop's tables up to date; one requ
 on. On a large shop, run `wp orillacart migrate` right after updating instead, so no visitor's request does the
 work. If the update fails, the admin screens say why and offer to try again; `wp orillacart migrate` does too.
 On a network, each shop upgrades on its own first request, and the network goes through the quiet ones in the
-background; the network admin shows how far it is. When the shop is on for some sites only, activate the bundled
-"Network Updates for OrillaCart" plugin for the network to follow it there; it also removes a shop's tables when its site is deleted. `wp orillacart migrate --network` upgrades every shop at once.
+background; the network admin shows how far it is. When the shop is on for some sites only, install the small plugin
+"Network Updates for OrillaCart", released beside the shop, and activate it for the network to follow it there; it also removes a shop's tables when its site is deleted. `wp orillacart migrate --network` upgrades every shop at once.
 
 = Does the shop issue invoices? =
 

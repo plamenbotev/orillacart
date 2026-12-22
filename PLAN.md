@@ -1760,9 +1760,9 @@ proved with an example companion in the tests, then the move.
 | ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
 | ➖ | 1260 | P2 | A check that what companions use of the core does not change within a minor series, as the add-on API's check does, so a fix release of the core never switches a companion off | |
 | ✅ | 1270 | P1 | A site with companions loads the container their release compiled with the core it came with, so it builds nothing; with other versions it builds one, with the memory raised first, and writes it to a private temporary folder when no cache folder is writable, instead of running on the builder, which breaks in the release. The release's check loads the companion's container | |
-| ⬜ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Decided 2026-12-22 (easiest to secure, nothing new runs): keep the header out, and let the extensions plugin say on the plugins screen that it needs OrillaCart | |
-| ⬜ | 1272 | P3 | The extensions plugin still uses the shop's words and translation files; give it its own text domain and translation files, so it can be translated and shipped apart | |
-| ⬜ | 1273 | P2 | Try the two release zips on a site with 128 MB of memory and a plugin folder it cannot write to, with the versions matched and with the core a version ahead | |
+| ✅ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Decided 2026-12-22 (easiest to secure, nothing new runs): keep the header out, and let the extensions plugin say on the plugins screen that it needs OrillaCart. Settled by 1316 and 1317: it says \"Requires Plugins: orillacart\" and WordPress finds the shop | |
+| ✅ | 1272 | P3 | The extensions plugin still uses the shop's words and translation files; give it its own text domain and translation files, so it can be translated and shipped apart. Done with 1305 | |
+| ✅ | 1273 | P2 | Try the two release zips on a site with 128 MB of memory and a plugin folder it cannot write to, with the versions matched and with the core a version ahead. The release's smoke test does the first part now; versions need not match since 1305 | |
 | ➖ | 1274 | P2 | A container for each plugin joined by a registry: not done (2026-12-22, easiest to secure). It would make hundreds of core services public; one container per request, compiled at release, keeps them private and runs every check when it is built | |
 
 ## Scripts without generated code (design 82, 2026-12-22)
@@ -1841,6 +1841,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1314 | P2 | The other data of OrillaCart Extensions (its files, versions, runs and recordings) in tables of its own steps, written in the shop's transaction without the core's Doctrine; its records and fields are in the shop's store by then (1308) | |
 | ✅ | 1315 | P2 | A plugin's own event can go out as a webhook in one step: it says so where it declares the event, and the owner picks it on the webhooks screen; today it takes a WordPress filter and an action beside the declaration | |
 | ✅ | 1316 | P1 | WordPress would not turn on any plugin that says it needs OrillaCart: it took the second plugin of the shop's folder, "OrillaCart Network", for the shop. Renamed "Network Updates for OrillaCart", it comes before the shop in WordPress's list, where the last one counts; a test keeps it so. Found with the starter plugin (1304) | |
+| ✅ | 1317 | P1 | Installing the shop from its zip turned on "Network Updates for OrillaCart" and not the shop: WordPress turns on the first plugin of a folder, and takes the last for the one another plugin requires, so no name serves both (1316). It is a plugin of its own now, with a zip of its own; a folder holds one plugin, held by a test | |
 
 ## Deliberately not carried over
 

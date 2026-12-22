@@ -150,7 +150,8 @@ jobs:
       - name: The test site runs the zip
         run: |
           unzip -q dist/orillacart-[0-9]*.zip -d dist
-          printf '{\n  "plugins": ["./dist/orillacart"]\n}\n' > .wp-env.override.json
+          unzip -q dist/orillacart-extensions-[0-9]*.zip -d dist
+          printf '{\n  "plugins": ["./dist/orillacart", "./dist/orillacart-extensions"]\n}\n' > .wp-env.override.json
       - run: npx wp-env start
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e

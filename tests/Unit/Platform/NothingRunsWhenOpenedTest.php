@@ -23,7 +23,7 @@ final class NothingRunsWhenOpenedTest extends TestCase
 {
     private const string EXTENSIONS = 'companions/orillacart-extensions';
     /** What bin/build ships of the repository's own PHP: these files and folders. */
-    private const array SHIPPED = ['orillacart.php', 'network.php', 'uninstall.php', 'src', 'config', 'migrations', 'templates', 'build', self::EXTENSIONS . '/orillacart-extensions.php', self::EXTENSIONS . '/orillacart-companion.php', self::EXTENSIONS . '/uninstall.php', self::EXTENSIONS . '/src', self::EXTENSIONS . '/config', self::EXTENSIONS . '/migrations'];
+    private const array SHIPPED = ['orillacart.php', 'network.php', 'uninstall.php', 'src', 'config', 'migrations', 'templates', 'build', self::EXTENSIONS . '/orillacart-extensions.php', self::EXTENSIONS . '/uninstall.php', self::EXTENSIONS . '/src', self::EXTENSIONS . '/config', 'companions/orillacart-network'];
 
     public function testEveryShippedFileDoesNothingWhenOpenedOutsideWordPress(): void
     {

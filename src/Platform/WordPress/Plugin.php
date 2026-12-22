@@ -199,7 +199,8 @@ final class Plugin
     private static function followDeletedPlugins(PluginContext $context): void
     {
         add_action('deleted_plugin', static function (string $plugin, bool $deleted) use ($context): void {
-            if (!$deleted) {
+            // The shop itself: its uninstall has done its part, and its classes are gone by now (bin/smoke-test-release).
+            if (!$deleted || $plugin === plugin_basename($context->pluginFile)) {
                 return;
             }
             foreach (is_multisite() ? get_sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()] as $siteId) {
