@@ -12,7 +12,8 @@ final class ProviderUnavailable extends \RuntimeException
 {
     public function __construct(
         public readonly string $provider,
-        string $detail,
+        /** What went wrong, without the provider's name. Since version 42. */
+        public readonly string $detail,
         ?\Throwable $previous = null,
     ) {
         parent::__construct(\sprintf('%s: %s', $provider, $detail), 0, $previous);

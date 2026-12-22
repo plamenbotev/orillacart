@@ -30,7 +30,7 @@ final readonly class TransientRateLimiter implements RateLimiter
 {
     private const string CACHE_GROUP = 'orillacart_rate_limits';
 
-    /** @var array<string, array{int, int}> */
+    /** @var array<string, array{int, int}> the shop's own; the add-ons' are given with each hit (AddOnLimits) */
     private const array LIMITS = [
         'accounts' => [5, 3600],
         // Account emails to one address from one caller, and from everyone: the shop's mail is not a way to flood
@@ -80,25 +80,12 @@ final readonly class TransientRateLimiter implements RateLimiter
         'email_confirmed' => [20, 3600],
         // Each asks a payment provider or courier, with the shop's keys.
         'settings_tests' => [20, 600],
-        // Each extension's public routes that change something, per caller (design 74): what a firewall cannot
-        // tell from use, codes tried one after another, the extension's email and HTTP allowance spent by one
-        // visitor. Its reads and signed-in callers are not counted, as the shop's own are not. 1200 is two a
-        // second for ten minutes, as many as a payment provider's webhooks may send: services post to routes too.
-        'extension_public' => [1200, 600],
-        // What anyone may change through a PHP add-on's routes (design 84), per caller, for the same reasons.
+        // What anyone may change through a PHP add-on's routes (design 84), per caller: codes tried one after
+        // another, mail sent by one visitor. 1200 is two a second for ten minutes: services post to routes too.
         'addon_public' => [1200, 600],
         // Shoppers' agents' changes to checkout sessions (design 75), per caller: two a second for ten minutes. An
         // agent's platform calls from few addresses for many shoppers; reads are not counted.
         'ucp' => [1200, 600],
-        // An anonymous caller's failures of an extension counted towards stopping it: one an hour each.
-        'extension_failures' => [1, 3600],
-        // What one extension's scripts send out, all their runs together.
-        'extension_emails' => [50, 3600],
-        'extension_http' => [500, 3600],
-        // Jobs pushed: a job that pushes itself, or a public route that pushes, stops here; high enough for a job
-        // per order in a shop's busiest hour (orillacart_rate_limits changes it).
-        'extension_jobs' => [10000, 3600],
-        'extension_orders' => [500, 3600],
         // OAuth for AI assistants: anyone may register an app or ask for tokens.
         'oauth_register' => [20, 3600],
         // And from the network around the caller (an IPv6 /48, an IPv4 /24): the unconnected apps the shop keeps

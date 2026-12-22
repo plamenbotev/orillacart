@@ -44,7 +44,6 @@ OrillaCart\Shared\Domain\Text
 OrillaCart\Shared\Extension\ExtensionFieldValues
 OrillaCart\Shared\Extension\InstalledExtensions
 OrillaCart\Shared\Extension\Registrant
-OrillaCart\Shared\Extension\SettingValues
 OrillaCart\Shared\Http\HttpException
 OrillaCart\Shared\Http\Input\PathParameter
 OrillaCart\Shared\Http\Input\RequestMapper
@@ -57,9 +56,6 @@ OrillaCart\Shared\Http\Routing\Route
 OrillaCart\Shared\Http\Routing\RouteDefinition
 OrillaCart\Shared\Http\Routing\Tool
 OrillaCart\Shared\Http\Security\Authorization
-OrillaCart\Shared\Http\Security\CallerKeys
-OrillaCart\Shared\Http\Security\ClientAddress
-OrillaCart\Shared\Http\Security\RateLimiter
 OrillaCart\Shared\I18n\PluralForms
 OrillaCart\Shared\I18n\Translations
 OrillaCart\Shared\Lifecycle\Languages
@@ -88,7 +84,6 @@ OrillaCart\Shared\WordPress\CliCommand
 OrillaCart\Shared\WordPress\HealthCheck
 OrillaCart\Shared\WordPress\HealthStatus
 OrillaCart\Shared\WordPress\MenuGroup
-OrillaCart\Shared\WordPress\OutboundRequests
 OrillaCart\Shared\WordPress\RolledBackObjectCache
 OrillaCart\Shared\WordPress\ScheduledTask
 OrillaCart\Shared\WordPress\ShopMenu

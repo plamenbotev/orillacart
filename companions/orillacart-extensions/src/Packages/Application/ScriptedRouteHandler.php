@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
@@ -11,7 +12,6 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\HttpException;
-use OrillaCart\Shared\Http\Security\RateLimiter;
 
 /**
  * Answers a scripted route: finds the extension and declaration a method and path are for, runs the handler with
@@ -22,11 +22,11 @@ use OrillaCart\Shared\Http\Security\RateLimiter;
  */
 final readonly class ScriptedRouteHandler
 {
-    public function __construct(private ScriptedRoutes $routes, private ScriptRunner $runner, private ?RateLimiter $limits = null) {}
+    public function __construct(private ScriptedRoutes $routes, private ScriptRunner $runner, private ?Limits $limits = null) {}
 
     /**
      * @param array<string, mixed> $request as the script sees it
-     * @param string|null          $caller  who sent it over HTTP ("user:7", "ip:203.0.113.7"); null for the
+     * @param string|null          $caller  who sent it over HTTP (Limits::visitor()); null for the
      *                                      assistant's tools, which are no request to the route
      *
      * @throws HttpException 429 for a caller over the route's limit
@@ -97,7 +97,7 @@ final readonly class ScriptedRouteHandler
     }
 
     /**
-     * The route's own limit counts it alone (a site's filter of extension_route overrides every route's); the shop's (TransientRateLimiter's extension_public) counts all of
+     * The route's own limit counts it alone (a site's filter of extension_route overrides every route's); the shop's (extension_public) counts all of
      * the extension's public writes together, so a busy one leaves the others theirs.
      *
      * @param int|false|null $limit as the route declares it
@@ -109,7 +109,7 @@ final readonly class ScriptedRouteHandler
         }
         $wait = $limit === null
             ? $this->limits->hit(ScriptedRoutes::GUARD_PUBLIC, 'ext:' . $extension . '|' . $caller)
-            : $this->limits->hit(ScriptedRoutes::GUARD_ROUTE, 'route:' . md5($extension . ' ' . $route) . '|' . $caller, [$limit, ScriptedRoutes::LIMIT_SECONDS]);
+            : $this->limits->hit(ScriptedRoutes::GUARD_ROUTE, 'route:' . md5($extension . ' ' . $route) . '|' . $caller, $limit);
         if ($wait !== null) {
             throw new HttpException(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait]);
         }

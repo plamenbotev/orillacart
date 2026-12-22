@@ -18,6 +18,12 @@ final readonly class AddedMethod
         return $this->method->invoke($this->added->object(), ...($this->method->isVariadic() ? $arguments : \array_slice($arguments, 0, $this->method->getNumberOfParameters())));
     }
 
+    /** @return list<string> what it takes, by name and in order; without a last one that takes the rest */
+    public function parameters(): array
+    {
+        return array_values(array_map(static fn(\ReflectionParameter $taken): string => $taken->getName(), array_filter($this->method->getParameters(), static fn(\ReflectionParameter $taken): bool => !$taken->isVariadic())));
+    }
+
     /** Where it is, for the log and the jobs screen. */
     public function name(): string
     {

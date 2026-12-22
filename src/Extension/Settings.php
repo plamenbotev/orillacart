@@ -27,6 +27,17 @@ final readonly class Settings
         return ($this->values[$key] ?? false) === true;
     }
 
+    /**
+     * The first required setting of these without a value: what a gateway or courier says it is not ready for
+     * (since version 42).
+     *
+     * @param list<Setting> $fields
+     */
+    public function missing(array $fields): ?Setting
+    {
+        return array_find($fields, fn(Setting $field): bool => $field->required && ($this->values[$field->key] ?? '') === '');
+    }
+
     /** @return array<string, string|bool> */
     public function all(): array
     {

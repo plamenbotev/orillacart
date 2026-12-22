@@ -138,7 +138,7 @@ final class ScriptedRoutesTest extends RestTestCase
 
     public function testOnlyAVisitorsFormsAreCountedEachExtensionsApartAndARoutesOwnAlone(): void
     {
-        $limits = static fn(array $limits): array => ['extension_public' => [2, 600]] + $limits;
+        $limits = static fn(array $limits): array => ['addon:extension_public' => [2, 600]] + $limits;
         add_filter('orillacart_rate_limits', $limits);
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         try {

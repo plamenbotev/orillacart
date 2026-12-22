@@ -13,7 +13,7 @@ namespace OrillaCart\Packages\Application;
 interface AnonymousCaller
 {
     /**
-     * @return string|null "user:7" for a customer, "ip:…" for a visitor; null for a manager, a background job, the
+     * @return string|null a key of their own for a customer or a visitor (Limits::visitor()); null for a manager, a background job, the
      *                     command line or a scheduled task, whose failures all count
      */
     public function who(): ?string;

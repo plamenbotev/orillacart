@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\ExtensionTranslations;
 use OrillaCart\Packages\Application\ExtensionWordTypes;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
@@ -24,6 +25,8 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
+use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
@@ -37,6 +40,8 @@ use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
@@ -132,8 +137,8 @@ final class PackageHostMemoryTest extends TestCase
         $repository = self::repository();
         $packages = self::packages($repository, $clock);
         $limiter = new CountingRateLimiter();
-        $limiter->limits = [HourlyQuota::HTTP => 0, HourlyQuota::JOBS => 0, HourlyQuota::EMAILS => 0, HourlyQuota::ORDERS => 0];
-        $quota = new HourlyQuota($limiter);
+        $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $namespaces = [
             new ObjectFunctions(self::store(), new ObjectDefinitions($packages), new InMemoryAccounts(), new ImmediateTransactions(), $clock),
@@ -149,7 +154,7 @@ final class PackageHostMemoryTest extends TestCase
             }, self::views()),
             new ViewFunctions(self::views(), new AllowListHtmlCleaner()),
             new TextFunctions(self::words($repository)),
-            new HttpFunctions($quota),
+            new HttpFunctions($quota, new AddOnRequests()),
             new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock),
         ];
 
@@ -290,7 +295,7 @@ final class PackageHostMemoryTest extends TestCase
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
 
-        return new PackageService($repository, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $clock, new NullLogger(), new ImmediateTransactions());
+        return new PackageService($repository, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $clock, new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
     }
 
     /** The extension's records: what is written comes back as it was given, nothing is found. */

@@ -27,7 +27,7 @@ final class ScriptedRoutes implements DynamicRoutes
      * limit). The count is each extension's, in ScriptedRouteHandler.
      */
     public const string GUARD = 'extension_forms';
-    /** Each extension's public routes that change something, per caller (TransientRateLimiter has the limit). */
+    /** Each extension's public routes that change something, per caller (ExtensionLimits has the limit). */
     public const string GUARD_PUBLIC = 'extension_public';
     /** A route that declares its own `limit`, counted alone. */
     public const string GUARD_ROUTE = 'extension_route';

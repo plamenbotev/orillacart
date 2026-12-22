@@ -197,7 +197,7 @@ final readonly class CarrierService
         $method = $this->methods->get($command->method);
         $saved = $carrier->method() === $command->method ? $carrier->methodSettings() : [];
         $settings = SettingValues::accept($method->settings(), $saved, $command->methodSettings, $method->name());
-        $missing = $command->active ? SettingValues::missing($method->settings(), $settings) : null;
+        $missing = $command->active ? new Settings($settings)->missing($method->settings()) : null;
         if ($missing !== null) {
             throw new ShippingRuleViolation('%1$s needs "%2$s" before the carrier can be turned on.', 'orillacart_shipping_method_incomplete', values: [$method->name(), $missing->label]);
         }

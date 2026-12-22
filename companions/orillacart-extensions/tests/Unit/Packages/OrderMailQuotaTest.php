@@ -8,8 +8,10 @@ use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\NewOrderRequest;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
@@ -18,6 +20,7 @@ use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use PHPUnit\Framework\TestCase;
 
 /** An order an extension places with the customer emailed sends mail as shop.email.send does, and is held to the same caps. */
@@ -116,7 +119,7 @@ final class OrderMailQuotaTest extends TestCase
         $registry = self::createStub(Registry::class);
         $registry->method('orderCreation')->willReturn($orders);
         $limiter = new class (function (string $guard): void {
-            $this->hits[] = $guard;
+            $this->hits[] = substr($guard, \strlen(AddOnLimits::PREFIX));
         }) implements RateLimiter {
             public function __construct(private readonly \Closure $record) {}
 
@@ -127,7 +130,7 @@ final class OrderMailQuotaTest extends TestCase
                 return null;
             }
         };
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock());
 
         return new Context(HostCatalog::of($functions->functions()), $budget ?? new Budget(), new Grant('placer', $permissions));
     }

@@ -22,6 +22,7 @@ use OrillaCart\Scripting\Application\Dto\TestResult;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
@@ -265,6 +266,6 @@ final class PackageChangesInTransactionsTest extends TestCase
             {
                 $this->logged[] = (string) $message;
             }
-        }, $transactions, runs: $runs);
+        }, $transactions, runs: $runs, settingRules: PlainSettingRules::make());
     }
 }

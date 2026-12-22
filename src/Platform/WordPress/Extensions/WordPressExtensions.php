@@ -15,6 +15,7 @@ use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Extension\Admin\AdminScreen;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Background\Interval;
+use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
@@ -40,6 +41,8 @@ use OrillaCart\Extension\Event\Question;
 use OrillaCart\Extension\Event\ShopEvent;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
+use OrillaCart\Extension\Limit\Limits;
+use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Log;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Notifications\Emails;
@@ -55,6 +58,9 @@ use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Extension\Security\HoldsSecrets;
+use OrillaCart\Extension\Security\Secrets;
+use OrillaCart\Extension\SettingRules;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shop;
 use OrillaCart\Extension\Staff\StaffRight;
@@ -67,6 +73,7 @@ use OrillaCart\Extension\Storefront\Templates;
 use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
 use OrillaCart\Extension\Tax\TaxProvider;
 use OrillaCart\Extension\Version;
+use OrillaCart\Extension\Web\Requests;
 use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
@@ -121,6 +128,10 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
      * @param \Closure(): Shop           $shop           a closure, as orders (design 84)
      * @param \Closure(): Page           $page           a closure, as orders (design 84)
+     * @param \Closure(): Limits         $limits         a closure: it needs this registry (design 84)
+     * @param \Closure(): Requests       $web            a closure, as orders (design 84)
+     * @param \Closure(): Secrets        $secrets        a closure, as orders (design 84)
+     * @param \Closure(): SettingRules   $settingRules   a closure, as orders (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -160,6 +171,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $shop,
         #[AutowireServiceClosure(ShownPage::class)]
         private readonly \Closure $page,
+        #[AutowireServiceClosure(AddOnLimits::class)]
+        private readonly \Closure $limits,
+        #[AutowireServiceClosure(AddOnRequests::class)]
+        private readonly \Closure $web,
+        #[AutowireServiceClosure(AddOnSecrets::class)]
+        private readonly \Closure $secrets,
+        #[AutowireServiceClosure(AddOnSettingRules::class)]
+        private readonly \Closure $settingRules,
         #[AutowireServiceClosure(HookRegistrar::class)]
         private readonly \Closure $hooks,
         /** @var iterable<Registrant> */
@@ -709,6 +728,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return $this->parts->calls[$call] ?? null;
     }
 
+    /** What the call's job says of itself; null for a call that is no job's. */
+    public function job(string $call): ?Job
+    {
+        $this->collect();
+
+        return $this->parts->jobs[$call] ?? null;
+    }
+
     /** @return list<AddedMethod> the add-ons' methods to ask before a change */
     public function asked(Question $question): array
     {
@@ -735,18 +762,85 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function shop(): Shop
     {
-        $shop = ($this->shop)();
-        \assert($shop instanceof Shop);
-
-        return $shop;
+        return self::given($this->shop, Shop::class);
     }
 
     public function page(): Page
     {
-        $page = ($this->page)();
-        \assert($page instanceof Page);
+        return self::given($this->page, Page::class);
+    }
 
-        return $page;
+    public function limits(): Limits
+    {
+        return self::given($this->limits, Limits::class);
+    }
+
+    public function web(): Requests
+    {
+        return self::given($this->web, Requests::class);
+    }
+
+    public function secrets(): Secrets
+    {
+        return self::given($this->secrets, Secrets::class);
+    }
+
+    public function settingRules(): SettingRules
+    {
+        return self::given($this->settingRules, SettingRules::class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param \Closure(): mixed $make
+     * @param class-string<T>   $kind
+     *
+     * @return T
+     */
+    private static function given(\Closure $make, string $kind): object
+    {
+        $given = $make();
+
+        return $given instanceof $kind ? $given : throw new \LogicException(\sprintf('The shop has no %s to give.', $kind));
+    }
+
+    public function rateLimit(RateLimit $limit): void
+    {
+        if (isset($this->parts->limits[$limit->name])) {
+            // Not one left out: each add-on's tries would count against the other's.
+            throw new \LogicException(\sprintf('The limit "%s" is another\'s already.', $limit->name));
+        }
+        if ($this->accepts('rate limit', $limit->name, null, $limit)) {
+            $this->parts->limits[$limit->name] = $limit;
+        }
+    }
+
+    public function limitNamed(string $name): ?RateLimit
+    {
+        $this->collect();
+
+        return $this->parts->limits[$name] ?? null;
+    }
+
+    public function holdsSecrets(HoldsSecrets $holder): void
+    {
+        $id = $holder->id();
+        if (isset($this->parts->secretHolders[$id])) {
+            // Not one left out: what it keeps would stay sealed with an old key, and nobody would hear of it.
+            throw new \LogicException(\sprintf('The id "%s" of who holds secrets is another\'s already.', $id));
+        }
+        if ($this->accepts('holder of secrets', $id, null, $holder)) {
+            $this->parts->secretHolders[$id] = $holder;
+        }
+    }
+
+    /** @return list<HoldsSecrets> */
+    public function secretHolders(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->secretHolders);
     }
 
     public function log(): Log

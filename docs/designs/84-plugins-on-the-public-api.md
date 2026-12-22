@@ -10,7 +10,8 @@ admin screens (1301);
 a plugin's own tables, and saving together with the shop (1302);
 personal data (1303);
 events of a plugin's own (1300);
-facts of the shop and of the page shown (1309).
+facts of the shop and of the page shown (1309);
+jobs that give up, limits, safe calls out, sealed settings (1310).
 
 ## Why
 

@@ -106,6 +106,11 @@ final class AddedClass
                 // Not one left out: what this add-on then pushed would run the other's.
                 throw new \LogicException(\sprintf('The job "%s" of %s() has the name of %s().', $says->name, $method->name(), $parts->calls[$call]->name()));
             }
+            $unknown = array_diff($says->shows, $method->parameters());
+            if ($unknown !== []) {
+                throw new \LogicException(\sprintf('The job "%s" shows "%s", which %s() does not take.', $says->name, implode('", "', $unknown), $method->name()));
+            }
+            $parts->jobs[$call] = $says;
         } else {
             if ($reflected->getNumberOfRequiredParameters() > 0) {
                 throw new \LogicException(\sprintf('%s() runs on a schedule, which gives it no arguments.', $method->name()));

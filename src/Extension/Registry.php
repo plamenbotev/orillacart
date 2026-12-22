@@ -29,6 +29,8 @@ use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Event\Events;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
+use OrillaCart\Extension\Limit\Limits;
+use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
@@ -42,6 +44,8 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
+use OrillaCart\Extension\Security\HoldsSecrets;
+use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -52,6 +56,7 @@ use OrillaCart\Extension\Storefront\TemplateFilter;
 use OrillaCart\Extension\Storefront\Templates;
 use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
 use OrillaCart\Extension\Tax\TaxProvider;
+use OrillaCart\Extension\Web\Requests;
 
 /**
  * Where add-ons register what they bring. The shop passes it once per request, when it first needs something
@@ -232,6 +237,24 @@ interface Registry
 
     /** Which page of the site the request shows: a product's, a category's, a private one. Since version 42. */
     public function page(): Page;
+
+    /** A limit of the add-on's own on how often something may be done; one of another's name leaves the add-on out. Since version 42. */
+    public function rateLimit(RateLimit $limit): void;
+
+    /** Counts what the add-ons' limits are about, by visitor or by anything else. Since version 42. */
+    public function limits(): Limits;
+
+    /** Calls to other servers whose address somebody typed: to public ones only. Since version 42. */
+    public function web(): Requests;
+
+    /** Seals the keys and passwords an add-on keeps, as the shop seals its own. Since version 42. */
+    public function secrets(): Secrets;
+
+    /** The sealed values an add-on keeps itself, so they follow a new key of the site's. Since version 42. */
+    public function holdsSecrets(HoldsSecrets $holder): void;
+
+    /** The shop's rules for settings, for those an add-on keeps and shows itself. Since version 42. */
+    public function settingRules(): SettingRules;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

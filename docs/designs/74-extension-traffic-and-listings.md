@@ -24,7 +24,7 @@ minutes, two a second, as many as the shop takes of a payment provider's webhook
 is not turned away. A route sets `limit: 20` (counted for it alone: a route that checks a code) or `limit: none`. A
 caller is its account when signed in, else its address (an IPv6 /64). The shared ceiling of all extensions, and
 the counts of account and manager routes (652), are gone. A site's `orillacart_rate_limits` changes
-`extension_public`, and `extension_route` for every route's own limit, but cannot switch them off. Public writes
+`addon:extension_public`, and `addon:extension_route` for every route's own limit, but cannot switch them off. Public writes
 still pass the site's human check; reads and signed-in callers no longer do.
 
 **A read the route keeps.** `cache: seconds` (up to 3 600) on a public GET route answers a visitor from what an

@@ -15,10 +15,13 @@ use OrillaCart\Notifications\Application\SendEmailConfirmation;
 use OrillaCart\Notifications\Application\SendNewsletterConfirmation;
 use OrillaCart\Ordering\Application\RecordTaxes;
 use OrillaCart\Packages\Application\ExtensionJobHandler;
+use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Returns\Application\SendWithdrawalAcknowledgements;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * PLAN 1163: the jobs screens, open to staff who may only see the settings, show of a job's payload and unique key
@@ -52,7 +55,8 @@ final class JobsShowPayloadTest extends TestCase
     #[DataProvider('everyHandler')]
     public function testAHandlerShowsNoneOfWhatIsPrivate(string $class): void
     {
-        $handler = new \ReflectionClass($class)->newInstanceWithoutConstructor();
+        // An add-on's job shows what the add-on says (AddOnJobRulesTest), so this one asks the registry.
+        $handler = $class === RunAddOnWork::class ? new RunAddOnWork(LoneRegistry::with(new NullLogger())) : new \ReflectionClass($class)->newInstanceWithoutConstructor();
         self::assertInstanceOf(ShowsPayload::class, $handler);
         self::assertInstanceOf(JobHandler::class, $handler);
 

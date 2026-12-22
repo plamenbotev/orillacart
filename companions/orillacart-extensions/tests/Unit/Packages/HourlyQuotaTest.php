@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Platform\WordPress\Security\TransientRateLimiter;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
@@ -14,6 +14,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use PHPUnit\Framework\TestCase;
 
 /** An extension's mail and HTTP calls are capped per hour across its runs; a run's host time counts against it. */
@@ -32,7 +33,7 @@ final class HourlyQuotaTest extends TestCase
                 return $this->hits[$guard . '|' . $caller] > 2 ? 600 : null;
             }
         };
-        $quota = new HourlyQuota($limiter);
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
         $mailer = new Context(HostCatalog::of([]), new Budget(), new Grant('mailer'));
         $other = new Context(HostCatalog::of([]), new Budget(), new Grant('other'));
 
@@ -49,13 +50,18 @@ final class HourlyQuotaTest extends TestCase
             self::assertSame('The extension made its emails for this hour; try again in 10 minutes', $e->getMessage());
             self::assertSame(['retry_after' => 600], $e->data);
         }
-        self::assertSame(['extension_emails|extension:mailer' => 3, 'extension_emails|extension:other' => 1, 'extension_http|extension:mailer' => 1], $limiter->hits);
+        self::assertSame(['addon:extension_emails|extension:mailer' => 3, 'addon:extension_emails|extension:other' => 1, 'addon:extension_http|extension:mailer' => 1], $limiter->hits);
     }
 
-    public function testTheShopsLimitsHoldBothCaps(): void
+    public function testAnHourTakesFiftyEmailsAndFiveHundredCalls(): void
     {
-        self::assertSame([50, 3600], TransientRateLimiter::limits()[HourlyQuota::EMAILS]);
-        self::assertSame([500, 3600], TransientRateLimiter::limits()[HourlyQuota::HTTP]);
+        $limits = LimitsInMemory::with(ExtensionLimits::register(...));
+        foreach ([HourlyQuota::EMAILS => 50, HourlyQuota::HTTP => 500] as $name => $most) {
+            for ($i = 0; $i < $most; ++$i) {
+                self::assertNull($limits->hit($name, 'extension:mailer'));
+            }
+            self::assertNotNull($limits->hit($name, 'extension:mailer'));
+        }
     }
 
     public function testTheTimeLeftShrinksAndRunsOut(): void

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Platform\WordPress\Extensions;
+
+use OrillaCart\Extension\Background\GiveUp;
+use OrillaCart\Extension\Background\Job;
+use OrillaCart\Extension\Registry;
+use OrillaCart\Platform\WordPress\Extensions\AddOnJobs;
+use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Shared\Extension\Registrant;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use PHPUnit\Framework\TestCase;
+
+/** What an add-on's job says of itself: when it gives up, what of it is shown and whether it is kept (PLAN 1310). */
+final class AddOnJobRulesTest extends TestCase
+{
+    private TestJobs $jobs;
+    private MemoryLogger $logger;
+
+    protected function setUp(): void
+    {
+        $this->jobs = new TestJobs();
+        $this->logger = new MemoryLogger();
+    }
+
+    public function testAJobThatGivesUpFailsAtOnceWithItsWords(): void
+    {
+        $this->queue($this->addOn())->push('acme_book', [7, 'ada@example.com']);
+
+        $this->jobs->runAll();
+
+        self::assertSame(0, $this->jobs->jobs->pending(RunAddOnWork::TYPE), 'it is not tried again');
+        $failed = $this->jobs->queue->failed->list(RunAddOnWork::TYPE, 10);
+        self::assertCount(1, $failed);
+        self::assertStringEndsWith('::book: Booking 7 is gone.', $failed[0]->error);
+    }
+
+    public function testOnlyTheArgumentsAJobNamesAreShown(): void
+    {
+        $extensions = $this->extensions($this->addOn());
+        $work = new RunAddOnWork($extensions);
+
+        self::assertSame(['call' => 'job:acme_book', 'arguments' => ['booking' => 7]], $work->shownPayload(['call' => 'job:acme_book', 'arguments' => [7, 'ada@example.com']]));
+        self::assertSame(['call' => 'job:acme_forget'], $work->shownPayload(['call' => 'job:acme_forget', 'arguments' => ['ada@example.com']]), 'nothing unless it is named');
+        self::assertSame(['call' => 'job:gone'], $work->shownPayload(['call' => 'job:gone', 'arguments' => [7]]), 'nor of an add-on that is off');
+    }
+
+    public function testAJobNotKeptLeavesNoFailedOneEvenWithItsAddOnOff(): void
+    {
+        $this->queue($this->addOn())->push('acme_forget', ['ada@example.com']);
+        $this->jobs->with(new RunAddOnWork($this->extensions()));
+
+        $this->jobs->runAll();
+
+        self::assertSame(0, $this->jobs->jobs->unfinished(RunAddOnWork::TYPE));
+        self::assertSame([], $this->jobs->queue->failed->list(RunAddOnWork::TYPE, 10));
+    }
+
+    public function testAJobThatShowsWhatItDoesNotTakeLeavesItsAddOnOut(): void
+    {
+        $typo = new class {
+            #[Job('acme_typo', shows: ['bookng'])]
+            public function book(int $booking): void {}
+        };
+
+        self::assertNull($this->extensions($typo)->call('job:acme_typo'));
+        self::assertStringContainsString('shows "bookng"', print_r($this->logger->records, true));
+    }
+
+    private function addOn(): object
+    {
+        return new class {
+            #[Job('acme_book', shows: ['booking'])]
+            public function book(int $booking, string $email): void
+            {
+                throw new GiveUp("Booking {$booking} is gone.");
+            }
+
+            #[Job('acme_forget', keepFailed: false)]
+            public function forget(string $email): void
+            {
+                throw new GiveUp('The list did not know them.');
+            }
+        };
+    }
+
+    private function queue(object $addOn): AddOnJobs
+    {
+        $extensions = $this->extensions($addOn);
+        $this->jobs->with(new RunAddOnWork($extensions));
+
+        return new AddOnJobs($this->jobs->jobs, $extensions);
+    }
+
+    private function extensions(object ...$addOns): WordPressExtensions
+    {
+        return LoneRegistry::with($this->logger, array_map(static fn(object $addOn): Registrant => new class ($addOn) implements Registrant {
+            public function __construct(private object $addOn) {}
+
+            public function register(Registry $registry): void
+            {
+                $registry->add($this->addOn::class, fn(): object => $this->addOn);
+            }
+        }, array_values($addOns)));
+    }
+}

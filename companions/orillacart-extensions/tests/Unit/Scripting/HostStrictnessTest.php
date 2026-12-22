@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Scripting;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\Values;
@@ -26,6 +27,7 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,7 +72,7 @@ final class HostStrictnessTest extends TestCase
         // The registry is asked its currency alone: the price is refused before anything is written.
         $registry = self::createStub(Registry::class);
         $registry->method('shop')->willReturn(ShopInMemory::with());
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('importer', ['products:write', 'orders:create', 'orders:read', 'products:read']));
         foreach ([
             ['shop.products.create', [['name' => 'Cup', 'price' => Ops::inCurrency(Money::of('5'), 'USD')]], 'The price is in USD, and the shop prices in EUR'],

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
+use OrillaCart\Extension\ProviderUnavailable;
+use OrillaCart\Extension\Web\Requests;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
@@ -13,7 +15,6 @@ use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Shared\WordPress\OutboundRequests;
 
 /**
  * `http`: calls out of the shop, to the hosts the extension declared and a manager granted, over HTTPS, with a
@@ -21,13 +22,13 @@ use OrillaCart\Shared\WordPress\OutboundRequests;
  * and its location a host the extension must have declared too). Local names work in development only. A host that does not answer is an `unavailable` failure the script may
  * catch, and the shop's provider handling knows. A call waits at most what the run has left of its time, and an
  * extension makes at most 500 calls an hour across its runs (HourlyQuota).
+ * Where the shop calls and how is Requests' to say.
  */
 final readonly class HttpFunctions implements HostNamespace
 {
     private const int MOST_SECONDS = 5;
-    private const int MOST_BYTES = 1024 * 1024;
 
-    public function __construct(private HourlyQuota $quota) {}
+    public function __construct(private HourlyQuota $quota, private Requests $web) {}
 
     public function functions(): array
     {
@@ -54,11 +55,7 @@ final readonly class HttpFunctions implements HostNamespace
     private function request(Context $c, string $method, mixed $url, mixed $options): array
     {
         $url = Ops::text($url);
-        $scheme = parse_url($url, PHP_URL_SCHEME);
         $host = HostRules::calledHost($url, $c->grant->hosts);
-        if ($scheme !== 'https' && !(OutboundRequests::local($host) && OutboundRequests::development())) {
-            throw new ScriptError('Calls out of the shop go over https.');
-        }
         $options = HostRules::httpOptions('http.' . strtolower($method), $options);
         // What is sent is made no larger than the room the run has left (PLAN 1161).
         $url = EncodingFunctions::withQuery($url, $options['query'] ?? null, $c->room());
@@ -68,24 +65,18 @@ final readonly class HttpFunctions implements HostNamespace
         $timeout = min((float) $timeout, $c->secondsLeft());
         $this->quota->take($c, HourlyQuota::HTTP, 'HTTP calls');
 
-        $args = [
-            'method' => $method,
-            'headers' => $headers,
-            'timeout' => $timeout,
-            'limit_response_size' => self::MOST_BYTES,
-            'user-agent' => 'OrillaCart extension ' . $c->grant->extension,
-        ];
-        if ($body !== null) {
-            $args['body'] = $body;
+        // Named, unless the script names itself.
+        $named = array_any(array_keys($headers), static fn(string $name): bool => strtolower($name) === 'user-agent');
+        try {
+            $answer = $this->web->send($method, $url, $headers + ($named ? [] : ['User-Agent' => 'OrillaCart extension ' . $c->grant->extension]), $body, $timeout);
+        } catch (\InvalidArgumentException $e) {
+            throw new ScriptError($e->getMessage(), 0, $e);
+        } catch (ProviderUnavailable $e) {
+            throw new ScriptFailure(ScriptFailure::UNAVAILABLE, \sprintf('%s did not answer: %s', $host, $e->detail));
         }
-        $response = OutboundRequests::send($url, $args, allowLocal: true);
-        if (is_wp_error($response)) {
-            throw new ScriptFailure(ScriptFailure::UNAVAILABLE, \sprintf('%s did not answer: %s', $host, $response->get_error_message()));
-        }
-        $text = $c->text(wp_remote_retrieve_body($response));
         // A body cut at the most the shop reads says so: its JSON, cut too, is none.
-        $length = wp_remote_retrieve_header($response, 'content-length');
-        $truncated = \strlen($text) >= self::MOST_BYTES || (is_numeric($length) && (int) $length > \strlen($text));
+        $text = $c->text($answer->body);
+        $truncated = !$answer->whole;
         // `{}` in the answer stays a map, as the script would send it back.
         try {
             $json = $text === '' || $truncated ? null : Ops::fromJson($text);
@@ -96,11 +87,7 @@ final readonly class HttpFunctions implements HostNamespace
             // What the decoded answer holds counts as the text did.
             $c->bytes($text);
         }
-        $answered = [];
-        foreach (wp_remote_retrieve_headers($response) as $name => $value) {
-            $answered[strtolower((string) $name)] = \is_array($value) ? implode(', ', array_map(static fn(mixed $part): string => \is_scalar($part) ? (string) $part : '', $value)) : (\is_scalar($value) ? (string) $value : '');
-        }
 
-        return ['status' => (int) wp_remote_retrieve_response_code($response), 'headers' => $answered, 'body' => $text, 'json' => \is_array($json) || \is_scalar($json) || Ops::isMap($json) ? $json : null, 'truncated' => $truncated];
+        return ['status' => $answer->status, 'headers' => $answer->headers, 'body' => $text, 'json' => \is_array($json) || \is_scalar($json) || Ops::isMap($json) ? $json : null, 'truncated' => $truncated];
     }
 }

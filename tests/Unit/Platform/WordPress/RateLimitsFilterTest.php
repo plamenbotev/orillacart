@@ -12,18 +12,18 @@ final class RateLimitsFilterTest extends TestCase
 {
     public function testAFilterChangesALimit(): void
     {
-        self::assertSame([5, 60], TransientRateLimiter::limitOf(['extension_emails' => [5, 60]], 'extension_emails'));
+        self::assertSame([5, 60], TransientRateLimiter::limitOf(['coupons' => [5, 60]], 'coupons'));
     }
 
     public function testAGuardTheFilterDropsOrBreaksKeepsTheShopsLimit(): void
     {
-        $own = TransientRateLimiter::limits()['extension_emails'];
+        $own = TransientRateLimiter::limits()['coupons'];
 
-        self::assertSame($own, TransientRateLimiter::limitOf([], 'extension_emails'), 'dropped');
-        self::assertSame($own, TransientRateLimiter::limitOf(['extension_emails' => null], 'extension_emails'), 'emptied');
-        self::assertSame($own, TransientRateLimiter::limitOf(['extension_emails' => [50, 0]], 'extension_emails'), 'no window');
-        self::assertSame($own, TransientRateLimiter::limitOf(['extension_emails' => ['50', 3600]], 'extension_emails'), 'not a number');
-        self::assertSame($own, TransientRateLimiter::limitOf(false, 'extension_emails'), 'the filter gave no list');
+        self::assertSame($own, TransientRateLimiter::limitOf([], 'coupons'), 'dropped');
+        self::assertSame($own, TransientRateLimiter::limitOf(['coupons' => null], 'coupons'), 'emptied');
+        self::assertSame($own, TransientRateLimiter::limitOf(['coupons' => [50, 0]], 'coupons'), 'no window');
+        self::assertSame($own, TransientRateLimiter::limitOf(['coupons' => ['50', 3600]], 'coupons'), 'not a number');
+        self::assertSame($own, TransientRateLimiter::limitOf(false, 'coupons'), 'the filter gave no list');
     }
 
     public function testAGuardOfAnAddOnIsCountedOnlyWithALimit(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
@@ -20,6 +21,7 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -124,12 +126,12 @@ final class HostLimitsTest extends TestCase
     /** @param list<string> $needs */
     private function handler(string $source, array $needs): ScriptedRouteHandler
     {
-        $refuseAll = new class implements RateLimiter {
+        $refuseAll = LimitsInMemory::with(ExtensionLimits::register(...), new class implements RateLimiter {
             public function hit(string $guard, string $caller, ?array $limit = null): int
             {
                 return 60;
             }
-        };
+        });
         $quota = new HourlyQuota($refuseAll);
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),

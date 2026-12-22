@@ -35,6 +35,7 @@ OrillaCart\Extension\Assistant\ToolRefused::__construct(string $message, array $
 OrillaCart\Extension\Background\Every is final readonly class
 OrillaCart\Extension\Background\Every::$interval: OrillaCart\Extension\Background\Interval readonly
 OrillaCart\Extension\Background\Every::__construct(OrillaCart\Extension\Background\Interval $interval): mixed
+OrillaCart\Extension\Background\GiveUp is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Background\Interval is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Background\Interval::$name: string readonly
 OrillaCart\Extension\Background\Interval::$value: string readonly
@@ -47,8 +48,10 @@ OrillaCart\Extension\Background\Interval::from(string|int $value): static static
 OrillaCart\Extension\Background\Interval::seconds(): int
 OrillaCart\Extension\Background\Interval::tryFrom(string|int $value): ?static static
 OrillaCart\Extension\Background\Job is final readonly class
+OrillaCart\Extension\Background\Job::$keepFailed: bool readonly
 OrillaCart\Extension\Background\Job::$name: string readonly
-OrillaCart\Extension\Background\Job::__construct(string $name): mixed
+OrillaCart\Extension\Background\Job::$shows: array readonly
+OrillaCart\Extension\Background\Job::__construct(string $name, array $shows = optional, bool $keepFailed = optional): mixed
 OrillaCart\Extension\Background\Jobs is interface
 OrillaCart\Extension\Background\Jobs::cancel(string $job, string $key): bool
 OrillaCart\Extension\Background\Jobs::push(string $job, array $arguments = optional, ?DateTimeImmutable $at = optional, ?string $key = optional): void
@@ -490,6 +493,14 @@ OrillaCart\Extension\Invoice\EInvoiceSender is interface
 OrillaCart\Extension\Invoice\EInvoiceSender::id(): string
 OrillaCart\Extension\Invoice\EInvoiceSender::label(): string
 OrillaCart\Extension\Invoice\EInvoiceSender::send(OrillaCart\Extension\Invoice\EInvoiceFile $file): void
+OrillaCart\Extension\Limit\Limits is interface
+OrillaCart\Extension\Limit\Limits::hit(string $limit, string $of, ?int $times = optional): ?int
+OrillaCart\Extension\Limit\Limits::visitor(): string
+OrillaCart\Extension\Limit\RateLimit is final readonly class
+OrillaCart\Extension\Limit\RateLimit::$name: string readonly
+OrillaCart\Extension\Limit\RateLimit::$seconds: int readonly
+OrillaCart\Extension\Limit\RateLimit::$times: int readonly
+OrillaCart\Extension\Limit\RateLimit::__construct(string $name, int $times, int $seconds): mixed
 OrillaCart\Extension\Log is interface
 OrillaCart\Extension\Log::error(string $message, array $context = optional): void
 OrillaCart\Extension\Log::info(string $message, array $context = optional): void
@@ -806,6 +817,7 @@ OrillaCart\Extension\Privacy\PersonalRecord::$group: string readonly
 OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly
 OrillaCart\Extension\Privacy\PersonalRecord::__construct(string $group, array $values): mixed
 OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\ProviderUnavailable::$detail: string readonly
 OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
 OrillaCart\Extension\ProviderUnavailable::__construct(string $provider, string $detail, ?Throwable $previous = optional): mixed
 OrillaCart\Extension\Registry is interface
@@ -825,8 +837,10 @@ OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvo
 OrillaCart\Extension\Registry::emails(): OrillaCart\Extension\Notifications\Emails
 OrillaCart\Extension\Registry::event(OrillaCart\Extension\Event\EventDeclaration $event): void
 OrillaCart\Extension\Registry::events(): OrillaCart\Extension\Event\Events
+OrillaCart\Extension\Registry::holdsSecrets(OrillaCart\Extension\Security\HoldsSecrets $holder): void
 OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
 OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
+OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
 OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void
@@ -849,6 +863,9 @@ OrillaCart\Extension\Registry::productLanguages(): OrillaCart\Extension\Catalog\
 OrillaCart\Extension\Registry::productSearch(OrillaCart\Extension\Catalog\FindsProducts $search): void
 OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\WritesProducts
 OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
+OrillaCart\Extension\Registry::rateLimit(OrillaCart\Extension\Limit\RateLimit $limit): void
+OrillaCart\Extension\Registry::secrets(): OrillaCart\Extension\Security\Secrets
+OrillaCart\Extension\Registry::settingRules(): OrillaCart\Extension\SettingRules
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
 OrillaCart\Extension\Registry::shop(): OrillaCart\Extension\Shop
 OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
@@ -860,6 +877,7 @@ OrillaCart\Extension\Registry::templates(): OrillaCart\Extension\Storefront\Temp
 OrillaCart\Extension\Registry::transactions(): OrillaCart\Extension\Data\Transactions
 OrillaCart\Extension\Registry::untrustedTemplates(OrillaCart\Extension\Storefront\UntrustedTemplateFolders $folders): void
 OrillaCart\Extension\Registry::version(): int
+OrillaCart\Extension\Registry::web(): OrillaCart\Extension\Web\Requests
 OrillaCart\Extension\Rest\Access is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Rest\Access::$name: string readonly
 OrillaCart\Extension\Rest\Access::$value: string readonly
@@ -901,6 +919,13 @@ OrillaCart\Extension\Rest\Route::$limit: ?int readonly
 OrillaCart\Extension\Rest\Route::$method: string readonly
 OrillaCart\Extension\Rest\Route::$path: string readonly
 OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional): mixed
+OrillaCart\Extension\Security\HoldsSecrets is interface
+OrillaCart\Extension\Security\HoldsSecrets::id(): string
+OrillaCart\Extension\Security\HoldsSecrets::replace(array $sealed): void
+OrillaCart\Extension\Security\HoldsSecrets::sealed(): array
+OrillaCart\Extension\Security\Secrets is interface
+OrillaCart\Extension\Security\Secrets::open(string $sealed): ?string
+OrillaCart\Extension\Security\Secrets::seal(string $plain): string
 OrillaCart\Extension\Setting is final readonly class
 OrillaCart\Extension\Setting::$choices: array readonly
 OrillaCart\Extension\Setting::$fields: array readonly
@@ -924,10 +949,14 @@ OrillaCart\Extension\Setting::RICH_TEXT const = "rich_text"
 OrillaCart\Extension\Setting::SECRET const = "secret"
 OrillaCart\Extension\Setting::TEXT const = "text"
 OrillaCart\Extension\Setting::__construct(string $key, string $label, string $type = optional, bool $required = optional, string $help = optional, array $choices = optional, ?array $goesWith = optional, array $fields = optional): mixed
+OrillaCart\Extension\SettingRules is interface
+OrillaCart\Extension\SettingRules::accept(array $fields, OrillaCart\Extension\Settings $saved, array $sent, string $of, bool $keepSecrets = optional): OrillaCart\Extension\Settings
+OrillaCart\Extension\SettingRules::shown(array $fields, OrillaCart\Extension\Settings $saved): OrillaCart\Extension\ShownSettings
 OrillaCart\Extension\Settings is final readonly class
 OrillaCart\Extension\Settings::__construct(array $values = optional): mixed
 OrillaCart\Extension\Settings::all(): array
 OrillaCart\Extension\Settings::flag(string $key): bool
+OrillaCart\Extension\Settings::missing(array $fields): ?OrillaCart\Extension\Setting
 OrillaCart\Extension\Settings::text(string $key): string
 OrillaCart\Extension\Shipping\BookedShipment is final readonly class
 OrillaCart\Extension\Shipping\BookedShipment::$number: string readonly
@@ -1034,6 +1063,10 @@ OrillaCart\Extension\Shop::historyDays(): int
 OrillaCart\Extension\Shop::language(): string
 OrillaCart\Extension\Shop::money(string $amount, ?string $currency = optional): string
 OrillaCart\Extension\Shop::shopperCurrency(): string
+OrillaCart\Extension\ShownSettings is final readonly class
+OrillaCart\Extension\ShownSettings::$secrets: array readonly
+OrillaCart\Extension\ShownSettings::$values: array readonly
+OrillaCart\Extension\ShownSettings::__construct(array $values, array $secrets): mixed
 OrillaCart\Extension\Staff\StaffRight is final readonly class
 OrillaCart\Extension\Staff\StaffRight::$covers: string readonly
 OrillaCart\Extension\Staff\StaffRight::$label: string readonly
@@ -1178,3 +1211,12 @@ OrillaCart\Extension\TestsSettings is interface
 OrillaCart\Extension\TestsSettings::test(OrillaCart\Extension\Settings $settings): ?string
 OrillaCart\Extension\Version is final class
 OrillaCart\Extension\Version::CURRENT const
+OrillaCart\Extension\Web\Answer is final readonly class
+OrillaCart\Extension\Web\Answer::$body: string readonly
+OrillaCart\Extension\Web\Answer::$headers: array readonly
+OrillaCart\Extension\Web\Answer::$status: int readonly
+OrillaCart\Extension\Web\Answer::$whole: bool readonly
+OrillaCart\Extension\Web\Answer::__construct(int $status, array $headers, string $body, bool $whole = optional): mixed
+OrillaCart\Extension\Web\Requests is interface
+OrillaCart\Extension\Web\Requests::MOST_BYTES const = 1048576
+OrillaCart\Extension\Web\Requests::send(string $method, string $url, array $headers = optional, ?string $body = optional, float $seconds = optional): OrillaCart\Extension\Web\Answer

@@ -103,8 +103,8 @@ over is answered 429 `orillacart_too_many_requests`, with `retry_after` and the 
 saying the seconds until the window ends, and the handler does not run. A public route's body also
 passes the site's human check (a captcha add-on may refuse it) and loses the field
 `orillacart_website`. A site changes the limits with the filter `orillacart_rate_limits` (the guards
-`extension_public`, and `extension_route` for every route's own), raising or lowering them but never
-switching them off.
+`addon:extension_public`, and `addon:extension_route` for every route's own), raising or lowering them but
+never switching them off.
 
 A public GET route that declares `cache: 300` (seconds, up to 3 600) answers a visitor from what an
 earlier visitor got: kept by its path, parameters and query (in any order), the language and currency

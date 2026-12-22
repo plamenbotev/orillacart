@@ -6,16 +6,20 @@ namespace OrillaCart\Platform\Security;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
+use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Platform\Doctrine\SealedJsonType;
 use OrillaCart\Platform\Doctrine\SealedStringType;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\HoldsSealedValues;
 use OrillaCart\Shared\Security\Secrets;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Every value the shop keeps sealed: the sealed columns (found through Doctrine's mapping: a webhook's secret, a
- * payment method's and a carrier's credentials) and what else holds some (an option). Those sealed with an earlier
+ * payment method's and a carrier's credentials), what else holds some (an option), and what add-ons keep
+ * (HoldsSecrets). Those sealed with an earlier
  * key, or never sealed, are sealed again with the current key, for `wp orillacart doctor --fix`; one that no key
  * opens is left as it is, for the owner to enter again.
  */
@@ -30,6 +34,8 @@ final readonly class SealedValues
         #[AutowireIterator(HoldsSealedValues::SEALED_VALUES_TAG)]
         private iterable $holders,
         private Transactions $transactions,
+        private WordPressExtensions $addOns,
+        private LoggerInterface $logger,
     ) {}
 
     /**
@@ -73,7 +79,43 @@ final readonly class SealedValues
             }
         }
 
+        foreach ($this->addOns->secretHolders() as $holder) {
+            [$addOnStale, $addOnUnreadable] = $this->walkAddOn($holder, $write);
+            $stale += $addOnStale;
+            $unreadable += $addOnUnreadable;
+        }
+
         return ['stale' => $stale, 'unreadable' => $unreadable];
+    }
+
+    /**
+     * What one add-on keeps sealed itself. One that fails is logged, and the shop's own values and the other add-ons'
+     * are gone through all the same.
+     *
+     * @return array{int, int} stale, unreadable
+     */
+    private function walkAddOn(HoldsSecrets $holder, bool $write): array
+    {
+        $again = [];
+        $unreadable = 0;
+        try {
+            foreach ($holder->sealed() as $key => $sealed) {
+                if ($sealed === '' || $this->secrets->sealedWithCurrentKey($sealed)) {
+                    continue;
+                }
+                $plain = $this->secrets->open($sealed);
+                $plain === null ? ++$unreadable : $again[$key] = $this->secrets->seal($plain);
+            }
+            if ($write && $again !== []) {
+                $this->transactions->run(static fn() => $holder->replace($again));
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('The secrets of the add-on "{addOn}" could not be gone through, and stay as they are: {message}', ['addOn' => $holder->id(), 'message' => $e->getMessage(), 'exception' => $e]);
+
+            return [0, $unreadable];
+        }
+
+        return [\count($again), $unreadable];
     }
 
     /**

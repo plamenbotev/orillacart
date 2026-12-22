@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Http;
 
+use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
@@ -13,7 +14,6 @@ use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Output\RedirectResponder;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
-use OrillaCart\Shared\Http\Security\CallerKeys;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -42,6 +42,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
 
     public function __construct(
         private ScriptedRouteHandler $handler,
+        private Limits $limits,
         private Authorization $authorization,
         private JsonResponder $json,
         private RedirectResponder $redirect,
@@ -69,7 +70,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
             // parameters, the query, the language and the currency), not from what one visitor's browser sent.
             $map = ['headers' => [], 'body' => null, 'raw' => ''] + $map;
         }
-        $answer = $this->handler->handle($method, $route->path, $map, CallerKeys::caller($this->authorization->userId(), $request->getServerParams()));
+        $answer = $this->handler->handle($method, $route->path, $map, $this->limits->visitor());
 
         $body = match ($answer->kind) {
             ScriptResponse::JSON => $answer->data,

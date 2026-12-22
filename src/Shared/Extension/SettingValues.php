@@ -74,23 +74,6 @@ final class SettingValues
     }
 
     /**
-     * The first required setting without a value, which keeps the owner from being turned on.
-     *
-     * @param list<Setting>              $fields
-     * @param array<string, string|bool> $values
-     */
-    public static function missing(array $fields, array $values): ?Setting
-    {
-        foreach ($fields as $field) {
-            if ($field->required && ($values[$field->key] ?? '') === '') {
-                return $field;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * The values as the admin screen may see them: secrets empty, with the keys of the saved ones apart.
      *
      * @param list<Setting>              $fields

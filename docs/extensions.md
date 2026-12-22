@@ -55,10 +55,13 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
   own (`event()`, `events()`).
   42 since facts of the shop and of the page shown (`shop()`, `page()`).
+  42 since `Background\GiveUp`, `Job::$shows` and `Job::$keepFailed`, limits (`rateLimit()`, `limits()`), calls to addresses
+  somebody typed (`web()`), sealed values (`secrets()`, `holdsSecrets()`) and the rules for settings (`settingRules()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
-- Call the provider with the WordPress HTTP API (`wp_remote_post()` and friends).
+- Call your own provider, whose address you wrote in the code, with the WordPress HTTP API (`wp_remote_post()` and
+  friends); an address somebody typed goes through `web()` (below).
 
 ## The shop and the page shown
 
@@ -117,6 +120,56 @@ A gateway or shipping method whose settings can be tried at the provider impleme
 `OrillaCart\Extension\TestsSettings` (version 14): `test($settings)` returns null when they work, or what is
 wrong in words for the shop manager, such as "The courier refused the API key." The Payments and Shipping
 screens, and the setup, show a "Test" button for it; the shop asks only when the button is pressed.
+
+## Limits, calls out and secrets of your own
+
+Version 42 gives an add-on the shop's own safeguards, so none has to be written again.
+
+```php
+use OrillaCart\Extension\Limit\RateLimit;
+
+add_action('orillacart_extensions', static function (Registry $registry): void {
+    $registry->rateLimit(new RateLimit('bookings_code', times: 10, seconds: 600));
+    $registry->holdsSecrets(new BookingSecrets());
+    $registry->add(Bookings::class, static fn(): Bookings => new Bookings($registry->limits(), $registry->web(), $registry->secrets()));
+});
+
+// In Bookings: a code tried by a visitor, then the calendar's address the owner typed.
+if ($this->limits->hit('bookings_code', $this->limits->visitor()) !== null) {
+    throw new Refused(429, 'That was a lot at once. Wait a little, then try again.');
+}
+$key = $this->secrets->open(get_option('bookings_key', '')) ?? '';
+$answer = $this->web->send('POST', $address, ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'], $json);
+```
+
+- **A limit** has a name unique in the shop; an add-on that takes another's is left out. `hit()` counts one more and answers
+  null, or the seconds to wait. `visitor()` is whoever sends the request, as the shop's own limits count them; it is a key,
+  not an address. Anything else can be counted too, such as `'booking:7'`. The site changes a number with
+  `orillacart_rate_limits`, under `addon:bookings_code`.
+- **`web()->send()`** is for an address a customer or the owner typed. It calls public addresses over https only, never the
+  server itself, its network or its cloud's own services, whatever the name resolves to, and follows no redirect: a 3xx is
+  the answer. It reads at most 1 MB (`$answer->whole` is false when it was cut). No answer is `ProviderUnavailable`; what
+  cannot be sent is `\InvalidArgumentException`. On a development site (`WP_ENVIRONMENT_TYPE`) local names work, over http too.
+- **`secrets()`** seals a key before you save it: `update_option('bookings_key', $secrets->seal($key), false)`. The key it
+  is sealed with comes from the salts in `wp-config.php`. **When the salts are changed, or the database is copied to a site
+  with others, nothing opens it any more**: `open()` answers null, and the owner has to be asked for it again.
+- **`holdsSecrets()`** tells the shop where you keep them. When the shop changes how it makes its key, the old values still
+  open for a while; `wp orillacart doctor` counts them and `--fix` seals them again. Yours are among them only if you say so:
+
+```php
+final class BookingSecrets implements OrillaCart\Extension\Security\HoldsSecrets
+{
+    public function id(): string { return 'bookings'; }
+    public function sealed(): array { return array_filter(['key' => (string) get_option('bookings_key', '')]); }
+    public function replace(array $sealed): void { update_option('bookings_key', $sealed['key'], false); }
+}
+```
+
+- **`settingRules()`** is what the shop does with a gateway's settings, for a screen of your own: `accept($fields, $saved,
+  $sent, 'Acme Bookings')` gives the settings to keep, or throws `\InvalidArgumentException` with words for the person;
+  a secret left empty stays, and is forgotten when where it goes changes (`goesWith`, above). `$settings->missing($fields)`
+  is the first required one without a value, and `shown($fields, $saved)` what a screen may show: never a secret, only that
+  one is saved.
 
 ## Payment gateways
 
@@ -1241,13 +1294,18 @@ public function tidy(): void { … }
 - One that throws is tried again after 1, 4, 16 and 60 minutes, then waits among the failed jobs (Shop → Background
   jobs), where the shop manager retries it. So work may run twice: ask the other service with the same reference, or note
   what is done.
-- The jobs screen shows which class and method it is, never the arguments. A job of an add-on that is switched off fails,
+- `throw new GiveUp('Booking 7 is gone.')` (version 42) when trying again cannot help: it fails at once, with those words.
+- The jobs screen shows which class and method it is, and of the arguments only those the job names (version 42):
+  `#[Job('bookings_remind', shows: ['booking'])]`. Staff who may only look read them, so name ids and figures, never an
+  address or a key. A job that holds what the shop was asked to forget says `keepFailed: false`: failed for good, it is
+  dropped and only the log says so. The log and the failed jobs hold what you throw: put no address in it either.
+- A job of an add-on that is switched off fails,
   and says so. Waiting jobs given the email of a person the shop erases are removed.
 
 | filter | value | arguments |
 |---|---|---|
 | `orillacart_verify_request` | `true`; a `WP_Error` (or `false`) refuses one of the shop's public forms with its message, as a captcha does | the form (`accounts`, `account_links`, `coupons`, `checkout`, `session`), what it sent |
-| `orillacart_rate_limits` | `{form: [how many, in seconds]}` each address and each cart may send; a limit of the shop's left out or broken keeps the shop's own (raise it to loosen it), a guard of your own is counted once given a limit | |
+| `orillacart_rate_limits` | `{form: [how many, in seconds]}` each address and each cart may send; a limit of the shop's left out or broken keeps the shop's own (raise it to loosen it), an add-on's is `addon:` and its name (`rateLimit()`) | |
 | `orillacart_email_attachments` | file paths | email kind, order number |
 | `orillacart_email_headers` | header lines | email kind, order number |
 | `orillacart_template_paths` | template folders an add-on brings | |

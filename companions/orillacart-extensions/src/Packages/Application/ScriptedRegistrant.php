@@ -57,6 +57,8 @@ final readonly class ScriptedRegistrant implements Registrant
 
     public function register(Registry $registry): void
     {
+        // First: an extension that fails while it registers is counted.
+        ExtensionLimits::register($registry);
         foreach ($this->packages->loaded() as $loaded) {
             try {
                 // All made before the first is registered: an extension is taken whole or not at all.

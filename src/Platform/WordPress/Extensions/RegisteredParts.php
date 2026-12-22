@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Background\Interval;
+use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Catalog\FindsProducts;
@@ -17,6 +18,7 @@ use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
+use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
@@ -26,6 +28,7 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
+use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -103,6 +106,12 @@ final class RegisteredParts
     public array $asked = [];
     /** @var array<string, AddedMethod> what may run in the background, by the name its job gives it */
     public array $calls = [];
+    /** @var array<string, Job> what the calls that are jobs say of themselves, by the call */
+    public array $jobs = [];
+    /** @var array<string, RateLimit> */
+    public array $limits = [];
+    /** @var array<string, HoldsSecrets> */
+    public array $secretHolders = [];
     /** @var array<string, StaffRight> */
     public array $staffRights = [];
     /** @var array<string, AddedRoute> by their keys */

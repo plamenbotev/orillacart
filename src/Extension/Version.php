@@ -75,6 +75,9 @@ final class Version
      * add-ons (Event\OnAddOnEvent) and script extensions.
      * 42: facts of the shop, such as its currency and an amount written as it writes prices (Registry::shop, Shop), and
      * which page is shown (Registry::page, Storefront\Page).
+     * 42: jobs that give up, show some of their arguments or are not kept (Background\GiveUp, Background\Job), limits
+     * (Registry::rateLimit, Registry::limits), calls to public addresses only (Registry::web), sealed values
+     * (Registry::secrets, Registry::holdsSecrets) and the rules for settings (Registry::settingRules, Settings::missing).
      */
     public const int CURRENT = 42;
 }

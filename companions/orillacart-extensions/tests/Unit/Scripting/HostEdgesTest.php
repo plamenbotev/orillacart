@@ -12,6 +12,7 @@ use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Application\ExtensionCache;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\Values;
@@ -33,6 +34,7 @@ use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\Security\RateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -157,7 +159,7 @@ final class HostEdgesTest extends TestCase
         });
         $registry = self::createStub(Registry::class);
         $registry->method('customers')->willReturn($customers);
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota($limiter), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
 
         $found = (array) $context->call('shop.customers.search', [['words' => 'ada']]);

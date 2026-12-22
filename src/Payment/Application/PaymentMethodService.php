@@ -75,7 +75,7 @@ final readonly class PaymentMethodService
         $texts = $command->translations === null ? [] : $this->translations->check(PaymentMethodTranslations::TYPE, $command->translations);
         $method = $this->method($found);
         $settings = SettingValues::accept($found->settings(), $method->settings(), $command->settings, $found->defaultName());
-        $missing = $command->active ? SettingValues::missing($found->settings(), $settings) : null;
+        $missing = $command->active ? new Settings($settings)->missing($found->settings()) : null;
         if ($missing !== null) {
             throw new PaymentRuleViolation('%1$s needs "%2$s" before it can be turned on.', 'orillacart_payment_method_incomplete', values: [$command->name, $missing->label]);
         }

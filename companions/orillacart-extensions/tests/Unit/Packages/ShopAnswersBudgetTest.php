@@ -17,6 +17,7 @@ use OrillaCart\Extension\Catalog\Products;
 use OrillaCart\Extension\Catalog\ProductsFound;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCart\Scripting\Application\Context;
@@ -25,7 +26,7 @@ use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -236,7 +237,7 @@ final class ShopAnswersBudgetTest extends TestCase
         $registry->method('attributeSets')->willReturn($sets);
         $registry->method('products')->willReturn($products);
 
-        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(new CountingRateLimiter()), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'));
+        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...))), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'));
 
         return new Context(new HostCatalog([$shop]), new Budget(), new Grant('big', ['products:read']));
     }

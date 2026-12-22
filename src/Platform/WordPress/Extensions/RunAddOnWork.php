@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Background\GiveUp;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\LeavesNoFailedJob;
 use OrillaCart\Jobs\Application\ShowsPayload;
 
 /**
@@ -14,10 +17,12 @@ use OrillaCart\Jobs\Application\ShowsPayload;
  * is registered when it runs: an add-on switched off since, or one that no longer has it, fails the job, which the
  * shop can retry once it is back.
  */
-final readonly class RunAddOnWork implements JobHandler, ShowsPayload
+final readonly class RunAddOnWork implements JobHandler, LeavesNoFailedJob, ShowsPayload
 {
     public const string TYPE = 'addon.run';
     public const string QUEUE = 'addons';
+    /** In the payload of a job that is not kept when it fails for good. */
+    public const string DROPPED = 'dropped_when_failed';
 
     public function __construct(private WordPressExtensions $extensions) {}
 
@@ -57,6 +62,8 @@ final readonly class RunAddOnWork implements JobHandler, ShowsPayload
             } else {
                 try {
                     $method->call(\is_array($job->payload['arguments'] ?? null) ? array_values($job->payload['arguments']) : []);
+                } catch (GiveUp $e) {
+                    $outcome = JobOutcome::fail(\sprintf('%s: %s', $method->name(), $e->getMessage()));
                 } catch (\Throwable $e) {
                     $outcome = JobOutcome::retry(\sprintf('%s: %s', $method->name(), $e->getMessage()));
                 }
@@ -67,10 +74,25 @@ final readonly class RunAddOnWork implements JobHandler, ShowsPayload
         return [];
     }
 
-    /** Which call it is; what it is given may name anyone. */
+    public function leavesNoFailedJob(QueuedJob $job): bool
+    {
+        return ($job->payload[self::DROPPED] ?? false) === true;
+    }
+
+    /** Which call it is, and of what it is given only what its job names: the rest may name anyone. */
     public function shownPayload(array $payload): array
     {
-        return array_intersect_key($payload, ['call' => true]);
+        $call = self::callIn($payload);
+        $shows = $this->extensions->job($call)->shows ?? [];
+        $given = \is_array($payload['arguments'] ?? null) ? array_values($payload['arguments']) : [];
+        $named = [];
+        foreach ($this->extensions->call($call)?->parameters() ?? [] as $at => $name) {
+            if (\in_array($name, $shows, true) && \array_key_exists($at, $given)) {
+                $named[$name] = $given[$at];
+            }
+        }
+
+        return array_intersect_key($payload, ['call' => true]) + ($named === [] ? [] : ['arguments' => $named]);
     }
 
     /** The job's name, not the key the add-on chose. */

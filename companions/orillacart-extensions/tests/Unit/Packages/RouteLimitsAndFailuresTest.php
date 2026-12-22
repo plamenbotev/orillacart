@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Packages\Application\AnonymousCaller;
+use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
@@ -13,9 +14,10 @@ use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
-use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -107,8 +109,6 @@ final class RouteLimitsAndFailuresTest extends TestCase
     private function service(): PackageService
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $limits = new CountingRateLimiter();
-        $limits->limits[PackageService::FAILURES_GUARD] = 1;
         $caller = new class ($this) implements AnonymousCaller {
             public function __construct(private readonly RouteLimitsAndFailuresTest $test) {}
 
@@ -134,7 +134,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
             public function save(Package $package): void {}
 
             public function remove(Package $package): void {}
-        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: $limits);
+        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: LimitsInMemory::with(ExtensionLimits::register(...)), settingRules: PlainSettingRules::make());
     }
 
     public function caller(): ?string

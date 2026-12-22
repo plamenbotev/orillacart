@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Setting;
+use OrillaCart\Extension\SettingRules;
+use OrillaCart\Extension\Settings;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Packages\Application\Dto\ArchiveFile;
 use OrillaCart\Packages\Application\Dto\ArchiveInstalled;
@@ -46,8 +49,6 @@ use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\Parser;
 use OrillaCart\Scripting\Domain\SyntaxError;
-use OrillaCart\Shared\Extension\SettingValues;
-use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -76,13 +77,14 @@ final readonly class PackageService implements StoppedExtensions
         private ?ExtensionAssets $assets = null,
         private ?Recordings $recordings = null,
         private ?AnonymousCaller $callers = null,
-        private ?RateLimiter $limits = null,
+        private ?Limits $limits = null,
         private ?ExtensionCache $cache = null,
         private ?Jobs $jobs = null,
         private ?ListedExtensions $listedExtensions = null,
+        private ?SettingRules $settingRules = null,
     ) {}
 
-    /** The guard that lets one anonymous caller's failures count once an hour (TransientRateLimiter). */
+    /** The guard that lets one anonymous caller's failures count once an hour (ExtensionLimits). */
     public const string FAILURES_GUARD = 'extension_failures';
 
     /** @return list<PackageView> */
@@ -280,13 +282,33 @@ final readonly class PackageService implements StoppedExtensions
             if ($value === null) {
                 $value = \in_array($field->type, [Setting::BOOLEAN, Setting::SECRET], true) ? false : '';
             }
-            $values = SettingValues::accept([$field], $package->settings(), [$key => $value], $package->name(), true);
-            if (SettingValues::missing([$field], $values) !== null) {
+            $values = $this->accepted($package, [$field], [$key => $value], true);
+            if ($values->missing([$field]) !== null) {
                 throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$field->label]);
             }
-            $package->changeSettings(array_replace($package->settings(), [$key => $values[$key]]), $this->clock->now());
+            $package->changeSettings(array_replace($package->settings(), [$key => $values->all()[$key]]), $this->clock->now());
             $this->packages->save($package);
         });
+    }
+
+    /**
+     * The shop's rules for settings, on what was sent for the extension's.
+     *
+     * @param list<Setting>              $fields
+     * @param array<string, string|bool> $sent
+     */
+    private function accepted(Package $package, array $fields, array $sent, bool $keepSecrets): Settings
+    {
+        try {
+            return $this->settingRules()->accept($fields, new Settings($package->settings()), $sent, $package->name(), $keepSecrets);
+        } catch (\InvalidArgumentException $e) {
+            throw new PackageRuleViolation($e->getMessage(), 'orillacart_invalid_setting', $e);
+        }
+    }
+
+    private function settingRules(): SettingRules
+    {
+        return $this->settingRules ?? throw new \LogicException('Settings are checked by the shop\'s rules, which this service was not given.');
     }
 
     /**
@@ -310,12 +332,12 @@ final readonly class PackageService implements StoppedExtensions
         $package = $this->transactions->run(function () use ($slug, $settings, $keepSecrets): Package {
             $package = $this->get($slug);
             [$fields, $running] = $this->settingFields($package) ?? [[], []];
-            $values = SettingValues::accept($fields, $package->settings(), $settings, $package->name(), $keepSecrets);
-            $missing = SettingValues::missing($running, $values);
+            $values = $this->accepted($package, $fields, $settings, $keepSecrets);
+            $missing = $values->missing($running);
             if ($missing !== null) {
                 throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
             }
-            $package->changeSettings($values, $this->clock->now());
+            $package->changeSettings($values->all(), $this->clock->now());
             $this->packages->save($package);
 
             return $package;
@@ -885,7 +907,7 @@ final readonly class PackageService implements StoppedExtensions
         }
         $fields = $this->settingFields($package, $compiled);
         if ($fields !== null) {
-            [$values, $secretsSet] = SettingValues::shown($fields[0], $package->settings());
+            $safe = $this->settingRules()->shown($fields[0], new Settings($package->settings()));
             $shown = $this->words?->settings($package->slug(), ...$fields[0]) ?? $fields[0];
             $settings = array_map(static fn(Setting $setting): array => [
                 'key' => $setting->key,
@@ -894,8 +916,8 @@ final readonly class PackageService implements StoppedExtensions
                 'required' => $setting->required,
                 'help' => $setting->help,
                 'choices' => $setting->choices,
-                'value' => $values[$setting->key] ?? null,
-                'set' => \in_array($setting->key, $secretsSet, true),
+                'value' => $safe->values[$setting->key] ?? null,
+                'set' => \in_array($setting->key, $safe->secrets, true),
             ], $shown);
         }
 

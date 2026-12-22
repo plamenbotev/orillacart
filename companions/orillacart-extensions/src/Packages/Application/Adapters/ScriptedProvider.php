@@ -12,7 +12,6 @@ use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Shared\Extension\SettingValues;
 
 /**
  * What the scripted providers share: the declaration they stand for, its settings, and running one of its
@@ -105,7 +104,7 @@ abstract class ScriptedProvider
     /** A required setting left empty: the provider is not ready. */
     protected function missingSetting(Settings $settings): ?string
     {
-        $missing = SettingValues::missing($this->settings(), $settings->all());
+        $missing = $settings->missing($this->settings());
 
         return $missing === null ? null : \sprintf('Enter %s.', lcfirst($missing->label));
     }

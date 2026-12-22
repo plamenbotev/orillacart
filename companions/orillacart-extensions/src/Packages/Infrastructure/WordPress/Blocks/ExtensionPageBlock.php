@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
 
+use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Shared\Http\Security\CallerKeys;
-use OrillaCart\Shared\Http\Security\ClientAddress;
-use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
 use Psr\Log\LoggerInterface;
@@ -28,7 +26,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         private ScriptRunner $runner,
         private ShownViews $views,
         private LoggerInterface $logger,
-        private RateLimiter $limits,
+        private Limits $limits,
     ) {}
 
     public static function name(): string
@@ -57,9 +55,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                         // A page is read; one whose handler spends (mail, a call out, a write) is counted by who
                         // opens it, as a public route's GET is, so no one visitor spends the extension's hour.
                         $spending = function () use ($slug): void {
-                            $userId = get_current_user_id();
-                            $caller = $userId > 0 ? 'user:' . $userId : CallerKeys::network('ip:' . ClientAddress::of($_SERVER));
-                            $wait = $this->limits->hit(ScriptedRoutes::GUARD_PUBLIC, 'ext:' . $slug . '|' . $caller);
+                            $wait = $this->limits->hit(ScriptedRoutes::GUARD_PUBLIC, 'ext:' . $slug . '|' . $this->limits->visitor());
                             if ($wait !== null) {
                                 throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
                             }

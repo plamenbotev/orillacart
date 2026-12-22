@@ -28,7 +28,7 @@ final readonly class AddOnJobs implements Jobs
         if ($this->extensions->call(self::callOf($job)) === null) {
             throw new \LogicException(\sprintf('No add-on has the job "%s": give a public method #[Job(\'%s\')] and its class to Registry::add().', $job, $job));
         }
-        $this->later(self::callOf($job), $arguments, $at, $key === null ? null : self::uniqueKey($job, $key));
+        $this->later(self::callOf($job), $arguments, $at, $key === null ? null : self::uniqueKey($job, $key), $this->extensions->job(self::callOf($job))->keepFailed ?? true);
     }
 
     public function cancel(string $job, string $key): bool
@@ -40,13 +40,15 @@ final readonly class AddOnJobs implements Jobs
      * Puts one of the add-ons' background calls in the queue.
      *
      * @param list<mixed> $arguments
+     * @param bool $keepFailed whether it stays among the failed jobs (Background\Job::$keepFailed)
      */
-    public function later(string $call, array $arguments, ?\DateTimeImmutable $at = null, ?string $uniqueKey = null): void
+    public function later(string $call, array $arguments, ?\DateTimeImmutable $at = null, ?string $uniqueKey = null, bool $keepFailed = true): void
     {
         if (!self::plain($arguments) || \strlen(json_encode($arguments, \JSON_THROW_ON_ERROR)) > self::MOST_BYTES) {
             throw new \LogicException(\sprintf('What "%s" is given for later must be numbers, texts, true or false, null and lists of them, at most %d bytes as JSON: give ids and look the rest up when it runs.', $call, self::MOST_BYTES));
         }
-        $this->jobs->push(RunAddOnWork::TYPE, ['call' => $call, 'arguments' => $arguments], $uniqueKey, $at);
+        // Said in the job itself: it holds true when the add-on is off by the time it fails.
+        $this->jobs->push(RunAddOnWork::TYPE, ['call' => $call, 'arguments' => $arguments] + ($keepFailed ? [] : [RunAddOnWork::DROPPED => true]), $uniqueKey, $at);
     }
 
     private static function uniqueKey(string $job, string $key): string
