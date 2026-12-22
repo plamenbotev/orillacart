@@ -9,6 +9,7 @@ use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
+use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
@@ -17,6 +18,7 @@ use OrillaCart\Tests\Unit\Platform\Companion\CompanionTest;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class KernelTest extends TestCase
 {
@@ -83,5 +85,32 @@ final class KernelTest extends TestCase
         $alone = Kernel::buildContainer(\dirname(__DIR__, 3));
         $alone->compile();
         self::assertFalse($alone->has('CompanionExample\Notes\Application\ExampleNotes'), 'nothing of it without it');
+    }
+
+    public function testACompanionsReleaseContainerIsLoadedForTheBuildItWasCompiledForAndNoOther(): void
+    {
+        // A copy, as a release holds it: the container is written into the companion's own folder.
+        $folder = sys_get_temp_dir() . '/orillacart-companion-' . bin2hex(random_bytes(6));
+        new Filesystem()->mirror(\dirname(CompanionTest::EXAMPLE), $folder);
+        try {
+            $example = Companion::of($folder . '/' . basename(CompanionTest::EXAMPLE));
+            self::assertNotNull($example);
+            $companions = Companions::load([$example], '2.0.0');
+            $build = new PluginContext(\dirname(__DIR__, 3) . '/orillacart.php', '2.0.0', $companions)->build;
+            self::assertFileDoesNotExist($example->path(Kernel::prebuiltFile($build)), 'none before the release writes one');
+
+            $builder = Kernel::buildContainer(\dirname(__DIR__, 3), $companions);
+            $builder->compile();
+            Kernel::writeContainer($builder, \dirname($example->path(Kernel::prebuiltFile($build))), Kernel::prebuiltClass($build));
+
+            \defined('ABSPATH') || \define('ABSPATH', \dirname(__DIR__, 3) . '/');
+            $container = Kernel::prebuilt($companions, $build);
+            self::assertNotNull($container);
+            self::assertTrue($container->has('CompanionExample\Notes\Application\ExampleNotes'), 'its services');
+            self::assertTrue($container->has(PluginLifecycle::class), 'and the core\'s');
+            self::assertNull(Kernel::prebuilt($companions, $build . '.1'), 'another version of the core finds none: the site builds its own');
+        } finally {
+            new Filesystem()->remove($folder);
+        }
     }
 }

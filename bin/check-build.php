@@ -7,7 +7,8 @@ declare(strict_types=1);
  * classes and the plugin's own, and the libraries that generate or reflect code at runtime (Twig compiles
  * templates, the serializer, validator and Doctrine read attributes) must still find their prefixed classes,
  * and every shipped template must compile to code that names only prefixed classes.
- * Runs without WordPress. Usage: php bin/check-build.php <built-plugin-dir>
+ * The core's build holds no companion's code, and each companion's ships the container compiled with the core.
+ * Runs without WordPress. Usage: php bin/check-build.php <built-plugin-dir> [<built-companion-dir> …]
  */
 
 use OrillaCart\Cart\Domain\Cart;
@@ -16,15 +17,21 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Domain\Product;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\Order;
+use OrillaCart\Packages\Application\PackageService;
+use OrillaCart\Platform\Companion\Companion;
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\I18n\GettextTranslations;
+use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
 use OrillaCart\Platform\Twig\ShopExtension;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
+use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\RequestMapper;
@@ -33,7 +40,7 @@ use OrillaCart\Tax\Domain\TaxGroup;
 
 $pluginDir = $argv[1] ?? '';
 if ($pluginDir === '' || !is_file($pluginDir . '/vendor/autoload.php')) {
-    fwrite(STDERR, "Usage: php bin/check-build.php <built-plugin-dir>\n");
+    fwrite(STDERR, "Usage: php bin/check-build.php <built-plugin-dir> [<built-companion-dir> …]\n");
     exit(1);
 }
 
@@ -257,3 +264,34 @@ foreach (['dompdf/dompdf/lib/res/html.css', 'dompdf/dompdf/VERSION', 'composer/a
     }
 }
 echo "The libraries ship only their code and the data they read ({$shipped} files)\n";
+
+// The companions' releases (design 81): the core's holds none of their code, and each ships the container compiled
+// for the core and it, which loads from the prefixed libraries and gives the services of both.
+foreach (['companions', 'src/Scripting', 'src/Packages', 'src/Platform/Scripting'] as $theirs) {
+    if (file_exists($pluginDir . '/' . $theirs)) {
+        $fail("The core's build holds {$theirs}, which is a companion's.");
+    }
+}
+defined('ABSPATH') || define('ABSPATH', $pluginDir . '/');
+foreach (array_slice($argv ?? [], 2) as $companionDir) {
+    $companionDir = (string) realpath($companionDir);
+    $companion = Companion::of($companionDir . '/' . basename($companionDir) . '.php');
+    if ($companion === null) {
+        $fail("{$companionDir} is not a companion.");
+    }
+    $version = PluginContext::headerVersion($pluginDir . '/orillacart.php') ?? '';
+    $companions = Companions::load([$companion], $version);
+    if ($companions->loaded === []) {
+        $fail($companions->refused[0]->getMessage());
+    }
+    $context = new PluginContext($pluginDir . '/orillacart.php', $version, $companions);
+    $container = Kernel::prebuilt($companions, $context->build) ?? $fail("{$companion->name} ships no container for the build {$context->build}.");
+    $container->set(PluginContext::class, $context);
+    if (!$container->has(PackageService::class) || !$container->get(HostCatalog::class) instanceof HostCatalog) {
+        $fail("{$companion->name}'s container does not give its services.");
+    }
+    if (!$container->get(PluginLifecycle::class) instanceof PluginLifecycle) {
+        $fail("{$companion->name}'s container does not give the core's services.");
+    }
+    echo "{$companion->name} ships the container compiled with the core, which gives the services of both\n";
+}

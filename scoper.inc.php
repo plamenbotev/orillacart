@@ -36,7 +36,8 @@ return [
     'prefix' => rtrim(PluginClasses::LIBRARIES, '\\'),
 
     'finders' => [
-        Finder::create()->files()->in(['src', 'config', 'migrations', 'generated'])->name('*.php'),
+        // The companions staged with the core (design 81) are prefixed with it: they use the same libraries.
+        Finder::create()->files()->in(['src', 'config', 'migrations', 'generated', ...(is_dir('companions') ? ['companions'] : [])])->name('*.php'),
         // The libraries' files by allowlist (bin/vendor-files.php): their PHP, and the data files they read.
         Finder::create()
             ->files()
@@ -56,7 +57,12 @@ return [
     // Absolute paths: relative ones resolve against this config file, not the staging copy being scoped.
     'exclude-files' => array_map(
         static fn(string $file): string => getcwd() . '/' . $file,
-        ['orillacart.php', 'network.php', 'uninstall.php', 'generated/container.php'],
+        [
+            'orillacart.php', 'network.php', 'uninstall.php', 'generated/container.php',
+            // A companion's plugin file and manifest, and the loaders of the containers compiled with it.
+            ...(glob('companions/*/orillacart-*.php') ?: []),
+            ...(glob('companions/*/generated/*/container.php') ?: []),
+        ],
     ),
 
     // The plugin's own code keeps its namespace; only libraries move under OrillaCart\Vendor.

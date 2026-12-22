@@ -14,6 +14,9 @@ parameters:
         - bin/check-build.php
         - bin/make-migration.php
     excludePaths:
+        # What the builds write into a companion's folder: the scripts' asset lists, the containers of a release.
+        - companions/*/build
+        - companions/*/generated
         # Run inside a WordPress with the old plugin, against its classes; see the files.
         - tests/Fixtures/Tax/record-legacy-tax.php
         - tests/Fixtures/Catalog/record-legacy-catalog.php

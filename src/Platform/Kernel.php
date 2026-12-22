@@ -63,6 +63,9 @@ final class Kernel
     /** Development cache, rebuilt when a file the container was built from changes. */
     public const string DEV_CONTAINER_FILE = 'var/cache/container.php';
     private const string DEV_CONTAINER_CLASS = 'DevContainer';
+    /** The folder of a companion's release that holds containers compiled with the core (prebuiltFile()). */
+    private const string PREBUILT_FOLDER = 'generated';
+    private const string PREBUILT_CONTAINER_CLASS = 'CompanionsContainer';
     private const string CONTAINER_NAMESPACE = 'OrillaCart\\Generated';
 
     private ?SymfonyContainer $container = null;
@@ -178,9 +181,16 @@ final class Kernel
             return self::requireContainer($compiled);
         }
 
+        // A release's companions ship the container compiled for the core they were released with (design 81):
+        // found for this very build, it is loaded as the core's own is, with nothing built on the site.
+        $prebuilt = $release ? self::prebuilt($companions, $this->context->build) : null;
+        if ($prebuilt !== null) {
+            return $prebuilt;
+        }
+
         // One class per build of the core and its companions: tests may make more than one in a process, and a
         // release's cache is known by its build alone.
-        $class = $companions->loaded === [] ? self::DEV_CONTAINER_CLASS : self::DEV_CONTAINER_CLASS . substr(hash('sha256', $this->context->build), 0, 12);
+        $class = $companions->loaded === [] ? self::DEV_CONTAINER_CLASS : self::DEV_CONTAINER_CLASS . self::buildKey($this->context->build);
         $builder = null;
         foreach ($this->cacheFiles($class) as $file) {
             // A release's files change only with its build, which names the file: no file of it to watch.
@@ -205,8 +215,68 @@ final class Kernel
             }
         }
 
-        // Nowhere to write: run on the builder, slower; its service locators do not know their classes (LocatedServices).
-        return $builder ?? throw new \LogicException('The container has no place to be cached.');
+        if ($builder === null) {
+            throw new \LogicException('The container has no place to be cached.');
+        }
+
+        // Nowhere to keep it: written for this request alone to a folder of its own and loaded as a kept one is,
+        // since the builder itself does not run in a release (its lazy services' code names the libraries without
+        // their prefix). Else, where not even that can be written, the builder: slower, and for development only.
+        return self::loadOnce($builder, $class) ?? $builder;
+    }
+
+    /**
+     * Where a companion's release keeps the container compiled for a build of the core and its companions, relative
+     * to the companion's folder: one per build, so it is found only for the core it was compiled with.
+     */
+    public static function prebuiltFile(string $build): string
+    {
+        return self::PREBUILT_FOLDER . '/' . self::buildKey($build) . '/container.php';
+    }
+
+    /** The container one of these companions' releases ships for that build; null when none does. */
+    public static function prebuilt(Companions $companions, string $build): ?SymfonyContainer
+    {
+        foreach ($companions->loaded as $companion) {
+            $file = $companion->path(self::prebuiltFile($build));
+            if (is_file($file)) {
+                return self::requireContainer($file);
+            }
+        }
+
+        return null;
+    }
+
+    /** The class of the container a companion's release ships for that build. */
+    public static function prebuiltClass(string $build): string
+    {
+        return self::PREBUILT_CONTAINER_CLASS . self::buildKey($build);
+    }
+
+    private static function buildKey(string $build): string
+    {
+        return substr(hash('sha256', $build), 0, 12);
+    }
+
+    /** The container written to a temporary folder nobody else on the server may write to, loaded, and the folder gone. */
+    private static function loadOnce(ContainerBuilder $builder, string $class): ?SymfonyContainer
+    {
+        $folder = sys_get_temp_dir() . '/orillacart-container-' . bin2hex(random_bytes(8));
+        if (!@mkdir($folder, 0o700)) {
+            return null;
+        }
+        try {
+            return self::requireContainer(self::writeContainer($builder, $folder, $class));
+        } catch (IOException) {
+            return null;
+        } finally {
+            foreach (['container.php', $class . '.php'] as $file) {
+                if (is_file($folder . '/' . $file)) {
+                    unlink($folder . '/' . $file);
+                }
+            }
+            rmdir($folder);
+        }
     }
 
     /**

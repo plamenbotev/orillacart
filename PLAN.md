@@ -1747,7 +1747,7 @@ proved with an example companion in the tests, then the move.
 | ✅ | 1246 | P2 | The seven extension tables are made by the companion's own migrations, guarded so sites that have them run them without change; the core's migrations stop making them | |
 | ✅ | 1247 | P3 | The shell (`wp orillacart shell`) and PsySH removed rather than moved: it brought more risk than use for now (the user's call, 2026-12-22); design 80 stays as the record | |
 | ➖ | 1248 | P2 | The libraries only the companion needs (the PHP parser) shipped with it, renamed so they never meet another plugin's copy | |
-| ➖ | 1249 | P2 | A second build and zip for the companion, and the core's build checked to hold none of it | |
+| ✅ | 1249 | P2 | A second zip for the companion, its code prefixed with the core's; the core's build is checked to hold none of it | |
 | ➖ | 1250 | P2 | The core alone installs and passes its tests, with no companion on the site; the layer rule that no core code names the companion's is in place (`deptrac.companions.yaml`) | |
 | ✅ | 1251 | P2 | Tests move with what they test; the whole suite runs with the companion as today | |
 | ➖ | 1252 | P3 | What the admin sees without the companion: no Extensions menu; with it at another version, a notice saying which to install | |
@@ -1759,9 +1759,11 @@ proved with an example companion in the tests, then the move.
 | ✅ | 1258 | P2 | The MCP and assistant tools that write or run extension code left the core with the routes and the script guide and reference | |
 | ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
 | ➖ | 1260 | P2 | A check that what companions use of the core does not change within a minor series, as the add-on API's check does, so a fix release of the core never switches a companion off | |
-| ⬜ | 1270 | P1 | A site with companions builds its container itself: with no writable cache folder, write it to a private temporary folder and load it, as the shell does, not run on the builder (which breaks in the release); test the release zips with the companion on a site with 128 MB and a read-only plugin folder. The memory is raised before the build already. The release's build check loads such a container (the shell's check did until the shell went) | |
+| ✅ | 1270 | P1 | A site with companions loads the container their release compiled with the core it came with, so it builds nothing; with other versions it builds one, with the memory raised first, and writes it to a private temporary folder when no cache folder is writable, instead of running on the builder, which breaks in the release. The release's check loads the companion's container | |
 | ⬜ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Choose: move the network file into a plugin folder of its own, or keep the header out and let the extensions plugin say on the plugins screen that it needs OrillaCart | |
 | ⬜ | 1272 | P3 | The extensions plugin still uses the shop's words and translation files; give it its own text domain and translation files, so it can be translated and shipped apart | |
+| ⬜ | 1273 | P2 | Try the two release zips on a site with 128 MB of memory and a plugin folder it cannot write to, with the versions matched and with the core a version ahead | |
+| ⬜ | 1274 | P2 | Decide on design 83, a container for each plugin joined by a registry: then any number of companions run on containers built at release, never on the site, with a list of core services a companion may use kept like the add-on API | |
 
 ## Scripts without generated code (design 82, 2026-12-22)
 

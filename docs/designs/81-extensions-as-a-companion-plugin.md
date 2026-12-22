@@ -1,7 +1,7 @@
 # 81. Extensions and OrillaScript as a companion plugin
 
-Status: being built (PLAN 1240–1271), from 2026-12-22. The mechanism is in place (PLAN 1240) and the code has moved
-into `companions/orillacart-extensions` (PLAN 1241–1246, 1251); the second build and the docs are next.
+Status: being built (PLAN 1240–1274), from 2026-12-22. The mechanism is in place (PLAN 1240), the code has moved
+into `companions/orillacart-extensions` (PLAN 1241–1246, 1251), and the release makes both zips (PLAN 1249, 1270).
 
 ## Why
 
@@ -127,6 +127,22 @@ So:
   `orillacart` folder by name, which is OrillaCart Network (`network.php`), and then refuses to activate the
   companion unless that one is on (PLAN 1271).
 - **The shell** went instead of moving (PLAN 1247).
+
+### The release (built: PLAN 1249, 1270)
+
+- `bin/build` stages each companion inside the core's folder, so PHP-Scoper prefixes its use of the libraries
+  with the core's, then moves it out and zips it apart: `dist/orillacart-extensions-<version>.zip`.
+- `bin/compile-container.php` compiles the core's container alone, as before, and the container of the core with
+  the companions into each companion's `generated/<build key>/` (`Kernel::prebuiltFile()`), the key a hash of the
+  build: the core's version and latest migration and each companion's. It ships in the companion's zip only.
+- A request runs on one container, chosen at boot: the core's alone without companions; the companion's, found
+  for this very build (`Kernel::prebuilt()`); else one the site builds for these versions, with the memory raised
+  first, cached by build, or written to a private temporary folder for that request when nothing is writable.
+  Installing, updating or removing a plugin changes the build, so the next request takes the right one.
+- `bin/check-build.php` refuses a core build holding a companion's code, and loads each companion's container
+  from the prefixed libraries, asking it for a service of each plugin.
+- With two companions active, neither zip has their container: the site builds one. Design 83 (PLAN 1274) would
+  give each plugin its own container instead, joined by a registry.
 
 ## Checks
 
