@@ -7,7 +7,7 @@ namespace OrillaCart\Scripting\Domain\Ast;
 /**
  * `kind word… "name" { props… } fn(…) {…}`: a payment gateway, a route, a setting block, an event handler. The
  * props are declarative values (literals, lists, maps, specs) and named functions; the handler is the function
- * that follows the block, where the kind takes one (`on`, `route`, `page`, `every`, `template_data`).
+ * that follows the block, where the kind takes one (`on`, `route`, `page`, `every`).
  */
 final readonly class Declaration extends Node
 {

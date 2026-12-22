@@ -179,7 +179,10 @@ export interface Reference {
 	filters: string[];
 	tests: string[];
 	keywords: string[];
-	slots: string[];
+	/** Each slot, and what the page passes it. */
+	slots: Record< string, string >;
+	/** The tags a template may hold, and what each prints. */
+	templates: Record< string, string >;
 }
 
 export const fetchExtensions = () =>

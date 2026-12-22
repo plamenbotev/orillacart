@@ -97,3 +97,4 @@ A course of short lessons. Each builds something that works, ends with exercises
 | ✅ | [16. Testing and debugging](learn/16-testing-and-debugging.md) | Tests with pretend services, recordings, stepping through a run |
 | ✅ | [17. Releasing](learn/17-releasing.md) | Permissions, versions, export, installing on another shop |
 | ✅ | [18. A whole project](learn/18-a-whole-project.md) | A courier integration from nothing to enabled |
+| ✅ | [19. A frame of its own](learn/19-a-frame-of-its-own.md) | Run code of yours in the shopper's browser, in a frame that keeps it apart from the shop's page |

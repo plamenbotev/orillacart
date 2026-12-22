@@ -18,6 +18,7 @@ use OrillaCart\Scripting\Domain\ScriptFailure;
 final class LanguageSurface
 {
     public const string FILE = __DIR__ . '/language.txt';
+    public const string EDITORS = __DIR__ . '/../../../../../assets/admin/extensions/editor/declarations.json';
     /**
      * The language as version 1 froze it, never rewritten: `language.txt` follows the code, and is as easy to edit
      * or delete as the code is, so what must not break is measured against this. Frozen anew on 2026-12-22, when
@@ -36,6 +37,22 @@ final class LanguageSurface
         }
 
         return 'version ' . Language::VERSION . "\n" . implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * The kinds of declaration with their options, the blocks they hold and their functions, as the editors (the Extensions screen's and VS Code's)
+     * colour and offer them: declarations.json, which bin/script-docs writes and ScriptDocsTest holds current.
+     */
+    public static function forEditors(): string
+    {
+        $kinds = array_map(static fn(array $rules): array => [
+            // "*" is any name: a setting's or a field's, which the author chooses.
+            'options' => array_values(array_diff($rules['props'], ['*'])),
+            'blocks' => $rules['nested'] ?? [],
+            'functions' => array_keys($rules['functions'] ?? []),
+        ], ExtensionDeclarations::kinds());
+
+        return json_encode($kinds, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR) . "\n";
     }
 
     /**

@@ -8,39 +8,67 @@ import {
 import type { ExtensionRoute } from '../api';
 
 /**
- * What an extension's script for the browser reaches (design 59): the shop's client on the storefront, WordPress's
- * on an admin screen, and the events the storefront sends. Offered as snippets beside the language's own
- * completions when a word is being typed.
+ * What an extension's script reaches in its frame (design 83, extension-frame/worker.ts): `orillacart`, its only way
+ * out, and the document it draws in. Offered as snippets beside the language's own completions when a word is being
+ * typed.
  */
-const SNIPPETS: Completion[] = [
-	snippetCompletion(
-		"window.orillacart.api('${POST}', '/x/${extension}/${path}', ${body})",
-		{
-			label: 'orillacart.api',
-			detail: "the shop's client: a route of the extension, nonce carried",
-			type: 'function',
-		}
-	),
-	snippetCompletion(
-		"wp.apiFetch({ path: '/orillacart/v1/x/${extension}/${path}', method: '${POST}', data: ${body} })",
-		{
-			label: 'wp.apiFetch',
-			detail: "WordPress's client, on an admin screen (admin_page)",
-			type: 'function',
-		}
-	),
-	snippetCompletion(
-		"document.addEventListener('orillacart:cart-changed', () => {\n\t${}\n});",
-		{
-			label: 'orillacart:cart-changed',
-			detail: 'the storefront says the cart changed',
-			type: 'keyword',
-		}
-	),
-	snippetCompletion( "document.querySelector('${selector}')", {
-		label: 'querySelector',
-		type: 'function',
-	} ),
+const CALLS: [ call: string, template: string, detail: string ][] = [
+	[
+		'orillacart.api',
+		"orillacart.api('${POST}', '/x/${extension}/${path}', ${body})",
+		'calls a route of the extension, as whoever is looking',
+	],
+	[
+		'orillacart.notice',
+		"orillacart.notice('${text}', '${success}')",
+		'a line above the frame: success, error, warning or info',
+	],
+	[
+		'orillacart.navigate',
+		"orillacart.navigate('${url}')",
+		'opens a page of the site, or in the admin a screen',
+	],
+	[
+		'orillacart.measure',
+		'orillacart.measure(${element})',
+		'where an element is and how large',
+	],
+	[
+		'orillacart.canvas',
+		'orillacart.canvas(${element})',
+		'a <canvas> to draw on',
+	],
+	[
+		'orillacart.page',
+		'orillacart.page.product',
+		'on the storefront: the id of the product or category shown',
+	],
+	[
+		'orillacart.cart.add',
+		'orillacart.cart.add({ product_id: ${id}, quantity: ${1} })',
+		'on the storefront, after a click: puts a product in the cart',
+	],
+	[
+		'orillacart.cart.open',
+		'orillacart.cart.open()',
+		"on the storefront, after a click: the theme's cart drawer",
+	],
+	[
+		'orillacart.media',
+		"orillacart.media({ type: '${image}', multiple: ${false} })",
+		"in the admin: the media library's picker",
+	],
+	[
+		'orillacart.block.get',
+		'orillacart.block.get()',
+		"in a block's editor: its settings",
+	],
+	[
+		'orillacart.block.set',
+		'orillacart.block.set({ ${setting}: ${value} })',
+		"in a block's editor: sets them",
+	],
+	[ 'querySelector', "document.querySelector('${selector}')", '' ],
 ];
 
 /**
@@ -51,27 +79,22 @@ const SNIPPETS: Completion[] = [
 export function browserCompletion(
 	routes: ExtensionRoute[]
 ): ( context: CompletionContext ) => CompletionResult | null {
-	const options = [
+	const options: Completion[] = [
 		...routes.map( ( route ) =>
 			snippetCompletion(
-				route.who === 'manager'
-					? `wp.apiFetch({ path: '/orillacart/v1/x/${ '${extension}' }${ route.path }', method: '${ route.method }'${
-							route.method === 'GET' ? '' : ', data: ${body}'
-						} })`
-					: `window.orillacart.api('${ route.method }', '/x/${ '${extension}' }${ route.path }'${
-							route.method === 'GET' ? '' : ', ${body}'
-						})`,
+				`orillacart.api('${ route.method }', '/x/${ '${extension}' }${ route.path }'${
+					route.method === 'GET' ? '' : ', ${body}'
+				})`,
 				{
 					label: `${ route.method } ${ route.path }`,
-					detail:
-						route.who === 'manager'
-							? 'a manager route: from an admin screen'
-							: `a ${ route.who } route: from the storefront`,
+					detail: `a ${ route.who } route`,
 					type: 'function',
 				}
 			)
 		),
-		...SNIPPETS,
+		...CALLS.map( ( [ label, template, detail ] ) =>
+			snippetCompletion( template, { label, detail, type: 'function' } )
+		),
 	];
 	return ( context ) => {
 		const word = context.matchBefore( /[\w.:/-]*/ );

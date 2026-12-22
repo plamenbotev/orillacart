@@ -1,10 +1,11 @@
 /**
- * Pull writes only inside the extension's folder: a path the site names is checked before any file is written.
+ * Pull writes only inside the extension's folder: a path the site names is checked before any file is written. Push
+ * sends the extension's files, those its frames load among them, and nothing else of the folder.
  *
  *     node test/folder.test.mjs
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -23,7 +24,9 @@ await esbuild.build( {
 	format: 'cjs',
 	logLevel: 'warning',
 } );
-const { pulledPath } = createRequire( import.meta.url )( bundle );
+const { extensionFiles, pulledPath } = createRequire( import.meta.url )(
+	bundle
+);
 
 try {
 	const folder = join( work, 'quote' );
@@ -52,6 +55,29 @@ try {
 			bad
 		);
 	}
+	const kept = [
+		'assets/gift.css',
+		'assets/gift.js',
+		'main.ocs',
+		'patterns/hero.html',
+		'readme.md',
+		'templates/parts/card.html',
+	];
+	for ( const path of [
+		...kept,
+		'README.md',
+		'card.html',
+		'src/gift.js',
+		'package.json',
+		'node_modules/x/x.ocs',
+		'docs/assets/logo.svg',
+	] ) {
+		mkdirSync( dirname( join( folder, path ) ), { recursive: true } );
+		writeFileSync( join( folder, path ), path );
+	}
+	const files = extensionFiles( folder );
+	assert.deepEqual( Object.keys( files ).sort(), kept );
+	assert.equal( files[ 'assets/gift.js' ], 'assets/gift.js' );
 	// eslint-disable-next-line no-console
 	console.log( 'folder: ok' );
 } finally {

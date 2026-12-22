@@ -754,7 +754,7 @@ function ExtensionEditor( {
 						<TextControl
 							__next40pxDefaultSize
 							label={ __( 'New file', 'orillacart' ) }
-							placeholder="templates/support.html.twig"
+							placeholder="templates/support.html"
 							value={ newPath }
 							onChange={ setNewPath }
 						/>

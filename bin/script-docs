@@ -3,8 +3,8 @@
 
 declare(strict_types=1);
 
-// Writes docs/extension-scripts.md from the script language's reference, and tests/Fixtures/Scripting/language.txt,
-// what a script can use. Run after adding or changing a host function, a declaration, an event, a slot or a limit.
+// Writes docs/extension-scripts.md from the script language's reference, tests/Fixtures/Scripting/language.txt,
+// what a script can use, and assets/admin/extensions/editor/declarations.json, what the editors colour and offer. Run after adding or changing a host function, a declaration, an event, a slot or a limit.
 // The language is frozen (Scripting\Domain\Language): a line that goes or changes is refused unless --breaking says
 // it is meant, and a new line needs a higher Language::VERSION.
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -54,6 +54,9 @@ if (($changes['added'] !== [] || $changes['breaking'] !== []) && $kept !== [] &&
 }
 file_put_contents(LanguageSurface::FILE, LanguageSurface::text($reference->reference()));
 echo 'Wrote tests/Fixtures/Scripting/language.txt: version ', Language::VERSION, ', ', count(LanguageSurface::lines($reference->reference())), ' lines, ', count($changes['added']), " new.\n";
+
+file_put_contents(LanguageSurface::EDITORS, LanguageSurface::forEditors());
+echo "Wrote assets/admin/extensions/editor/declarations.json.\n";
 
 $markdown = $docs->markdown();
 file_put_contents(dirname(__DIR__) . '/docs/extension-scripts.md', $markdown);

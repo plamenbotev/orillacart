@@ -1,4 +1,27 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
 import * as esbuild from 'esbuild';
+
+/** A file of this repository, from this folder. */
+const file = ( path ) => new URL( path, import.meta.url );
+
+// The kinds of declaration to colour are the language's own list, which bin/script-docs writes.
+const kinds = Object.keys(
+	JSON.parse(
+		readFileSync(
+			file( '../../assets/admin/extensions/editor/declarations.json' ),
+			'utf8'
+		)
+	)
+);
+mkdirSync( file( 'dist/' ), { recursive: true } );
+writeFileSync(
+	file( 'dist/ocs.tmLanguage.json' ),
+	readFileSync( file( 'syntaxes/ocs.tmLanguage.json' ), 'utf8' ).replace(
+		'DECLARATIONS',
+		kinds.join( '|' )
+	)
+);
 
 const watch = process.argv.includes( '--watch' );
 const common = {

@@ -757,23 +757,32 @@ mailing_list "newsletter" {
 
 #### Blocks for layouts
 
-A block may be a whole layout: tabs, a carousel, a features grid, a section that holds other blocks.
+A block may be a whole layout: a list of features that open and close, a section that holds other blocks, or, in a
+frame of its own, tabs and a carousel.
 
 ```
-site_block "tabs" {
-  title: "Tabs", inner: true
-  editor: "tabs-editor.js"
+site_block "features" {
+  title: "Features", inner: true
+  editor: "features-editor.js"
   settings: {
     accent: color { label: "Accent" },
-    tabs: list { label: "Tabs", fields: { title: text { label: "Title" }, icon: image { label: "Icon" } } }
+    features: list { label: "Features", fields: { title: text { label: "Title" }, text: text { label: "Text" } } }
   }
   fn render(settings, context) {
-    let heads = ""
-    for tab in settings.tabs ?? [] {
-      heads = heads ~ "<button type='button'>" ~ html.escape(tab.title ?? "") ~ "</button>"
+    let items = ""
+    for feature in settings.features ?? [] {
+      items = items ~ "<details><summary>" ~ html.escape(feature.title ?? "") ~ "</summary><p>" ~ html.escape(feature.text ?? "") ~ "</p></details>"
     }
-    return "<div class='tabs' style='--accent:" ~ (settings.accent ?? "#000") ~ "'><nav>" ~ heads ~ "</nav>" ~ context.content ~ "</div>"
+    return "<section style='border-top: 4px solid " ~ (settings.accent ?? "#000000") ~ "'>" ~ items ~ context.content ~ "</section>"
   }
+}
+
+# Tabs need code in the browser, so this block shows in a frame of its own.
+site_block "tabs" {
+  title: "Tabs"
+  template: "tabs.html", assets: ["tabs.js", "tabs.css"]
+  settings: { tabs: list { label: "Tabs", fields: { title: text { label: "Title" }, text: text { label: "Text" } } } }
+  fn render(settings) { return { tabs: settings.tabs ?? [] } }
 }
 pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "patterns/hero.html" }
 ```
@@ -789,7 +798,7 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
   go after the block's own HTML. They are printed as they are: they are the owner's.
 - **No code on the page**: a block's HTML runs nothing where it is placed, and the editor's canvas shows it as the
   server renders it (design 83). A block with code or styles of its own shows in a
-  frame.
+  frame, as `tabs` above does.
 - **`template` and `assets`** (`product_block` too): with a `template`, `render` answers its data instead of HTML.
   With `assets` as well, the block shows in a frame of its own on the shop's pages (§10, "In a frame of its own").
   Such a block holds no blocks of the owner's, so it takes no `inner`; the editor shows its name in its place.
@@ -931,7 +940,8 @@ and no network (`fetch` is refused). `orillacart` is their way out, each call a 
 What a screen may show, in its template and from its scripts:
 
 - **Elements**: HTML's for text, media, lists, tables, forms and fields, `<dialog>`, `<canvas>`, `<style>`, SVG
-  drawings, and elements of your own (`x-ticket`). Not drawn: `<script>`, `<iframe>`, `<object>`, `<embed>`, `<meta>`,
+  drawings, elements of your own (`x-ticket`), and an `<iframe>` of a site the extension names under `embed` (§10).
+  Not drawn: `<script>`, `<object>`, `<embed>`, `<meta>`,
   `<base>`, `<link>`; nor `on…` attributes (use `addEventListener` or `element.onclick = …`), `action`, `target`,
   `download`, `srcdoc` and `contenteditable`. What is left out is named in the browser's console. A page's rule that
   ids and field names begin with `x-<extension>-` is not a screen's.
@@ -940,6 +950,10 @@ What a screen may show, in its template and from its scripts:
   `event.preventDefault()`.
 - **A form** is sent nowhere by itself. Its `submit` event comes after the browser has checked its fields, and the
   script sends them to a route of its own: `orillacart.api('POST', path, Object.fromEntries(new FormData(form)))`.
+- **The scripts are plain ones**: they run in the order they are named, in one worker, and share their top-level names.
+  They do not `import`, so what is written in modules or comes from npm is bundled into one file first, in a format
+  that is a plain script (`esbuild app.jsx --bundle --minify --format=iife --outfile=assets/app.js`). The package
+  holds the bundle; its sources stay with you.
 - **`event.preventDefault()`** stops a link and a submit. Other things a browser does of its own, such as typing a
   letter, have happened when the script hears of them.
 - **What the page alone knows** is asked for, not read: `getBoundingClientRect()` and `canvas.getContext()` are errors
@@ -1113,6 +1127,9 @@ admin screen); past them the render fails.
     button and add the `<iframe>` when it is clicked. A library that measures the page as it draws (Leaflet, Google's
     map script) does not run in a worker: use the map's `<iframe>`, or draw on a `<canvas>`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.
+  - **When plain HTML is enough**, use it: it is there with the page, search engines read it, and it shows at the
+    checkout and in the account. A frame is for what must answer at once, be drawn, or look its own way. Lesson 19 of
+    [the book](book/learn/19-a-frame-of-its-own.md) builds one from start to end.
   - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
     does nothing to a shopper who only looks at the page.
   - **No frame shows where a shopper pays or signs in**: the checkout, the account, a receipt, a page the owner put
@@ -1173,8 +1190,8 @@ admin screen); past them the render fails.
 
 - **Files of its own.** A file under `assets/` in the package (`.js`, `.css` or `.svg`; its name is letters,
   digits, `-` and `_`, then only `.min` or numbers: `portal.js`, `portal.min.js`, `lib-3.7.1.min.js`) is served by
-  the web server with `assets: serve` under `needs`, for the extension's frames: an admin screen's scripts and
-  styles, a block editor's script. Nothing of them is printed into the shop's own pages. An SVG is served as it
+  the web server with `assets: serve` under `needs`, for the extension's frames: the scripts and styles a slot, a
+  page, a block or an admin screen names, a block editor's script. Nothing of them is printed into the shop's own pages. An SVG is served as it
   was checked: read as UTF-8 (a file in another encoding is not served, since a browser and the check could read
   it differently), written anew, with any attribute not known to draw (`on…`, a reference that is not to a part of
   the picture itself, a drawing program's own) left out; one that holds an element that does more than draw (a
@@ -1661,8 +1678,10 @@ fn posted() {
 ## 16. Working on an extension
 
 - **The editor** highlights the language, completes host functions after a dot with their arity, summary and
-  permission, filters after `|`, tests after `is`, keywords, declaration kinds at the start of a line and the names
-  the file declares, and shows a function's summary on hover. As you type, the static check runs over the files
+  permission, filters after `|`, tests after `is`, keywords, declaration kinds at the start of a line, the options and functions
+  a declaration takes inside its block, the slots by name and the names the file declares, and shows a function's
+  summary and how a declaration is written on hover. In a script under `assets/` it offers the calls of `orillacart`
+  and the extension's routes. As you type, the static check runs over the files
   as edited and underlines each finding where it is; the notice says whether the scripts compile as edited.
 - **Check.** Saving a file runs the static check; the findings show beside the editor with line and column, and
   the extension cannot be enabled until they are gone. The check refuses unknown names and functions, wrong
@@ -1702,9 +1721,9 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*
   same extension (the screen's checkbox, `--keep-secrets`, `keep_secrets=1`). It
   keeps running its old files, under their name, until enabled again, and keeps a version of the change. Records
   and field values are exported separately from `/extensions/<id>/data`.
-- **In VS Code.** The extension under `tools/vscode` (see its README) highlights `.ocs` files and runs a
-  language server that proxies the site: the same check as you type, the same completion and hover, through an
-  API key. Its pull and push commands move an extension's files between a folder named after the id and the
+- **In VS Code.** The extension under `tools/vscode` (see its README) highlights `.ocs` files and the tags of templates and runs a
+  language server that proxies the site: the same check as you type, of scripts and templates, the same completion
+  and hover, through an API key. Its pull and push commands move an extension's files between a folder named after the id and the
   site; enabling stays in the admin.
 - **From the command line.** `wp orillacart script check file.ocs` and `wp orillacart script run file.ocs
 function --input='["a", 2]'` (the arguments as a JSON list) compile and run a file against a site without installing it; `wp orillacart script functions`

@@ -1,9 +1,7 @@
 import {
 	defaultHighlightStyle,
-	StreamLanguage,
 	syntaxHighlighting,
 } from '@codemirror/language';
-import { jinja2 } from '@codemirror/legacy-modes/mode/jinja2';
 import {
 	EditorState,
 	RangeSet,
@@ -216,11 +214,5 @@ export function SourceView( {
 }
 
 function languageFor( path: string ): Extension {
-	if ( path.endsWith( '.ocs' ) ) {
-		return ocs;
-	}
-	if ( path.endsWith( '.twig' ) ) {
-		return StreamLanguage.define( jinja2 );
-	}
-	return [];
+	return path.endsWith( '.ocs' ) ? ocs : [];
 }

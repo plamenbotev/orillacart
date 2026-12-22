@@ -38,6 +38,8 @@ final class ScriptDocsTest extends TestCase
         $reference = $builder->get(ScriptReference::class);
         self::assertInstanceOf(ScriptReference::class, $reference);
         self::assertSame(LanguageSurface::text($reference->reference()), file_get_contents(LanguageSurface::FILE), 'Run bin/script-docs and commit tests/Fixtures/Scripting/language.txt.');
+        // What it says, not how it is laid out: the scripts' formatter lays it out its own way.
+        self::assertSame(json_decode(LanguageSurface::forEditors(), true), json_decode((string) file_get_contents(LanguageSurface::EDITORS), true), 'Run bin/script-docs and commit assets/admin/extensions/editor/declarations.json.');
         self::assertSame(Language::VERSION, LanguageSurface::kept()[0]);
         // Against version 1 as it was frozen, a file nothing rewrites: language.txt alone follows whatever the code does.
         $first = LanguageSurface::kept(LanguageSurface::FIRST)[1];

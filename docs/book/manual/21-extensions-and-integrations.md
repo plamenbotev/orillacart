@@ -46,7 +46,8 @@ Read it as you would read what an app asks for on your phone.
 | read **customers** | See names, emails and addresses |
 | reach an address on the internet | Send data to that address, and that one only |
 | **send email** | Write to your customers in your name |
-| serve **assets** | Put its own files (pictures, a stylesheet, a script) on your pages |
+| serve **assets** | Show things with a script and a design of its own, in a closed frame that cannot reach the rest of your page |
+| show another site | Show a map or a video of that site in its frames; that site learns your visitor's network address |
 
 Ask one question of each line: **does what this extension does need that?** A courier needs to reach the
 courier's address. It does not need to read your customers.

@@ -114,7 +114,8 @@ function serve(
 				filters: [],
 				tests: [],
 				keywords: [],
-				slots: [],
+				slots: {},
+				templates: {},
 			} );
 		}
 		if ( request.path === '/orillacart/v1/script/check' ) {

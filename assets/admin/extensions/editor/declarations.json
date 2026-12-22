@@ -1,0 +1,302 @@
+{
+    "extension": {
+        "options": [
+            "name",
+            "version",
+            "language",
+            "needs",
+            "description"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "settings": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "payment_gateway": {
+        "options": [
+            "name",
+            "description"
+        ],
+        "blocks": [
+            "settings"
+        ],
+        "functions": [
+            "start",
+            "not_ready",
+            "reference",
+            "returned",
+            "notified",
+            "check",
+            "refund"
+        ]
+    },
+    "shipping_method": {
+        "options": [
+            "name",
+            "description"
+        ],
+        "blocks": [
+            "settings"
+        ],
+        "functions": [
+            "quote",
+            "is_ready",
+            "pickup_points",
+            "create_shipment",
+            "label",
+            "cancel_shipment",
+            "track"
+        ]
+    },
+    "cart_rule": {
+        "options": [],
+        "blocks": [],
+        "functions": [
+            "check"
+        ]
+    },
+    "order_fee": {
+        "options": [],
+        "blocks": [],
+        "functions": [
+            "fee"
+        ]
+    },
+    "price_adjuster": {
+        "options": [],
+        "blocks": [],
+        "functions": [
+            "adjust"
+        ]
+    },
+    "order_adjuster": {
+        "options": [],
+        "blocks": [],
+        "functions": [
+            "adjust"
+        ]
+    },
+    "checkout_field": {
+        "options": [
+            "label",
+            "kind",
+            "section",
+            "required",
+            "choices",
+            "help",
+            "longest"
+        ],
+        "blocks": [],
+        "functions": [
+            "check"
+        ]
+    },
+    "order_action": {
+        "options": [
+            "label"
+        ],
+        "blocks": [],
+        "functions": [
+            "available",
+            "run"
+        ]
+    },
+    "order_column": {
+        "options": [
+            "label"
+        ],
+        "blocks": [],
+        "functions": [
+            "value"
+        ]
+    },
+    "product_column": {
+        "options": [
+            "label"
+        ],
+        "blocks": [],
+        "functions": [
+            "value"
+        ]
+    },
+    "order_filter": {
+        "options": [
+            "label"
+        ],
+        "blocks": [],
+        "functions": [
+            "find"
+        ]
+    },
+    "product_filter": {
+        "options": [
+            "label"
+        ],
+        "blocks": [],
+        "functions": [
+            "find"
+        ]
+    },
+    "home": {
+        "options": [],
+        "blocks": [],
+        "functions": [
+            "tiles",
+            "needs_you"
+        ]
+    },
+    "assistant_tool": {
+        "options": [
+            "title",
+            "description",
+            "input",
+            "read_only",
+            "risk",
+            "right"
+        ],
+        "blocks": [],
+        "functions": [
+            "run"
+        ]
+    },
+    "product_block": {
+        "options": [
+            "title",
+            "description",
+            "template",
+            "assets",
+            "theme"
+        ],
+        "blocks": [],
+        "functions": [
+            "render"
+        ]
+    },
+    "site_block": {
+        "options": [
+            "title",
+            "description",
+            "settings",
+            "inner",
+            "editor",
+            "template",
+            "assets",
+            "theme"
+        ],
+        "blocks": [],
+        "functions": [
+            "render"
+        ]
+    },
+    "pattern": {
+        "options": [
+            "title",
+            "description",
+            "categories",
+            "file"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "mailing_list": {
+        "options": [
+            "name"
+        ],
+        "blocks": [],
+        "functions": [
+            "subscribe",
+            "unsubscribe",
+            "forget"
+        ]
+    },
+    "route": {
+        "options": [
+            "who",
+            "tool",
+            "title",
+            "description",
+            "input",
+            "risk",
+            "limit",
+            "cache",
+            "right"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "page": {
+        "options": [
+            "template",
+            "title",
+            "assets",
+            "theme"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "admin_page": {
+        "options": [
+            "title",
+            "template",
+            "right",
+            "assets"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "slot": {
+        "options": [
+            "template",
+            "assets",
+            "theme"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "object": {
+        "options": [
+            "fields",
+            "index"
+        ],
+        "blocks": [],
+        "functions": []
+    },
+    "fields": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "on": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "personal_data": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "job": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "every": {
+        "options": [],
+        "blocks": [],
+        "functions": []
+    },
+    "test": {
+        "options": [
+            "http",
+            "now",
+            "settings",
+            "shop"
+        ],
+        "blocks": [],
+        "functions": []
+    }
+}

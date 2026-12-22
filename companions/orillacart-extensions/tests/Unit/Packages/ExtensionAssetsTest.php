@@ -12,7 +12,7 @@ use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
-/** Design 59: an extension's scripts and stylesheets, printed by asset() in its templates and served as files. */
+/** Design 59: an extension's scripts and stylesheets, named by what shows in a frame and served as files. */
 final class ExtensionAssetsTest extends TestCase
 {
     private Package $package;

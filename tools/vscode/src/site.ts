@@ -27,7 +27,8 @@ export interface Reference {
 	filters: string[];
 	tests: string[];
 	keywords: string[];
-	slots: string[];
+	slots: Record< string, string >;
+	templates: Record< string, string >;
 }
 
 export interface TestResult {

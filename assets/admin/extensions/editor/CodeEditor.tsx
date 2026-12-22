@@ -17,10 +17,8 @@ import {
 	bracketMatching,
 	defaultHighlightStyle,
 	indentOnInput,
-	StreamLanguage,
 	syntaxHighlighting,
 } from '@codemirror/language';
-import { jinja2 } from '@codemirror/legacy-modes/mode/jinja2';
 import { lintGutter, lintKeymap, setDiagnostics } from '@codemirror/lint';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import {
@@ -41,8 +39,8 @@ import { ocs } from './ocs';
 
 /**
  * The code editor of the Extensions screen: CodeMirror with the script language's highlighting, completion and
- * hover from the site's reference, and the static check's findings underlined where they are. Templates get
- * Twig-style or HTML highlighting by their extension. The value is controlled: a change outside (opening another
+ * hover from the site's reference, and the static check's findings underlined where they are. Templates and
+ * the files for the browser are highlighted by their extension. The value is controlled: a change outside (opening another
  * file, a save's answer) replaces the document, a keystroke calls onChange.
  *
  * @param props
@@ -197,7 +195,7 @@ export function CodeEditor( {
 					autocomplete: browserCompletion( routes ?? [] ),
 				} )
 			);
-		} else if ( path.endsWith( '.css' ) || path.endsWith( '.twig' ) ) {
+		} else if ( path.endsWith( '.css' ) ) {
 			extensions.push( autocompletion( { activateOnTyping: true } ) );
 		}
 		editor.dispatch( {
@@ -231,10 +229,7 @@ function languageFor( path: string ): Extension {
 	if ( path.endsWith( '.ocs' ) ) {
 		return ocs;
 	}
-	if ( path.endsWith( '.twig' ) ) {
-		return StreamLanguage.define( jinja2 );
-	}
-	if ( path.endsWith( '.html' ) || path.endsWith( '.htm' ) ) {
+	if ( path.endsWith( '.html' ) ) {
 		return html();
 	}
 	// The files for the browser (design 59): assets/*.js, *.css, *.svg.

@@ -4,10 +4,15 @@ import { EditorState } from '@codemirror/state';
 import type { Reference } from '../../api';
 import { localNames, ocsCompletion } from '../completion';
 import { toDiagnostics } from '../diagnostics';
+import { explain, suggestTag } from '../suggest';
 
 const reference: Reference = {
 	language: '',
-	declarations: {},
+	declarations: {
+		'slot "name" { template, assets } fn(context)': 'a place in a page',
+		'order_column "id" { label }, product_column "id" { label }':
+			'columns of the exports',
+	},
 	functions: [
 		{
 			name: 'money',
@@ -43,7 +48,11 @@ const reference: Reference = {
 	filters: [ 'upper', 'lower' ],
 	tests: [ 'defined', 'empty' ],
 	keywords: [ 'let', 'fn', 'return' ],
-	slots: [],
+	slots: { cart_after: '[]', product_after_details: '[product id]' },
+	templates: {
+		'{{ name }}, {{ order.total }}': 'a value',
+		'{{#items}}…{{/items}}': 'a section',
+	},
 };
 
 function complete( text: string, explicit = false ) {
@@ -105,6 +114,79 @@ describe( 'ocsCompletion', () => {
 		expect( complete( '', true ) ).toEqual(
 			expect.arrayContaining( [ 'extension', 'settings', 'fn' ] )
 		);
+	} );
+} );
+
+describe( 'declarations', () => {
+	it( 'offers what a declaration may say, inside its own block only', () => {
+		const slot = [ 'template', 'assets', 'theme' ];
+		expect( complete( 'slot "cart_after" { t' ) ).toEqual( slot );
+		expect(
+			complete(
+				'slot "cart_after" {\n  template: "a.html", # {\n  assets: ["a.js"]\n  th'
+			)
+		).toEqual( slot );
+		for ( const elsewhere of [
+			'slot "cart_after" { template: t',
+			'slot "cart_after" { template: "a.html" } fn(context) {\n  t',
+			'slot "cart_after" { assets: ["a.js",\n  t',
+		] ) {
+			expect( complete( elsewhere ) ).toContain( 'let' );
+		}
+	} );
+
+	it( 'offers the functions and blocks of one, and the functions alone after fn', () => {
+		expect( complete( 'site_block "film" {\n  r' ) ).toEqual(
+			expect.arrayContaining( [ 'template', 'editor', 'render' ] )
+		);
+		expect( complete( 'site_block "film" {\n  fn r' ) ).toEqual( [
+			'render',
+		] );
+		expect( complete( 'shipping_method "post" {\n  s' ) ).toEqual(
+			expect.arrayContaining( [ 'settings', 'quote' ] )
+		);
+	} );
+
+	it( 'knows the kinds the shop has', () => {
+		expect( complete( 'a' ) ).toEqual(
+			expect.arrayContaining( [ 'admin_page', 'site_block', 'pattern' ] )
+		);
+		expect( complete( 't' ) ).not.toContain( 'template_data' );
+	} );
+
+	it( 'offers the slots by name', () => {
+		expect( complete( 'slot "cart' ) ).toEqual( [
+			'cart_after',
+			'product_after_details',
+		] );
+	} );
+} );
+
+describe( 'explain', () => {
+	it( 'says what a function and a declaration are', () => {
+		const line = '  shop.orders.find(1)';
+		expect( explain( reference, line, line, 8 ) ).toEqual( {
+			title: 'shop.orders.find · 1 arg · needs orders:read',
+			body: 'the order',
+			start: 2,
+			end: 18,
+		} );
+		expect(
+			explain( reference, '', 'product_column "x" {', 3 )?.body
+		).toBe( 'columns of the exports' );
+		expect( explain( reference, '', 'let slot = 1', 5 ) ).toBeNull();
+	} );
+} );
+
+describe( 'suggestTag', () => {
+	it( "offers a template's tags after two braces", () => {
+		expect(
+			suggestTag( reference, '<li>{{#' )?.items.map(
+				( item ) => item.insert
+			)
+		).toEqual( [ '{{ name }}', '{{#items}}{{/items}}' ] );
+		expect( suggestTag( reference, '<li>{{#' )?.replace ).toBe( 3 );
+		expect( suggestTag( reference, '<li>{' ) ).toBeNull();
 	} );
 } );
 

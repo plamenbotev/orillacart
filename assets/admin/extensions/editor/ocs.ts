@@ -1,9 +1,11 @@
 import { StreamLanguage, type StringStream } from '@codemirror/language';
 
+import declarations from './declarations.json';
+
 /**
  * Highlighting for the shop's script language (`.ocs`): a stream tokenizer, since the grammar is line-based and
- * the compiler on the server is the only parser. Keywords and declaration kinds mirror the parser's; the
- * reference keeps them current for completion, this list is for colour only.
+ * the compiler on the server is the only parser. The keywords mirror the parser's; the reference keeps them current
+ * for completion, this list is for colour only.
  */
 export const KEYWORDS = [
 	'let',
@@ -31,35 +33,11 @@ export const KEYWORDS = [
 	'matches',
 ];
 
-export const DECLARATIONS = [
-	'extension',
-	'settings',
-	'payment_gateway',
-	'shipping_method',
-	'cart_rule',
-	'order_fee',
-	'price_adjuster',
-	'order_adjuster',
-	'checkout_field',
-	'order_action',
-	'order_column',
-	'product_column',
-	'order_filter',
-	'product_filter',
-	'home',
-	'assistant_tool',
-	'product_block',
-	'mailing_list',
-	'route',
-	'page',
-	'slot',
-	'template_data',
-	'object',
-	'fields',
-	'on',
-	'job',
-	'every',
-];
+/** Each kind of declaration with its options, blocks and functions; bin/script-docs writes the list. */
+export const DECLARATIONS: Record<
+	string,
+	{ options: string[]; blocks: string[]; functions: string[] }
+> = declarations;
 
 const FAILURES = [ 'unavailable', 'refused', 'error' ];
 const ATOMS = [ 'true', 'false', 'null' ];
@@ -129,7 +107,7 @@ export const ocs = StreamLanguage.define< State >( {
 				stream.sol() ||
 				stream.string.slice( 0, stream.start ).trim() === ''
 			) {
-				if ( DECLARATIONS.includes( word ) ) {
+				if ( Object.hasOwn( DECLARATIONS, word ) ) {
 					return 'def';
 				}
 			}

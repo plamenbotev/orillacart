@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 
@@ -16,18 +19,36 @@ function complete( text: string, explicit = false ) {
 }
 
 describe( 'browserCompletion', () => {
-	it( "offers the shop's client and the storefront's event for a word being typed", () => {
+	it( "offers the extension's routes and what its frame may call for a word being typed", () => {
 		const result = complete( 'const r = await orill' );
 		expect( result ).not.toBeNull();
 		expect( result?.from ).toBe( 'const r = await '.length );
-		expect( result?.options.map( ( option ) => option.label ) ).toEqual( [
+		const labels = result?.options.map( ( option ) => option.label ) ?? [];
+		expect( labels.slice( 0, 3 ) ).toEqual( [
 			'POST /points/use',
 			'GET /overdue',
 			'orillacart.api',
-			'wp.apiFetch',
-			'orillacart:cart-changed',
-			'querySelector',
 		] );
+		expect( labels ).toContain( 'orillacart.cart.add' );
+	} );
+
+	it( 'names every call the worker gives', () => {
+		const worker = readFileSync(
+			join( __dirname, '../../../extension-frame/worker.ts' ),
+			'utf8'
+		);
+		const given = /scope\.orillacart = \{([\s\S]*?)\n\t\};/.exec( worker );
+		const names = [
+			...( given?.[ 1 ] ?? '' ).matchAll( /^\t\t([a-z]+):/gm ),
+		].map( ( match ) => match[ 1 ] );
+		expect( names ).toContain( 'api' );
+		const labels =
+			complete( 'o' )?.options.map(
+				( option ) => option.label.split( '.' )[ 1 ]
+			) ?? [];
+		expect( names.filter( ( name ) => ! labels.includes( name ) ) ).toEqual(
+			[]
+		);
 	} );
 
 	it( 'offers nothing between words unless asked', () => {

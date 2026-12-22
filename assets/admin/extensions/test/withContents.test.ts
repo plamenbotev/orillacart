@@ -8,14 +8,14 @@ describe( 'withContents', () => {
 		const before = extension( [
 			{ path: 'main.ocs', content: 'old', updated_at: '1' },
 			{
-				path: 'templates/big.html.twig',
+				path: 'templates/big.html',
 				content: 'big',
 				updated_at: '1',
 			},
 		] );
 		const answered = extension( [
 			{ path: 'main.ocs', content: 'new', updated_at: '2' },
-			{ path: 'templates/big.html.twig', content: null, updated_at: '1' },
+			{ path: 'templates/big.html', content: null, updated_at: '1' },
 			{ path: 'assets/added.css', content: null, updated_at: '2' },
 		] );
 

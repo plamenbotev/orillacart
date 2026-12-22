@@ -6,13 +6,7 @@ import type {
 import { hoverTooltip, type EditorView } from '@codemirror/view';
 
 import type { Reference } from '../api';
-import {
-	arity,
-	describe,
-	nameAt,
-	suggest,
-	type SuggestionKind,
-} from './suggest';
+import { explain, suggest, type SuggestionKind } from './suggest';
 
 /** Completion and hover for CodeMirror, over the shared suggestions (suggest.ts). */
 
@@ -25,17 +19,18 @@ const TYPES: Record< SuggestionKind, string > = {
 	function: 'function',
 	keyword: 'keyword',
 	declaration: 'class',
+	option: 'property',
+	slot: 'constant',
+	tag: 'keyword',
 	variable: 'variable',
 	'own-function': 'function',
 };
 
 export function ocsCompletion( reference: Reference ) {
 	return ( context: CompletionContext ): CompletionResult | null => {
-		const line = context.state.doc.lineAt( context.pos );
-		const before = line.text.slice( 0, context.pos - line.from );
 		const found = suggest(
 			reference,
-			before,
+			context.state.sliceDoc( 0, context.pos ),
 			context.state.doc.toString(),
 			context.explicit
 		);
@@ -68,19 +63,20 @@ export function ocsCompletion( reference: Reference ) {
 }
 
 /**
- * The summary, arity and permission of the host function under the pointer.
+ * What the shop's reference says of the function or the declaration under the pointer.
  *
  * @param reference The site's reference.
  */
 export function ocsHover( reference: Reference ) {
 	return hoverTooltip( ( view: EditorView, pos: number ) => {
 		const line = view.state.doc.lineAt( pos );
-		const at = nameAt( line.text, pos - line.from );
+		const at = explain(
+			reference,
+			view.state.doc.toString(),
+			line.text,
+			pos - line.from
+		);
 		if ( ! at ) {
-			return null;
-		}
-		const fn = describe( reference, view.state.doc.toString(), at.name );
-		if ( ! fn ) {
 			return null;
 		}
 		return {
@@ -91,11 +87,9 @@ export function ocsHover( reference: Reference ) {
 				const dom = document.createElement( 'div' );
 				dom.className = 'oc-editor-hover';
 				const head = document.createElement( 'strong' );
-				head.textContent = `${ fn.name } · ${ arity( fn ) }${
-					fn.needs ? ` · needs ${ fn.needs }` : ''
-				}`;
+				head.textContent = at.title;
 				const body = document.createElement( 'div' );
-				body.textContent = fn.summary;
+				body.textContent = at.body;
 				dom.append( head, body );
 				return { dom };
 			},

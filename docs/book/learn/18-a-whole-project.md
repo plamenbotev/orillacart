@@ -360,4 +360,4 @@ this book takes up whole needs, a loyalty programme among them, and shows more t
    as few places as it should be?
 6. Write this project's `readme.md`, and its translations into a second language you know.
 
-This is the end of the course.
+Next: Lesson 19, *A frame of its own*.

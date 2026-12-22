@@ -3,7 +3,7 @@
 Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
 companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
 editors run on (PLAN 1280–1282, 1286), and frames on the storefront that wear the theme (PLAN 1283, 1284). What
-other sites show, inside them, is built too (PLAN 1289). The owner's rule for every choice
+other sites show, inside them, is built too (PLAN 1289), and the guide, the book and VS Code know it all (PLAN 1287). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 

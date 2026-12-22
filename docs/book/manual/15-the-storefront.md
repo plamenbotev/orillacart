@@ -163,7 +163,8 @@ Under **Settings › General › Selling**:
 How the shop looks is your theme's work. The shop's pages are made of blocks, so a block theme's Site Editor
 can rearrange the product page, the product card and the header as it does any other template.
 
-Developers can go further, replacing the shop's templates from a theme or an extension (Part III, Lesson 10).
+Developers can go further: a theme may replace the shop's templates, and an extension may add to its pages, as
+plain HTML or in a frame of its own (Part III, Lessons 10 and 19).
 
 ## Good practice
 

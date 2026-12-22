@@ -21,6 +21,9 @@ export type SuggestionKind =
 	| 'function'
 	| 'keyword'
 	| 'declaration'
+	| 'option'
+	| 'slot'
+	| 'tag'
 	| 'variable'
 	| 'own-function';
 
@@ -39,7 +42,7 @@ export interface Suggestions {
 	items: Suggestion[];
 }
 
-export function arity( fn: ReferenceFunction ): string {
+function arity( fn: ReferenceFunction ): string {
 	const [ least, most ] = fn.arguments;
 	if ( most === null ) {
 		return `${ least }+ args`;
@@ -125,19 +128,83 @@ export function expand(
 }
 
 /**
+ * What a declaration is and how it is written, as the site's reference says it.
+ *
+ * @param reference The site's reference.
+ * @param kind      The declaration's kind.
+ */
+function declared(
+	reference: Reference,
+	kind: string
+): { written: string; what: string } | null {
+	if ( ! Object.hasOwn( DECLARATIONS, kind ) ) {
+		return null;
+	}
+	const starts = new RegExp( `(?:^|, )${ kind }(?= |$)` );
+	const found = Object.entries( reference.declarations ).find(
+		( [ written ] ) => starts.test( written )
+	);
+	return found ? { written: found[ 0 ], what: found[ 1 ] } : null;
+}
+
+const QUOTED = /"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|#.*/g;
+
+/**
+ * The declaration whose own block the cursor is in, where one of its options is written; null anywhere else.
+ *
+ * @param upTo The buffer up to the word being typed.
+ */
+function optionsAt(
+	upTo: string
+): { kind: string; functionsOnly: boolean } | null {
+	const key = /[{,;\n]\s*(fn\s+)?$/.exec( upTo );
+	if ( ! key ) {
+		return null;
+	}
+	const code = upTo.replace( QUOTED, '' );
+	const last = [ ...code.matchAll( /^[a-z_]+\b/gm ) ]
+		.filter( ( match ) => Object.hasOwn( DECLARATIONS, match[ 0 ] ) )
+		.at( -1 );
+	if ( ! last ) {
+		return null;
+	}
+	let depth = 0;
+	for ( const mark of code.slice( last.index ).match( /[{}()[\]]/g ) ?? [] ) {
+		depth += '{(['.includes( mark ) ? 1 : -1;
+		if ( depth === 0 ) {
+			// The block is closed: what follows is the handler's.
+			return null;
+		}
+	}
+	return depth === 1
+		? { kind: last[ 0 ], functionsOnly: key[ 1 ] !== undefined }
+		: null;
+}
+
+/**
  * The suggestions at a cursor.
  *
  * @param reference the site's reference
- * @param before    the line up to the cursor
+ * @param upTo      the buffer up to the cursor
  * @param text      the whole buffer
  * @param explicit  whether the writer asked (Ctrl+Space) rather than typed
  */
 export function suggest(
 	reference: Reference,
-	before: string,
+	upTo: string,
 	text: string,
 	explicit = false
 ): Suggestions | null {
+	const before = upTo.slice( upTo.lastIndexOf( '\n' ) + 1 );
+	const slot = /^\s*slot\s+"([a-z_]*)$/.exec( before );
+	if ( slot ) {
+		return {
+			replace: slot[ 1 ]?.length ?? 0,
+			items: Object.entries( reference.slots ).map(
+				( [ label, info ] ) => ( { label, kind: 'slot', info } )
+			),
+		};
+	}
 	const filter = /\|\s*([A-Za-z_][A-Za-z0-9_]*)?$/.exec( before );
 	if ( filter ) {
 		return {
@@ -164,6 +231,41 @@ export function suggest(
 	const typed = word?.[ 1 ] ?? '';
 	if ( typed === '' && ! explicit ) {
 		return null;
+	}
+	const within = optionsAt( upTo.slice( 0, upTo.length - typed.length ) );
+	const own = within ? DECLARATIONS[ within.kind ] : undefined;
+	if (
+		within &&
+		own &&
+		own.options.length + own.blocks.length + own.functions.length > 0
+	) {
+		const option = (
+			label: string,
+			insert: string,
+			detail: string
+		): Suggestion => ( { label, kind: 'option', detail, insert } );
+		return {
+			replace: typed.length,
+			items: [
+				...( within.functionsOnly
+					? []
+					: [
+							...own.options.map( ( name ) =>
+								option( name, `${ name }: `, within.kind )
+							),
+							...own.blocks.map( ( name ) =>
+								option( name, `${ name } {`, within.kind )
+							),
+						] ),
+				...own.functions.map( ( name ) =>
+					option(
+						name,
+						`${ within.functionsOnly ? '' : 'fn ' }${ name }(`,
+						`fn of ${ within.kind }`
+					)
+				),
+			],
+		};
 	}
 	const locals = localNames( text );
 	const functions = expand( reference.functions, locals.objects );
@@ -200,8 +302,16 @@ export function suggest(
 
 	const items: Suggestion[] = [];
 	if ( before.trim() === typed ) {
-		for ( const label of DECLARATIONS ) {
-			items.push( { label, kind: 'declaration', detail: 'declaration' } );
+		for ( const label of Object.keys( DECLARATIONS ) ) {
+			const known = declared( reference, label );
+			items.push( {
+				label,
+				kind: 'declaration',
+				detail: 'declaration',
+				...( known
+					? { info: `${ known.written }\n\n${ known.what }` }
+					: {} ),
+			} );
 		}
 	}
 	for ( const label of reference.keywords ?? KEYWORDS ) {
@@ -248,7 +358,7 @@ export function suggest(
  * @param line   The line's text.
  * @param offset Where in the line.
  */
-export function nameAt(
+function nameAt(
 	line: string,
 	offset: number
 ): { name: string; start: number; end: number } | null {
@@ -265,20 +375,74 @@ export function nameAt(
 }
 
 /**
- * The host function of that name, with the buffer's object kinds filled in, or null.
+ * What stands under the pointer: a host function with its arguments and permission, or a declaration as it is
+ * written; null for anything else.
  *
  * @param reference The site's reference.
  * @param text      The whole buffer.
- * @param name      The dotted name.
+ * @param line      The line's text.
+ * @param offset    Where in the line.
  */
-export function describe(
+export function explain(
 	reference: Reference,
 	text: string,
-	name: string
-): ReferenceFunction | null {
-	return (
-		expand( reference.functions, localNames( text ).objects ).find(
-			( fn ) => fn.name === name
-		) ?? null
+	line: string,
+	offset: number
+): { title: string; body: string; start: number; end: number } | null {
+	const at = nameAt( line, offset );
+	if ( ! at ) {
+		return null;
+	}
+	const { name, start, end } = at;
+	const kind =
+		line.slice( 0, start ).trim() === ''
+			? declared( reference, name )
+			: null;
+	if ( kind ) {
+		return { title: kind.written, body: kind.what, start, end };
+	}
+	const fn = expand( reference.functions, localNames( text ).objects ).find(
+		( one ) => one.name === name
 	);
+	return fn
+		? {
+				title: `${ fn.name } · ${ arity( fn ) }${
+					fn.needs ? ` · needs ${ fn.needs }` : ''
+				}`,
+				body: fn.summary,
+				start,
+				end,
+			}
+		: null;
+}
+
+/**
+ * The tags a template may hold, offered after `{{`; null anywhere else in it.
+ *
+ * @param reference The site's reference.
+ * @param before    The line up to the cursor.
+ */
+export function suggestTag(
+	reference: Reference,
+	before: string
+): Suggestions | null {
+	const open = /\{\{[#^>!]?$/.exec( before );
+	if ( ! open ) {
+		return null;
+	}
+	return {
+		replace: open[ 0 ].length,
+		items: Object.entries( reference.templates ).map(
+			( [ written, info ] ) => ( {
+				label: written,
+				kind: 'tag',
+				info,
+				// The first of the forms it is written in; "…" stands for what goes between.
+				insert: ( written.split( ', {{' )[ 0 ] ?? written ).replace(
+					'…',
+					''
+				),
+			} )
+		),
+	};
 }

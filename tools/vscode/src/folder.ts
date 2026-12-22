@@ -10,8 +10,8 @@ import {
 } from 'node:path';
 
 /**
- * An extension's folder on disk: named after its id, with its `.ocs` files and templates, the files Pull writes
- * and Push and the tests send.
+ * An extension's folder on disk: named after its id, with the files of an extension, which Pull writes and Push and
+ * the tests send.
  */
 
 /** A file's path in an extension, as the site names it: folders and a name of letters, digits, `_`, `.`, `-`. */
@@ -53,7 +53,15 @@ export function extensionId( folder: string ): string | null {
 	return id === '' ? null : id;
 }
 
-/** The folder's `.ocs` and template files, path relative to it → content. */
+/**
+ * What is a file of an extension, and where, as the shop takes them (Package::holdsKind): scripts and notes,
+ * templates, the files its frames load and block patterns. Anything else in the folder is the author's own: a
+ * bundle's sources, its package.json, a README.md in capitals.
+ */
+const OF_AN_EXTENSION =
+	/^(?:.+\.ocs|[a-z0-9_./-]+\.md|templates\/.+\.html|assets\/.+\.(?:js|css|svg)|patterns\/[^/]+\.html)$/;
+
+/** The extension's files in the folder, path relative to it → content. */
 export function extensionFiles( folder: string ): Record< string, string > {
 	const files: Record< string, string > = {};
 	const walk = ( dir: string ) => {
@@ -63,12 +71,11 @@ export function extensionFiles( folder: string ): Record< string, string > {
 				if ( name !== 'node_modules' && ! name.startsWith( '.' ) ) {
 					walk( path );
 				}
-			} else if (
-				name.endsWith( '.ocs' ) ||
-				name.endsWith( '.html' )
-			) {
-				files[ relative( folder, path ).split( '\\' ).join( '/' ) ] =
-					readFileSync( path, 'utf8' );
+				continue;
+			}
+			const own = relative( folder, path ).split( '\\' ).join( '/' );
+			if ( OF_AN_EXTENSION.test( own ) ) {
+				files[ own ] = readFileSync( path, 'utf8' );
 			}
 		}
 	};

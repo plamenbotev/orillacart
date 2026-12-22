@@ -19,7 +19,7 @@ import {
 import { Site, SiteError } from './site';
 
 /**
- * The client: starts the language server for `.ocs` files and adds three commands. Pull writes an extension's
+ * The client: starts the language server for `.ocs` files and templates and adds three commands. Pull writes an extension's
  * files from the site into a folder named after it; push sends a folder's files back, installing the extension
  * when the site has none of that id; check asks the server to check the open scripts now; run tests sends the
  * folder's files and runs the extension's own tests on the site, the outcomes in an output channel. The debugger
@@ -39,7 +39,10 @@ export function activate( context: vscode.ExtensionContext ): void {
 		},
 	};
 	const clientOptions: LanguageClientOptions = {
-		documentSelector: [ { scheme: 'file', language: 'ocs' } ],
+		documentSelector: [
+			{ scheme: 'file', language: 'ocs' },
+			{ scheme: 'file', pattern: '**/templates/**/*.html' },
+		],
 		synchronize: { configurationSection: 'orillacart' },
 	};
 	client = new LanguageClient(
@@ -129,9 +132,11 @@ async function pull(): Promise< void > {
 }
 
 /** The open script's folder as an extension: its id from the folder's name and its files; null with a message when there is none. */
-function current(
-	purpose: string
-): { id: string; folder: string; files: Record< string, string > } | null {
+async function current( purpose: string ): Promise< {
+	id: string;
+	folder: string;
+	files: Record< string, string >;
+} | null > {
 	const active = vscode.window.activeTextEditor?.document.uri.fsPath;
 	const folder = active
 		? extensionFolder(
@@ -153,11 +158,11 @@ function current(
 		);
 		return null;
 	}
+	// What is read below is what the editor shows.
+	await vscode.workspace.saveAll();
 	const files = extensionFiles( folder );
 	if ( Object.keys( files ).length === 0 ) {
-		void vscode.window.showErrorMessage(
-			'No .ocs or template files here.'
-		);
+		void vscode.window.showErrorMessage( 'No files of an extension here.' );
 		return null;
 	}
 	return { id, folder, files };
@@ -167,11 +172,10 @@ let tests: vscode.OutputChannel | undefined;
 
 async function runTests(): Promise< void > {
 	const shop = site();
-	const here = shop ? current( 'test' ) : null;
+	const here = shop ? await current( 'test' ) : null;
 	if ( ! shop || ! here ) {
 		return;
 	}
-	await vscode.workspace.saveAll();
 	tests ??= vscode.window.createOutputChannel( 'OrillaCart tests' );
 	try {
 		const answer = await shop.test( here.id, here.files );
@@ -210,12 +214,11 @@ async function runTests(): Promise< void > {
 
 async function push(): Promise< void > {
 	const shop = site();
-	const here = shop ? current( 'push' ) : null;
+	const here = shop ? await current( 'push' ) : null;
 	if ( ! shop || ! here ) {
 		return;
 	}
 	const { id, files } = here;
-	await vscode.workspace.saveAll();
 	try {
 		let extension;
 		try {
