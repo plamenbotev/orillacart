@@ -34,7 +34,6 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Translations\Application\WordLists;
 use PHPUnit\Framework\TestCase;

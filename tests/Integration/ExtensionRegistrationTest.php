@@ -13,6 +13,7 @@ use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Translations\Application\WordLists;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -73,7 +74,7 @@ final class ExtensionRegistrationTest extends TestCase
         // The test add-on keeps the registry it was given last: this one only answers "not read" (review OC-011).
         $addOnsRegistry = TestAddOn::$registry;
         $logger = new MemoryLogger();
-        $registry = LoneRegistry::with($logger);
+        $registry = LoneRegistry::with($logger, words: static fn(): WordLists => SiteWiring::get(WordLists::class));
         try {
             $first = $registry->shippingMethods();
             $inTime = $logger->records;

@@ -974,7 +974,6 @@ OrillaCart\Extension\Rest\Route::$limit: ?int readonly
 OrillaCart\Extension\Rest\Route::$method: string readonly
 OrillaCart\Extension\Rest\Route::$path: string readonly
 OrillaCart\Extension\Rest\Route::$patterns: array readonly
-OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional): mixed
 OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional, array $patterns = optional, bool $keys = optional, bool $changes = optional): mixed
 OrillaCart\Extension\Rest\UploadedFile is final readonly class
 OrillaCart\Extension\Rest\UploadedFile::$name: string readonly

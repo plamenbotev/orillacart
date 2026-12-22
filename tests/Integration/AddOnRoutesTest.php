@@ -141,7 +141,7 @@ final class AddOnRoutesTest extends RestTestCase
         try {
             $answer = $this->upload('/addons/test-shop/photos', $path, 'me.txt');
             self::assertSame([201, ['name' => 'me.txt', 'size' => 5, 'text' => 'hello']], [$answer->get_status(), self::sent($answer)]);
-            self::assertSame(['name' => null, 'size' => null, 'text' => null], self::sent($this->upload('/addons/test-shop/photos', $path, 'me.txt', genuine: false)), 'a path PHP did not receive is no file');
+            self::assertSame(['name' => null, 'size' => null, 'text' => null], self::sent($this->upload('/addons/test-shop/photos', __FILE__, 'me.txt', genuine: false)), 'a path PHP did not receive is no file');
         } finally {
             unlink($path);
         }
@@ -158,11 +158,14 @@ final class AddOnRoutesTest extends RestTestCase
     /** What WordPress writes for the answer, once the headers are sent. */
     private function served(string $route, \WP_REST_Response $answer): string
     {
+        $server = $_SERVER;
+        $_SERVER['REQUEST_METHOD'] = 'GET';
         ob_start();
         try {
             $served = apply_filters('rest_pre_serve_request', false, $answer, new \WP_REST_Request('GET', self::NAMESPACE . $route), rest_get_server());
         } finally {
             $body = (string) ob_get_clean();
+            $_SERVER = $server;
         }
         self::assertTrue($served);
 

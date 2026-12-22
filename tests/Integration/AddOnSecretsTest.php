@@ -16,6 +16,7 @@ use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Translations\Application\WordLists;
 use PHPUnit\Framework\TestCase;
 
 /** What an add-on keeps sealed follows the site's key as the shop's own does (design 84, PLAN 1310). */
@@ -87,7 +88,7 @@ final class AddOnSecretsTest extends TestCase
             }
         };
 
-        return new SealedValues(SiteWiring::get(EntityManagerInterface::class), $this->secrets, [], SiteWiring::get(Transactions::class), LoneRegistry::with($this->logger, [$registrant]), $this->logger);
+        return new SealedValues(SiteWiring::get(EntityManagerInterface::class), $this->secrets, [], SiteWiring::get(Transactions::class), LoneRegistry::with($this->logger, [$registrant], words: static fn(): WordLists => SiteWiring::get(WordLists::class)), $this->logger);
     }
 
     /**
