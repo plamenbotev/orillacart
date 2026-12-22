@@ -31,7 +31,7 @@ final class ZipPackageArchivesTest extends TestCase
     public function testAnExportIsReadBackWithItsManifest(): void
     {
         // Every kind of file a package holds comes back: a block pattern too (PLAN 977).
-        $files = ['assets/app.js' => 'x()', 'main.ocs' => "fn a() { return 1 }\n", 'patterns/hero.html' => '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', 'readme.md' => '# Greeter', 'templates/note.html.twig' => '<p>hi</p>'];
+        $files = ['assets/app.js' => 'x()', 'main.ocs' => "fn a() { return 1 }\n", 'patterns/hero.html' => '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', 'readme.md' => '# Greeter', 'templates/note.html' => '<p>hi</p>'];
         $bytes = new ZipPackageArchives()->write(new PackageExport('greeter', 'Greeter', '1.2.0', $files, translations: ['abc' => ['de_DE' => ['Hallo']]]));
         $path = $this->file($bytes);
 
@@ -46,7 +46,7 @@ final class ZipPackageArchivesTest extends TestCase
         $archive = new ZipPackageArchives()->read($this->zip([
             'payfast-main/' => null,
             'payfast-main/main.ocs' => 'fn a() { return 1 }',
-            'payfast-main/templates/x.html.twig' => 'x',
+            'payfast-main/templates/x.html' => 'x',
             'payfast-main/README.md' => '# PayFast',
             'payfast-main/assets/portal.js' => 'x',
             'payfast-main/webpack.config.js' => 'x',
@@ -58,7 +58,7 @@ final class ZipPackageArchivesTest extends TestCase
             '__MACOSX/payfast-main/._main.ocs' => "\0",
         ]));
 
-        self::assertSame(['assets/portal.js', 'main.ocs', 'readme.md', 'templates/x.html.twig'], array_keys($archive->files), 'paths are lowercase');
+        self::assertSame(['assets/portal.js', 'main.ocs', 'readme.md', 'templates/x.html'], array_keys($archive->files), 'paths are lowercase');
         self::assertSame(['payfast-main/webpack.config.js', 'payfast-main/LICENSE', 'payfast-main/docs/assets/diagram.svg'], $archive->skipped, 'hidden files go without a word; a script outside assets/ is a tool\'s, and is left out, not the whole zip refused');
         self::assertNull($archive->manifest);
     }

@@ -49,7 +49,7 @@ final readonly class ExtensionWords
             $add($word['text'], \sprintf('%s, line %d', $placed['file'], $placed['line']), $word['plural'], $word['context']);
         }
         foreach ($running as $path => $content) {
-            if ($this->templates === null || !str_ends_with($path, '.html.twig')) {
+            if ($this->templates === null || !Package::isTemplate($path)) {
                 continue;
             }
             foreach ($this->templates->of($path, $content) as $word) {

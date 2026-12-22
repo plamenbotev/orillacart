@@ -19,11 +19,11 @@ use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
- * `site_block "id" { title, description, settings: { heading: text { label: "Heading" } }, assets: ["tabs.js"],
+ * `site_block "id" { title, description, settings: { heading: text { label: "Heading" } },
  * inner: true, editor: "tabs-editor.js"; fn render(settings, context) }`: a block for anywhere on the site, with
  * settings the owner fills as an extension's own are declared, and a block's own kinds (design 73: image, link,
  * color, product, category, rich_text, list). What the script renders is cleaned as a post's HTML is, so a script
- * cannot put a script tag on the storefront; its `assets` are printed after it, where the block is placed. With
+ * cannot put a script tag on the storefront (design 83). With
  * `inner: true` the owner places blocks inside it: `context.content` marks where they go (after the block's own
  * HTML when it is left out). `editor` is a script of its own that edits the settings, in a sandboxed frame.
  */
@@ -102,7 +102,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
             }
         }
 
-        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->slug) . Assets::tags($this->assets, $this->loaded, $this->declaration);
+        return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->slug);
     }
 
     /**
@@ -131,14 +131,13 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         if (!\is_string($file) || !str_ends_with($file, '.js') || $this->assets === null || $this->frames === null) {
             return null;
         }
-        $url = $this->assets->url($this->loaded->slug, $file);
-        if ($url === null) {
+        if ($this->assets->url($this->loaded->slug, $file) === null) {
             return null;
         }
 
         $slug = $this->loaded->slug;
 
-        return new BlockEditor($this->frames->document($slug, \sprintf('<div id="editor"></div><script src="%s" defer></script>', htmlspecialchars($url, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'))), $slug, $this->loaded->name);
+        return new BlockEditor($this->frames->document($slug, '<div id="editor"></div>', [$file]), $slug, $this->loaded->name);
     }
 
     private function translated(Setting $setting): Setting

@@ -65,7 +65,6 @@ export function extensionFiles( folder: string ): Record< string, string > {
 				}
 			} else if (
 				name.endsWith( '.ocs' ) ||
-				name.endsWith( '.twig' ) ||
 				name.endsWith( '.html' )
 			) {
 				files[ relative( folder, path ).split( '\\' ).join( '/' ) ] =

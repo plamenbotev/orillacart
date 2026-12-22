@@ -13,18 +13,4 @@ interface ScriptGuide
     /** The guide as Markdown; '' when the install carries none. */
     public function markdown(): string;
 
-    /**
-     * The shop's storefront templates with what each gets, from the note at the top of each: for template_data,
-     * overrides and slot templates.
-     *
-     * @return array<string, string> template name ("storefront/account.html.twig") → its note
-     */
-    public function templateNotes(): array;
-
-    /**
-     * What an extension's templates may use: the sandbox's tags, filters, functions and tests.
-     *
-     * @return array<string, list<string>>
-     */
-    public function templateSandbox(): array;
 }

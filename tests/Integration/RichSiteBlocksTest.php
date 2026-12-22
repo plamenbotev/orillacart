@@ -18,7 +18,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\AddOnSiteBlocks;
 
 /**
  * Design 73: blocks for complex layouts. A site block's own kinds of settings, checked as the block gets them; blocks
- * inside it; where it is; its scripts and stylesheets where it is placed; its own editing screen in a frame; and an
+ * inside it; where it is; nothing of its code on the page it is placed on (design 83); its own editing screen in a frame; and an
  * extension's block patterns, which hold nothing that runs.
  */
 final class RichSiteBlocksTest extends RestTestCase
@@ -26,11 +26,11 @@ final class RichSiteBlocksTest extends RestTestCase
     private const string SCRIPT = <<<'OCS'
         extension "blocks" {
           name: "Blocks"
-          needs: { assets: [serve, scripts] }
+          needs: { assets: serve }
         }
         site_block "tabs" {
           title: "Tabs", description: "Tabs of blocks", inner: true
-          assets: ["tabs.js", "tabs.css"], editor: "tabs-editor.js"
+          editor: "tabs-editor.js"
           settings: {
             accent: color { label: "Accent" }, more: link { label: "More" }, hero: image { label: "Hero" },
             pick: product { label: "Product" }, group: category { label: "Category" }, intro: rich_text { label: "Intro" },
@@ -71,8 +71,6 @@ final class RichSiteBlocksTest extends RestTestCase
         $this->request('DELETE', '/extensions/blocks', nonce: true);
         $installed = $this->request('POST', '/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
             'main.ocs' => self::SCRIPT,
-            'assets/tabs.js' => 'document.querySelectorAll(".tabs")',
-            'assets/tabs.css' => '.tabs{display:grid}',
             'assets/tabs-editor.js' => 'window.orillacart.block.get()',
             'patterns/hero.html' => '<!-- wp:paragraph --><p onclick="go()">Hello</p><!-- /wp:paragraph -->',
             'patterns/bad.html' => '<!-- wp:paragraph {"content":"<img src=x onerror=go()>"} --><p>Hi</p><!-- /wp:paragraph -->',
@@ -82,7 +80,7 @@ final class RichSiteBlocksTest extends RestTestCase
             'patterns/called.html' => '<!-- wp:search {"label":"[audio src=https://e.example/a.mp3]"} /-->',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/extensions/blocks/enable', ['grant' => ['assets', 'assets:scripts']], nonce: true);
+        $enabled = $this->request('POST', '/extensions/blocks/enable', ['grant' => ['assets']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -150,15 +148,14 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertSame(['more' => '/cart?x=1'], $others, 'a draft is no product to show, "red" no colour');
     }
 
-    public function testABlockHoldsBlocksKnowsWhereItIsAndBringsItsFiles(): void
+    public function testABlockHoldsBlocksKnowsWhereItIsAndBringsNoCodeToThePage(): void
     {
         $tabs = $this->tabs();
         self::assertTrue($tabs->inner());
 
         $html = $tabs->renderIn([], new BlockPlace(5, false, '<p>inner</p><script src="/shop-block.js"></script>'));
         self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><div class="tabs" data-x-blocks-post="5"><p>inner</p><script src="/shop-block.js"></script></div></div>', $html, 'the inner blocks are the owner\'s, printed as they are; of data attributes only the extension\'s own stay (PLAN 959)');
-        self::assertMatchesRegularExpression('#<script src="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.js" defer></script>#', $html);
-        self::assertMatchesRegularExpression('#<link rel="stylesheet" href="[^"]+/orillacart/extensions/blocks/tabs-[0-9a-f]{12}\.css">#', $html);
+        self::assertStringNotContainsString('/orillacart/extensions/', $html, 'no script or stylesheet of the extension\'s on the page');
 
         $editor = $tabs->editor();
         self::assertNotNull($editor);
@@ -207,7 +204,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
-        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: [serve, scripts] } }\n" . substr($guide, $start, $end - $start);
+        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\n" . substr($guide, $start, $end - $start);
 
         $checked = $this->data($this->request('POST', '/script/check', ['files' => ['main.ocs' => $script], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);

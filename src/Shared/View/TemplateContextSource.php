@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Shared\View;
 
 /**
- * Adds to what a template sees before it renders: the scripted extensions' `template_data` (design 56), under
- * `ext.<extension>`. Tagged by the kernel.
+ * Adds to what one of the shop's templates sees before it renders, under `ext.<extension>`: the fields the
+ * extensions keep on the record it shows, for a theme's template to print. Tagged by the kernel.
  */
 interface TemplateContextSource
 {

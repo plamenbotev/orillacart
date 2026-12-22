@@ -9,101 +9,96 @@ page, and learn what a template may and may not print, and why.
 
 An extension is written in two languages, and it helps to keep their jobs apart:
 
-| | OrillaScript (`.ocs`) | A template (`.html.twig`) |
+| | OrillaScript (`.ocs`) | A template (`.html`) |
 | --- | --- | --- |
 | Job | decides and computes | shows |
 | Holds | functions, rules, prices | HTML with gaps |
 | Runs | when the shop calls a handler | when the handler's answer is drawn |
 
-**The handler works everything out and hands the template a finished map. The template only prints it.** A
-template that computes prices is a template nobody can test.
-
-The template language is called Twig. It is used by many programs, so what you learn here is worth having
-elsewhere too.
+**The handler works everything out and hands the template a finished map. The template only places it.** This
+is not only advice: a template *cannot* compute. It has no `if` with a comparison, no arithmetic, no filters. What
+it shows, the script decided.
 
 ## The template language in one page
 
-A template is HTML with three kinds of marks.
+A template is HTML with a few marks, each between `{{` and `}}`.
 
-**`{{ … }}` prints a value.**
+**`{{ name }}` prints a value.**
 
-```twig
+```html
 <p>{{ weight }} kg</p>
 <p>{{ row.country }}</p>
-<p>{{ row.standard|money }}</p>
+<p>{{ row.standard }}</p>
 ```
 
-A dot reaches into a map, as in a script. A `|filter` changes the value on its way out. The ones you will use
-most:
+A dot reaches into a map, as in a script. Money prints as the shop writes prices (`$4.90`), in the currency the
+money is in; a script that puts money into a sentence writes it the same way with `price.text(amount)`. A list or
+a map does not print: you walk it (below). Anything else the template needs written a
+certain way (a date, a number with two decimals, a text in capitals) the script writes so, with its filters, and
+hands over as text.
 
-| Filter | Prints |
-| --- | --- |
-| `money` | money as the shop shows prices: `$4.90` |
-| `shop_date` | a date as the shop writes dates |
-| `upper`, `lower`, `capitalize`, `title` | the text in another case |
-| `length` | how many items or characters |
-| `join(", ")` | a list as one text |
-| `default("—")` | the value, or this when there is none |
-| `format(a, b)` | a text with `%s` and `%d` filled in |
-| `number_format(2)` | a number with two decimals |
+**`{{#name}} … {{/name}}` is a section.** What is between the marks is shown:
 
-**`{% … %}` decides or repeats.** It prints nothing itself.
+- once for each item, when `name` is a list. Inside, the item's own names are reached directly, and `{{ . }}` is
+  the item itself;
+- once, when `name` is a map or any value that is set and not false;
+- not at all, when `name` is missing, null, false or an empty list.
 
-```twig
-{% if days == 1 %}
-  <p>Tomorrow</p>
-{% elseif days < 4 %}
-  <p>This week</p>
-{% else %}
-  <p>In {{ days }} days</p>
-{% endif %}
+**`{{^name}} … {{/name}}` is the opposite:** shown only when `name` is missing, null, false or empty.
+
+```html
+{{#soon}}<p>Tomorrow</p>{{/soon}}
+{{^soon}}<p>In {{ days }} days</p>{{/soon}}
 
 <ul>
-  {% for country in countries %}
-    <li>{{ loop.index }}. {{ country }}</li>
-  {% else %}
-    <li>Nowhere yet.</li>
-  {% endfor %}
+  {{#countries}}<li>{{ . }}</li>{{/countries}}
+  {{^countries}}<li>Nowhere yet.</li>{{/countries}}
 </ul>
-
-{% set label = days == 1 ? 'day' : 'days' %}
 ```
 
-- `if`, `elseif`, `else`, `endif`. Note the spelling `elseif`; a script says `elif`.
-- `for … in …`, with an optional `else` that is printed **when the list is empty**. Inside the loop,
-  `loop.index` counts from 1, and `loop.first` and `loop.last` are true at the ends.
-- `set` names a value for later in the template.
+So a template does not decide `days == 1`: the handler hands it `soon: days == 1`, and the template shows one
+thing or the other.
 
-**`{# … #}` is a comment.** It is not sent to the browser.
+**`{{> parts/card.html }}` includes another template** of the extension's, with the same data. Use it for a
+piece several templates share.
+
+**`{{! … }}` is a comment.** It is not sent to the browser.
 
 ### Text is made safe for you
 
 Whatever a `{{ … }}` prints is *escaped*: characters that mean something in HTML are written so that the browser
 shows them as text. If a handler hands over `"<b>5 < 7</b>"`, then
 
-```twig
+```html
 <p>{{ note }}</p>
 ```
 
-sends `<p>&lt;b&gt;5 &lt; 7&lt;/b&gt;</p>`, and the visitor reads `<b>5 < 7</b>`, letter for letter. This is what
-you want nearly always. A product's name, a customer's note, an answer from another service: none of them can
-break your page or smuggle anything into it.
+sends `<p>&lt;b&gt;5 &lt; 7&lt;/b&gt;</p>`, and the visitor reads `<b>5 < 7</b>`, letter for letter. A product's
+name, a customer's note, an answer from another service: none of them can break your page or smuggle anything
+into it.
 
-When a value really is HTML that you made on purpose, `{{ note|raw }}` prints it as it is. Use `raw` rarely, and
-never on something a shopper typed.
+There is no way to switch this off in the template. When a value really is HTML, the *script* says so: 
+`html.clean(text)` takes HTML from elsewhere (a product's description, a service's answer), keeps what a page may
+hold and hands it over as HTML, and `view("parts/card.html", data)` renders one of your templates into a value. Only
+these two print as HTML.
 
 ### Words in other languages
 
-Wrap every text a person reads in `__('…')`:
+Write every text a person reads in double quotes:
 
-```twig
-<strong>{{ __('Delivered by the Post') }}</strong>
-<p>{{ __('In %d days, from %s.')|format(days, from|money) }}</p>
+```html
+<strong>{{ "Delivered by the Post" }}</strong>
 ```
 
 Today it prints the text as written. In Lesson 15 the same texts get translations, without touching the
-template again. Put the changing parts in with `format`, never by gluing pieces of a sentence together: in
-another language the pieces come in another order.
+template again. A sentence with a value in it is the script's: it writes it with `__()` and `replace`, and hands
+it over, so the translator sees the whole sentence and puts the value where their language wants it:
+
+```
+fn when(days, parcel) {
+  return __("In %d days, from %s.")|replace({ "%d": days, "%s": price.text(parcel) })
+}
+```
 
 ## A slot
 
@@ -112,22 +107,15 @@ extensions may add something. The shop has slots on the product page, the cart, 
 account, the receipt and the order email.
 
 Add a note about delivery under every product's details. First the template: add the file
-`templates/note.html.twig`:
+`templates/note.html`:
 
-```twig
-<div id="x-post-note" style="border: 1px solid currentColor; border-radius: 6px; padding: 12px 16px; margin: 16px 0">
-  <strong>{{ __('Delivered by the Post') }}</strong>
-  {% if days == 1 %}
-    <p>{{ __('Tomorrow, from %s.')|format(from|money) }}</p>
-  {% else %}
-    <p>{{ __('In %d days, from %s.')|format(days, from|money) }}</p>
-  {% endif %}
+```html
+<div id="x-post-note" class="has-border-color" style="border: 1px solid currentColor; border-radius: 6px; padding: 12px 16px; margin: 16px 0">
+  <strong>{{ "Delivered by the Post" }}</strong>
+  <p>{{ when }}</p>
   <ul>
-    {% for country in countries %}
-      <li>{{ country }}</li>
-    {% else %}
-      <li>{{ __('Nowhere yet.') }}</li>
-    {% endfor %}
+    {{#countries}}<li>{{ . }}</li>{{/countries}}
+    {{^countries}}<li>{{ "Nowhere yet." }}</li>{{/countries}}
   </ul>
 </div>
 ```
@@ -142,8 +130,11 @@ fn price_for(weight, subtotal, free_from) {
   return weight > 2 ? money("8.90") : money("4.90")
 }
 
-slot "product_after_details" { template: "note.html.twig" } fn(context) {
-  return { from: price_for(1, money("0"), null), days: 3, countries: COUNTRIES|values }
+slot "product_after_details" { template: "note.html" } fn(context) {
+  let days = 3
+  let from = price.text(price_for(1, money("0"), null))
+  let when = days == 1 ? __("Tomorrow, from %s.")|replace({ "%s": from }) : __("In %d days, from %s.")|replace({ "%d": days, "%s": from })
+  return { when: when, countries: COUNTRIES|values }
 }
 ```
 
@@ -178,19 +169,20 @@ look the product up (Lesson 14) and say something about *this* product. The hand
 the template prints only fixed text:
 
 ```
-slot "cart_before" { template: "welcome.html.twig" }
+slot "cart_before" { template: "welcome.html" }
 ```
 
 ### A name the template was not given
 
-A template may print only the names its handler handed over. Print `{{ days }}` in a template whose handler
-returned no `days`, and the template fails: **the slot shows nothing at all**, and the site's log says why:
+A template prints only the names its handler handed over. A name it was not given prints nothing, and a section
+of it is not shown, so `{{^days}}…{{/days}}` is how a template says what to show when a value is missing. A list
+or a map in a `{{ … }}` is a mistake: the template fails, **the slot shows nothing at all**, and the site's log
+says why:
 
-> The extension "post" could not render its slot cart_before: Variable "days" does not exist in
-> "x/post/note.html.twig" at line 3.
+> The extension "post" could not render its slot cart_before: {{ countries }} is a list: a template prints text,
+> numbers and the HTML of html.clean() or view(); repeat a list with {{#countries}}…{{/countries}}
 
-The shopper sees a page without your note, never a broken page. So when a slot stays empty, read the log. For a
-value that may be missing, say so in the template: `{{ days|default(3) }}`, or `{% if days is defined %}`.
+The shopper sees a page without your note, never a broken page. So when a slot stays empty, read the log.
 
 ## What a template may print
 
@@ -207,12 +199,13 @@ list of what is allowed.
 | You write | The shop |
 | --- | --- |
 | Text, headings, lists, tables, links, images, `<details>`, fields and buttons | keeps |
-| `<script>…</script>` in the template | removes; a script is a file of its own |
-| `<style>…</style>` | removes; a stylesheet is a file of its own (below) |
+| `<script>…</script>` | removes: no code of an extension's runs in the shop's pages |
+| `<style>…</style>`, `<link rel="stylesheet">` | removes: the theme styles your HTML |
 | `onclick="…"` and every other `on…` attribute | removes the attribute |
-| `<form>`, `<iframe>`, `<object>`, `<meta>`, `<link>` | removes |
+| `<form>`, `<iframe>`, `<object>`, `<meta>` | removes |
 | `id="total"` | removes; your ids start with `x-<extension>`: `id="x-post-note"` |
 | `data-price="1"` | removes; your data attributes are `data-x-<extension>-…` |
+| `class="has-text-align-center wp-block-button__link"` | keeps: the theme's and WordPress's block classes style it |
 | `style="color: red; padding: 8px"` | keeps: colours, fonts, spacing, borders, sizes, flex and grid |
 | `style="position: fixed"` | removes that declaration; a style may not move a box over the page |
 | a link to `javascript:…` | removes; a link goes to a path, `http(s):`, `mailto:` or `tel:` |
@@ -220,77 +213,64 @@ list of what is allowed.
 You do not have to remember the table. **The check tells you.** Save a template with something that will be
 taken out, and the findings name it and say what to do instead:
 
-> templates/note.html.twig: An "onclick" attribute does not run in an extension's template: listen for the event
-> in a script under assets/ (addEventListener).
+> templates/note.html: An "onclick" attribute does not run in an extension's HTML: an extension's code runs in
+> a frame of its own (design 83).
 
-> templates/note.html.twig: The "data-price" attribute is taken out of an extension's HTML: name its data
+> templates/note.html: The "data-price" attribute is taken out of an extension's HTML: name its data
 > attributes data-x-post-…, which no other script reads.
 
 Your HTML is also printed inside a box of the shop's,
 `<div class="orillacart-extension" data-orillacart-extension="post">`, and cannot paint outside it. Size what you
 show to the space it is given.
 
-### A stylesheet of your own
+### Styles
 
-A `style` attribute is fine for a frame and some padding. For more, give the extension a stylesheet. It is a
-file, like a template:
-
-1. Add the file `assets/post.css` with your CSS: `.x-post-note { border: 1px solid currentColor; padding: 12px 16px }`.
-2. Ask for the permission to serve files, in the `extension` block: `needs: { assets: serve }`.
-3. Print it at the top of the template: `{{ asset('post.css') }}`, and use the class: `<div class="x-post-note">`.
-
-The shop publishes the file when the extension is enabled and links it on the pages where your template is
-printed, once, however many of your templates ask for it. A stylesheet styles the whole page it is on, not only
-your box, which is why it is a permission the manager grants. Begin every class with `x-<extension>`, so that
-your rules touch nothing of the shop's or the theme's.
-
-A script works the same way, from `assets/post.js`, with `needs: { assets: [serve, scripts] }`.
+Your HTML wears the theme, as the shop's own does. Use the classes WordPress's blocks use, and the theme styles
+them: `has-text-align-center`, `has-small-font-size`, `wp-block-button__link` for a link that looks like a button.
+A `style` attribute is fine for a frame and some padding. There is no stylesheet of your own on the shop's pages:
+a stylesheet styles the whole page, the checkout's fields included. An extension that needs a design of its own,
+or code that runs in the browser, shows it in a frame of its own, where it cannot reach the page around it; its
+admin screens do so already (the reference guide, "Routes and pages").
 
 The full list is in the [reference guide](../../extension-scripts-guide.md#10-templates-and-slots), under "What
 a template may print".
 
 ## A template has a budget too
 
-A script may run 100 000 steps (Lesson 3). A template has the same kind of limit: 100 000 turns of its loops, two
-seconds, and texts of at most 1 MB. A template that only prints a finished map never comes near them. One that
-runs into them is computing, and its work belongs in the handler.
+A script may run 100 000 steps (Lesson 3). A template rendered for a script (`view()`, `respond.html`) counts
+against the same budget; one the shop renders for a slot or a page has 100 000 steps and 2 MB of HTML of its own.
+A template that only places a finished map never comes near them.
 
-## Replacing one of the shop's own templates
+## Extensions add, they do not replace
 
-Slots add. Sometimes you want to change what the shop itself shows, for example the whole layout of the product
-page. An extension that declares `needs: { templates: override }` may ship a file with the name of one of the
-shop's templates, such as `templates/storefront/product.html.twig`, and the shop uses it in place of its own.
-
-Reach for this last. An override is a copy, and when a new version of OrillaCart improves the original, your copy
-does not follow: the Extensions screen marks it as out of date, and someone must bring the change over. A slot
-never goes stale.
+Slots and blocks add to the shop's pages. An extension does not replace one of the shop's own templates: that is
+the theme's job, and a copy that does not follow the shop's improvements is a page that slowly breaks. If a page
+needs a place your extension cannot reach, a new slot is what to ask for.
 
 ## What you have learned
 
-- The handler computes, the template shows.
-- `{{ value }}` prints, `{{ value|filter }}` changes it on the way, `{% if %}` and `{% for %}` decide and repeat,
-  `{# #}` comments.
-- What `{{ }}` prints is escaped; `|raw` is for HTML you made yourself.
-- `__('…')` marks text for translation; `format` fills in the changing parts.
-- `slot "name" { template: "file" } fn(context)` adds to a place in the shop's own pages;
+- The handler computes, the template shows; a template cannot compute.
+- `{{ value }}` prints, `{{#list}}…{{/list}}` repeats or shows, `{{^value}}…{{/value}}` shows when it is missing,
+  `{{> other.html }}` includes, `{{! }}` comments.
+- What `{{ }}` prints is escaped; only `html.clean()` and `view()` hand a template HTML.
+- `{{ "words" }}` marks text for translation; a sentence with values in it is written by the script.
+- Money prints as the shop writes prices; in a sentence, `price.text(amount)` writes it so.
+- `slot "name" { template: "file.html" } fn(context)` adds to a place in the shop's own pages;
   `context.arguments` is what that place passes.
 - A template prints only what is allowed. Scripts, styles, `on…` attributes and foreign ids are taken out, and the
-  check says so beforehand.
-- A stylesheet or a script is a file under `assets/`, printed with `asset()`, and needs a permission.
-- Prefer a slot to an override.
+  check says so beforehand. The theme styles what you show.
 
 ## Exercises
 
 1. Show "Free delivery!" in the note instead of the price when the price is zero. Decide in the handler (hand the
-   template a `free: true`) and only print in the template. Why there?
-2. Number the countries in the note with `loop.index`, and print the last one in bold with `loop.last`.
-3. Add the note to the cart as well, above it, with the same template and no handler. The cart shows nothing:
-   find out why, and repair it in two ways, once in the template with `default` and once by giving the slot a
-   handler. Which is better here?
+   template a `free: true`) and show it with a section. Why can the template not decide it?
+2. Hand the countries over as maps, `{ name, first }`, and print the first one in bold with a section of `first`.
+3. Add the note to the cart as well, above it, with the same template and no handler. What does it show? Give it
+   a handler, and compare.
 4. Put `<script>alert("hi")</script>` and `onclick="alert(1)"` in the template and save. Read the findings. Then
    look at the page's source in the browser: what arrived?
-5. Hand the template the text `"Tom & Jerry <cartoons>"` from the handler and print it with and without `|raw`.
-   Explain the difference in what the visitor reads.
+5. Hand the template the text `"Tom & Jerry <cartoons>"` from the handler, once as it is and once through
+   `html.clean()`. Explain the difference in what the visitor reads.
 6. Use `context.arguments[0]` in the handler to print the product's id in the note, for now. (Lesson 14 turns the
    id into the product.)
 

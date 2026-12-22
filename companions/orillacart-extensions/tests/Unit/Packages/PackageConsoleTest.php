@@ -101,14 +101,14 @@ final class PackageConsoleTest extends TestCase
     public function testASaveAnswersWithTheFileSavedNotTheWholeExtension(): void
     {
         $service = $this->service();
-        $service->writeFile('peek', 'templates/big.html.twig', str_repeat('<p>Long.</p>', 2000));
+        $service->writeFile('peek', 'templates/big.html', str_repeat('<p>Long.</p>', 2000));
 
         $saved = $service->writeFile('peek', 'main.ocs', self::EDITED . "\n");
         $contents = array_column(array_map(static fn($file): array => ['path' => $file->path, 'content' => $file->content], $saved->files ?? []), 'content', 'path');
         self::assertSame(self::EDITED . "\n", $contents['main.ocs']);
-        self::assertArrayHasKey('templates/big.html.twig', $contents, 'every file is listed');
-        self::assertNull($contents['templates/big.html.twig'], 'without its content: the screen has it');
-        self::assertNotNull(array_column(array_map(static fn($file): array => ['path' => $file->path, 'content' => $file->content], $service->package('peek')->files ?? []), 'content', 'path')['templates/big.html.twig'], 'reading it gives them all');
+        self::assertArrayHasKey('templates/big.html', $contents, 'every file is listed');
+        self::assertNull($contents['templates/big.html'], 'without its content: the screen has it');
+        self::assertNotNull(array_column(array_map(static fn($file): array => ['path' => $file->path, 'content' => $file->content], $service->package('peek')->files ?? []), 'content', 'path')['templates/big.html'], 'reading it gives them all');
         self::assertSame([null, null], array_map(static fn($file): ?string => $file->content, $service->check('peek')->files ?? []));
     }
 
@@ -151,11 +151,6 @@ final class PackageConsoleTest extends TestCase
             public function all(): array
             {
                 return [$this->package];
-            }
-
-            public function enabled(): array
-            {
-                return $this->package->state()->runs() ? [$this->package] : [];
             }
 
             public function find(string $slug): ?Package

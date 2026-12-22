@@ -17,16 +17,16 @@ final class EnabledFilesBackfillTest extends TestCase
         $package = new Package('trade', 'Trade', $at);
         $package->write('b.ocs', 'fn two() { return 2 }', $at);
         $package->write('main.ocs', 'extension "trade" { name: "Trade" }', $at);
-        $package->write('templates/box.html.twig', '<p>1</p>', $at);
+        $package->write('templates/box.html', '<p>1</p>', $at);
         $rows = [
             ['path' => 'b.ocs', 'content' => 'fn two() { return 2 }'],
             ['path' => 'main.ocs', 'content' => 'extension "trade" { name: "Trade" }'],
-            ['path' => 'templates/box.html.twig', 'content' => '<p>1</p>'],
+            ['path' => 'templates/box.html', 'content' => '<p>1</p>'],
         ];
 
         $snapshot = Version20261110171500::snapshot($rows);
 
-        self::assertSame([['b.ocs', 'fn two() { return 2 }'], ['main.ocs', 'extension "trade" { name: "Trade" }'], ['templates/box.html.twig', '<p>1</p>']], $snapshot);
+        self::assertSame([['b.ocs', 'fn two() { return 2 }'], ['main.ocs', 'extension "trade" { name: "Trade" }'], ['templates/box.html', '<p>1</p>']], $snapshot);
         self::assertSame($package->checksum(), Version20261110171500::checksum($snapshot));
         $snapshot[0][1] = 'fn two() { return 3 }';
         self::assertNotSame($package->checksum(), Version20261110171500::checksum($snapshot));

@@ -9,12 +9,8 @@ use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Platform\Twig\ExtensionAssetsExtension;
-use OrillaCart\Platform\Twig\TwigTemplateWords;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
-use Twig\Environment;
-use Twig\Loader\ArrayLoader;
 
 /** Design 59: an extension's scripts and stylesheets, printed by asset() in its templates and served as files. */
 final class ExtensionAssetsTest extends TestCase
@@ -47,11 +43,6 @@ final class ExtensionAssetsTest extends TestCase
             public function all(): array
             {
                 return [$this->package, ...($this->more)()];
-            }
-
-            public function enabled(): array
-            {
-                return [$this->package];
             }
 
             public function find(string $slug): ?Package
@@ -119,16 +110,14 @@ final class ExtensionAssetsTest extends TestCase
         $this->assets = new ExtensionAssets($repository, $files, $logger);
     }
 
-    public function testAnSvgThatDoesMoreThanDrawNeedsThePermissionForScripts(): void
+    public function testAnSvgThatDoesMoreThanDrawIsNeverServed(): void
     {
         $at = new \DateTimeImmutable('2026-11-09');
         $this->package->write('assets/icons/run.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.cookie)</script></svg>', $at);
         $this->package->enable(['assets'], ['assets'], $at);
-        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/star.svg'));
-        self::assertSame('', $this->assets->tag('loyalty', 'icons/run.svg'), 'opened in a frame it would run as the site');
 
-        $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], $at);
-        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/run.svg'));
+        self::assertStringStartsWith('https://', (string) $this->assets->url('loyalty', 'icons/star.svg'));
+        self::assertNull($this->assets->url('loyalty', 'icons/run.svg'), 'opened at its own address it would run as the site');
     }
 
     public function testWhatIsServedIsThePictureAsItWasChecked(): void
@@ -139,9 +128,9 @@ final class ExtensionAssetsTest extends TestCase
         $this->package->write('assets/icons/seven.svg', '<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg">+ADwAIQAtAC0-<script>alert(1)</script>+AC0ALQA+-</svg>', $at);
         $this->package->enable(['assets'], ['assets'], $at);
 
-        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/badge.svg'));
+        self::assertStringStartsWith('https://', (string) $this->assets->url('loyalty', 'icons/badge.svg'));
         self::assertSame(['loyalty', 'icons/badge.svg', '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'], end($this->published), 'the handler left out of the file served');
-        self::assertSame('', $this->assets->tag('loyalty', 'icons/seven.svg'), 'not UTF-8: not served');
+        self::assertNull($this->assets->url('loyalty', 'icons/seven.svg'), 'not UTF-8: not served');
     }
 
     /** @return iterable<string, array{string, ?string}> */
@@ -181,23 +170,17 @@ final class ExtensionAssetsTest extends TestCase
         self::assertSame($served !== null, \OrillaCart\Shared\View\PlainSvg::is($svg));
     }
 
-    public function testAnEnabledExtensionsFilesArePrintedAsTagsOnceAndServed(): void
+    public function testAnEnabledExtensionsFilesAreServedAtTheirAddresses(): void
     {
-        $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], new \DateTimeImmutable('2026-11-09'));
+        $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
 
-        $script = $this->assets->tag('loyalty', 'portal.js');
-        self::assertMatchesRegularExpression('#^<script src="https://shop.example/uploads/orillacart/extensions/loyalty/portal-[0-9a-f]{6}\.js" defer></script>$#', $script);
-        self::assertSame('<link rel="stylesheet" href="https://shop.example/uploads/orillacart/extensions/loyalty/portal-' . substr(md5('.portal{}'), 0, 6) . '.css">', $this->assets->tag('loyalty', 'portal.css'));
-        self::assertSame('', $this->assets->tag('loyalty', 'portal.js'), 'printed once per page');
-        self::assertStringStartsWith('https://shop.example/uploads/orillacart/extensions/loyalty/icons/star-', $this->assets->tag('loyalty', 'icons/star.svg'), 'an SVG is its URL, as often as asked');
-        self::assertStringStartsWith('https://', $this->assets->tag('loyalty', 'icons/star.svg'));
-        self::assertSame([['loyalty', 'portal.js', 'console.log(1)'], ['loyalty', 'portal.css', '.portal{}'], ['loyalty', 'icons/star.svg', '<svg/>'], ['loyalty', 'icons/star.svg', '<svg/>']], $this->published, 'looked up as served');
+        self::assertMatchesRegularExpression('#^https://shop.example/uploads/orillacart/extensions/loyalty/portal-[0-9a-f]{6}\.js$#', (string) $this->assets->url('loyalty', 'portal.js'), 'a script, for the extension\'s frames');
+        self::assertSame('https://shop.example/uploads/orillacart/extensions/loyalty/portal-' . substr(md5('.portal{}'), 0, 6) . '.css', $this->assets->url('loyalty', 'portal.css'));
+        self::assertStringStartsWith('https://shop.example/uploads/orillacart/extensions/loyalty/icons/star-', (string) $this->assets->url('loyalty', 'icons/star.svg'));
+        self::assertSame([['loyalty', 'portal.js', 'console.log(1)'], ['loyalty', 'portal.css', '.portal{}'], ['loyalty', 'icons/star.svg', '<svg/>']], $this->published, 'looked up as served');
 
-        $this->assets->reset();
-        self::assertStringStartsWith('<script', $this->assets->tag('loyalty', 'portal.js'), 'a new page prints it again');
-
-        self::assertSame('', $this->assets->tag('loyalty', 'missing.js'));
-        self::assertSame('', $this->assets->tag('nobody', 'portal.js'));
+        self::assertNull($this->assets->url('loyalty', 'missing.js'));
+        self::assertNull($this->assets->url('nobody', 'portal.js'));
         self::assertSame(['The extension "loyalty" has no file assets/missing.js: nothing is served for it.', 'The extension "nobody" is not enabled: its asset portal.js is not served.'], $this->warnings);
     }
 
@@ -211,13 +194,13 @@ final class ExtensionAssetsTest extends TestCase
         self::assertSame(['loyalty', 'late'], ($this->pruned[0])());
     }
 
-    /** PLAN 978: a page only reads; a file that is not on the web is not printed, and the log says where to look. */
-    public function testAFileNotOnTheWebIsNotPrinted(): void
+    /** PLAN 978: a page only reads; a file that is not on the web has no address, and the log says where to look. */
+    public function testAFileNotOnTheWebHasNoAddress(): void
     {
         $this->package->write('assets/gone.css', '.gone{}', new \DateTimeImmutable('2026-11-09'));
         $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
 
-        self::assertSame('', $this->assets->tag('loyalty', 'gone.css'));
+        self::assertNull($this->assets->url('loyalty', 'gone.css'));
         self::assertSame(['The extension "loyalty" serves gone.css, but the file is not on the web: Tools → Site Health ("Extension files on the web") says why.'], $this->warnings);
     }
 
@@ -232,49 +215,26 @@ final class ExtensionAssetsTest extends TestCase
         $this->assets->publish('loyalty');
         $this->package->enable(['assets'], ['assets'], $at);
         $this->assets->publish('loyalty');
-        $this->package->enable(['assets', 'assets:scripts'], ['assets', 'assets:scripts'], $at);
-        $this->assets->publish('loyalty');
         $this->package->disable($at);
         $this->assets->publish('loyalty');
         $this->assets->publish('nobody');
 
         self::assertSame([
             ['loyalty', []],
-            // No script without assets: scripts, an SVG as it was checked, one that does more than draw left out.
-            ['loyalty', ['icons/badge.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>', 'icons/star.svg' => '<svg/>', 'portal.css' => '.portal{}']],
-            ['loyalty', ['icons/badge.svg' => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><circle r="4"/></svg>', 'icons/run.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'icons/star.svg' => '<svg/>', 'portal.css' => '.portal{}', 'portal.js' => 'console.log(1)']],
+            // An SVG as it was checked, one that does more than draw left out; a script for the frames.
+            ['loyalty', ['icons/badge.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>', 'icons/star.svg' => '<svg/>', 'portal.css' => '.portal{}', 'portal.js' => 'console.log(1)']],
             ['loyalty', []],
             ['nobody', []],
         ], $this->synced);
     }
 
-    /** Design 73: a script runs in the browser of whoever opens the page, so it is asked for by name. */
-    public function testScriptsAreServedOnlyWithAssetsScripts(): void
-    {
-        $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
-
-        self::assertSame('', $this->assets->tag('loyalty', 'portal.js'));
-        self::assertStringStartsWith('<link rel="stylesheet"', $this->assets->tag('loyalty', 'portal.css'), 'stylesheets and SVG come with assets: serve');
-        self::assertSame(['The extension "loyalty" was not granted "assets: scripts": its script portal.js is not served.'], $this->warnings);
-    }
-
     public function testNothingIsServedWithoutTheGrantOrBeforeEnabling(): void
     {
-        self::assertSame('', $this->assets->tag('loyalty', 'portal.js'), 'a draft');
-        $this->package->enable([], ['templates'], new \DateTimeImmutable('2026-11-09'));
-        self::assertSame('', $this->assets->tag('loyalty', 'portal.js'));
+        self::assertNull($this->assets->url('loyalty', 'portal.js'), 'a draft');
+        $this->package->enable([], [], new \DateTimeImmutable('2026-11-09'));
+        self::assertNull($this->assets->url('loyalty', 'portal.js'));
         self::assertSame([], $this->published);
         self::assertStringContainsString('was not granted "assets"', $this->warnings[1]);
-    }
-
-    public function testTheFilesATemplateNamesAreReadForTheCheck(): void
-    {
-        $twig = new Environment(new ArrayLoader());
-        $twig->addExtension(new ExtensionAssetsExtension($this->assets));
-        $words = new TwigTemplateWords($twig);
-
-        self::assertSame([['name' => 'portal.js', 'line' => 1], ['name' => 'icons/star.svg', 'line' => 2]], $words->assets('x.html.twig', "{{ asset('portal.js') }}\n<img src=\"{{ asset('icons/star.svg') }}\">{{ asset(name) }}"));
-        self::assertSame([], $words->assets('x.html.twig', '{{ asset( }}'), 'one that does not compile has none');
     }
 
     public function testAFileIsNamedUnderAssetsWithAKindTheBrowserTakes(): void
@@ -297,7 +257,7 @@ final class ExtensionAssetsTest extends TestCase
         $this->package->write('assets/notes.md', '<script>1</script>', new \DateTimeImmutable('2026-11-09'));
         $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
 
-        self::assertSame('', $this->assets->tag('loyalty', 'notes.md'));
+        self::assertNull($this->assets->url('loyalty', 'notes.md'));
         self::assertSame([], $this->published);
         self::assertStringContainsString('no other dot in its name', $this->warnings[0]);
     }

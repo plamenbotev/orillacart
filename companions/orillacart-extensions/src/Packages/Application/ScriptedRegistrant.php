@@ -94,7 +94,7 @@ final readonly class ScriptedRegistrant implements Registrant
                 'order_filter', 'product_filter' => new ScriptedFilter($loaded, $declaration, $this->runner),
                 'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner, $this->translations),
                 'assistant_tool' => new ScriptedAssistantTool($loaded, $declaration, $this->runner),
-                'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->assets),
+                'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->cleaner),
                 'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->cleaner, $this->assets, $this->frames),
                 'pattern' => new ScriptedBlockPattern($loaded, $declaration, $this->runner),
                 'mailing_list' => new ScriptedMailingList($loaded, $declaration, $this->runner),

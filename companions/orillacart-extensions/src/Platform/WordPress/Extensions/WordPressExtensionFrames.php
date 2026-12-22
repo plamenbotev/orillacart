@@ -43,9 +43,9 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         wp_enqueue_media();
     }
 
-    public function render(string $extension, string $html, string $title, string $name): string
+    public function render(string $extension, string $html, string $title, string $name, array $files = []): string
     {
-        $document = $this->document($extension, $html);
+        $document = $this->document($extension, $html, $files);
 
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
@@ -58,8 +58,16 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         );
     }
 
-    public function document(string $extension, string $html): string
+    public function document(string $extension, string $html, array $files = []): string
     {
+        // The extension's files, by the addresses they are served at: a stylesheet in the head, a script after the screen.
+        [$sheets, $scripts] = ['', ''];
+        foreach ($files as $file) {
+            $url = str_ends_with($file, '.css') || str_ends_with($file, '.js') ? $this->assets->url($extension, $file) : null;
+            if ($url !== null) {
+                str_ends_with($file, '.css') ? $sheets .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url)) : $scripts .= \sprintf('<script src="%s" defer></script>', esc_url($url));
+            }
+        }
         $folder = $this->assets->folderUrl($extension);
         $bridge = plugins_url('build/admin/extension-bridge.js', $this->plugin->pluginFile) . '?ver=' . rawurlencode($this->meta('build/admin/extension-bridge')['version']);
         $site = self::origin(home_url('/'));
@@ -87,10 +95,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         }
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
             . '<meta http-equiv="Content-Security-Policy" content="' . esc_attr($policy) . '">'
-            . $styles
+            . $styles . $sheets
             . '<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{padding:1px 0}</style>'
             . '<script src="' . esc_url($bridge) . '"></script>'
-            . '</head><body class="wp-core-ui">' . $html . '</body></html>';
+            . '</head><body class="wp-core-ui">' . $html . $scripts . '</body></html>';
     }
 
     /** A URL as a policy names one file: no query string, which a policy never matches against. */

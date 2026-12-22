@@ -233,6 +233,7 @@ use OrillaCart\Platform\Doctrine\MigrationsFactory;
 use OrillaCart\Platform\Doctrine\ReopenedEntityManager;
 use OrillaCart\Platform\Health\HealthStatusReport;
 use OrillaCart\Platform\I18n\GettextTranslations;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Sample\SampleProducts;
@@ -338,6 +339,7 @@ use OrillaCart\Shared\Users\StaffRoles;
 use OrillaCart\Shared\Users\StaffRoleStore;
 use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Shared\View\EditedTemplates;
+use OrillaCart\Shared\View\MoneyText;
 use OrillaCart\Shared\View\TemplateEditing;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shipping\Application\DeliveryBookings;
@@ -734,6 +736,7 @@ return static function (ContainerConfigurator $container): void {
     // Built when first asked for: the package service needs what needs these functions.
     $services->alias(TemplateEditing::class, EmailTemplateEditing::class);
     $services->alias(TemplateRenderer::class, TwigRenderer::class)->public();
+    $services->alias(MoneyText::class, ShopMoneyText::class);
     $services->alias(Translations::class, GettextTranslations::class);
 
     // Entry points used by the WordPress bootstrap and WP-CLI

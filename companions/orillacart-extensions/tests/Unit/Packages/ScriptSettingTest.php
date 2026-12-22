@@ -86,11 +86,6 @@ final class ScriptSettingTest extends TestCase
                 return array_values($this->packages);
             }
 
-            public function enabled(): array
-            {
-                return array_values(array_filter($this->packages, static fn(Package $package): bool => $package->state()->runs()));
-            }
-
             public function find(string $slug): ?Package
             {
                 return $this->packages[$slug] ?? null;

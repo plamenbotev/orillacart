@@ -7,12 +7,11 @@ namespace OrillaCart\Platform\Twig;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Geography\Domain\AddressFormat;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
-use OrillaCart\Settings\Domain\CurrencyPosition;
-use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\View\TemplateNames;
+use OrillaCart\Shared\View\MoneyText;
 use OrillaCart\Shared\WordPress\SlotContent;
 use OrillaCart\Tax\Application\TaxCalculator;
 use OrillaCart\Tax\Domain\TaxNumber;
@@ -57,13 +56,17 @@ final class ShopExtension extends AbstractExtension
     /** @var list<array{string, array<string, mixed>, int}> The renders under way, the innermost last: the template asked for and what it was given. */
     private array $renders = [];
     private int $floor = 0;
+    private readonly MoneyText $moneyText;
 
     public function __construct(
         private readonly SettingsService $settings,
         private readonly GeographyService $geography,
         private readonly ?TaxCalculator $taxes = null,
         private readonly ?Currencies $currencies = null,
-    ) {}
+        ?MoneyText $moneyText = null,
+    ) {
+        $this->moneyText = $moneyText ?? new ShopMoneyText($settings);
+    }
 
     public function getFunctions(): array
     {
@@ -162,28 +165,13 @@ final class ShopExtension extends AbstractExtension
      */
     public function money(string $amount, ?string $currency = null): string
     {
-        $settings = $this->settings->current();
         $value = Money::of($amount);
         if ($currency === null && $this->currencies !== null) {
             $currency = $this->currencies->current();
             $value = $this->currencies->price($value, $currency);
         }
-        $decimals = $currency === null || $currency === $settings->currency ? $settings->priceDecimals : new Currency($currency)->decimals();
-        // Exact to the last decimal, never through a float; WordPress's locale chooses the separators.
-        $fixed = $value->format($decimals);
-        [$whole, $fraction] = explode('.', $fixed . '.');
-        $negative = str_starts_with($whole, '-');
-        $whole = ltrim($whole, '-');
-        $locale = $GLOBALS['wp_locale'] ?? null;
-        $format = $locale instanceof \WP_Locale ? $locale->number_format : [];
-        $thousands = \is_string($format['thousands_sep'] ?? null) ? $format['thousands_sep'] : ',';
-        $point = \is_string($format['decimal_point'] ?? null) ? $format['decimal_point'] : '.';
-        $number = ($negative ? '-' : '') . strrev(implode(strrev($thousands), str_split(strrev($whole), 3))) . ($fraction === '' ? '' : $point . $fraction);
-        $sign = $currency !== null && $currency !== $settings->currency
-            ? $currency
-            : ($settings->currencySign !== '' ? $settings->currencySign : $settings->currency);
 
-        return CurrencyPosition::from($settings->currencyPosition)->place($number, $sign);
+        return $this->moneyText->text($value, $currency);
     }
 
     /**
@@ -275,15 +263,13 @@ final class ShopExtension extends AbstractExtension
     }
 
     /**
-     * What the shop gave the page it is rendering, or null in a render an extension began.
+     * What the shop gave the page it is rendering, or null outside one.
      *
      * @return array<string, mixed>|null
      */
     private function render(): ?array
     {
-        $render = $this->renders === [] ? null : $this->renders[\count($this->renders) - 1];
-
-        return $render === null || str_starts_with($render[0], TemplateNames::PREFIX) ? null : $render[1];
+        return $this->renders === [] ? null : $this->renders[\count($this->renders) - 1][1];
     }
 
     /**

@@ -32,8 +32,8 @@ try {
 		join( folder, 'main.ocs' )
 	);
 	assert.equal(
-		pulledPath( folder, 'templates/card.html.twig' ),
-		join( folder, 'templates', 'card.html.twig' )
+		pulledPath( folder, 'templates/card.html' ),
+		join( folder, 'templates', 'card.html' )
 	);
 	for ( const bad of [
 		'../../.bashrc',

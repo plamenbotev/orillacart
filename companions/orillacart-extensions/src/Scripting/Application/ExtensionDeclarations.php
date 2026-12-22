@@ -18,8 +18,8 @@ use OrillaCart\Scripting\Domain\Ast\Program;
 use OrillaCart\Scripting\Domain\Ast\Spec;
 use OrillaCart\Scripting\Domain\Ast\Str;
 use OrillaCart\Scripting\Domain\Language;
+use OrillaCart\Scripting\Domain\View\ViewParser;
 use OrillaCart\Shared\Security\Capability;
-use OrillaCart\Shared\View\TemplateNames;
 
 /**
  * What an extension's declarations may say, checked as the package compiles (the rules ScriptReference describes):
@@ -54,15 +54,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
         'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
-        'product_block' => ['name' => true, 'props' => ['title', 'description', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
-        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'assets', 'inner', 'editor'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'product_block' => ['name' => true, 'props' => ['title', 'description'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title'], 'handler' => 1, 'handler_required' => true],
-        'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right'], 'handler' => 1, 'handler_required' => true],
+        'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right', 'assets'], 'handler' => 1, 'handler_required' => true],
         'slot' => ['name' => true, 'props' => ['template'], 'handler' => 1],
-        'template_data' => ['name' => true, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'object' => ['name' => true, 'props' => ['fields', 'index']],
         'fields' => ['name' => false, 'props' => ['*']],
         'on' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
@@ -78,8 +77,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'products' => ['read', 'write', 'publish'],
         'customers' => ['read', 'create'],
         'email' => ['send'],
-        'templates' => ['override'],
-        'assets' => ['serve', 'scripts'],
+        'assets' => ['serve'],
         'http' => null,
     ];
 
@@ -133,17 +131,6 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             array_push($findings, ...$this->declaration($declaration, null));
         }
         $needs = self::needed($program);
-        foreach ($program->declarations as $declaration) {
-            if ($declaration->kind !== 'template_data' || $declaration->name === null) {
-                continue;
-            }
-            $need = ScriptReference::templateData($declaration->name);
-            if ($need === false) {
-                $findings[] = self::finding($declaration, \sprintf('template_data adds to a template of the storefront ("storefront/product.html.twig") or of the extension\'s own, not to "%s"', $declaration->name));
-            } elseif ($need !== null && !\in_array($need, $needs, true)) {
-                $findings[] = self::finding($declaration, \sprintf('"%s" shows a customer\'s own data, which the handler is given: ask for it with needs: { %s } in the extension', $declaration->name, str_replace(':', ': ', $need)));
-            }
-        }
         // A handler that is given an order or a customer reads them as shop.orders.find would: the manager who
         // enables the extension is told, by the permission it asks for.
         foreach ($program->declarations as $declaration) {
@@ -250,11 +237,11 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
         }
         // A page's, an admin page's or a slot's template is one of the extension's own: its name is checked as
-        // the shop will use it (TemplateNames), so a name that climbs out of its folder is refused here.
+        // the shop will use it (ViewParser::PATH), so a name that climbs out of its folder is refused here.
         if (\in_array($declaration->kind, ['page', 'admin_page', 'slot'], true) && isset($declaration->props['template'])) {
             $template = $declaration->props['template'];
-            if (!$template instanceof Str || !TemplateNames::isPath($template->value)) {
-                $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html.twig" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
+            if (!$template instanceof Str || preg_match(ViewParser::PATH, ltrim($template->value, '/')) !== 1) {
+                $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
             }
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {

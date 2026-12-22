@@ -11,11 +11,11 @@ use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
- * The budget of an extension's templates, which run on the shop's pages: TemplateBudgetVisitor makes their
+ * The budget of an untrusted folder's templates, which run on the shop's pages: TemplateBudgetVisitor makes their
  * `range` and `..`, `number_format`, `format`, `replace` and `~` these capped ones, counts every loop turn, macro
  * call and arrow function call here, checks the memory after every `set`, and nests every template and block it
  * renders. One render (TwigRenderer's, with whatever it includes and the slots it reaches) has 100 000 turns,
- * 32 MB more memory, 2 seconds inside the extensions' templates and templates and blocks nested 32 deep; past any
+ * 32 MB more memory, 2 seconds inside the untrusted folders' templates and templates and blocks nested 32 deep; past any
  * it stops with TemplateBudgetExceeded. What `~` and `replace` would make is predicted and is a text of at most
  * 1 MB, so a string doubled without a loop stops before the memory is spent, and no filter is handed a text it
  * would take seconds and many times the memory to turn over.
@@ -32,7 +32,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     public const int MEMORY = 32 * 1024 * 1024;
     /** The longest text a template holds, joins, replaces in or hands to a filter, and the most a filter is handed to make a text of. */
     public const int TEXT = 1024 * 1024;
-    /** The seconds one render may spend inside the extensions' templates and blocks. */
+    /** The seconds one render may spend inside the untrusted folders' templates and blocks. */
     public const float SECONDS = 2.0;
     /** The decimals `number_format` takes. */
     public const int DECIMALS = 20;
@@ -40,19 +40,19 @@ final class TemplateBudgetExtension extends AbstractExtension
     public const int WIDTH = 1000;
     /** How deep templates (included, embedded, extended) and blocks nest in one render. */
     public const int NESTING = 32;
-    /** The loop turns a slot costs the extension's template that fills it: a hundred slots a render. */
+    /** The loop turns a slot costs the untrusted template that fills it: a hundred slots a render. */
     private const int SLOT_TURNS = 1000;
 
     private int $depth = 0;
     private int $turns = 0;
     private int $nesting = 0;
-    /** How many of the extensions' templates and blocks began rendering, ever: ShopExtension reads whether one took part in a render. */
+    /** How many of the untrusted folders' templates and blocks began rendering, ever: ShopExtension reads whether one took part in a render. */
     private int $nests = 0;
     private int $memory;
-    /** The seconds spent in the extensions' templates so far, and when the one rendering now began. */
+    /** The seconds spent in the untrusted folders' templates so far, and when the one rendering now began. */
     private float $spent = 0.0;
     private ?float $since = null;
-    /** @var list<int> How deep the extensions' templates nested each time a slot began: what it runs is not theirs. */
+    /** @var list<int> How deep the untrusted folders' templates nested each time a slot began: what it runs is not theirs. */
     private array $slots = [];
     /** Filters that make one text of all they are handed: handed at most TEXT, counted through every list in it. */
     private const array MAKE_ONE_TEXT = ['json_encode', 'url_encode', 'json_data'];
@@ -102,7 +102,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     public function tick(): null
     {
         if (++$this->turns > self::TURNS) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran more than %d loop turns', self::TURNS));
+            throw new TemplateBudgetExceeded(\sprintf('The untrusted template ran more than %d loop turns', self::TURNS));
         }
         $this->clock();
 
@@ -113,7 +113,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     private function clock(): void
     {
         if ($this->spent + ($this->since === null ? 0.0 : microtime(true) - $this->since) > self::SECONDS) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template ran longer than %d seconds', (int) self::SECONDS));
+            throw new TemplateBudgetExceeded(\sprintf('The untrusted template ran longer than %d seconds', (int) self::SECONDS));
         }
     }
 
@@ -188,21 +188,21 @@ final class TemplateBudgetExtension extends AbstractExtension
         return $this->nests;
     }
 
-    /** Whether one of the extensions' templates is rendering now, a slot it reached aside. */
+    /** Whether one of the untrusted folders' templates is rendering now, a slot it reached aside. */
     public function inside(): bool
     {
         return $this->nesting > ($this->slots === [] ? 0 : $this->slots[\count($this->slots) - 1]);
     }
 
     /**
-     * What a slot runs is the other extensions' and the shop's, each on a budget of its own: the clock of the
+     * What a slot runs is the shop's and its add-ons', each on a budget of its own: the clock of the
      * template that reached the slot stands still meanwhile.
      *
      * @param \Closure(): string $slot
      */
     public function aside(\Closure $slot): string
     {
-        // A slot an extension's template fills costs it turns: filled in a loop, the others' handlers would run for
+        // A slot an untrusted folder's template fills costs it turns: filled in a loop, the others' handlers would run for
         // as long as the loop goes, off its clock.
         if ($this->inside()) {
             $this->turns += self::SLOT_TURNS - 1;
@@ -225,17 +225,17 @@ final class TemplateBudgetExtension extends AbstractExtension
     public function memory(int $more = 0): null
     {
         if (memory_get_usage() - $this->memory + $more > self::MEMORY) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s template took more than %d MB', self::MEMORY / 1024 / 1024));
+            throw new TemplateBudgetExceeded(\sprintf('The untrusted template took more than %d MB', self::MEMORY / 1024 / 1024));
         }
 
         return null;
     }
 
-    /** A template or block of an extension's begins rendering inside the others: at most NESTING deep. */
+    /** A template or block of an untrusted folder's begins rendering inside the others: at most NESTING deep. */
     public function nest(): void
     {
         if ($this->nesting >= self::NESTING) {
-            throw new TemplateBudgetExceeded(\sprintf('The extension\'s templates and blocks nest more than %d deep', self::NESTING));
+            throw new TemplateBudgetExceeded(\sprintf('The untrusted templates and blocks nest more than %d deep', self::NESTING));
         }
         $this->clock();
         ++$this->nesting;
@@ -259,7 +259,7 @@ final class TemplateBudgetExtension extends AbstractExtension
     private function fits(int $bytes): void
     {
         if ($bytes > self::TEXT) {
-            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
+            throw new TemplateBudgetExceeded(\sprintf('A text an untrusted template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
         }
         $this->memory($bytes);
     }
@@ -435,7 +435,7 @@ final class TemplateBudgetExtension extends AbstractExtension
             $longest = max($longest, \is_string($value) || $value instanceof \Stringable ? \strlen((string) $value) : 0);
         }
         if (\strlen($format) + \count($specs[0]) * $longest > self::TEXT) {
-            throw new TemplateBudgetExceeded(\sprintf('A text an extension\'s template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
+            throw new TemplateBudgetExceeded(\sprintf('A text an untrusted template holds, joins or hands to a filter is at most %d MB', self::TEXT / 1024 / 1024));
         }
         foreach ($specs[0] as $spec) {
             // PHP reads a `*` as "the width is the next value": a width no format shows and no check here sees.

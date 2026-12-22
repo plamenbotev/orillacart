@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\Twig\TemplateBudgetExtension;
 use OrillaCart\Scripting\Application\ScriptDocumentation;
 use OrillaCart\Scripting\Application\ScriptReference;
 use OrillaCart\Scripting\Domain\Language;
@@ -44,12 +43,6 @@ final class ScriptDocsTest extends TestCase
         $first = LanguageSurface::kept(LanguageSurface::FIRST)[1];
         self::assertNotSame([], $first, 'tests/Fixtures/Scripting/language-1.txt is the language as version 1 froze it.');
         self::assertSame([], LanguageSurface::changes($first, LanguageSurface::lines($reference->reference()))['breaking'], 'A script written for version 1 would break.');
-        // The limits the reference gives out are the ones the templates' budget holds to.
-        $limits = $reference->reference()['limits'];
-        self::assertIsArray($limits);
-        foreach (['template_seconds' => (int) TemplateBudgetExtension::SECONDS, 'template_text_bytes' => TemplateBudgetExtension::TEXT, 'template_loop_turns' => TemplateBudgetExtension::TURNS] as $limit => $held) {
-            self::assertSame($held, $limits[$limit] ?? null, $limit);
-        }
     }
 
     public function testWhatBreaksAScriptIsToldFromWhatAdds(): void

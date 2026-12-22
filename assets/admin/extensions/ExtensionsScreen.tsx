@@ -48,7 +48,6 @@ import {
 	fetchArchive,
 	fetchExtension,
 	fetchExtensions,
-	fetchOriginal,
 	fetchRecording,
 	fetchRecordings,
 	fetchReference,
@@ -72,7 +71,6 @@ import {
 	writeFile,
 	type Capture,
 	type Extension,
-	type ExtensionFile,
 	type ExtensionRun,
 	type ExtensionSetting,
 	type ExtensionVersion,
@@ -86,7 +84,6 @@ import {
 import { CodeEditor } from './editor/CodeEditor';
 import { Debugger } from './editor/Debugger';
 import { outcomeTone } from './editor/debugging';
-import { Diff } from './editor/Diff';
 import type { Recording } from './editor/replay';
 import { may } from '../shared/rights';
 
@@ -746,16 +743,7 @@ function ExtensionEditor( {
 							value={ path }
 							options={ files.map( ( file ) => ( {
 								value: file.path,
-								label: file.stale
-									? sprintf(
-											/* translators: %s: a file's path */
-											__(
-												'%s (stale override)',
-												'orillacart'
-											),
-											file.path
-										)
-									: file.path,
+								label: file.path,
 							} ) ) }
 							onChange={ ( next ) =>
 								guard( () => openFile( next ) )
@@ -837,13 +825,6 @@ function ExtensionEditor( {
 					}
 					unsaved={ live !== null }
 				/>
-				{ current?.overrides && (
-					<Override
-						extension={ extension }
-						file={ current }
-						edited={ content }
-					/>
-				) }
 			</Section>
 
 			{ debugging !== null && (
@@ -1533,83 +1514,6 @@ function TestResults( {
 					</li>
 				) ) }
 			</ul>
-		</Notice>
-	);
-}
-
-/**
- * What a template file overrides: the shop's template it replaces, a stale mark when a release changed that
- * template since, and the diff against it on request.
- *
- * @param props
- * @param props.extension The extension.
- * @param props.file      The file as saved.
- * @param props.edited    The buffer, so the diff is of what is on screen.
- */
-function Override( {
-	extension,
-	file,
-	edited,
-}: {
-	extension: Extension;
-	file: ExtensionFile;
-	edited: string;
-} ) {
-	// The file the comparison was asked for: the answer shown is always this file's.
-	const [ asked, setAsked ] = useState< string | null >( null );
-	const comparing = asked === `${ extension.id }/${ file.path }`;
-	const answer = useServer(
-		extensionKeys.original( extension.id, file.path ),
-		() => fetchOriginal( extension.id, file.path ),
-		{ enabled: comparing }
-	);
-	const compare = () => setAsked( `${ extension.id }/${ file.path }` );
-	let original: string | null | undefined;
-	if ( comparing && answer.error !== null ) {
-		original = null;
-	} else if ( comparing && answer.data !== undefined ) {
-		original = answer.data.original;
-	}
-	let compared;
-	if ( original === undefined ) {
-		compared = (
-			<Button variant="secondary" onClick={ compare }>
-				{ __( "Compare with the shop's template", 'orillacart' ) }
-			</Button>
-		);
-	} else if ( original === null ) {
-		compared = (
-			<p className="oc-muted">
-				{ __(
-					'The shop has no such template any more.',
-					'orillacart'
-				) }
-			</p>
-		);
-	} else {
-		compared = <Diff original={ original } edited={ edited } />;
-	}
-	return (
-		<Notice
-			status={ file.stale ? 'warning' : 'info' }
-			isDismissible={ false }
-		>
-			<p>
-				{ sprintf(
-					/* translators: %s: a template's name */
-					__(
-						"This file overrides the shop's template %s.",
-						'orillacart'
-					),
-					file.overrides ?? ''
-				) }{ ' ' }
-				{ file.stale &&
-					__(
-						'A release changed that template since this override was saved: compare them and bring the change over.',
-						'orillacart'
-					) }
-			</p>
-			{ compared }
 		</Notice>
 	);
 }

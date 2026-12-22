@@ -13,13 +13,14 @@ final readonly class ScriptResponse
     public const string ERROR = 'error';
 
     /**
-     * @param array<string, mixed>|null $data the JSON body, or a template's context
+     * @param array<string, mixed>|null $data the JSON body, or the data a template was rendered with
+     * @param string|null               $html the template rendered, cleaned
      */
     public function __construct(
         public string $kind,
         public int $status,
         public ?array $data = null,
-        public ?string $template = null,
+        public ?string $html = null,
         public ?string $url = null,
         public string $message = '',
     ) {}

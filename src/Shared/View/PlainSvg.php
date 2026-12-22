@@ -7,8 +7,7 @@ namespace OrillaCart\Shared\View;
 /**
  * Whether an SVG only draws: the shapes, paints and texts of a picture, and nothing that runs or loads. An SVG
  * opened at its own address (a link, a frame) is a document of the site, and a script in it would run as the
- * site's own; an extension that may not serve scripts (`assets: scripts`) serves only an SVG that is one of
- * these. An element not known to draw refuses the file; an attribute not known to draw, or a reference to anything
+ * site's own; an extension serves only an SVG that is one of these. An element not known to draw refuses the file; an attribute not known to draw, or a reference to anything
  * but a part of the picture itself, is left out of what is served.
  *
  * What is served is what was checked (clean()): the picture as it was read, written anew in UTF-8. A file read

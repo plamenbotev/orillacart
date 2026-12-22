@@ -19,7 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts,
- * templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the
+ * templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the
  * id, name, version and translations an export writes). A new extension is a draft. An installed one with the
  * zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers
  * the extension and the zip's files that are not an extension's, which were left out.

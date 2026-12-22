@@ -6,7 +6,7 @@ namespace OrillaCart\Packages\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/** One file of an extension: a script (`.ocs`) or a template (`templates/….html.twig`). */
+/** One file of an extension: a script (`.ocs`), a template (`templates/….html`), a note, an asset or a pattern. */
 #[ORM\Entity]
 #[ORM\Table(name: 'package_files')]
 #[ORM\UniqueConstraint(name: 'package_file_path', columns: ['package_id', 'path'])]
@@ -31,10 +31,6 @@ class PackageFile
     #[ORM\Column]
     private \DateTimeImmutable $updatedAt;
 
-    /** For a template that overrides one of the shop's: the hash of the original when this was saved. */
-    #[ORM\Column(length: 16, nullable: true)]
-    private ?string $originalHash = null;
-
     public function __construct(
         #[ORM\ManyToOne(targetEntity: Package::class, inversedBy: 'files')]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -43,27 +39,14 @@ class PackageFile
         private string $path,
         string $content,
         \DateTimeImmutable $at,
-        ?string $originalHash = null,
     ) {
-        $this->write($content, $at, $originalHash);
+        $this->write($content, $at);
     }
 
-    public function write(string $content, \DateTimeImmutable $at, ?string $originalHash = null): void
+    public function write(string $content, \DateTimeImmutable $at): void
     {
         $this->content = $content;
         $this->updatedAt = $at;
-        $this->originalHash = $originalHash;
-    }
-
-    public function originalHash(): ?string
-    {
-        return $this->originalHash;
-    }
-
-    /** The shop's template this file overrides, when it is under templates/ and not the extension's own. */
-    public function overrides(): ?string
-    {
-        return $this->originalHash === null || !str_starts_with($this->path, 'templates/') ? null : substr($this->path, \strlen('templates/'));
     }
 
     public function path(): string

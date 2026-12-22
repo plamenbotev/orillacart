@@ -11,9 +11,8 @@ use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\View\TemplateNames;
-use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\SlotContent;
 
 /**
@@ -30,7 +29,7 @@ final readonly class PackagePreview
     public function __construct(
         private PackageService $packages,
         private ScriptRunner $runner,
-        private TemplateRenderer $templates,
+        private Views $views,
         private SlotContent $slots,
         private ReadingRuns $reading,
     ) {}
@@ -76,7 +75,7 @@ final readonly class PackagePreview
             }
             $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query)]);
 
-            return new PreviewView($this->templates->render(TemplateNames::of($slug, $template), $data + ['page' => $path]), $data);
+            return new PreviewView($this->views->render($slug, $template, $data + ['page' => $path]), $data);
         }
 
         throw new PackageRuleViolation('The extension declares no %s "%s".', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
@@ -102,8 +101,8 @@ final readonly class PackagePreview
                 throw new PackageRuleViolation('The handler %s: %s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
             }
             if ($answer instanceof ScriptResponse) {
-                if ($answer->kind === ScriptResponse::HTML && $answer->template !== null) {
-                    return new PreviewView($this->templates->render(TemplateNames::of($loaded->slug, $answer->template), $answer->data ?? []), $answer->data);
+                if ($answer->kind === ScriptResponse::HTML && $answer->html !== null) {
+                    return new PreviewView($answer->html, $answer->data);
                 }
 
                 return new PreviewView('', $answer->data ?? ['status' => $answer->status, 'message' => $answer->message, 'url' => $answer->url]);

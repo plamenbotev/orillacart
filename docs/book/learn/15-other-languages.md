@@ -96,14 +96,22 @@ whenever a short text could be read two ways: "Order" (the thing, or the command
 
 ## In templates
 
-Templates mark their words with the same four functions (you have been doing so since Lesson 9):
+A template writes its words in double quotes (you have been doing so since Lesson 9), and the script hands it
+whatever has a value in it, a plural above all:
 
-```twig
-<p id="x-post-hello">{{ __("Delivered by the Post") }}: {{ _n("%d day", "%d days", count)|replace({"%d": count}) }}</p>
+```
+slot "cart_before" { template: "hello.html" } fn(context) {
+  let count = 3
+  return { days: _n("%d day", "%d days", count)|replace({ "%d": count }) }
+}
 ```
 
-With `count` 3 this prints *Delivered by the Post: 3 days*. In a template you may use `|format(count)` as well as
-`|replace`.
+```html
+<p id="x-post-hello">{{ "Delivered by the Post" }}: {{ days }}</p>
+```
+
+This prints *Delivered by the Post: 3 days*. Both words are listed for the translator: the template's by its
+line, the script's by its own.
 
 ## What needs no marking
 
@@ -133,7 +141,7 @@ with where it stands:
 | %d parcel waits / %d parcels wait | main.ocs, line 11 |
 | Post *(a verb)* | main.ocs, line 15 |
 | Post *(the company)* | main.ocs, line 15 |
-| Delivered by the Post | templates/hello.html.twig, line 1 |
+| Delivered by the Post | templates/hello.html, line 1 |
 
 On a shop with several languages (set up with Polylang or WPML; Part I, *Several currencies and languages*),
 each word has a field per language, and a plural has a field for each form the language has. Fill them in and
@@ -153,9 +161,9 @@ Things worth knowing:
 
 ## Money and dates are not words
 
-Do not translate a price or a date by hand. `{{ amount|money }}` prints money as the shop prints it for this
-visitor, and `{{ day|shop_date }}` a date as the shop writes dates. In a script, hand the template the money and
-the date, not text you made from them.
+Do not translate a price by hand. Hand the template the money, and `{{ amount }}` prints it as the shop prints
+prices; in a sentence the script makes, `price.text(amount)` writes it the same way. A date is written in the
+script, in the form the sentence needs.
 
 ## What you have learned
 

@@ -8,20 +8,22 @@ use OrillaCart\Assistant\Application\AssistantTools;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Domain\Package;
+use OrillaCart\Platform\I18n\ShopMoneyText;
+use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Routing\Tool;
-use OrillaCart\Shared\View\TemplateRenderer;
-use Twig\Sandbox\SecurityError;
 
 /**
  * Design 56: an extension's routes through the shop's REST pipeline, its pages on a block, its templates in
- * slots, its data added to a template, and its override of a shop template, in the sandbox.
+ * slots and its screens in the admin; design 83: its templates print what the script prepared, and nothing of its
+ * code reaches the shop's pages.
  */
 final class ScriptedRoutesTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "pages" {
           name: "Pages"
-          needs: { templates: override, assets: [serve, scripts] }
+          needs: { assets: serve }
         }
         route GET "/hello/{name}" { who: public } fn(request) {
           if request.query.maps ?? null { return { none: {}, by_row: { 0: "a", 1: "b" }, list: ["a"], empty: [] } }
@@ -37,19 +39,18 @@ final class ScriptedRoutesTest extends RestTestCase
         route POST "/code" { who: public, limit: 2 } fn(request) { return { tried: request.body.code ?? "" } }
         route POST "/hook" { who: public, limit: none } fn(request) { return { got: true } }
         route GET "/listed" { who: public, cache: 60 } fn(request) { return { colour: request.query.colour ?? [], at: time.now(), who: request.user.id } }
-        route GET "/page" { who: public } fn(request) { return respond.html("hello.html.twig", { who: "Ada", total: money("12.5"), lines: [{ price: money("3") }] }) }
+        route GET "/page" { who: public } fn(request) { return respond.html("hello.html", { who: "Ada", total: money("12.5"), lines: [{ price: money("3") }] }) }
         route GET "/boom" { who: public } fn(request) { fail refused("Not today.") }
         route GET "/broken" { who: public } fn(request) { let x = 1 / 0 }
-        page "/support" { template: "support.html.twig" } fn(request) {
+        page "/support" { template: "support.html" } fn(request) {
           return { tickets: ["one", "two"], from: request.query.from ?? "nowhere" }
         }
-        slot "product_after_details" { template: "note.html.twig" } fn(context) { return { label: "Shelf A" } }
-        slot "cart_after" { template: "plain.html.twig" }
-        admin_page "/tickets" { title: "Tickets", template: "admin.html.twig" } fn(request) {
+        slot "product_after_details" { template: "note.html" } fn(context) { return { label: "Shelf A" } }
+        slot "cart_after" { template: "plain.html" }
+        admin_page "/tickets" { title: "Tickets", template: "admin.html", assets: ["admin.js", "admin.css"] } fn(request) {
           return { open: 3, manager: request.user.manager, state: request.query.state ?? "all" }
         }
-        admin_page "/broken" { title: "Broken<img src=x onerror=go()>", template: "admin.html.twig" } fn(request) { fail refused("Not for you.") }
-        template_data "x/pages/hello.html.twig" fn(context) { return { extra: "added" } }
+        admin_page "/broken" { title: "Broken<img src=x onerror=go()>", template: "admin.html" } fn(request) { fail refused("Not for you.") }
         OCS;
 
     protected function setUp(): void
@@ -61,18 +62,16 @@ final class ScriptedRoutesTest extends RestTestCase
         }
         $this->request('POST', '/extensions', ['id' => 'pages', 'name' => 'Pages', 'files' => [
             'main.ocs' => self::SCRIPT,
-            'templates/hello.html.twig' => '<p>Hello {{ who }} {{ ext.pages.extra }} {{ total }} {{ lines[0].price }}</p>',
-            'templates/support.html.twig' => '<ul>{% for t in tickets %}<li>{{ t }}</li>{% endfor %}</ul><em>{{ from }}</em>',
-            'templates/note.html.twig' => '<span class="note">{{ label }} in {{ slot }}</span>{{ asset("note.css") }}{{ asset("note.js") }}',
-            'templates/admin.html.twig' => '<p class="tickets">{{ open }} open, {{ state }}, manager {{ manager ? "yes" : "no" }}</p>{{ asset("admin.js") }}',
+            'templates/hello.html' => '<p>Hello {{ who }} {{ total }}{{#lines}} {{ price }}{{/lines}}</p>',
+            'templates/support.html' => '<ul>{{#tickets}}<li>{{ . }}</li>{{/tickets}}</ul><em>{{ from }}</em>',
+            'templates/note.html' => '<span class="note">{{ label }} in {{ slot }}</span>',
+            'templates/admin.html' => '<p class="tickets">{{ open }} open, {{ state }}, manager {{#manager}}yes{{/manager}}{{^manager}}no{{/manager}}</p>',
             'assets/admin.js' => 'console.log("admin")',
-            'templates/plain.html.twig' => '<i>{{ slot }}</i>',
+            'assets/admin.css' => '.tickets { color: green }',
+            'templates/plain.html' => '<i>{{ slot }}</i>',
             'assets/note.css' => '.note { color: red }',
-            'assets/note.js' => 'console.log("note")',
-            'templates/bad.html.twig' => "{{ constant('PHP_VERSION') }}",
-            'templates/storefront/_free_shipping.html.twig' => '<b>overridden</b>',
         ]], nonce: true);
-        $enabled = $this->request('POST', '/extensions/pages/enable', ['grant' => ['templates', 'assets', 'assets:scripts']], nonce: true);
+        $enabled = $this->request('POST', '/extensions/pages/enable', ['grant' => ['assets']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         // The REST routes register once per server: a new server reads the extension's routes.
         $GLOBALS['wp_rest_server'] = null;
@@ -122,7 +121,7 @@ final class ScriptedRoutesTest extends RestTestCase
 
         $page = $this->request('GET', '/x/pages/page');
         self::assertSame(200, $page->get_status());
-        self::assertSame(['html' => '<p>Hello Ada added 12.5000 3.0000</p>'], $this->data($page), 'the template, with what template_data added, as JSON; money as amounts, nested too');
+        self::assertSame(['html' => $this->hello()], $this->data($page), 'the template as JSON; money as the shop writes prices, in a section too');
 
         $this->actAs('administrator');
         $echo = $this->request('POST', '/x/pages/echo', ['a' => 1], nonce: true);
@@ -272,8 +271,7 @@ final class ScriptedRoutesTest extends RestTestCase
         do_action('shop_page_orillacart-x-pages-tickets');
         $printed = (string) ob_get_clean();
         unset($_GET['state']);
-        // The screen, from the template with the handler's data, in a frame of its own (design 73). Its script is
-        // printed once in the process, which another test of the run may have rendered first.
+        // The screen, from the template with the handler's data, in a frame of its own (design 73), with the files it names.
         self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" data-extension-name="Pages" sandbox="allow-scripts" ', $printed);
         // Printed empty, its document beside it for the admin's side to give it with its key (PLAN 972).
         self::assertStringNotContainsString('srcdoc', $printed);
@@ -282,7 +280,8 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertStringContainsString('<body class="wp-core-ui"><p class="tickets">3 open, open, manager yes</p>', $document);
         self::assertMatchesRegularExpression('#<meta http-equiv="Content-Security-Policy" content="default-src &\\#039;none&\\#039;; script-src [^ ]+/build/admin/extension-bridge\\.js [^ ]+/orillacart/extensions/pages/; #', $document, 'only the bridge and the extension\'s files run');
         self::assertStringContainsString('connect-src &#039;none&#039;', $document);
-        self::assertLessThanOrEqual(1, preg_match_all('#<script src="[^"]+/orillacart/extensions/pages/admin-[0-9a-f]{12}\.js" defer></script>#', $document), 'printed once at most');
+        self::assertSame(1, preg_match_all('#<script src="[^"]+/orillacart/extensions/pages/admin-[0-9a-f]{12}\.js" defer></script></body>#', $document), 'the files the screen names, after its HTML');
+        self::assertSame(1, preg_match_all('#<link rel="stylesheet" href="[^"]+/orillacart/extensions/pages/admin-[0-9a-f]{12}\.css">#', $document));
         self::assertStringNotContainsString('sandbox="allow-scripts allow-same-origin', $printed);
 
         ob_start();
@@ -301,7 +300,7 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertStringStartsWith('<p class="tickets">3 open, open, manager yes</p>', self::text($admin['html']));
 
         $route = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'GET /page'], nonce: true));
-        self::assertSame('<p>Hello Ada added 12.5000 3.0000</p>', $route['html'], 'a route answering HTML, rendered');
+        self::assertSame($this->hello(), $route['html'], 'a route answering HTML, rendered');
         // A preview only reads: a route that is not GET is called as its own tool (PackagePreviewTest).
         $changing = $this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo'], nonce: true);
         self::assertSame([422, 'orillacart_extension_preview_reads'], [$changing->get_status(), $this->data($changing)['code'] ?? null]);
@@ -321,11 +320,14 @@ final class ScriptedRoutesTest extends RestTestCase
         do_action('orillacart_product_after_details', ['id' => 1]);
         $printed = (string) ob_get_clean();
 
-        // Design 59: its stylesheet and script, served from the uploads folder under a name that carries the content's
-        // hash, printed once in the process (one request is one page; another test of the run may have printed them).
+        // In a box of the shop's that paints nothing outside itself (PLAN 964), with no script or stylesheet of the
+        // extension's: its code runs only in frames of its own (design 83).
+        $box = '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><span class="note">Shelf A in product_after_details</span></div>';
+        self::assertSame($box, $printed);
+
+        // Design 59: its files are still served from the uploads folder under a name that carries the content's
+        // hash, for its frames.
         $uploads = wp_upload_dir(null, false);
-        // In a box of the shop's that paints nothing outside itself: what the extension's CSS draws stays in its space (PLAN 964).
-        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><span class="note">Shelf A in product_after_details</span>', $printed);
         $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
         self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
         self::assertSame($uploads['baseurl'] . '/orillacart/extensions/pages/', substr((string) $assets->url('pages', 'note.css'), 0, \strlen($uploads['baseurl'] . '/orillacart/extensions/pages/')));
@@ -334,31 +336,29 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertCount(1, $css, 'published once, under a hashed name');
         self::assertMatchesRegularExpression('#/note-[0-9a-f]{12}\.css$#', $css[0]);
         self::assertSame('.note { color: red }', file_get_contents($css[0]));
-        self::assertSame(str_contains($printed, '<script'), str_contains($printed, '<link'), 'PLAN 1040: where the script is printed, so is the stylesheet');
-        if (str_contains($printed, '<link')) {
-            self::assertStringContainsString('<link rel="stylesheet" href="' . $uploads['baseurl'] . '/orillacart/extensions/pages/' . basename($css[0]) . '">', $printed);
-        }
 
         ob_start();
         do_action('orillacart_product_after_details', ['id' => 2]);
-        self::assertSame('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><span class="note">Shelf A in product_after_details</span></div>', (string) ob_get_clean(), 'printed once per page');
+        self::assertSame($box, (string) ob_get_clean(), 'each slot alike');
 
-        $checked = $this->data($this->request('POST', '/script/check', ['files' => ['templates/x.html.twig' => '{{ asset("nope.js") }}', 'assets/here.js' => '1'], 'id' => 'draft'], nonce: true));
-        self::assertSame([['file' => 'templates/x.html.twig', 'line' => 1, 'column' => 1, 'message' => 'asset("nope.js") names a file the extension does not have: add assets/nope.js.']], $checked['findings']);
+        $checked = $this->data($this->request('POST', '/script/check', ['files' => ['templates/x.html' => '<script src="/a.js"></script>'], 'id' => 'draft'], nonce: true));
+        $findings = \is_array($checked['findings']) ? $checked['findings'] : [];
+        self::assertCount(1, $findings, (string) wp_json_encode($findings));
+        $finding = \is_array($findings[0]) ? $findings[0] : [];
+        self::assertSame(['templates/x.html', 1], [$finding['file'] ?? null, $finding['line'] ?? null]);
+        self::assertStringContainsString("does not run in an extension's HTML", self::text($finding['message'] ?? null));
         $this->request('DELETE', '/extensions/pages', nonce: true);
         self::assertDirectoryDoesNotExist($uploads['basedir'] . '/orillacart/extensions/pages', 'uninstalled, files and all');
     }
 
-    public function testAnExtensionOverridesAShopTemplateInTheSandbox(): void
+    /** The answer of GET /page: the template, with money as the shop writes prices. */
+    private function hello(): string
     {
-        $renderer = self::kernel()->container()->get(TemplateRenderer::class);
-        \assert($renderer instanceof TemplateRenderer);
+        $settings = self::kernel()->container()->get(SettingsService::class);
+        \assert($settings instanceof SettingsService);
+        $money = new ShopMoneyText($settings);
 
-        self::assertSame('<b>overridden</b>', $renderer->render('storefront/_free_shipping.html.twig', []), 'the extension granted templates wins over the plugin\'s');
-        self::assertSame('<p>Hello Ada added 1 2</p>', $renderer->render('x/pages/hello.html.twig', ['who' => 'Ada', 'total' => '1', 'lines' => [['price' => '2']]]));
-
-        $this->expectException(SecurityError::class);
-        $renderer->render('x/pages/bad.html.twig', ['who' => 'Ada']);
+        return '<p>Hello Ada ' . $money->text(Money::of('12.5')) . ' ' . $money->text(Money::of('3')) . '</p>';
     }
 
     /** @return list<array<string, mixed>> */

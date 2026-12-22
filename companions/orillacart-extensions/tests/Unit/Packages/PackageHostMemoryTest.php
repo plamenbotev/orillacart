@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionTranslations;
@@ -16,6 +17,7 @@ use OrillaCart\Packages\Application\Host\PaymentFunctions;
 use OrillaCart\Packages\Application\Host\RespondFunctions;
 use OrillaCart\Packages\Application\Host\ShippingFunctions;
 use OrillaCart\Packages\Application\Host\TextFunctions;
+use OrillaCart\Packages\Application\Host\ViewFunctions;
 use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageService;
@@ -23,6 +25,7 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
@@ -30,17 +33,23 @@ use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Scripting\Application\Views;
+use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
+use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use OrillaCart\Tests\Fixtures\RecordingDispatcher;
+use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
@@ -112,6 +121,15 @@ final class PackageHostMemoryTest extends TestCase
         HostMemory::run(self::catalog(), self::cases(), new Grant('big', ['orders:read', 'orders:write', 'orders:create', 'customers:read', 'customers:create', 'products:read', 'products:write', 'products:publish', 'email:send', 'http'], ['api.big.example']));
     }
 
+    /** The extension's templates: one that prints a list, one that prints it many times over. */
+    private static function views(): Views
+    {
+        return new Views(new TemplatesInMemory('big', [
+            'list.html' => '<ul>{{#items}}<li>{{ . }}</li>{{/items}}</ul>',
+            'many.html' => str_repeat('{{> list.html }}', 64),
+        ]), new AllowListHtmlCleaner());
+    }
+
     /** The packages' host functions, with stand-ins of the shop that say where a case reached them. */
     private static function catalog(): HostCatalog
     {
@@ -133,7 +151,8 @@ final class PackageHostMemoryTest extends TestCase
                 {
                     return str_starts_with($url, '/') ? $url : null;
                 }
-            }),
+            }, self::views()),
+            new ViewFunctions(self::views(), new AllowListHtmlCleaner(), new ShopMoneyText(new SettingsService(new InMemorySettingsRepository(), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions()))),
             new TextFunctions(self::words($repository)),
             new HttpFunctions($quota),
             new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock, new InMemorySettingsRepository()),
@@ -197,7 +216,11 @@ final class PackageHostMemoryTest extends TestCase
             'shipping.label of a long file' => ['shipping.label', static fn(int $size): array => [$a($size)]],
             'shipping.tracking of a long description' => ['shipping.tracking', static fn(int $size): array => ['booked', $a($size)]],
             'respond.json of control characters' => ['respond.json', static fn(int $size): array => [[$controls($size)]]],
-            'respond.html of a long list' => ['respond.html', static fn(int $size): array => ['x.html.twig', ['items' => $values($size)]]],
+            'respond.html of a long list' => ['respond.html', static fn(int $size): array => ['list.html', ['items' => $values($size)]]],
+            'view of a long list' => ['view', static fn(int $size): array => ['list.html', ['items' => $values($size)]]],
+            'view of a long list printed many times' => ['view', static fn(int $size): array => ['many.html', ['items' => $values(intdiv($size, 8))]]],
+            'html.clean of long HTML' => ['html.clean', static fn(int $size): array => [str_repeat('<b>x</b>', intdiv($size, 8))]],
+            'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCart\Shared\Domain\Money::of('-99999999999.9999')]],
             'respond.redirect of a long address' => ['respond.redirect', static fn(int $size): array => ['/' . $a($size)]],
             'respond.error of a long message' => ['respond.error', static fn(int $size): array => [400, $a($size)]],
             '__ of a long text' => ['__', static fn(int $size): array => [$a($size)]],
@@ -253,11 +276,6 @@ final class PackageHostMemoryTest extends TestCase
             public function __construct(private readonly Package $package) {}
 
             public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function enabled(): array
             {
                 return [$this->package];
             }

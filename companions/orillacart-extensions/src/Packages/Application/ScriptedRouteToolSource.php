@@ -99,7 +99,7 @@ final readonly class ScriptedRouteToolSource implements ToolSource
 
         return match ($answer->kind) {
             ScriptResponse::ERROR => ToolOutcome::refused($answer->message, ['status' => $answer->status]),
-            ScriptResponse::HTML => ToolOutcome::done(['template' => $answer->template, 'data' => $answer->data]),
+            ScriptResponse::HTML => ToolOutcome::done(['html' => $answer->html, 'data' => $answer->data]),
             default => ToolOutcome::done($answer->data),
         };
     }

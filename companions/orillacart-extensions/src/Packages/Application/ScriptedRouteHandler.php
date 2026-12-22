@@ -12,7 +12,6 @@ use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Security\RateLimiter;
-use OrillaCart\Shared\View\TemplateNames;
 
 /**
  * Answers a scripted route: finds the extension and declaration a method and path are for, runs the handler with
@@ -73,10 +72,6 @@ final readonly class ScriptedRouteHandler
             };
         }
         if ($answer instanceof ScriptResponse) {
-            if ($answer->kind === ScriptResponse::HTML) {
-                return new ScriptResponse(ScriptResponse::HTML, $answer->status, $answer->data, TemplateNames::of($loaded->slug, (string) $answer->template));
-            }
-
             return $answer;
         }
         // A map or a value: JSON, as the common case needs no respond.json().

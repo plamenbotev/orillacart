@@ -20,7 +20,7 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a misspelt kind' => ['paymnet_gateway "x" { fn start(s) { return null } }', '"paymnet_gateway" is not something an extension declares: did you mean "payment_gateway"?'];
         yield 'an event the shop does not have' => ['on order_plced fn(event) { }', 'The shop has no event "order_plced": did you mean "order_placed"?'];
         yield 'a schedule there is not' => ['every "hourli" fn() { }', 'every runs hourly, twicedaily, daily, weekly, not "hourli"'];
-        yield 'a slot there is not' => ['slot "product_afterdetails" { template: "x.html.twig" }', 'did you mean "product_after_details"?'];
+        yield 'a slot there is not' => ['slot "product_afterdetails" { template: "x.html" }', 'did you mean "product_after_details"?'];
         yield 'a misspelt option' => ['payment_gateway "x" { nmae: "X"; fn start(s) { return null } }', 'payment_gateway x takes no "nmae": did you mean "name"?'];
         yield 'a function the shop does not call' => ['shipping_method "x" { fn quote(s) { return [] } fn qoute(s) { return [] } }', 'has no function "qoute" the shop calls: did you mean "quote"?'];
         yield 'a function it cannot do without' => ['payment_gateway "x" { name: "X" }', 'payment_gateway x needs "fn start(…)"'];
@@ -38,13 +38,13 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a job pushed that is not declared' => ['fn f() { jobs.push("remind", {}) }', 'The extension declares no job "remind"'];
         yield 'an object used that is not declared' => ['fn f() { return objects.ticket.find(1) }', 'The extension declares no object "ticket"'];
         yield 'a right there is not' => ['route GET "/x" { right: order } fn(request) { }', 'The shop has no right "order": did you mean "orders"?'];
-        yield 'a right that is no word' => ['admin_page "/x" { title: "X", template: "x.html.twig", right: 5 } fn(request) { }', 'right names one of the shop\'s rights'];
+        yield 'a right that is no word' => ['admin_page "/x" { title: "X", template: "x.html", right: 5 } fn(request) { }', 'right names one of the shop\'s rights'];
         yield 'everything as a right' => ['assistant_tool "x" { right: manage_orillacart; fn run(input, call) { return {} } }', 'The shop has no right "manage_orillacart"'];
         yield 'a right on a route for visitors' => ['route GET "/x" { who: public, right: orders } fn(request) { }', 'A right is for a route of the staff: leave out who, or the right'];
         yield 'a home with nothing to show' => ['home "x" { }', 'home x needs "fn tiles()", "fn needs_you()" or both'];
-        yield 'a slot\'s template out of its folder' => ['slot "product_after_details" { template: "../../storefront/promotion-progress.html.twig" }', 'template is a path in the extension\'s templates folder'];
-        yield 'a page\'s template out of its folder' => ['page "/help" { template: "parts/../../../storefront/x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
-        yield 'an admin page\'s template out of its folder' => ['admin_page "/x" { title: "X", template: "./x.html.twig" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
+        yield 'a slot\'s template out of its folder' => ['slot "product_after_details" { template: "../../storefront/promotion-progress.html" }', 'template is a path in the extension\'s templates folder'];
+        yield 'a page\'s template out of its folder' => ['page "/help" { template: "parts/../../../storefront/x.html" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
+        yield 'an admin page\'s template out of its folder' => ['admin_page "/x" { title: "X", template: "./x.html" } fn(request) { return {} }', 'template is a path in the extension\'s templates folder'];
         yield 'order notes without the orders' => ['on order_note_added fn(event) { }', 'on order_note_added is given every note written on an order, those for the staff only included: ask for it with needs: { orders: read }'];
         yield 'an order needing attention without the orders' => ['on order_needs_attention fn(event) { }', 'ask for it with needs: { orders: read }'];
         yield 'an order search without the orders' => ['order_filter "refs" { label: "Ref"; fn find(text) { return [] } }', 'what the staff type to search the orders'];
@@ -62,7 +62,7 @@ final class ExtensionDeclarationsTest extends TestCase
     public function testAPackageWrittenAsTheShopReadsItHasNone(): void
     {
         $source = <<<'OCS'
-            extension "desk" { name: "Desk", version: "1.0", needs: { orders: [read, write], customers: [read, create], http: ["api.desk.example"], assets: [serve, scripts] } }
+            extension "desk" { name: "Desk", version: "1.0", needs: { orders: [read, write], customers: [read, create], http: ["api.desk.example"], assets: serve } }
             settings { key: secret { label: "Key" } }
             payment_gateway "pay" {
               name: "Pay"
@@ -72,8 +72,8 @@ final class ExtensionDeclarationsTest extends TestCase
             }
             shipping_method "post" { fn quote(shipment) { return [] } }
             route GET "/tickets/{id}" { who: manager, cache: 60 } fn(request) { return objects.ticket.find(1) }
-            page "/desk" { template: "desk.html.twig" } fn(request) { return {} }
-            slot "product_after_details" { template: "x.html.twig" } fn(context) { return {} }
+            page "/desk" { template: "desk.html" } fn(request) { return {} }
+            slot "product_after_details" { template: "x.html" } fn(context) { return {} }
             fields on product { colour: text { label: "Colour" } }
             object "ticket" { fields: { subject: text }, index: [subject] }
             on order_placed fn(event) { jobs.push("remind", { order: event.order }) }

@@ -18,7 +18,7 @@
 	"repository": {
 		"comment": { "match": "#.*$", "name": "comment.line.number-sign.ocs" },
 		"declaration": {
-			"match": "^\\s*(extension|settings|payment_gateway|shipping_method|cart_rule|order_fee|price_adjuster|order_adjuster|checkout_field|order_action|order_column|product_column|order_filter|product_filter|home|assistant_tool|product_block|mailing_list|route|page|slot|template_data|object|fields|on|job|every)\\b",
+			"match": "^\\s*(extension|settings|payment_gateway|shipping_method|cart_rule|order_fee|price_adjuster|order_adjuster|checkout_field|order_action|order_column|product_column|order_filter|product_filter|home|assistant_tool|product_block|mailing_list|route|page|slot|object|fields|on|job|every)\\b",
 			"captures": { "1": { "name": "storage.type.declaration.ocs" } }
 		},
 		"string": {

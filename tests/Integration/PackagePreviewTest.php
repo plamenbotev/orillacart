@@ -15,16 +15,16 @@ final class PackagePreviewTest extends RestTestCase
     private const string SCRIPT = <<<'OCS'
         extension "previewed" { name: "Previewed" }
         object "note" { fields: { text: text } }
-        page "/writes" { template: "count.html.twig" } fn(request) {
+        page "/writes" { template: "count.html" } fn(request) {
           objects.note.create({ text: "from a page" })
           return { n: objects.note.count({}) }
         }
-        page "/reads" { template: "count.html.twig" } fn(request) { return { n: objects.note.count({}) } }
-        slot "cart_after" { template: "count.html.twig" } fn(context) {
+        page "/reads" { template: "count.html" } fn(request) { return { n: objects.note.count({}) } }
+        slot "cart_after" { template: "count.html" } fn(context) {
           objects.note.create({ text: "from a slot" })
           return { n: 1 }
         }
-        route GET "/count" { who: manager } fn(request) { return respond.html("count.html.twig", { n: objects.note.count({}) }) }
+        route GET "/count" { who: manager } fn(request) { return respond.html("count.html", { n: objects.note.count({}) }) }
         route POST "/refund" { who: manager, risk: money } fn(request) {
           objects.note.create({ text: "refunded" })
           return { refunded: true }
@@ -38,7 +38,7 @@ final class PackagePreviewTest extends RestTestCase
         $this->request('DELETE', '/extensions/previewed', nonce: true);
         $made = $this->request('POST', '/extensions', ['id' => 'previewed', 'name' => 'Previewed', 'files' => [
             'main.ocs' => self::SCRIPT,
-            'templates/count.html.twig' => '<p>{{ n }} notes</p>',
+            'templates/count.html' => '<p>{{ n }} notes</p>',
         ]], nonce: true);
         self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
         $enabled = $this->request('POST', '/extensions/previewed/enable', ['grant' => []], nonce: true);

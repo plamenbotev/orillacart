@@ -10,11 +10,11 @@ import { remove } from './shop';
 const SCRIPT = `
 extension "framed" {
   name: "Framed"
-  needs: { assets: [serve, scripts] }
+  needs: { assets: serve }
 }
 route POST "/ping" { who: manager } fn(request) { return { pong: request.body.n + 1 } }
 route GET "/users" { who: manager } fn(request) { return respond.redirect("/wp-json/wp/v2/users?context=edit", 302) }
-admin_page "/" { title: "Framed", template: "screen.html.twig" } fn(request) { return { hello: "Ada" } }
+admin_page "/" { title: "Framed", template: "screen.html", assets: ["screen.js"] } fn(request) { return { hello: "Ada" } }
 `;
 
 const SCREEN = `(async () => {
@@ -61,13 +61,12 @@ test.beforeAll( async ( { requestUtils } ) => {
 				'main.ocs': `
 extension "late" {
   name: "Late"
-  needs: { assets: [serve, scripts] }
+  needs: { assets: serve }
 }
 route GET "/slow" { who: manager } fn(request) { return { held: "for the screen only" } }
-admin_page "/" { title: "Late", template: "screen.html.twig" } fn(request) { return {} }
+admin_page "/" { title: "Late", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
 `,
-				'templates/screen.html.twig':
-					'<p id="x-late">Asking</p>{{ asset("screen.js") }}',
+				'templates/screen.html': '<p id="x-late">Asking</p>',
 				// Asks, and moves on before the answer comes.
 				'assets/screen.js':
 					"window.orillacart.api('GET', '/x/late/slow'); setTimeout(() => { window.location.href = 'https://elsewhere.example/late'; }, 300);",
@@ -77,7 +76,7 @@ admin_page "/" { title: "Late", template: "screen.html.twig" } fn(request) { ret
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/late/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'assets:scripts' ] },
+		data: { grant: [ 'assets' ] },
 	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
@@ -89,12 +88,11 @@ admin_page "/" { title: "Late", template: "screen.html.twig" } fn(request) { ret
 				'main.ocs': `
 extension "once" {
   name: "Once"
-  needs: { assets: [serve, scripts] }
+  needs: { assets: serve }
 }
-admin_page "/" { title: "Once", template: "screen.html.twig" } fn(request) { return {} }
+admin_page "/" { title: "Once", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
 `,
-				'templates/screen.html.twig':
-					'<p id="x-once">Once</p>{{ asset("screen.js") }}',
+				'templates/screen.html': '<p id="x-once">Once</p>',
 				'assets/screen.js': "console.log('x-once ran');",
 			},
 		},
@@ -102,7 +100,7 @@ admin_page "/" { title: "Once", template: "screen.html.twig" } fn(request) { ret
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/once/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'assets:scripts' ] },
+		data: { grant: [ 'assets' ] },
 	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
@@ -114,12 +112,11 @@ admin_page "/" { title: "Once", template: "screen.html.twig" } fn(request) { ret
 				'main.ocs': `
 extension "moving" {
   name: "Moving"
-  needs: { assets: [serve, scripts] }
+  needs: { assets: serve }
 }
-admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { return {} }
+admin_page "/" { title: "Moving", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
 `,
-				'templates/screen.html.twig':
-					'<p id="x-moving">Leaving</p>{{ asset("screen.js") }}',
+				'templates/screen.html': '<p id="x-moving">Leaving</p>',
 				'assets/screen.js': MOVES,
 			},
 		},
@@ -127,7 +124,7 @@ admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { r
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/moving/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'assets:scripts' ] },
+		data: { grant: [ 'assets' ] },
 	} );
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions',
@@ -137,8 +134,8 @@ admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { r
 			name: 'Framed',
 			files: {
 				'main.ocs': SCRIPT,
-				'templates/screen.html.twig':
-					'<p id="x-framed-hello">Hello {{ hello }}</p><p id="x-framed-out"></p>{{ json_data({ n: 41 }) }}{{ asset("screen.js") }}',
+				'templates/screen.html':
+					'<p id="x-framed-hello">Hello {{ hello }}</p><p id="x-framed-out"></p><script type="application/json">{"n":41}</script>',
 				'assets/screen.js': SCREEN,
 			},
 		},
@@ -146,7 +143,7 @@ admin_page "/" { title: "Moving", template: "screen.html.twig" } fn(request) { r
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/framed/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'assets:scripts' ] },
+		data: { grant: [ 'assets' ] },
 	} );
 } );
 

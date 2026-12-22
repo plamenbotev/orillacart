@@ -53,7 +53,7 @@ them, and one file the shop adds:
 ```text
 extension.json
 main.ocs
-templates/note.html.twig
+templates/note.html
 ```
 
 `extension.json` names the extension and carries its translations:

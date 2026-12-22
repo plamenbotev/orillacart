@@ -14,10 +14,6 @@ export interface ExtensionFile {
 	 */
 	content: string | null;
 	updated_at: string;
-	/** The shop's template this file overrides, when it does. */
-	overrides?: string | null;
-	/** Whether a release changed that template since the override was saved. */
-	stale?: boolean;
 }
 
 /**
@@ -252,8 +248,6 @@ export const extensionKeys = {
 		[ 'extensions', id, 'translations', saved ] as const,
 	runs: ( id: string ) => [ 'extensions', id, 'runs' ] as const,
 	recordings: ( id: string ) => [ 'extensions', id, 'recordings' ] as const,
-	original: ( id: string, path: string ) =>
-		[ 'extensions', id, 'original', path ] as const,
 	reference: [ 'script-reference' ] as const,
 };
 
@@ -474,17 +468,6 @@ export const saveTranslations = (
 export const fetchRuns = ( id: string ) =>
 	apiFetch< { runs: ExtensionRun[] } >( {
 		path: `${ BASE }/extensions/${ id }/runs`,
-	} );
-
-/**
- * The shop's own source of the template a file overrides; null for a file that overrides nothing.
- *
- * @param id   The extension's id.
- * @param path The file's path.
- */
-export const fetchOriginal = ( id: string, path: string ) =>
-	apiFetch< { original: string | null } >( {
-		path: `${ BASE }/extensions/${ id }/files/${ encodeURIComponent( path ) }/original`,
 	} );
 
 /** The installed extension an import replaces, when the manager chose to, and whether its secrets stay. */

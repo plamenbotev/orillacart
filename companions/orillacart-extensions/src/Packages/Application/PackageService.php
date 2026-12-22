@@ -68,7 +68,6 @@ final readonly class PackageService implements StoppedExtensions
         private ?ObjectStore $objects = null,
         private ?PackageVersions $versions = null,
         private ?RunLog $runs = null,
-        private ?PluginTemplates $templates = null,
         private ?PackageTranslations $translations = null,
         private ?ExtensionTranslations $words = null,
         private ?TemplateWords $templateWords = null,
@@ -114,7 +113,7 @@ final readonly class PackageService implements StoppedExtensions
         }
         $package = new Package($command->id, $command->name, $this->clock->now());
         foreach ($command->files as $path => $content) {
-            $package->write($path, $content, $this->clock->now(), $this->originalHash($path));
+            $package->write($path, $content, $this->clock->now());
         }
         $this->describeFrom($package, $this->compile($package));
         $this->packages->save($package);
@@ -136,7 +135,7 @@ final readonly class PackageService implements StoppedExtensions
                 throw new PackageFileExists($path);
             }
             $before = $package->file($path)?->content();
-            $saved = $package->write($path, $content, $this->clock->now(), $this->originalHash($path));
+            $saved = $package->write($path, $content, $this->clock->now());
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
@@ -448,7 +447,7 @@ final readonly class PackageService implements StoppedExtensions
             }
         }
         foreach ($export->files as $path => $content) {
-            $package->write($path, $content, $now, $this->originalHash($path));
+            $package->write($path, $content, $now);
         }
         $compiled = $this->compile($package);
         if (!$keepSecrets) {
@@ -899,7 +898,7 @@ final readonly class PackageService implements StoppedExtensions
             ], $shown);
         }
 
-        return PackageView::shown($package, new PackageDetails($needs, $contents, $this->currentHashes($package), $settings, $this->findings($package, $compiled), $routes, $filesNotRight));
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight));
     }
 
     /**
@@ -934,7 +933,7 @@ final readonly class PackageService implements StoppedExtensions
                 }
             }
             foreach ($version->files() as $path => $content) {
-                $package->write($path, $content, $now, $this->originalHash($path));
+                $package->write($path, $content, $now);
             }
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
@@ -982,41 +981,6 @@ final readonly class PackageService implements StoppedExtensions
         return $valid;
     }
 
-    /** The shop's own source of the template a file overrides, for the diff; null for a file that overrides nothing. */
-    public function original(string $slug, string $path): ?string
-    {
-        $file = $this->get($slug)->file($path);
-        $name = $file?->overrides();
-
-        return $name === null ? null : $this->templates?->source($name);
-    }
-
-    /** The hash of the shop's template a path under templates/ would override, or null when the shop has none. */
-    private function originalHash(string $path): ?string
-    {
-        if ($this->templates === null || !str_starts_with($path, 'templates/')) {
-            return null;
-        }
-        $source = $this->templates->source(substr($path, \strlen('templates/')));
-
-        return $source === null ? null : $this->templates::hash($source);
-    }
-
-    /** @return array<string, string> */
-    private function currentHashes(Package $package): array
-    {
-        $hashes = [];
-        foreach ($package->files() as $file) {
-            $name = $file->overrides();
-            $source = $name === null ? null : $this->templates?->source($name);
-            if ($source !== null && $this->templates !== null) {
-                $hashes[$file->path()] = $this->templates::hash($source);
-            }
-        }
-
-        return $hashes;
-    }
-
     /**
      * The static check over files that are not saved anywhere: what an editor asks as its user types. The scripts
      * (`.ocs`) are compiled as one source in the order given, as a package's are; each finding names its file.
@@ -1039,7 +1003,7 @@ final readonly class PackageService implements StoppedExtensions
     }
 
     /**
-     * What stops the templates among the files compiling, as the storefront compiles them.
+     * What stops the templates among the files reading, as the shop renders them.
      *
      * @param array<string, string> $files path → content
      *
@@ -1049,7 +1013,7 @@ final readonly class PackageService implements StoppedExtensions
     {
         $findings = [];
         foreach ($files as $path => $content) {
-            if (!str_ends_with($path, '.html.twig')) {
+            if (!Package::isTemplate($path)) {
                 continue;
             }
             $problem = $this->templateWords?->problem($extension, $path, $content);
@@ -1060,12 +1024,6 @@ final readonly class PackageService implements StoppedExtensions
             // What the template's text would run in the browser (design 73): taken out as printed, so said here.
             foreach ($this->templateWords?->code($path, $content, $extension) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
-            }
-            // asset("portal.js") names a file of the package (design 59): one it does not have prints nothing.
-            foreach ($this->templateWords?->assets($path, $content) ?? [] as $asset) {
-                if (!isset($files[ExtensionAssets::FOLDER . ltrim($asset['name'], '/')])) {
-                    $findings[] = ['file' => $path, 'line' => $asset['line'], 'column' => 1, 'message' => \sprintf('asset("%s") names a file the extension does not have: add %s%s.', $asset['name'], ExtensionAssets::FOLDER, ltrim($asset['name'], '/'))];
-                }
             }
         }
 
@@ -1091,7 +1049,7 @@ final readonly class PackageService implements StoppedExtensions
 
         return array_map(
             static fn(array $finding): string => \sprintf('%s%s (line %d, column %d)', $finding['file'] === '' ? '' : $finding['file'] . ': ', $finding['message'], $finding['line'], $finding['column']),
-            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug()), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : [])],
+            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug()), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
         );
     }
 
@@ -1167,6 +1125,46 @@ final readonly class PackageService implements StoppedExtensions
             }
             foreach ($problems as $problem) {
                 $findings[] = ['file' => $file, 'line' => $line, 'column' => 1, 'message' => $problem];
+            }
+        }
+
+        return $findings;
+    }
+
+    /**
+     * The files of its own a frame loads, as the declarations name them (an admin page's `assets`, a block's
+     * `editor`): each is a script or a stylesheet the package has under assets/, or the frame would load nothing.
+     *
+     * @param array<string, string> $scripts path → content
+     * @param array<string, string> $files   every file of the package, path → content
+     *
+     * @return list<array{file: string, line: int, column: int, message: string}>
+     */
+    private static function fileFindings(array $scripts, PackageManifest $manifest, array $files): array
+    {
+        $findings = [];
+        foreach ([['admin_page', 'assets', ['.js', '.css']], ['site_block', 'editor', ['.js']]] as [$kind, $prop, $kinds]) {
+            foreach ($manifest->ofKind($kind) as $declaration) {
+                $named = $declaration['props'][$prop] ?? [];
+                foreach (\is_array($named) ? $named : [$named] as $name) {
+                    $name = \is_string($name) ? ltrim($name, '/') : '';
+                    $fits = array_filter($kinds, static fn(string $end): bool => str_ends_with($name, $end)) !== [];
+                    if ($fits && isset($files[ExtensionAssets::FOLDER . $name])) {
+                        continue;
+                    }
+                    $file = '';
+                    $line = 1;
+                    foreach ($scripts as $path => $content) {
+                        if (preg_match('/\b' . $kind . '\s+"' . preg_quote((string) ($declaration['name'] ?? ''), '/') . '"/', $content, $match, \PREG_OFFSET_CAPTURE) === 1) {
+                            $file = $path;
+                            $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
+                            break;
+                        }
+                    }
+                    $findings[] = ['file' => $file, 'line' => $line, 'column' => 1, 'message' => $fits
+                        ? \sprintf('%s "%s" names %s "%s", a file the extension does not have: add %s%s', $kind, $declaration['name'] ?? '', $prop, $name, ExtensionAssets::FOLDER, $name)
+                        : \sprintf('%s "%s": %s names a file under assets/ ending in %s, not "%s"', $kind, $declaration['name'] ?? '', $prop, implode(' or ', $kinds), $name)];
+                }
             }
         }
 

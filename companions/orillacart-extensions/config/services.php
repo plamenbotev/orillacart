@@ -15,8 +15,6 @@ use OrillaCart\Packages\Application\ListedExtensions;
 use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTemplates;
-use OrillaCart\Packages\Application\PluginTemplates;
 use OrillaCart\Packages\Application\Recordings;
 use OrillaCart\Packages\Application\RolledBackCaches;
 use OrillaCart\Packages\Application\RolledBackTests;
@@ -30,10 +28,10 @@ use OrillaCart\Packages\Domain\PackageVersions;
 use OrillaCart\Packages\Http\ScriptedRouteAction;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineObjectStore;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageRepository;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageTemplates;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageVersions;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRecordings;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRunLog;
+use OrillaCart\Packages\Infrastructure\Doctrine\PackageViewSources;
 use OrillaCart\Packages\Infrastructure\WordPress\OptionCaptures;
 use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCart\Packages\Infrastructure\WordPress\ScriptedSlots;
@@ -46,8 +44,7 @@ use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
 use OrillaCart\Platform\Scripting\PluginScriptGuide;
 use OrillaCart\Platform\Scripting\ShopTimeClock;
-use OrillaCart\Platform\Twig\PluginTemplateFiles;
-use OrillaCart\Platform\Twig\TwigTemplateWords;
+use OrillaCart\Platform\Views\ViewTemplateWords;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensionFrames;
 use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
@@ -56,6 +53,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\ScriptGuide;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
+use OrillaCart\Scripting\Application\ViewSources;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\Http\Routing\ActionDispatcher;
@@ -83,14 +81,14 @@ return static function (ContainerConfigurator $container): void {
             '../src/*/Domain/',
             '../src/*/Application/Dto/',
             '../src/Platform/Companion/ExtensionsModule.php',
-            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell}.php',
+            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php',
             '../src/Scripting/Application/Nodes/',
             '../src/Packages/Application/Adapters/',
         ]);
 
     // Application services are each area's API, as the core's are.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
         ->public();
 
     // The host functions scripts may call: every tagged namespace, gathered once.
@@ -107,8 +105,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RunningExtensions::class, OptionRunningExtensions::class);
     $services->alias(ListedExtensions::class, DoctrinePackageRepository::class);
     $services->alias(PackageStates::class, DoctrinePackageRepository::class);
-    $services->alias(PackageTemplates::class, DoctrinePackageTemplates::class);
-    $services->alias(TemplateWords::class, TwigTemplateWords::class);
+    $services->alias(ViewSources::class, PackageViewSources::class);
+    $services->alias(TemplateWords::class, ViewTemplateWords::class);
     $services->alias(AssetFiles::class, UploadedAssetFiles::class);
     $services->alias(ExtensionFrames::class, WordPressExtensionFrames::class);
     $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
@@ -120,7 +118,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RunLog::class, DoctrineRunLog::class);
     $services->alias(Recordings::class, DoctrineRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
-    $services->alias(PluginTemplates::class, PluginTemplateFiles::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
     // What the core answers alone, the extensions answer once they are here.
     $services->alias(ExtensionFieldValues::class, ExtensionFields::class);

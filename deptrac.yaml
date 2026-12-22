@@ -40,8 +40,19 @@ deptrac:
           value: 'src/Shared/Persistence/Doctrine/.*'
     - name: Platform
       collectors:
+        - type: bool
+          must:
+            - type: directory
+              value: 'src/Platform/.*'
+          must_not:
+            - type: directory
+              value: 'companions/.*'
+    # A companion's Platform (design 81) has the core's rights but Twig's and the PDF library's: the extensions show
+    # what they show in their own template language, with no Twig and no code of theirs made into PHP (design 83).
+    - name: CompanionPlatform
+      collectors:
         - type: directory
-          value: 'src/Platform/.*'
+          value: 'companions/[^/]+/src/Platform/.*'
     # The public API for add-ons: plain PHP only, so it means the same in the release build, whose libraries
     # are renamed (bin/check-build.php checks that too).
     - name: Extension
@@ -176,3 +187,21 @@ deptrac:
       - Twig
       - WordPress
       - Dompdf
+    CompanionPlatform:
+      - TypeAliases
+      - SharedDoctrine
+      - Extension
+      - Domain
+      - Application
+      - Http
+      - Infrastructure
+      - SharedDomain
+      - SharedKernel
+      - Platform
+      - DoctrineMapping
+      - DoctrineCollections
+      - Doctrine
+      - ValidationAttributes
+      - Symfony
+      - Psr
+      - WordPress

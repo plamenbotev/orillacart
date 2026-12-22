@@ -19,17 +19,9 @@ namespace OrillaCart\Scripting\Domain;
 final class Language
 {
     /**
-     * 1: the language as frozen on 2026-12-13 (PLAN 883): maps that stay maps, texts that are no numbers, money in
-     * its currency, flags that are true or false, searches that answer { products, next }, { customers, next } or { orders, next }.
-     * 2: what only an extension knows of a person, under a privacy request (PLAN 899): `on person_erased` tells
-     * it they were erased, `personal_data fn(person)` asks it what it keeps of them for the export.
-     * 3: orders that AI agents prepared (PLAN 693): `on agent_checkout_completed` when a buyer places one, and the
-     * order map's `source`.
-     * 4: staff rights (PLAN 1050): `right:` on a route, an admin_page and an assistant_tool names the right its
-     * caller needs, and the request's `user.rights` lists the rights the caller holds.
-     * 5: the categories and attribute sets a page at a time (PLAN 1187): `shop.categories.list({ limit, page })`
-     * answers { categories, next }, `shop.attributes.sets({ limit, page })` { sets, next }; without a map, all of
-     * them as before.
+     * 1: the language as frozen on 2026-12-22, when design 83 took Twig out of extensions before any shop ran one:
+     * templates of their own with no logic, `view()` and `html.clean()`, no template_data, no `templates: override`
+     * and no `assets: scripts`. The freeze of 2026-12-13 (versions 1 to 5) was started over from here.
      */
-    public const int VERSION = 5;
+    public const int VERSION = 1;
 }

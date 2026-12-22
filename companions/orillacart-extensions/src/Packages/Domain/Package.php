@@ -27,7 +27,7 @@ class Package
      * letters, digits, `-` and `_`, then only `.min` or numbers (`app.min.js`, `lib-3.7.1.min.js`) before its kind,
      * so no part of it is one a web server set up with `AddHandler` would run (`x.php.js`).
      */
-    public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|html\\.twig|md)|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html)$#D';
+    public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|md)|templates/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.html|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html)$#D';
     /** What an asset under assets/ may be named, without the folder. */
     public const string ASSET = '#^(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)$#D';
     /** Failures in a row after which the shop stops the extension. */
@@ -204,10 +204,7 @@ class Package
         return null;
     }
 
-    /**
-     * @param string|null $originalHash the hash of the shop's template this file overrides, when it does
-     */
-    public function write(string $path, string $content, \DateTimeImmutable $at, ?string $originalHash = null): PackageFile
+    public function write(string $path, string $content, \DateTimeImmutable $at): PackageFile
     {
         self::checkPath($path);
         if (\strlen($content) > PackageFile::MAX_CONTENT_LENGTH) {
@@ -218,10 +215,10 @@ class Package
             if ($this->files->count() >= self::MAX_FILES) {
                 throw new PackageRuleViolation('An extension has at most %d files.', 'orillacart_extension_too_many_files', values: [self::MAX_FILES]);
             }
-            $file = new PackageFile($this, $path, $content, $at, $originalHash);
+            $file = new PackageFile($this, $path, $content, $at);
             $this->files->add($file);
         } else {
-            $file->write($content, $at, $originalHash);
+            $file->write($content, $at);
         }
         $this->updatedAt = $at;
 
@@ -337,9 +334,9 @@ class Package
     }
 
     /**
-     * The files a browser runs as the page it is on: every file under templates/ and every Twig file (their text
-     * is HTML, `|raw` prints as it is) and every file under assets/. Whoever enables an extension that has them
-     * publishes HTML as whoever views the page, administrators included.
+     * The files a browser reads as part of the page they are on: every file under templates/ (their text is HTML,
+     * cleaned as it is printed), under assets/ (shown in the extension's frames) and under patterns/. Whoever
+     * enables an extension that has them publishes HTML as whoever views the page, administrators included.
      *
      * @return list<string> paths
      */
@@ -348,7 +345,7 @@ class Package
         $paths = [];
         foreach ($this->files() as $file) {
             $path = strtolower($file->path());
-            if (str_starts_with($path, 'templates/') || str_contains($path, '.twig') || str_starts_with($path, 'assets/') || str_starts_with($path, 'patterns/')) {
+            if (str_starts_with($path, 'templates/') || str_starts_with($path, 'assets/') || str_starts_with($path, 'patterns/')) {
                 $paths[] = $file->path();
             }
         }
@@ -486,12 +483,18 @@ class Package
     }
 
     /** What holdsKind() allows, in any case of letters (a zip's `Assets/App.JS` is kept lowercase). */
-    private const string KINDS = '#^(?:.+\.(?:ocs|html\.twig|md)|assets/.+\.(?:js|css|svg)|patterns/[^/]+\.html)$#iD';
+    private const string KINDS = '#^(?:.+\.(?:ocs|md)|templates/.+\.html|assets/.+\.(?:js|css|svg)|patterns/[^/]+\.html)$#iD';
+
+    /** Whether a file of the package is one of its templates (design 83): an .html file under templates/. */
+    public static function isTemplate(string $path): bool
+    {
+        return str_starts_with($path, 'templates/') && str_ends_with($path, '.html');
+    }
 
     public static function checkPath(string $path): void
     {
         if (preg_match(self::PATH, $path) !== 1 || str_contains($path, '..') || \strlen($path) > PackageFile::MAX_PATH_LENGTH) {
-            throw new PackageRuleViolation('A file is named like "main.ocs", "templates/support.html.twig" or "assets/portal.js": lowercase letters, digits, dashes, underscores and dots, in folders, ending in .ocs, .html.twig or .md; a script, a stylesheet or an SVG (.js, .css, .svg) under assets/, with no other dot in its name; a block pattern (.html) under patterns/.', 'orillacart_invalid_extension_file');
+            throw new PackageRuleViolation('A file is named like "main.ocs", "templates/support.html" or "assets/portal.js": lowercase letters, digits, dashes, underscores and dots, in folders, ending in .ocs or .md; a template (.html) under templates/; a script, a stylesheet or an SVG (.js, .css, .svg) under assets/, with no other dot in its name; a block pattern (.html) under patterns/.', 'orillacart_invalid_extension_file');
         }
     }
 }

@@ -68,11 +68,6 @@ final class AddingPackageFileTest extends TestCase
                 return array_values($this->packages);
             }
 
-            public function enabled(): array
-            {
-                return [];
-            }
-
             public function find(string $slug): ?Package
             {
                 return $this->packages[$slug] ?? null;

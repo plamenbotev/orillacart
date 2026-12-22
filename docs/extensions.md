@@ -886,11 +886,11 @@ if ($registry->version() >= 24) {
 ```
 
 - **Untrusted folders** are looked in before the theme's and the shop's own, by the same names
-  (`storefront/_product_card.html.twig`). Their templates render as an extension's: in the sandbox (the
+  (`storefront/_product_card.html.twig`). Their templates render sandboxed (the
   storefront's tags, filters and functions, no methods or properties, no PHP functions such as `constant`) and on
   its budget of loop turns. They are compiled and cached apart from trusted templates of the same file.
-- **`templates()->render(name, context)`** renders a template as the shop does, from the extensions', the untrusted
-  folders', the theme's or the shop's own; `exists(name)` says whether one is found. A missing template, or one
+- **`templates()->render(name, context)`** renders a template as the shop does, from the untrusted folders', the theme's
+  or the shop's own; `exists(name)` says whether one is found. A missing template, or one
   the sandbox refuses, throws `TemplateFailed`.
 - **`templates()->names()`** (version 25) lists the shop's own storefront and email templates, those an override may
   replace; **`original(name)`** gives the shop's own source of one as it ships, whatever overrides it: what an

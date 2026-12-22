@@ -19,4 +19,9 @@ final readonly class KsesHtmlCleaner implements HtmlCleaner
     {
         return ScriptFreeHtml::clean(wp_kses_post($html), $extension);
     }
+
+    public function template(string $html, string $extension): string
+    {
+        return ScriptFreeHtml::clean($html, $extension);
+    }
 }

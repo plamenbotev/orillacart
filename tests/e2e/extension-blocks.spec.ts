@@ -1,6 +1,6 @@
 /**
  * Design 73: an extension's site block in the editor edits its settings in a frame of its own, holds the blocks the
- * owner places in it, and brings its script to the page; its pattern is the editor's to insert.
+ * owner places in it, and brings none of its code to the page (design 83); its pattern is the editor's to insert.
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
@@ -9,10 +9,10 @@ import { remove } from './shop';
 const SCRIPT = `
 extension "panels" {
   name: "Panels"
-  needs: { assets: [serve, scripts] }
+  needs: { assets: serve }
 }
 site_block "panel" {
-  title: "E2E Panel", inner: true, assets: ["panel.js"], editor: "panel-editor.js"
+  title: "E2E Panel", inner: true, editor: "panel-editor.js"
   settings: { heading: text { label: "Heading" }, accent: color { label: "Accent" } }
   fn render(settings, context) {
     return "<section class='e2e-panel'><h2>" ~ html.escape(settings.heading ?? "No heading") ~ "</h2>" ~ context.content ~ "</section>"
@@ -24,8 +24,6 @@ pattern "intro" { title: "E2E Intro", file: "patterns/intro.html" }
 // The editing screen sets the heading from the frame, through the bridge.
 const EDITOR = `document.getElementById('editor').innerHTML = '<button id="set">Set the heading</button>';
 document.getElementById('set').addEventListener('click', () => window.orillacart.block.set({ heading: 'From the frame', nope: 'kept out' }));`;
-
-const PAGE = `document.querySelectorAll('.e2e-panel').forEach((panel) => panel.setAttribute('data-ran', 'yes'));`;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/panels' ).catch(
@@ -39,7 +37,6 @@ test.beforeAll( async ( { requestUtils } ) => {
 			name: 'Panels',
 			files: {
 				'main.ocs': SCRIPT,
-				'assets/panel.js': PAGE,
 				'assets/panel-editor.js': EDITOR,
 				'patterns/intro.html':
 					'<!-- wp:paragraph --><p>E2E pattern words</p><!-- /wp:paragraph -->',
@@ -49,7 +46,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await requestUtils.rest( {
 		path: '/orillacart/v1/extensions/panels/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'assets:scripts' ] },
+		data: { grant: [ 'assets' ] },
 	} );
 } );
 
@@ -67,7 +64,7 @@ test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, '/orillacart/v1/extensions/panels' );
 } );
 
-test( "an extension's block is edited in its frame, holds blocks, and runs its script on the page", async ( {
+test( "an extension's block is edited in its frame, holds blocks, and brings no script to the page", async ( {
 	admin,
 	editor,
 	page,
@@ -104,7 +101,9 @@ test( "an extension's block is edited in its frame, holds blocks, and runs its s
 	const shown = page.locator( '.e2e-panel' );
 	await expect( shown.locator( 'h2' ) ).toHaveText( 'From the frame' );
 	await expect( shown ).toContainText( 'Inside the panel' );
-	await expect( shown ).toHaveAttribute( 'data-ran', 'yes' );
+	await expect(
+		page.locator( 'script[src*="/orillacart/extensions/panels/"]' )
+	).toHaveCount( 0 );
 } );
 
 test( "an extension's pattern is offered by the editor", async ( {

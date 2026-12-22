@@ -159,11 +159,6 @@ final class HostLimitsTest extends TestCase
                 return [$this->package];
             }
 
-            public function enabled(): array
-            {
-                return [$this->package];
-            }
-
             public function find(string $slug): ?Package
             {
                 return $slug === $this->package->slug() ? $this->package : null;

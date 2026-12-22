@@ -403,9 +403,9 @@ final class McpServerTest extends TestCase
         self::assertIsArray($decoded['handlers']);
         self::assertIsString($decoded['handlers']['order_adjuster.adjust(query)']);
         self::assertStringContainsString('fields', $decoded['handlers']['order_adjuster.adjust(query)']);
-        self::assertSame(['orders: read', 'orders: write', 'orders: create', 'products: read', 'products: write', 'products: publish', 'customers: read', 'customers: create', 'email: send', 'http: ["host.example", …]', 'templates: override', 'assets: serve', 'assets: scripts'], array_keys((array) $decoded['permissions']));
+        self::assertSame(['orders: read', 'orders: write', 'orders: create', 'products: read', 'products: write', 'products: publish', 'customers: read', 'customers: create', 'email: send', 'http: ["host.example", …]', 'assets: serve'], array_keys((array) $decoded['permissions']));
         self::assertSame(100000, (array) $decoded['limits'] === [] ? null : ((array) $decoded['limits'])['steps']);
-        self::assertSame(['functions' => ['api_url']], array_intersect_key((array) $decoded['template_sandbox'], ['functions' => 1]));
+        self::assertArrayHasKey('{{#items}}…{{/items}}', (array) $decoded['templates'], 'what a template may hold');
     }
 
     public function testTheKeysAreasLimitWhatItIsOffered(): void
@@ -673,16 +673,6 @@ final class McpServerTest extends TestCase
             {
                 return "# Writing extension scripts\n";
             }
-
-            public function templateNotes(): array
-            {
-                return ['storefront/account.html.twig' => 'The customer\'s account.'];
-            }
-
-            public function templateSandbox(): array
-            {
-                return ['tags' => ['if'], 'filters' => ['money'], 'functions' => ['api_url'], 'tests' => ['empty']];
-            }
         };
 
         $restApi = new class implements \OrillaCart\Assistant\Application\RestReference {
@@ -691,7 +681,7 @@ final class McpServerTest extends TestCase
                 return "# REST API\n";
             }
         };
-        $resources = [new \OrillaCart\Packages\Application\ExtensionsReferenceResource(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([]), $guide)), new \OrillaCart\Packages\Application\ExtensionsGuideResource($guide)];
+        $resources = [new \OrillaCart\Packages\Application\ExtensionsReferenceResource(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([]))), new \OrillaCart\Packages\Application\ExtensionsGuideResource($guide)];
 
         return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, $resources)->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
     }

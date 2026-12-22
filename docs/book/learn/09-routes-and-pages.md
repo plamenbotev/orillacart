@@ -162,45 +162,45 @@ words. Write `tool: false` among the route's properties to keep one to yourself.
 A route answers programs. For people, make a page. It needs a second file, a *template*: the HTML of the page
 with gaps for the data.
 
-In the **New file** field type `templates/delivery.html.twig` and press **Add file**. Put this in it:
+In the **New file** field type `templates/delivery.html` and press **Add file**. Put this in it:
 
-```twig
-<h2>{{ __('Delivery prices') }}</h2>
-<p>{{ __('For a parcel of %s kg.')|format(weight) }}</p>
+```html
+<h2>{{ "Delivery prices" }}</h2>
+<p>{{ for_weight }}</p>
 <table>
   <thead>
-    <tr><th>{{ __('Country') }}</th><th>{{ __('Standard') }}</th><th>{{ __('Express') }}</th></tr>
+    <tr><th>{{ "Country" }}</th><th>{{ "Standard" }}</th><th>{{ "Express" }}</th></tr>
   </thead>
   <tbody>
-    {% for row in rows %}
-      <tr><td>{{ row.country }}</td><td>{{ row.standard|money }}</td><td>{{ row.express|money }}</td></tr>
-    {% endfor %}
+    {{#rows}}
+      <tr><td>{{ country }}</td><td>{{ standard }}</td><td>{{ express }}</td></tr>
+    {{/rows}}
   </tbody>
 </table>
-<p><a href="?weight=5">{{ __('Show prices for 5 kg') }}</a></p>
+<p><a href="?weight=5">{{ "Show prices for 5 kg" }}</a></p>
 ```
 
 Then, back in `main.ocs`, declare the page:
 
 ```
-page "/delivery" { template: "delivery.html.twig" } fn(request) {
+page "/delivery" { template: "delivery.html" } fn(request) {
   let weight = num(request.query.weight ?? 1)
   return {
-    weight: weight,
+    for_weight: __("For a parcel of %s kg.")|replace({ "%s": weight }),
     rows: COUNTRIES|keys|map(fn(code) { return rates_for(code, weight) }),
   }
 }
 ```
 
 The handler does what a route's does, with one difference: **the map it returns is not sent to anyone. It is
-handed to the template**, where `weight` and `rows` are names the template can print.
+handed to the template**, where `for_weight` and `rows` are names the template can print.
 
-The template language is Twig, and Lesson 10 is about it. For now, three things are enough:
+Lesson 10 is about the template language. For now, three things are enough:
 
-- `{{ … }}` prints a value. `{{ row.country }}` prints the country of the row.
-- `{% for row in rows %} … {% endfor %}` repeats what is between for every item.
-- `|money` prints money as the shop prints prices, with the currency's sign. `__('…')` marks a text as
-  translatable (Lesson 15).
+- `{{ … }}` prints a value. Money prints as the shop prints prices, with the currency's sign.
+- `{{#rows}} … {{/rows}}` repeats what is between for every item of `rows`; inside, `{{ country }}` is the row's.
+- `{{ "…" }}` prints a text a translator may translate (Lesson 15). The sentence with the weight in it is put
+  together in the script, which hands the template the finished text.
 
 ### Enabling an extension that has a template
 
@@ -261,7 +261,7 @@ test "a country we do not serve is refused" fn() {
   `respond.error` and `respond.redirect` choose the answer.
 - `who` is `public`, `account` or `manager`, and `manager` when left out.
 - `GET` reads and `POST` changes; public writes are limited per visitor.
-- `page "/path" { template: "file.html.twig" } fn(request)` hands its map to a template under `templates/`.
+- `page "/path" { template: "file.html" } fn(request)` hands its map to a template under `templates/`.
 - The owner places the page with the **Extension page** block.
 - An extension with templates is enabled by an administrator.
 

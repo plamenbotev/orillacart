@@ -40,25 +40,18 @@ final class PackagesRestTest extends RestTestCase
         }
     }
 
-    public function testVersionsAreKeptOnEverySaveAndRestoredRunsAreLoggedAndOverridesKnowTheirOriginal(): void
+    public function testVersionsAreKeptOnEverySaveAndRestoredRunsAreLogged(): void
     {
         $this->request('POST', '/extensions', ['id' => 'kept', 'name' => 'Kept', 'files' => ['main.ocs' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 1 }\n"]], nonce: true);
         $this->request('PUT', '/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 2 }\n"], nonce: true);
         $this->request('PUT', '/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 2 }\n"], nonce: true);
-        $this->request('PUT', '/extensions/kept/files/' . rawurlencode('templates/storefront/_free_shipping.html.twig'), ['content' => '<b>mine</b>'], nonce: true);
+        $this->request('PUT', '/extensions/kept/files/' . rawurlencode('templates/note.html'), ['content' => '<b>mine</b>'], nonce: true);
 
         $versions = $this->rows($this->data($this->request('GET', '/extensions/kept/versions'))['versions']);
-        self::assertSame([[3, 'Added templates/storefront/_free_shipping.html.twig', true], [2, 'Saved main.ocs', false], [1, 'Installed', false]], array_map(static fn(array $v): array => [$v['number'], $v['note'], $v['current']], $versions), 'saving the same content again keeps no version');
+        self::assertSame([[3, 'Added templates/note.html', true], [2, 'Saved main.ocs', false], [1, 'Installed', false]], array_map(static fn(array $v): array => [$v['number'], $v['note'], $v['current']], $versions), 'saving the same content again keeps no version');
 
-        // The override knows the shop\'s template it replaces, is not stale, and the original is there for the diff.
-        $files = $this->rows($this->data($this->request('GET', '/extensions/kept'))['files']);
-        $override = array_values(array_filter($files, static fn(array $f): bool => $f['path'] === 'templates/storefront/_free_shipping.html.twig'))[0];
-        self::assertSame(['storefront/_free_shipping.html.twig', false], [$override['overrides'], $override['stale']]);
-        self::assertNull($files[0]['overrides'], 'a script overrides nothing');
-        $original = $this->data($this->request('GET', '/extensions/kept/files/' . rawurlencode('templates/storefront/_free_shipping.html.twig') . '/original'))['original'];
-        self::assertIsString($original);
-        self::assertStringContainsString('{%', $original, 'the plugin\'s own template');
-        self::assertNull($this->data($this->request('GET', '/extensions/kept/files/main.ocs/original'))['original']);
+        self::assertSame(['main.ocs', 'templates/note.html'], array_column($this->rows($this->data($this->request('GET', '/extensions/kept'))['files']), 'path'));
+        self::assertSame(404, $this->request('GET', '/extensions/kept/files/main.ocs/original')->get_status(), 'an extension replaces none of the shop\'s templates, so has no original to compare');
 
         // Restoring version 1 puts the files back and is the newest version; the console run is logged.
         $restored = $this->data($this->request('POST', '/extensions/kept/versions/1/restore', [], nonce: true));
@@ -212,11 +205,11 @@ final class PackagesRestTest extends RestTestCase
     public function testAnExtensionsWordsAreListedAndItsTemplatesChecked(): void
     {
         $script = "extension \"worded\" { name: \"Worded\" }\nsettings { greeting: text { label: \"Greeting\" } }\nfn hello() { return __(\"Free shipping\") ~ \" \" ~ language() }\n";
-        $this->request('POST', '/extensions', ['id' => 'worded', 'name' => 'Worded', 'files' => ['main.ocs' => $script, 'templates/note.html.twig' => "{{ _n('%d day', '%d days', 2) }}"]], nonce: true);
+        $this->request('POST', '/extensions', ['id' => 'worded', 'name' => 'Worded', 'files' => ['main.ocs' => $script, 'templates/note.html' => '<p>{{ "Thanks for waiting" }}</p>']], nonce: true);
 
         $words = $this->data($this->request('GET', '/extensions/worded/translations'));
         self::assertSame([], $words['languages'], 'one language: nothing to translate into');
-        self::assertSame([['Worded', null], ['Greeting', null], ['Free shipping', null], ['%d day', '%d days']], array_map(static fn(array $w): array => [$w['text'], $w['plural']], $this->rows($words['words'])));
+        self::assertSame([['Worded', null], ['Greeting', null], ['Free shipping', null], ['Thanks for waiting', null]], array_map(static fn(array $w): array => [$w['text'], $w['plural']], $this->rows($words['words'])));
         self::assertSame(['main.ocs, line 3'], $this->rows($words['words'])[2]['where']);
         self::assertSame(422, $this->request('PUT', '/extensions/worded/translations', ['translations' => ['0123456789abcdef' => ['de_DE' => 'x']]], nonce: true)->get_status(), 'a word the extension does not have');
 
@@ -226,12 +219,12 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(__('Free shipping', 'orillacart') . ' ' . determine_locale(), $run['result']);
         self::assertSame([], $this->data($this->request('GET', '/extensions/worded/export'))['translations']);
 
-        // A template that does not compile is a finding, words not written as strings among it.
-        $bad = $this->data($this->request('PUT', '/extensions/worded/files/' . rawurlencode('templates/note.html.twig'), ['content' => "<p>\n{{ __(name) }}</p>"], nonce: true));
+        // A template that does not read is a finding: it works nothing out, words are written in double quotes.
+        $bad = $this->data($this->request('PUT', '/extensions/worded/files/' . rawurlencode('templates/note.html'), ['content' => "<p>\n{{ __(name) }}</p>"], nonce: true));
         $findings = $bad['findings'];
         self::assertIsArray($findings);
         self::assertCount(1, $findings);
-        self::assertStringStartsWith('templates/note.html.twig: "__" takes the words themselves', self::string($findings[0]));
+        self::assertStringStartsWith('templates/note.html: {{ __(name) }}: a template prints a name of its data', self::string($findings[0]));
         self::assertStringEndsWith('(line 2, column 1)', self::string($findings[0]));
         $this->request('DELETE', '/extensions/worded', nonce: true);
     }
@@ -245,7 +238,7 @@ final class PackagesRestTest extends RestTestCase
         $zip = new \ZipArchive();
         self::assertTrue($zip->open($path, \ZipArchive::OVERWRITE));
         $zip->addFromString('zipped-main/main.ocs', "extension \"zipped\" { name: \"Zipped\", version: \"0.3.0\" }\nfn one() { return 1 }\n");
-        $zip->addFromString('zipped-main/templates/note.html.twig', '<p>{{ __("Thanks") }}</p>');
+        $zip->addFromString('zipped-main/templates/note.html', '<p>{{ "Thanks" }}</p>');
         $zip->addFromString('zipped-main/LICENSE', 'MIT');
         $zip->addFromString('__MACOSX/zipped-main/._main.ocs', "\0");
         $zip->close();
@@ -255,7 +248,7 @@ final class PackagesRestTest extends RestTestCase
         $answer = $this->data($uploaded);
         $extension = self::assoc($answer['extension']);
         self::assertSame(['zipped', 'Zipped', '0.3.0', 'draft', []], [$extension['id'], $extension['name'], $extension['version'], $extension['state'], $extension['findings']], 'named by its extension block');
-        self::assertSame(['main.ocs', 'templates/note.html.twig'], array_column($this->rows($extension['files']), 'path'));
+        self::assertSame(['main.ocs', 'templates/note.html'], array_column($this->rows($extension['files']), 'path'));
         self::assertSame(['zipped-main/LICENSE'], $answer['skipped']);
 
         // The export is a zip with extension.json, and installs again over the same extension.
@@ -719,7 +712,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testFilesAreCheckedWithoutBeingSaved(): void
     {
-        $answer = $this->data($this->request('POST', '/script/check', ['files' => ['a.ocs' => "fn ok() { return 1 }\n", 'b.ocs' => "fn bad() {\n  return nothing()\n}\n", 'templates/x.html.twig' => '{{ x }}'], 'id' => 'draft'], nonce: true));
+        $answer = $this->data($this->request('POST', '/script/check', ['files' => ['a.ocs' => "fn ok() { return 1 }\n", 'b.ocs' => "fn bad() {\n  return nothing()\n}\n", 'templates/x.html' => '{{ x }}'], 'id' => 'draft'], nonce: true));
 
         self::assertSame([['file' => 'b.ocs', 'line' => 2, 'column' => 10, 'message' => 'Unknown name "nothing"']], $answer['findings']);
         self::assertSame(['findings' => []], $this->data($this->request('POST', '/script/check', ['files' => ['main.ocs' => "fn ok() { return 1 }\n"]], nonce: true)));
@@ -728,8 +721,8 @@ final class PackagesRestTest extends RestTestCase
         self::assertContains('let', self::assoc($reference['keywords']));
         self::assertArrayHasKey('product_after_details', self::assoc($reference['slots']));
         self::assertArrayHasKey('order_refunded', self::assoc($reference['events']));
-        self::assertStringContainsString('section: orders', self::string(self::assoc($reference['templates'])['storefront/account.html.twig']));
-        self::assertContains('api_url', self::assoc(self::assoc($reference['template_sandbox'])['functions']));
+        self::assertArrayHasKey('{{#items}}…{{/items}}', self::assoc($reference['templates']), 'the tags of an extension\'s templates');
+        self::assertArrayNotHasKey('template_sandbox', $reference);
         self::assertStringStartsWith('# Writing extension scripts', self::string($this->data($this->request('GET', '/script-guide'))['markdown']));
     }
 
@@ -776,7 +769,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAnExtensionThatPrintsHtmlIsEnabledOnlyByWhoMayPublishIt(): void
     {
-        $files = ['main.ocs' => "extension \"boxed\" { name: \"Boxed\" }\nfn one() { return 1 }\n", 'templates/box.html.twig' => '<script>alert(1)</script>'];
+        $files = ['main.ocs' => "extension \"boxed\" { name: \"Boxed\" }\nfn one() { return 1 }\n", 'templates/box.html' => '<p>{{ "Boxed" }}</p>'];
         $this->request('POST', '/extensions', ['id' => 'boxed', 'name' => 'Boxed', 'files' => $files], nonce: true);
 
         $this->actAs('orillacart_shop_manager');

@@ -59,9 +59,7 @@ listed with what it opens:
 - `customers: create`: shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose
 - `email: send`: shop.email.send: email in the shop's layout, from its address, five a run
 - `http: ["host.example", …]`: http.* calls to those hosts over HTTPS; the manager grants each host
-- `templates: override`: a file under templates/storefront/ or templates/emails/ in the package replaces the shop's template of that name
 - `assets: serve`: the package's stylesheets and SVG under assets/ served to browsers, printed by asset() in its templates; a stylesheet styles the whole page it is on, the checkout included
-- `assets: scripts`: the package's .js under assets/ served too (with serve: assets: [serve, scripts]): code that runs in the browser of whoever opens a page it is on, the manager included; in the admin, in a frame of its own
 
 A function that needs one the extension was not granted is refused by the static check before, and by the
 runtime after. Nothing else is reachable: no PHP, no files, no queries, no WordPress. In a test's own
@@ -117,7 +115,7 @@ failures count towards stopping the extension once an hour each, so nobody switc
 sending the input it breaks on ten times; a failure real traffic meets still stops it.
 
 ## Declarations
-- `extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }`: what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it
+- `extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], assets: serve } }`: what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it
 - `settings { key: text|secret|boolean|number|choice { label, required, help, of } }`: the settings a manager fills in; read with settings.get(key)
 - `payment_gateway "id" { name; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }`: a payment provider
 - `shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }`: a shipping provider
@@ -131,15 +129,14 @@ sending the input it breaks on ten times; a failure real traffic meets still sto
 - `order_filter "id" { label; fn find(text) }, product_filter "id" { label; fn find(text) }`: filters of the lists, marked with shop.orders.mark() / shop.products.mark(), and searches
 - `home "id" { fn tiles(); fn needs_you() }`: tiles and lines on the Home screen, with home.tile() and home.line()
 - `assistant_tool "name" { title, description, input, read_only, risk, right; fn run(arguments, call) }`: a tool of the assistant, offered to whoever holds its right (as a route's): a full manager when it names none
-- `product_block "id" { title, description, assets: ["file.js", "file.css"]; fn render(product, settings) }`: a block for product pages, its HTML cleaned; its assets printed after it, on the pages it is on
-- `site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, assets: ["file.js"], inner: true, editor: "file.js"; fn render(settings, context) }`: a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block's sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; assets printed after it; editor a script of its own editing the settings in a sandboxed frame of the sidebar (window.orillacart.block.get() / set({ … }))
+- `product_block "id" { title, description; fn render(product, settings) }`: a block for product pages, its HTML cleaned
+- `site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, inner: true, editor: "file.js"; fn render(settings, context) }`: a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block's sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; editor a script of its own editing the settings in a sandboxed frame of the sidebar (window.orillacart.block.get() / set({ … }))
 - `pattern "id" { title, description, categories, file: "patterns/x.html" }`: a layout of blocks the editor offers to insert (design 73), the package's file its block markup, cleaned of anything that runs; one whose blocks' attributes hold HTML is left out
 - `mailing_list "id" { name; fn subscribe(subscriber); fn unsubscribe(email); fn forget(email) }`: a list the newsletter signs up to
 - `route METHOD "/path/{param}" { who: public|account|manager, right, tool: true|false|"name", title, description, input, risk, limit: n|none, cache: seconds } fn(request)`: a REST route under /orillacart/v1/x/<extension>/, answering a map or respond.json(), respond.redirect(), respond.error(), respond.html(); who: manager (the default) is for a full shop manager, or with right: for the staff who hold that right, one of orders, view_orders, refunds, customers, view_customers, catalog, view_catalog, marketing, view_marketing, view_reports, settings, view_settings, extensions, view_extensions (changing includes looking; a wrong word leaves the route a full manager's); a browser sends the REST nonce on anything but GET, an app its key or token; a public route that changes something counts each caller (1200 in 10 minutes for all the extension's, or its own limit: n, or limit: none), reads and signed-in callers are not counted; a public GET with cache: seconds (up to 3600) answers a visitor from what an earlier one got, kept by path, query, language and currency, anew when a product changes
 - `page "/path" { template } fn(request)`: a storefront page of the extension's own, with a URL of the site's, rendered by the shop's Extension page block: place the block on a WordPress page (the editor, or the assistant's create_landing_page then publish_page with the content <!-- wp:orillacart/extension-page {"extension":"<id>","path":"/path"} /-->); the handler's map is the template's data
-- `admin_page "/path" { title, template, right } fn(request)`: a screen of the extension's own in the Shop menu of wp-admin (design 60), for the full shop manager, or for whoever holds the staff right it names (right: view_orders, as a route's): the entry is titled as declared and placed after the shop's groups, before System; the handler's map is the template's data; the screen runs in a sandboxed frame of its own (design 73): its scripts (asset(), assets: scripts) have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension's own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })
+- `admin_page "/path" { title, template, right, assets: ["screen.js", "screen.css"] } fn(request)`: a screen of the extension's own in the Shop menu of wp-admin (design 60), for the full shop manager, or for whoever holds the staff right it names (right: view_orders, as a route's): the entry is titled as declared and placed after the shop's groups, before System; the handler's map is the template's data; the screen runs in a sandboxed frame of its own (design 73): the files it names under assets (with assets: serve) load there, and its scripts have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension's own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })
 - `slot "product_after_details" { template } fn(context)`: a template printed in a storefront slot
-- `template_data "storefront/product.html.twig" fn(context)`: what the extension adds to a template's context, under ext.<extension>
 - `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null
 - `fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }`: fields the extension adds to the shop's records: fields.get/set/of; edited in the "Extensions" section of the record's screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label
 - `on order_placed fn(event)`: a handler run in the background after one of the shop's events
@@ -173,6 +170,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - str(value): the value as text
 - unavailable(message, data?): the error value of a provider that cannot be reached; the shop tries again later
 - values(map): its values as a list
+- view("card.html", data?): one of the extension's templates rendered with the data, as HTML another template prints as it stands
 
 ### base64
 
@@ -216,6 +214,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### html
 
+- html.clean(html): the HTML with what a page may not hold taken out (scripts, styles, frames, handlers), to print in a template as it stands
 - html.escape(text): the text safe inside HTML
 
 ### http
@@ -273,6 +272,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### price
 
 - price.adjustment(label, amount, line?, reason?): an amount taken off (negative) or added to the order or one of its lines
+- price.text(amount): the money written as the shop writes prices ("$4.90"), in its own currency, never converted; for a sentence a template prints (a template prints money so by itself)
 
 ### regex
 

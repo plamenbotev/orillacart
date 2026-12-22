@@ -95,9 +95,9 @@ list of items, the totals). **Edit** opens one.
 In a shop with several languages, an email has a template **for every language**, and may have one of its own
 for a single language. Readers in a language without its own get the one for every language.
 
-Templates are written in Twig, the same template language extensions use (Part III, Lesson 10). They run in a
-sandbox: a template can print the values it is given and use the shop's filters such as `money` and
-`shop_date`, and nothing else.
+Templates are written in Twig. They run in a sandbox: a template can print the values it is given and use the
+shop's filters such as `money` and `shop_date`, and nothing else. (Extensions write their templates in a smaller
+language of their own, Part III, Lesson 10.)
 
 Change words freely. Before changing structure, send yourself a test, and look at it on a phone.
 

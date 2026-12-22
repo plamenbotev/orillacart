@@ -10,18 +10,17 @@ use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\View\TemplateNames;
-use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
 use Psr\Log\LoggerInterface;
 
 /**
- * `admin_page "/loyalty" { title: "Loyalty", template: "admin.html.twig" } fn(request)` (design 60): a screen
- * of the extension's own in the Shop menu, for the shop manager. Each enabled extension's pages are entries of
- * the menu, after the shop's own groups and before System, titled as declared; the screen is the extension's
- * template, rendered in the sandbox with what the handler answers, in a frame of its own (design 73,
- * ExtensionFrames): its scripts (`asset()`) run there, and call the extension's manager routes through the bridge,
+ * `admin_page "/loyalty" { title: "Loyalty", template: "admin.html", assets: ["admin.js"] } fn(request)` (design
+ * 60): a screen of the extension's own in the Shop menu, for the shop manager. Each enabled extension's pages are
+ * entries of the menu, after the shop's own groups and before System, titled as declared; the screen is the
+ * extension's template, rendered with what the handler answers, in a frame of its own (design 73, ExtensionFrames):
+ * the files it names under `assets` load there, and call the extension's manager routes through the bridge,
  * `window.orillacart.api()`, which the admin's side answers with the nonce the frame never sees.
  */
 #[AsHook('admin_menu', method: 'register', priority: 20)]
@@ -41,7 +40,7 @@ final class ScriptedAdminPages
     public function __construct(
         private readonly PackageService $packages,
         private readonly ScriptRunner $runner,
-        private readonly TemplateRenderer $templates,
+        private readonly Views $views,
         private readonly ExtensionFrames $frame,
         private readonly LoggerInterface $logger,
     ) {}
@@ -118,10 +117,11 @@ final class ScriptedAdminPages
             }
         }
         try {
-            // The template is sandboxed and cleaned as printed; the frame keeps its scripts from the admin's page.
+            // The template is cleaned as printed; the frame loads the files the page names, and keeps them from the admin's page.
             $template = $declaration['props']['template'];
-            $html = $this->templates->render(TemplateNames::of($loaded->slug, \is_string($template) ? $template : ''), $data + ['page' => $path]);
-            echo $this->frame->render($loaded->slug, $html, $title, $loaded->name); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
+            $html = $this->views->render($loaded->slug, \is_string($template) ? $template : '', $data + ['page' => $path]);
+            $files = \is_array($declaration['props']['assets'] ?? null) ? array_values(array_filter($declaration['props']['assets'], \is_string(...))) : [];
+            echo $this->frame->render($loaded->slug, $html, $title, $loaded->name, $files); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->slug, 'page' => $path, 'message' => $e->getMessage()]);
             printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart'));

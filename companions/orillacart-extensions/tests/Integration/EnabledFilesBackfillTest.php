@@ -51,7 +51,7 @@ final class EnabledFilesBackfillTest extends TestCase
             $this->packages->install(new InstallPackage($slug, 'Backfill', [
                 'b.ocs' => 'fn two() { return 2 }',
                 'main.ocs' => "extension \"{$slug}\" { name: \"Backfill\" }\nfn one() { return 1 }",
-                'templates/box.html.twig' => '<p>box</p>',
+                'templates/box.html' => '<p>box</p>',
             ]));
             $this->packages->enable($slug, new EnablePackage(), mayPublishHtml: true);
         }
@@ -68,7 +68,7 @@ final class EnabledFilesBackfillTest extends TestCase
         self::assertSame([
             ['b.ocs', 'fn two() { return 2 }'],
             ['main.ocs', "extension \"backfill_same\" { name: \"Backfill\" }\nfn one() { return 1 }"],
-            ['templates/box.html.twig', '<p>box</p>'],
+            ['templates/box.html', '<p>box</p>'],
         ], \is_string($same['enabled_files']) ? json_decode($same['enabled_files'], true) : null, 'path order, as enabling writes it');
 
         $changed = $this->connection->fetchAssociative("SELECT state, enabled_files, last_problem FROM {$packages} WHERE slug = 'backfill_changed'");

@@ -8,7 +8,7 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Shared\View\TemplateNames;
+use OrillaCart\Scripting\Domain\View\ViewParser;
 
 /**
  * The language as a reference for whoever writes a script, a person or an agent: how it reads, the declarations
@@ -18,7 +18,7 @@ use OrillaCart\Shared\View\TemplateNames;
 final readonly class ScriptReference
 {
     public const array DECLARATIONS = [
-        'extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], templates: override, assets: [serve, scripts] } }' => 'what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it',
+        'extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], assets: serve } }' => 'what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it',
         'settings { key: text|secret|boolean|number|choice { label, required, help, of } }' => 'the settings a manager fills in; read with settings.get(key)',
         'payment_gateway "id" { name; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }' => 'a payment provider',
         'shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }' => 'a shipping provider',
@@ -32,15 +32,14 @@ final readonly class ScriptReference
         'order_filter "id" { label; fn find(text) }, product_filter "id" { label; fn find(text) }' => 'filters of the lists, marked with shop.orders.mark() / shop.products.mark(), and searches',
         'home "id" { fn tiles(); fn needs_you() }' => 'tiles and lines on the Home screen, with home.tile() and home.line()',
         'assistant_tool "name" { title, description, input, read_only, risk, right; fn run(arguments, call) }' => 'a tool of the assistant, offered to whoever holds its right (as a route\'s): a full manager when it names none',
-        'product_block "id" { title, description, assets: ["file.js", "file.css"]; fn render(product, settings) }' => 'a block for product pages, its HTML cleaned; its assets printed after it, on the pages it is on',
-        'site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, assets: ["file.js"], inner: true, editor: "file.js"; fn render(settings, context) }' => 'a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block\'s sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; assets printed after it; editor a script of its own editing the settings in a sandboxed frame of the sidebar (window.orillacart.block.get() / set({ … }))',
+        'product_block "id" { title, description; fn render(product, settings) }' => 'a block for product pages, its HTML cleaned',
+        'site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, inner: true, editor: "file.js"; fn render(settings, context) }' => 'a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block\'s sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; editor a script of its own editing the settings in a sandboxed frame of the sidebar (window.orillacart.block.get() / set({ … }))',
         'pattern "id" { title, description, categories, file: "patterns/x.html" }' => 'a layout of blocks the editor offers to insert (design 73), the package\'s file its block markup, cleaned of anything that runs; one whose blocks\' attributes hold HTML is left out',
         'mailing_list "id" { name; fn subscribe(subscriber); fn unsubscribe(email); fn forget(email) }' => 'a list the newsletter signs up to',
         'route METHOD "/path/{param}" { who: public|account|manager, right, tool: true|false|"name", title, description, input, risk, limit: n|none, cache: seconds } fn(request)' => 'a REST route under /orillacart/v1/x/<extension>/, answering a map or respond.json(), respond.redirect(), respond.error(), respond.html(); who: manager (the default) is for a full shop manager, or with right: for the staff who hold that right, one of orders, view_orders, refunds, customers, view_customers, catalog, view_catalog, marketing, view_marketing, view_reports, settings, view_settings, extensions, view_extensions (changing includes looking; a wrong word leaves the route a full manager\'s); a browser sends the REST nonce on anything but GET, an app its key or token; a public route that changes something counts each caller (1200 in 10 minutes for all the extension\'s, or its own limit: n, or limit: none), reads and signed-in callers are not counted; a public GET with cache: seconds (up to 3600) answers a visitor from what an earlier one got, kept by path, query, language and currency, anew when a product changes',
         'page "/path" { template } fn(request)' => 'a storefront page of the extension\'s own, with a URL of the site\'s, rendered by the shop\'s Extension page block: place the block on a WordPress page (the editor, or the assistant\'s create_landing_page then publish_page with the content <!-- wp:orillacart/extension-page {"extension":"<id>","path":"/path"} /-->); the handler\'s map is the template\'s data',
-        'admin_page "/path" { title, template, right } fn(request)' => 'a screen of the extension\'s own in the Shop menu of wp-admin (design 60), for the full shop manager, or for whoever holds the staff right it names (right: view_orders, as a route\'s): the entry is titled as declared and placed after the shop\'s groups, before System; the handler\'s map is the template\'s data; the screen runs in a sandboxed frame of its own (design 73): its scripts (asset(), assets: scripts) have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension\'s own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })',
+        'admin_page "/path" { title, template, right, assets: ["screen.js", "screen.css"] } fn(request)' => 'a screen of the extension\'s own in the Shop menu of wp-admin (design 60), for the full shop manager, or for whoever holds the staff right it names (right: view_orders, as a route\'s): the entry is titled as declared and placed after the shop\'s groups, before System; the handler\'s map is the template\'s data; the screen runs in a sandboxed frame of its own (design 73): the files it names under assets (with assets: serve) load there, and its scripts have no cookies, no nonce and no network, and reach out through window.orillacart: api(method, "/x/<extension>/…", body) for the extension\'s own routes only, notice(text, tone), navigate(admin url), media({ type, multiple })',
         'slot "product_after_details" { template } fn(context)' => 'a template printed in a storefront slot',
-        'template_data "storefront/product.html.twig" fn(context)' => 'what the extension adds to a template\'s context, under ext.<extension>',
         'object "type" { fields: { name: kind { options } }, index: [field, …] }' => 'a kind of record of the extension\'s: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null',
         'fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }' => 'fields the extension adds to the shop\'s records: fields.get/set/of; edited in the "Extensions" section of the record\'s screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label',
         'on order_placed fn(event)' => 'a handler run in the background after one of the shop\'s events',
@@ -78,20 +77,6 @@ final readonly class ScriptReference
     ];
 
     /**
-     * The storefront templates whose context holds a customer's or an order's data, and the permission an
-     * extension needs to be handed it by `template_data`.
-     */
-    public const array TEMPLATE_DATA_NEEDS = [
-        'storefront/account.html.twig' => 'customers:read',
-        'storefront/checkout.html.twig' => 'customers:read',
-        'storefront/withdrawal.html.twig' => 'customers:read',
-        'storefront/receipt.html.twig' => 'orders:read',
-    ];
-
-    /** Templates no extension adds to: what they are given is a link's token and nothing to build on. */
-    public const array TEMPLATE_DATA_NEVER = ['storefront/email-confirmation.html.twig', 'storefront/receipt-expired.html.twig'];
-
-    /**
      * The permission a declaration needs for what its handler is given, and what that is: an order with its
      * customer's email and addresses, or the customer themselves. Null for one that is given neither. A carrier,
      * a payment gateway and a mailing list are given an address or an email as what they are for, and say so by
@@ -116,26 +101,6 @@ final readonly class ScriptReference
             $kind === 'personal_data' => ['customers:read', 'the email and id of the person who asks for their data'],
             default => null,
         };
-    }
-
-    /**
-     * Whether `template_data` may name a template: the storefront's and the extension's own (never an email's,
-     * an invoice's or the admin's, which hold codes, links and addresses), and for some a permission.
-     *
-     * @param string|null $extension the extension's id, whose own templates are under `x/<id>/`; null when it is
-     *                               not known yet (the check of the source), where any extension's passes
-     *
-     * @return string|null|false the permission it takes, null for none, false when the extension may not
-     */
-    public static function templateData(string $template, ?string $extension = null): string|false|null
-    {
-        if (preg_match('~^storefront/[a-z0-9_-]+\.html\.twig$~', $template) === 1) {
-            return \in_array($template, self::TEMPLATE_DATA_NEVER, true) ? false : (self::TEMPLATE_DATA_NEEDS[$template] ?? null);
-        }
-        // Its own are named x/<id>/…: any extension's while the id is not known, this one's when it is.
-        $own = TemplateNames::parts($template);
-
-        return $own !== null && ($extension === null || $own[0] === $extension) ? null : false;
     }
 
     /** What the storefront passes each slot, as `context.arguments` of `slot "<name>" fn(context)`. */
@@ -173,7 +138,6 @@ final readonly class ScriptReference
         'page … fn(request)' => 'request: as a route\'s, with the page\'s query string. Answers the template\'s data. The page shows where the Extension page block is placed (see the page declaration): the assistant places it with create_landing_page and publish_page.',
         'admin_page … fn(request)' => 'request: as a route\'s, with the screen\'s query string, as the manager. Answers the template\'s data; fail refused(message) shows the message instead of the screen.',
         'slot … fn(context)' => 'context: { slot, arguments }; see slots for what each passes. Answers a map added to the template\'s context.',
-        'template_data … fn(context)' => 'context: the shop template\'s own context. Answers a map, under ext.<extension> in the template. Storefront templates only; the account, the checkout and the withdrawal form need customers: read, the receipt orders: read.',
         'on <event> fn(event)' => 'event: { event, arguments, order | product | cart | person }; see events for the arguments.',
         'personal_data fn(person)' => 'needs customers: read. person: { email, customer_id (null for a guest) }. Answers a list of maps, each a record of theirs as the export shows it (name: value), or [] for none; at most 200.',
         'job … fn(payload)' => 'payload: what jobs.push gave (money as money).',
@@ -182,6 +146,17 @@ final readonly class ScriptReference
         'the product map' => 'shop.products.find(id): { id, name, type, sku, price (money), regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, required, options[{ id, name }] }] }, as shop.products.search, create and change answer it too; product_block.render(product, settings): product is { id, name, url, sku, price, regular_price, for_sale, available, rating, reviews, … }, the product shown; product_column.value(item) and product_filter rows: { product_id, variation_id, name, sku, price }. A product field of the extension\'s is read with fields.get("product", id, name).',
         'the customer map' => 'shop.customers.find(id): { id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order }: where the account keeps no address, billing and shipping_address are the latest order\'s and addresses_from_order its number (null when they are the account\'s)',
         'the order map' => '{ number, status, placed_at, paid_at, email, customer_id, source (null for the shop\'s own checkout; "agent:<platform>" when an AI agent prepared it), billing{first_name, last_name, street, city, postcode, country, state, phone}, shipping_address, lines[{product_id, variation_id, sku, name, quantity, unit_price, total, tax, personalisation, type, add_on_type, adjustments[{kind, source, label, amount, scope, reason}]}], subtotal, discount, shipping_total, tax, total, refunded, currency, payment, transaction_id, shipping, shipping_option, note, fields, fees }: as shop.orders.find, order_action, order_column and the events\' lookups give it. A line\'s adjustments are the changes to its price as the order keeps them: kind coupon | automatic | manual | add_on | adjuster, source the coupon\'s code or the extension\'s or adjuster\'s id, amount money (below zero for a discount), scope line or order (a share of a change to the whole order). shipping is the option\'s name as the customer read it, shipping_option its id ("rate:4", "carrier:12:express", or "pickup:12:3" for a pickup point; as order_fee\'s query and shop.orders.create name it), null when nothing ships.',
+    ];
+
+    /** What an extension's template may hold (ViewParser): HTML and these tags, nothing else. */
+    public const array TEMPLATES = [
+        '{{ name }}, {{ order.total }}' => 'a value of the data, escaped; HTML only from html.clean() or view()',
+        '{{ . }}' => 'the current item of a section',
+        '{{ "Add to cart" }}' => 'words, in the language shown, from the extension\'s translations',
+        '{{#items}}…{{/items}}' => 'the section for each item of a list, once for a map or a value that is set, not at all when it is empty, false or missing',
+        '{{^items}}…{{/items}}' => 'the section when the value is empty, false or missing',
+        '{{> parts/card.html }}' => 'another template of the extension\'s own, with the same data',
+        '{{! note }}' => 'nothing: a note for whoever reads the template',
     ];
 
     /** What an extension may ask for under `needs`, and what each grants. */
@@ -196,9 +171,7 @@ final readonly class ScriptReference
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
         'email: send' => 'shop.email.send: email in the shop\'s layout, from its address, five a run',
         'http: ["host.example", …]' => 'http.* calls to those hosts over HTTPS; the manager grants each host',
-        'templates: override' => 'a file under templates/storefront/ or templates/emails/ in the package replaces the shop\'s template of that name',
         'assets: serve' => 'the package\'s stylesheets and SVG under assets/ served to browsers, printed by asset() in its templates; a stylesheet styles the whole page it is on, the checkout included',
-        'assets: scripts' => 'the package\'s .js under assets/ served too (with serve: assets: [serve, scripts]): code that runs in the browser of whoever opens a page it is on, the manager included; in the admin, in a frame of its own',
     ];
 
     /** The kinds a declaration may use for its settings and fields. */
@@ -242,16 +215,17 @@ final readonly class ScriptReference
         // its own limit; signed-in callers are not counted, a public read only once it spends (design 74).
         'public_route_writes_per_10_minutes' => 1200,
         'route_cache_longest_seconds' => 3600,
-        'template_loop_turns' => 100000,
-        'template_range' => 10000,
-        'template_seconds' => 2,
-        'template_text_bytes' => 1048576,
+        // A template rendered outside a run (a slot, a page, an admin screen); in a run, the run's own budget.
+        'template_steps' => Views::STEPS,
+        'template_bytes' => Views::BYTES,
+        'template_partials_deep' => Views::PARTIALS,
+        'template_sections_deep' => ViewParser::DEPTH,
     ];
 
-    public function __construct(private HostCatalog $catalog, private ?ScriptGuide $guide = null) {}
+    public function __construct(private HostCatalog $catalog) {}
 
     /**
-     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, template_sandbox: array<string, list<string>>, templates: array<string, string>}
+     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, templates: array<string, string>}
      */
     public function reference(): array
     {
@@ -275,10 +249,8 @@ final readonly class ScriptReference
             'permissions' => self::PERMISSIONS,
             'kinds' => self::KINDS,
             'limits' => self::LIMITS,
-            // What an extension's templates (slots, pages, overrides) may use.
-            'template_sandbox' => $this->guide?->templateSandbox() ?? [],
-            // The shop's storefront templates with what each gets, for template_data and overrides.
-            'templates' => $this->guide?->templateNotes() ?? [],
+            // What an extension's templates (slots, pages, view()) may hold: nothing but these tags (design 83).
+            'templates' => self::TEMPLATES,
             'slots' => self::SLOTS,
         ];
     }

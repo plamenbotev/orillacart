@@ -9,13 +9,12 @@ use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
-use OrillaCart\Shared\View\TemplateNames;
-use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
 use Psr\Log\LoggerInterface;
@@ -29,7 +28,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
     public function __construct(
         private PackageService $packages,
         private ScriptRunner $runner,
-        private TemplateRenderer $templates,
+        private Views $views,
         private LoggerInterface $logger,
         private RateLimiter $limits,
     ) {}
@@ -78,7 +77,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                     }
                 }
                 try {
-                    return ExtensionBox::around($this->templates->render(TemplateNames::of($slug, $template), $data + ['page' => $path]), $slug);
+                    return ExtensionBox::around($this->views->render($slug, $template, $data + ['page' => $path]), $slug);
                 } catch (\Throwable $e) {
                     $this->logger->warning('The extension "{extension}" could not render its page {page}: {message}', ['extension' => $slug, 'page' => $path, 'message' => $e->getMessage()]);
 

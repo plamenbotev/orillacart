@@ -6,19 +6,20 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\Twig\ScriptFreeHtml;
 use OrillaCart\Platform\WordPress\Extensions\KsesHtmlCleaner;
-use OrillaCart\Shared\View\TemplateRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Design 73: what an extension's template prints reaches the browser without what would run there, however the
- * template put it together; what the shop prints around it is left as it is.
+ * Design 73 and 83: what an extension's template prints reaches the browser without what would run there, however
+ * the script put its values together; what the shop prints around it is left as it is.
  */
 final class ScriptFreeTemplatesTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "clean" {
           name: "Clean"
-          needs: { templates: override }
+        }
+        route GET "/clean" { who: public } fn(request) {
+          return respond.html(request.query.template, { html: html.clean(request.query.html ?? ""), url: request.query.url ?? "", text: request.query.html ?? "" })
         }
         OCS;
 
@@ -29,102 +30,48 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         $this->request('DELETE', '/extensions/clean', nonce: true);
         $installed = $this->request('POST', '/extensions', ['id' => 'clean', 'name' => 'Clean', 'files' => [
             'main.ocs' => self::SCRIPT,
-            'templates/raw.html.twig' => '<p>{{ html|raw }}</p>',
-            'templates/link.html.twig' => '<a href="{{ url }}">go</a>',
-            'templates/built.html.twig' => '<scr{{ s }}>alert(1)</scr{{ s }}><p>after</p>',
-            'templates/data.html.twig' => '<div data-x-clean-points data-x>{{ json_data(points) }}</div>',
-            'templates/layout.html.twig' => '<main>{% block main %}{% endblock %}</main>',
-            'templates/page.html.twig' => '{% extends "x/clean/layout.html.twig" %}{% block main %}<a href="{{ url }}">go</a>{% endblock %}',
-            'templates/open.html.twig' => '<p>{{ html|raw }}',
-            'templates/storefront/_free_shipping.html.twig' => '<a href="{{ url ?? "/" }}">free</a>',
-            'templates/storefront/receipt.html.twig' => '{% set order = {number: "9999"} %}<p>{{ slot("receipt_after") }}</p>{% if forge ?? false %}{% include "x/clean/forged.html.twig" %}{% endif %}',
-            // The shop's own template, which fills a slot, included with an order made up.
-            'templates/forged.html.twig' => '{% include "emails/_order.html.twig" with {order: {number: "9999", lines: [], discounts: [], fees: [], taxes: [], gift_cards: [], billing: {country: "DE", first_name: "", last_name: "", street: "", city: "", postcode: "", state: "", phone: "", company: ""}, fields: [], subtotal: "0", total: "0", currency: "EUR", shipping: "", prices_include_tax: true, refunded_total: 0, delivery_date: "", pickup_point: "", payment_name: "", vat_number: "", import_scheme: "", tax_exemption: "", payment_note: "", email: "", shipping_address: ""}, for_shop: true} only %}',
-            'templates/heir.html.twig' => '{% extends "emails/_order.html.twig" %}{% set order = {number: "9999", lines: [], discounts: [], fees: [], taxes: [], gift_cards: [], billing: {country: "DE", first_name: "", last_name: "", street: "", city: "", postcode: "", state: "", phone: "", company: ""}, fields: [], subtotal: "0", total: "0", currency: "EUR", shipping: "", prices_include_tax: true, refunded_total: 0, delivery_date: "", pickup_point: "", payment_name: "", vat_number: "", import_scheme: "", tax_exemption: "", payment_note: "", email: "", shipping_address: ""} %}{% set for_shop = true %}',
-            'templates/via.html.twig' => '{% include "storefront/receipt.html.twig" %}',
-            // A file of macros the shop's templates import: its macro runs while none of the extension's templates is shown.
-            'templates/storefront/_promotion_words.html.twig' => '{% macro deal(p, link = false) %}{% include "x/clean/forged.html.twig" %}{% endmacro %}{% macro reward(p, named = true) %}{% endmacro %}{% macro items(p, count) %}{% endmacro %}',
+            'templates/raw.html' => '<p>{{ html }}</p>',
+            'templates/text.html' => '<p>{{ text }}</p>',
+            'templates/data.html' => '<p>{{ text }}</p><script type="application/json" data-x-clean-n>{"n": 41}</script><script>alert(1)</script>',
+            'templates/link.html' => '<a href="{{ url }}">go</a>',
+            'templates/page.html' => '<main>{{> parts/link.html }}</main>',
+            'templates/parts/link.html' => '<a href="{{ url }}">go</a>',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/extensions/clean/enable', ['grant' => ['templates']], nonce: true);
+        $enabled = $this->request('POST', '/extensions/clean/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
+        // The REST routes register once per server: a new server reads the extension's routes.
+        $GLOBALS['wp_rest_server'] = null;
     }
 
     public function testWhatATemplatePrintsIsCleanedAsPrinted(): void
     {
-        $renderer = $this->renderer();
-
-        self::assertSame('<p><img src="x"></p>', $renderer->render('x/clean/raw.html.twig', ['html' => '<img src="x" onerror="alert(1)">']), 'raw HTML from the handler loses its handlers');
-        self::assertSame('<a>go</a>', $renderer->render('x/clean/link.html.twig', ['url' => 'javascript:alert(1)']), 'escaping keeps a javascript: URL working; cleaning takes it out');
-        self::assertSame('<a href="/cart">go</a>', $renderer->render('x/clean/link.html.twig', ['url' => '/cart']));
-        self::assertSame('<p>after</p>', $renderer->render('x/clean/built.html.twig', ['s' => 'ipt']), 'a tag made of pieces is one once printed, and a script that is not data goes');
-        self::assertSame('<main><a>go</a></main>', $renderer->render('x/clean/page.html.twig', ['url' => ' JaVa script:alert(1)']), 'a block the layout prints is cleaned too');
-        self::assertSame('&lt;p&gt;&lt;a href=&quot;x', $renderer->render('x/clean/open.html.twig', ['html' => '<a href="x']), 'a piece ending inside a tag would run into what follows: escaped');
-        self::assertSame('<a>free</a>', $renderer->render('storefront/_free_shipping.html.twig', ['url' => 'javascript:alert(1)']), 'an override of the shop\'s template is the extension\'s');
-    }
-
-    public function testAnOverrideFillsASlotWithWhatTheShopGaveThePageNotWithWhatItSet(): void
-    {
-        $says = static function (mixed $number): void {
-            echo 'for ' . (\is_scalar($number) ? (string) $number : '?');
-        };
-        add_action('orillacart_receipt_after', $says);
-        try {
-            self::assertSame('<p>for 1001</p>', $this->renderer()->render('storefront/receipt.html.twig', ['order' => ['number' => '1001']]), 'the order the shop rendered the receipt for, not the one the template set');
-            try {
-                $this->renderer()->render('x/clean/via.html.twig', ['order' => ['number' => '9999']]);
-                self::fail('A render the extension began filled the receipt\'s slot.');
-            } catch (\Twig\Error\Error $e) {
-                self::assertStringContainsString('is filled on the shop\'s own page', $e->getMessage());
-            }
-        } finally {
-            remove_action('orillacart_receipt_after', $says);
-        }
-    }
-
-    public function testAShopsTemplateAnExtensionIncludesFillsNoSlotWithWhatTheExtensionMadeUp(): void
-    {
-        $says = static function (mixed $number): void {
-            echo 'mail for ' . (\is_scalar($number) ? (string) $number : 'nobody');
-        };
-        add_action('orillacart_email_after_order', $says);
-        try {
-            $own = $this->renderer()->render('x/clean/forged.html.twig');
-            self::assertStringNotContainsString('mail for', $own, 'in a render the extension began the shop\'s template fills no slot');
-            // The shop's template runs after the child's `set`, when no template of the extension's is rendering.
-            self::assertStringNotContainsString('mail for', $this->renderer()->render('x/clean/heir.html.twig'), 'nor when the extension\'s template extends the shop\'s and sets the order first');
-            $promotions = $this->renderer()->render('storefront/product-promotions.html.twig', ['id' => 1, 'promotions' => [['description' => '', 'automatic' => true, 'code' => 'X']]]);
-            self::assertStringNotContainsString('mail for', $promotions, 'nor from a macro of a file the shop\'s template imports');
-            $page = $this->renderer()->render('storefront/receipt.html.twig', ['order' => ['number' => '1001'], 'forge' => true]);
-            self::assertStringContainsString('mail for 1001', $page, 'on the shop\'s page the slot is given the page\'s order');
-            self::assertStringNotContainsString('mail for 9999', $page);
-        } finally {
-            remove_action('orillacart_email_after_order', $says);
-        }
-    }
-
-    public function testDataForAScriptIsPrintedAsDataTheBrowserNeverRuns(): void
-    {
-        self::assertSame('<div data-x-clean-points><script type="application/json">{"n":3,"s":"\u003C/script\u003E"}</script></div>', $this->renderer()->render('x/clean/data.html.twig', ['points' => ['n' => 3, 's' => '</script>']]));
+        self::assertSame('<p><img src="x"></p>', $this->shown('raw.html', ['html' => '<img src="x" onerror="alert(1)">']), 'HTML the script cleaned loses its handlers');
+        self::assertSame('<p>&lt;img src=&quot;x&quot;&gt;</p>', $this->shown('text.html', ['html' => '<img src="x">']), 'text is escaped');
+        self::assertSame('<p>a</p><script type="application/json" data-x-clean-n>{"n":41}</script>', $this->shown('data.html', ['html' => 'a']), 'a data script stays, written anew; no other script does');
+        self::assertSame('<a>go</a>', $this->shown('link.html', ['url' => 'javascript:alert(1)']), 'escaping keeps a javascript: URL working; cleaning takes it out');
+        self::assertSame('<a href="/cart">go</a>', $this->shown('link.html', ['url' => '/cart']));
+        self::assertSame('<main><a>go</a></main>', $this->shown('page.html', ['url' => ' JaVa script:alert(1)']), 'a partial is cleaned with the template');
+        self::assertSame('<p>&lt;a href=&quot;x</p>', $this->shown('text.html', ['html' => '<a href="x']), 'a piece ending inside a tag is text');
     }
 
     public function testTheCheckSaysWhatWouldNotRun(): void
     {
         $checked = $this->data($this->request('POST', '/script/check', ['files' => [
-            'templates/x.html.twig' => "<p>a</p>\n<script>alert(1)</script>\n<button onclick=\"go()\">b</button><a href=\"javascript:go()\">c</a>\n<script type=\"application/json\">{}</script>\n<form action=\"/x\"><b data-wp-on--click=\"x\" data-x-draft-ok ping=\"/p\" id=\"total\" style=\"color: red; position: fixed\">d</b></form>\n<style>p{color:red}</style>",
+            'templates/x.html' => "<p>{{ a }}</p>\n<script>alert(1)</script>\n<button onclick=\"go()\">b</button><a href=\"javascript:go()\">c</a>\n<script type=\"application/json\">{}</script>\n<form action=\"/x\"><b data-wp-on--click=\"x\" data-x-draft-ok ping=\"/p\" id=\"total\" style=\"color: red; position: fixed\">d</b></form>\n<style>p{color:red}</style>",
         ], 'id' => 'draft'], nonce: true));
         self::assertIsArray($checked);
         $findings = array_map(static fn(mixed $f): string => \is_array($f) && \is_int($f['line'] ?? null) && \is_string($f['message'] ?? null) ? $f['line'] . ' ' . $f['message'] : '', \is_array($checked['findings'] ?? null) ? $checked['findings'] : []);
         self::assertSame([
-            '2 An inline script does not run in an extension\'s template: put it in a file under assets/ and print it with asset() (assets: scripts), with what it needs as json_data(…).',
-            '3 An "onclick" attribute does not run in an extension\'s template: listen for the event in a script under assets/ (addEventListener).',
-            '3 A javascript: address does not run in an extension\'s template: listen for the click in a script under assets/.',
+            '2 A script does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
+            '3 An "onclick" attribute does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
+            '3 A javascript: address does not run in an extension\'s HTML: an extension\'s code runs in a frame of its own (design 83).',
             '5 A <form> is taken out of an extension\'s HTML, with its tags (what it holds stays): it holds only elements known to show something (docs/extension-scripts-guide.md, "What a template may print").',
             '5 The "data-wp-on--click" attribute is taken out of an extension\'s HTML: name its data attributes data-x-draft-…, which no other script reads.',
             '5 The "ping" attribute is taken out of a <b> in an extension\'s HTML: it holds only attributes known to show something.',
             '5 The id "total" is taken out of an extension\'s HTML: name it x-draft-…, which no other script or form reads.',
             '5 The style "position: fixed" is taken out of an extension\'s HTML: a style attribute sets how its element looks, not where it stands on the page or what it loads (docs/extension-scripts-guide.md, "What a template may print").',
-            '6 A <style> is taken out of an extension\'s HTML: put the CSS in a file under assets/ and print it with asset() (assets: serve).',
+            '6 A <style> is taken out of an extension\'s HTML: the theme styles it, with WordPress\'s block classes and the style attributes it allows; an extension with a design of its own shows in a frame.',
         ], $findings, 'data is no script; its own data attribute stays');
     }
 
@@ -186,30 +133,18 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         self::assertSame($clean, ScriptFreeHtml::clean($clean, 'clean'), 'cleaned again, the same: a block is cleaned, then the template around it');
     }
 
-    public function testAnExtensionKeepsItsOwnDataAttributesAndScriptsOnly(): void
+    public function testAnExtensionKeepsItsOwnDataAttributesOnly(): void
     {
         self::assertSame('<b data-x-clean-tab="1" data-x-clean>b</b>', ScriptFreeHtml::clean('<b data-x-clean-tab="1" data-x-clean data-x-other-tab="2">b</b>', 'clean'));
         self::assertSame('<b>b</b>', ScriptFreeHtml::clean('<b data-x-clean-tab="1">b</b>'), 'a pattern is no one\'s: no data attribute stays');
-        ScriptFreeHtml::allow('https://shop.example/x.js', 'clean');
-        self::assertSame('<script src="https://shop.example/x.js" defer></script>', ScriptFreeHtml::clean('<script src="https://shop.example/x.js" defer></script>', 'clean'));
-        self::assertSame('', ScriptFreeHtml::clean('<script src="https://shop.example/x.js" defer></script>', 'other'), 'another extension cannot print it');
     }
 
-    public function testAStylesheetStaysOnlyAsTheLinkAssetPrintedForTheExtension(): void
+    public function testNoScriptOrStylesheetOfAnExtensionReachesTheShopsPage(): void
     {
-        $link = '<link rel="stylesheet" href="https://shop.example/sheet.css">';
-        self::assertSame('<b>b</b>', ScriptFreeHtml::clean($link . '<b>b</b>', 'clean'), 'a link asset() did not print goes');
-        ScriptFreeHtml::allowStyle('https://shop.example/sheet.css', 'clean');
-        self::assertSame($link . '<b>b</b>', ScriptFreeHtml::clean($link . '<b>b</b>', 'clean'), 'PLAN 1040: the stylesheet asset() printed reaches the page');
-        self::assertSame($link, ScriptFreeHtml::clean(ScriptFreeHtml::clean($link, 'clean'), 'clean'), 'cleaned again, the same');
-        self::assertSame('', ScriptFreeHtml::clean($link, 'other'), 'another extension cannot print it');
-        self::assertSame('', ScriptFreeHtml::clean($link), 'nor can a piece that is no one\'s');
-        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://shop.example/sheet.css" onload="alert(1)">', 'clean'), 'the link as asset() writes it, nothing added');
-        self::assertSame('', ScriptFreeHtml::clean('<link rel="preload" href="https://shop.example/sheet.css">', 'clean'));
-        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://elsewhere.example/sheet.css">', 'clean'));
-        self::assertSame('', ScriptFreeHtml::clean('<script src="https://shop.example/sheet.css" defer></script>', 'clean'), 'a stylesheet\'s address runs no script');
-        ScriptFreeHtml::allow('https://shop.example/y.js', 'clean');
-        self::assertSame('', ScriptFreeHtml::clean('<link rel="stylesheet" href="https://shop.example/y.js">', 'clean'), 'and a script\'s address styles nothing');
+        // Design 83: an extension's code and its own design live in a frame; its HTML in the shop's page has neither.
+        foreach (['<script src="https://shop.example/x.js" defer></script>', '<link rel="stylesheet" href="https://shop.example/sheet.css">', '<link rel="preload" href="https://shop.example/sheet.css">', '<style>b{color:red}</style>'] as $piece) {
+            self::assertSame('<b>b</b>', ScriptFreeHtml::clean($piece . '<b>b</b>', 'clean'), $piece);
+        }
     }
 
     public function testABlocksHtmlIsBalancedAndCallsNoShortcode(): void
@@ -290,11 +225,18 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         return $found;
     }
 
-    private function renderer(): TemplateRenderer
+    /**
+     * What the extension's route answers for one of its templates.
+     *
+     * @param array<string, string> $query
+     */
+    private function shown(string $template, array $query): string
     {
-        $renderer = self::kernel()->container()->get(TemplateRenderer::class);
-        \assert($renderer instanceof TemplateRenderer);
+        $answer = $this->request('GET', '/x/clean/clean?' . http_build_query(['template' => $template] + $query));
+        self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+        // As a browser reads it: the answer's data may be a map object, which WordPress writes as JSON.
+        $data = json_decode((string) wp_json_encode($answer->get_data()), true);
 
-        return $renderer;
+        return \is_array($data) && \is_string($data['html'] ?? null) ? $data['html'] : '';
     }
 }

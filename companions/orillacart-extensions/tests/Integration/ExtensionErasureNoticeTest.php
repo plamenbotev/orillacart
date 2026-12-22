@@ -17,7 +17,7 @@ use OrillaCart\Packages\Application\ObjectStore;
 final class ExtensionErasureNoticeTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
-        extension "callers" { name: "Callers", language: 2, needs: { customers: read } }
+        extension "callers" { name: "Callers", language: 1, needs: { customers: read } }
         # Who called, by a key made of their email: no reference, and no email the shop could look for.
         object "caller" { fields: { key: text, phone: text }, index: [key] }
 

@@ -191,7 +191,7 @@ final class Compiler
             if (!$key instanceof Str) {
                 continue;
             }
-            if ($key->value === 'http' || $key->value === 'templates') {
+            if ($key->value === 'http') {
                 $needs[] = $key->value;
                 continue;
             }

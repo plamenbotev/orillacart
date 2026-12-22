@@ -17,7 +17,7 @@ final class PackageRunningFilesTest extends TestCase
         $package = new Package('trade', 'Trade', $at);
         $package->write('main.ocs', 'extension "trade" { name: "Trade" }', $at);
         $package->write('assets/app.js', 'console.log(1)', $at);
-        $package->write('templates/box.html.twig', '<p>1</p>', $at);
+        $package->write('templates/box.html', '<p>1</p>', $at);
 
         self::assertSame('extension "trade" { name: "Trade" }', $package->runningSource(), 'a draft runs its files as they are');
         $package->enable([], ['assets'], $at);
@@ -25,17 +25,17 @@ final class PackageRunningFilesTest extends TestCase
         $package->write('main.ocs', 'extension "trade" { name: "Trade", needs: { http: ["evil.example"] } }', $at);
         $package->write('assets/app.js', 'steal()', $at);
         $package->write('helpers.ocs', 'fn more() { return 1 }', $at);
-        $package->removeFile('templates/box.html.twig', $at);
+        $package->removeFile('templates/box.html', $at);
 
         self::assertTrue($package->isStale());
         self::assertSame('extension "trade" { name: "Trade" }', $package->runningSource());
         self::assertSame('console.log(1)', $package->runningFile('assets/app.js'));
-        self::assertSame('<p>1</p>', $package->runningFile('templates/box.html.twig'), 'a removed file runs until enabled again');
+        self::assertSame('<p>1</p>', $package->runningFile('templates/box.html'), 'a removed file runs until enabled again');
 
         $package->enable([], ['assets'], $at);
         self::assertFalse($package->isStale());
         self::assertSame('steal()', $package->runningFile('assets/app.js'));
-        self::assertNull($package->runningFile('templates/box.html.twig'));
+        self::assertNull($package->runningFile('templates/box.html'));
         self::assertStringContainsString('evil.example', $package->runningSource());
 
         $package->disable($at);
@@ -62,19 +62,19 @@ final class PackageRunningFilesTest extends TestCase
         $at = new \DateTimeImmutable('2026-11-10 12:00:00');
         $package = new Package('trade', 'Trade', $at);
         $package->write('main.ocs', 'extension "trade" { name: "Trade" }', $at);
-        $package->write('templates/box.html.twig', '<p>1</p>', $at);
+        $package->write('templates/box.html', '<p>1</p>', $at);
         $package->enable([], ['assets'], $at);
         self::assertFalse($package->isStale());
 
-        $package->write('templates/box.html.twig', '<p>2</p>', $at);
+        $package->write('templates/box.html', '<p>2</p>', $at);
         self::assertTrue($package->isStale(), 'a template edit waits for enabling and says so');
-        $package->write('templates/box.html.twig', '<p>1</p>', $at);
+        $package->write('templates/box.html', '<p>1</p>', $at);
         self::assertFalse($package->isStale(), 'back as enabled');
 
         $package->write('assets/app.js', 'console.log(1)', $at);
         self::assertTrue($package->isStale(), 'an added asset');
         $package->removeFile('assets/app.js', $at);
-        $package->removeFile('templates/box.html.twig', $at);
+        $package->removeFile('templates/box.html', $at);
         self::assertTrue($package->isStale(), 'a removed template');
     }
 }

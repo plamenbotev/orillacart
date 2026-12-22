@@ -14,7 +14,6 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
-use OrillaCart\Shared\View\TemplateRenderer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -46,7 +45,6 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
         private Authorization $authorization,
         private JsonResponder $json,
         private RedirectResponder $redirect,
-        private TemplateRenderer $templates,
         private ?RouteAnswers $answers = null,
     ) {}
 
@@ -76,7 +74,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
         $body = match ($answer->kind) {
             ScriptResponse::JSON => $answer->data,
             // REST answers JSON: a rendered template travels in it, for the caller to put where it wants.
-            ScriptResponse::HTML => ['html' => $this->templates->render((string) $answer->template, $answer->data ?? [])],
+            ScriptResponse::HTML => ['html' => (string) $answer->html],
             default => null,
         };
         if ($body === null && $answer->kind === ScriptResponse::REDIRECT && $this->authorization->userId() !== null) {

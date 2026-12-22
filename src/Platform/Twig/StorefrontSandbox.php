@@ -7,7 +7,7 @@ namespace OrillaCart\Platform\Twig;
 use Twig\Sandbox\SecurityPolicy;
 
 /**
- * What an extension's template may do on the storefront: the email policy's tags, filters and tests, the
+ * What an untrusted folder's template may do on the storefront: the email policy's tags, filters and tests, the
  * storefront's functions, no methods and no properties. Strict: an unknown filter is refused, not ignored.
  */
 final class StorefrontSandbox

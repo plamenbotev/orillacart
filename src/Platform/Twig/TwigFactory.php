@@ -10,31 +10,25 @@ use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Twig\Environment;
 use Twig\Extension\SandboxExtension;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
 
 /**
- * Builds the Twig environment for storefront templates. Templates are looked up in those companion plugins add
- * (the scripted extensions', SandboxedTemplates), then the folders add-ons do not trust with PHP (extension API
- * 24), then the child theme's orillacart/ folder, the parent theme's and the plugin's templates/ folder, so themes
- * override by file name. The companions' and the untrusted folders' templates render in the sandbox and on a budget.
+ * Builds the Twig environment for storefront templates. Templates are looked up in the folders add-ons do not
+ * trust with PHP (extension API 24), then the child theme's orillacart/ folder, the parent theme's and the
+ * plugin's templates/ folder, so themes override by file name. The untrusted folders' templates render in the
+ * sandbox and on a budget. The scripted extensions' templates are not Twig (design 83).
  */
 final readonly class TwigFactory
 {
     public const string THEME_FOLDER = 'orillacart';
     public const string PLUGIN_FOLDER = 'templates';
 
-    /**
-     * @param iterable<SandboxedTemplates> $sandboxed
-     */
     public function __construct(
         private PluginContext $context,
         private ?ShopExtension $extension = null,
-        #[AutowireIterator(SandboxedTemplates::TAG)]
-        private iterable $sandboxed = [],
         private ?InstalledExtensions $installed = null,
         private LoggerInterface $logger = new NullLogger(),
     ) {}
@@ -44,16 +38,11 @@ final readonly class TwigFactory
         $debug = \defined('WP_DEBUG') && WP_DEBUG;
 
         $loaders = [];
-        $sandboxed = [...$this->sandboxed];
-        foreach ($sandboxed as $templates) {
-            $loaders[] = $templates->loader();
-        }
         $addOns = $this->addOns();
         if ($addOns !== null) {
-            $loaders[] = new ShopTemplateFolders(new UntrustedTemplateLoader(fn(): array => $this->untrustedFolders($addOns)));
+            $loaders[] = new UntrustedTemplateLoader(fn(): array => $this->untrustedFolders($addOns));
         }
-        // An extension's name (x/…) is its loader's alone: never the folders' (TemplateNames).
-        $loaders[] = new ShopTemplateFolders(new FilesystemLoader($this->templatePaths()));
+        $loaders[] = new FilesystemLoader($this->templatePaths());
         $loader = \count($loaders) === 1 ? $loaders[0] : new ChainLoader($loaders);
         $twig = new Environment($loader, [
             'autoescape' => 'html',
@@ -70,20 +59,12 @@ final readonly class TwigFactory
         // The storefront's slots are open to every template here; the email environment keeps them to email_.
         $twig->addGlobal(ShopExtension::STOREFRONT, true);
         $policy = null;
-        if ($sandboxed !== [] || $addOns !== null) {
-            // The sandbox is on for the companions' and the untrusted folders' templates only: their sources say which.
+        if ($addOns !== null) {
+            // The sandbox is on for the untrusted folders' templates only: their sources say which.
             $policy = StorefrontSandbox::policy();
             $twig->addExtension(new SandboxExtension($policy, false, new SandboxedSources()));
             // And on a budget: capped ranges and formats, and loop turns counted per render.
             $twig->addExtension(new TemplateBudgetExtension());
-            // And what they print cleaned of what would run in the browser (design 73).
-            $twig->addExtension(new ScriptFreeOutputExtension());
-            foreach ($sandboxed as $templates) {
-                // What their templates call: the extensions' words (design 57) and files (design 59).
-                foreach ($templates->extensions() as $added) {
-                    $twig->addExtension($added);
-                }
-            }
         }
 
         if ($addOns !== null) {

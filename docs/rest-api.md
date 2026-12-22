@@ -1075,7 +1075,7 @@ Puts an exported extension in place as a draft, when no extension has its id. PO
 
 ### `POST /extensions/upload`
 
-Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
+Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
@@ -1170,12 +1170,6 @@ Removes one file of an extension; the files before are kept as a version, and an
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
-### `GET /extensions/{id}/files/{path}/original`
-
-The shop's own source of the template an extension's file overrides, for the diff beside the editor; `original` is null for a file that overrides nothing.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
 ### `POST /extensions/{id}/import`
 
 Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
@@ -1267,7 +1261,7 @@ Saves translations of an extension's words, by the word's key (from its translat
 
 ### `POST /extensions/{id}/upload`
 
-Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html.twig and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
+Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 

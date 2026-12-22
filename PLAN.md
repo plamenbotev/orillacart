@@ -1786,23 +1786,23 @@ file included. Built 2026-12-22.
 ## What extensions show (design 83, 2026-12-22)
 
 For security, without taking away an extension's freedom: no generated code on the server, and none of an extension's
-code in the shop's pages. Planned, after design 82.
+code in the shop's pages. The server's side is built (1275–1279); the frames are next.
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
-| ➖ | 1275 | P2 | A logic-less template language for extensions: escaped values, sections that repeat over a list or show when a value is set or a list is empty, the current item, partials of the extension's own package; parsed once into a tree kept as signed data, rendered within the run's budget, nothing compiled | |
-| ➖ | 1276 | P2 | Scripts render templates through a host function with the values they prepared, formatted with the language's own filters; HTML enters a template only as a cleaned host value | |
-| ➖ | 1277 | P1 | Extension slots, blocks, route pages and emails (inside the shop's layout) use the new templates; Twig leaves the companion, held by a PHPStan rule | |
-| ➖ | 1278 | P2 | Extensions no longer replace the shop's templates; they add to pages through slots and blocks only | |
-| ➖ | 1279 | P1 | Remove extension scripts and stylesheets from the shop's pages and the "scripts" permission; plain extension HTML is styled by the theme, block classes and the style attributes the cleaning allows | |
-| ➖ | 1280 | P1 | The frame runtime: the extension's code runs in a worker inside the sandboxed frame and draws through the shop's script, which builds only allowed elements and attributes and sends events back; CSS free inside the frame; canvas drawn in the worker | |
-| ➖ | 1281 | P1 | Links and forms in frames: a link opens a page of the shop in the shop's window and nothing else; a form's fields go to the worker, which sends them only to the extension's own routes through the bridge | |
-| ➖ | 1282 | P1 | Admin screens and block editors move to the frame runtime, their document from a template; no extension code runs in a frame's window | |
-| ➖ | 1283 | P1 | Storefront frames: the bridge (own public routes with the shopper's nonce, add to cart, go to a page of the site, fit the height), loaded lazily, titled, never on the checkout, payment or account pages | |
-| ➖ | 1284 | P2 | The theme inside frames: its design values, its editor styles, WordPress's block classes and, for classic themes, its computed styles passed as variables; the extension may switch it off; the theme's outside fonts allowed only as exact files | |
-| ➖ | 1285 | P1 | Checks: tests that plain extension HTML holds no script, link or style; the template language fuzzed and its escaping tested; browser tests where the worker tries every way out (network, refused elements, script addresses, forms, refresh) and the frame never moves | |
-| ➖ | 1286 | P2 | Choose worker-dom or our own mirrored DOM, by size, licence and what it lets through; the allow-list of elements and attributes is ours either way, with one owner for the admin and the storefront | |
-| ➖ | 1287 | P3 | Docs and examples: the guide, the book's script course, the example extensions and the VS Code extension rewritten for templates and frames | |
+| ✅ | 1275 | P2 | A logic-less template language for extensions: escaped values, sections that repeat over a list or show when a value is set or a list is empty, the current item, partials of the extension's own package, words in double quotes; parsed into a tree once a request from the files the extension was enabled with, rendered within the run's budget, nothing compiled | |
+| ✅ | 1276 | P2 | Scripts render templates through a host function (`view()`) with the values they prepared, formatted with the language's own filters; HTML enters a template only as a cleaned host value (`view()`, `html.clean()`); money prints as the shop writes prices, through the one writer the shop's Twig filter uses too, and `price.text()` writes it so in a sentence | |
+| ✅ | 1277 | P1 | Extension slots, blocks, route pages, admin screens and the order email's slot use the new templates; Twig leaves the companion, held by a deptrac layer; `template_data` goes and the language's freeze starts again at version 1 | |
+| ✅ | 1278 | P2 | Extensions no longer replace the shop's templates; they add to pages through slots and blocks only | |
+| ✅ | 1279 | P1 | Remove extension scripts and stylesheets from the shop's pages and the "scripts" permission; plain extension HTML is styled by the theme, block classes and the style attributes the cleaning allows; an admin screen names the files its frame loads, and the check refuses one the extension has not | |
+| ⬜ | 1280 | P1 | The frame runtime: the extension's code runs in a worker inside the sandboxed frame and draws through the shop's script, which builds only allowed elements and attributes and sends events back; CSS free inside the frame; canvas drawn in the worker | |
+| ⬜ | 1281 | P1 | Links and forms in frames: a link opens a page of the shop in the shop's window and nothing else; a form's fields go to the worker, which sends them only to the extension's own routes through the bridge | |
+| ⬜ | 1282 | P1 | Admin screens and block editors move to the frame runtime, their document from a template; no extension code runs in a frame's window | |
+| ⬜ | 1283 | P1 | Storefront frames: the bridge (own public routes with the shopper's nonce, add to cart, go to a page of the site, fit the height), loaded lazily, titled, never on the checkout, payment or account pages | |
+| ⬜ | 1284 | P2 | The theme inside frames: its design values, its editor styles, WordPress's block classes and, for classic themes, its computed styles passed as variables; the extension may switch it off; the theme's outside fonts allowed only as exact files | |
+| ⬜ | 1285 | P1 | Checks: tests that plain extension HTML holds no script, link or style; the template language fuzzed and its escaping tested; browser tests where the worker tries every way out (network, refused elements, script addresses, forms, refresh) and the frame never moves | |
+| ⬜ | 1286 | P2 | Choose worker-dom or our own mirrored DOM, by size, licence and what it lets through; the allow-list of elements and attributes is ours either way, with one owner for the admin and the storefront | |
+| 🔄 | 1287 | P3 | Docs and examples: the guide and the book's script course are rewritten for the templates; the example extensions, the VS Code extension and the frames' pages wait for the frames | |
 
 ## Deliberately not carried over
 

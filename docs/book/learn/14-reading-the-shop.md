@@ -188,16 +188,16 @@ which also finds drafts and shows prices before tax.
 Lesson 10 left the product-page slot with only an id. Now it can become the product:
 
 ```
-slot "product_after_details" { template: "note.html.twig" } fn(context) {
+slot "product_after_details" { template: "note.html" } fn(context) {
   let product = shop.products.find(context.arguments[0])
-  return { name: product.name, heavy: product.price > money("50") }
+  return { delivers: __("The Post delivers %s.")|replace({ "%s": product.name }), heavy: product.price > money("50") }
 }
 ```
 
-with `templates/note.html.twig`:
+with `templates/note.html`:
 
-```twig
-<p id="x-post-note">{{ __("The Post delivers %s.")|format(name) }}{% if heavy %} {{ __("Insured.") }}{% endif %}</p>
+```html
+<p id="x-post-note">{{ delivers }}{{#heavy}} {{ "Insured." }}{{/heavy}}</p>
 ```
 
 On the mug's page this prints *The Post delivers Ceramic Mug.* Notice once more who does what: the handler

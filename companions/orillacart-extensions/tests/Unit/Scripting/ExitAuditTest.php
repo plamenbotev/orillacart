@@ -51,8 +51,7 @@ final class ExitAuditTest extends TestCase
         yield 'a mistake inside a text, where it is' => ["fn f() {\n  let a = 1\n\n  return \"total: #{ a + $ }\"\n}\n", '(line 4, column 25)'];
         yield 'a mark that turns the text around' => ["fn f() { return \"a\u{202E}b\" }\n", 'A mark that changes the direction text is shown in'];
         yield 'a function named as the shop\'s money, and a constant of money' => ["let C = money(\"1.00\")\nfn money(x) { return 7 }\nfn f() { return C }\n", 'A constant is a value written out'];
-        yield 'data added to an email' => ["extension \"x\" { }\ntemplate_data \"emails/gift-card.html.twig\" fn(context) { return {} }\n", 'template_data adds to a template of the storefront'];
-        yield 'data added to the account without the permission' => ["extension \"x\" { }\ntemplate_data \"storefront/account.html.twig\" fn(context) { return {} }\n", 'ask for it with needs: { customers: read }'];
+        yield 'data added to a template of the shop\'s' => ["extension \"x\" { }\ntemplate_data \"storefront/account.html.twig\" fn(context) { return {} }\n", '"template_data" is not something an extension declares'];
     }
 
     #[DataProvider('refusedSources')]
@@ -194,18 +193,6 @@ final class ExitAuditTest extends TestCase
             self::assertStringNotContainsString($secret, $written);
         }
         self::assertStringContainsString('Ana', $written);
-    }
-
-    public function testTemplateDataIsForTheStorefrontAndTheExtensionsOwn(): void
-    {
-        self::assertNull(\OrillaCart\Scripting\Application\ScriptReference::templateData('storefront/product.html.twig', 'pages'));
-        self::assertNull(\OrillaCart\Scripting\Application\ScriptReference::templateData('x/pages/hello.html.twig', 'pages'));
-        self::assertNull(\OrillaCart\Scripting\Application\ScriptReference::templateData('x/pages/hello.html.twig'));
-        self::assertSame('customers:read', \OrillaCart\Scripting\Application\ScriptReference::templateData('storefront/account.html.twig', 'pages'));
-        self::assertSame('orders:read', \OrillaCart\Scripting\Application\ScriptReference::templateData('storefront/receipt.html.twig', 'pages'));
-        foreach (['emails/gift-card.html.twig', 'invoices/invoice.html.twig', 'admin/x.html.twig', 'x/other/hello.html.twig', 'x/pages/../../emails/gift-card.html.twig', 'pages/hello.html.twig', 'storefront/email-confirmation.html.twig', 'storefront/../emails/gift-card.html.twig'] as $template) {
-            self::assertFalse(\OrillaCart\Scripting\Application\ScriptReference::templateData($template, 'pages'), $template);
-        }
     }
 
     public function testAWholeNumberAFunctionIsGivenIsOne(): void

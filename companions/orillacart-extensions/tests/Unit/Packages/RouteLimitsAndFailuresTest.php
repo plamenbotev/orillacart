@@ -23,7 +23,8 @@ use Symfony\Component\Clock\MockClock;
 /**
  * Design 74: an anonymous caller's failures count once an hour each towards stopping an extension, so no visitor
  * switches one off for everyone by sending what it breaks on ten times; staff, jobs and the command line count in
- * full. And a route's `cache` and `limit` are pointed out where they do nothing.
+ * full. And a route's `cache` and `limit` are pointed out where they do nothing, and so is a file a frame would
+ * load that the extension does not have (design 83).
  */
 final class RouteLimitsAndFailuresTest extends TestCase
 {
@@ -84,6 +85,25 @@ final class RouteLimitsAndFailuresTest extends TestCase
         self::assertStringContainsString('GET /long', $findings[2]);
     }
 
+    public function testTheFilesAFrameLoadsAreTheExtensionsOwn(): void
+    {
+        $at = new \DateTimeImmutable('2026-12-22');
+        $this->package->write('templates/screen.html', '<p>{{ "Hello" }}</p>', $at);
+        $this->package->write('assets/screen.js', 'void 0', $at);
+        $script = <<<'OCS'
+            extension "shopx" { name: "Shop X", needs: { assets: serve } }
+            admin_page "/fine" { title: "Fine", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
+            admin_page "/gone" { title: "Gone", template: "screen.html", assets: ["missing.css"] } fn(request) { return {} }
+            admin_page "/odd" { title: "Odd", template: "screen.html", assets: ["picture.svg"] } fn(request) { return {} }
+            OCS;
+        $findings = $this->service()->writeFile('shopx', 'main.ocs', $script)->findings ?? [];
+
+        self::assertCount(2, $findings, implode("\n", $findings));
+        self::assertStringContainsString('admin_page "/gone" names assets "missing.css", a file the extension does not have: add assets/missing.css', $findings[0]);
+        self::assertStringContainsString('(line 3, column 1)', $findings[0]);
+        self::assertStringContainsString('admin_page "/odd": assets names a file under assets/ ending in .js or .css, not "picture.svg"', $findings[1]);
+    }
+
     private function service(): PackageService
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
@@ -102,11 +122,6 @@ final class RouteLimitsAndFailuresTest extends TestCase
             public function __construct(private readonly Package $package) {}
 
             public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function enabled(): array
             {
                 return [$this->package];
             }

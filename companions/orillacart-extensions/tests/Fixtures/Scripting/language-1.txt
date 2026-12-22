@@ -1,6 +1,8 @@
 version 1
 declaration admin_page = named
 declaration admin_page handler = given 1
+declaration admin_page option assets
+declaration admin_page option right
 declaration admin_page option template
 declaration admin_page option title
 declaration admin_page requires handler
@@ -9,6 +11,7 @@ declaration assistant_tool fn run = given 2
 declaration assistant_tool option description
 declaration assistant_tool option input
 declaration assistant_tool option read_only
+declaration assistant_tool option right
 declaration assistant_tool option risk
 declaration assistant_tool option title
 declaration assistant_tool requires fn run
@@ -94,12 +97,14 @@ declaration payment_gateway holds settings
 declaration payment_gateway option description
 declaration payment_gateway option name
 declaration payment_gateway requires fn start
+declaration personal_data = unnamed
+declaration personal_data handler = given 1
+declaration personal_data requires handler
 declaration price_adjuster = named
 declaration price_adjuster fn adjust = given 1
 declaration price_adjuster requires fn adjust
 declaration product_block = named
 declaration product_block fn render = given 2
-declaration product_block option assets
 declaration product_block option description
 declaration product_block option title
 declaration product_block requires fn render
@@ -116,6 +121,7 @@ declaration route option cache
 declaration route option description
 declaration route option input
 declaration route option limit
+declaration route option right
 declaration route option risk
 declaration route option title
 declaration route option tool
@@ -137,7 +143,6 @@ declaration shipping_method option name
 declaration shipping_method requires fn quote
 declaration site_block = named
 declaration site_block fn render = given 2
-declaration site_block option assets
 declaration site_block option description
 declaration site_block option editor
 declaration site_block option inner
@@ -147,9 +152,6 @@ declaration site_block requires fn render
 declaration slot = named
 declaration slot handler = given 1
 declaration slot option template
-declaration template_data = named
-declaration template_data handler = given 1
-declaration template_data requires handler
 declaration test = named
 declaration test handler = given 0
 declaration test option http
@@ -157,6 +159,7 @@ declaration test option now
 declaration test option settings
 declaration test option shop
 declaration test requires handler
+event agent_checkout_completed
 event cart_item_added
 event cart_item_changed
 event cart_item_removed
@@ -169,6 +172,7 @@ event order_paid
 event order_placed
 event order_refunded
 event order_status_changed
+event person_erased
 event price_rules_changed
 event product_changed
 event settings_changed
@@ -237,6 +241,7 @@ function fields.of = 2 to 2 arguments, needs nothing
 function fields.set = 4 to 4 arguments, needs nothing
 function home.line = 1 to 3 arguments, needs nothing
 function home.tile = 2 to 4 arguments, needs nothing
+function html.clean = 1 to 1 arguments, needs nothing
 function html.escape = 1 to 1 arguments, needs nothing
 function http.delete = 1 to 2 arguments, needs http
 function http.get = 1 to 2 arguments, needs http
@@ -280,6 +285,7 @@ function payment.refund_done = 1 to 1 arguments, needs nothing
 function payment.refund_pending = 1 to 1 arguments, needs nothing
 function payment.refunded = 3 to 6 arguments, needs nothing
 function price.adjustment = 2 to 4 arguments, needs nothing
+function price.text = 1 to 1 arguments, needs nothing
 function refused = 1 to 2 arguments, needs nothing
 function regex.find = 2 to 2 arguments, needs nothing
 function regex.find_all = 2 to 2 arguments, needs nothing
@@ -297,10 +303,10 @@ function shipping.pickup_point = 3 to 4 arguments, needs nothing
 function shipping.rate = 3 to 5 arguments, needs nothing
 function shipping.tracking = 1 to 2 arguments, needs nothing
 function shop.attributes.save_set = 1 to 1 arguments, needs products:write
-function shop.attributes.sets = 0 to 0 arguments, needs products:read
+function shop.attributes.sets = 0 to 1 arguments, needs products:read
 function shop.catalog.list = 0 to 1 arguments, needs nothing
 function shop.categories.ensure = 1 to 1 arguments, needs products:write
-function shop.categories.list = 0 to 0 arguments, needs products:read
+function shop.categories.list = 0 to 1 arguments, needs products:read
 function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.search = 0 to 1 arguments, needs customers:read
@@ -336,6 +342,7 @@ function url.decode = 1 to 1 arguments, needs nothing
 function url.encode = 1 to 1 arguments, needs nothing
 function url.query = 1 to 1 arguments, needs nothing
 function values = 1 to 1 arguments, needs nothing
+function view = 1 to 2 arguments, needs nothing
 function webhook.verify = 3 to 3 arguments, needs nothing
 keyword and
 keyword assert
@@ -387,10 +394,10 @@ limit route_cache_longest_seconds = 3600
 limit search_reach = 10000
 limit seconds = 2
 limit steps = 100000
-limit template_loop_turns = 100000
-limit template_range = 10000
-limit template_seconds = 2
-limit template_text_bytes = 1048576
+limit template_bytes = 2000000
+limit template_partials_deep = 8
+limit template_sections_deep = 16
+limit template_steps = 100000
 limit webhook_tolerance_seconds = 300
 options cache.remember = seconds
 options http.delete = query, json, body, form, headers, timeout
@@ -400,7 +407,9 @@ options http.post = query, json, body, form, headers, timeout
 options http.put = query, json, body, form, headers, timeout
 options jobs.push = payload, at, key
 options shop.attributes.save_set = id, name, attributes, options, required, active
+options shop.attributes.sets = limit, page
 options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
+options shop.categories.list = limit, page
 options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
 options shop.customers.search = email, words, limit, page
 options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
@@ -409,7 +418,6 @@ options shop.products.add_variation = options, price, sku, sale_price, stock
 options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids
 options shop.products.search = sku, words, category_id, limit, page
 options url.query = key
-permission assets: scripts
 permission assets: serve
 permission customers: create
 permission customers: read
@@ -421,7 +429,6 @@ permission orders: write
 permission products: publish
 permission products: read
 permission products: write
-permission templates: override
 schedule daily
 schedule hourly
 schedule twicedaily

@@ -161,7 +161,7 @@ fn closures(base) {
 
 ## 4. Expressions
 
-The expression grammar is Twig's, so templates and scripts read the same way.
+The expression grammar follows Twig's, so it reads as the shop's own templates do.
 
 | Form                                                        | Meaning                                                                         |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -682,7 +682,7 @@ adjuster's id, or the shop manager's user id; `amount` is money, below zero for 
 the line's own or `order` for its share of a change to the whole order.
 
 An order's `source` is null for the shop's own checkout and `"agent:<platform>"` (as `agent:assistant.example`)
-when an AI agent prepared it for the buyer (`language: 3`).
+when an AI agent prepared it for the buyer.
 
 ### Home, assistant tools, product blocks and mailing lists
 
@@ -762,7 +762,6 @@ A block may be a whole layout: tabs, a carousel, a features grid, a section that
 ```
 site_block "tabs" {
   title: "Tabs", inner: true
-  assets: ["tabs.js", "tabs.css"]
   editor: "tabs-editor.js"
   settings: {
     accent: color { label: "Accent" },
@@ -788,9 +787,8 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
   (the editor is showing it) and `content`. A `render(settings)` written without it is called so.
 - **`inner: true`**: the owner places blocks inside it, and `context.content` marks where they go; left out, they
   go after the block's own HTML. They are printed as they are: they are the owner's.
-- **`assets`**: the block's scripts and stylesheets (files under `assets/`), printed after it on the pages it is
-  placed on, once each however often it is (a script needs `assets: scripts`). In the editor the canvas shows the
-  block as the server renders it, without its scripts.
+- **No code on the page**: a block's HTML runs nothing where it is placed, and the editor's canvas shows it as the
+  server renders it (design 83). A block with code of its own will show it in a frame (PLAN 1280–1284).
 - **`editor`**: a script of the block's own that edits its settings, in a sandboxed frame of the block's sidebar
   (as an admin screen's, §9: no cookies, no nonce, no network). `window.orillacart.block.get()` answers the
   settings, `block.set({ tabs: [...] })` sets them (only the declared ones), and `orillacart.api()`,
@@ -801,7 +799,6 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
   `featured`, `footer`, `gallery`, `header`, `text`; `shop` when none). Inserting it writes it into the post, so it
   is cleaned as a template prints (no script, no handlers), and one whose blocks' attributes hold HTML or a `[`
   (a block prints its attributes as it likes, and the page then runs shortcodes) is left out, as cleaned.
-- A `product_block` takes `assets` too.
 - A `mailing_list` is a list the newsletter sign-up can subscribe to. `subscriber` has `email` and `name`.
 
 ## 9. Routes and pages
@@ -823,7 +820,7 @@ route GET "/status" { who: public } fn(request) {
   return { open: objects.ticket.count({ where: { state: "open" } }) }
 }
 
-page "/support" { template: "support.html.twig" } fn(request) {
+page "/support" { template: "support.html" } fn(request) {
   return { tickets: objects.ticket.query({ where: { state: "open" }, limit: 10 }), who: request.user }
 }
 ```
@@ -900,7 +897,7 @@ or with `right:` for the staff who hold that right (as a route's, above):
 ```
 object "ticket" { fields: { subject: text, state: choice { of: ["open", "closed"] }, due: date }, index: [state, due] }
 
-admin_page "/tickets" { title: "Tickets", template: "tickets-admin.html.twig" } fn(request) {
+admin_page "/tickets" { title: "Tickets", template: "tickets-admin.html", assets: ["tickets.js"] } fn(request) {
   return { open: objects.ticket.query({ where: { state: request.query.state ?? "open" }, limit: 50 }) }
 }
 ```
@@ -911,8 +908,9 @@ query string, as the manager; its map is the template's data, and `fail refused(
 of the screen. No permission is needed beyond the manager's own: the screen is theirs.
 
 The screen runs in a **frame of its own**: a sandboxed iframe under the screen's title, with WordPress's admin
-styles (`notice`, `card`, `button`, `wp-list-table`, `form-table`) and as tall as what it shows. Its scripts
-(`asset()`, with `assets: scripts`) may be anything the package ships: a framework, a bundle, a library. They have
+styles (`notice`, `card`, `button`, `wp-list-table`, `form-table`) and as tall as what it shows. The files it
+names under `assets` (scripts and stylesheets under `assets/` in the package, with `assets: serve`) load there,
+after the screen's HTML; they may be anything the package ships: a framework, a bundle, a library. They have
 an origin of their own, so no cookies, no nonce and nothing of the admin's page in reach, and they connect nowhere
 (`fetch` is refused). `window.orillacart` is their way out, each call a message the admin checks:
 
@@ -933,7 +931,7 @@ the site and its uploads.
 
 ```js
 // assets/tickets.js
-// in the template: <button type="button" data-x-support-close="{{ ticket.id }}">Close</button>
+// in the template: {{#open}}<button type="button" data-x-support-close="{{ id }}">Close</button>{{/open}}
 document.querySelectorAll('[data-x-support-close]').forEach((button) => button.addEventListener('click', async () => {
   const result = await window.orillacart.api('POST', `/x/support/tickets/${button.dataset.xSupportClose}/close`);
   window.orillacart.notice(result.ok ? 'Closed.' : result.message, result.ok ? 'success' : 'error');
@@ -981,45 +979,54 @@ costs the shop once per choice.
 
 ## 10. Templates and slots
 
-An extension's templates are files under `templates/` in the package, addressed as
-`x/<extension>/<file>`. A `template:` of a page, an admin page or a slot, and the template of `respond.html`, is
-such a file's path inside `templates/` (`note.html.twig`, `parts/card.html.twig`): lowercase letters, digits, `_`,
-`.`, `-` and `/`, each folder starting with a letter, a digit or `_`, ending in `.html.twig`. A path with `..`,
-`./`, `\` or `@` is a finding, and `respond.html` refuses it: an extension names only its own templates, and the
-shop's folders never answer a name under `x/`. They are Twig, sandboxed: the tags `if for set include extends block macro import from
-with apply autoescape`, the storefront's filters and functions (`__`, `_x`, `_n`, `_nx`, `slot`, `date`, `range`, the price
-helpers), no raw PHP objects. `slot('<name>')` is written only in an override of the shop's template that
-slot is in (`account_after` in `storefront/account.html.twig`), with the name as a string and nothing after it:
-the shop gives the slot what it gave the page (the receipt's order, the account's customer), whatever the
-template has set since. The same holds for a shop's template an extension's template includes or extends: once a
-template of an extension's took part in a render, its slots are given what the shop gave the page (and stay
-empty where the page was given none of it), and in a render the extension began (a route's, a block's) they
-stay empty.
-An extension's own templates add to a slot, they do not fill one. A template that compiles against the sandbox passes the static check. One render
-has 100 000 loop turns (each `for` turn, macro call and arrow function call), 2 seconds inside the extensions'
-templates (a slot they reach is not on their clock, and costs 1 000 turns) and 32 MB of memory, checked at every
-turn, filter, print, `set` and `if`. A text is at most 1 MB: one a template holds or captures, joins with `~`, hands to a filter or makes with
-`replace`, `join` and `format`; a list made one text (`join`, `json_encode`, `url_encode`, `json_data`) comes to at
-most 1 MB with all it holds, its indentation counted when `json_encode` prints it over lines; templates (included, embedded, extended) and blocks
-nest at most 32 deep; `range` and `..` make at most 10 000 numbers, `number_format` takes 0 to 20 decimals and
-`format` fields of at most 1 000 characters, written in the format (no `*`); `batch` makes rows of at most
-10 000. Past any of them the render fails.
+An extension's templates are `.html` files under `templates/` in the package. A `template:` of a page, an admin
+page or a slot, the template of `respond.html` and of `view()` is such a file's path inside `templates/`
+(`note.html`, `parts/card.html`): lowercase letters, digits, `_`, `.`, `-` and `/`, each folder starting with a
+letter, a digit or `_`. A path with `..`, `./`, `\` or `@` is a finding, and `view()` and `respond.html` refuse
+it: an extension names only its own templates.
+
+A template is HTML with a few tags, and nothing else (design 83). It holds no logic: the script works out what to
+show and hands the template the values, and the template places them.
+
+| Tag                        | What it prints                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `{{ name }}`, `{{ order.total }}` | a value of the data, escaped: text, a number, money as the shop writes it, true or false       |
+| `{{ . }}`                  | the current item of a section                                                                        |
+| `{{ "Add to cart" }}`      | words, in the language shown, from the extension's translations (§15)                               |
+| `{{#items}}…{{/items}}`    | the section for each item of a list; once for a map or a value that is set; not at all when it is empty, false or missing |
+| `{{^items}}…{{/items}}`    | the section when the value is empty, false or missing                                                |
+| `{{> parts/card.html }}`   | another template of the extension's own, with the same data, at most 8 deep                         |
+| `{{! a note }}`            | nothing: a note for whoever reads the template                                                      |
+
+Inside a section a name is looked up in the item first, then outward. A list or a map is not printed: a section
+walks it. Every value is escaped; HTML reaches a template only as a value the shop made, `html.clean(text)` (HTML
+from elsewhere, a product's description, a service's answer, with what a page may not hold taken out) or
+`view("part.html", data)` (another template rendered). There is no `{{{ }}}` and no `&`. Words are written in
+double quotes and are listed for translators as the script's are; a count or a value goes in from the script,
+which has `_n()` and the filters, and `price.text(amount)` to write money in a sentence as the shop writes prices
+(a template prints money so by itself, in the currency it is in, never converted):
 
 ```
-slot "product_after_details" { template: "note.html.twig" } fn(context) {
-  let days = fields.get("product", context.arguments[0], "lead_time")
-  return { days: days }
-}
-
-template_data "storefront/product.html.twig" fn(context) {
-  return { badge: context.product.stock > 10 ? "In stock" : "Few left" }
+slot "product_after_details" { template: "note.html" } fn(context) {
+  let days = fields.get("product", context.arguments[0], "lead_time") ?? 0
+  return { days: _n("%d day", "%d days", days)|replace({ "%d": days }), soon: days < 3 }
 }
 ```
 
-- `slot "<name>" { template } fn(context)`: the template prints where the storefront's template calls
-  `slot('<name>')`. The handler gets `{ slot, arguments }`, where `arguments` is what the storefront passed, and
-  whatever it answers is added to the template's context. The handler may be left out. The slots and what each
-  passes:
+```html
+<p class="lead-time">{{ "Ships in" }} {{ days }}{{#soon}} <strong>{{ "Soon" }}</strong>{{/soon}}</p>
+```
+
+What a template may hold is checked when the package is saved: an unclosed section, a tag over two lines, a name
+that is not one (`{{ price * 2 }}`: the script works it out), and what the page would not keep (below), each with
+its line. A template is read once a request and rendered within the run's budget (§7) when a script renders it
+(`view()`, `respond.html`), and within 100 000 steps and 2 MB of output when the shop does (a slot, a page, an
+admin screen); past them the render fails.
+
+- `slot "<name>" { template } fn(context)`: the template prints where the storefront's template has the slot.
+  The handler gets `{ slot, arguments }`, where `arguments` is what the storefront passed, and whatever map it
+  answers is the template's data, beside `slot` and `arguments`. The handler may be left out. The slots and what
+  each passes:
 
   | Slot                                                                                                 | `context.arguments`                                                                                                      |
   | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -1030,64 +1037,48 @@ template_data "storefront/product.html.twig" fn(context) {
   | `receipt_after`                                                                                      | `[order_number]`                                                                                                         |
   | `email_after_order`                                                                                  | `[order_number, for_shop]`: `for_shop` is true in the shop's own copy of the email                                       |
 
-- **Calling your routes from a template.** `api_url('x/<extension>/<path>')` is the full URL of one of the
-  extension's routes (§9), and the page's script offers `window.orillacart.api(method, path, body)`, the shop's
-  own client: it sends the REST nonce, asks for a fresh one when the page's has expired, and answers
-  `{ ok, status, data }` or `{ ok, status, code, message, violations }`. The script is a file of the package
-  (below), and what it needs from the page goes in as `json_data(value)`. A customer's account page (the
-  `account_after` slot) is not cached, so a `who: account` route works from it:
+- **Extensions add to pages; they do not replace them.** An extension adds to the shop's pages through slots and
+  blocks only: it does not replace the shop's templates, and it adds nothing to their data. A theme still
+  overrides the shop's templates by file name, and they can print the fields extensions keep on a record
+  (`ext.<extension>.product.<field>`, §11).
 
-  ```twig
-  <button type="button" data-x-loyalty-use-points>{{ __('Use my points') }}</button>
-  {{ json_data({ points: 100 }) }}
-  {{ asset('points.js') }}
-  ```
-
-  ```js
-  // assets/points.js
-  const { points } = JSON.parse(document.querySelector('script[type="application/json"]').textContent);
-  document.querySelector('[data-x-loyalty-use-points]').addEventListener('click', async () => {
-    const result = await window.orillacart.api('POST', '/x/loyalty/points/use', { points });
-    alert(result.ok ? result.data.message : result.message);
-  });
-  ```
+- **No code in the shop's pages.** An extension's HTML in the shop's pages runs nothing: no script, no
+  stylesheet, no handler (design 83). It is styled by the theme, WordPress's block classes (`has-text-align-center`,
+  `wp-block-button__link`) and the style attributes the cleaning allows. An extension with code or a design of its
+  own shows it in a frame of its own: its admin screens and its blocks' settings do so now; frames on the
+  storefront, with the bridge to the shop (its routes, the cart, the mini-cart, a notice), are being built (PLAN
+  1280–1284).
 
 - **What a template may print.** What an extension's template prints is cleaned as it prints it, whatever put
-  it together (its text, `raw`, a handler's HTML, a tag built of pieces). The cleaning keeps what is known to show
-  something and takes out everything else, however harmless it looks: a list of what is dangerous always misses
-  something a browser or another script on the page reads as an instruction.
+  it together. The cleaning keeps what is known to show something and takes out everything else, however
+  harmless it looks: a list of what is dangerous always misses something a browser or another script on the page
+  reads as an instruction.
   - **Elements**: text, headings, lists, tables, links, images, pictures, audio and video, details, and fields
     (`input`, `select`, `textarea`, `button`, `label`); `<svg>` with the elements of a picture that only draws.
-    A `<script>` stays only as data (`application/json`, `application/ld+json`, as `json_data()` prints) or as
-    one `asset()` printed for this extension, and a `<link>` only as the stylesheet `asset()` printed for it.
-    Taken out with what they hold: other scripts, frames, objects and
-    embeds, `<template>`, `<noscript>`, `<title>`, MathML and `<foreignObject>`. Any other element goes and
-    what it holds stays: a `<form>` (the page's own forms are the shop's; a screen or a page sends through its
-    routes), `<base>`, `<meta>`, any other `<link>`, `<dialog>`.
+    A `<script>` stays only as data (`application/json`, `application/ld+json`). Taken out with what they hold:
+    other scripts, styles, frames, objects and embeds, `<template>`, `<noscript>`, `<title>`, MathML and
+    `<foreignObject>`. Any other element goes and what it holds stays: a `<form>` (the page's own forms are the
+    shop's), `<base>`, `<meta>`, `<link>`, `<dialog>`.
   - **Attributes**: `id`, `class`, `title`, `lang`, `dir`, `hidden`, `role`, `tabindex`, `style`, `aria-…`,
     microdata (`itemprop`, `itemscope`, `itemtype`), and each element's own (`href`, `src`, `alt`, a field's
     `name` and `value`…). Not `on…`, `form`, `formaction`, `ping`, `srcdoc`, `popover` or anything else unknown.
-  - **Data attributes**: only the extension's own, `data-x-<id>` and `data-x-<id>-…` (`data-x-loyalty-portal`,
-    read in a script as `dataset.xLoyaltyPortal`). Others are not data to every script: `data-wp-…` are
-    WordPress's Interactivity directives, which can set a frame's contents, and another library on the theme may
-    read its own.
+  - **Data attributes**: only the extension's own, `data-x-<id>` and `data-x-<id>-…`. Others are not data to
+    every script: `data-wp-…` are WordPress's Interactivity directives, which can set a frame's contents, and
+    another library on the theme may read its own.
   - **Ids and field names** are the extension's own too: `x-<id>` or `x-<id>-…` (`id="x-loyalty-total"`,
-    `name="x-loyalty-note"`). WordPress and the shop find things by id (the first `script#wp-emoji-settings` on
-    the page names the emoji script to load), and a field inside the shop's checkout form is sent with it. A data
-    script keeps only its `type` and the extension's data attributes: find it by those.
+    `name="x-loyalty-note"`). WordPress and the shop find things by id, and a field inside the shop's checkout
+    form is sent with it.
   - **Data scripts** are written anew: their JSON re-encoded (what is not JSON goes), so no shortcode the page's
     content would run hides in them.
-  - **CSS**: no `<style>` element. A stylesheet is a file under `assets/` printed with `asset()` (`assets: serve`,
-    which the manager grants knowing a stylesheet styles the whole page). A `style` attribute keeps only the
-    declarations that set how its own element looks: colours, fonts, text, spacing (no negative margin), borders,
-    sizes, `display`, flex and grid, custom properties (`--accent`), with values of plain words, numbers and the
-    colour, size and gradient functions. Not `position`, offsets, `z-index`, `transform`, `url()` or anything
-    else that places a box over the page or loads from elsewhere: on the checkout, a selector on a field's value
-    with a `url()` reads what the shopper types, and a box over the page is a fake form.
+  - **CSS**: no `<style>` element and no stylesheet. A `style` attribute keeps only the declarations that set how
+    its own element looks: colours, fonts, text, spacing (no negative margin), borders, sizes, `display`, flex and
+    grid, custom properties (`--accent`), with values of plain words, numbers and the colour, size and gradient
+    functions. Not `position`, offsets, `z-index`, `transform`, `url()` or anything else that places a box over
+    the page or loads from elsewhere: on the checkout, a selector on a field's value with a `url()` reads what the
+    shopper types, and a box over the page is a fake form.
   - **Its own space**: a slot, an extension page and a block print inside a box of the shop's,
     `<div class="orillacart-extension" data-orillacart-extension="<id>">`, which paints nothing outside itself
-    (`contain: paint`): what overflows it, a shadow, a dropdown or a tall child of a parent with no height, is
-    clipped at its edge. Size the content to the space it takes.
+    (`contain: paint`). Size the content to the space it takes.
   - **Addresses** (`href`, `src`, `srcset`, `poster`, `cite`): a path, a query, a fragment, `http:`, `https:`,
     `mailto:` or `tel:`; a picture may be `data:image/png`, `gif`, `jpeg`, `webp` or `avif`. A `target` is
     `_blank` or `_self`.
@@ -1097,45 +1088,24 @@ template_data "storefront/product.html.twig" fn(context) {
     form. A piece that ends inside a tag or a comment, or that a browser builds in ways the reading cannot follow
     (loose text inside a table, misnested `<b><p></b>`), is escaped whole, as text.
 
-  The static check says, before it is shown, what a template's own text holds that is taken out: an inline
-  script or style sheet, an `on…` attribute, a `javascript:` link, an element or an attribute not allowed, a data
-  attribute, id or field name that is not the extension's, a style declaration not allowed. `json_data(value)` prints `<script type="application/json">` with the value as JSON,
-  which cannot close the tag; the theme's templates are not touched. A product or site block's HTML, and an
-  extension's email, is cleaned as a post's (WordPress's own list) and then as a template's.
-- `template_data "<template>" fn(context)`: adds to the context of one of the storefront's own templates, under
-  `ext.<extension>`; in the template, `{{ ext.greeter.badge }}`. The handler is given the template's context, so
-  only `storefront/…` templates and the extension's own (`x/<id>/…`) can be named (never an email, an invoice or an admin
-  screen), the account, the
-  checkout and the withdrawal form take `customers: read`, the receipt `orders: read`, and the two pages that
-  hold only a link's token (`email-confirmation`, `receipt-expired`) take no additions.
-- With the permission `templates: override`, a file at `templates/storefront/product.html.twig` in the package
-  replaces the shop's template of that name for the site. The theme's override still wins over the extension's.
-- **Scripts and styles of its own.** A file under `assets/` in the package (`.js`, `.css` or `.svg`; its name is
-  letters, digits, `-` and `_`, then only `.min` or numbers: `portal.js`, `portal.min.js`, `lib-3.7.1.min.js`) is served by the web server, and a template prints it with
-  `asset()`:
+  The check says, before it is shown, what a template's own text holds that is taken out: a script or a style
+  sheet, an `on…` attribute, a `javascript:` link, an element or an attribute not allowed, a data attribute, id
+  or field name that is not the extension's, a style declaration not allowed. A product or site block's HTML, and
+  an extension's email, is cleaned as a post's (WordPress's own list) and then as a template's.
 
-  ```twig
-  {{ asset('portal.css') }}
-  <div data-x-loyalty-portal></div>
-  <img src="{{ asset('icons/star.svg') }}" alt="">
-  {{ asset('portal.js') }}
-  ```
+- **Files of its own.** A file under `assets/` in the package (`.js`, `.css` or `.svg`; its name is letters,
+  digits, `-` and `_`, then only `.min` or numbers: `portal.js`, `portal.min.js`, `lib-3.7.1.min.js`) is served by
+  the web server with `assets: serve` under `needs`, for the extension's frames: an admin screen's scripts and
+  styles, a block editor's script. Nothing of them is printed into the shop's own pages. An SVG is served as it
+  was checked: read as UTF-8 (a file in another encoding is not served, since a browser and the check could read
+  it differently), written anew, with any attribute not known to draw (`on…`, a reference that is not to a part of
+  the picture itself, a drawing program's own) left out; one that holds an element that does more than draw (a
+  `<script>`, `<style>`, `<a>`, `<foreignObject>`, an animation) is not served. Plain JavaScript and CSS, as the
+  package has them: a bundle built elsewhere is a file like any other.
 
-  `asset('portal.js')` prints a deferred `<script>` tag, `asset('portal.css')` a stylesheet link, and for an SVG
-  the URL. A script or stylesheet is printed once per page, however many templates ask for it, and only on pages
-  where a template of the extension rendered, so a portal's script does not load on the catalogue. The file is
-  written under the site's uploads when the extension is enabled, with a name that carries a hash of its content,
-  so a change is a new URL; it is sent with `Cache-Control: no-cache`, so a browser asks again on each use (a 304 while the file is there) and a
-  file taken down is not kept in use. The name is written as a string, so the check can see the file is in the package;
-  `asset()` needs `assets: serve` under `needs` for stylesheets and SVG, and `assets: [serve, scripts]` for
-  scripts too, and for an SVG that holds an element that does more than draw (a `<script>`, `<style>`, `<a>`,
-  `<foreignObject>`, an animation). Without `assets: scripts` an SVG is served as it was checked: read as UTF-8
-  (a file in another encoding is not served, since a browser and the check could read it differently), written
-  anew, with any attribute not known to draw (`on…`, a reference that is not to a part of the picture itself, a
-  drawing program's own) left out. A script runs in the browser of whoever opens a page it is on, the manager included, so it is a
-  permission of its own, and the manager reads that, granting it. The script may use `window.orillacart.api()` to
-  call the extension's routes. Plain JavaScript and CSS, as the package has them: a bundle built elsewhere is a
-  file like any other.
+  The file is written under the site's uploads when the extension is enabled, with a name that carries a hash of
+  its content, so a change is a new URL; it is sent with `Cache-Control: no-cache`, so a browser asks again on each
+  use (a 304 while the file is there) and a file taken down is not kept in use.
 
   The folder (`uploads/orillacart/extensions/`) carries an `.htaccess` that lets Apache serve only the files the
   shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script, and runs no
@@ -1163,11 +1133,11 @@ template_data "storefront/product.html.twig" fn(context) {
   The paths follow the site's uploads folder; the one Site Health shows is the site's own.
 
   What is in the folder follows what runs: enabling an extension writes all the files it may serve and removes the
-  rest, so a file the new version dropped, or a script no longer granted, is not served from its old address;
-  switching it off, its being stopped or uninstalled takes its files down. Pages only read what is there. Switching
-  the plugin on or updating it writes every extension's files again; switching it off removes them. What the shop
-  could not change (PHP may not write to a file or folder there) is said when you enable or disable, and named in
-  Site Health, which makes the folder right again each time it looks. A CDN or caching proxy in front of the site keeps its own copies: purge
+  rest, so a file the new version dropped is not served from its old address; switching it off, its being stopped
+  or uninstalled takes its files down. Pages only read what is there. Switching the plugin on or updating it
+  writes every extension's files again; switching it off removes them. What the shop could not change (PHP may not
+  write to a file or folder there) is said when you enable or disable, and named in Site Health, which makes the
+  folder right again each time it looks. A CDN or caching proxy in front of the site keeps its own copies: purge
   `uploads/orillacart/extensions/` there when you switch an extension off, or let it keep them only as
   `Cache-Control` says.
 
@@ -1313,7 +1283,7 @@ orders is erased in parts), so it forgets what is there and passes over what is 
 it tried again, five times over about an hour and a half; after the last, or after any other failure (a worker
 that stopped too), the job is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
 not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's
-name. An extension written for these says `language: 2`.
+name.
 
 ## 12. Background work
 
@@ -1348,7 +1318,7 @@ every "daily" fn() {
   | `order_refunded`                                                 | `[order_number, amount, in_full]`: the amount as decimal text, and whether the order is now refunded in full         |
   | `order_note_added`                                               | `[order_number, note, for_customer]`                                                                                 |
   | `order_needs_attention`                                          | `[order_number, reason]`                                                                                             |
-  | `agent_checkout_completed` (`language: 3`)                       | `[order_number, platform]`: a buyer placed the order an AI agent prepared; the platform as in the order's `source` |
+  | `agent_checkout_completed`                                       | `[order_number, platform]`: a buyer placed the order an AI agent prepared; the platform as in the order's `source` |
   | `product_changed`                                                | `[product_id]`                                                                                                       |
   | `stock_changed`                                                  | `[item, before, after]`: the item as `"product:12"` or `"variation:34"`, how many could be sold before and after (null: stock did not limit it) |
   | `cart_item_added`                                                | `[product_id, variation_id, quantity_added, customer_id]` (null for no variation, or a guest)                         |
@@ -1585,9 +1555,9 @@ fn posted() {
   something else elsewhere), `_n("one", "many", count)` and `_nx("one", "many", count, "context")`. The words
   must be written in the call: `__(name)` is refused by the check, since nothing could list such words for a
   translator. Put values in after translating, with `|replace`, so the translator sees the whole sentence.
-- Templates mark theirs the same way: `{{ __("Thanks") }}`, `{{ _n("%d day", "%d days", days)|replace({"%d":
-  days}) }}`. In an extension's templates, and its overrides of the shop's, these read the extension's
-  translations first.
+- Templates write theirs in double quotes: `{{ "Thanks" }}`, read from the extension's translations first. A
+  plural or a sentence with a value in it is the script's: `_n("%d day", "%d days", days)|replace({"%d": days})`,
+  handed to the template as a value.
 - What the declarations say to people needs nothing: the extension's `name`; a setting's `label`, `help` and
   choices; a provider's `name`; a column's, filter's and order action's `label`; a checkout field's `label`,
   `help` and choices; a field's `label` and `help`; a product block's `title` and `description`. An assistant
@@ -1611,7 +1581,7 @@ fn posted() {
 - **Check.** Saving a file runs the static check; the findings show beside the editor with line and column, and
   the extension cannot be enabled until they are gone. The check refuses unknown names and functions, wrong
   argument counts, unknown filters and tests, a host function the `needs` do not cover, a handler a contract
-  requires that is missing, and templates that do not compile.
+  requires that is missing, and templates that do not read (§10).
 - **Console.** The Extensions screen runs any top-level function with arguments you type and shows the result or
   the failure plus the budget used. An enabled extension runs the files it was enabled with, under the permissions,
   hosts and settings granted then; a draft or a disabled extension runs its saved files with nothing granted (no
@@ -1624,14 +1594,11 @@ fn posted() {
   those files too.
 - **Recent runs.** Each handler call and console run is logged with how it ended and the budget it used, kept
   as long as the shop keeps its history; the screen shows the latest.
-- **Overrides.** A `templates/<name>` file that replaces one of the shop's templates says so, compares against
-  the shop's own on request, and is marked stale once a release changes the original, so the change can be
-  brought over.
 - **Tests.** An extension declares its own tests and runs them from the Console's *Run tests* button, from VS
   Code, from `POST /extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.
 - **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. Changing
-  `needs` later asks again. An extension with templates (any file under `templates/`, any `.twig`) or files under `assets/` prints HTML and
-  script into pages others view, so it is enabled only by a user who may publish raw HTML (`unfiltered_html`: an
+  `needs` later asks again. An extension with templates (any file under `templates/`), patterns or files under `assets/` prints
+  HTML into pages others view, and code into its frames, so it is enabled only by a user who may publish raw HTML (`unfiltered_html`: an
   administrator, a super admin on a network); a shop manager writes and tests it, and asks one to enable it.
 - **Export and import.** An extension travels as a zip of its files, with an `extension.json` naming it and
   carrying its translations: Export downloads one, Import installs one (or the JSON file of before), as do

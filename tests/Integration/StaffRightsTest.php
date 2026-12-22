@@ -237,14 +237,14 @@ final class StaffRightsTest extends RestTestCase
             route POST "/slips" { right: orders } fn(request) { return { made: true } }
             route POST "/prices" { right: catalog } fn(request) { return { made: true } }
             route GET "/all" fn(request) { return { all: true } }
-            admin_page "/slips" { title: "Slips", template: "slips.html.twig", right: view_orders } fn(request) { return { manager: request.user.manager } }
-            admin_page "/owner" { title: "Owner", template: "slips.html.twig" } fn(request) { return { manager: request.user.manager } }
+            admin_page "/slips" { title: "Slips", template: "slips.html", right: view_orders } fn(request) { return { manager: request.user.manager } }
+            admin_page "/owner" { title: "Owner", template: "slips.html" } fn(request) { return { manager: request.user.manager } }
             assistant_tool "desk_count_slips" { description: "Counts the slips.", read_only: true, right: view_orders; fn run(input, call) { return { slips: 0 } } }
             assistant_tool "desk_owner_only" { description: "For the owner.", read_only: true; fn run(input, call) { return {} } }
             OCS;
         $this->actAs('administrator');
         try {
-            self::assertSame(201, $this->request('POST', '/extensions', ['id' => 'desk', 'name' => 'Desk', 'files' => ['main.ocs' => $script, 'templates/slips.html.twig' => '<p>{{ manager ? "yes" : "no" }}</p>']], nonce: true)->get_status());
+            self::assertSame(201, $this->request('POST', '/extensions', ['id' => 'desk', 'name' => 'Desk', 'files' => ['main.ocs' => $script, 'templates/slips.html' => '<p>{{#manager}}yes{{/manager}}{{^manager}}no{{/manager}}</p>']], nonce: true)->get_status());
             $enabled = $this->request('POST', '/extensions/desk/enable', [], nonce: true);
             self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
             $GLOBALS['wp_rest_server'] = null;

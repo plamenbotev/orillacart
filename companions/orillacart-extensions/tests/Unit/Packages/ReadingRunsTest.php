@@ -85,10 +85,6 @@ final class ReadingRunsTest extends TestCase
             {
                 return [$this->p];
             }
-            public function enabled(): array
-            {
-                return [$this->p];
-            }
             public function find(string $slug): ?Package
             {
                 return $slug === $this->p->slug() ? $this->p : null;

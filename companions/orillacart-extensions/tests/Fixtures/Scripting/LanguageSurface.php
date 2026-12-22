@@ -20,7 +20,8 @@ final class LanguageSurface
     public const string FILE = __DIR__ . '/language.txt';
     /**
      * The language as version 1 froze it, never rewritten: `language.txt` follows the code, and is as easy to edit
-     * or delete as the code is, so what must not break is measured against this.
+     * or delete as the code is, so what must not break is measured against this. Frozen anew on 2026-12-22, when
+     * design 83 took Twig out of extensions before any shop ran one (Language).
      */
     public const string FIRST = __DIR__ . '/language-1.txt';
 

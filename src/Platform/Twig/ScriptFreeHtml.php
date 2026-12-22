@@ -11,9 +11,7 @@ namespace OrillaCart\Platform\Twig;
  * not open (a slot's `</form>` cannot end the shop's checkout form).
  *
  * Kept: the elements, attributes and addresses PlainHtml names; a `<script>` only as data (`application/json`,
- * `application/ld+json`) or as the extension's own file that `asset()` printed (an address it served this
- * request, `defer` and nothing else); a `<link>` only as the extension's own stylesheet that `asset()` printed,
- * written anew from that address; a block's comment (`<!-- wp:… -->`) with its attributes written anew; a
+ * `application/ld+json`); a block's comment (`<!-- wp:… -->`) with its attributes written anew; a
  * `style` attribute's declarations that PlainHtml allows. Taken out, with what they hold: scripts that are not
  * kept, styles (a stylesheet is a file of the package), frames, `<template>`, `<noscript>`, `<title>`,
  * MathML and `<foreignObject>`. Any other element not allowed goes and what it holds stays, cleaned.
@@ -25,24 +23,6 @@ final class ScriptFreeHtml
 {
     /** Elements taken out with everything they hold: what they hold is not shown as it stands, or not as HTML. */
     private const array WHOLE = ['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'IFRAME', 'NOEMBED', 'NOFRAMES', 'XMP', 'OBJECT', 'EMBED', 'APPLET', 'MATH', 'FOREIGNOBJECT', 'HEAD'];
-
-    /** @var array<string, array<string, true>> by extension, the scripts asset() printed, by address: the scripts that run */
-    private static array $served = [];
-
-    /** A script asset() printed for the extension (ExtensionAssetsExtension): its tag is the one that stays as it is. */
-    public static function allow(string $url, string $extension): void
-    {
-        self::$served[$extension][$url] = true;
-    }
-
-    /** @var array<string, array<string, true>> by extension, the stylesheets asset() printed, by address */
-    private static array $styled = [];
-
-    /** A stylesheet asset() printed for the extension (`assets: serve`): the one `<link>` that stays, and only as that. */
-    public static function allowStyle(string $url, string $extension): void
-    {
-        self::$styled[$extension][$url] = true;
-    }
 
     /** The piece as it may reach the page; `$extension` is whose template printed it (its own data attributes stay). */
     public static function clean(string $html, ?string $extension = null): string
@@ -92,12 +72,6 @@ final class ScriptFreeHtml
         $name = $html ? strtolower($tag) : (string) $processor->get_qualified_tag_name();
         if ($processor->is_tag_closer()) {
             return PlainHtml::element($tag, $picture) && ($html || $picture) ? '</' . $name . '>' : '';
-        }
-        if ($html && $tag === 'SCRIPT' && self::served($processor, $extension)) {
-            return '<script src="' . self::text((string) $processor->get_attribute('src')) . '" defer></script>';
-        }
-        if ($html && $tag === 'LINK' && self::styled($processor, $extension)) {
-            return '<link rel="stylesheet" href="' . self::text((string) $processor->get_attribute('href')) . '">';
         }
         $kept = ($html || $picture) && PlainHtml::element($tag, $picture) && ($tag !== 'SCRIPT' || !$html || self::data($processor));
         if ($kept && $html && $tag === 'SCRIPT' && str_contains($processor->get_modifiable_text(), '<')) {
@@ -211,26 +185,6 @@ final class ScriptFreeHtml
         }
 
         return $out;
-    }
-
-    /** Whether the script is one asset() printed for this extension: the address it served, `defer`, nothing else, nothing inside. */
-    private static function served(\WP_HTML_Processor $processor, ?string $extension): bool
-    {
-        $src = $processor->get_attribute('src');
-        $names = $processor->get_attribute_names_with_prefix('') ?? [];
-        sort($names);
-
-        return $extension !== null && \is_string($src) && isset(self::$served[$extension][$src]) && $names === ['defer', 'src'] && $processor->get_modifiable_text() === '';
-    }
-
-    /** Whether the link is the stylesheet asset() printed for this extension: the address it served, as a stylesheet, nothing else. */
-    private static function styled(\WP_HTML_Processor $processor, ?string $extension): bool
-    {
-        $href = $processor->get_attribute('href');
-        $names = $processor->get_attribute_names_with_prefix('') ?? [];
-        sort($names);
-
-        return $extension !== null && \is_string($href) && isset(self::$styled[$extension][$href]) && $names === ['href', 'rel'] && $processor->get_attribute('rel') === 'stylesheet';
     }
 
     /** A data script's JSON written anew, with no "[" or "-" left to read as a shortcode or a comment's end; null when it is not JSON. */

@@ -108,7 +108,8 @@ final class HostStrictnessTest extends TestCase
         yield 'a name without a dot' => ['http: ["localhost"]', 'http lists hosts by name'];
         yield 'a host and a port' => ['http: ["api.example.com:8443"]', 'http lists hosts by name'];
         yield 'a name with a space' => ['http: ["api.example.com evil.example"]', 'http lists hosts by name'];
-        yield 'a level templates has not' => ['templates: nonsense', 'templates has no "nonsense": it is asked for as override'];
+        yield 'templates, which is not asked for' => ['templates: override', 'An extension cannot ask for "templates"'];
+        yield 'a level assets has not' => ['assets: scripts', 'assets has no "scripts": it is asked for as serve'];
     }
 
     #[DataProvider('hosts')]

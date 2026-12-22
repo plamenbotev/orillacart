@@ -11,7 +11,6 @@ use OrillaCart\Packages\Application\ListedExtensions;
 use OrillaCart\Packages\Application\RunningExtensions;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Packages\Domain\PackageStates;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Shared\Persistence\OnceKept;
@@ -53,18 +52,6 @@ final readonly class DoctrinePackageRepository implements PackageRepository, Pac
     {
         /** @var list<Package> */
         return $this->entityManager->getRepository(Package::class)->findBy([], ['name' => 'ASC']);
-    }
-
-    public function enabled(): array
-    {
-        try {
-            /** @var list<Package> */
-            return $this->entityManager->getRepository(Package::class)->findBy(['state' => PackageState::Enabled], ['slug' => 'ASC']);
-        } catch (TableNotFoundException) {
-            // Asked on every request, so also on one that comes before the shop's tables are there (files newer
-            // than the database, until an administrator's request upgrades it): no extension runs yet.
-            return [];
-        }
     }
 
     public function find(string $slug): ?Package

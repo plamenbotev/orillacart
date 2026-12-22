@@ -16,12 +16,18 @@ interface ExtensionFrames
     /**
      * The frame, ready to print.
      *
-     * @param string $html  the screen, as the extension's template printed it (cleaned of inline code already)
-     * @param string $title what the frame is called for a screen reader
-     * @param string $name  the extension's name, which the admin puts before the screen's notices
+     * @param string       $html  the screen, as the extension's template printed it (cleaned already)
+     * @param string       $title what the frame is called for a screen reader
+     * @param string       $name  the extension's name, which the admin puts before the screen's notices
+     * @param list<string> $files the extension's files under assets/ the frame loads: its scripts and stylesheets
      */
-    public function render(string $extension, string $html, string $title, string $name): string;
+    public function render(string $extension, string $html, string $title, string $name, array $files = []): string;
 
-    /** The document a frame holds: the HTML with the admin's styles, the bridge, and the policy that holds it. */
-    public function document(string $extension, string $html): string;
+    /**
+     * The document a frame holds: the HTML with the admin's styles, the bridge, the extension's files it names, and
+     * the policy that holds it. Only the shop writes it: no extension's code is part of what is cleaned.
+     *
+     * @param list<string> $files as render()'s
+     */
+    public function document(string $extension, string $html, array $files = []): string;
 }

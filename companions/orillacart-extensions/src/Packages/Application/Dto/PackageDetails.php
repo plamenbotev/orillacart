@@ -15,8 +15,6 @@ final readonly class PackageDetails
      *                                                                              when they compile
      * @param bool|list<string>                                      $contents      the files with every content (true),
      *                                                                              with these paths' only, or none (false)
-     * @param array<string, string>                                  $currentHashes by path, the hash of the shop's
-     *                                                                              template an override replaces now
      * @param list<array<string, mixed>>|null                        $settings      the declared settings, shown values
      * @param list<string>|null                                      $findings      what the static check says
      * @param list<array{method: string, path: string, who: string}>|null $routes  the routes, when they compile
@@ -26,7 +24,6 @@ final readonly class PackageDetails
     public function __construct(
         public array $needs,
         public bool|array $contents,
-        public array $currentHashes,
         public ?array $settings,
         public ?array $findings,
         public ?array $routes,

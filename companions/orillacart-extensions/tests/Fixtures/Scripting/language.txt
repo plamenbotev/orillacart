@@ -1,6 +1,7 @@
-version 5
+version 1
 declaration admin_page = named
 declaration admin_page handler = given 1
+declaration admin_page option assets
 declaration admin_page option right
 declaration admin_page option template
 declaration admin_page option title
@@ -104,7 +105,6 @@ declaration price_adjuster fn adjust = given 1
 declaration price_adjuster requires fn adjust
 declaration product_block = named
 declaration product_block fn render = given 2
-declaration product_block option assets
 declaration product_block option description
 declaration product_block option title
 declaration product_block requires fn render
@@ -143,7 +143,6 @@ declaration shipping_method option name
 declaration shipping_method requires fn quote
 declaration site_block = named
 declaration site_block fn render = given 2
-declaration site_block option assets
 declaration site_block option description
 declaration site_block option editor
 declaration site_block option inner
@@ -153,9 +152,6 @@ declaration site_block requires fn render
 declaration slot = named
 declaration slot handler = given 1
 declaration slot option template
-declaration template_data = named
-declaration template_data handler = given 1
-declaration template_data requires handler
 declaration test = named
 declaration test handler = given 0
 declaration test option http
@@ -245,6 +241,7 @@ function fields.of = 2 to 2 arguments, needs nothing
 function fields.set = 4 to 4 arguments, needs nothing
 function home.line = 1 to 3 arguments, needs nothing
 function home.tile = 2 to 4 arguments, needs nothing
+function html.clean = 1 to 1 arguments, needs nothing
 function html.escape = 1 to 1 arguments, needs nothing
 function http.delete = 1 to 2 arguments, needs http
 function http.get = 1 to 2 arguments, needs http
@@ -288,6 +285,7 @@ function payment.refund_done = 1 to 1 arguments, needs nothing
 function payment.refund_pending = 1 to 1 arguments, needs nothing
 function payment.refunded = 3 to 6 arguments, needs nothing
 function price.adjustment = 2 to 4 arguments, needs nothing
+function price.text = 1 to 1 arguments, needs nothing
 function refused = 1 to 2 arguments, needs nothing
 function regex.find = 2 to 2 arguments, needs nothing
 function regex.find_all = 2 to 2 arguments, needs nothing
@@ -344,6 +342,7 @@ function url.decode = 1 to 1 arguments, needs nothing
 function url.encode = 1 to 1 arguments, needs nothing
 function url.query = 1 to 1 arguments, needs nothing
 function values = 1 to 1 arguments, needs nothing
+function view = 1 to 2 arguments, needs nothing
 function webhook.verify = 3 to 3 arguments, needs nothing
 keyword and
 keyword assert
@@ -395,10 +394,10 @@ limit route_cache_longest_seconds = 3600
 limit search_reach = 10000
 limit seconds = 2
 limit steps = 100000
-limit template_loop_turns = 100000
-limit template_range = 10000
-limit template_seconds = 2
-limit template_text_bytes = 1048576
+limit template_bytes = 2000000
+limit template_partials_deep = 8
+limit template_sections_deep = 16
+limit template_steps = 100000
 limit webhook_tolerance_seconds = 300
 options cache.remember = seconds
 options http.delete = query, json, body, form, headers, timeout
@@ -419,7 +418,6 @@ options shop.products.add_variation = options, price, sku, sale_price, stock
 options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids
 options shop.products.search = sku, words, category_id, limit, page
 options url.query = key
-permission assets: scripts
 permission assets: serve
 permission customers: create
 permission customers: read
@@ -431,7 +429,6 @@ permission orders: write
 permission products: publish
 permission products: read
 permission products: write
-permission templates: override
 schedule daily
 schedule hourly
 schedule twicedaily

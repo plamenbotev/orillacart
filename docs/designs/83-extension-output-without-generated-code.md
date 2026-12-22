@@ -1,6 +1,7 @@
 # 83. What extensions show: no generated code, and none of their code in the shop's pages
 
-Status: decided 2026-12-22, planned (PLAN 1275–1287), to be built after design 82. The owner's rule for every choice
+Status: decided 2026-12-22. The server's side is built (PLAN 1275–1279): extensions' templates, no Twig in the
+companion, no extension code in the shop's pages. The frames (PLAN 1280–1286) are next. The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -31,15 +32,23 @@ shut. This design removes the doors instead:
   - print the current item (`{{ . }}`);
   - include a partial of the extension's own package.
 - **What it cannot do:** expressions, filters, calls, raw output, or including anything outside its own package.
-- **The script prepares every value.** It formats with the script language's own filters, such as `|money`,
-  `|date` and `|map`. Those filters and the `|` operator stay exactly as they are; only templates have none. Each
+- **The script prepares every value.** It formats with the script language's own filters (`|replace`, `|map`,
+  `|round`…) and functions. Those filters and the `|` operator stay exactly as they are; only templates have none.
+  Money is the exception that needs no preparing: a template prints it as the shop writes prices, in the currency
+  it is in, and `price.text(amount)` writes it the same way for a sentence the script makes. Both call the shop's
+  one writer of prices (`MoneyText`), which the shop's Twig `money` filter calls too.
+- **Words** a template shows are written in double quotes, `{{ "Add to cart" }}`, read from the extension's
+  translations and listed for translators with their line; a sentence with a value in it is the script's. Each
   rule then has one owner, and the checks and budget of scripts apply to it.
 - Anything conditional, such as "first", "on sale" or "out of stock", is a field the script sets.
 - HTML can be inserted only as the output of a host function that cleaned it.
 - **How it runs:**
-  - a template is parsed once into a tree and kept as signed data beside the scripts, as design 82 keeps them;
+  - a template is read from the files the extension was enabled with and parsed into a tree once a request (a tree
+    is plain data; there was nothing a signed store would add);
   - it is rendered by walking that tree, with every section repeat and every value printed counted against the
     run's budget;
+  - a render a script asks for (`view()`, `respond.html`) counts against the run's budget; one the shop asks for (a
+    slot, a page, an admin screen) has 100 000 steps and 2 MB of HTML of its own; partials nest at most 8 deep;
   - nothing is compiled, written as code or included.
 - **Emails** from extensions use the same templates, inside the shop's email layout.
 - **Admin screens** use the same templates for the frame's document, so there is one template language
@@ -53,8 +62,11 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 
 ## Plain output in the shop's page
 
-- **No JavaScript from extensions.** The `assets: scripts` permission goes, and `asset()` prints no script
-  outside a frame.
+- **No JavaScript from extensions.** The `assets: scripts` permission goes, and so does `asset()`: nothing prints
+  an extension's file into a shop's page. Files under `assets/` are served (with `assets: serve`) for the frames
+  only: an admin screen names its scripts and stylesheets in its declaration (`assets: ["screen.js"]`), and a
+  block's editor its script; the check says when a file named is not the extension's. An SVG is always served
+  cleaned, and one that does more than draw is not served.
 - **No extension stylesheets.** Plain HTML is styled by the theme, WordPress's block classes, and `style`
   attributes as the HTML cleaning allows them. An extension that wants its own design uses a frame.
 - HTML stays cleaned by the existing allow-list.
@@ -142,7 +154,8 @@ its slot, so container queries inside it see the real space.
 
 ## Checks
 
-- A PHPStan rule: nothing in the companion names Twig.
+- Nothing in the companion names Twig: a deptrac layer of the companion's Platform without Twig among its rights
+  (the other layers had none already). A deptrac rule rather than a PHPStan one, as the PDF library is held.
 - Tests over every place plain extension HTML reaches: no `<script>`, `<link>` or `<style>`, and style attributes
   only as the cleaning allows.
 - The template interpreter tested against the same budget limits as scripts, with escaping checked in text and in
@@ -158,10 +171,22 @@ its slot, so container queries inside it see the real space.
 There are no production shops. Extensions written for Twig and direct frame scripts are rewritten, starting with
 the examples, the guide and the book's script course.
 
+## Decided while building (2026-12-22)
+
+- **The mirrored DOM is our own**, not worker-dom: worker-dom is below 1.0 and has had one release since 2023.
+  Ours is a small stand-in document in the worker and an applier in the shop's script, with the allow-list as
+  its only gate (PLAN 1286).
+- **`template_data` goes.** It added the extension's values to the shop's own Twig templates; with templates that
+  are the plugin's code and extensions that add only through slots and blocks, it had no place. The fields
+  extensions keep on records stay readable to the shop's templates (`ext.<extension>.product…`).
+- **The language's freeze starts again.** No shop runs an extension yet, so the language as it stands after this
+  design is frozen anew as version 1 (`language-1.txt`), and the versions 1 to 5 before it are gone.
+- **The storefront bridge** carries, besides the extension's own routes (with the shopper's nonce), adding to
+  cart, opening a page of the site and fitting the frame's height:
+  - opening the mini-cart (the theme's cart drawer, through the `orillacart:open-mini-cart` event);
+  - showing a notice, as plain text, in the shop's notice area;
+  - reading which product or category the page shows.
+
 ## Open points
 
-- Whether to use worker-dom (Apache-2.0) for the mirrored DOM or write our own; either way, the allow-list is
-  ours (PLAN 1286).
-- The first list of storefront bridge actions: opening the mini-cart, showing a notice, reading which product the
-  page shows.
 - Embeds such as video players and maps: later, from a short list of providers, each in a frame of its own.

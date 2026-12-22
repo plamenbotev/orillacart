@@ -68,7 +68,7 @@ final readonly class PackageView
     public static function shown(Package $package, PackageDetails $details): self
     {
         $contents = $details->contents;
-        $files = $contents === false ? null : array_map(static fn(PackageFile $file): PackageFileView => PackageFileView::fromFile($file, $details->currentHashes[$file->path()] ?? null, $contents === true || \in_array($file->path(), $contents, true)), $package->files());
+        $files = $contents === false ? null : array_map(static fn(PackageFile $file): PackageFileView => PackageFileView::fromFile($file, $contents === true || \in_array($file->path(), $contents, true)), $package->files());
 
         return self::of($package, $details->needs, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight);
     }

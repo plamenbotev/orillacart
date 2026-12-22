@@ -34,7 +34,7 @@ use Twig\Node\SetNode;
 use Twig\NodeVisitor\NodeVisitorInterface;
 
 /**
- * In an extension's template, `range` and `..`, `number_format`, `format`, `replace` and `~` become
+ * In an untrusted folder's template, `range` and `..`, `number_format`, `format`, `replace` and `~` become
  * TemplateBudgetExtension's capped ones, every `for` turn, macro call and arrow function call counts against the
  * render's budget, every `set` checks the memory, and the template's body and each block nest. It
  * runs after the sandbox has seen the names, so the policy allows them as the template wrote them. The plugin's
@@ -91,7 +91,7 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
         }
         if ($node instanceof FilterExpression && \in_array($node->getAttribute('name'), self::FILTERS, true) && ($value = $node->getNode('node')) instanceof AbstractExpression) {
             $name = TemplateBudgetExtension::PREFIX . $node->getAttribute('name');
-            $filter = $env->getFilter($name) ?? throw new SyntaxError('The extensions\' template budget is not available here.', $line, $node->getSourceContext());
+            $filter = $env->getFilter($name) ?? throw new SyntaxError('The untrusted templates\' budget is not available here.', $line, $node->getSourceContext());
 
             return new FilterExpression($value, $filter, $node->getNode('arguments'), $line);
         }
@@ -109,7 +109,7 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
             return new Nodes($after);
         }
         // A macro is its template's too: a file of macros the shop's templates import runs without being shown,
-        // so its macros nest as its blocks would (on the clock, and counted as the extension's taking part).
+        // so its macros nest as its blocks would (on the clock, and counted as the untrusted template's taking part).
         if ($node instanceof MacroNode) {
             $node->setNode('body', new Nodes([self::statement('nest();' . "\n" . 'try {', $line), self::tick($line), $node->getNode('body'), self::raw('} finally { $this->env->getExtension(' . var_export(TemplateBudgetExtension::class, true) . ')->unnest(); }', $line)]));
 
@@ -151,7 +151,7 @@ final class TemplateBudgetVisitor implements NodeVisitorInterface
 
     private static function function(Environment $env, string $name, Node $node): \Twig\TwigFunction
     {
-        return $env->getFunction(TemplateBudgetExtension::PREFIX . $name) ?? throw new SyntaxError('The extensions\' template budget is not available here.', $node->getTemplateLine(), $node->getSourceContext());
+        return $env->getFunction(TemplateBudgetExtension::PREFIX . $name) ?? throw new SyntaxError('The untrusted templates\' budget is not available here.', $node->getTemplateLine(), $node->getSourceContext());
     }
 
     /** A statement counting one turn. */
