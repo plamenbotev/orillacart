@@ -914,6 +914,7 @@ OrillaCart\Extension\Registry::transactions(): OrillaCart\Extension\Data\Transac
 OrillaCart\Extension\Registry::untrustedTemplates(OrillaCart\Extension\Storefront\UntrustedTemplateFolders $folders): void
 OrillaCart\Extension\Registry::version(): int
 OrillaCart\Extension\Registry::web(): OrillaCart\Extension\Web\Requests
+OrillaCart\Extension\Registry::words(OrillaCart\Extension\Translation\HoldsWords $holder, bool $ownScreen = optional): OrillaCart\Extension\Translation\Words
 OrillaCart\Extension\Rest\Access is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Rest\Access::$name: string readonly
 OrillaCart\Extension\Rest\Access::$value: string readonly
@@ -1268,6 +1269,35 @@ OrillaCart\Extension\Tax\TaxedOrder::$taxes: array readonly
 OrillaCart\Extension\Tax\TaxedOrder::__construct(int $number, string $currency, string $date, OrillaCart\Extension\Tax\TaxAddress $shipFrom, OrillaCart\Extension\Tax\TaxAddress $shipTo, array $lines, array $taxes, ?int $customerId = optional, ?string $exemption = optional, ?string $reference = optional): mixed
 OrillaCart\Extension\TestsSettings is interface
 OrillaCart\Extension\TestsSettings::test(OrillaCart\Extension\Settings $settings): ?string
+OrillaCart\Extension\Translation\HoldsWords is interface
+OrillaCart\Extension\Translation\HoldsWords::ids(int $after, int $limit): array
+OrillaCart\Extension\Translation\HoldsWords::label(): string
+OrillaCart\Extension\Translation\HoldsWords::name(): string
+OrillaCart\Extension\Translation\HoldsWords::words(int $id): ?OrillaCart\Extension\Translation\WordList
+OrillaCart\Extension\Translation\Language is final readonly class
+OrillaCart\Extension\Translation\Language::$forms: int readonly
+OrillaCart\Extension\Translation\Language::$locale: string readonly
+OrillaCart\Extension\Translation\Language::$name: string readonly
+OrillaCart\Extension\Translation\Language::__construct(string $locale, string $name, int $forms): mixed
+OrillaCart\Extension\Translation\Word is final readonly class
+OrillaCart\Extension\Translation\Word::$key: string readonly
+OrillaCart\Extension\Translation\Word::$label: string readonly
+OrillaCart\Extension\Translation\Word::$multiline: bool readonly
+OrillaCart\Extension\Translation\Word::$plural: ?string readonly
+OrillaCart\Extension\Translation\Word::$text: string readonly
+OrillaCart\Extension\Translation\Word::__construct(string $key, string $text, string $label, ?string $plural = optional, bool $multiline = optional): mixed
+OrillaCart\Extension\Translation\WordList is final readonly class
+OrillaCart\Extension\Translation\WordList::$title: string readonly
+OrillaCart\Extension\Translation\WordList::$words: array readonly
+OrillaCart\Extension\Translation\WordList::__construct(string $title, OrillaCart\Extension\Translation\Word ...$words): mixed
+OrillaCart\Extension\Translation\Words is interface
+OrillaCart\Extension\Translation\Words::changed(int $id): void
+OrillaCart\Extension\Translation\Words::forget(int $id): void
+OrillaCart\Extension\Translation\Words::languages(): array
+OrillaCart\Extension\Translation\Words::plural(int $id, string $key, int $count): ?string
+OrillaCart\Extension\Translation\Words::save(int $id, array $translations): void
+OrillaCart\Extension\Translation\Words::text(int $id, string $key): ?string
+OrillaCart\Extension\Translation\Words::translations(int $id): array
 OrillaCart\Extension\Version is final class
 OrillaCart\Extension\Version::CURRENT const
 OrillaCart\Extension\Web\Answer is final readonly class

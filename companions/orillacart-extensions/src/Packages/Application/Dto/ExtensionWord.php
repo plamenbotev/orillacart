@@ -11,9 +11,6 @@ namespace OrillaCart\Packages\Application\Dto;
  */
 final readonly class ExtensionWord
 {
-    /** The translations table's field of a word's first form; `word.<key>-<n>` holds its other plural forms. */
-    public const string FIELD = 'word.';
-
     /**
      * @param list<string> $where `main.ocs, line 12`, `settings: merchant_id, label`
      */
@@ -33,12 +30,6 @@ final readonly class ExtensionWord
     public static function keyOf(string $text, ?string $plural = null, string $context = ''): string
     {
         return substr(hash('sha256', $context . "\x04" . $text . ($plural === null ? '' : "\x00" . $plural)), 0, 16);
-    }
-
-    /** The field of one of its forms in the translations table. */
-    public static function field(string $key, int $form = 0): string
-    {
-        return self::FIELD . $key . ($form === 0 ? '' : '-' . $form);
     }
 
     /** The same word, also standing in these places. */

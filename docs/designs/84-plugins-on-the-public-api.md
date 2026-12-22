@@ -13,7 +13,8 @@ events of a plugin's own (1300);
 facts of the shop and of the page shown (1309);
 jobs that give up, limits, safe calls out, sealed settings (1310);
 the shop's cleaning of HTML and SVG, with word of what it took out (1311);
-routes finished, and the assistant (1312).
+routes finished, and the assistant (1312);
+words the owner translates (1313).
 
 ## Why
 
@@ -108,6 +109,9 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   `#[Tool]`. The assistant's call goes through the shop's HTTP kernel as its own routes' do. A route answers a status, a
   file, a text or a redirect; its headers are an allow-list. The run-time routes of scripts stay where they are until the
   scripts' addresses move (1305).
+- **Words the owner translates** (1313): a plugin says which of its things have words; the shop keeps the translations in
+  its own table under the plugin's name for them, gives them to WPML's translators and takes them back, and shows them
+  under Settings → Advanced. Script extensions are one such plugin, with a screen of their own.
 - **Staff rights** of the plugin's own, such as "Manage bookings" (decided by the owner, 2026-12-22): named under the
   plugin's prefix, listed on the roles screen beside the shop's, and held by no role but the full manager's until the
   owner gives them. A plugin cannot change or give out the shop's own rights.

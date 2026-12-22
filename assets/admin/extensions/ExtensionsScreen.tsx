@@ -19,10 +19,6 @@ import {
 	useSettled,
 } from '../shared/query';
 import {
-	TranslationFields,
-	type ContentLanguage,
-} from '../shared/Translations';
-import {
 	Badge,
 	DataTable,
 	EmptyState,
@@ -36,6 +32,7 @@ import {
 } from '../shared/ui';
 import { useForm } from '../shared/useForm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
+import { WordsForm } from '../shared/WordsForm';
 import {
 	checkExtension,
 	checkFiles,
@@ -74,7 +71,6 @@ import {
 	type ExtensionRun,
 	type ExtensionSetting,
 	type ExtensionVersion,
-	type ExtensionWords,
 	type Finding,
 	type RecordingSummary,
 	type Reference,
@@ -1640,8 +1636,8 @@ function Versions( {
 }
 
 /**
- * The extension's words in the site's other languages: each word with a field per language, a plural with one per
- * form the language has. Nothing on a site in one language, or for an extension without words.
+ * The extension's words in the site's other languages. Nothing on a site in one language, or for an extension without
+ * words.
  *
  * @param props
  * @param props.extension The extension.
@@ -1658,73 +1654,16 @@ function Translations( {
 		extension.id,
 		extension.updated_at
 	);
-	const shown =
-		useServer( key, () => fetchTranslations( extension.id ), {
-			onError: ( e ) => onError( errorMessage( e ) ),
-		} ).data ?? null;
-	const words = useForm( translationsOf( shown ), {
+	const shown = useServer( key, () => fetchTranslations( extension.id ), {
 		onError: ( e ) => onError( errorMessage( e ) ),
-	} );
-	const edited = words.draft;
-	const busy = words.busy;
+	} ).data;
 	if (
-		shown === null ||
+		shown === undefined ||
 		shown.languages.length === 0 ||
 		shown.words.length === 0
 	) {
 		return null;
 	}
-	const save = () => {
-		void words
-			.save( ( sent ) => saveTranslations( extension.id, sent ), {
-				form: ( answer ) => translationsOf( answer ),
-				saved: __( 'Translations saved.', 'orillacart' ),
-			} )
-			.then( ( answer ) => {
-				if ( answer !== undefined ) {
-					remember( key, answer );
-				}
-			} );
-	};
-	const languages = ( forms: number ): ContentLanguage[] =>
-		shown.languages
-			.filter( ( language ) => language.forms > forms )
-			.map( ( language ) => ( {
-				code: language.locale,
-				locale: language.locale,
-				name: language.name,
-				default: false,
-			} ) );
-	/**
-	 * Takes one form of a word in each language, keeping each language's forms as many as it has.
-	 *
-	 * @param word  The word.
-	 * @param form  Which of its forms.
-	 * @param value The form by locale.
-	 */
-	const change = (
-		word: ExtensionWords[ 'words' ][ number ],
-		form: number,
-		value: Record< string, string >
-	) => {
-		const next = { ...( edited[ word.key ] ?? {} ) };
-		for ( const language of shown.languages ) {
-			const count = word.plural === null ? 1 : language.forms;
-			if ( form >= count ) {
-				continue;
-			}
-			const forms = Array.from(
-				{ length: count },
-				( _, i ) => next[ language.locale ]?.[ i ] ?? ''
-			);
-			forms[ form ] = value[ language.locale ] ?? '';
-			next[ language.locale ] = forms;
-		}
-		words.edit( word.key, next );
-	};
-	const mostForms = Math.max(
-		...shown.languages.map( ( language ) => language.forms )
-	);
 	return (
 		<Section
 			title={ __( 'Translations', 'orillacart' ) }
@@ -1733,15 +1672,13 @@ function Translations( {
 				'orillacart'
 			) }
 		>
-			{ shown.words.map( ( word ) => {
-				const forms = word.plural === null ? 1 : mostForms;
-				return (
-					<div key={ word.key } className="oc-field">
-						<strong>
-							{ word.plural === null
-								? word.text
-								: `${ word.text } / ${ word.plural }` }
-						</strong>
+			<WordsForm
+				shown={ shown }
+				save={ ( sent ) => saveTranslations( extension.id, sent ) }
+				onSaved={ ( answer ) => remember( key, answer ) }
+				onError={ onError }
+				note={ ( word ) => (
+					<>
 						{ word.context !== '' && (
 							<span className="oc-muted">
 								{ ' ' }
@@ -1749,68 +1686,10 @@ function Translations( {
 							</span>
 						) }
 						<p className="oc-muted">{ word.where.join( '; ' ) }</p>
-						{ Array.from( { length: forms }, ( _, form ) => (
-							<TranslationFields
-								key={ form }
-								label={
-									word.plural === null
-										? word.text
-										: sprintf(
-												/* translators: 1: words, such as "%d items"; 2: the number of one of a language's plural forms */
-												__(
-													'%1$s, form %2$d',
-													'orillacart'
-												),
-												form === 0
-													? word.text
-													: word.plural,
-												form + 1
-											)
-								}
-								languages={ languages( form ) }
-								value={ Object.fromEntries(
-									Object.entries(
-										edited[ word.key ] ?? {}
-									).map( ( [ locale, values ] ) => [
-										locale,
-										values[ form ] ?? '',
-									] )
-								) }
-								onChange={ ( value ) =>
-									change( word, form, value )
-								}
-							/>
-						) ) }
-					</div>
-				);
-			} ) }
-			<div className="oc-actions">
-				<Button
-					variant="primary"
-					onClick={ save }
-					isBusy={ busy }
-					disabled={ busy }
-				>
-					{ __( 'Save translations', 'orillacart' ) }
-				</Button>
-			</div>
+					</>
+				) }
+			/>
 		</Section>
-	);
-}
-
-/**
- * The words' translations as the form holds them, by word.
- *
- * @param words The extension's words; null while they load.
- */
-function translationsOf(
-	words: ExtensionWords | null
-): Record< string, Record< string, string[] > > {
-	return Object.fromEntries(
-		( words?.words ?? [] ).map( ( word ) => [
-			word.key,
-			word.translations,
-		] )
 	);
 }
 

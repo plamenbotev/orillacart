@@ -1,5 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 
+import type { Word, Words, WordTranslations } from '../shared/words';
+
 import type { Recording } from './editor/replay';
 
 const BASE = '/orillacart/v1';
@@ -424,28 +426,13 @@ export const restoreVersion = ( id: string, number: number ) =>
 	} );
 
 /** One of the extension's words, with its forms in each other language. */
-export interface ExtensionWord {
-	key: string;
-	text: string;
-	plural: string | null;
+export interface ExtensionWord extends Word {
 	context: string;
 	/** Where it stands: `main.ocs, line 12`, `settings: merchant_id, label`. */
 	where: string[];
-	/** Its forms by locale: as many as the language has for a plural, one otherwise. */
-	translations: Record< string, string[] >;
 }
 
-/** A language to translate into, with how many plural forms it has. */
-export interface WordLanguage {
-	locale: string;
-	name: string;
-	forms: number;
-}
-
-export interface ExtensionWords {
-	languages: WordLanguage[];
-	words: ExtensionWord[];
-}
+export type ExtensionWords = Words< ExtensionWord >;
 
 export const fetchTranslations = ( id: string ) =>
 	apiFetch< ExtensionWords >( {
@@ -460,7 +447,7 @@ export const fetchTranslations = ( id: string ) =>
  */
 export const saveTranslations = (
 	id: string,
-	translations: Record< string, Record< string, string[] > >
+	translations: WordTranslations
 ) =>
 	apiFetch< ExtensionWords >( {
 		path: `${ BASE }/extensions/${ id }/translations`,

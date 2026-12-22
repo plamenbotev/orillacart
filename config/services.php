@@ -451,12 +451,13 @@ return static function (ContainerConfigurator $container): void {
             '../src/Search/Infrastructure/Doctrine/SqlParams.php',
             '../src/Shared/Persistence/FullTextQuery.php',
             '../src/Exchange/Application/JsonFile.php',
+            '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php',
             '../src/Shared/Files/CsvFile.php',
         ]);
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Exchange/Application/JsonFile.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
         ->public();
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\I18n;
 
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
 use OrillaCart\Translations\Application\ContentTranslations;
 use OrillaCart\Translations\Application\Dto\PackageString;
@@ -35,7 +36,7 @@ final class FakeTranslationService implements TranslationService
     {
         $records = new InMemoryTranslations()->in($transactions = new ImmediateTransactions());
 
-        return new TranslationPackages(new TaggedTranslationPackageSources([]), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()), $transactions);
+        return new TranslationPackages(new TaggedTranslationPackageSources([], new FixedExtensions()), new self(), new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages()), $transactions);
     }
 
     public function active(): bool

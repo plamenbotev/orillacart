@@ -83,6 +83,8 @@ final class Version
      * (Rest\Route), and with files, statuses, headers and redirects (Rest\Request::$files, Rest\Answer); routes the
      * assistant may call (Assistant\Tool), what a call would do in words (Assistant\DescribesCalls), and texts for it
      * to read (Registry::assistantText).
+     * 42: words of the add-on's own that the owner translates (Registry::words, Translation\HoldsWords,
+     * Translation\Words).
      */
     public const int CURRENT = 42;
 }

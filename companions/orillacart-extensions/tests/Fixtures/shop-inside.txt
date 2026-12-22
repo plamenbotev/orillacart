@@ -54,7 +54,6 @@ OrillaCart\Shared\Http\Routing\Route
 OrillaCart\Shared\Http\Routing\RouteDefinition
 OrillaCart\Shared\Http\Routing\Tool
 OrillaCart\Shared\Http\Security\Authorization
-OrillaCart\Shared\I18n\PluralForms
 OrillaCart\Shared\I18n\Translations
 OrillaCart\Shared\Lifecycle\Languages
 OrillaCart\Shared\Lifecycle\LifecycleListener
@@ -85,10 +84,3 @@ OrillaCart\Shared\WordPress\ScheduledTask
 OrillaCart\Shared\WordPress\ShopMenu
 OrillaCart\Shared\WordPress\SlotContent
 OrillaCart\Shared\WordPress\Transients
-OrillaCart\Translations\Application\ContentTranslations
-OrillaCart\Translations\Application\Dto\ContentLanguageView
-OrillaCart\Translations\Application\Dto\PackageString
-OrillaCart\Translations\Application\Dto\TranslationPackage
-OrillaCart\Translations\Application\TranslatableType
-OrillaCart\Translations\Application\TranslationPackageSource
-OrillaCart\Translations\Application\TranslationPackages

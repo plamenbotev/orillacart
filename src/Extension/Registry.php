@@ -47,10 +47,10 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
-use OrillaCart\Extension\Security\HoldsSecrets;
-use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
+use OrillaCart\Extension\Security\HoldsSecrets;
+use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
@@ -61,6 +61,8 @@ use OrillaCart\Extension\Storefront\TemplateFilter;
 use OrillaCart\Extension\Storefront\Templates;
 use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
 use OrillaCart\Extension\Tax\TaxProvider;
+use OrillaCart\Extension\Translation\HoldsWords;
+use OrillaCart\Extension\Translation\Words;
 use OrillaCart\Extension\Web\Requests;
 
 /**
@@ -246,6 +248,12 @@ interface Registry
 
     /** Saves the add-on's own changes and the shop's together, or neither. Since version 42. */
     public function transactions(): Transactions;
+
+    /**
+     * Things of the add-on's own whose words the owner translates in the shop, WPML and Polylang included. The owner
+     * does it under Settings, Advanced; an add-on with fields for it on a screen of its own says so. Since version 42.
+     */
+    public function words(HoldsWords $holder, bool $ownScreen = false): Words;
 
     /** What the add-on keeps of people, for the shop's export and erasure of personal data. Since version 42. */
     public function personalData(HoldsPersonalData $holder): void;

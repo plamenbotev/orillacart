@@ -575,7 +575,7 @@ final class TestShop
         $this->contentTranslations = new ContentTranslations($this->translationRecords, $this->translationRecords, $this->contentLanguages, $this->languageOfRequest);
         $this->packageSources = new \ArrayObject();
         $this->translationService = new FakeTranslationService();
-        $this->translationPackages = new TranslationPackages(new TaggedTranslationPackageSources($this->packageSources), $this->translationService, $this->contentTranslations, $this->transactions, $this->jobs->jobs);
+        $this->translationPackages = new TranslationPackages(new TaggedTranslationPackageSources($this->packageSources, $this->extensions), $this->translationService, $this->contentTranslations, $this->transactions, $this->jobs->jobs);
         $this->jobs->with(new SyncTranslationPackages($this->translationPackages, $this->jobs->jobs, $this->clock));
         $this->shippingTexts = new ShippingTexts($this->contentTranslations);
         $formTexts = new FormTexts($this->contentTranslations);

@@ -8,8 +8,8 @@ use OrillaCart\Packages\Application\Dto\ExtensionWord;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Application\ExtensionTranslations;
+use OrillaCart\Packages\Application\ExtensionWordHolder;
 use OrillaCart\Packages\Application\ExtensionWords;
-use OrillaCart\Packages\Application\ExtensionWordTypes;
 use OrillaCart\Packages\Application\Host\TextFunctions;
 use OrillaCart\Packages\Application\PackageTranslations;
 use OrillaCart\Packages\Domain\Package;
@@ -28,14 +28,17 @@ use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Tests\Fixtures\Extension\KeptWords;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
-use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
+use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
-use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
-use OrillaCart\Translations\Application\ContentTranslations;
+use OrillaCart\Translations\Application\WordLists;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * Design 57: an extension's words in the language shown, from its own translations, else the shop's, else as
@@ -70,20 +73,18 @@ final class ExtensionTranslationsTest extends TestCase
         fn where() { return language() }
         OCS;
 
-    private InMemoryTranslations $records;
+    private KeptWords $kept;
+    private ExtensionWordHolder $holder;
+    private FakeTranslationService $service;
     private FakeLanguages $locale;
     private Package $package;
     private ExtensionTranslations $translations;
     private Scripts $scripts;
     private PackageRepository $repository;
-    private ImmediateTransactions $transactions;
 
     protected function setUp(): void
     {
-        $this->records = new InMemoryTranslations()->add(new ExtensionWordTypes());
-        $this->records->transactions = $this->transactions = new ImmediateTransactions();
         $this->locale = new FakeLanguages('en_US');
-        $content = new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale);
         $this->package = new Package('greeter', 'Greeter', new \DateTimeImmutable('2026-11-09'));
         new \ReflectionProperty(Package::class, 'id')->setValue($this->package, 7);
         $this->package->write('main.ocs', self::SCRIPT . "\n", new \DateTimeImmutable('2026-11-09'));
@@ -107,9 +108,17 @@ final class ExtensionTranslationsTest extends TestCase
 
             public function remove(Package $package): void {}
         };
-        $this->translations = new ExtensionTranslations($this->repository, $content, self::shop($this->locale), $this->locale);
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new TextFunctions($this->translations)->functions()]);
+        $this->service = new FakeTranslationService();
+        $this->kept = new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale, $this->service);
+        // As the container gives them: made once a script needs them, since the words' own functions read the words.
+        $catalog = new HostCatalog((function (): \Generator {
+            yield new Builtins();
+            yield new TextFunctions($this->translations);
+        })());
         $this->scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
+        $this->holder = new ExtensionWordHolder($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->kept->extensions);
+        $this->kept->extensions->heldWords = LoneRegistry::with(new NullLogger(), [$this->holder], words: fn(): WordLists => $this->kept->lists)->heldWords();
+        $this->translations = new ExtensionTranslations($this->holder, self::shop($this->locale), $this->locale);
     }
 
     public function testPluralRulesFollowTheLanguage(): void
@@ -167,14 +176,12 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testAScriptsWordsAreTheExtensionsTranslationThenTheShopsThenAsWritten(): void
     {
-        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
-            ExtensionWord::field(ExtensionWord::keyOf('Hello %s')) => ['de_DE' => 'Hallo %s'],
-            ExtensionWord::field(ExtensionWord::keyOf('Post', null, 'a verb')) => ['de_DE' => 'Senden'],
-            ExtensionWord::field(ExtensionWord::keyOf('Greeting')) => ['de_DE' => 'Gruß'],
-            ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items')) => ['pl_PL' => '%d produkt'],
-            ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 1) => ['pl_PL' => '%d produkty'],
-            ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => ['pl_PL' => '%d produktów'],
-        ]));
+        $this->holder->kept()->save(7, [
+            ExtensionWord::keyOf('Hello %s') => ['de_DE' => 'Hallo %s'],
+            ExtensionWord::keyOf('Post', null, 'a verb') => ['de_DE' => 'Senden'],
+            ExtensionWord::keyOf('Greeting') => ['de_DE' => 'Gruß'],
+            ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '%d produktów']],
+        ]);
         $script = $this->scripts->load(self::SCRIPT . "\n", 'greeter', RunSetup::granted(new Grant('greeter')));
 
         self::assertSame(['Hello Ana', '1 item', '5 items', 'Post Free shipping Greeting', 'en_US'], [$script->run('fn_hello', 'Ana'), $script->run('fn_items', 1), $script->run('fn_items', 5), $script->run('fn_post'), $script->run('fn_where')], 'the default language: as written');
@@ -184,18 +191,17 @@ final class ExtensionTranslationsTest extends TestCase
 
         $this->locale->locale = 'pl_PL';
         self::assertSame(['1 produkt', '3 produkty', '5 produktów', '22 produkty'], [$script->run('fn_items', 1), $script->run('fn_items', 3), $script->run('fn_items', 5), $script->run('fn_items', 22)], 'Polish has three forms');
-        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [ExtensionWord::field(ExtensionWord::keyOf('%d item', '%d items'), 2) => []]));
-        $this->translations->changed('greeter');
+        $this->holder->kept()->save(7, [ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '']]]);
         self::assertSame('5 produkty', $script->run('fn_items', 5), 'a form left empty takes the nearest filled one before it');
     }
 
     public function testDeclaredWordsAreShownTranslated(): void
     {
-        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
-            ExtensionWord::field(ExtensionWord::keyOf('Greeting')) => ['de_DE' => 'Gruß'],
-            ExtensionWord::field(ExtensionWord::keyOf('Warm')) => ['de_DE' => 'Warm (de)'],
-            ExtensionWord::field(ExtensionWord::keyOf('Tickets')) => ['de_DE' => 'Tickets (de)'],
-        ]));
+        $this->holder->kept()->save(7, [
+            ExtensionWord::keyOf('Greeting') => ['de_DE' => 'Gruß'],
+            ExtensionWord::keyOf('Warm') => ['de_DE' => 'Warm (de)'],
+            ExtensionWord::keyOf('Tickets') => ['de_DE' => 'Tickets (de)'],
+        ]);
         $this->locale->locale = 'de_DE';
         $program = $this->scripts->load(self::SCRIPT . "\n", 'greeter')->program();
         $loaded = LoadedPackage::of($this->package, $program, PackageManifest::of($program), $this->translations);
@@ -228,7 +234,7 @@ final class ExtensionTranslationsTest extends TestCase
     public function testTranslationsAreSavedByWordAndLanguageWithTheirFormsAndListed(): void
     {
         $words = new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()));
-        $service = new PackageTranslations($this->repository, $words, new ContentTranslations($this->records, $this->records, new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale), $this->translations, $this->transactions);
+        $service = new PackageTranslations($this->repository, $words, $this->holder);
         $item = ExtensionWord::keyOf('%d item', '%d items');
         $hello = ExtensionWord::keyOf('Hello %s');
 
@@ -246,27 +252,46 @@ final class ExtensionTranslationsTest extends TestCase
             $service->save('greeter', ['0123456789abcdef' => ['de_DE' => 'x']]);
             self::fail('a word the extension does not have');
         } catch (PackageRuleViolation $e) {
-            self::assertSame('orillacart_extension_word', $e->errorCode);
+            self::assertSame(['orillacart_extension_translation', 'There is no word "0123456789abcdef" to translate.'], [$e->errorCode, $e->getMessage()]);
         }
         try {
             $service->save('greeter', [$item => ['de_DE' => ['a', 'b', 'c']]]);
             self::fail('more forms than German has');
         } catch (PackageRuleViolation $e) {
-            self::assertSame('orillacart_extension_word_forms', $e->errorCode);
+            self::assertSame('"%d item" has 2 forms in Deutsch, not 3.', $e->getMessage());
         }
 
         // An import takes what it can: words it does not have and forms beyond the language's are left.
         $service->import($this->package, ['0123456789abcdef' => ['de_DE' => 'x'], $item => ['de_DE' => ['%d Stück', '%d Stück', 'drei']]]);
         self::assertSame(['%d Stück', '%d Stück'], $service->export($this->package)[$item]['de_DE']);
-        $this->transactions->run(fn() => $service->forget($this->package));
+        $service->forget($this->package);
         self::assertSame([], $service->export($this->package));
+    }
+
+    public function testTheTranslationServiceGetsAnExtensionsWordsAndGivesThemBack(): void
+    {
+        $this->service->active = true;
+        $service = new PackageTranslations($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->holder);
+        $item = ExtensionWord::keyOf('%d item', '%d items');
+
+        $service->changed($this->package);
+        $package = $this->service->packages['addon_extension:7'];
+        self::assertSame('Greeter', $package->title);
+        self::assertSame(['%d item', '%d items'], array_values(array_filter($this->service->words('addon_extension', 7), static fn(string $key): bool => str_contains($key, $item), \ARRAY_FILTER_USE_KEY)));
+
+        $this->service->finish('addon_extension', 7, "addon_extension:7:word.{$item}-1", 'de_DE', '%d Artikel');
+        self::assertSame([1, 0], $this->kept->packages->pull());
+        self::assertSame([$item => ['de_DE' => ['', '%d Artikel']]], $service->export($this->package));
+
+        $service->forget($this->package);
+        self::assertSame([], $this->service->packages);
     }
 
     public function testAnExtensionsTemplatesReadItsWords(): void
     {
-        $this->transactions->run(fn() => $this->records->replace(ExtensionWordTypes::TYPE, 7, [
-            ExtensionWord::field(ExtensionWord::keyOf('Thanks')) => ['de_DE' => 'Danke'],
-        ]));
+        $this->holder->kept()->save(7, [
+            ExtensionWord::keyOf('Thanks') => ['de_DE' => 'Danke'],
+        ]);
         $this->locale->locale = 'de_DE';
         $this->package->enable([], [], new \DateTimeImmutable('2026-11-10'));
         $views = new Views(new PackageViewSources($this->repository, $this->translations), MarkupInMemory::with());

@@ -31,7 +31,8 @@ use OrillaCart\Extension\Staff\StaffRight;
  * its own, a checkout field, a price adjuster (off until a test
  * sets a price), a cart rule (at most 50 of an item), an order action (which marks the order exported) and an order column,
  * an order filter and search, a product filter and search, routes and an admin screen with a staff right of its own
- * (RoutingAddOn), routes that answer files, redirects and the assistant (ToolingAddOn), and a say before the shop's changes (AskedAddOn).
+ * (RoutingAddOn), routes that answer files, redirects and the assistant (ToolingAddOn),
+ * words to translate (WordyAddOn), and a say before the shop's changes (AskedAddOn).
  */
 final class TestAddOn
 {
@@ -169,6 +170,7 @@ final class TestAddOn
             $registry->staffRight(new StaffRight('test_bookings', 'Bookings', 'Cancels test bookings.'));
             $registry->add(RoutingAddOn::class, static fn(): RoutingAddOn => new RoutingAddOn());
         }
+        $registry->words(new WordyAddOn());
         if ($registry->version() >= 42) {
             $registry->add(ToolingAddOn::class, static fn(): ToolingAddOn => new ToolingAddOn());
             $registry->route(new Route('GET', '/test-shop/run-time', Access::Anyone), static fn(Request $request): array => ['method' => $request->method]);

@@ -54,6 +54,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
   42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
   made at run time (`route()`) or used by the assistant (`Assistant\Tool`, `assistantText()`).
+  42 since words of the add-on's own that the owner translates (`words()`).
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
   own (`event()`, `events()`).
   42 since facts of the shop and of the page shown (`shop()`, `page()`).
@@ -1060,6 +1061,57 @@ if ($registry->version() >= 17) {
   extension API's other value objects. `orillacart_product_viewed` passes the page's post, which may be a
   translation: take it to `product()` first.
 - **`languages()`** lists the site's content language codes, and is empty when no plugin translates the site.
+
+### Words of your own that the owner translates
+
+Texts in your code are translated with `__()` and your `.po` files. What the owner writes, such as the names of a
+bookings plugin's services, is kept by you in the site's default language, and by the shop in the others (version 42).
+Say what has words, and read each in the language shown:
+
+```php
+use OrillaCart\Extension\Translation\{HoldsWords, Word, WordList};
+
+final class ServiceWords implements HoldsWords
+{
+    public function __construct(private Services $services) {}
+
+    public function name(): string { return 'bookings_service'; }
+
+    public function label(): string { return 'Booking service'; }
+
+    public function words(int $id): ?WordList
+    {
+        $service = $this->services->find($id);
+
+        return $service === null ? null : new WordList(
+            $service->name,
+            new Word('name', $service->name, 'Name'),
+            new Word('about', $service->about, 'Description', multiline: true),
+        );
+    }
+
+    public function ids(int $after, int $limit): array { return $this->services->idsAfter($after, $limit); }
+}
+
+$words = $registry->words(new ServiceWords($services));
+
+// Where the service is shown:
+echo esc_html($words->text($service->id, 'name') ?? $service->name);
+```
+
+- **The owner translates them** under Settings → Advanced → "Words of plugins". With a screen of your own, register with
+  `ownScreen: true` and use `languages()`, `translations($id)` and `save($id, …)`; `save()` throws `Rest\Refused`, so a
+  route of yours answers what was wrong by itself.
+- **With WPML's translation services** each thing is a package its translators get, and what they finish comes back by
+  itself. Call `changed($id)` when the thing is saved, so they get its words as they are now. With Polylang the owner
+  types the translations.
+- **`text()` answers null** in the default language and for a word not translated: show your own then. A translation is
+  plain text, up to 5,000 characters: escape it.
+- **A word with a plural** says so (`new Word('seats', '%d seat', 'Seats', plural: '%d seats')`), and
+  `plural($id, 'seats', $count)` gives the form the language uses for that many.
+- Call `forget($id)` when the thing is deleted. A word's key and the holder's name never change: the translations are kept
+  under them.
+- Never put a person's details in a word: translators outside the shop read them.
 
 ## The Home screen
 

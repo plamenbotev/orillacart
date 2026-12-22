@@ -11,7 +11,7 @@ none of an extension's words.
 ## Decisions
 
 **An extension's words are translated as the shop's own are: in the translations table** (design 51), object type
-`extension`, the extension's id, one field per word. Not in `.po` files among its files: the table is already the
+`addon_extension` (since design 84 the companion keeps them through `Registry::words()`, as any plugin can), the extension's id, one field per word. Not in `.po` files among its files: the table is already the
 truth the shop reads, WPML's string packages already fill it, and the shop's screens already edit it. An export
 carries them beside the files, so an extension moved to another shop keeps its translations.
 

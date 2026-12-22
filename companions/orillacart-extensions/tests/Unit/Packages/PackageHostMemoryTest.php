@@ -8,7 +8,8 @@ use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\ExtensionTranslations;
-use OrillaCart\Packages\Application\ExtensionWordTypes;
+use OrillaCart\Packages\Application\ExtensionWordHolder;
+use OrillaCart\Packages\Application\ExtensionWords;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\Host\JobFunctions;
@@ -35,25 +36,25 @@ use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\I18n\Language;
-use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
+use OrillaCart\Tests\Fixtures\Extension\KeptWords;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
-use OrillaCart\Tests\Fixtures\Translations\InMemoryTranslations;
-use OrillaCart\Translations\Application\ContentTranslations;
+use OrillaCart\Translations\Application\WordLists;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -269,6 +270,7 @@ final class PackageHostMemoryTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-12-19');
         $package = new Package('big', 'Big', $at);
+        new \ReflectionProperty(Package::class, 'id')->setValue($package, 7);
         $package->write('main.ocs', self::SCRIPT, $at);
         $package->enable([], [], $at);
 
@@ -431,30 +433,11 @@ final class PackageHostMemoryTest extends TestCase
     /** The extension's words, none translated. */
     private static function words(PackageRepository $repository): ExtensionTranslations
     {
-        $records = new InMemoryTranslations()->in(new ImmediateTransactions())->add(new ExtensionWordTypes());
         $locale = new FakeLanguages('en_US');
-        $content = new ContentTranslations($records, $records, new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale);
-        $shop = new class implements Translations {
-            public function text(Text|string $text): string
-            {
-                return (string) $text;
-            }
+        $shop = KeptWords::asWritten();
+        $holder = new ExtensionWordHolder($repository, new ExtensionWords(new Scripts(new Compiler(HostCatalog::of([])), HostCatalog::of([]), new InMemoryScriptStore())), new FixedExtensions());
+        LoneRegistry::with(new NullLogger(), [$holder], words: static fn(): WordLists => new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale)->lists)->heldWords();
 
-            public function message(string $template, array $parameters = [], ?int $count = null): string
-            {
-                return $template;
-            }
-
-            public function word(string $text, string $context = ''): string
-            {
-                return $text;
-            }
-
-            public function plural(string $single, string $plural, int $count, string $context = ''): string
-            {
-                return $count === 1 ? $single : $plural;
-            }
-        };
-        return new ExtensionTranslations($repository, $content, $shop, $locale);
+        return new ExtensionTranslations($holder, $shop, $locale);
     }
 }

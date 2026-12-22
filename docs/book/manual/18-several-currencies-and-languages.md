@@ -96,6 +96,9 @@ language shown* under **Settings › Storefront**; the setting appears on a site
 attributes, email templates) are offered to WPML's translators, and what they finish comes back by itself.
 With Polylang, you type the translations on the shop's screens.
 
+**Words of other plugins**, such as the services of a bookings plugin, are under **Settings › Advanced › Words of
+plugins** when a plugin has any: choose one, type its translations and save. WPML's translators get them too.
+
 Extensions' words are translated in each extension's **Translations** section (Part III, Lesson 15).
 
 ### A site for each language

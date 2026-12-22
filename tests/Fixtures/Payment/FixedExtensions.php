@@ -26,6 +26,7 @@ use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Tax\TaxProvider;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Shared\Extension\HeldWords;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /**
@@ -43,6 +44,8 @@ final class FixedExtensions implements InstalledExtensions
 
     /** @var list<\OrillaCart\Extension\Assistant\AssistantText> */
     public array $assistantTexts = [];
+    /** @var list<HeldWords> */
+    public array $heldWords = [];
 
     /** @var list<EventDeclaration> */
     public array $addOnEvents = [];
@@ -229,6 +232,11 @@ final class FixedExtensions implements InstalledExtensions
     public function assistantTexts(): array
     {
         return $this->assistantTexts;
+    }
+
+    public function heldWords(): array
+    {
+        return $this->heldWords;
     }
 
     public function addOnEvents(): array

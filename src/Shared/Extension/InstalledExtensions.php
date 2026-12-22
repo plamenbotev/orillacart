@@ -203,6 +203,13 @@ interface InstalledExtensions
     public function addOnEvents(): array;
 
     /**
+     * The words add-ons hold for the owner to translate (extension API 42).
+     *
+     * @return list<HeldWords>
+     */
+    public function heldWords(): array;
+
+    /**
      * Has a method of a hook class (#[AsHook]) told of an add-on's event, with the event's values, as the shop of the
      * site it happened on.
      *

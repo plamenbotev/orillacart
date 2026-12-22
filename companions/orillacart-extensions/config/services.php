@@ -9,6 +9,7 @@ use OrillaCart\Packages\Application\Captures;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionFields;
 use OrillaCart\Packages\Application\ExtensionFrames;
+use OrillaCart\Packages\Application\ExtensionWordHolder;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\JobFunctions;
 use OrillaCart\Packages\Application\Host\ObjectFunctions;
@@ -56,6 +57,7 @@ use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Application\ViewSources;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
+use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Clock\ClockInterface;
@@ -90,6 +92,9 @@ return static function (ContainerConfigurator $container): void {
     $services->load('OrillaCart\\', '../src/*/Application/')
         ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
         ->public();
+
+    // Before the extensions themselves (ScriptedRegistrant): their names and labels are read translated as they register.
+    $services->set(ExtensionWordHolder::class)->tag(Registrant::TAG, ['priority' => 10])->public();
 
     // The host functions scripts may call: every tagged namespace, gathered once.
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();

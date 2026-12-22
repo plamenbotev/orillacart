@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 
 import { AdvancedScreen } from '../AdvancedScreen';
 import { lastWrite } from '../../shared/testing';
+import { forgetContentLanguages } from '../../shared/Translations';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { serve, staffRoles } from '../testing';
 
@@ -218,5 +219,103 @@ describe( 'AdvancedScreen', () => {
 			)
 		).toBe( false );
 		delete window.orillacartAdmin;
+	} );
+
+	it( 'translates the words other plugins keep, a thing at a time', async () => {
+		forgetContentLanguages();
+		const words = {
+			title: 'Haircut',
+			languages: [ { locale: 'de_DE', name: 'Deutsch', forms: 2 } ],
+			words: [
+				{
+					key: 'name',
+					text: 'Haircut',
+					plural: null,
+					label: 'Name',
+					multiline: false,
+					translations: { de_DE: [ '' ] },
+				},
+			],
+		};
+		const PATH = '/orillacart/v1/words';
+		serve(
+			mockedFetch,
+			[
+				{ code: 'en', locale: 'en_US', name: 'English', default: true },
+				{
+					code: 'de',
+					locale: 'de_DE',
+					name: 'Deutsch',
+					default: false,
+				},
+			],
+			( { path, method } ) => {
+				switch ( path ) {
+					case PATH:
+						return Promise.resolve( [
+							{
+								name: 'bookings_service',
+								label: 'Booking service',
+							},
+						] );
+					case `${ PATH }/bookings_service?after=0`:
+						return Promise.resolve( {
+							things: [ { id: 3, title: 'Shave' } ],
+							next: 50,
+						} );
+					case `${ PATH }/bookings_service?after=50`:
+						return Promise.resolve( {
+							things: [ { id: 51, title: 'Haircut' } ],
+							next: null,
+						} );
+					case `${ PATH }/bookings_service/51`:
+						return Promise.resolve(
+							method === 'PUT'
+								? {
+										...words,
+										words: [
+											{
+												...words.words[ 0 ],
+												translations: {
+													de_DE: [ 'Haarschnitt' ],
+												},
+											},
+										],
+									}
+								: words
+						);
+					default:
+						return undefined;
+				}
+			}
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <AdvancedScreen /> );
+
+		await screen.findByRole( 'button', { name: 'Shave' } );
+		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Haircut' } )
+		);
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Translate Haircut',
+		} );
+		await user.type(
+			await within( dialog ).findByRole( 'textbox', {
+				name: 'Haircut in Deutsch',
+			} ),
+			'Haarschnitt'
+		);
+		await user.click(
+			within( dialog ).getByRole( 'button', {
+				name: 'Save translations',
+			} )
+		);
+
+		expect( lastWrite( mockedFetch ) ).toEqual( {
+			path: `${ PATH }/bookings_service/51`,
+			method: 'PUT',
+			data: { translations: { name: { de_DE: [ 'Haarschnitt' ] } } },
+		} );
 	} );
 } );

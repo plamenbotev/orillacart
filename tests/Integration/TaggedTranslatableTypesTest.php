@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Translations\TranslatableTypesContract;
 use OrillaCart\Translations\Application\TranslatableType;
 use OrillaCart\Translations\Application\TranslatableTypes;
@@ -18,6 +19,6 @@ final class TaggedTranslatableTypesTest extends TranslatableTypesContract
         // As the container gives a tagged list: a generator made again at every look.
         return new TaggedTranslatableTypes(new RewindableGenerator(static function () use ($types): \Generator {
             yield from $types;
-        }, \count($types)));
+        }, \count($types)), new FixedExtensions());
     }
 }

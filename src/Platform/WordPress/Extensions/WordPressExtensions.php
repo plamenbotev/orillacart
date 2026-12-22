@@ -62,10 +62,10 @@ use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
 use OrillaCart\Extension\SettingRules;
-use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shop;
 use OrillaCart\Extension\Staff\StaffRight;
@@ -77,6 +77,8 @@ use OrillaCart\Extension\Storefront\TemplateFilter;
 use OrillaCart\Extension\Storefront\Templates;
 use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
 use OrillaCart\Extension\Tax\TaxProvider;
+use OrillaCart\Extension\Translation\HoldsWords;
+use OrillaCart\Extension\Translation\Words;
 use OrillaCart\Extension\Version;
 use OrillaCart\Extension\Web\Requests;
 use OrillaCart\Notifications\Application\ExtensionEmails;
@@ -86,10 +88,12 @@ use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
 use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Shared\Domain\Event\AddOnEvent;
+use OrillaCart\Shared\Extension\HeldWords;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShownPage;
+use OrillaCart\Translations\Application\WordLists;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -130,6 +134,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): Catalog        $catalog        a closure, as orders (design 74)
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
+     * @param \Closure(): WordLists      $words          a closure, as orders (design 84)
      * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
      * @param \Closure(): Shop           $shop           a closure, as orders (design 84)
      * @param \Closure(): Page           $page           a closure, as orders (design 84)
@@ -187,6 +192,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $settingRules,
         #[AutowireServiceClosure(AddOnMarkups::class)]
         private readonly \Closure $markups,
+        #[AutowireServiceClosure(WordLists::class)]
+        private readonly \Closure $words,
         #[AutowireServiceClosure(HookRegistrar::class)]
         private readonly \Closure $hooks,
         /** @var iterable<Registrant> */
@@ -702,6 +709,30 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $this->parts->tables[$tables->name] = true;
 
         return $database;
+    }
+
+    public function words(HoldsWords $holder, bool $ownScreen = false): Words
+    {
+        $name = $holder->name();
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Register who holds words to translate on the %s action.', self::ACTION));
+        }
+        if (!self::isId($name) || \strlen($name) > 32 || isset($this->parts->words[$name])) {
+            // Not one left out: the second would read and write the first's translations.
+            throw new \LogicException(\sprintf('The name "%s" of who holds words to translate is another\'s, or is not lowercase letters, digits and underscores, up to 32.', $name));
+        }
+        $this->parts->words[$name] = new HeldWords($holder, $ownScreen);
+        $lists = ($this->words)();
+        \assert($lists instanceof WordLists);
+
+        return $lists->open($holder);
+    }
+
+    public function heldWords(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->words);
     }
 
     public function personalData(HoldsPersonalData $holder): void

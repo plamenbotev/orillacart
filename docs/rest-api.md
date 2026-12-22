@@ -3327,6 +3327,36 @@ The withdrawal function, from the link emailed to the order's address: what of t
 - Body (JSON):
   - `token` (string): required; not empty; at most 200 characters
 
+## /words
+
+### `GET /words`
+
+The kinds of things of add-ons' own whose words are translated in the shop, such as a bookings plugin's services; those with a screen of their own for it are not among them.
+
+- Who: staff who may see the settings (`orillacart_view_settings`)
+
+### `GET /words/{name}`
+
+The things of a kind that have words to translate, a page at a time: "next" is what to ask for the next page after.
+
+- Who: staff who may see the settings (`orillacart_view_settings`)
+- Query:
+  - `after` (int): 0 or more; default 0
+
+### `GET /words/{name}/{id}`
+
+A thing's words and their translations in each of the site's other languages, with how many plural forms each language has.
+
+- Who: staff who may see the settings (`orillacart_view_settings`)
+
+### `PUT /words/{name}/{id}`
+
+Saves translations of a thing's words, by the word's key and the locale; the words and languages not sent keep theirs, an empty text removes one. Answers the words and translations as they are now.
+
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `translations` (array)
+
 ## /{kind}
 
 ### `PUT /{kind}/{id}/extensions/{extension}`

@@ -38,6 +38,7 @@ use OrillaCart\Extension\Storefront\SiteBlock;
 use OrillaCart\Extension\Storefront\TemplateFilter;
 use OrillaCart\Extension\Storefront\UntrustedTemplateFolders;
 use OrillaCart\Extension\Tax\TaxProvider;
+use OrillaCart\Shared\Extension\HeldWords;
 
 /**
  * Everything add-ons registered, in one place: a copy made before an add-on registers puts all of it back when the
@@ -119,6 +120,8 @@ final class RegisteredParts
     public array $routes = [];
     /** @var array<string, AssistantText> */
     public array $assistantTexts = [];
+    /** @var array<string, HeldWords> */
+    public array $words = [];
     /** @var array<string, AddedScreen> */
     public array $screens = [];
     /** @var array<string, HoldsPersonalData> */
