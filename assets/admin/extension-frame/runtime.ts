@@ -1,0 +1,289 @@
+/**
+ * The only script in an extension's frame's window (design 83). It starts the extension's own scripts in a worker,
+ * which has no window, no document and no address to move, draws what the worker asks and the list allows, tells it
+ * what the visitor does, and passes its calls to the shop's page, which checks and answers them.
+ */
+import { drawing, type Drawing } from './draw';
+import { hearing } from './events';
+import {
+	FROM_FRAME,
+	FROM_HOST,
+	KEY_META,
+	type FrameMessage,
+	type HostMessage,
+	type Request,
+} from './protocol';
+import type {
+	FromWorker,
+	LocalRequest,
+	Read,
+	Size,
+	Start,
+	ToWorker,
+} from './wire';
+
+/** What the shop's page puts in the frame's document. */
+type Given = {
+	screen: string;
+	worker: string;
+	scripts: Array< { name: string; code: string } >;
+	/** Said when the extension's script does not start. */
+	broken: string;
+};
+
+/** The calls the worker may pass to the shop's page. */
+const PASSED = [
+	'api',
+	'notice',
+	'navigate',
+	'media',
+	'block.get',
+	'block.set',
+];
+
+// The frame's key, taken out of the page first, and a channel of this page's own: the shop's page answers only
+// through it (PLAN 968, 974). The worker is given neither.
+const keyHolder = document.querySelector( `meta[name="${ KEY_META }"]` );
+const key = keyHolder?.getAttribute( 'content' ) ?? '';
+keyHolder?.remove();
+const given = JSON.parse(
+	document.getElementById( 'orillacart-frame' )?.textContent ?? '{}'
+) as Given;
+document.body.replaceChildren();
+
+const { port1: port, port2 } = new MessageChannel();
+const waiting = new Map< number, ( message: HostMessage ) => void >();
+const queued: FrameMessage[] = [];
+let ready = false;
+let next = 1;
+
+function post( message: FrameMessage ): void {
+	if ( ready ) {
+		port.postMessage( message );
+	} else {
+		queued.push( message );
+	}
+}
+
+port.onmessage = ( event: MessageEvent ) => {
+	const message = event.data as HostMessage;
+	if ( message?.source !== FROM_HOST ) {
+		return;
+	}
+	if ( message.id === -1 ) {
+		ready = true;
+		queued.splice( 0 ).forEach( post );
+		height();
+		return;
+	}
+	waiting.get( message.id )?.( message );
+	waiting.delete( message.id );
+};
+window.parent.postMessage(
+	{ source: FROM_FRAME, id: 0, kind: 'hello', payload: null, key },
+	'*',
+	[ port2 ]
+);
+
+// The frame is as tall as what it shows.
+function height(): void {
+	if ( ready ) {
+		post( {
+			source: FROM_FRAME,
+			id: 0,
+			kind: 'height',
+			payload: Math.ceil(
+				document.documentElement.getBoundingClientRect().height
+			),
+		} );
+	}
+}
+new ResizeObserver( height ).observe( document.documentElement );
+
+const size = (): Size => ( {
+	width: window.innerWidth,
+	height: window.innerHeight,
+	ratio: window.devicePixelRatio,
+} );
+
+/**
+ * The screen's HTML as the browser reads it, in a document that runs and loads nothing.
+ *
+ * @param node A part of it.
+ */
+function read( node: Node ): Read[] {
+	if ( node instanceof Text ) {
+		return [ node.data ];
+	}
+	if ( ! ( node instanceof Element ) ) {
+		return [];
+	}
+	const inside = node instanceof HTMLTemplateElement ? node.content : node;
+	return [
+		{
+			name: node.localName,
+			...( node instanceof SVGElement ? { svg: true } : {} ),
+			attributes: Array.from( node.attributes, ( { name, value } ) => [
+				name,
+				value,
+			] ),
+			children: Array.from( inside.childNodes ).flatMap( read ),
+		},
+	];
+}
+
+function start(): Worker {
+	const screen = new DOMParser().parseFromString( given.screen, 'text/html' );
+	const begin: Start = {
+		screen: [
+			...Array.from( screen.head.childNodes ),
+			...Array.from( screen.body.childNodes ),
+		].flatMap( read ),
+		body: Array.from( document.body.attributes, ( { name, value } ) => [
+			name,
+			value,
+		] ),
+		size: size(),
+	};
+	// One worker of the shop's document and then the extension's scripts. The frame's policy lets a page's script
+	// come only from the shop's two files, so nothing of an extension's can run in this window.
+	const url = URL.createObjectURL(
+		new Blob(
+			[
+				`importScripts(${ JSON.stringify( given.worker ) });\n`,
+				`orillacartStart(${ JSON.stringify( begin ) });\n`,
+				...given.scripts.map( ( { code } ) => `${ code }\n;\n` ),
+				`//# sourceURL=${ given.scripts
+					.map( ( { name } ) => name.replace( /[^\w./-]/g, '' ) )
+					.join( '+' ) }\n`,
+			],
+			{ type: 'text/javascript' }
+		)
+	);
+	return new Worker( url );
+}
+
+const worker = start();
+let begun = false;
+
+const tell = ( message: ToWorker, transfer: Transferable[] = [] ): void =>
+	worker.postMessage( message, transfer );
+
+const drawn: Drawing = drawing(
+	document,
+	( type ) => heard.listen( type ),
+	( form, by ) => heard.submit( form, by )
+);
+const heard = hearing(
+	document,
+	() => drawn,
+	( happened ) => tell( { happened } )
+);
+
+window.addEventListener( 'resize', () =>
+	tell( {
+		happened: {
+			type: 'resize',
+			target: 0,
+			bubbles: false,
+			fields: size(),
+			states: [],
+		},
+	} )
+);
+
+function local( id: number, request: LocalRequest ): boolean {
+	const node = drawn.node( Number( request.payload ) );
+	if ( request.kind === 'measure' ) {
+		if ( ! ( node instanceof Element ) ) {
+			throw new Error( 'The element is not on the screen.' );
+		}
+		const { x, y, width, height: tall } = node.getBoundingClientRect();
+		const { scrollWidth, scrollHeight, scrollLeft, scrollTop } = node;
+		const { clientWidth, clientHeight } = node;
+		tell( {
+			answer: id,
+			ok: true,
+			value: {
+				x,
+				y,
+				width,
+				height: tall,
+				scrollWidth,
+				scrollHeight,
+				scrollLeft,
+				scrollTop,
+				clientWidth,
+				clientHeight,
+			},
+		} );
+		return true;
+	}
+	if ( request.kind === 'canvas' ) {
+		if ( ! ( node instanceof HTMLCanvasElement ) ) {
+			throw new Error( 'The canvas is not on the screen.' );
+		}
+		const canvas = node.transferControlToOffscreen();
+		tell( { answer: id, ok: true, value: canvas }, [ canvas ] );
+		return true;
+	}
+	return false;
+}
+
+function pass( id: number, request: Request ): void {
+	const mine = next++;
+	waiting.set( mine, ( message ) =>
+		tell(
+			message.ok
+				? { answer: id, ok: true, value: message.value }
+				: {
+						answer: id,
+						ok: false,
+						error: message.error ?? 'Refused.',
+					}
+		)
+	);
+	post( { ...request, source: FROM_FRAME, id: mine } );
+}
+
+worker.onmessage = ( event: MessageEvent ) => {
+	begun = true;
+	const message = event.data as Partial<
+		Extract< FromWorker, { ask: number } > &
+			Extract< FromWorker, { steps: unknown } >
+	> | null;
+	if ( Array.isArray( message?.steps ) ) {
+		drawn.take( message.steps );
+		return;
+	}
+	const { ask, request } = message ?? {};
+	if ( typeof ask !== 'number' || ! request ) {
+		return;
+	}
+	try {
+		if ( ! local( ask, request as LocalRequest ) ) {
+			if ( ! PASSED.includes( request.kind ) ) {
+				throw new Error( 'Unknown call.' );
+			}
+			pass( ask, {
+				kind: request.kind,
+				payload: request.payload,
+			} as Request );
+		}
+	} catch ( error ) {
+		tell( {
+			answer: ask,
+			ok: false,
+			error: error instanceof Error ? error.message : 'Refused.',
+		} );
+	}
+};
+
+// A script with a mistake in its writing runs nothing at all, the screen's HTML included: say so in its place.
+worker.onerror = ( event ) => {
+	if ( ! begun ) {
+		const line = document.createElement( 'p' );
+		line.textContent = `${ given.broken } ${ event.message ?? '' }`;
+		document.body.appendChild( line );
+	}
+};

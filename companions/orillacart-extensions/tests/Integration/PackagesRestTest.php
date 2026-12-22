@@ -717,6 +717,16 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame([['file' => 'b.ocs', 'line' => 2, 'column' => 10, 'message' => 'Unknown name "nothing"']], $answer['findings']);
         self::assertSame(['findings' => []], $this->data($this->request('POST', '/script/check', ['files' => ['main.ocs' => "fn ok() { return 1 }\n"]], nonce: true)));
         self::assertSame(200, $this->request('POST', '/script/check', ['files' => []], nonce: true)->get_status(), 'nothing to check is fine');
+        // Design 83: a form is a page's no, and a screen's yes, in the template it names and in what that includes.
+        $files = [
+            'main.ocs' => "admin_page \"/desk\" { title: \"Desk\", template: \"desk.html\" } fn(request) {\n  return {}\n}\n",
+            'templates/desk.html' => '<form>{{> fields.html }}</form>',
+            'templates/fields.html' => '<input name="email">',
+            'templates/page.html' => '<form></form>',
+        ];
+        $findings = $this->data($this->request('POST', '/script/check', ['files' => $files], nonce: true))['findings'];
+        self::assertIsArray($findings);
+        self::assertSame(['templates/page.html'], array_column($findings, 'file'), (string) wp_json_encode($findings));
         $reference = $this->data($this->request('GET', '/script-reference'));
         self::assertContains('let', self::assoc($reference['keywords']));
         self::assertArrayHasKey('product_after_details', self::assoc($reference['slots']));

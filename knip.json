@@ -2,7 +2,8 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"entry": [
 		"assets/admin/*/index.{ts,tsx}",
-		"assets/admin/extension-frame/bridge.ts",
+		"assets/admin/extension-frame/runtime.ts",
+		"assets/admin/extension-frame/worker.ts",
 		"assets/storefront/index.ts",
 		"assets/**/test/**/*.test.{ts,tsx}",
 		"tests/e2e/**/*.{ts,js}",
@@ -24,9 +25,6 @@
 		"@wordpress/eslint-plugin"
 	],
 	"ignoreIssues": {
-		"assets/admin/shared/ui/**": [
-			"exports",
-			"types"
-		]
+		"assets/admin/shared/ui/**": [ "exports", "types" ]
 	}
 }

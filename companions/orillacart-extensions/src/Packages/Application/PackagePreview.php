@@ -75,7 +75,11 @@ final readonly class PackagePreview
             }
             $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query)]);
 
-            return new PreviewView($this->views->render($slug, $template, $data + ['page' => $path]), $data);
+            $shown = $data + ['page' => $path];
+            // As it is shown: a page is cleaned for the site, a screen of the admin is its frame's to read.
+            $html = $command->kind === PreviewExtension::ADMIN_PAGE ? $this->views->screen($slug, $template, $shown) : $this->views->render($slug, $template, $shown);
+
+            return new PreviewView($html, $data);
         }
 
         throw new PackageRuleViolation('The extension declares no %s "%s".', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);

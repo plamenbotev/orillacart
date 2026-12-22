@@ -21,7 +21,7 @@ use OrillaCart\Shared\View\MoneyText;
  * Renders an extension's templates (design 83): the one owner of what a template prints. A template is read into
  * plain nodes (ViewParser) once a request, and rendered by walking them with the data the script prepared. Every
  * value is escaped, but the HTML the host cleaned (CleanHtml); what the whole template made is cleaned again as
- * the extension's HTML (HtmlCleaner) before it reaches a page. Nothing is compiled, written as code or included.
+ * the extension's HTML (HtmlCleaner) before it reaches a page; a frame's screen is read by the frame (screen()). Nothing is compiled, written as code or included.
  *
  * Each node rendered is a step and what it prints is held to the room the run has left: in a run (`view()`)
  * against the run's budget, and outside one (a slot's or a page's template) against a budget of its own.
@@ -51,10 +51,26 @@ final class Views
      */
     public function render(string $extension, string $path, mixed $data, ?Context $c = null): string
     {
-        $render = new ViewRender($extension, $c, self::STEPS, self::BYTES);
-        $html = $this->nodes($render, $this->tree($extension, $path), [$data], 0);
+        return $this->cleaner->template($this->made($extension, $path, $data, $c), $extension);
+    }
 
-        return $this->cleaner->template($html, $extension);
+    /**
+     * The template rendered for a frame, as written: never for a page. A page's rules (no form, no canvas, names of
+     * the extension's own) protect what stands around the HTML, and a frame has nothing of the shop's around it: its
+     * document takes this as text, reads it without running it and draws of it what the frame's list allows
+     * (extension-frame/allowed.ts).
+     *
+     * @throws ScriptError     as render()
+     * @throws BudgetExceeded  as render()
+     */
+    public function screen(string $extension, string $path, mixed $data): string
+    {
+        return $this->made($extension, $path, $data, null);
+    }
+
+    private function made(string $extension, string $path, mixed $data, ?Context $c): string
+    {
+        return $this->nodes(new ViewRender($extension, $c, self::STEPS, self::BYTES), $this->tree($extension, $path), [$data], 0);
     }
 
     /** The same, as a value a script holds and another template prints as it stands (`view()`). */

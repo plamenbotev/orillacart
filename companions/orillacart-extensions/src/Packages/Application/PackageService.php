@@ -1012,6 +1012,7 @@ final readonly class PackageService implements StoppedExtensions
     private function templateFindings(array $files, string $extension): array
     {
         $findings = [];
+        $screens = self::screens($files);
         foreach ($files as $path => $content) {
             if (!Package::isTemplate($path)) {
                 continue;
@@ -1022,12 +1023,43 @@ final readonly class PackageService implements StoppedExtensions
                 continue;
             }
             // What the template's text would run in the browser (design 73): taken out as printed, so said here.
-            foreach ($this->templateWords?->code($path, $content, $extension) ?? [] as $code) {
+            foreach ($this->templateWords?->code($path, $content, $extension, isset($screens[$path])) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
         }
 
         return $findings;
+    }
+
+    /**
+     * The templates an admin page shows in its frame, with the partials they include, by path. Read from the text, so
+     * a script that does not compile yet is no worse: what a page prints is cleaned whatever is said here.
+     *
+     * @param array<string, string> $files path → content
+     *
+     * @return array<string, true>
+     */
+    private static function screens(array $files): array
+    {
+        $next = [];
+        foreach ($files as $path => $content) {
+            if (str_ends_with($path, '.ocs') && preg_match_all('/\badmin_page\b[^{]*\{[^}]*\btemplate:\s*"([^"]+)"/', $content, $found) > 0) {
+                array_push($next, ...$found[1]);
+            }
+        }
+        $screens = [];
+        while (($name = array_pop($next)) !== null) {
+            $path = 'templates/' . ltrim($name, '/');
+            if (isset($screens[$path]) || !isset($files[$path])) {
+                continue;
+            }
+            $screens[$path] = true;
+            if (preg_match_all('/\{\{>\s*([^\s}]+)\s*\}\}/', $files[$path], $found) > 0) {
+                array_push($next, ...$found[1]);
+            }
+        }
+
+        return $screens;
     }
 
     /**

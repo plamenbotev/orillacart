@@ -788,9 +788,9 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
 - **`inner: true`**: the owner places blocks inside it, and `context.content` marks where they go; left out, they
   go after the block's own HTML. They are printed as they are: they are the owner's.
 - **No code on the page**: a block's HTML runs nothing where it is placed, and the editor's canvas shows it as the
-  server renders it (design 83). A block with code of its own will show it in a frame (PLAN 1280–1284).
+  server renders it (design 83). A block with code of its own will show it in a frame (PLAN 1283).
 - **`editor`**: a script of the block's own that edits its settings, in a sandboxed frame of the block's sidebar
-  (as an admin screen's, §9: no cookies, no nonce, no network). `window.orillacart.block.get()` answers the
+  (as an admin screen's, §9: a worker with no cookies, no nonce, no network). `orillacart.block.get()` answers the
   settings, `block.set({ tabs: [...] })` sets them (only the declared ones), and `orillacart.api()`,
   `orillacart.media()` work as on a screen. The page holds `<div id="editor"></div>` for it; the sidebar's own
   controls stay below.
@@ -907,12 +907,13 @@ The entry is titled as declared, placed after the shop's own groups and before S
 query string, as the manager; its map is the template's data, and `fail refused("…")` shows the message instead
 of the screen. No permission is needed beyond the manager's own: the screen is theirs.
 
-The screen runs in a **frame of its own**: a sandboxed iframe under the screen's title, with WordPress's admin
-styles (`notice`, `card`, `button`, `wp-list-table`, `form-table`) and as tall as what it shows. The files it
-names under `assets` (scripts and stylesheets under `assets/` in the package, with `assets: serve`) load there,
-after the screen's HTML; they may be anything the package ships: a framework, a bundle, a library. They have
-an origin of their own, so no cookies, no nonce and nothing of the admin's page in reach, and they connect nowhere
-(`fetch` is refused). `window.orillacart` is their way out, each call a message the admin checks:
+The screen shows in a **frame of its own**: a sandboxed iframe under the screen's title, with WordPress's admin
+styles (`notice`, `card`, `button`, `wp-list-table`, `form-table`) and as tall as what it shows. It names its files
+under `assets` (scripts and stylesheets under `assets/` in the package, with `assets: serve`). The stylesheets load in
+the frame, where any CSS goes. The scripts run in a **worker** inside it, one after the other, with a `document` that
+begins as the screen's template and is drawn as it changes. They may be anything the package ships: a framework, a
+bundle, a library (React and Preact draw as they are). They have no page of the admin's in reach, no cookies, no nonce
+and no network (`fetch` is refused). `orillacart` is their way out, each call a message the admin checks:
 
 | Call                                        | Answers                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -920,21 +921,36 @@ an origin of their own, so no cookies, no nonce and nothing of the admin's page 
 | `orillacart.notice(text, tone)`             | a notice above the screen, after whose it is (`Extension “Tickets” (tickets): Closed.`); tone `success`, `error`, `warning` or `info` |
 | `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
+| `orillacart.measure(element)`               | where an element is and how large: `{ x, y, width, height, scrollWidth, scrollHeight, scrollLeft, scrollTop, clientWidth, clientHeight }` |
+| `orillacart.canvas(element)`                | a `<canvas>` to draw on, an `OffscreenCanvas` with its `getContext()`; the same one each time |
 
-A link in the screen opens in the admin when it points into it, and nowhere otherwise. A form is not sent from
-the frame: a screen that changes things does so through its routes, as above. Images, styles and fonts load from
-the site and its uploads.
+What a screen may show, in its template and from its scripts:
 
-`window.orillacart` answers only the page the admin opened. A screen that moves its frame to another address
-(`location.href = …`) leaves it behind: the page it moves to is not answered, whatever it posts. Use
-`orillacart.navigate(url)` for another screen of the admin.
+- **Elements**: HTML's for text, media, lists, tables, forms and fields, `<dialog>`, `<canvas>`, `<style>`, SVG
+  drawings, and elements of your own (`x-ticket`). Not drawn: `<script>`, `<iframe>`, `<object>`, `<embed>`, `<meta>`,
+  `<base>`, `<link>`; nor `on…` attributes (use `addEventListener` or `element.onclick = …`), `action`, `target`,
+  `download`, `srcdoc` and `contenteditable`. What is left out is named in the browser's console. A page's rule that
+  ids and field names begin with `x-<extension>-` is not a screen's.
+- **A `<script type="application/json">`** in the template is not drawn, and the scripts read it.
+- **A link** opens in the admin when it points into it, and nowhere otherwise. A listener stops it with
+  `event.preventDefault()`.
+- **A form** is sent nowhere by itself. Its `submit` event comes after the browser has checked its fields, and the
+  script sends them to a route of its own: `orillacart.api('POST', path, Object.fromEntries(new FormData(form)))`.
+- **`event.preventDefault()`** stops a link and a submit. Other things a browser does of its own, such as typing a
+  letter, have happened when the script hears of them.
+- **What the page alone knows** is asked for, not read: `getBoundingClientRect()` and `canvas.getContext()` are errors
+  that name `orillacart.measure()` and `orillacart.canvas()`.
+- **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
+  Pictures, styles and fonts load from the site and its uploads.
+
+A script with a mistake in its writing does not start, and the screen says so with the browser's message.
 
 ```js
 // assets/tickets.js
 // in the template: {{#open}}<button type="button" data-x-support-close="{{ id }}">Close</button>{{/open}}
 document.querySelectorAll('[data-x-support-close]').forEach((button) => button.addEventListener('click', async () => {
-  const result = await window.orillacart.api('POST', `/x/support/tickets/${button.dataset.xSupportClose}/close`);
-  window.orillacart.notice(result.ok ? 'Closed.' : result.message, result.ok ? 'success' : 'error');
+  const result = await orillacart.api('POST', `/x/support/tickets/${button.dataset.xSupportClose}/close`);
+  orillacart.notice(result.ok ? 'Closed.' : result.message, result.ok ? 'success' : 'error');
 }));
 ```
 
@@ -1045,11 +1061,11 @@ admin screen); past them the render fails.
 - **No code in the shop's pages.** An extension's HTML in the shop's pages runs nothing: no script, no
   stylesheet, no handler (design 83). It is styled by the theme, WordPress's block classes (`has-text-align-center`,
   `wp-block-button__link`) and the style attributes the cleaning allows. An extension with code or a design of its
-  own shows it in a frame of its own: its admin screens and its blocks' settings do so now; frames on the
+  own shows it in a frame of its own (§9): its admin screens and its blocks' settings do so now; frames on the
   storefront, with the bridge to the shop (its routes, the cart, the mini-cart, a notice), are being built (PLAN
-  1280–1284).
+  1283, 1284).
 
-- **What a template may print.** What an extension's template prints is cleaned as it prints it, whatever put
+- **What a template may print.** What an extension's template prints in a page or an email is cleaned as it prints it, whatever put
   it together. The cleaning keeps what is known to show something and takes out everything else, however
   harmless it looks: a list of what is dangerous always misses something a browser or another script on the page
   reads as an instruction.

@@ -1,0 +1,149 @@
+/**
+ * The first script in an extension's worker (design 83): it gives the extension's scripts a document to draw in, and
+ * `orillacart`, their only way out. The worker has no page, no cookies and no network; each call here is a message
+ * the frame's window passes on and the shop's page checks and answers.
+ *
+ *     const result = await orillacart.api( 'POST', '/x/loyalty/points/use', { points: 100 } );
+ *     orillacart.notice( result.ok ? 'Used.' : result.message, result.ok ? 'success' : 'error' );
+ */
+import { Window } from '@remote-dom/polyfill';
+
+import { mirror } from './dom';
+import type { ApiResult, MediaItem, Request } from './protocol';
+import type { FromWorker, LocalRequest, Start, ToWorker } from './wire';
+
+type Waiting = {
+	resolve: ( value: unknown ) => void;
+	reject: ( error: Error ) => void;
+};
+
+/** An element's place and measures, as the page answers them. */
+type Measures = Record<
+	| 'x'
+	| 'y'
+	| 'width'
+	| 'height'
+	| 'scrollWidth'
+	| 'scrollHeight'
+	| 'scrollLeft'
+	| 'scrollTop'
+	| 'clientWidth'
+	| 'clientHeight',
+	number
+>;
+
+// Taken before the document takes their names.
+const scope = globalThis as unknown as {
+	postMessage: ( message: FromWorker ) => void;
+	addEventListener: (
+		type: 'message',
+		listener: ( event: MessageEvent ) => void
+	) => void;
+	requestAnimationFrame?: unknown;
+	orillacart?: unknown;
+	orillacartStart?: ( begin: Start ) => void;
+};
+const send = scope.postMessage.bind( scope );
+const hear = scope.addEventListener.bind( scope );
+
+function start( begin: Start ): void {
+	delete scope.orillacartStart;
+	const waiting = new Map< number, Waiting >();
+	let next = 1;
+	const own = mirror( begin, ( steps ) => send( { steps } ) );
+
+	const ask = < T >( request: Request | LocalRequest ): Promise< T > =>
+		new Promise< T >( ( resolve, reject ) => {
+			const id = next++;
+			waiting.set( id, {
+				resolve: resolve as ( value: unknown ) => void,
+				reject,
+			} );
+			// What was drawn before the call is on the screen before it is answered.
+			own.flush();
+			send( { ask: id, request } );
+		} );
+
+	hear( 'message', ( event ) => {
+		const message = event.data as ToWorker;
+		if ( 'happened' in message ) {
+			own.happen( message.happened );
+			return;
+		}
+		const call = waiting.get( message.answer );
+		waiting.delete( message.answer );
+		if ( message.ok ) {
+			call?.resolve( message.value );
+		} else {
+			call?.reject( new Error( message.error ) );
+		}
+	} );
+
+	const canvases = new WeakMap< object, Promise< OffscreenCanvas > >();
+
+	Window.setGlobalThis( own.window );
+	Object.assign( scope, own.listeners );
+	scope.requestAnimationFrame ??= ( callback: ( at: number ) => void ) =>
+		setTimeout( () => callback( performance.now() ), 16 );
+	scope.orillacart = {
+		// One of the extension's own routes: '/x/<extension>/…'. Answers as the storefront's client does.
+		api: (
+			method: string,
+			path: string,
+			body?: unknown
+		): Promise< ApiResult > =>
+			ask( { kind: 'api', payload: { method, path, body } } ),
+		// A notice above the screen: tone success, error, warning or info.
+		notice: ( text: string, tone = 'success' ): Promise< void > =>
+			ask( { kind: 'notice', payload: { text, tone } } ),
+		// Opens a screen of the admin (a URL under wp-admin): anywhere else is refused.
+		navigate: ( url: string ): Promise< void > =>
+			ask( { kind: 'navigate', payload: { url } } ),
+		// The media library's picker: what was chosen, none when it was closed.
+		media: (
+			options: { type?: string; multiple?: boolean } = {}
+		): Promise< MediaItem[] > => ask( { kind: 'media', payload: options } ),
+		// In a block's editing screen: the block's settings, and setting them.
+		block: {
+			get: (): Promise< Record< string, unknown > > =>
+				ask( { kind: 'block.get', payload: null } ),
+			set: ( settings: Record< string, unknown > ): Promise< void > =>
+				ask( { kind: 'block.set', payload: settings } ),
+		},
+		// Where an element is and how large, which only the page knows.
+		measure: ( element: unknown ): Promise< Measures > => {
+			own.flush();
+			return ask( { kind: 'measure', payload: own.idOf( element ) } );
+		},
+		// A canvas to draw on from here; the same one each time.
+		canvas: ( element: object ): Promise< OffscreenCanvas > => {
+			own.flush();
+			const known =
+				canvases.get( element ) ??
+				ask< OffscreenCanvas >( {
+					kind: 'canvas',
+					payload: own.idOf( element ),
+				} );
+			canvases.set( element, known );
+			// Not on the screen yet: it may be asked for again.
+			known.catch( () => canvases.delete( element ) );
+			return known;
+		},
+	};
+
+	// After the extension's scripts, which run right after this one: what waits for the page to be ready runs.
+	setTimeout( () => {
+		const page = own.window.document as unknown as {
+			readyState: string;
+			dispatchEvent: ( event: unknown ) => void;
+		};
+		page.readyState = 'interactive';
+		page.dispatchEvent(
+			new own.window.Event( 'DOMContentLoaded', { bubbles: true } )
+		);
+		page.readyState = 'complete';
+		own.window.dispatchEvent( new own.window.Event( 'load' ) );
+	} );
+}
+
+scope.orillacartStart = start;

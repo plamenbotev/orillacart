@@ -45,7 +45,7 @@ step "Strings for translators"
 
 step "Staging production files"
 rm -rf "$WORK" && mkdir -p "$STAGE" "$ROOT/dist"
-cp -R "$ROOT/orillacart.php" "$ROOT/network.php" "$ROOT/uninstall.php" "$ROOT/wpml-config.xml" "$ROOT/readme.txt" "$ROOT/composer.json" "$ROOT/composer.lock" \
+cp -R "$ROOT/orillacart.php" "$ROOT/network.php" "$ROOT/uninstall.php" "$ROOT/wpml-config.xml" "$ROOT/readme.txt" "$ROOT/LICENSE" "$ROOT/composer.json" "$ROOT/composer.lock" \
       "$ROOT/src" "$ROOT/config" "$ROOT/migrations" "$ROOT/blocks" "$STAGE/"
 mkdir -p "$STAGE/build" && cp -R "$ROOT/build/admin" "$ROOT/build/storefront" "$STAGE/build/"
 [ -d "$ROOT/templates" ] && cp -R "$ROOT/templates" "$STAGE/"
@@ -58,7 +58,7 @@ for companion in "${COMPANIONS[@]}"; do
     from="$ROOT/companions/$companion"
     to="$STAGE/companions/$companion"
     mkdir -p "$to/build"
-    cp -R "$from/$companion.php" "$from/orillacart-companion.php" "$from/src" "$from/config" "$from/migrations" "$to/"
+    cp -R "$from/$companion.php" "$from/orillacart-companion.php" "$from/LICENSE" "$from/THIRD-PARTY-NOTICES.txt" "$from/src" "$from/config" "$from/migrations" "$to/"
     cp -R "$from/build/admin" "$to/build/"
 done
 $COMPOSER_BIN install --working-dir="$STAGE" --no-dev --no-scripts --no-plugins --prefer-dist --no-interaction --no-progress --quiet
@@ -77,14 +77,14 @@ verify "$SCOPER" "$SCOPER_SHA256"
 php "$SCOPER" add-prefix --config="$ROOT/scoper.inc.php" --working-dir="$STAGE" --output-dir="$OUT" --force --no-interaction --quiet
 
 # PHP-Scoper only writes the files its finders select; the rest ships unchanged.
-cp -R "$STAGE/build" "$STAGE/blocks" "$STAGE/languages" "$STAGE/readme.txt" "$STAGE/wpml-config.xml" "$STAGE/composer.json" "$OUT/"
+cp -R "$STAGE/build" "$STAGE/blocks" "$STAGE/languages" "$STAGE/readme.txt" "$STAGE/LICENSE" "$STAGE/wpml-config.xml" "$STAGE/composer.json" "$OUT/"
 [ -d "$STAGE/templates" ] && cp -R "$STAGE/templates" "$OUT/"
 cp -R "$STAGE/docs" "$OUT/"
 mkdir -p "$OUT/migrations"
 for companion in "${COMPANIONS[@]}"; do
     rm -rf "${WORK:?}/$companion"
     mv "$OUT/companions/$companion" "$WORK/$companion"
-    cp -R "$STAGE/companions/$companion/build" "$WORK/$companion/"
+    cp -R "$STAGE/companions/$companion/build" "$STAGE/companions/$companion/LICENSE" "$STAGE/companions/$companion/THIRD-PARTY-NOTICES.txt" "$WORK/$companion/"
 done
 rmdir "$OUT/companions"
 

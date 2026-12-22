@@ -12,11 +12,12 @@ use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Translations;
 
 /**
- * An extension's screen in the admin, in a frame of its own (design 73): a sandboxed iframe whose document is the
- * screen's HTML, with no `allow-same-origin`, so its scripts have an origin of their own (no cookies, no nonce,
- * nothing of the admin's page in reach), and a Content-Security-Policy that runs only the shop's bridge and the
- * extension's files and connects nowhere. The bridge (`window.orillacart`, assets/admin/extension-frame/bridge.ts)
- * is the screen's way out, by messages the admin's side (extension-frame/index.ts) checks one by one.
+ * An extension's screen in the admin, in a frame of its own (design 83): a sandboxed iframe with no
+ * `allow-same-origin`, so it has an origin of its own (no cookies, no nonce, nothing of the admin's page in reach). Its
+ * document is the shop's: one script (assets/admin/extension-frame/runtime.ts), which starts the extension's in a
+ * worker and draws what the worker asks and an allow-list names. The Content-Security-Policy runs only the shop's two
+ * files in the window, whatever is drawn there, and connects nowhere. `orillacart`, in the worker, is the way out, by
+ * messages the admin's side (extension-frame/index.ts) checks one by one.
  */
 final readonly class WordPressExtensionFrames implements ExtensionFrames
 {
@@ -60,26 +61,35 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
     public function document(string $extension, string $html, array $files = []): string
     {
-        // The extension's files, by the addresses they are served at: a stylesheet in the head, a script after the screen.
-        [$sheets, $scripts] = ['', ''];
+        // A stylesheet is loaded from the address it is served at; a script's text goes to the worker, and to no
+        // address the window could load it from.
+        $sheets = '';
+        $scripts = [];
         foreach ($files as $file) {
-            $url = str_ends_with($file, '.css') || str_ends_with($file, '.js') ? $this->assets->url($extension, $file) : null;
-            if ($url !== null) {
-                str_ends_with($file, '.css') ? $sheets .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url)) : $scripts .= \sprintf('<script src="%s" defer></script>', esc_url($url));
+            if (str_ends_with($file, '.css')) {
+                $url = $this->assets->url($extension, $file);
+                $sheets .= $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
+            } elseif (str_ends_with($file, '.js')) {
+                $code = $this->assets->content($extension, $file);
+                if ($code !== null) {
+                    $scripts[] = ['name' => $extension . '/' . ltrim($file, '/'), 'code' => $code];
+                }
             }
         }
         $folder = $this->assets->folderUrl($extension);
-        $bridge = plugins_url('build/admin/extension-bridge.js', $this->plugin->pluginFile) . '?ver=' . rawurlencode($this->meta('build/admin/extension-bridge')['version']);
+        $runtime = $this->script('build/admin/extension-runtime');
+        $worker = $this->script('build/admin/extension-worker');
         $site = self::origin(home_url('/'));
         // The uploads may be another host's (a CDN); named once when they are the site's.
-        $files = self::origin($folder) === $site ? '' : ' ' . self::origin($folder);
+        $uploads = self::origin($folder) === $site ? '' : ' ' . self::origin($folder);
         $policy = implode('; ', [
             "default-src 'none'",
-            'script-src ' . self::source($bridge) . ' ' . $folder,
-            "style-src {$site}{$files} 'unsafe-inline'",
-            "img-src {$site}{$files} data: blob:",
-            "font-src {$site}{$files} data:",
-            "media-src {$site}{$files}",
+            'script-src ' . self::source($runtime) . ' ' . self::source($worker),
+            'worker-src blob:',
+            "style-src {$site}{$uploads} 'unsafe-inline'",
+            "img-src {$site}{$uploads} data: blob:",
+            "font-src {$site}{$uploads} data:",
+            "media-src {$site}{$uploads} data: blob:",
             "connect-src 'none'",
             "form-action 'none'",
             "frame-src 'none'",
@@ -93,12 +103,26 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
                 $styles .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
             }
         }
+        $given = [
+            'screen' => $html,
+            'worker' => $worker,
+            'scripts' => $scripts,
+            'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart'),
+        ];
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
             . '<meta http-equiv="Content-Security-Policy" content="' . esc_attr($policy) . '">'
             . $styles . $sheets
             . '<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{padding:1px 0}</style>'
-            . '<script src="' . esc_url($bridge) . '"></script>'
-            . '</head><body class="wp-core-ui">' . $html . $scripts . '</body></html>';
+            . '</head><body class="wp-core-ui">'
+            // No "<" in it: nothing of the extension's can end the element it is held in.
+            . '<script type="application/json" id="orillacart-frame">' . json_encode($given, \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR) . '</script>'
+            . '<script src="' . esc_url($runtime) . '"></script></body></html>';
+    }
+
+    /** The address of one of the shop's own scripts for the frame, with its version. */
+    private function script(string $path): string
+    {
+        return plugins_url($path . '.js', $this->plugin->pluginFile) . '?ver=' . rawurlencode($this->meta($path)['version']);
     }
 
     /** A URL as a policy names one file: no query string, which a policy never matches against. */

@@ -176,6 +176,22 @@ final class ViewsTest extends TestCase
         self::assertSame([2, 3], array_column($found, 'line'));
     }
 
+    /** Design 83: a frame's screen is not cleaned for a page; its values are escaped as everywhere. */
+    public function testAScreenIsLeftToItsFrame(): void
+    {
+        $this->templates['screen.html'] = '<form id="f"><input name="email" value="{{ email }}"><canvas></canvas></form>';
+
+        self::assertSame(
+            '<form id="f"><input name="email" value="&quot;&gt;&lt;b&gt;"><canvas></canvas></form>',
+            new Views(new TemplatesInMemory('shipping', $this->templates), $this->cleaner)->screen('shipping', 'screen.html', ['email' => '"><b>']),
+        );
+        self::assertSame([], $this->cleaner->cleaned);
+        $words = new ViewTemplateWords();
+        self::assertNotSame([], $words->code('screen.html', $this->templates['screen.html'], 'shipping'));
+        self::assertSame([], $words->code('screen.html', $this->templates['screen.html'], 'shipping', true));
+        self::assertCount(1, $words->code('screen.html', '<form><button onclick="go()">Go</button></form>', 'shipping', true), 'a handler runs nowhere');
+    }
+
     public function testMoneyIsWrittenAsTheShopWritesPricesInItsOwnCurrency(): void
     {
         $this->templates['price.html'] = '<p>{{ price }} / {{ dollars }}</p>';

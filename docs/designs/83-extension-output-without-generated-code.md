@@ -1,7 +1,8 @@
 # 83. What extensions show: no generated code, and none of their code in the shop's pages
 
-Status: decided 2026-12-22. The server's side is built (PLAN 1275–1279): extensions' templates, no Twig in the
-companion, no extension code in the shop's pages. The frames (PLAN 1280–1286) are next. The owner's rule for every choice
+Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
+companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
+editors run on (PLAN 1280–1282, 1286). Next: frames on the storefront, the theme inside them (PLAN 1283, 1284). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -109,7 +110,7 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 - A form is drawn without an address. On submit, the shop's script passes its fields to the worker. The worker's
   handler sends them through `orillacart.api()`, which reaches only the extension's own routes. Those routes check
   rights, validate and are rate-limited as usual.
-- File uploads come later: the worker uploads the chosen file through the bridge, with size and type limits.
+- File uploads are put off (decided 2026-12-22): see "Put off" below.
 
 **The bridge**
 - In the admin, as design 73 has it: the extension's own routes with the manager's nonce, notices, navigating
@@ -173,9 +174,24 @@ the examples, the guide and the book's script course.
 
 ## Decided while building (2026-12-22)
 
-- **The mirrored DOM is our own**, not worker-dom: worker-dom is below 1.0 and has had one release since 2023.
-  Ours is a small stand-in document in the worker and an applier in the shop's script, with the allow-list as
-  its only gate (PLAN 1286).
+- **The worker's document is Shopify's stand-in DOM** (`@remote-dom/polyfill`, MIT), **the drawing side is our own**
+  (PLAN 1286). worker-dom is below 1.0 and rarely released. Shopify's library is kept up, and it runs beside the
+  extension's own code, where a mistake in it gives an extension nothing. What decides what is drawn is the shop's
+  script and one allow-list (`extension-frame/draw.ts`, `allowed.ts`), written here: the library's own receiver for
+  the page is deprecated by its makers and blocks a list of known dangers, where this shop allows a list of what is
+  known. The library has no `style`, no live form values and only simple selectors: `dom.ts` and `selectors.ts` add
+  them. Its licence's notice ships with the plugin (`THIRD-PARTY-NOTICES.txt`), which the release checks.
+- **An extension's scripts reach the frame as text**, not as addresses: the shop's script makes the worker from it. So
+  the page policy names the shop's two scripts and nothing of the extension's, and the browser itself refuses to run
+  an extension's code in the window, whatever is drawn there. The cost is that a screen's scripts come with its page
+  instead of from the browser's cache.
+- **A screen's HTML is not cleaned for a page.** It is never printed into one: the frame reads it as text, in a
+  document that runs nothing, and draws of it what its list allows. So a screen may have forms, a canvas and names
+  of its own, and there is one gate, not two.
+- **A form's submit is told by the shop's script.** A frame that may not send forms fires no `submit` event: the
+  script has the browser check the fields, then tells the worker. A link and a submit are always stopped in the
+  window; the worker's side then opens the link through the bridge unless a listener stopped it.
+- **Checked** in Chromium and Firefox with React and Preact (controlled fields, lists, SVG). Not yet in Safari.
 - **`template_data` goes.** It added the extension's values to the shop's own Twig templates; with templates that
   are the plugin's code and extensions that add only through slots and blocks, it had no place. The fields
   extensions keep on records stay readable to the shop's templates (`ext.<extension>.product…`).
@@ -187,6 +203,30 @@ the examples, the guide and the book's script course.
   - showing a notice, as plain text, in the shop's notice area;
   - reading which product or category the page shows.
 
-## Open points
+## Maps and videos (PLAN 1289)
 
-- Embeds such as video players and maps: later, from a short list of providers, each in a frame of its own.
+Decided 2026-12-22: extensions can show them, on the storefront and in the admin.
+
+- An extension names a **provider and what to show**, never an address: a video's id, a place or coordinates and a
+  zoom. The shop checks each part against the provider's own pattern and writes the embed's address itself, so
+  nothing an extension writes reaches it.
+- The providers are a short list in the code (videos first from YouTube's no-cookie player and Vimeo, maps from
+  OpenStreetMap and Google Maps). An add-on may name another through the extension API; the owner chooses in the
+  admin which are on.
+- The player is a frame of the provider's, sandboxed, that the **shop** places. It never holds an extension's code,
+  and the extension cannot read it or send to it.
+- A provider learns the visitor's address, so by default the visitor sees a plain box with the provider's name and a
+  button, and the provider is asked only after a click. The owner may switch that to load at once.
+- A video of the shop's own media library needs none of this: `<video>` already draws in a frame.
+
+## Put off
+
+- **File uploads from a frame** (PLAN 1290), as the owner decided 2026-12-22. A file from a stranger is the one thing
+  here that stays on the server: it may be a script under a picture's name, a picture that breaks the library that
+  reads it, a page that runs as the site when opened, malware the staff download, or enough of them to fill the disk.
+  A worker does not help, since the danger begins when the server keeps the file. Before it is built it needs: a
+  short list of types told by content and not by name, pictures written anew, a folder the web server does not serve
+  and a download that always saves, limits per file, shopper and shop, and an end date after which files go.
+  Until then, staff choose files with the admin's media picker, and a script may still read a chosen file in the
+  browser. It can send what it read as text in a call to its own route, where it is a value like any other: the
+  extension has no function that writes it to a file of the site.

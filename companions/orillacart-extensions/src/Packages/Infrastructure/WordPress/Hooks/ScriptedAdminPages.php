@@ -19,9 +19,9 @@ use Psr\Log\LoggerInterface;
  * `admin_page "/loyalty" { title: "Loyalty", template: "admin.html", assets: ["admin.js"] } fn(request)` (design
  * 60): a screen of the extension's own in the Shop menu, for the shop manager. Each enabled extension's pages are
  * entries of the menu, after the shop's own groups and before System, titled as declared; the screen is the
- * extension's template, rendered with what the handler answers, in a frame of its own (design 73, ExtensionFrames):
- * the files it names under `assets` load there, and call the extension's manager routes through the bridge,
- * `window.orillacart.api()`, which the admin's side answers with the nonce the frame never sees.
+ * extension's template, rendered with what the handler answers, in a frame of its own (design 83, ExtensionFrames):
+ * the scripts it names under `assets` run there in a worker, and call the extension's manager routes through the bridge,
+ * `orillacart.api()`, which the admin's side answers with the nonce the frame never sees.
  */
 #[AsHook('admin_menu', method: 'register', priority: 20)]
 #[AsHook('admin_enqueue_scripts', method: 'enqueue')]
@@ -117,9 +117,9 @@ final class ScriptedAdminPages
             }
         }
         try {
-            // The template is cleaned as printed; the frame loads the files the page names, and keeps them from the admin's page.
+            // Text for the frame's document, never HTML of the admin's page: the frame draws of it what its list allows.
             $template = $declaration['props']['template'];
-            $html = $this->views->render($loaded->slug, \is_string($template) ? $template : '', $data + ['page' => $path]);
+            $html = $this->views->screen($loaded->slug, \is_string($template) ? $template : '', $data + ['page' => $path]);
             $files = \is_array($declaration['props']['assets'] ?? null) ? array_values(array_filter($declaration['props']['assets'], \is_string(...))) : [];
             echo $this->frame->render($loaded->slug, $html, $title, $loaded->name, $files); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {

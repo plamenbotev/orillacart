@@ -271,16 +271,21 @@ final class ScriptedRoutesTest extends RestTestCase
         do_action('shop_page_orillacart-x-pages-tickets');
         $printed = (string) ob_get_clean();
         unset($_GET['state']);
-        // The screen, from the template with the handler's data, in a frame of its own (design 73), with the files it names.
+        // The screen, from the template with the handler's data, in a frame of its own (design 83), with the files it names.
         self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" data-extension-name="Pages" sandbox="allow-scripts" ', $printed);
         // Printed empty, its document beside it for the admin's side to give it with its key (PLAN 972).
         self::assertStringNotContainsString('srcdoc', $printed);
         self::assertSame(1, preg_match('#data-document="([^"]*)"#', $printed, $match));
         $document = html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5);
-        self::assertStringContainsString('<body class="wp-core-ui"><p class="tickets">3 open, open, manager yes</p>', $document);
-        self::assertMatchesRegularExpression('#<meta http-equiv="Content-Security-Policy" content="default-src &\\#039;none&\\#039;; script-src [^ ]+/build/admin/extension-bridge\\.js [^ ]+/orillacart/extensions/pages/; #', $document, 'only the bridge and the extension\'s files run');
+        self::assertMatchesRegularExpression('#<meta http-equiv="Content-Security-Policy" content="default-src &\#039;none&\#039;; script-src [^ ;]+/build/admin/extension-runtime\.js [^ ;]+/build/admin/extension-worker\.js; worker-src blob:; #', $document, 'only the shop\'s two files run in the window');
         self::assertStringContainsString('connect-src &#039;none&#039;', $document);
-        self::assertSame(1, preg_match_all('#<script src="[^"]+/orillacart/extensions/pages/admin-[0-9a-f]{12}\.js" defer></script></body>#', $document), 'the files the screen names, after its HTML');
+        // The screen and the extension's scripts are data for the shop's script, which nothing in them can end.
+        self::assertSame(1, preg_match('#<body class="wp-core-ui"><script type="application/json" id="orillacart-frame">([^<]*)</script><script src="[^"]+/extension-runtime\.js\?ver=\w+"></script></body>#', $document, $match));
+        $given = json_decode($match[1], true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($given);
+        self::assertStringStartsWith('<p class="tickets">3 open, open, manager yes</p>', self::text($given['screen']));
+        self::assertIsArray($given['scripts']);
+        self::assertSame(['pages/admin.js'], array_column($given['scripts'], 'name'), 'the scripts the screen names');
         self::assertSame(1, preg_match_all('#<link rel="stylesheet" href="[^"]+/orillacart/extensions/pages/admin-[0-9a-f]{12}\.css">#', $document));
         self::assertStringNotContainsString('sandbox="allow-scripts allow-same-origin', $printed);
 

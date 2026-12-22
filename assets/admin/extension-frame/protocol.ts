@@ -1,5 +1,5 @@
 /**
- * The messages between an extension's frame and the admin (design 73). The frame has an origin of its own, so
+ * The messages between an extension's frame and the admin (design 83). The frame has an origin of its own, so
  * each side posts to the other with '*' and checks who sent what it receives: the admin by the frame's window,
  * the frame by its parent's.
  */

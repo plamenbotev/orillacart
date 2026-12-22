@@ -2,7 +2,7 @@
  * Add-ons' blocks for the whole site (extension API 24, 28): the server lists each with its settings
  * (AddOnSiteBlocks), the sidebar is built from them, and the block shows as the server renders it. A block that
  * holds others has them below its preview; one with an editing screen of its own has it in the sidebar, in a
- * sandboxed frame that reads and sets the block's settings through the bridge (design 73).
+ * sandboxed frame that reads and sets the block's settings through the bridge (design 83).
  */
 import {
 	InnerBlocks,
@@ -456,7 +456,7 @@ export function SettingControl( {
 }
 
 /**
- * The block's own editing screen, in a sandboxed frame of the sidebar (design 73): it reads and sets the block's
+ * The block's own editing screen, in a sandboxed frame of the sidebar (design 83): it reads and sets the block's
  * settings through the bridge, which keeps to the settings the block declares.
  *
  * @param props            The block, its settings and the change.

@@ -110,6 +110,19 @@ final class ExtensionAssetsTest extends TestCase
         $this->assets = new ExtensionAssets($repository, $files, $logger);
     }
 
+    /** Design 83: a frame is given its scripts' text, by the rules a file is served by. */
+    public function testAFrameIsGivenAScriptOnlyWhileItIsServed(): void
+    {
+        self::assertNull($this->assets->content('loyalty', 'portal.js'), 'not enabled');
+        $at = new \DateTimeImmutable('2026-11-09');
+        $this->package->enable([], [], $at);
+        self::assertNull($this->assets->content('loyalty', 'portal.js'), 'not granted');
+        $this->package->enable(['assets'], ['assets'], $at);
+        self::assertSame('console.log(1)', $this->assets->content('loyalty', '/portal.js'));
+        self::assertNull($this->assets->content('loyalty', '../main.ocs'));
+        self::assertNull($this->assets->content('another', 'portal.js'));
+    }
+
     public function testAnSvgThatDoesMoreThanDrawIsNeverServed(): void
     {
         $at = new \DateTimeImmutable('2026-11-09');

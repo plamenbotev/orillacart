@@ -161,7 +161,14 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertNotNull($editor);
         self::assertSame('blocks', $editor->extension, 'the frame may call this extension\'s routes');
         self::assertStringContainsString("connect-src 'none'", html_entity_decode($editor->document, \ENT_QUOTES | \ENT_HTML5));
-        self::assertMatchesRegularExpression('#<div id="editor"></div><script src="[^"]+/orillacart/extensions/blocks/tabs-editor-[0-9a-f]{12}\.js" defer></script>#', $editor->document);
+        // The editor's screen and its script are data for the frame's own script, which runs it in a worker (design 83).
+        self::assertSame(1, preg_match('#<script type="application/json" id="orillacart-frame">([^<]*)</script>#', $editor->document, $match));
+        $given = json_decode($match[1], true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($given);
+        self::assertSame('<div id="editor"></div>', $given['screen'] ?? null);
+        self::assertIsArray($given['scripts'] ?? null);
+        self::assertSame(['blocks/tabs-editor.js'], array_column($given['scripts'], 'name'));
+        self::assertStringNotContainsString('/orillacart/extensions/', $editor->document, 'no address of the extension\'s script');
     }
 
     public function testTheInnerBlocksGoWhereAnElementsContentIsNeverInsideATag(): void

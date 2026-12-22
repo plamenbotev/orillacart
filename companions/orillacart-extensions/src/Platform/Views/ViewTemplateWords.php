@@ -55,7 +55,7 @@ final readonly class ViewTemplateWords implements TemplateWords
         return null;
     }
 
-    public function code(string $path, string $source, ?string $extension = null): array
+    public function code(string $path, string $source, ?string $extension = null, bool $screen = false): array
     {
         // The template's own text: its tags blanked, their lines kept.
         $text = (string) preg_replace_callback('/\{\{.*?\}\}/s', static fn(array $tag): string => preg_replace('/[^\n]/', ' ', $tag[0]) ?? '', $source);
@@ -72,7 +72,7 @@ final readonly class ViewTemplateWords implements TemplateWords
                 }
             }
         }
-        foreach (self::notAllowed($text, $extension) as [$offset, $message]) {
+        foreach ($screen ? [] : self::notAllowed($text, $extension) as [$offset, $message]) {
             $found[] = ['line' => substr_count($text, "\n", 0, $offset) + 1, 'message' => $message];
         }
 

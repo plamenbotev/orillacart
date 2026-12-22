@@ -28,6 +28,25 @@ final class ExtensionAssets
     public function url(string $extension, string $name): ?string
     {
         $name = ltrim($name, '/');
+        $content = $this->content($extension, $name);
+        if ($content === null) {
+            return null;
+        }
+        $url = $this->files->url($extension, $name, $content);
+        if ($url === null) {
+            $this->logger->warning('The extension "{extension}" serves {name}, but the file is not on the web: Tools → Site Health ("Extension files on the web") says why.', ['extension' => $extension, 'name' => $name]);
+        }
+
+        return $url;
+    }
+
+    /**
+     * The file's text as it would be served, for a frame that is given its scripts rather than their address (design
+     * 83); null when it may not be.
+     */
+    public function content(string $extension, string $name): ?string
+    {
+        $name = ltrim($name, '/');
         $package = $this->packages->find($extension);
         if ($package === null || $package->state() !== PackageState::Enabled) {
             $this->logger->warning('The extension "{extension}" is not enabled: its asset {name} is not served.', ['extension' => $extension, 'name' => $name]);
@@ -40,12 +59,8 @@ final class ExtensionAssets
 
             return null;
         }
-        $url = $this->files->url($extension, $name, $content);
-        if ($url === null) {
-            $this->logger->warning('The extension "{extension}" serves {name}, but the file is not on the web: Tools → Site Health ("Extension files on the web") says why.', ['extension' => $extension, 'name' => $name]);
-        }
 
-        return $url;
+        return $content;
     }
 
     /**

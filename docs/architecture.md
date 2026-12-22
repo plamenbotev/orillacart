@@ -208,7 +208,7 @@ module that keeps history implements it, and the daily task gathers them by tag.
    permission the extension declares: routes, admin pages, blocks, templates, tests, and a debugger. See
    [extension-scripts.md](extension-scripts.md) and [the guide](extension-scripts-guide.md).
 3. **Packages** (`src/Packages`): installing, versioning, uploading and exporting extensions as zips; their routes
-   (limits, cache) and files. Their code in the browser runs in a sandboxed frame (design 73).
+   (limits, cache) and files. Their code in the browser runs in a worker inside a sandboxed frame, and draws there through the shop's script (design 83).
 
 ## The browser's side
 
@@ -225,7 +225,7 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
 | `shared/`, `mount.tsx` | What every screen uses: the UI parts, money, dates, the API helpers | Itself and packages |
 | Domain folders: `catalog/`, `inventory/`, `balances/`, `discounts/` | The parts and requests several screens share about one subject (the coupon form, the balance card) | `shared/`, each other, any folder's data modules |
 | A screen's folder (every other one) | `index.tsx` that webpack builds, the screen's components (`.tsx`), its data modules (`.ts`: requests, types, labels) | Its own files, `shared/`, the domain folders, and other screens' data modules |
-| `extension-frame/` | What runs in an extension's sandboxed frame; `host.ts` is the admin's end | Itself only; the admin imports `host.ts` alone |
+| `extension-frame/` | An extension's sandboxed frame: `worker.ts` gives the extension's scripts a document (`dom.ts`), `runtime.ts` draws of it what `allowed.ts` lists; `host.ts` is the admin's end | Itself only; the admin imports `host.ts` alone |
 
 - A screen never imports another screen's component: one that two screens show moves to a domain folder or to
   `shared/`. A new domain folder is named in the config's `DOMAIN_FOLDERS`.

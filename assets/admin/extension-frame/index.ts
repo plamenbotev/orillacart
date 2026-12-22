@@ -1,5 +1,5 @@
 /**
- * The extensions' admin screens (design 73): each frame the page holds is answered by the host.
+ * The extensions' admin screens (design 83): each frame the page holds is answered by the host.
  */
 import { attach } from './host';
 

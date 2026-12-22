@@ -272,6 +272,17 @@ foreach (['companions', 'src/Scripting', 'src/Packages', 'src/Platform/Scripting
         $fail("The core's build holds {$theirs}, which is a companion's.");
     }
 }
+// Each copy goes with its licence, and with the notices of the libraries built into its scripts.
+foreach (array_slice($argv ?? [], 1) as $dir) {
+    if (!is_file($dir . '/LICENSE') || !str_contains((string) file_get_contents($dir . '/LICENSE'), 'GNU GENERAL PUBLIC LICENSE')) {
+        $fail("{$dir} ships without its licence.");
+    }
+    $notices = is_file($dir . '/THIRD-PARTY-NOTICES.txt') ? (string) file_get_contents($dir . '/THIRD-PARTY-NOTICES.txt') : '';
+    if (is_file($dir . '/build/admin/extension-worker.js') && (!str_contains($notices, 'Copyright 2020-present, Shopify Inc.') || !str_contains($notices, 'Permission is hereby granted'))) {
+        $fail("{$dir} ships Shopify's remote-dom without its licence's notice (THIRD-PARTY-NOTICES.txt).");
+    }
+}
+echo "Each plugin ships its licence and the notices of what it includes\n";
 defined('ABSPATH') || define('ABSPATH', $pluginDir . '/');
 foreach (array_slice($argv ?? [], 2) as $companionDir) {
     $companionDir = (string) realpath($companionDir);

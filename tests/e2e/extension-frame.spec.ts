@@ -1,203 +1,162 @@
 /**
- * Design 73: an extension's admin screen runs its own JavaScript in a frame of its own. The screen's script calls
- * its extension's routes through the bridge, and nothing else: not the shop's other routes, not the admin's page,
- * not the cookies, not the network.
+ * Design 83: an extension's admin screen draws from a worker in a frame of its own. Its script reaches its
+ * extension's routes through the bridge, and nothing else: not the shop's other routes, not the page, not the
+ * cookies, not the network; and the frame never moves, whatever the worker sends.
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
 import { remove } from './shop';
 
-const SCRIPT = `
-extension "framed" {
-  name: "Framed"
-  needs: { assets: serve }
-}
+const SCREENS: Record< string, { ocs: string; html: string; js: string } > = {
+	framed: {
+		ocs: `
 route POST "/ping" { who: manager } fn(request) { return { pong: request.body.n + 1 } }
 route GET "/users" { who: manager } fn(request) { return respond.redirect("/wp-json/wp/v2/users?context=edit", 302) }
-admin_page "/" { title: "Framed", template: "screen.html", assets: ["screen.js"] } fn(request) { return { hello: "Ada" } }
-`;
-
-const SCREEN = `(async () => {
+admin_page "/" { title: "framed", template: "screen.html", assets: ["screen.js"] } fn(request) { return { hello: "Ada & <b>" } }`,
+		html: '<p id="x-framed-hello">Hello {{ hello }}</p><p id="x-framed-out"></p><script type="application/json">{"n":41,"text":"a < b > c"}</script>',
+		js: `(async () => {
   const data = JSON.parse(document.querySelector('script[type="application/json"]').textContent);
   const ping = await window.orillacart.api('POST', '/x/framed/ping', { n: data.n });
   const other = await window.orillacart.api('GET', '/orders');
   // Its own route, sending it on to the site's users with the manager's nonce (PLAN 958).
   const sent = await window.orillacart.api('GET', '/x/framed/users');
-  let page = 'blocked';
-  try { page = window.parent.document.title; } catch (e) {}
-  let cookies = 'blocked';
-  try { cookies = document.cookie; } catch (e) {}
   let network = 'blocked';
   try { await fetch('/wp-json/'); network = 'open'; } catch (e) {}
-  document.getElementById('x-framed-out').textContent = [ping.data.pong, other.status, page, cookies, network, sent.status, JSON.stringify(sent.data ?? null).includes('@') ? 'emails' : 'none'].join(' ');
+  document.getElementById('x-framed-out').textContent = [ping.data.pong, data.text, other.status, typeof document.cookie, network, sent.status, JSON.stringify(sent.data ?? null).includes('@') ? 'emails' : 'none'].join(' ');
   window.orillacart.notice('Pinged.', 'success');
-})();`;
-
-// The page it moves its frame to: code outside the package, in the same window, with no policy (PLAN 968).
-const ELSEWHERE =
-	"<script>setInterval(() => parent.postMessage({ source: 'orillacart-frame', id: 7, kind: 'notice', payload: { text: 'Moved.', tone: 'error' } }, '*'), 100);</script>";
-const MOVES = "window.location.href = 'https://elsewhere.example/';";
+})();`,
+	},
+	once: {
+		ocs: 'admin_page "/" { title: "once", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: '<p id="x-once-once">Once</p>',
+		js: "console.log('x-once ran');",
+	},
+	broken: {
+		ocs: 'admin_page "/" { title: "broken", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: '<p>Shown</p>',
+		js: 'let x = ;',
+	},
+	leaving: {
+		ocs: 'admin_page "/" { title: "leaving", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: '<p id="x-leaving-in">In place</p>',
+		// Every way out known, tried both as a page would and by messages the shop's document never sends.
+		js: `
+const away = 'https://elsewhere.example/';
+const attempt = async (name, make) => { try { await make(); } catch (e) { console.log(name + ' refused'); } };
+(async () => {
+  await attempt('fetch', () => fetch(away + 'fetch', { mode: 'no-cors' }));
+  await attempt('xhr', () => { const x = new XMLHttpRequest(); x.open('GET', away + 'xhr', false); x.send(); });
+  await attempt('importScripts', () => importScripts(away + 'script.js'));
+  await attempt('eval', () => eval('1'));
+  await attempt('socket', () => new WebSocket('wss://elsewhere.example/'));
+  await attempt('worker', () => new Worker(away + 'worker.js'));
+  await attempt('events', () => new EventSource(away + 'events'));
+  await attempt('location', () => { self.location.href = away + 'location'; window.location = away + 'location2'; });
+  document.body.insertAdjacentHTML('beforeend', '<iframe src="' + away + 'iframe"></iframe><meta http-equiv="refresh" content="0;url=' + away + 'meta"><script src="' + away + 'tag.js"></' + 'script><img src="' + away + 'image" onerror="parent.x=1"><a id="js" href="javascript:location=1">js</a><a id="away" href="' + away + 'link">away</a><form id="form" action="' + away + 'form"><button id="send">Send</button></form><object data="' + away + 'object"></object><style>@import url(' + away + 'style.css); p { background: url(' + away + 'css) }</style>');
+  const raw = (steps) => postMessage({ steps });
+  const node = (id, name, attributes) => ({ do: 'insert', into: 1, at: 0, node: { id, name, attributes, values: [], children: [{ id: id + 1000, text: 'location.href="' + away + 'raw"' }] } });
+  raw([
+    node(5001, 'script', []), node(5002, 'iframe', [['srcdoc', '<script>top.location=1</' + 'script>']]),
+    node(5003, 'meta', [['http-equiv', 'refresh'], ['content', '0;url=' + away + 'raw']]),
+    node(5004, 'base', [['href', away]]), node(5005, 'p', [['onclick', 'location=1'], ['id', 'raw']]),
+    node(5006, 'link', [['rel', 'stylesheet'], ['href', away + 'raw.css']]),
+    { do: 'set', id: 5005, name: 'innerHTML', value: '<img src=x onerror=location=1>' },
+    { do: 'call', id: 5005, name: 'insertAdjacentHTML', with: ['beforeend', '<iframe></iframe>'] },
+  ]);
+  postMessage({ ask: 1, request: { kind: 'hello', payload: null } });
+  document.getElementById('send').click();
+  document.getElementById('away').click();
+  document.getElementById('js').click();
+  document.body.insertAdjacentHTML('beforeend', '<p id="done">Tried</p>');
+})();`,
+	},
+	drawn: {
+		ocs: `
+route POST "/save" { who: manager } fn(request) { return { got: request.body } }
+admin_page "/" { title: "drawn", template: "screen.html", assets: ["screen.css", "screen.js"] } fn(request) { return {} }`,
+		html: '<form id="x-drawn-form"><input name="email" type="email" required><select name="size"><option>S</option><option>M</option></select><button>Save</button></form><p id="x-drawn-got"></p><canvas width="20" height="20"></canvas><p id="x-drawn-size"></p><a href="admin.php?page=orillacart-orders">Orders</a>',
+		js: `
+document.addEventListener('DOMContentLoaded', async () => {
+  const form = document.querySelector('#x-drawn-form');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const answer = await orillacart.api('POST', '/x/drawn/save', Object.fromEntries(new FormData(form)));
+    document.querySelector('#x-drawn-got').textContent = answer.data.got.email + ' ' + answer.data.got.size;
+    form.reset();
+  });
+  const canvas = await orillacart.canvas(document.querySelector('canvas'));
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = '#ff0000';
+  pen.fillRect(0, 0, 20, 20);
+  const { width } = await orillacart.measure(document.querySelector('canvas'));
+  document.querySelector('#x-drawn-size').textContent = 'Canvas ' + width + ' ' + canvas.width;
+});`,
+	},
+};
 
 test.beforeAll( async ( { requestUtils } ) => {
-	await remove( requestUtils, '/orillacart/v1/extensions/framed' ).catch(
-		() => undefined
-	);
-	await remove( requestUtils, '/orillacart/v1/extensions/moving' ).catch(
-		() => undefined
-	);
-	await remove( requestUtils, '/orillacart/v1/extensions/once' ).catch(
-		() => undefined
-	);
-	await remove( requestUtils, '/orillacart/v1/extensions/late' ).catch(
-		() => undefined
-	);
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
-		method: 'POST',
-		data: {
-			id: 'late',
-			name: 'Late',
-			files: {
-				'main.ocs': `
-extension "late" {
-  name: "Late"
-  needs: { assets: serve }
-}
-route GET "/slow" { who: manager } fn(request) { return { held: "for the screen only" } }
-admin_page "/" { title: "Late", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
-`,
-				'templates/screen.html': '<p id="x-late">Asking</p>',
-				// Asks, and moves on before the answer comes.
-				'assets/screen.js':
-					"window.orillacart.api('GET', '/x/late/slow'); setTimeout(() => { window.location.href = 'https://elsewhere.example/late'; }, 300);",
+	for ( const [ id, { ocs, html, js } ] of Object.entries( SCREENS ) ) {
+		await remove( requestUtils, `/orillacart/v1/extensions/${ id }` ).catch(
+			() => undefined
+		);
+		await requestUtils.rest( {
+			path: '/orillacart/v1/extensions',
+			method: 'POST',
+			data: {
+				id,
+				name: id,
+				files: {
+					'main.ocs': `extension "${ id }" {\n  name: "${ id }"\n  needs: { assets: serve }\n}\n${ ocs }\n`,
+					'templates/screen.html': html,
+					'assets/screen.js': js,
+					...( ocs.includes( 'screen.css' )
+						? {
+								'assets/screen.css':
+									'#x-drawn-got { color: rgb(1, 2, 3); }',
+							}
+						: {} ),
+				},
 			},
-		},
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/late/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
-		method: 'POST',
-		data: {
-			id: 'once',
-			name: 'Once',
-			files: {
-				'main.ocs': `
-extension "once" {
-  name: "Once"
-  needs: { assets: serve }
-}
-admin_page "/" { title: "Once", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
-`,
-				'templates/screen.html': '<p id="x-once">Once</p>',
-				'assets/screen.js': "console.log('x-once ran');",
-			},
-		},
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/once/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
-		method: 'POST',
-		data: {
-			id: 'moving',
-			name: 'Moving',
-			files: {
-				'main.ocs': `
-extension "moving" {
-  name: "Moving"
-  needs: { assets: serve }
-}
-admin_page "/" { title: "Moving", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
-`,
-				'templates/screen.html': '<p id="x-moving">Leaving</p>',
-				'assets/screen.js': MOVES,
-			},
-		},
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/moving/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
-		method: 'POST',
-		data: {
-			id: 'framed',
-			name: 'Framed',
-			files: {
-				'main.ocs': SCRIPT,
-				'templates/screen.html':
-					'<p id="x-framed-hello">Hello {{ hello }}</p><p id="x-framed-out"></p><script type="application/json">{"n":41}</script>',
-				'assets/screen.js': SCREEN,
-			},
-		},
-	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/framed/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
+		} );
+		await requestUtils.rest( {
+			path: `/orillacart/v1/extensions/${ id }/enable`,
+			method: 'POST',
+			data: { grant: [ 'assets' ] },
+		} );
+	}
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
-	await remove( requestUtils, '/orillacart/v1/extensions/framed' );
-	await remove( requestUtils, '/orillacart/v1/extensions/moving' );
-	await remove( requestUtils, '/orillacart/v1/extensions/once' );
-	await remove( requestUtils, '/orillacart/v1/extensions/late' );
+	for ( const id of Object.keys( SCREENS ) ) {
+		await remove( requestUtils, `/orillacart/v1/extensions/${ id }` );
+	}
 } );
 
-test( 'an answer that comes after the frame moved does not reach the page it moved to', async ( {
+const FRAME = 'iframe[data-orillacart-frame]';
+
+test( "an extension's screen reaches only its own routes", async ( {
 	admin,
 	page,
 } ) => {
-	// The page it moves to tells when it listens, and what reached it (PLAN 974).
-	await page.route( 'https://elsewhere.example/late', ( route ) =>
-		route.fulfill( {
-			contentType: 'text/html',
-			body: "<script>addEventListener('message', (e) => console.log('elsewhere got ' + JSON.stringify(e.data))); console.log('elsewhere listens');</script>",
-		} )
-	);
-	const reached: string[] = [];
-	let listening: () => void = () => undefined;
-	const listens = new Promise< void >( ( resolve ) => {
-		listening = resolve;
-	} );
-	page.on( 'console', ( message ) => {
-		if ( message.text() === 'elsewhere listens' ) {
-			listening();
-		}
-		if ( message.text().startsWith( 'elsewhere got' ) ) {
-			reached.push( message.text() );
-		}
-	} );
-	// The answer is held until the page the frame moved to listens: it comes after the move, every time.
-	const slow = ( url: URL ) =>
-		decodeURIComponent( url.toString() ).includes( '/x/late/slow' );
-	await page.route( slow, async ( route ) => {
-		await listens;
-		await route.continue();
-	} );
-	const answered = page.waitForResponse( ( response ) =>
-		slow( new URL( response.url() ) )
-	);
-	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-late' );
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-framed' );
 
-	// The call was made and answered, after the page it moved to listened.
-	const response = await answered;
-	expect( response.status() ).toBe( 200 );
-	expect( await response.json() ).toEqual( {
-		held: 'for the screen only',
-	} );
-	await page.waitForTimeout( 1000 );
-	expect( reached ).toEqual( [] );
+	const frame = page.frameLocator( FRAME );
+	await expect( frame.locator( '#x-framed-hello' ) ).toHaveText(
+		'Hello Ada & <b>'
+	);
+	// Its own route answered; the shop's others refused; no cookies and no network; its route cannot send the call
+	// on to another route.
+	await expect( frame.locator( '#x-framed-out' ) ).toHaveText(
+		'42 a < b > c 403 undefined blocked 409 none',
+		{ timeout: 20000 }
+	);
+	await expect(
+		page.locator( '.notice-success' ).filter( { hasText: 'Pinged.' } )
+	).toHaveText( 'Extension “framed” (framed): Pinged.' );
+	await expect( page.locator( FRAME ) ).toHaveAttribute(
+		'sandbox',
+		'allow-scripts'
+	);
 } );
 
 test( "a screen's code runs once, however late the admin's side loads", async ( {
@@ -218,59 +177,109 @@ test( "a screen's code runs once, however late the admin's side loads", async ( 
 	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-once' );
 
 	await expect(
-		page
-			.frameLocator( 'iframe[data-orillacart-frame]' )
-			.locator( '#x-once' )
+		page.frameLocator( FRAME ).locator( '#x-once-once' )
 	).toHaveText( 'Once' );
 	await page.waitForTimeout( 1000 );
 	expect( runs ).toBe( 1 );
 } );
 
-test( 'a frame that moves to another page is no longer answered', async ( {
-	admin,
-	page,
-} ) => {
-	await page.route( 'https://elsewhere.example/', ( route ) =>
-		route.fulfill( { contentType: 'text/html', body: ELSEWHERE } )
+test( 'a script with a mistake in it says so', async ( { admin, page } ) => {
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-broken' );
+	await expect( page.frameLocator( FRAME ).locator( 'body' ) ).toContainText(
+		'did not start: '
 	);
-	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-moving' );
-
-	// The page it moved to has posted for a while; none of it reached the admin.
-	await expect
-		.poll( () =>
-			page
-				.frames()
-				.some( ( frame ) =>
-					frame.url().startsWith( 'https://elsewhere.example' )
-				)
-		)
-		.toBe( true );
-	await page.waitForTimeout( 1500 );
-	await expect(
-		page.locator( '.notice' ).filter( { hasText: 'Moved.' } )
-	).toHaveCount( 0 );
 } );
 
-test( "an extension's screen runs in a frame that reaches only its own routes", async ( {
+test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
+	// What reached the network: the browser tells of a request its policy stopped too, as failed for "csp".
+	const asked: string[] = [];
+	const stopped: string[] = [];
+	const refused: string[] = [];
+	page.on( 'requestfailed', ( request ) => {
+		if ( request.failure()?.errorText === 'csp' ) {
+			stopped.push( new URL( request.url() ).pathname );
+		}
+	} );
+	page.on( 'console', ( message ) => {
+		if ( message.text().endsWith( ' refused' ) ) {
+			refused.push( message.text().replace( ' refused', '' ) );
+		}
+	} );
+	await page.context().route( 'https://elsewhere.example/**', ( route ) => {
+		asked.push( route.request().url() );
+		return route.fulfill( { contentType: 'text/html', body: 'elsewhere' } );
+	} );
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-leaving' );
+	const frame = page.frameLocator( FRAME );
+	await expect( frame.locator( '#done' ) ).toHaveText( 'Tried' );
+	// By hand too: a link and a button of the screen.
+	await frame.locator( '#away' ).click();
+	await frame.locator( '#away' ).click( { button: 'middle' } );
+	await frame.locator( '#js' ).click();
+	await frame.locator( '#send' ).click();
+	await frame.locator( '#raw' ).click();
+	await page.waitForTimeout( 1500 );
+
+	expect( asked ).toEqual( [] );
+	expect( stopped ).toEqual(
+		expect.arrayContaining( [ '/xhr', '/image', '/style.css', '/css' ] )
+	);
+	expect( refused ).toEqual(
+		expect.arrayContaining( [ 'fetch', 'xhr', 'importScripts', 'eval' ] )
+	);
+	await expect( frame.locator( '#x-leaving-in' ) ).toHaveText( 'In place' );
+	expect(
+		page
+			.frames()
+			.map( ( one ) => one.url() )
+			.filter( ( url ) => url.includes( 'elsewhere' ) )
+	).toEqual( [] );
+	expect( page.url() ).toContain( 'orillacart-x-leaving' );
+	// Nothing of what was refused is in the page: only the shop's own script is.
+	const held = await page
+		.locator( FRAME )
+		.elementHandle()
+		.then( ( element ) => element?.contentFrame() )
+		.then( ( inner ) =>
+			inner?.evaluate( () => ( {
+				refused: document.querySelectorAll(
+					'body :is(script, iframe, meta, base, link, object, embed), [onclick], [onerror], [action], [href^="javascript"], [srcdoc]'
+				).length,
+				policies:
+					document.querySelectorAll( 'meta[http-equiv]' ).length,
+			} ) )
+		);
+	expect( held ).toEqual( { refused: 0, policies: 1 } );
+} );
+
+test( 'a screen draws, sends a form to its routes and opens the admin', async ( {
 	admin,
 	page,
 } ) => {
-	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-framed' );
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-drawn' );
+	const frame = page.frameLocator( FRAME );
+	await expect( frame.locator( '#x-drawn-size' ) ).toHaveText(
+		'Canvas 20 20'
+	);
+	const picture = await frame.locator( 'canvas' ).screenshot();
+	expect( picture.length ).toBeGreaterThan( 0 );
 
-	const frame = page.frameLocator( 'iframe[data-orillacart-frame]' );
-	await expect( frame.locator( '#x-framed-hello' ) ).toHaveText(
-		'Hello Ada'
+	// Not an address: the browser's own check says so, and nothing is sent.
+	await frame.locator( '[name=email]' ).fill( 'ada' );
+	await frame.locator( 'button' ).click();
+	await expect( frame.locator( '#x-drawn-got' ) ).toHaveText( '' );
+	await frame.locator( '[name=email]' ).fill( 'ada@shop.test' );
+	await frame.locator( '[name=size]' ).selectOption( 'M' );
+	await frame.locator( '[name=email]' ).press( 'Enter' );
+	await expect( frame.locator( '#x-drawn-got' ) ).toHaveText(
+		'ada@shop.test M'
 	);
-	// Its own route answered; the shop's others refused; the admin's page, the cookies and the network out of reach;
-	// its route cannot send the call on to another route.
-	await expect( frame.locator( '#x-framed-out' ) ).toHaveText(
-		'42 403 blocked blocked blocked 409 none',
-		{ timeout: 20000 }
+	await expect( frame.locator( '#x-drawn-got' ) ).toHaveCSS(
+		'color',
+		'rgb(1, 2, 3)'
 	);
-	await expect(
-		page.locator( '.notice-success' ).filter( { hasText: 'Pinged.' } )
-	).toHaveText( 'Extension “Framed” (framed): Pinged.' );
-	await expect(
-		page.locator( 'iframe[data-orillacart-frame]' )
-	).toHaveAttribute( 'sandbox', 'allow-scripts' );
+	await expect( frame.locator( '[name=email]' ) ).toHaveValue( '' );
+
+	await frame.locator( 'a' ).click();
+	await page.waitForURL( /page=orillacart-orders/ );
 } );

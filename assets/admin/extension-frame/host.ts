@@ -1,5 +1,5 @@
 /**
- * The admin's side of the extensions' frames (design 73): each message a frame posts is checked here and answered.
+ * The admin's side of the extensions' frames (design 83): each message a frame posts is checked here and answered.
  * A frame calls only its own extension's routes, with the nonce added here, which it never sees; it opens only
  * the admin's screens; its notices are text. Only the page the frame was given is answered: it says hello with a
  * key put in that page and a channel of its own, through which alone it is answered. A page the frame moves itself
@@ -24,7 +24,7 @@ const TONES = [ 'success', 'error', 'warning', 'info' ];
 /** Taller than this and the frame scrolls the admin's page instead. */
 const TALLEST = 20000;
 
-/** What a block's editing frame reads and sets (design 73); absent for a screen. */
+/** What a block's editing frame reads and sets (design 83); absent for a screen. */
 export type BlockSettings = {
 	get: () => Record< string, unknown >;
 	set: ( settings: Record< string, unknown > ) => void;
