@@ -15,7 +15,6 @@ use OrillaCart\Packages\Application\Dto\EnablePackage;
 use OrillaCart\Packages\Application\Dto\InstallPackage;
 use OrillaCart\Packages\Application\Dto\PackageExport;
 use OrillaCart\Packages\Application\Dto\SavePackageSettings;
-use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTranslations;
@@ -74,7 +73,6 @@ final readonly class PackageRoutes
 
     public function __construct(
         private PackageService $packages,
-        private ObjectStore $store,
         private CallerRights $rights,
         private Answers $answers,
     ) {}
@@ -226,11 +224,7 @@ final readonly class PackageRoutes
     {
         $id = $request->params['id'];
 
-        return $this->answers->ok(function () use ($id): array {
-            $this->packages->package($id);
-
-            return ['extension' => $id, 'objects' => $this->store->all($id)];
-        });
+        return $this->answers->ok(fn(): array => ['extension' => $id, 'objects' => $this->packages->records($id)]);
     }
 
     /** @param Schema $schema */

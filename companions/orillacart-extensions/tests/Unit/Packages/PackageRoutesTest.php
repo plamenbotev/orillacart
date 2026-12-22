@@ -9,7 +9,6 @@ use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\UploadedFile;
 use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageRefusals;
 use OrillaCart\Packages\Application\PackageService;
@@ -113,6 +112,6 @@ final class PackageRoutesTest extends TestCase
         $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
         $words = new GettextTranslations();
 
-        return new PackageRoutes($service, self::createStub(ObjectStore::class), self::createStub(CallerRights::class), new Answers($words, new PackageRefusals($words)));
+        return new PackageRoutes($service, self::createStub(CallerRights::class), new Answers($words, new PackageRefusals($words)));
     }
 }
