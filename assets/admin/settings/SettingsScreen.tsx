@@ -758,7 +758,7 @@ export function SettingsScreen() {
 									'orillacart'
 								) }
 								help={ __(
-									'Orders, products, customers’ shop data, settings and stored files go with the plugin, for good. Without it, deleting the plugin keeps them for when it comes back.',
+									'Orders, products, customers’ shop data, settings and stored files go with the plugin, for good. Without it, deleting the plugin keeps them for when it comes back. The same holds for an add-on’s own tables when that add-on is deleted.',
 									'orillacart'
 								) }
 								checked={ form.remove_data_on_uninstall }

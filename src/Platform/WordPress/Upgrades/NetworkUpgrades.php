@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Upgrades;
 
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 
 /**
  * Brings every shop of a network up to the files' build after an update, run by the network and not by any shop.
@@ -45,6 +46,21 @@ final readonly class NetworkUpgrades
         if (!$walk->finished()) {
             $this->schedule($this->nextAt($walk));
         }
+    }
+
+    /**
+     * An add-on on for the whole network brought new steps for its own tables, and one site has run them: the walk
+     * goes through the sites again for the others, once for each new step. An update of the add-on is none of the
+     * shop's, so nothing else would begin it.
+     */
+    public function addOnTables(string $addOn, int $steps): void
+    {
+        $walk = $this->walk();
+        if (!is_multisite() || ($walk->addOnSteps[$addOn] ?? 0) >= $steps) {
+            return;
+        }
+        $this->save(new NetworkWalk($this->context->build, $this->countSites(), at: time(), addOnSteps: [...$walk->addOnSteps ?? [], $addOn => $steps]));
+        $this->schedule(time());
     }
 
     /** The walk for the files' build, if one began. */
@@ -154,7 +170,7 @@ final readonly class NetworkUpgrades
     /** One site: skipped when it has no shop or is up to date already, as most are after their own visitors. */
     private function upgrade(NetworkWalk $walk, int $siteId): void
     {
-        if (!$this->upgrades->runsShop($siteId) || get_blog_option($siteId, PluginLifecycle::VERSION_OPTION) === $this->context->build) {
+        if (!$this->upgrades->runsShop($siteId) || (get_blog_option($siteId, PluginLifecycle::VERSION_OPTION) === $this->context->build && self::hasSteps($walk, $siteId))) {
             unset($walk->failed[$siteId]);
 
             return;
@@ -174,6 +190,14 @@ final readonly class NetworkUpgrades
             'attempts' => $attempts,
             'retry_at' => time() + 60 * 2 ** ($attempts - 1),
         ];
+    }
+
+    /** Whether the site has run the add-ons' steps the walk is for. */
+    private static function hasSteps(NetworkWalk $walk, int $siteId): bool
+    {
+        $kept = $walk->addOnSteps === [] ? null : get_blog_option($siteId, AddOnTables::OPTION);
+
+        return array_all($walk->addOnSteps, static fn(int $steps, string $addOn): bool => AddOnTables::stepsDone($kept, $addOn) >= $steps);
     }
 
     /** When the next batch is due: now while sites are left, else when the first failure may be tried again. */

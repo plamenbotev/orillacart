@@ -1826,7 +1826,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1299 | P2 | "May I?" questions before a change, such as deleting an order: a plugin can say no with a reason, and one that fails to answer counts as a no | |
 | ⬜ | 1300 | P2 | Plugins declare events of their own, which script extensions and other plugins can listen to as to the shop's | |
 | ✅ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
-| ⬜ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
+| ✅ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
 | ⬜ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |
 | ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own, tested with the shop; the add-on guide follows it | |
 | ⬜ | 1305 | P2 | OrillaCart Extensions moves to the public API with a container of its own, and the way companions join the core's container is removed; after 1294–1303, starting with a list of the core services it uses and what becomes of each; its migrations become one first step | |

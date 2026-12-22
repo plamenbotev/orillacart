@@ -17,7 +17,7 @@ final class HookCallbacks
      * Puts each callback now on the action behind a guard that catches what it throws. Their places and keys stay,
      * so a plugin can still remove its own; one guarded before is left as it is.
      *
-     * @param \Closure(\Closure(): void, mixed): void $guard runs the callback it is given, and is told whose it is
+     * @param \Closure(\Closure(): void, mixed, list<mixed>): void $guard runs the callback it is given, and is told whose it is and what the action passes
      */
     public static function guard(string $action, \Closure $guard): void
     {

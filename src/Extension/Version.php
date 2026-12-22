@@ -68,6 +68,8 @@ final class Version
      * 42: hearing of shipments, orders ready to collect, returns, invoices and customer accounts (Event\ShopEvent), and
      * whether a customer was made to try the shop out (Customer\CustomerSummary::$test).
      * 42: screens of the add-on's own in the Shop menu (Registry::adminScreen, Admin\AdminScreen).
+     * 42: tables of the add-on's own (Registry::tables, Data\Tables, Data\Database), saved together with the shop's
+     * changes (Registry::transactions).
      */
     public const int CURRENT = 42;
 }

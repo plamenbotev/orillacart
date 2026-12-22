@@ -52,6 +52,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since being asked before a change (`Event\Asked`).
   42 since the events of shipments, returns, invoices and customers, and `CustomerSummary::$test`.
   42 since screens in the Shop menu (`adminScreen()`).
+  42 since tables of the add-on's own (`tables()`) and saving together with the shop (`transactions()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1286,6 +1287,88 @@ createRoot( document.getElementById( 'orillacart-addon-bookings_calendar' ) ).re
 
 A page PHP prints needs none of this: use WordPress's `add_submenu_page('orillacart', …)` on `admin_menu` at priority
 20, once the Shop menu is there, with the capability `orillacart_addon_bookings_manage`, or `manage_orillacart` for full managers.
+### Tables of your own
+
+An add-on that needs database tables gives the shop numbered steps of SQL, first thing in its callback, and gets back
+what reads and writes them (version 42). It needs no library for it:
+
+```php
+use OrillaCart\Extension\Data\Tables;
+
+add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $db = $registry->tables(new Tables('bookings', __FILE__, [
+        1 => 'CREATE TABLE {appointments} (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            order_id INT NOT NULL,
+            starts_at DATETIME NOT NULL,
+            INDEX order_id (order_id)
+        )',
+        2 => 'ALTER TABLE {appointments} ADD note VARCHAR(200) NULL',
+    ]));
+    $registry->add(Appointments::class, static fn(): Appointments => new Appointments($db, $registry->transactions()));
+});
+```
+
+- **The name** (`bookings`) is the add-on's for good: lowercase letters and digits, unique in the shop. A second add-on
+  with the same name is left out. `__FILE__` is the plugin's main file, so call it there.
+- **`{appointments}`** is a table of the add-on's, in steps and in later queries: the shop writes its full name on this
+  site, `wp_orillacart_addon_bookings_appointments`. The add-on's name and the table's are at most 32 characters
+  together. `$db->table('appointments')` answers the full name.
+- **A step** is one statement on one of these tables: `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`,
+  `INSERT INTO`, `UPDATE` or `DELETE FROM`. A `CREATE TABLE` ends with its bracket; the shop adds the engine and the
+  site's character set. MySQL cannot take back half of a change, so what must succeed apart is a step of its own.
+- **Steps are only added**, never changed or taken out: a site that has run one never runs it again. When one says
+  something else than when it ran, the shop's log says so.
+- **When they run**: the first time anyone reaches a site that has not run them, once the shop's own tables are up to
+  date. On a network each site runs its own; the shop also goes through the quiet ones for an add-on that is on for the
+  whole network. When all are done it costs nothing more to register. `wp orillacart migrate` (and `--network`) runs them too.
+- **A step that fails** leaves the add-on out, all it registers with it, until it succeeds: do not catch what `tables()`
+  throws. The shop works on; Site Health, Home and Shop → Status say what failed. It goes on from that step after ten
+  minutes, at once when a new version of the add-on changes the step, or with `wp orillacart migrate`.
+- A step that changes rows may run twice when the server stops in the middle of it: write it so that it may
+  (`UPDATE {appointments} SET note = '' WHERE note IS NULL`).
+- **When the plugin is deleted** in WordPress, its tables go if the owner chose "Remove all shop data when the plugin is
+  deleted"; otherwise they are kept for its return, as the shop's own are. Files removed by hand tell WordPress nothing,
+  so those tables stay. When the shop itself is deleted with its data, they go with it.
+- Refer to orders, products and customers by their ids, without a foreign key.
+
+`$db` runs plain SQL. A value is never written into it but given beside it, for a `?` or a `:name`:
+
+```php
+$id = $db->insert('appointments', ['order_id' => $order, 'starts_at' => $at]);
+$db->execute('UPDATE {appointments} SET note = ? WHERE id = ?', [$note, $id]);
+$rows = $db->rows('SELECT * FROM {appointments} WHERE order_id IN (:orders) AND starts_at > :now', ['orders' => [7, 9], 'now' => $now]);
+```
+
+A moment (`DateTimeImmutable`) is kept in UTC; read it back as `new DateTimeImmutable($row['starts_at'], new DateTimeZone('UTC'))`.
+MySQL cuts a text longer than its column without a word, so check lengths first. Use `$db`, not `$wpdb`, for these tables: on
+a site whose tables are spread over several servers `$wpdb` may write elsewhere than the shop's transaction runs, and
+where `$db` throws, `$wpdb` only answers `false`: after a deadlock what it wrote next would be kept on its own. Use the
+`$db` given in the callback, and do not keep it in a static property: on a network each site gets its own.
+
+### Saving together with the shop
+
+What must be saved with a change of the shop's, or not at all, goes in one transaction (version 42):
+
+```php
+$registry->transactions()->run(static function () use ($registry, $db, $order): void {
+    $db->insert('appointments', ['order_id' => $order, 'starts_at' => $at]);
+    $registry->orders()->mark($order, 'bookings_booked');
+});
+```
+
+- When the work throws, nothing in it is saved, and what it threw goes on to whoever called `run()`. So throwing on
+  purpose undoes everything, what the shop's services changed inside too.
+- Inside another transaction it joins that one. A throw you catch in between undoes that part alone.
+- `onceSaved($work)` runs something only once all of it is saved, such as a request to another server; `afterwards($work)`
+  runs it whether it was saved or not, such as counting a failure. Both run at once when no transaction is open.
+- **Nothing leaves the shop inside**: no request to another server, no file. Ask first, or after `run()` returned, or
+  push a job. Mail sent through `$registry->emails()` is queued and goes with the rest. Placing an order
+  (`orderCreation()`) may ask couriers and tax services, so do it outside.
+- Keep it short: other work waits for the rows it changed. When the database gives the work up for other work on the
+  same rows, `run()` throws and nothing is saved; try again later.
+- The shop's events (`#[OnEvent]`) are heard after its change is saved, so a handler cannot join that change. One that
+  must not be lost runs with `background: true`: it is tried again until it succeeds.
 
 ### Events in the browser
 

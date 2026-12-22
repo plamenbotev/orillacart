@@ -16,13 +16,21 @@ final readonly class UpgradeOutcome
     private const string NO_SHOP = 'no_shop';
 
     /**
-     * @param list<string> $migrations the migrations that ran
+     * @param list<string>          $migrations    the migrations that ran
+     * @param array<string, string> $addOnsLeftOut why, for each add-on whose own tables could not be brought up
      */
     private function __construct(
         public string $kind,
         public array $migrations = [],
         public string $error = '',
+        public array $addOnsLeftOut = [],
     ) {}
+
+    /** @param array<string, string> $addOns why, for each */
+    public function leftOut(array $addOns): self
+    {
+        return new self($this->kind, $this->migrations, $this->error, $addOns);
+    }
 
     public static function current(): self
     {

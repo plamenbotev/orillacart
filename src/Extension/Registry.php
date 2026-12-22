@@ -22,6 +22,9 @@ use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\Tables;
+use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
@@ -196,6 +199,16 @@ interface Registry
 
     /** The shop's queue, for the add-ons' own jobs. Since version 40. */
     public function jobs(): Jobs;
+
+    /**
+     * The add-on's own tables: the shop runs the steps this site has not run yet, and gives what reads and writes
+     * them. While a step has not run, or fails, this throws and the add-on is left out of the request, all it
+     * registers with it: so call it first in the callback, and do not catch what it throws. Since version 42.
+     */
+    public function tables(Tables $tables): Database;
+
+    /** Saves the add-on's own changes and the shop's together, or neither. Since version 42. */
+    public function transactions(): Transactions;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

@@ -6,7 +6,8 @@ background work (1296);
 routes and staff rights (1297);
 "May I?" questions (1299);
 more events of the shop's (1298);
-admin screens (1301).
+admin screens (1301);
+a plugin's own tables, and saving together with the shop (1302).
 
 ## Why
 
@@ -108,8 +109,23 @@ admin, and is tried again from there; the shop's own upgrade does not count as f
 companion's. Table names carry the site's prefix and the plugin's. A step makes one change, since MySQL cannot take
 back half of one. Deleting the plugin removes its tables, unless the owner keeps them. No Doctrine is needed.
 
+As built (1302): `Registry::tables(new Tables('bookings', __FILE__, [1 => …]))` answers a small `Database` for the
+plugin's own tables, or throws and so leaves the plugin out while a step has not run. The steps run where a plugin
+registers, so whoever comes to a site first brings it up; one option that WordPress loads anyway says what is done, a
+hash for each step, so nothing is asked of the database when nothing is new. The walk through a network runs them after
+the shop's upgrade, and begins again when a plugin that is on for the whole network brings new steps. The names are
+`{site}orillacart_addon_{plugin}_{table}`: under the shop's prefix, so that they lie on the server the shop's tables of
+that site do and go when the shop's data goes, and never meet a table of the shop's. The plugin gives its main file,
+so its tables are known when WordPress says it was deleted; its code is gone then.
+
 What a plugin saves together with a change of the shop's must be saved with it or not at all, so the API also has an
 official way to join the shop's transaction, with its rules: nothing leaves the shop inside one.
+
+As built (1302): `Registry::transactions()->run()`. The shop's Doctrine uses WordPress's own connection, so on most
+sites a write through `$wpdb` is in the transaction too. Under a database drop-in that spreads tables over servers
+`$wpdb` picks a connection for each query, and nothing holds it to the shop's. It also answers `false` where the shop's
+connection throws, so after a deadlock, which undoes the whole transaction, later writes would be kept on their own. So the plugin writes through the
+`Database` it was given, which is always on the shop's connection, and the docs say so.
 
 ### One plugin's failure stays its own
 

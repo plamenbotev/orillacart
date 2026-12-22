@@ -105,6 +105,8 @@ final class RegisteredParts
     public array $routes = [];
     /** @var array<string, AddedScreen> */
     public array $screens = [];
+    /** @var array<string, true> the names of the add-ons with tables of their own */
+    public array $tables = [];
     /** @var array<string, Interval> the calls that run on a schedule */
     public array $schedules = [];
 }

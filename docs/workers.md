@@ -173,6 +173,9 @@ ones itself, not in any shop's queue, so no shop sees the others: short batches 
 run by the main site's scheduled tasks and by a worker for the network between its rounds. A site that fails is tried
 again a few times, then waits. The network admin shows how far it got, which shops could not be upgraded and why,
 with a button to try them again. `wp orillacart migrate --network` upgrades every shop at once.
+Each site's upgrade also runs what add-ons change in tables of their own, and an add-on that is on for the whole network
+and brings such changes begins the round again. One whose changes fail is left out of that shop alone, which its Site
+Health says; the shop counts as upgraded.
 
 The main site runs this when the shop is on for the whole network. When the shop is on for some sites only, activate
 the bundled **OrillaCart Network** plugin for the network: it runs only the network's side of updates on the main

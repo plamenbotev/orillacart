@@ -8,6 +8,7 @@ use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkControl;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
 use OrillaCart\Platform\WordPress\Upgrades\SiteUpgrades;
@@ -63,6 +64,8 @@ final class Plugin
         if (is_multisite()) {
             self::followTheNetwork($context);
             NetworkControl::boot($pluginFile, $version);
+        } else {
+            self::followDeletedPlugins($context);
         }
 
         // After an update the files change without a new activation: the first request after it catches up the
@@ -171,6 +174,7 @@ final class Plugin
                 }
             });
         }, 5);
+        self::followDeletedPlugins($context);
         // A user deleted from the network stops being a customer of every shop on it; deleted_user covers this site.
         add_action('wpmu_delete_user', static function (int $userId) use ($context): void {
             foreach (get_sites(['fields' => 'ids', 'number' => 0, 'site__not_in' => [get_current_blog_id()]]) as $siteId) {
@@ -188,6 +192,26 @@ final class Plugin
                 });
             }
         });
+    }
+
+    /** A plugin deleted takes its own tables with it (design 84), on every site that kept some. */
+    private static function followDeletedPlugins(PluginContext $context): void
+    {
+        add_action('deleted_plugin', static function (string $plugin, bool $deleted) use ($context): void {
+            if (!$deleted) {
+                return;
+            }
+            foreach (is_multisite() ? get_sites(['fields' => 'ids', 'number' => 0]) : [get_current_blog_id()] as $siteId) {
+                $kept = is_multisite() ? get_blog_option((int) $siteId, AddOnTables::OPTION) : get_option(AddOnTables::OPTION);
+                if (AddOnTables::hasTablesOf($kept, $plugin)) {
+                    self::onSite((int) $siteId, $context, static function (Kernel $kernel) use ($plugin): void {
+                        $tables = $kernel->container()->get(AddOnTables::class);
+                        \assert($tables instanceof AddOnTables);
+                        $tables->pluginDeleted($plugin);
+                    });
+                }
+            }
+        }, 10, 2);
     }
 
     /**

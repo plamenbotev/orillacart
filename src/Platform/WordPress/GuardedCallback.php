@@ -9,7 +9,7 @@ final readonly class GuardedCallback
 {
     /**
      * @param callable $callback as WordPress keeps it: a function's name, an object or class with its method, or a closure
-     * @param \Closure(\Closure(): void, mixed): void $guard
+     * @param \Closure(\Closure(): void, mixed, list<mixed>): void $guard
      */
     public function __construct(
         public mixed $callback,
@@ -24,6 +24,6 @@ final readonly class GuardedCallback
                 throw new \LogicException('It can no longer be called.');
             }
             $callback(...$arguments);
-        }, $callback);
+        }, $callback, array_values($arguments));
     }
 }

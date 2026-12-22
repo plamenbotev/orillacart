@@ -10,6 +10,7 @@ use OrillaCart\Platform\Health\ShopHealth;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Security\SealedValues;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Search\Application\SearchIndexing;
 use OrillaCart\Shared\WordPress\CliCommand;
 use OrillaCart\Shared\WordPress\HealthStatus;
@@ -28,6 +29,7 @@ final readonly class DoctorCommand implements CliCommand
         private SearchIndexing $indexing,
         private PluginContext $context,
         private SealedValues $sealed,
+        private WordPressExtensions $extensions,
     ) {}
 
     public static function name(): string
@@ -90,6 +92,9 @@ final readonly class DoctorCommand implements CliCommand
         $this->lifecycle->upgradeIfNeeded();
         delete_option(PluginLifecycle::UPGRADE_FAILED_OPTION);
         \WP_CLI::log($executed === [] ? 'Tables: up to date.' : 'Tables: ran ' . implode(', ', $executed) . '.');
+        foreach ($this->extensions->bringTablesUp() as $name => $why) {
+            \WP_CLI::warning(\sprintf('Tables of the add-on "%s": %s', $name, $why));
+        }
 
         CacheFolders::clear($this->context->build);
         \WP_CLI::log('Cache: cleared; the next request compiles the templates again.');

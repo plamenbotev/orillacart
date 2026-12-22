@@ -371,6 +371,21 @@ OrillaCart\Extension\Customer\NewCustomer::$lastName: string readonly
 OrillaCart\Extension\Customer\NewCustomer::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
 OrillaCart\Extension\Customer\NewCustomer::$test: bool readonly
 OrillaCart\Extension\Customer\NewCustomer::__construct(string $email, string $firstName = optional, string $lastName = optional, ?OrillaCart\Extension\Order\OrderAddress $billing = optional, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, bool $test = optional): mixed
+OrillaCart\Extension\Data\Database is interface
+OrillaCart\Extension\Data\Database::execute(string $sql, array $values = optional): int
+OrillaCart\Extension\Data\Database::insert(string $table, array $row): int
+OrillaCart\Extension\Data\Database::rows(string $sql, array $values = optional): array
+OrillaCart\Extension\Data\Database::table(string $name): string
+OrillaCart\Extension\Data\Tables is final readonly class
+OrillaCart\Extension\Data\Tables::$file: string readonly
+OrillaCart\Extension\Data\Tables::$name: string readonly
+OrillaCart\Extension\Data\Tables::$steps: array readonly
+OrillaCart\Extension\Data\Tables::__construct(string $name, string $file, array $steps): mixed
+OrillaCart\Extension\Data\Tables::names(): array
+OrillaCart\Extension\Data\Transactions is interface
+OrillaCart\Extension\Data\Transactions::afterwards(Closure $work): void
+OrillaCart\Extension\Data\Transactions::onceSaved(Closure $work): void
+OrillaCart\Extension\Data\Transactions::run(Closure $work): mixed
 OrillaCart\Extension\Event\Asked is final readonly class
 OrillaCart\Extension\Event\Asked::$question: OrillaCart\Extension\Event\Question readonly
 OrillaCart\Extension\Event\Asked::__construct(OrillaCart\Extension\Event\Question $question): mixed
@@ -813,9 +828,11 @@ OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
 OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
 OrillaCart\Extension\Registry::staffRight(OrillaCart\Extension\Staff\StaffRight $right): void
+OrillaCart\Extension\Registry::tables(OrillaCart\Extension\Data\Tables $tables): OrillaCart\Extension\Data\Database
 OrillaCart\Extension\Registry::taxProvider(OrillaCart\Extension\Tax\TaxProvider $provider): void
 OrillaCart\Extension\Registry::templateFilter(OrillaCart\Extension\Storefront\TemplateFilter $filter): void
 OrillaCart\Extension\Registry::templates(): OrillaCart\Extension\Storefront\Templates
+OrillaCart\Extension\Registry::transactions(): OrillaCart\Extension\Data\Transactions
 OrillaCart\Extension\Registry::untrustedTemplates(OrillaCart\Extension\Storefront\UntrustedTemplateFolders $folders): void
 OrillaCart\Extension\Registry::version(): int
 OrillaCart\Extension\Rest\Access is enum implements BackedEnum, UnitEnum

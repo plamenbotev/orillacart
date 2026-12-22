@@ -161,7 +161,7 @@ final class AddOnWorkTest extends TestCase
         foreach ($addOns as $addOn) {
             add_action(WordPressExtensions::ACTION, $addOn);
         }
-        $this->extensions = new WordPressExtensions([], $this->logger, ...[...array_fill(0, 12, static fn() => throw new \LogicException('not read')), fn(): AddOnJobs => $this->queue]);
+        $this->extensions = new WordPressExtensions([], $this->logger, ...[...array_fill(0, 12, static fn() => throw new \LogicException('not read')), fn(): AddOnJobs => $this->queue, static fn() => throw new \LogicException('not read')]);
         $this->queue = new AddOnJobs($this->jobs->jobs, $this->extensions);
         $this->jobs->with(new RunAddOnWork($this->extensions));
         $this->extensions->schedules();

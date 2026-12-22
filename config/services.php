@@ -246,6 +246,7 @@ use OrillaCart\Platform\Twig\EmailTwig;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
 use OrillaCart\Platform\WordPress\AfterResponse\ShutdownWork;
+use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -748,4 +749,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(PluginLifecycle::class)->public();
     $services->set(DatabaseMigrator::class)->public();
     $services->set(SealedValues::class)->public();
+    $services->set(WordPressExtensions::class)->public();
+    $services->set(AddOnTables::class)->public();
 };

@@ -28,8 +28,9 @@ final readonly class MigrateCommand implements CliCommand
     }
 
     /**
-     * Runs the changes to the tables that have not run, and the plugin's upgrade steps. Ends with an error when a
-     * site could not be upgraded, so a deploy script can stop on it.
+     * Runs the changes to the tables that have not run, the plugin's upgrade steps, and then the changes add-ons make
+     * to tables of their own. Ends with an error when a site could not be upgraded, so a deploy script can stop on it;
+     * an add-on whose own tables failed is left out of the shop and named in a warning.
      *
      * ## OPTIONS
      *
@@ -88,6 +89,9 @@ final readonly class MigrateCommand implements CliCommand
             \WP_CLI::warning($site . \sprintf('another request was still upgrading it after %d seconds.', self::WAIT_SECONDS));
         } else {
             \WP_CLI::warning($site . 'failed: ' . $outcome->error);
+        }
+        foreach ($outcome->addOnsLeftOut as $name => $why) {
+            \WP_CLI::warning($site . \sprintf('the add-on "%s" is left out, since its tables are not up to date: %s', $name, $why));
         }
 
         return $outcome;

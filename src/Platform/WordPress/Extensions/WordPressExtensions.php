@@ -31,6 +31,9 @@ use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\Tables;
+use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Event\Question;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
@@ -63,6 +66,7 @@ use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
+use OrillaCart\Platform\WordPress\SiteKernels;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
@@ -103,6 +107,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): Categories     $categories     a closure, as orders
      * @param \Closure(): Catalog        $catalog        a closure, as orders (design 74)
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
+     * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -134,6 +139,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $catalog,
         #[AutowireServiceClosure(AddOnJobs::class)]
         private readonly \Closure $jobs,
+        #[AutowireServiceClosure(AddOnTables::class)]
+        private readonly \Closure $tables,
         /** @var iterable<Registrant> */
         #[AutowireIterator(Registrant::TAG)]
         private readonly iterable $registrants = [],
@@ -547,6 +554,48 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return $this->backgroundJobs();
     }
 
+    public function tables(Tables $tables): Database
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Give the shop your tables on the %s action.', self::ACTION));
+        }
+        if (isset($this->parts->tables[$tables->name])) {
+            // Not one left out: the second would read and write the first's.
+            throw new \LogicException(\sprintf('Another add-on\'s tables are called "%s" already.', $tables->name));
+        }
+        $database = $this->addOnTables()->open($tables);
+        $this->parts->tables[$tables->name] = true;
+
+        return $database;
+    }
+
+    public function transactions(): Transactions
+    {
+        return $this->addOnTables()->transactions();
+    }
+
+    /**
+     * Runs the steps of the add-ons' tables that this site has not run: for an upgrade, once the shop's own tables are
+     * done. An add-on left out before is in from the next request on. In a container made for the upgrade of a site
+     * nobody listens to the shop's events: the add-ons hear of them through the container the request began with.
+     *
+     * @return array<string, string> why, for each add-on whose tables are still not ready
+     */
+    public function bringTablesUp(): array
+    {
+        $this->collect(listen: SiteKernels::current() === null);
+
+        return $this->addOnTables()->bringUpWaiting();
+    }
+
+    private function addOnTables(): AddOnTables
+    {
+        $tables = ($this->tables)();
+        \assert($tables instanceof AddOnTables);
+
+        return $tables;
+    }
+
     /** What an add-on's job runs, by the name the job gives it; null when no active add-on has it. */
     public function call(string $call): ?AddedMethod
     {
@@ -738,7 +787,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return true;
     }
 
-    private function collect(): void
+    private function collect(bool $listen = true): void
     {
         if ($this->collected) {
             $this->warnOfLateCallbacks();
@@ -756,9 +805,15 @@ final class WordPressExtensions implements Registry, InstalledExtensions
                 $this->whole(fn() => $registrant->register($this), $registrant::class);
             }
             if (\function_exists('do_action')) {
-                HookCallbacks::guard(self::ACTION, fn(\Closure $register, mixed $callback) => $this->whole($register, HookCallbacks::describe($callback)));
+                // By the registry the action passes: a callback guarded once may register with another site's later.
+                HookCallbacks::guard(self::ACTION, static function (\Closure $register, mixed $callback, array $arguments): void {
+                    $registry = $arguments[0] ?? null;
+                    $registry instanceof self ? $registry->whole($register, HookCallbacks::describe($callback)) : $register();
+                });
                 do_action(self::ACTION, $this);
-                $this->listen();
+                if ($listen) {
+                    $this->listen();
+                }
                 $this->heard = array_fill_keys(array_keys(HookCallbacks::of(self::ACTION)), true);
             }
         } finally {
@@ -786,6 +841,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $before = clone $this->parts;
         try {
             $register();
+        } catch (TablesNotReady) {
+            $this->parts = $before;
         } catch (\Throwable $e) {
             $this->parts = $before;
             $this->logger->error('An add-on failed while registering and is left out, all it adds with it ({callback}): {message}', ['callback' => $addOn, 'message' => $e->getMessage(), 'exception' => $e]);

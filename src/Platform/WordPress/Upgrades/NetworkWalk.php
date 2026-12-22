@@ -13,6 +13,7 @@ final class NetworkWalk
 {
     /**
      * @param array<int, array{error: string, attempts: int, retry_at: int}> $failed by site id
+     * @param array<string, int> $addOnSteps the steps of add-ons' own tables that sites are to have run, by add-on
      */
     public function __construct(
         public readonly string $build,
@@ -29,6 +30,7 @@ final class NetworkWalk
         /** The network admin was told it is done. */
         public bool $seen = false,
         public readonly int $at = 0,
+        public readonly array $addOnSteps = [],
     ) {}
 
     public static function fromOption(mixed $option): ?self
@@ -57,6 +59,7 @@ final class NetworkWalk
             ($option['walked'] ?? false) === true,
             ($option['seen'] ?? false) === true,
             \is_int($option['at'] ?? null) ? $option['at'] : 0,
+            array_filter(\is_array($option['add_on_steps'] ?? null) ? $option['add_on_steps'] : [], static fn(mixed $steps, mixed $name): bool => \is_int($steps) && \is_string($name), \ARRAY_FILTER_USE_BOTH),
         );
     }
 
@@ -75,6 +78,7 @@ final class NetworkWalk
             'walked' => $this->walked,
             'seen' => $this->seen,
             'at' => $this->at,
+            'add_on_steps' => $this->addOnSteps,
         ];
     }
 

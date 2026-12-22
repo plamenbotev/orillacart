@@ -8,6 +8,7 @@ use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\SiteKernels;
 
 /**
@@ -26,19 +27,19 @@ final readonly class SiteUpgrades
      */
     public function upgradeHere(Kernel $kernel, bool $force = false, int $wait = 0): UpgradeOutcome
     {
-        $wpdb = $GLOBALS['wpdb'] ?? null;
-        \assert($wpdb instanceof \wpdb);
-        $lock = 'orillacart_upgrade_' . $wpdb->prefix;
-        if ($wpdb->get_var((string) $wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $wait)) !== '1') {
+        $lock = UpgradeLock::take($wait);
+        if ($lock === null) {
             return UpgradeOutcome::busy();
         }
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        \assert($wpdb instanceof \wpdb);
         try {
             // Read from the table, not the option cache: the request that held the lock may have just finished.
             $stored = $wpdb->get_var((string) $wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, PluginLifecycle::VERSION_OPTION));
             if ($stored === $this->context->build && !$force) {
                 wp_cache_delete('alloptions', 'options');
 
-                return UpgradeOutcome::current();
+                return UpgradeOutcome::current()->leftOut(self::addOns($kernel));
             }
             if (\function_exists('set_time_limit')) {
                 set_time_limit(0);
@@ -54,15 +55,31 @@ final readonly class SiteUpgrades
             \assert($lifecycle instanceof PluginLifecycle);
             $lifecycle->upgradeIfNeeded();
             delete_option(PluginLifecycle::UPGRADE_FAILED_OPTION);
+            $leftOut = self::addOns($kernel);
         } catch (\Throwable $e) {
             update_option(PluginLifecycle::UPGRADE_FAILED_OPTION, ['version' => $this->context->build, 'message' => $e->getMessage(), 'at' => time()], false);
             error_log(\sprintf('[OrillaCart] ERROR: The database could not be upgraded to %s: %s', $this->context->build, $e));
 
             return UpgradeOutcome::failed($e->getMessage());
         } finally {
-            $wpdb->query((string) $wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+            $lock->release();
         }
-        return $stored === $this->context->build && $pending === [] ? UpgradeOutcome::current() : UpgradeOutcome::upgraded($pending);
+
+        return ($stored === $this->context->build && $pending === [] ? UpgradeOutcome::current() : UpgradeOutcome::upgraded($pending))->leftOut($leftOut);
+    }
+
+    /**
+     * The add-ons' own tables, after the shop's (design 84): one that fails leaves that add-on out, and the shop's
+     * upgrade is done all the same.
+     *
+     * @return array<string, string> why, for each add-on left out
+     */
+    private static function addOns(Kernel $kernel): array
+    {
+        $extensions = $kernel->container()->get(WordPressExtensions::class);
+        \assert($extensions instanceof WordPressExtensions);
+
+        return $extensions->bringTablesUp();
     }
 
     /**
