@@ -8,7 +8,6 @@ use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
@@ -146,7 +145,7 @@ abstract class RestTestCase extends TestCase
 
     protected static function kernel(): Kernel
     {
-        return new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION));
+        return new Kernel(SiteContext::now());
     }
 
     /**

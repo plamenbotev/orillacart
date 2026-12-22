@@ -7,15 +7,16 @@ namespace OrillaCart\Tests\Unit\Platform\Twig;
 use OrillaCart\Packages\Application\Host\RespondFunctions;
 use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\Twig\ExtensionTemplates;
 use OrillaCart\Platform\Twig\PackageTemplateLoader;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\TemplateNames;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\RedirectTargets;
+use OrillaCart\Shared\View\TemplateNames;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Twig\Error\LoaderError;
@@ -126,6 +127,6 @@ final class ExtensionTemplateNamesTest extends TestCase
             }
         });
 
-        return new TwigFactory(new PluginContext($this->dir . '/plugin/orillacart.php', '1.0.0'), packages: $packages)->create();
+        return new TwigFactory(new PluginContext($this->dir . '/plugin/orillacart.php', '1.0.0'), sandboxed: [new ExtensionTemplates($packages)])->create();
     }
 }

@@ -14,7 +14,6 @@ use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\StrictMysqli\WritesInTransaction;
-use OrillaCart\Platform\PluginContext;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +28,7 @@ final class FirstOrderTurnTest extends TestCase
     protected function setUp(): void
     {
         $database = DatabaseConfig::fromWordPress();
-        $this->first = new EntityManagerFactory($database, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $this->first = new EntityManagerFactory($database, SiteContext::now())->create();
         // The plugin's connections all share wpdb's: the other checkout is another request, with its own.
         $events = $this->first->getEventManager();
         self::assertInstanceOf(EventManager::class, $events);

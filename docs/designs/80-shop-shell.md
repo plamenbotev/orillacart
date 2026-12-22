@@ -1,7 +1,7 @@
 # Design 80: a shell for the shop
 
-Status: built 2026-12-21 (PLAN 1228–1233). How to
-use it: [the shell's page](../shell.md).
+Status: built 2026-12-21 (PLAN 1228–1233), removed 2026-12-22 (PLAN 1247): it brought more risk than use for now.
+Kept as the record of the design.
 
 As built, against this design: script lines are `ocs <line>`, a PsySH command, rather than a mode switched with
 `:ocs`; whose rights the shell has is WP-CLI's own `--user` (and the first shop manager otherwise), not `--as`;

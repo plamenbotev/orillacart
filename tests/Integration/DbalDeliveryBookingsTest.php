@@ -9,7 +9,6 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shipping\Application\DeliveryBookings;
 use OrillaCart\Shipping\Infrastructure\Doctrine\DbalDeliveryBookings;
 use OrillaCart\Tests\Fixtures\Shipping\DeliveryBookingsContract;
@@ -21,7 +20,7 @@ final class DbalDeliveryBookingsTest extends DeliveryBookingsContract
 
     protected function setUp(): void
     {
-        $this->entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $this->entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         $this->clean();
     }
 

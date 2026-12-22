@@ -11,7 +11,6 @@ use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\ReopenedEntityManager;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Domain\ContractBroken;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +30,7 @@ final class FailedFlushTest extends TestCase
     protected function setUp(): void
     {
         $database = DatabaseConfig::fromWordPress();
-        $this->entities = new EntityManagerFactory($database, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $this->entities = new EntityManagerFactory($database, SiteContext::now())->create();
         $this->transactions = new DoctrineTransactions($this->entities, new AfterCommit());
         $this->table = $database->tablePrefix . 'product_marks';
         // The rows name no product: the index and the manager are under test, not the product's foreign key.

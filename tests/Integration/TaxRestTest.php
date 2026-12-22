@@ -8,7 +8,6 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldOrder;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
@@ -271,7 +270,7 @@ final class TaxRestTest extends RestTestCase
         $group = $this->id($this->request('POST', '/tax/groups', ['name' => 'Standard'], nonce: true));
         $this->request('POST', "/tax/groups/{$group}/rates", ['country' => 'US', 'state' => 'CA', 'percent' => '7.25', 'name' => 'California'], nonce: true);
 
-        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         $tables = new ReportTables($entities);
         $store = new DbalReportStore($tables, new DoctrineTransactions($entities, new AfterCommit()));
         $today = new \DateTimeImmutable((string) wp_date('Y-m-d'));
@@ -305,7 +304,7 @@ final class TaxRestTest extends RestTestCase
         $group = $this->id($this->request('POST', '/tax/groups', ['name' => 'Standard'], nonce: true));
         $this->request('POST', "/tax/groups/{$group}/rates", ['country' => 'DE', 'state' => null, 'percent' => '19', 'name' => 'MwSt'], nonce: true);
 
-        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         $tables = new ReportTables($entities);
         $store = new DbalReportStore($tables, new DoctrineTransactions($entities, new AfterCommit()));
         $today = new \DateTimeImmutable((string) wp_date('Y-m-d'));

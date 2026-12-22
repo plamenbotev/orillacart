@@ -9,7 +9,6 @@ use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +28,7 @@ final class StoreCreditMergeTest extends TestCase
     {
         $this->migrator()->migrate();
         $database = DatabaseConfig::fromWordPress();
-        $this->connection = new EntityManagerFactory($database, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create()->getConnection();
+        $this->connection = new EntityManagerFactory($database, SiteContext::now())->create()->getConnection();
         $this->cards = $database->tablePrefix . 'gift_cards';
         $this->entries = $database->tablePrefix . 'gift_card_entries';
     }
@@ -65,7 +64,7 @@ final class StoreCreditMergeTest extends TestCase
 
     private function migrator(): DatabaseMigrator
     {
-        $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+        $migrator = new Kernel(SiteContext::now())->container()->get(DatabaseMigrator::class);
         self::assertInstanceOf(DatabaseMigrator::class, $migrator);
 
         return $migrator;

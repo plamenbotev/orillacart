@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
-use OrillaCart\Packages\Application\HtmlCleaner;
 use OrillaCart\Platform\Twig\ScriptFreeHtml;
+use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
  * An extension's block or email HTML: what a post may hold (kses), and of that only what an extension's template

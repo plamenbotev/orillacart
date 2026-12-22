@@ -105,7 +105,10 @@ final readonly class AdminScripts
     {
         foreach ($this->context->companions->loaded as $companion) {
             if (!is_file($this->context->path(self::FOLDER . '/' . $script . '.js')) && is_file($companion->path(self::FOLDER . '/' . $script . '.js'))) {
-                return [$companion->pluginFile, $companion->path(self::FOLDER), $companion->textDomain ?? Translations::DOMAIN, $companion->path(Companion::LANGUAGES_FOLDER)];
+                // A companion with no text domain of its own speaks the core's words, from the core's translations.
+                return $companion->textDomain === null
+                    ? [$companion->pluginFile, $companion->path(self::FOLDER), Translations::DOMAIN, $this->context->path(Translations::FOLDER)]
+                    : [$companion->pluginFile, $companion->path(self::FOLDER), $companion->textDomain, $companion->path(Companion::LANGUAGES_FOLDER)];
             }
         }
 

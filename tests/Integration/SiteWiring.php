@@ -47,7 +47,7 @@ final class SiteWiring
     private static function container(): ContainerBuilder
     {
         if (self::$container === null) {
-            $builder = Kernel::buildContainer(\dirname(__DIR__, 2));
+            $builder = Kernel::buildContainer(\dirname(__DIR__, 2), SiteContext::now()->companions);
             $builder->addCompilerPass(new class implements CompilerPassInterface {
                 public function process(ContainerBuilder $container): void
                 {
@@ -60,7 +60,7 @@ final class SiteWiring
                 }
             }, PassConfig::TYPE_BEFORE_OPTIMIZATION);
             $builder->compile();
-            $builder->set(PluginContext::class, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION));
+            $builder->set(PluginContext::class, SiteContext::now());
             self::$container = $builder;
         }
 

@@ -36,7 +36,7 @@ import tree_sitter_typescript
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "graphify-out" / "graph.json"
 MEANT = Path(__file__).resolve().parent / "look-alikes.toml"
-SOURCES = ("src", "assets")
+SOURCES = ("src", "assets", "companions/orillacart-extensions/src")  # the companions the repository carries (design 81)
 RUN = 6  # tokens in one run: shorter runs match by chance
 MIN_TOKENS = 40  # smaller bodies are too short to say anything
 COMMON_RUN = 25  # a run found in more functions than this is idiom, not a rule

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform;
 
 use OrillaCart\Assistant\Application\CallDescription;
+use OrillaCart\Assistant\Application\McpResource;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Customers\Application\PersonalDataSource;
 use OrillaCart\Jobs\Application\JobHandler;
@@ -12,13 +13,10 @@ use OrillaCart\Ordering\Application\GivenBackOnClosing;
 use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Platform\Companion\Companions;
-use OrillaCart\Platform\DependencyInjection\EveryServiceReachable;
 use OrillaCart\Platform\DependencyInjection\HookPass;
 use OrillaCart\Platform\DependencyInjection\LazyServicesPass;
 use OrillaCart\Platform\DependencyInjection\RoutePass;
 use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
-use OrillaCart\Platform\WordPress\Cli\WpCli;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Search\Application\FacetSource;
 use OrillaCart\Settings\Application\KeptHistory;
 use OrillaCart\Setup\Application\ReadinessCheck;
@@ -38,7 +36,6 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
-use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainer;
 use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
@@ -66,7 +63,6 @@ final class Kernel
     /** Development cache, rebuilt when a file the container was built from changes. */
     public const string DEV_CONTAINER_FILE = 'var/cache/container.php';
     private const string DEV_CONTAINER_CLASS = 'DevContainer';
-    private const string SHELL_CONTAINER_CLASS = 'ShellContainer';
     private const string CONTAINER_NAMESPACE = 'OrillaCart\\Generated';
 
     private ?SymfonyContainer $container = null;
@@ -124,7 +120,6 @@ final class Kernel
         $builder->registerForAutoconfiguration(EventSubscriberInterface::class)->addTag('kernel.event_subscriber');
         $builder->registerForAutoconfiguration(JobHandler::class)->addTag(JobHandler::TAG);
         $builder->registerForAutoconfiguration(GivenBackOnClosing::class)->addTag(GivenBackOnClosing::TAG);
-        $builder->registerForAutoconfiguration(HostNamespace::class)->addTag(HostNamespace::TAG);
         $builder->registerForAutoconfiguration(Registrant::class)->addTag(Registrant::TAG);
         $builder->registerForAutoconfiguration(DynamicRoutes::class)->addTag(DynamicRoutes::TAG);
         $builder->registerForAutoconfiguration(TemplateContextSource::class)->addTag(TemplateContextSource::TAG);
@@ -140,6 +135,7 @@ final class Kernel
         $builder->registerForAutoconfiguration(SetupStep::class)->addTag(SetupStep::TAG);
         $builder->registerForAutoconfiguration(ReadinessCheck::class)->addTag(ReadinessCheck::TAG);
         $builder->registerForAutoconfiguration(ToolSource::class)->addTag(ToolSource::TAG);
+        $builder->registerForAutoconfiguration(McpResource::class)->addTag(McpResource::TAG);
         $builder->registerForAutoconfiguration(CallDescription::class)->addTag(CallDescription::TAG);
         // Shared\Security is not scanned for services, so its interface's tag is given here.
         $builder->registerForAutoconfiguration(HoldsSealedValues::class)->addTag(HoldsSealedValues::SEALED_VALUES_TAG);
@@ -176,9 +172,6 @@ final class Kernel
     private function loadContainer(): SymfonyContainer
     {
         $companions = $this->context->companions;
-        if (WpCli::runs('orillacart', 'shell')) {
-            return self::shellContainer($this->context->dir, $companions);
-        }
         $compiled = $this->context->path(self::COMPILED_CONTAINER_FILE);
         $release = is_file($compiled);
         if ($release && $companions->loaded === []) {
@@ -196,6 +189,7 @@ final class Kernel
                 return self::requireContainer($cache->getPath());
             }
             if ($builder === null) {
+                self::roomToBuild();
                 $builder = self::buildContainer($this->context->dir, $companions);
                 $builder->compile();
             }
@@ -216,35 +210,13 @@ final class Kernel
     }
 
     /**
-     * The container the shop's shell runs on (design 80): every working service reachable by its id, for `$app`
-     * at the prompt, and the site's hooks on the same services. Built when the shell starts, never kept: no other
-     * request runs on it. Written out and loaded as the release's own is, not run on the builder: the builder writes
-     * a lazy service's code as text at run time, which names a library's class without the release's prefix.
+     * Building the container takes more than the 128 MB a site often allows: as much memory as WordPress gives its
+     * own heavy work. A site with companions builds it on its first request after an install or update (design 81).
      */
-    public static function shellContainer(string $pluginDir, ?Companions $companions = null): SymfonyContainer
+    private static function roomToBuild(): void
     {
-        // Building it takes more than the 128 MB a site often allows: as much as WordPress gives its own heavy work.
         if (\function_exists('wp_raise_memory_limit')) {
-            wp_raise_memory_limit('cli');
-        }
-        $builder = self::buildContainer($pluginDir, $companions);
-        $builder->addCompilerPass(new EveryServiceReachable(), PassConfig::TYPE_BEFORE_REMOVING);
-        $builder->compile();
-
-        // A folder of the shell's own, which nobody else on the server may write to, gone once it is loaded.
-        $folder = sys_get_temp_dir() . '/orillacart-shell-' . bin2hex(random_bytes(8));
-        if (!mkdir($folder, 0o700)) {
-            throw new \RuntimeException('The shell could not write its container in ' . sys_get_temp_dir() . '.');
-        }
-        try {
-            return self::requireContainer(self::writeContainer($builder, $folder, self::SHELL_CONTAINER_CLASS));
-        } finally {
-            foreach (['container.php', self::SHELL_CONTAINER_CLASS . '.php'] as $file) {
-                if (is_file($folder . '/' . $file)) {
-                    unlink($folder . '/' . $file);
-                }
-            }
-            rmdir($folder);
+            wp_raise_memory_limit('admin');
         }
     }
 

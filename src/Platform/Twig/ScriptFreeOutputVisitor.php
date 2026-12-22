@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Shared\View\TemplateNames;
 use Twig\Environment;
 use Twig\Node\BlockNode;
 use Twig\Node\MacroNode;
@@ -29,7 +30,7 @@ final class ScriptFreeOutputVisitor implements NodeVisitorInterface
         if (!$node instanceof ModuleNode && !$node instanceof BlockNode && !$node instanceof MacroNode) {
             return $node;
         }
-        $extension = PackageTemplateLoader::extensionOf($node->getSourceContext()?->getPath() ?? '');
+        $extension = TemplateNames::extensionOfSource($node->getSourceContext()?->getPath() ?? '');
         if ($extension === null) {
             return $node;
         }

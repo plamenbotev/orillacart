@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Companion;
 
+use OrillaCart\Platform\PluginContext;
+
 /**
  * The companion plugins the core runs with on this site (design 81), and those it found but refused, with why.
  * Made once when the core boots (ActiveCompanions) and kept on the PluginContext: every place that reads a
@@ -11,6 +13,9 @@ namespace OrillaCart\Platform\Companion;
  */
 final readonly class Companions
 {
+    /** Where the source tree keeps the companions it carries (inSource()). */
+    public const string SOURCE_FOLDER = 'companions';
+
     /**
      * @param list<Companion> $loaded in the order their services, migrations and templates come after the core's
      * @param list<CompanionRefused> $refused
@@ -60,6 +65,39 @@ final readonly class Companions
         }
 
         return new self($loaded, $refused);
+    }
+
+    /**
+     * The companions the source tree carries in its companions folder, each in a folder of its plugin's name
+     * (companions/orillacart-extensions/orillacart-extensions.php): the plugins assembled, for the tools and tests
+     * that run from the repository. A site never reads this folder; it runs the companions WordPress has active.
+     */
+    public static function inSource(string $coreDir): self
+    {
+        $coreVersion = PluginContext::headerVersion($coreDir . '/orillacart.php') ?? '0.0.0';
+        $found = [];
+        $manifests = glob($coreDir . '/' . self::SOURCE_FOLDER . '/*/' . Companion::MANIFEST);
+        foreach ($manifests === false ? [] : $manifests as $manifest) {
+            $folder = \dirname($manifest);
+            $companion = Companion::of($folder . '/' . basename($folder) . '.php');
+            if ($companion !== null) {
+                $found[] = $companion;
+            }
+        }
+
+        return self::load($found, $coreVersion);
+    }
+
+    /** The loaded companion of that name, as its manifest names it; null when it is not loaded. */
+    public function named(string $name): ?Companion
+    {
+        foreach ($this->loaded as $companion) {
+            if ($companion->name === $name) {
+                return $companion;
+            }
+        }
+
+        return null;
     }
 
     /** The part of the PluginContext's build that is the companions': empty without any, so the core's own is as before. */

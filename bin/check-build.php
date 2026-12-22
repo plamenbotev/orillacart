@@ -6,8 +6,7 @@ declare(strict_types=1);
  * Fails when the built plugin does not work after prefixing: the autoloader must resolve prefixed library
  * classes and the plugin's own, and the libraries that generate or reflect code at runtime (Twig compiles
  * templates, the serializer, validator and Doctrine read attributes) must still find their prefixed classes,
- * and every shipped template must compile to code that names only prefixed classes; the shell's container, built
- * as it starts, must load and work.
+ * and every shipped template must compile to code that names only prefixed classes.
  * Runs without WordPress. Usage: php bin/check-build.php <built-plugin-dir>
  */
 
@@ -17,19 +16,15 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Domain\Product;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\Order;
-use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\I18n\GettextTranslations;
-use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
 use OrillaCart\Platform\Twig\ShopExtension;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
-use OrillaCart\Platform\WordPress\Cli\CliCommandRegistrar;
-use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\RequestMapper;
@@ -172,29 +167,6 @@ if (!($product->attributes[0] ?? null) instanceof SaveAttribute || $product->att
     $fail('The serializer did not fill the nested attribute DTOs of a product.');
 }
 echo "Serializer and validator read DTO attributes\n";
-
-// The shop's shell builds its container as it starts (design 80), from the prefixed libraries: the code Symfony
-// writes for a lazy service names their classes, and only the plugin's own services may be made lazily. Load it,
-// take a lazy service, and ask a service locator for what it holds. Its loader stops outside WordPress.
-defined('ABSPATH') || define('ABSPATH', $pluginDir . '/');
-$shell = Kernel::shellContainer($pluginDir);
-$shell->set(PluginContext::class, new PluginContext($pluginDir . '/orillacart.php', 'check'));
-if (!$shell->get(OrderRepository::class) instanceof OrderRepository) {
-    $fail('The shell\'s container does not give the order repository.');
-}
-$commands = new ReflectionProperty(CliCommandRegistrar::class, 'commands')->getValue($shell->get(CliCommandRegistrar::class));
-// A service locator, of the prefixed library: asked by its method, since this script names no library class.
-$has = [$commands, 'has'];
-if (!is_callable($has) || $has('orillacart shell') !== true) {
-    $fail('The shell\'s container does not list the WP-CLI commands.');
-}
-$hooks = $shell->get(HookRegistrar::class);
-$listed = $hooks instanceof HookRegistrar ? new ReflectionProperty(HookRegistrar::class, 'hooks')->getValue($hooks) : null;
-$first = is_array($listed) && is_array($listed[0] ?? null) ? $listed[0]['service'] ?? null : null;
-if (!is_string($first) || !is_object($hooks->service($first))) {
-    $fail('The shell\'s container does not give the hooks\' classes.');
-}
-echo "The shell's container builds and loads from the prefixed libraries\n";
 
 // Doctrine reads the entity mapping from attributes, whose class names were prefixed with the library.
 // With the server version given, Doctrine reads the mapping without connecting to a database.

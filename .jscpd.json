@@ -1,7 +1,8 @@
 {
 	"path": [
 		"src",
-		"assets"
+		"assets",
+		"companions/orillacart-extensions/src"
 	],
 	"format": [
 		"php",

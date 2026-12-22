@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 use OrillaCart\Tests\Fixtures\Search\SearchIndexContract;
@@ -20,7 +19,7 @@ final class EngineSearchIndexTest extends SearchIndexContract
 
     protected function setUp(): void
     {
-        $index = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(SearchIndex::class);
+        $index = new Kernel(SiteContext::now())->container()->get(SearchIndex::class);
         self::assertInstanceOf(SearchIndex::class, $index);
         $this->index = $index;
         $this->index->remove([self::LAMP, self::BOOK]);

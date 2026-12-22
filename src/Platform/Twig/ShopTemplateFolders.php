@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
-use OrillaCart\Scripting\Application\TemplateNames;
+use OrillaCart\Shared\View\TemplateNames;
 use Twig\Error\LoaderError;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;

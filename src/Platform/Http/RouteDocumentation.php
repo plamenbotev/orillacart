@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Http;
 
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\WordPress\Security\TransientRateLimiter;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -74,7 +75,8 @@ final readonly class RouteDocumentation
     /** The routes of the plugin in the folder, without WordPress: for bin/rest-docs and the test. */
     public static function ofPlugin(string $pluginDir): self
     {
-        $builder = Kernel::buildContainer($pluginDir);
+        // The routes of the plugins assembled: the core's and its companions' (design 81).
+        $builder = Kernel::buildContainer($pluginDir, Companions::inSource($pluginDir));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
         $builder->compile();
         $routes = $builder->get(RouteCollection::class);

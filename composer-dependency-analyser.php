@@ -11,8 +11,15 @@ declare(strict_types=1);
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
+// The companions the repository carries load by their own loader, not Composer's (design 81).
+require_once __DIR__ . '/vendor/autoload.php';
+OrillaCart\Platform\Companion\Companions::inSource(__DIR__);
+
 $configuration = new Configuration()
-    // What ships besides src/ and migrations/.
+    // What ships besides src/ and migrations/: the companions ship too, in plugins of their own.
+    ->addPathToScan(__DIR__ . '/companions/orillacart-extensions/src', isDev: false)
+    ->addPathToScan(__DIR__ . '/companions/orillacart-extensions/config', isDev: false)
+    ->addPathToScan(__DIR__ . '/companions/orillacart-extensions/migrations', isDev: false)
     ->addPathToScan(__DIR__ . '/config', isDev: false)
     ->addPathToScan(__DIR__ . '/orillacart.php', isDev: false)
     ->addPathToScan(__DIR__ . '/uninstall.php', isDev: false)

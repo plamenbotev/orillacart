@@ -193,22 +193,6 @@ And three situations that confuse everyone once:
 - **"My method vanished from checkout."** It failed, and the shop left it out (Lesson 7). **Recent runs** has the
   message.
 
-## Trying a line at the shell
-
-On the server, `wp orillacart shell --extension=<your id>` opens a prompt where each line after `ocs` runs as your
-extension's Console does, with its functions and permissions, and what a line declares stays for the next:
-
-```console
-> ocs let order = shop.orders.find(1042)
-> ocs weight_of(order.lines)
-= 2.4
-> ocs order.lines|map(fn(l) { return l.sku })
-= ["TEA-1", "MUG-2"]
-```
-
-Add `--read-only` and nothing you type can change the shop. The prompt is PHP too, for the rest of WordPress;
-[the shell's page](../../shell.md) says what it can do.
-
 ## A method for finding a mistake
 
 1. **Make it fail on purpose.** Write a test that shows the mistake. If you cannot, you do not understand it

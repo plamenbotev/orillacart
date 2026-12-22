@@ -128,6 +128,10 @@ final readonly class Companion
     /** The class file of a class it autoloads, or null when none of its namespaces holds the class. */
     public function classFile(string $class): ?string
     {
+        // Its migrations too: a test or a tool may name one before Doctrine's migrations read the folder.
+        if ($this->migrations !== null && str_starts_with($class, $this->migrations . '\\')) {
+            return $this->path(self::MIGRATIONS_FOLDER . '/' . str_replace('\\', '/', substr($class, \strlen($this->migrations) + 1)) . '.php');
+        }
         foreach ($this->autoload as $prefix => $folder) {
             if (str_starts_with($class, $prefix)) {
                 return $this->path($folder . str_replace('\\', '/', substr($class, \strlen($prefix))) . '.php');

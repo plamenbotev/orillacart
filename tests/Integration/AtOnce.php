@@ -14,7 +14,6 @@ use OrillaCart\Platform\Doctrine\DoctrineKeptClaims;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Reports\Domain\OrderFacts;
 use OrillaCart\Reports\Domain\SoldOrder;
@@ -216,7 +215,7 @@ final class AtOnce
      */
     private static function answer(array $job): array
     {
-        $container = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container();
+        $container = new Kernel(SiteContext::now())->container();
         switch ($job['what']) {
             case 'claim':
                 $claims = $container->get(CartChanges::class);
@@ -230,7 +229,7 @@ final class AtOnce
 
                 return [200, null];
             case 'facts':
-                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
                 new DbalReportStore(new ReportTables($entityManager), new DoctrineTransactions($entityManager, new AfterCommit()))->replace(array_column($job['orders'], 0), array_map(static function (array $order): OrderFacts {
                     $placed = new \DateTimeImmutable($order[1], new \DateTimeZone('UTC'));
 
@@ -239,7 +238,7 @@ final class AtOnce
 
                 return [200, null];
             case 'kept':
-                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+                $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
 
                 return [200, new DoctrineKeptClaims($entityManager, new DoctrineTransactions($entityManager, new AfterCommit()))->claim(ClaimPrefix::Once, $job['key'], $job['until'], $job['now'])];
             case 'request':

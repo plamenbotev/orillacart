@@ -20,8 +20,8 @@ final class UncompiledContainerTest extends TestCase
 {
     public function testThePluginActivatesAndKnowsItsJobsOnTheContainerAsBuilt(): void
     {
-        $context = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION);
-        $built = Kernel::buildContainer($context->dir);
+        $context = SiteContext::now();
+        $built = Kernel::buildContainer($context->dir, $context->companions);
         $built->compile();
         $built->set(PluginContext::class, $context);
         $compiled = new Kernel($context)->container();

@@ -112,7 +112,9 @@ orillacart.php → Plugin::boot()
   `PluginContext` (`Companions`): its `Module` adds its services after the core's, and its entities, migrations,
   templates, admin scripts and words are read from its folder. A companion runs on the core's minor series it was
   built for; the core holds back its own automatic update to another series while one is active. The release's
-  compiled container is the core's alone; with companions one is compiled on the site, once per build.
+  compiled container is the core's alone; with companions one is compiled on the site, once per build. The
+  extensions and their script language are such a companion, in `companions/orillacart-extensions` (the core uses
+  none of it: `deptrac.companions.yaml`).
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **The database** is Doctrine ORM over WordPress's connection. The schema changes only by

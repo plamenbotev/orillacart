@@ -85,7 +85,7 @@ functions = ["src/Catalog/Domain/Product.php::measuredIn", "src/Catalog/Domain/V
 
 [[meant]]
 why = "Two contracts that change apart: the address as an invoice keeps it, and as the extension scripts read it (the extension API only adds)"
-functions = ["src/Invoicing/Application/Dto/InvoiceBuyer.php::fields", "src/Packages/Application/Values.php::address"]
+functions = ["src/Invoicing/Application/Dto/InvoiceBuyer.php::fields", "companions/orillacart-extensions/src/Packages/Application/Values.php::address"]
 
 [[meant]]
 why = "Each box names its own attributes, address and words for the one owner of a code box (bindCodeBox); they share nothing else"

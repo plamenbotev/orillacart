@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use Nyholm\Psr7\ServerRequest;
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Middleware\AuthorizationMiddleware;
@@ -143,7 +144,7 @@ final class RouteSecurityGateTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 3));
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::inSource(\dirname(__DIR__, 3)));
         foreach ([HttpKernel::class, RouteCollection::class] as $id) {
             $builder->getDefinition($id)->setPublic(true);
         }

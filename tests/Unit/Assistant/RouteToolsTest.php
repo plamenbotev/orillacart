@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Assistant;
 
 use OrillaCart\Assistant\Application\Dto\RouteTool;
 use OrillaCart\Assistant\Application\RouteTools;
+use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
@@ -323,7 +324,7 @@ final class RouteToolsTest extends TestCase
         if (self::$tools !== null) {
             return;
         }
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 3));
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::inSource(\dirname(__DIR__, 3)));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
         $builder->compile();
         $tools = $builder->get(RouteTools::class);

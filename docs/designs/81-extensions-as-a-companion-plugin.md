@@ -1,6 +1,7 @@
 # 81. Extensions and OrillaScript as a companion plugin
 
-Status: being built (PLAN 1240–1259), from 2026-12-22. The mechanism is in place (PLAN 1240); the move is next.
+Status: being built (PLAN 1240–1271), from 2026-12-22. The mechanism is in place (PLAN 1240) and the code has moved
+into `companions/orillacart-extensions` (PLAN 1241–1246, 1251); the second build and the docs are next.
 
 ## Why
 
@@ -22,7 +23,7 @@ With the companion installed, everything works as it does today: same screens, r
 ## What moves
 
 - `src/Scripting`, `src/Packages` (about 26 000 lines, 274 files), `src/Platform/Scripting` (the compiled
-  scripts' store, which loads them with `eval`) and `src/Platform/Shell` with PsySH.
+  scripts' store, which loads them with `eval`); the shell (`src/Platform/Shell`, PsySH) was removed instead (PLAN 1247).
 - The host functions (16 namespaces, all already inside the two modules), 37 REST routes, 2 hooks.
 - The admin screens `extensions` and `extension-frame`.
 - The tables `packages`, `package_versions`, `package_files`, `extension_runs`, `extension_recordings`,
@@ -73,7 +74,7 @@ So:
 
 ### The mechanism (built: PLAN 1240)
 
-- **Finding them.** A companion is an ordinary plugin (`Requires Plugins: orillacart`) whose folder holds
+- **Finding them.** A companion is an ordinary plugin whose folder holds
   `orillacart-companion.php`, a manifest that returns literals only: its name, its module class, the core's series
   it runs on, its namespaces and folders, the namespace of its migrations and its text domain. Its plugin file does
   nothing: WordPress includes `orillacart-extensions/` before `orillacart/`, so the core, while WordPress includes
@@ -99,9 +100,37 @@ So:
 - **Proven** by an example companion in `tests/Fixtures/Companions/example`: a service, a route, a table and its
   migration, a screen and a template (`CompanionPluginTest`, `KernelTest`, `ActiveCompanionsTest`).
 
+### The extensions companion (built: PLAN 1241–1246, 1251)
+
+- **Where.** `companions/orillacart-extensions/` holds the companion as a plugin: `orillacart-extensions.php` (a
+  header and nothing else), its manifest, `src/` with the moved code under the same folders and namespaces as the
+  core's (`Scripting`, `Packages`, `Platform/Scripting`, the extension parts of `Platform/Twig` and
+  `Platform/WordPress/Extensions`), `config/services.php`, `migrations/` (namespace
+  `OrillaCart\Packages\Migrations`) and `tests/`. Its module (`ExtensionsModule`) tags the host functions and loads
+  its services.
+- **Hooks the core gives it.** Template sources that run sandboxed (`SandboxedTemplates`, which `TwigFactory`
+  gathers), resources of the MCP server (`McpResource`), and defaults it replaces: no extension fields
+  (`NoExtensionFieldValues`) until it aliases its own. What both use about extension templates' names is the core's
+  (`Shared\View\TemplateNames`), as are the HTML cleaner and the extensions' emails.
+- **Loading its classes.** Only the core's companion loader loads them, from the folder WordPress has the
+  companion in, never Composer: in the test site the same files are also inside the core's mount, and a class read
+  from two paths is declared twice. Tools and unit tests load the companions the repository carries with
+  `Companions::inSource()` (the tests' bootstrap, PHPStan's, the docs generators); integration tests take the site's
+  own context (`SiteContext`).
+- **Its tables.** Its own migrations make them, guarded so a site that has them already (from before the move)
+  runs them without change; the core's versions migration leaves its tables to the companion's.
+- **Its screens.** The Extensions screen and the frames' scripts build into its `build/admin`
+  (`npm run build:extensions`); their sources stay in `assets/admin` until the second build, since the core's blocks
+  screen shows extension blocks through the frames' host. Their words are still the core's (`orillacart`): the
+  manifest names no text domain yet.
+- **Not declared:** `Requires Plugins: orillacart`. WordPress reads that slug as the last plugin file of the
+  `orillacart` folder by name, which is OrillaCart Network (`network.php`), and then refuses to activate the
+  companion unless that one is on (PLAN 1271).
+- **The shell** went instead of moving (PLAN 1247).
+
 ## Checks
 
 - The core alone builds, installs and passes its tests with no trace of the companion: no script, no `eval` of
   its own, no console; Twig's compiled templates stay, as other directory plugins have them.
 - With the companion, every test passes as today.
-- A layer rule refuses a core module that names the companion's.
+- A layer rule refuses a core module that names the companion's: `deptrac.companions.yaml`, in `bin/check`.

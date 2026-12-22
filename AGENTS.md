@@ -40,6 +40,7 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 | --- | --- |
 | `src/<Module>/{Domain,Application,Http,Infrastructure}` | The plugin, a folder per module, each in the same four layers |
 | `src/Extension` | The extension API: the only classes add-ons may use |
+| `companions/orillacart-extensions` | The extensions and their script language, a plugin of its own on the core ([design 81](docs/designs/81-extensions-as-a-companion-plugin.md)): the same folders and rules inside; the core uses none of it |
 | `config/services.php` | The container's wiring |
 | `migrations/` | Database migrations (`npm run db:diff` writes one from the mappings) |
 | `templates/` | Twig templates of the storefront, the emails and the invoices |

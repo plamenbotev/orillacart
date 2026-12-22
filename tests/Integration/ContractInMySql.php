@@ -11,7 +11,6 @@ use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\ReopenedEntityManager;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Tests\Fixtures\Ordering\ContractOrders;
 
 /**
@@ -30,7 +29,7 @@ trait ContractInMySql
 
     private function entities(): ReopenedEntityManager
     {
-        return $this->contractEntities ??= new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        return $this->contractEntities ??= new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
     }
 
     private function transactions(): DoctrineTransactions

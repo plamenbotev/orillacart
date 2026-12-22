@@ -202,40 +202,6 @@ use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Infrastructure\Doctrine\DoctrineDownloadGrantRepository;
 use OrillaCart\Ordering\Infrastructure\Doctrine\DoctrineOrderRepository;
 use OrillaCart\Ordering\Infrastructure\TaggedOrderLookups;
-use OrillaCart\Packages\Application\AnonymousCaller;
-use OrillaCart\Packages\Application\AssetFiles;
-use OrillaCart\Packages\Application\Captures;
-use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Packages\Application\Host\JobFunctions;
-use OrillaCart\Packages\Application\ObjectStore;
-use OrillaCart\Packages\Application\PackageArchives;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTemplates;
-use OrillaCart\Packages\Application\PluginTemplates;
-use OrillaCart\Packages\Application\Recordings;
-use OrillaCart\Packages\Application\RolledBackCaches;
-use OrillaCart\Packages\Application\RolledBackTests;
-use OrillaCart\Packages\Application\RouteAnswers;
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Application\TemplateWords;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageStates;
-use OrillaCart\Packages\Domain\PackageVersions;
-use OrillaCart\Packages\Http\ScriptedRouteAction;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineObjectStore;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageRepository;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageTemplates;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageVersions;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRecordings;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRunLog;
-use OrillaCart\Packages\Infrastructure\WordPress\OptionCaptures;
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
-use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
 use OrillaCart\Payment\Application\Gateway\BankTransfer;
 use OrillaCart\Payment\Application\Gateway\CashOnDelivery;
 use OrillaCart\Payment\Application\Gateway\Cheque;
@@ -270,21 +236,16 @@ use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Sample\SampleProducts;
-use OrillaCart\Platform\Scripting\PluginScriptGuide;
-use OrillaCart\Platform\Scripting\ShopTimeClock;
 use OrillaCart\Platform\Security\SealedValues;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
 use OrillaCart\Platform\Settings\OptionSettingsArchive;
 use OrillaCart\Platform\Twig\EmailTemplateEditing;
 use OrillaCart\Platform\Twig\EmailTwig;
-use OrillaCart\Platform\Twig\PluginTemplateFiles;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
-use OrillaCart\Platform\Twig\TwigTemplateWords;
 use OrillaCart\Platform\WordPress\AfterResponse\ShutdownWork;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
-use OrillaCart\Platform\WordPress\Extensions\WordPressExtensionFrames;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Files\LocalPrivateFiles;
 use OrillaCart\Platform\WordPress\Files\WebServerFileDelivery;
@@ -303,7 +264,6 @@ use OrillaCart\Platform\WordPress\WordPressUserNames;
 use OrillaCart\Reports\Application\HomeCache;
 use OrillaCart\Reports\Application\ReportQueries;
 use OrillaCart\Reports\Application\ReportStore;
-use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportQueries;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
 use OrillaCart\Reports\Infrastructure\WordPress\TransientHomeCache;
@@ -313,12 +273,6 @@ use OrillaCart\Reviews\Domain\ReviewSettingsRepository;
 use OrillaCart\Reviews\Domain\ReviewStore;
 use OrillaCart\Reviews\Infrastructure\WordPress\CommentReviewStore;
 use OrillaCart\Reviews\Infrastructure\WordPress\OptionReviewSettingsRepository;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\ScriptGuide;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Search\Application\CatalogSearch;
 use OrillaCart\Search\Application\CategoryTranslations;
 use OrillaCart\Search\Application\DocumentBuilder;
@@ -365,8 +319,6 @@ use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Files\FileDelivery;
 use OrillaCart\Shared\Files\PrivateFiles;
-use OrillaCart\Shared\Http\RedirectTargets;
-use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\I18n\AskedLanguage;
 use OrillaCart\Shared\I18n\ContentLanguages;
@@ -483,27 +435,22 @@ return static function (ContainerConfigurator $container): void {
             '../src/Shared/WordPress/AsHook.php',
             '../src/Search/Infrastructure/Doctrine/SqlParams.php',
             '../src/Shared/Persistence/FullTextQuery.php',
-            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession}.php',
             '../src/Exchange/Application/JsonFile.php',
             '../src/Shared/Files/CsvFile.php',
-            '../src/Packages/Application/Adapters/',
-            // The shell's session and its helpers are made when the shell opens, for that one session.
-            '../src/Platform/Shell/{ShopShell,ShellServices,ScriptLineCommand,ShellConfiguration,ServiceNames}.php',
         ]);
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Exchange/Application/JsonFile.php', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession}.php', '../src/Packages/Application/Adapters/', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php', '../src/Packages/Application/PackageAlreadyInstalled.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Exchange/Application/JsonFile.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
         ->public();
-    // The host functions scripts may call: every tagged namespace, gathered once.
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
     $services->set(OrderPayments::class)->args(['$givenBack' => tagged_iterator(GivenBackOnClosing::TAG)])->public();
-    $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
+    // The MCP server's resources besides its own: those companion plugins add (design 81).
+    $services->set(\OrillaCart\Assistant\Application\McpServer::class)->args(['$resources' => tagged_iterator(\OrillaCart\Assistant\Application\McpResource::TAG)])->public();
+    $services->alias(\OrillaCart\Assistant\Application\RestReference::class, \OrillaCart\Platform\Http\RestReferenceFile::class);
     $services->set(DocumentBuilder::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)])->public();
     $services->set(SearchFilters::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)]);
-    // The one action behind every scripted route (design 56): named by ScriptedRoutes, not by a #[Route].
-    $services->set(ScriptedRouteAction::class)->tag(ActionDispatcher::ROUTE_TAG);
     // Made per shopper by PriceResolver, not a service.
     $services->remove(ShopperPricing::class);
     // Made per batch by the JobRunner, not services.
@@ -523,11 +470,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(StripeGateway::class)->tag(WordPressExtensions::GATEWAY_TAG, ['priority' => 15]);
     $services->set(PayPalGateway::class)->tag(WordPressExtensions::GATEWAY_TAG, ['priority' => 10]);
     $services->alias(ReadOnlyRequest::class, KeyReadOnlyRequest::class);
-    $services->alias(RolledBackCaches::class, WordPressRolledBackCaches::class);
-    $services->alias(TestIsolation::class, RolledBackTests::class)->public();
     $services->alias(InstalledExtensions::class, WordPressExtensions::class);
     $services->alias(ClosedFailures::class, OptionClosedFailures::class);
-    $services->alias(ScriptGuide::class, PluginScriptGuide::class);
     $services->alias(Registry::class, WordPressExtensions::class);
     $services->alias(PayPalApi::class, WordPressPayPalApi::class);
     $services->alias(StripeApi::class, WordPressStripeApi::class);
@@ -562,17 +506,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(ProductRepository::class, DoctrineProductRepository::class);
     $services->alias(AttributeSetRepository::class, DoctrineAttributeSetRepository::class);
     $services->alias(FormRepository::class, DoctrineFormRepository::class);
-    $services->alias(PackageRepository::class, DoctrinePackageRepository::class);
-    $services->alias(\OrillaCart\Packages\Application\RunningExtensions::class, \OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::class);
-    $services->alias(\OrillaCart\Packages\Application\ListedExtensions::class, DoctrinePackageRepository::class);
     $services->alias(\OrillaCart\Shared\Persistence\OnceKept::class, \OrillaCart\Platform\Doctrine\AfterCommit::class);
-    $services->alias(PackageStates::class, DoctrinePackageRepository::class);
-    $services->alias(PackageTemplates::class, DoctrinePackageTemplates::class);
-    $services->alias(TemplateWords::class, TwigTemplateWords::class);
-    $services->alias(AssetFiles::class, UploadedAssetFiles::class);
-    $services->alias(ExtensionFrames::class, WordPressExtensionFrames::class);
-    $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
-    $services->alias(AnonymousCaller::class, WordPressAnonymousCaller::class);
     $services->alias(AgentCheckoutRepository::class, DoctrineAgentCheckoutRepository::class);
     $services->alias(AgentCommerceSwitch::class, OptionAgentCommerceSwitch::class);
     $services->alias(SigningKeyStore::class, OptionSigningKeyStore::class);
@@ -589,14 +523,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(UsedSignatures::class, DatabaseUsedSignatures::class);
     $services->alias(AgentCatalog::class, ShopAgentCatalog::class);
     $services->alias(CheckoutPrefills::class, AgentCheckoutPrefills::class);
-    $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
-    $services->alias(PackageArchives::class, ZipPackageArchives::class);
-    $services->alias(ObjectStore::class, DoctrineObjectStore::class)->public();
-    $services->alias(PackageVersions::class, DoctrinePackageVersions::class);
-    $services->alias(RunLog::class, DoctrineRunLog::class);
-    $services->alias(Recordings::class, DoctrineRecordings::class);
-    $services->alias(Captures::class, OptionCaptures::class);
-    $services->alias(PluginTemplates::class, PluginTemplateFiles::class);
     $services->alias(TranslationRepository::class, DbalTranslationRepository::class);
     $services->alias(FormUploadRepository::class, DoctrineFormUploadRepository::class);
     $services->alias(UploadInspector::class, SafeUploadInspector::class);
@@ -657,7 +583,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(CategoryFiltersRepository::class, DoctrineCategoryFiltersRepository::class);
     $services->alias(ProductTexts::class, WordPressProductTexts::class);
     $services->alias(RateCache::class, TransientRateCache::class);
-    $services->alias(\OrillaCart\Packages\Application\ExtensionCache::class, \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache::class);
     $services->alias(ConsignmentRepository::class, DoctrineConsignmentRepository::class);
     $services->alias(ReturnRepository::class, DoctrineReturnRepository::class);
     $services->alias(CouponRepository::class, DoctrineCouponRepository::class);
@@ -704,10 +629,10 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(WishlistSetting::class, StorefrontWishlistSetting::class);
     $services->alias(CustomerOrders::class, OrderCustomers::class);
     $services->alias(StoreCredit::class, GiftCardService::class);
-    $services->alias(ExtensionFieldValues::class, ExtensionFields::class);
+    // Without the extensions companion no extension declares fields; it answers instead (design 81).
+    $services->alias(ExtensionFieldValues::class, \OrillaCart\Shared\Extension\NoExtensionFieldValues::class);
     $services->alias(ShopEmail::class, EmailWriter::class);
     $services->alias(RequestApiKey::class, ApiKeyRequest::class);
-    $services->alias(StoppedExtensions::class, PackageService::class);
     $services->alias(TaxGroups::class, TaxGroupService::class);
     $services->alias(ShippingClasses::class, ShippingClassService::class);
     $services->alias(\OrillaCart\Returns\Application\WithdrawalLinks::class, \OrillaCart\Storefront\Infrastructure\WordPress\StorefrontWithdrawalLinks::class);
@@ -750,15 +675,6 @@ return static function (ContainerConfigurator $container): void {
 
     // Time (PSR-20): use cases ask the clock, so tests can fix "now".
     $services->set(ClockInterface::class, NativeClock::class);
-    // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
-    // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).
-    $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);
-    foreach ([TimeFunctions::class, JobFunctions::class, ScriptTests::class] as $reader) {
-        $services->set($reader)->arg('$clock', service(ShopTimeClock::class));
-    }
-    foreach ([\OrillaCart\Packages\Application\Host\ObjectFunctions::class, ExtensionFields::class] as $reader) {
-        $services->get($reader)->arg('$clock', service(ShopTimeClock::class));
-    }
 
     // Database
     $services->set(DatabaseConfig::class)
@@ -816,7 +732,6 @@ return static function (ContainerConfigurator $container): void {
     $services->get(EmailWriter::class)->arg('$templates', service('orillacart.email_templates'));
     $services->get(EmailTemplateEditing::class)->arg('$twig', service('orillacart.email_twig'));
     // Built when first asked for: the package service needs what needs these functions.
-    $services->get(\OrillaCart\Packages\Application\Host\ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
     $services->alias(TemplateEditing::class, EmailTemplateEditing::class);
     $services->alias(TemplateRenderer::class, TwigRenderer::class)->public();
     $services->alias(Translations::class, GettextTranslations::class);

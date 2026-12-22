@@ -8,7 +8,6 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Search\Application\Dto\OptionFilter;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Search\Application\Dto\SearchResult;
@@ -111,7 +110,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         // Twice: an upgrade cut off halfway runs again.
         foreach ([1, 2] as $run) {
             self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261216100000'"), "run {$run}");
-            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            $migrator = new Kernel(SiteContext::now())->container()->get(DatabaseMigrator::class);
             self::assertInstanceOf(DatabaseMigrator::class, $migrator);
             $migrator->migrate();
         }
@@ -230,7 +229,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
 
         foreach ([1, 2] as $run) {
             self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261217110000'"), "run {$run}");
-            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            $migrator = new Kernel(SiteContext::now())->container()->get(DatabaseMigrator::class);
             self::assertInstanceOf(DatabaseMigrator::class, $migrator);
             $migrator->migrate();
         }
@@ -249,7 +248,7 @@ final class SearchValuesOfVariantsTest extends RestTestCase
 
         foreach ([1, 2] as $run) {
             self::assertSame(1, $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_migrations WHERE version LIKE '%Version20261216180000'"), "run {$run}");
-            $migrator = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(DatabaseMigrator::class);
+            $migrator = new Kernel(SiteContext::now())->container()->get(DatabaseMigrator::class);
             self::assertInstanceOf(DatabaseMigrator::class, $migrator);
             $migrator->migrate();
         }

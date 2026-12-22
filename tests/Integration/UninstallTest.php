@@ -9,7 +9,6 @@ use OrillaCart\Customers\Infrastructure\WordPress\WordPressAccounts;
 use OrillaCart\Jobs\Infrastructure\WordPress\RunJobs;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Files\LocalPrivateFiles;
 use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
 use OrillaCart\Platform\WordPress\Security\WordPressStaffRoles;
@@ -29,7 +28,7 @@ final class UninstallTest extends TestCase
 
     protected function setUp(): void
     {
-        $lifecycle = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(PluginLifecycle::class);
+        $lifecycle = new Kernel(SiteContext::now())->container()->get(PluginLifecycle::class);
         self::assertInstanceOf(PluginLifecycle::class, $lifecycle);
         $this->lifecycle = $lifecycle;
     }

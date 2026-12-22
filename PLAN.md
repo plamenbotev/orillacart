@@ -1711,7 +1711,7 @@ each with the findings it closes. "F" numbers are the review's.
 ## A shell for the shop (design 80, 2026-12-21)
 
 Like Laravel's Tinker: `wp orillacart shell`, a prompt with completion and colours for PHP, the REST API, WordPress and
-the script language. Planned and deferred, then built the same day ([docs/shell.md](docs/shell.md)).
+the script language. Planned and deferred, then built the same day; removed again on 2026-12-22 (PLAN 1247).
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
@@ -1739,26 +1739,29 @@ proved with an example companion in the tests, then the move.
 | | # | | Item | Commit |
 |---|---|---|---|---|
 | ✅ | 1240 | P2 | The core's private loader for companion plugins: found by a manifest in their folder as the core boots, their services into its container, entities into Doctrine, migrations after the core's, admin scripts, templates and words from their folders; a companion runs on the core's minor series it was built for, and the core holds back its own automatic update to another series while one is active (a notice says to update the companion first) | |
-| ➖ | 1241 | P2 | Hooks in the template engine for what the companion adds: templates replaced by extensions, extension words, extension assets, the frames' HTML cleaning | |
-| ➖ | 1242 | P2 | The MCP server's script tools as a tool source the companion adds; the kernel's registration of host functions moves with them | |
-| ➖ | 1243 | P2 | Move the script language and extensions (`src/Scripting`, `src/Packages`) into the companion, with the compiled scripts' store and its `eval` | |
-| ➖ | 1244 | P2 | Move the extensions' 37 routes, 2 hooks and their wiring out of the core's `config/services.php` into the companion's | |
-| ➖ | 1245 | P2 | Move the admin screens `extensions` and `extension-frame`, and the Shop menu entries, into the companion's build | |
-| ➖ | 1246 | P2 | The seven extension tables made by the companion's own migrations; the core's migrations stop making them (no production shops, so no data moves) | |
-| ➖ | 1247 | P3 | Move the shell (`wp orillacart shell`) and PsySH into the companion, so the core has no console | |
-| ➖ | 1248 | P2 | The libraries only the companion needs (PsySH, the PHP parser) shipped with it, renamed so they never meet another plugin's copy | |
+| ✅ | 1241 | P2 | Hooks in the template engine for what the companion adds: templates replaced by extensions, extension words, extension assets, the frames' HTML cleaning | |
+| ✅ | 1242 | P2 | The MCP server's extension resources (the reference and the guide) are resources the companion adds; its route tools came with its routes; the kernel's registration of host functions moved with them | |
+| ✅ | 1243 | P2 | Move the script language and extensions (`src/Scripting`, `src/Packages`) into the companion, with the compiled scripts' store and its `eval` | |
+| ✅ | 1244 | P2 | Move the extensions' 37 routes, 2 hooks and their wiring out of the core's `config/services.php` into the companion's | |
+| ✅ | 1245 | P2 | The Extensions screen and the frames' scripts build into the companion (`npm run build:extensions`), and its menu entries are its own; their sources move with the second build (1249), since the core's blocks screen shows extension blocks through the frames' host | |
+| ✅ | 1246 | P2 | The seven extension tables are made by the companion's own migrations, guarded so sites that have them run them without change; the core's migrations stop making them | |
+| ✅ | 1247 | P3 | The shell (`wp orillacart shell`) and PsySH removed rather than moved: it brought more risk than use for now (the user's call, 2026-12-22); design 80 stays as the record | |
+| ➖ | 1248 | P2 | The libraries only the companion needs (the PHP parser) shipped with it, renamed so they never meet another plugin's copy | |
 | ➖ | 1249 | P2 | A second build and zip for the companion, and the core's build checked to hold none of it | |
-| ➖ | 1250 | P2 | A layer rule: no core module names the companion's; the core alone installs and passes its tests | |
-| ➖ | 1251 | P2 | Tests move with what they test; the whole suite runs with the companion as today | |
+| ➖ | 1250 | P2 | The core alone installs and passes its tests, with no companion on the site; the layer rule that no core code names the companion's is in place (`deptrac.companions.yaml`) | |
+| ✅ | 1251 | P2 | Tests move with what they test; the whole suite runs with the companion as today | |
 | ➖ | 1252 | P3 | What the admin sees without the companion: no Extensions menu; with it at another version, a notice saying which to install | |
 | ➖ | 1253 | P3 | Uninstalling the companion removes its tables and files; the core keeps the shop's own data | |
 | ➖ | 1254 | P3 | Docs: the guide, the reference, the generated pages and the book's script course move to the companion's docs; the core's docs name it | |
 | ➖ | 1255 | P3 | The VS Code extension talks to the companion's routes; its docs say it needs the companion | |
 | ➖ | 1256 | P3 | Release: both zips built and signed from one tag; the readme of the core names the companion without offering to download it (guideline 8) | |
 | ➖ | 1257 | P3 | Ask the directory's review team (plugins@wordpress.org) about the core before submitting it | |
-| ➖ | 1258 | P2 | The MCP and assistant tools that write or run extension code (the extension routes as tools, the script guide and reference) leave the core with the routes: the FAQ names AI tools that generate code to run on the site | |
+| ✅ | 1258 | P2 | The MCP and assistant tools that write or run extension code left the core with the routes and the script guide and reference | |
 | ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
 | ➖ | 1260 | P2 | A check that what companions use of the core does not change within a minor series, as the add-on API's check does, so a fix release of the core never switches a companion off | |
+| ⬜ | 1270 | P1 | A site with companions builds its container itself: with no writable cache folder, write it to a private temporary folder and load it, as the shell does, not run on the builder (which breaks in the release); test the release zips with the companion on a site with 128 MB and a read-only plugin folder. The memory is raised before the build already. The release's build check loads such a container (the shell's check did until the shell went) | |
+| ⬜ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Choose: move the network file into a plugin folder of its own, or keep the header out and let the extensions plugin say on the plugins screen that it needs OrillaCart | |
+| ⬜ | 1272 | P3 | The extensions plugin still uses the shop's words and translation files; give it its own text domain and translation files, so it can be translated and shipped apart | |
 
 ## Scripts without generated code (design 82, 2026-12-22)
 

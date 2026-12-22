@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use PHPUnit\Event\TestRunner\ExecutionStarted;
@@ -69,7 +68,7 @@ final class KeptDatabase implements Extension
     public static function keep(): void
     {
         // Activated first: the tables and rows activation adds are part of what every class starts with.
-        $lifecycle = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(PluginLifecycle::class);
+        $lifecycle = new Kernel(SiteContext::now())->container()->get(PluginLifecycle::class);
         \assert($lifecycle instanceof PluginLifecycle);
         $lifecycle->activate();
 

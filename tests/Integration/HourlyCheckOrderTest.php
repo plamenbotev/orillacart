@@ -16,7 +16,6 @@ use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\ReopenedEntityManager;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentRepository;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryRefundRepository;
@@ -36,7 +35,7 @@ final class HourlyCheckOrderTest extends TestCase
 
     protected function setUp(): void
     {
-        $context = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION);
+        $context = SiteContext::now();
         $migrator = new Kernel($context)->container()->get(DatabaseMigrator::class);
         self::assertInstanceOf(DatabaseMigrator::class, $migrator);
         $migrator->migrate();

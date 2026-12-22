@@ -11,8 +11,6 @@ use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\McpReply;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
-use OrillaCart\Scripting\Application\ScriptGuide;
-use OrillaCart\Scripting\Application\ScriptReference;
 use OrillaCart\Shared\Security\SecretKeys;
 
 /**
@@ -62,24 +60,6 @@ final readonly class McpServer
         'title' => 'The shop at a glance',
         'description' => 'The shop\'s name and address, country and currency, whether visitors can order, and what still stops it from selling.',
         'mimeType' => 'application/json',
-    ];
-
-    /** The extension script language, for an agent writing an extension. */
-    private const array REFERENCE = [
-        'uri' => 'orillacart://extensions/reference',
-        'name' => 'extensions_reference',
-        'title' => 'How to write an extension',
-        'description' => 'The script language extensions are written in, the declarations the shop takes, every host function with what it takes and needs, what each event hands its handler and what each template slot passes. The guide (extensions_guide) explains them.',
-        'mimeType' => 'application/json',
-    ];
-
-    /** The written guide to extension scripts: what each declaration, event and slot is for, with examples. */
-    private const array GUIDE = [
-        'uri' => 'orillacart://extensions/guide',
-        'name' => 'extensions_guide',
-        'title' => 'The guide to writing an extension',
-        'description' => 'The written guide: what an extension is, each declaration with examples, what the handlers receive (events, slots, providers), objects and fields, routes and templates, tests. Read it with the reference.',
-        'mimeType' => 'text/markdown',
     ];
 
     /** The shop's REST API, for an extension's template or page script that calls the shop (the cart, the account). */
@@ -160,13 +140,16 @@ final readonly class McpServer
         'code' => 'It runs code whose effects depend on it: money may move, customers may hear of it, the shop may change.',
     ];
 
+    /**
+     * @param iterable<McpResource> $resources what companion plugins add (design 81), listed after the shop's overview
+     */
     public function __construct(
         private AssistantTools $tools,
         private AssistantContext $context,
         private RequestStates $states,
         private CallApprovals $approvals,
-        private ScriptReference $reference,
-        private ScriptGuide $guide,
+        private RestReference $restApi,
+        private iterable $resources = [],
     ) {}
 
     /**
@@ -212,7 +195,7 @@ final readonly class McpServer
             'tools/call' => $this->callTool($params, $caller, $modern, $meta),
             'prompts/list' => self::list('prompts', array_map(static fn(array $prompt): array => array_diff_key($prompt, ['text' => true]), array_values(self::PROMPTS)), $modern),
             'prompts/get' => $this->prompt($params),
-            'resources/list' => self::list('resources', [self::OVERVIEW, self::REFERENCE, self::GUIDE, self::REST_API], $modern),
+            'resources/list' => self::list('resources', [self::OVERVIEW, ...array_values(array_map(static fn(McpResource $resource): array => $resource->describe(), [...$this->resources])), self::REST_API], $modern),
             'resources/read' => $this->resource($params),
             'resources/templates/list' => self::list('resourceTemplates', [], $modern),
             default => null,
@@ -379,16 +362,14 @@ final readonly class McpServer
     private function resource(array $params): array|McpReply
     {
         $uri = $params['uri'] ?? null;
-        if ($uri === self::REFERENCE['uri']) {
-            $text = json_encode($this->reference->reference(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-
-            return ['contents' => [['uri' => self::REFERENCE['uri'], 'mimeType' => 'application/json', 'text' => $text === false ? '{}' : $text]]];
-        }
-        if ($uri === self::GUIDE['uri']) {
-            return ['contents' => [['uri' => self::GUIDE['uri'], 'mimeType' => 'text/markdown', 'text' => $this->guide->markdown()]]];
+        foreach ($this->resources as $resource) {
+            $described = $resource->describe();
+            if ($uri === $described['uri']) {
+                return ['contents' => [['uri' => $described['uri'], 'mimeType' => $described['mimeType'], 'text' => $resource->text()]]];
+            }
         }
         if ($uri === self::REST_API['uri']) {
-            return ['contents' => [['uri' => self::REST_API['uri'], 'mimeType' => 'text/markdown', 'text' => $this->guide->restApi()]]];
+            return ['contents' => [['uri' => self::REST_API['uri'], 'mimeType' => 'text/markdown', 'text' => $this->restApi->markdown()]]];
         }
         if ($uri !== self::OVERVIEW['uri']) {
             return self::error(200, null, self::INVALID_PARAMS, 'No such resource; resources/list names them.');

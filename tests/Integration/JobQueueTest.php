@@ -11,7 +11,6 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 
 /**
  * The queue in MySQL where it is more than the contract every queue keeps (DbalJobQueueTest): its index, its
@@ -25,7 +24,7 @@ final class JobQueueTest extends RestTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entityManager = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         $tables = new JobTables($entityManager);
         $this->queue = new DbalJobQueue($tables, new DoctrineTransactions($entityManager, new AfterCommit()));
         $this->now = new \DateTimeImmutable('2030-01-01 12:00:00');

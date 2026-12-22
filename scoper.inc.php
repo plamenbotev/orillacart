@@ -127,7 +127,7 @@ return [
         },
         // Symfony writes the code of a lazy service's proxy, and parts of the container, from templates that name its
         // own classes in text ('use \\Symfony\\Component\\VarExporter\\Internal\\LazyDecoratorTrait'). The release's
-        // container is written before the prefix is added, but the shell's is written as it starts (design 80):
+        // container is written before the prefix is added, but a site with companions writes its own as it runs (design 81):
         // prefix every "\Symfony\" in those two files, as for Twig.
         static function (string $filePath, string $prefix, string $contents) use ($prefixNamedInText): string {
             if (!str_ends_with($filePath, '/symfony/var-exporter/ProxyHelper.php') && !str_ends_with($filePath, '/symfony/dependency-injection/Dumper/PhpDumper.php')) {

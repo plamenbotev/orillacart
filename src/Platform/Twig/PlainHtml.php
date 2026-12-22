@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
-use OrillaCart\Packages\Application\PlainSvg;
+use OrillaCart\Shared\View\PlainSvg;
 
 /**
  * What an extension's HTML may hold (design 73): the elements, attributes and addresses known to show something

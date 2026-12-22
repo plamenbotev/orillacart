@@ -7,12 +7,12 @@ namespace OrillaCart\Platform\Twig;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Geography\Domain\AddressFormat;
-use OrillaCart\Packages\Application\PackageTemplates;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\CurrencyPosition;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\View\TemplateNames;
 use OrillaCart\Shared\WordPress\SlotContent;
 use OrillaCart\Tax\Application\TaxCalculator;
 use OrillaCart\Tax\Domain\TaxNumber;
@@ -34,6 +34,9 @@ use Twig\TwigFunction;
  */
 final class ShopExtension extends AbstractExtension
 {
+    /** The function `slot('name')` in an extension's override of a template is turned into: the page's slot. */
+    public const string EXTENSION_SLOT = 'extensionslot';
+
     /** A global the storefront's environment sets: its slots are open to every template, an email's only to email_. */
     public const string STOREFRONT = '_orillacart_storefront';
     /**
@@ -83,8 +86,8 @@ final class ShopExtension extends AbstractExtension
             // {{ tax_number_label(order.billing.country) }}: "ABN", "VAT number"
             new TwigFunction('tax_number_label', static fn(?string $country): string => \function_exists('__') ? __(TaxNumber::label($country ?? ''), 'orillacart') : TaxNumber::label($country ?? '')),
             new TwigFunction('slot', $this->slot(...), ['is_safe' => ['html'], 'is_variadic' => true, 'needs_environment' => true]),
-            // What `slot('name')` in an extension's override becomes (ExtensionWordsVisitor).
-            new TwigFunction(ExtensionWordsVisitor::PREFIX . 'slot', $this->slotOfThePage(...), ['is_safe' => ['html'], 'needs_environment' => true]),
+            // What `slot('name')` in an extension's override becomes (the extensions companion's ExtensionWordsVisitor).
+            new TwigFunction(self::EXTENSION_SLOT, $this->slotOfThePage(...), ['is_safe' => ['html'], 'needs_environment' => true]),
             // The currency switcher: {% for code in shop_currencies() %}, and the one the shopper is in.
             new TwigFunction('shop_currencies', fn(): array => $this->currencies?->codes() ?? [$this->settings->current()->currency]),
             new TwigFunction('shopper_currency', fn(): string => $this->currencies?->current() ?? $this->settings->current()->currency),
@@ -280,7 +283,7 @@ final class ShopExtension extends AbstractExtension
     {
         $render = $this->renders === [] ? null : $this->renders[\count($this->renders) - 1];
 
-        return $render === null || str_starts_with($render[0], PackageTemplates::PREFIX) ? null : $render[1];
+        return $render === null || str_starts_with($render[0], TemplateNames::PREFIX) ? null : $render[1];
     }
 
     /**

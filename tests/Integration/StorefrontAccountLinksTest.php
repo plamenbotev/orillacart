@@ -7,7 +7,6 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Customers\Application\AccountLinks;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Storefront\Application\ShopPagesService;
@@ -20,7 +19,7 @@ final class StorefrontAccountLinksTest extends AccountLinksContract
 {
     protected function links(): AccountLinks
     {
-        $container = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container();
+        $container = new Kernel(SiteContext::now())->container();
         $pages = $container->get(ShopPagesService::class);
         $settings = $container->get(SettingsService::class);
         $translations = $container->get(ProductTranslations::class);

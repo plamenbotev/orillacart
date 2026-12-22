@@ -8,7 +8,6 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Infrastructure\Doctrine\DbalTranslationRepository;
 
@@ -24,7 +23,7 @@ final class TranslationsTest extends RestTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         // A forgetting runs in the work that removed what it was about, in the shop's transaction (PLAN 1159).
         $this->transactions = new DoctrineTransactions($entities, new AfterCommit());
         $this->translations = new DbalTranslationRepository($entities);

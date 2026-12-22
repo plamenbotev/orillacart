@@ -3,7 +3,8 @@
   "core": null,
   "phpVersion": "8.5",
   "plugins": [
-    "."
+    ".",
+    "./companions/orillacart-extensions"
   ],
   "config": {
     "WP_DEBUG": true,

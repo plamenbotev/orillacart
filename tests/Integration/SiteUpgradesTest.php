@@ -24,7 +24,7 @@ final class SiteUpgradesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->context = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION);
+        $this->context = SiteContext::now();
         $this->upgrades = new SiteUpgrades($this->context);
         $database = DatabaseConfig::fromWordPress();
         $this->migrations = $database->tablePrefix . 'migrations';

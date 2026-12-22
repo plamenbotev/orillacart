@@ -96,6 +96,7 @@ php_group() {
     step 'Static analysis and dead code (PHPStan)' vendor/bin/phpstan analyse --no-progress --memory-limit=2G
     step 'Architecture rules (Deptrac)' vendor/bin/deptrac analyse --no-progress --no-cache --fail-on-uncovered
     step 'Module rules (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress --no-cache
+    step 'The core without its companions (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.companions.yaml --no-progress --no-cache
     step 'Unit tests (PHPUnit)' vendor/bin/phpunit --testsuite unit
 }
 
@@ -141,8 +142,8 @@ site_group() {
 # The files a group judges: while none of them changes, its verdict stands (var/check/<group>.passed).
 files_of() {
     case "$1" in
-        php) echo 'src tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
-        js) echo 'assets blocks tests/e2e src tools/eslint tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
+        php) echo 'src companions tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml deptrac.companions.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
+        js) echo 'assets blocks tests/e2e src companions tools/eslint tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
         repo) echo '.github bin' ;;
     esac
 }

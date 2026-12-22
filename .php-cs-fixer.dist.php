@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $finder = (new PhpCsFixer\Finder())
-    ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/config', __DIR__ . '/migrations', __DIR__ . '/tools'])
+    ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/config', __DIR__ . '/migrations', __DIR__ . '/tools', __DIR__ . '/companions'])
     ->append([__DIR__ . '/orillacart.php', __DIR__ . '/network.php', __DIR__ . '/uninstall.php', __DIR__ . '/scoper.inc.php', __DIR__ . '/bin/compile-container.php', __DIR__ . '/bin/check-build.php']);
 
 return (new PhpCsFixer\Config())

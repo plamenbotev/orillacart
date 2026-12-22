@@ -17,6 +17,7 @@
     <testsuites>
         <testsuite name="unit">
             <directory>tests/Unit</directory>
+            <directory>companions/orillacart-extensions/tests/Unit</directory>
         </testsuite>
         <!-- The e-invoices through the official validators, which need Java: npm run test:einvoices -->
         <testsuite name="einvoices">
@@ -25,6 +26,7 @@
         <!-- Runs inside wp-env against a real WordPress and database: npm run test:integration -->
         <testsuite name="integration">
             <directory>tests/Integration</directory>
+            <directory>companions/orillacart-extensions/tests/Integration</directory>
         </testsuite>
     </testsuites>
     <!-- What CI tells GitHub of when a test fails (bin/ci-annotate.php). -->
@@ -38,6 +40,7 @@
     <source>
         <include>
             <directory>src</directory>
+            <directory>companions/orillacart-extensions/src</directory>
         </include>
     </source>
 </phpunit>

@@ -674,11 +674,6 @@ final class McpServerTest extends TestCase
                 return "# Writing extension scripts\n";
             }
 
-            public function restApi(): string
-            {
-                return "# REST API\n";
-            }
-
             public function templateNotes(): array
             {
                 return ['storefront/account.html.twig' => 'The customer\'s account.'];
@@ -690,7 +685,15 @@ final class McpServerTest extends TestCase
             }
         };
 
-        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([]), $guide), $guide)->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
+        $restApi = new class implements \OrillaCart\Assistant\Application\RestReference {
+            public function markdown(): string
+            {
+                return "# REST API\n";
+            }
+        };
+        $resources = [new \OrillaCart\Packages\Application\ExtensionsReferenceResource(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([]), $guide)), new \OrillaCart\Packages\Application\ExtensionsGuideResource($guide)];
+
+        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, $resources)->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
     }
 
     /**

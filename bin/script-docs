@@ -18,7 +18,7 @@ if (!class_exists(wpdb::class, false)) {
 }
 $GLOBALS['wpdb'] = new wpdb();
 
-$builder = OrillaCart\Platform\Kernel::buildContainer(dirname(__DIR__));
+$builder = OrillaCart\Platform\Kernel::buildContainer(dirname(__DIR__), OrillaCart\Platform\Companion\Companions::inSource(dirname(__DIR__)));
 $builder->getDefinition(OrillaCart\Scripting\Application\ScriptDocumentation::class)->setPublic(true);
 $builder->getDefinition(OrillaCart\Scripting\Application\ScriptReference::class)->setPublic(true);
 $builder->compile();

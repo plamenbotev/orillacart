@@ -19,6 +19,11 @@ if (is_string($wpLoad) && $wpLoad !== '') {
     // A shop request runs WordPress's front controller; keys are honoured there only.
     $_SERVER['SCRIPT_FILENAME'] = dirname($wpLoad) . '/index.php';
     require $wpLoad;
+} else {
+    // The companions the repository carries, loaded as a site loads them (design 81), from their own folders and
+    // by their own loader, never by Composer's: in the test site WordPress loads them from where it mounts them,
+    // and a class loaded from two paths is declared twice.
+    OrillaCart\Platform\Companion\Companions::inSource(dirname(__DIR__));
 }
 
 // Every test holds the code to its contracts, whatever the site's WP_DEBUG (design 79).

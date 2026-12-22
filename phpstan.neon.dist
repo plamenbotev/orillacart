@@ -8,6 +8,8 @@ parameters:
         - src
         - tests
         - migrations
+        # The companions the repository carries (design 81), held to the same rules.
+        - companions/orillacart-extensions
         - bin/compile-container.php
         - bin/check-build.php
         - bin/make-migration.php
@@ -21,6 +23,8 @@ parameters:
         # What the tests of our own PHPStan rules analyse: each breaks the rule it is for.
         - tests/Fixtures/PHPStan
     tmpDir: var/phpstan
+    bootstrapFiles:
+        - tools/phpstan/companions.php
     scanFiles:
         - tools/phpstan/polylang.stub.php
         - tools/phpstan/wp-cli.stub.php
@@ -43,6 +47,7 @@ parameters:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
                 - tests/*
+                - companions/*/tests/*
         -
             function: 'get_the_title()'
             message: 'it adds "Private: " or "Protected: " outside wp-admin: read the stored name (get_post_field(''post_title'', $id, ''raw'')); only a page shown to visitors uses it (design 79)'
@@ -51,6 +56,7 @@ parameters:
                 - src/Settings/Infrastructure/WordPress/OptionLegalSettingsRepository.php
                 # A test reads what a visitor would see.
                 - tests/*
+                - companions/*/tests/*
         -
             function: 'wp_mail()'
             message: 'mail goes through the Mailer, which queues it inside a transaction and keeps test orders quiet (design 79)'
@@ -63,6 +69,7 @@ parameters:
                 - src/Shared/WordPress/Transients.php
                 # A test sets up what the site would hold.
                 - tests/*
+                - companions/*/tests/*
         -
             function:
                 - 'date_default_timezone_get()'
@@ -75,6 +82,7 @@ parameters:
             # A test sets up the user it acts as.
             allowIn:
                 - tests/*
+                - companions/*/tests/*
 
 services:
     # Design 79: a public method of Application or Domain takes at most 6 parameters, 3 optional; a date made from

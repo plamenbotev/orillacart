@@ -11,7 +11,6 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Tests\Fixtures\Ordering\OrderRepositoryContract;
 
 /** The orders in MySQL, to the same contract as the tests' (InMemoryOrderRepositoryTest). */
@@ -23,7 +22,7 @@ final class DoctrineOrderRepositoryTest extends OrderRepositoryContract
     protected function setUp(): void
     {
         parent::setUp();
-        $this->entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $this->entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         $this->transactions = new DoctrineTransactions($this->entities, new AfterCommit());
     }
 

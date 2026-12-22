@@ -27,7 +27,6 @@ use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\MigrationsFactory;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Reviews\Infrastructure\WordPress\OptionReviewSettingsRepository;
 use OrillaCart\Search\Infrastructure\EngineCatalogSearch;
 use OrillaCart\Search\Infrastructure\WordPress\OptionEngineSettingsRepository;
@@ -52,7 +51,7 @@ final class PluginDatabaseTest extends TestCase
 
     protected function setUp(): void
     {
-        $context = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION);
+        $context = SiteContext::now();
         $this->kernel = new Kernel($context);
         $this->database = DatabaseConfig::fromWordPress();
         $this->connection = new EntityManagerFactory($this->database, $context)->create()->getConnection();
@@ -137,7 +136,7 @@ final class PluginDatabaseTest extends TestCase
 
     public function testTheMigrationsCreateExactlyTheMappedSchema(): void
     {
-        $entityManager = new EntityManagerFactory($this->database, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entityManager = new EntityManagerFactory($this->database, SiteContext::now())->create();
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
 
         self::assertNotEmpty($metadata);
@@ -190,7 +189,7 @@ final class PluginDatabaseTest extends TestCase
         self::assertInstanceOf(PluginLifecycle::class, $lifecycle);
         $lifecycle->upgradeIfNeeded();
 
-        $build = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION)->build;
+        $build = SiteContext::now()->build;
         self::assertSame($build, get_option(PluginLifecycle::VERSION_OPTION));
         self::assertStringStartsWith(ORILLACART_VERSION . '+20', $build, 'the version and the newest migration');
         self::assertContains($this->database->tablePrefix . 'migrations', $this->connection->createSchemaManager()->listTableNames());
@@ -199,7 +198,7 @@ final class PluginDatabaseTest extends TestCase
         // The same version built again with a migration more: the build differs, so the upgrade runs.
         update_option(PluginLifecycle::VERSION_OPTION, ORILLACART_VERSION);
         $this->migrator()->uninstall();
-        $again = new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container()->get(PluginLifecycle::class);
+        $again = new Kernel(SiteContext::now())->container()->get(PluginLifecycle::class);
         self::assertInstanceOf(PluginLifecycle::class, $again);
         $again->upgradeIfNeeded();
         self::assertSame($build, get_option(PluginLifecycle::VERSION_OPTION));
@@ -256,13 +255,13 @@ final class PluginDatabaseTest extends TestCase
             foreach ($options as $i => $option) {
                 $kept[$i] === false ? delete_option($option) : update_option($option, $kept[$i], true);
             }
-            update_option(PluginLifecycle::VERSION_OPTION, new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION)->build);
+            update_option(PluginLifecycle::VERSION_OPTION, SiteContext::now()->build);
         }
     }
 
     public function testEachMigrationRunsOnTablesThatHoldRows(): void
     {
-        $context = new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION);
+        $context = SiteContext::now();
         $fresh = function () use ($context): DatabaseMigrator {
             $entityManager = new EntityManagerFactory($this->database, $context)->create();
 

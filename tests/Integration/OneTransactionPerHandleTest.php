@@ -9,7 +9,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Shared\Persistence\Transactions;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +25,7 @@ final class OneTransactionPerHandleTest extends TestCase
     public function testASecondConnectionNestsInTheTransactionOpenOnItsHandle(): void
     {
         $theirs = $this->connection(Plugin::booted()?->container());
-        $ours = $this->connection(new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container());
+        $ours = $this->connection(new Kernel(SiteContext::now())->container());
         self::assertNotSame($theirs, $ours);
         $theirs->executeStatement('CREATE TEMPORARY TABLE oc_handle_test (n INT)');
         $count = static fn(): int => is_numeric($n = $theirs->fetchOne('SELECT COUNT(*) FROM oc_handle_test')) ? (int) $n : -1;
@@ -58,7 +57,7 @@ final class OneTransactionPerHandleTest extends TestCase
     public function testTheSecondContainerWorksInTheFirstOnesTransaction(): void
     {
         $theirs = $this->transactions(Plugin::booted()?->container());
-        $ours = $this->transactions(new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container());
+        $ours = $this->transactions(new Kernel(SiteContext::now())->container());
         $after = new \ReflectionProperty(DoctrineTransactions::class, 'afterCommit')->getValue($ours);
         self::assertInstanceOf(AfterCommit::class, $after);
         /** @var \ArrayObject<int, string> $ran */
@@ -88,7 +87,7 @@ final class OneTransactionPerHandleTest extends TestCase
     public function testATransactionLostInTheSecondIsLostForTheFirst(): void
     {
         $theirs = $this->connection(Plugin::booted()?->container());
-        $ours = $this->connection(new Kernel(new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->container());
+        $ours = $this->connection(new Kernel(SiteContext::now())->container());
         $theirs->beginTransaction();
         try {
             $ours->beginTransaction();

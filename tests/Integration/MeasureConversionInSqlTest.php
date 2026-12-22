@@ -8,7 +8,6 @@ use OrillaCart\Catalog\Infrastructure\Doctrine\MeasureSql;
 use OrillaCart\Extension\Shipping\Units;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\PluginContext;
 use OrillaCart\Shared\Domain\MeasureConversion;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +21,7 @@ final class MeasureConversionInSqlTest extends TestCase
 {
     public function testTheSqlConvertsEveryMeasureAsThePhpDoes(): void
     {
-        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), new PluginContext(\dirname(__DIR__, 2) . '/orillacart.php', ORILLACART_VERSION))->create();
+        $entities = new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();
         mt_srand(1167);
         $measures = ['0.0000', '0.0005', '0.0004', '1.2345', '12.3455', '0.9999', '2.5000', '1.0005', '-1.2345', '99999.9999'];
         for ($i = 0; $i < 150; ++$i) {
