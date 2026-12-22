@@ -36,7 +36,31 @@ final class AddOnDatabaseTest extends TestCase
             return [['id' => 1]];
         });
         $connection->method('lastInsertId')->willReturn(7);
-        $this->database = new AddOnDatabase($connection, $this->transactions, TableNames::of(new Tables('acme', 'acme.php', [1 => 'CREATE TABLE {rooms} (id INT)']), 'wp_3_'));
+        $this->database = new AddOnDatabase(static fn(): Connection => $connection, $this->transactions, TableNames::of(new Tables('acme', 'acme.php', [1 => 'CREATE TABLE {rooms} (id INT)']), 'wp_3_'));
+    }
+
+    public function testTheDatabaseLayerStartsOnlyWhenATableIsAsked(): void
+    {
+        /** @var \ArrayObject<int, string> $asked */
+        $asked = new \ArrayObject();
+        $database = new AddOnDatabase(static function () use ($asked): Connection {
+            $asked[] = 'started';
+
+            return self::createStub(Connection::class);
+        }, $this->transactions, TableNames::of(new Tables('acme', 'acme.php', [1 => 'CREATE TABLE {rooms} (id INT)']), 'wp_'));
+
+        self::assertSame('wp_orillacart_addon_acme_rooms', $database->table('rooms'));
+        self::assertCount(0, $asked, 'a request that only registers the tables');
+        $database->rows('SELECT * FROM {rooms}');
+        self::assertCount(1, $asked);
+    }
+
+    public function testTheShopsSchemaToolsKnowAnAddOnsTableByItsName(): void
+    {
+        self::assertTrue(TableNames::isAddOns('wp_3_orillacart_addon_acme_rooms', 'wp_3_orillacart_'));
+        foreach (['wp_3_orillacart_addon_records', 'wp_3_orillacart_addon_fields', 'wp_3_orillacart_orders', 'wp_orillacart_addon_acme_rooms'] as $table) {
+            self::assertFalse(TableNames::isAddOns($table, 'wp_3_orillacart_'), $table);
+        }
     }
 
     public function testAWriteRunsInATransactionOfItsOwnOrJoinsTheOneOpen(): void

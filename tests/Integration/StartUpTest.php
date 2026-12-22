@@ -9,8 +9,9 @@ use OrillaCart\Packages\Application\Dto\ListedExtension;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRegistrant;
 use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
+use OrillaCart\Shared\Persistence\LoadedEntities;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -193,11 +194,9 @@ final class StartUpTest extends RestTestCase
 
     private function databaseStarted(ContainerInterface $container): bool
     {
-        $packages = $container->get(PackageService::class);
-        self::assertInstanceOf(PackageService::class, $packages);
-        $repository = new \ReflectionProperty(PackageService::class, 'packages')->getValue($packages);
-        self::assertInstanceOf(DoctrinePackageRepository::class, $repository);
-        $entityManager = new \ReflectionProperty(DoctrinePackageRepository::class, 'entityManager')->getValue($repository);
+        $loaded = $container->get(LoadedEntities::class);
+        self::assertInstanceOf(DoctrineLoadedEntities::class, $loaded);
+        $entityManager = new \ReflectionProperty(DoctrineLoadedEntities::class, 'entityManager')->getValue($loaded);
         // The container's stand-in for the database layer, one of PHP's lazy objects, says whether anything has
         // started it. One the container made at once, not lazily, counts as started.
         self::assertIsObject($entityManager);

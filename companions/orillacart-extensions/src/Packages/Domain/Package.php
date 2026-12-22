@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Domain;
 
-use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\Common\Collections\Collection;
-use Doctrine\ORM\Mapping as ORM;
-
 /**
  * An extension written in the shop's script language (design 56): its files, where it stands, the permissions a
  * manager granted it, its settings, and how it has been doing. It lives in the site's database, so it follows the
  * tenant; the compiled class is derived from its files and kept as a cache.
+ *
+ * Its files are part of it: read when first asked for, and saved with it. It knows what of it is not saved yet
+ * (changes(), fileChanges()), so a save writes that alone.
+ *
+ * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, failures: int, last_problem: string|null, settings: array<string, string|bool>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
  */
-#[ORM\Entity]
-#[ORM\Table(name: 'packages')]
-#[ORM\UniqueConstraint(name: 'package_slug', columns: ['slug'])]
-class Package
+final class Package
 {
     public const string SLUG_PATTERN = '/^[a-z][a-z0-9_]{0,39}$/';
     public const int MAX_NAME_LENGTH = 100;
@@ -33,83 +31,185 @@ class Package
     /** Failures in a row after which the shop stops the extension. */
     public const int FAILURES_TO_STOP = 10;
 
-    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
-    #[ORM\Version]
-    #[ORM\Column(type: 'integer', options: ['default' => 1])]
-    private int $revision = 1;
-
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column]
     private ?int $id = null;
-
-    #[ORM\Column(length: 40)]
-    private string $slug;
-
-    #[ORM\Column(length: self::MAX_NAME_LENGTH)]
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    private int $revision = 0;
     private string $name;
-
-    #[ORM\Column(length: 40, options: ['default' => ''])]
     private string $version = '';
-
-    #[ORM\Column(length: 20, enumType: PackageState::class)]
     private PackageState $state = PackageState::Draft;
 
     /** @var list<string> the permissions granted when enabled: `orders:read`, `http`, … */
-    #[ORM\Column(type: 'json')]
     private array $granted = [];
 
     /** Of the files that ran when it was enabled; a change to the files is seen against it. */
-    #[ORM\Column(length: 16, options: ['default' => ''])]
     private string $enabledChecksum = '';
 
     /**
      * The files as they stood when it was enabled: what runs until it is enabled again, so an edit, an import or a
-     * restore changes nothing a manager has not approved. Null for one enabled before the shop kept them.
+     * restore changes nothing a manager has not approved.
      *
-     * A list, not a map: a JSON object's keys come back in the database's order, and the scripts' order is the
-     * collection's (by path) when it was enabled.
-     *
-     * @var list<array{0: string, 1: string}>|null [path, content] pairs
+     * @var list<array{0: string, 1: string}>|null [path, content] pairs, in the order of files()
      */
-    #[ORM\Column(type: 'json', nullable: true)]
     private ?array $enabledFiles = null;
 
-    #[ORM\Column(options: ['default' => 0])]
     private int $failures = 0;
-
-    #[ORM\Column(type: 'text', nullable: true)]
     private ?string $lastProblem = null;
 
-    /** @var array<string, string|bool> the values of its `settings` declaration, secrets sealed */
-    #[ORM\Column(type: 'sealed_json')]
+    /** @var array<string, string|bool> the values of its `settings` declaration */
     private array $settings = [];
 
     /** @var array<string, string> when each `every` schedule last ran, by its key, as ISO 8601 */
-    #[ORM\Column(type: 'json')]
     private array $scheduleRuns = [];
 
-    #[ORM\Column]
     private \DateTimeImmutable $createdAt;
-
-    #[ORM\Column]
     private \DateTimeImmutable $updatedAt;
 
-    /** @var Collection<int, PackageFile> */
-    #[ORM\OneToMany(targetEntity: PackageFile::class, mappedBy: 'package', cascade: ['persist', 'remove', 'refresh'], orphanRemoval: true)]
-    #[ORM\OrderBy(['path' => 'ASC'])]
-    private Collection $files;
+    /** @var array<string, PackageFile>|null by path; null until they are read */
+    private ?array $files = [];
+    /** @var (\Closure(): list<PackageFile>)|null reads the files saved */
+    private ?\Closure $readFiles = null;
 
-    public function __construct(string $slug, string $name, \DateTimeImmutable $at)
+    /** @var PackageValues|null what is saved of it */
+    private ?array $saved = null;
+    /** @var array<string, PackageFile> the files saved, once they were read */
+    private array $savedFiles = [];
+
+    public function __construct(private readonly string $slug, string $name, \DateTimeImmutable $at)
     {
         if (preg_match(self::SLUG_PATTERN, $slug) !== 1) {
             throw new PackageRuleViolation('An extension\'s id is up to 40 lowercase letters, digits and underscores, starting with a letter: "support_tickets".', 'orillacart_invalid_extension_id');
         }
-        $this->slug = $slug;
         $this->rename($name);
         $this->createdAt = $at;
         $this->updatedAt = $at;
-        $this->files = new ArrayCollection();
+    }
+
+    /**
+     * One saved before, as it was saved.
+     *
+     * @param PackageValues                   $values
+     * @param \Closure(): list<PackageFile> $files  reads its files
+     */
+    public static function read(string $slug, int $id, int $revision, array $values, \Closure $files): self
+    {
+        $package = new self($slug, $values['name'], self::moment($values['created_at']));
+        $package->reread($id, $revision, $values, $files);
+
+        return $package;
+    }
+
+    /**
+     * The same, in place of what this one holds: whoever has it sees what is saved now.
+     *
+     * @param PackageValues                   $values
+     * @param \Closure(): list<PackageFile> $files
+     */
+    public function reread(int $id, int $revision, array $values, \Closure $files): void
+    {
+        $this->id = $id;
+        $this->revision = $revision;
+        $this->name = $values['name'];
+        $this->version = $values['version'];
+        $this->state = PackageState::from($values['state']);
+        $this->granted = $values['granted'];
+        $this->enabledChecksum = $values['enabled_checksum'];
+        $this->enabledFiles = $values['enabled_files'];
+        $this->failures = $values['failures'];
+        $this->lastProblem = $values['last_problem'];
+        $this->settings = $values['settings'];
+        $this->scheduleRuns = $values['schedule_runs'];
+        $this->createdAt = self::moment($values['created_at']);
+        $this->updatedAt = self::moment($values['updated_at']);
+        $this->saved = $values;
+        $this->files = null;
+        $this->readFiles = $files;
+        $this->savedFiles = [];
+    }
+
+    /** It was saved as it is now. */
+    public function saved(int $id, int $revision): void
+    {
+        $this->id = $id;
+        $this->revision = $revision;
+        $this->saved = $this->values();
+        if ($this->files !== null) {
+            $this->savedFiles = $this->files;
+        }
+    }
+
+    /**
+     * What it holds besides its files, in plain values.
+     *
+     * @return PackageValues
+     */
+    public function values(): array
+    {
+        $utc = new \DateTimeZone('UTC');
+
+        return [
+            'name' => $this->name,
+            'version' => $this->version,
+            'state' => $this->state->value,
+            'granted' => $this->granted,
+            'enabled_checksum' => $this->enabledChecksum,
+            'enabled_files' => $this->enabledFiles,
+            'failures' => $this->failures,
+            'last_problem' => $this->lastProblem,
+            'settings' => $this->settings,
+            'schedule_runs' => $this->scheduleRuns,
+            'created_at' => $this->createdAt->setTimezone($utc)->format(self::MOMENT),
+            'updated_at' => $this->updatedAt->setTimezone($utc)->format(self::MOMENT),
+        ];
+    }
+
+    /**
+     * Of values(), what is not saved yet.
+     *
+     * @return array<string, mixed>
+     */
+    public function changes(): array
+    {
+        $changes = [];
+        foreach ($this->values() as $name => $value) {
+            if ($this->saved === null || $value !== $this->saved[$name]) {
+                $changes[$name] = $value;
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Of its files, what is not saved yet.
+     *
+     * @return array{removed: list<string>, written: list<PackageFile>} the paths gone, and the files new or changed
+     */
+    public function fileChanges(): array
+    {
+        $files = $this->files ?? $this->savedFiles;
+
+        return [
+            'removed' => array_keys(array_diff_key($this->savedFiles, $files)),
+            'written' => array_values(array_filter($files, fn(PackageFile $file): bool => ($this->savedFiles[$file->path] ?? null) !== $file)),
+        ];
+    }
+
+    public function isSaved(): bool
+    {
+        return $this->changes() === [] && $this->fileChanges() === ['removed' => [], 'written' => []];
+    }
+
+    /** Which save of it this is; 0 before the first. */
+    public function revision(): int
+    {
+        return $this->revision;
+    }
+
+    private const string MOMENT = 'Y-m-d H:i:s';
+
+    private static function moment(string $utc): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($utc, new \DateTimeZone('UTC'));
     }
 
     public function id(): int
@@ -182,26 +282,29 @@ class Package
         return $this->updatedAt;
     }
 
-    /** @return list<PackageFile> by path */
+    /** @return list<PackageFile> by path, byte for byte: the scripts' source, their checksum and what runs depend on the order */
     public function files(): array
     {
-        // By path, byte for byte: the order in memory is the order written, the database's is its collation's,
-        // and the scripts' source, checksum and enabled snapshot must not depend on either.
-        $files = $this->files->getValues();
-        usort($files, static fn(PackageFile $a, PackageFile $b): int => strcmp($a->path(), $b->path()));
+        $files = $this->byPath();
+        ksort($files, SORT_STRING);
 
-        return $files;
+        return array_values($files);
+    }
+
+    /** @return array<string, PackageFile> */
+    private function byPath(): array
+    {
+        if ($this->files === null) {
+            $this->files = array_column($this->readFiles === null ? [] : ($this->readFiles)(), null, 'path');
+            $this->savedFiles = $this->files;
+        }
+
+        return $this->files;
     }
 
     public function file(string $path): ?PackageFile
     {
-        foreach ($this->files() as $file) {
-            if ($file->path() === $path) {
-                return $file;
-            }
-        }
-
-        return null;
+        return $this->byPath()[$path] ?? null;
     }
 
     public function write(string $path, string $content, \DateTimeImmutable $at): PackageFile
@@ -210,16 +313,12 @@ class Package
         if (\strlen($content) > PackageFile::MAX_CONTENT_LENGTH) {
             throw new PackageRuleViolation('A file holds at most %d KB.', 'orillacart_extension_file_too_large', values: [intdiv(PackageFile::MAX_CONTENT_LENGTH, 1024)]);
         }
-        $file = $this->file($path);
-        if ($file === null) {
-            if ($this->files->count() >= self::MAX_FILES) {
-                throw new PackageRuleViolation('An extension has at most %d files.', 'orillacart_extension_too_many_files', values: [self::MAX_FILES]);
-            }
-            $file = new PackageFile($this, $path, $content, $at);
-            $this->files->add($file);
-        } else {
-            $file->write($content, $at);
+        $files = $this->byPath();
+        if (!isset($files[$path]) && \count($files) >= self::MAX_FILES) {
+            throw new PackageRuleViolation('An extension has at most %d files.', 'orillacart_extension_too_many_files', values: [self::MAX_FILES]);
         }
+        $file = new PackageFile($path, $content, $at);
+        $this->files = [$path => $file] + $files;
         $this->updatedAt = $at;
 
         return $file;
@@ -227,8 +326,12 @@ class Package
 
     public function removeFile(string $path, \DateTimeImmutable $at): void
     {
-        $file = $this->file($path) ?? throw new PackageRuleViolation('The extension has no file "%s".', 'orillacart_extension_file_not_found', values: [$path]);
-        $this->files->removeElement($file);
+        $files = $this->byPath();
+        if (!isset($files[$path])) {
+            throw new PackageRuleViolation('The extension has no file "%s".', 'orillacart_extension_file_not_found', values: [$path]);
+        }
+        unset($files[$path]);
+        $this->files = $files;
         $this->updatedAt = $at;
     }
 

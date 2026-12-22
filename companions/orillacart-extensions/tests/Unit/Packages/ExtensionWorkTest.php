@@ -20,7 +20,7 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
-use OrillaCart\Tests\Fixtures\Packages\PackagesInMemory;
+use OrillaCart\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -48,7 +48,7 @@ final class ExtensionWorkTest extends TestCase
         $this->clock = new MockClock('2026-12-19 12:00:00');
         $transactions = new ImmediateTransactions();
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $this->packages = new PackageService(new PackagesInMemory($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
+        $this->packages = new PackageService(new InMemoryPackageRepository($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
         $this->packages->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
         $this->packages->enable('notes', new EnablePackage([]));
     }

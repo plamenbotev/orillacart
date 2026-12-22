@@ -86,7 +86,7 @@ final class AddOnTablesTest extends TestCase
         $this->expectErrorLog();
         update_option(PluginLifecycle::VERSION_OPTION, '1.0.0');
         self::assertFalse($this->registers(self::STEPS), 'the shop\'s own tables come first');
-        self::assertFalse(get_option(AddOnTables::OPTION));
+        self::assertSame(0, AddOnTables::stepsDone(get_option(AddOnTables::OPTION), 'rooms'));
 
         $outcome = new SiteUpgrades(SiteContext::now())->upgradeHere(new Kernel(SiteContext::now()));
 
@@ -290,7 +290,9 @@ final class AddOnTablesTest extends TestCase
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);
         $wpdb->query('DROP TABLE IF EXISTS ' . DatabaseConfig::fromWordPress()->tablePrefix . 'addon_rooms_rooms');
-        delete_option(AddOnTables::OPTION);
+        // Its own alone: OrillaCart Extensions has tables on the site too.
+        $kept = get_option(AddOnTables::OPTION);
+        update_option(AddOnTables::OPTION, array_diff_key(\is_array($kept) ? $kept : [], ['rooms' => true]), true);
         delete_option('acme_rooms_note');
     }
 }

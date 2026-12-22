@@ -38,6 +38,15 @@ final readonly class TableNames
         return $sitePrefix . DatabaseConfig::TABLE_PREFIX_SUFFIX . self::ADDON . $addOn . '_';
     }
 
+    /**
+     * Whether one of the tables under the shop's prefix is an add-on's: no migration of the shop's makes or drops it.
+     * The shop's own addon_records and addon_fields name no add-on.
+     */
+    public static function isAddOns(string $table, string $shopPrefix): bool
+    {
+        return preg_match('/\A' . preg_quote($shopPrefix . self::ADDON, '/') . '[a-z0-9]+_/', $table) === 1;
+    }
+
     public function full(string $name): string
     {
         if (!\in_array($name, $this->names, true)) {

@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Fixtures\Packages;
+
+use OrillaCart\Packages\Application\RunLog;
+use OrillaCart\Packages\Domain\ExtensionRun;
+use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\WrittenInTransactions;
+
+/** Held to RunLogContract with the database's. */
+final class InMemoryRunLog implements RunLog
+{
+    use WrittenInTransactions;
+
+    /** @var list<array{string, ExtensionRun}> the extension and its run, oldest first */
+    private array $runs = [];
+
+    public function __construct(?ImmediateTransactions $transactions = null)
+    {
+        $this->transactions = $transactions;
+    }
+
+    public function record(string $extension, string $what, string $outcome, ?string $message, array $used, \DateTimeImmutable $at): void
+    {
+        $this->written('A run');
+        $this->runs[] = [$extension, new ExtensionRun(mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message === null ? null : mb_substr($message, 0, 2000), $used, $at)];
+    }
+
+    public function recent(string $extension, int $limit = 50): array
+    {
+        return \array_slice(array_reverse(array_column(array_filter($this->runs, static fn(array $run): bool => $run[0] === $extension), 1)), 0, max(1, min($limit, 200)));
+    }
+
+    public function forgetBefore(\DateTimeImmutable $before): void
+    {
+        $this->forget(static fn(string $extension, ExtensionRun $run): bool => $run->ranAt() < $before);
+    }
+
+    public function forgetMentioning(string $text): void
+    {
+        $this->forget(static fn(string $extension, ExtensionRun $run): bool => HeldEmail::in($run->what() . "\n" . $run->message() . "\n" . json_encode($run->used()), $text));
+    }
+
+    public function forgetExtension(string $extension): void
+    {
+        $this->forget(static fn(string $of): bool => $of === $extension);
+    }
+
+    /** @param \Closure(string, ExtensionRun): bool $which */
+    private function forget(\Closure $which): void
+    {
+        $this->written('Runs');
+        $this->runs = array_values(array_filter($this->runs, static fn(array $run): bool => !$which(...$run)));
+    }
+}

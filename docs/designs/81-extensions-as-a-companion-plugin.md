@@ -27,7 +27,8 @@ With the companion installed, everything works as it does today: same screens, r
 - The host functions (16 namespaces, all already inside the two modules), 37 REST routes, 2 hooks.
 - The admin screens `extensions` and `extension-frame`.
 - The tables `packages`, `package_versions`, `package_files`, `extension_runs`, `extension_recordings`,
-  `extension_values`, `extension_objects` (since PLAN 1308 the shop's own `addon_fields` and `addon_records`): created by the companion's own migrations. There are no production
+  `extension_values`, `extension_objects` (since PLAN 1308 the shop's own `addon_fields` and `addon_records`): made by the steps of a plugin's own tables since
+  PLAN 1314. There are no production
   shops, so no data moves; the core's migrations stop creating them.
 - The extension parts of the template engine and its WordPress side (`Platform/Twig`: templates replaced by
   extensions, extension words, extension assets; `Platform/WordPress/Extensions`: the frames and their HTML
@@ -105,8 +106,7 @@ So:
 - **Where.** `companions/orillacart-extensions/` holds the companion as a plugin: `orillacart-extensions.php` (a
   header and nothing else), its manifest, `src/` with the moved code under the same folders and namespaces as the
   core's (`Scripting`, `Packages`, `Platform/Scripting`, the extension parts of `Platform/Twig` and
-  `Platform/WordPress/Extensions`), `config/services.php`, `migrations/` (namespace
-  `OrillaCart\Packages\Migrations`) and `tests/`. Its module (`ExtensionsModule`) tags the host functions and loads
+  `Platform/WordPress/Extensions`), `config/services.php` and `tests/`. Its module (`ExtensionsModule`) tags the host functions and loads
   its services.
 - **Hooks the core gives it.** Template sources that run sandboxed (`SandboxedTemplates`, which `TwigFactory`
   gathers), resources of the MCP server (`McpResource`), and defaults it replaces: no extension fields
@@ -117,8 +117,9 @@ So:
   from two paths is declared twice. Tools and unit tests load the companions the repository carries with
   `Companions::inSource()` (the tests' bootstrap, PHPStan's, the docs generators); integration tests take the site's
   own context (`SiteContext`).
-- **Its tables.** Its own migrations make them, guarded so a site that has them already (from before the move)
-  runs them without change; the core's versions migration leaves its tables to the companion's.
+- **Its tables.** Since PLAN 1314 they are a plugin's own ([design 84](84-plugins-on-the-public-api.md)):
+  `ExtensionTables` gives the shop the steps that make them, and they are read and written in SQL, with no entity
+  and no migration.
 - **Its screens.** The Extensions screen and the frames' scripts build into its `build/admin`
   (`npm run build:extensions`); their sources stay in `assets/admin` until the second build, since the core's blocks
   screen shows extension blocks through the frames' host. Their words are still the core's (`orillacart`): the

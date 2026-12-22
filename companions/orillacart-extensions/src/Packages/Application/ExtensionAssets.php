@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Packages\Domain\ExtensionsNotReady;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageState;
@@ -121,7 +122,13 @@ final class ExtensionAssets
     public function publishAll(): array
     {
         $left = [];
-        foreach ($this->packages->all() as $package) {
+        try {
+            $packages = $this->packages->all();
+        } catch (ExtensionsNotReady) {
+            // The files stay as they are: which extensions the shop has is not known. Site Health says what is wrong.
+            return [];
+        }
+        foreach ($packages as $package) {
             array_push($left, ...$this->publish($package->slug()));
         }
         // Which extensions the shop has is read under the lock: one installed meanwhile keeps its folder (PLAN 998).

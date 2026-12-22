@@ -749,7 +749,7 @@ final readonly class PackageService
     /** How many extensions the shop stopped: for the Home screen. */
     public function stopped(): int
     {
-        return \count(array_filter($this->packages->all(), static fn(Package $package): bool => $package->state() === PackageState::Stopped));
+        return \count(array_filter($this->listed(), static fn(ListedExtension $entry): bool => $entry->state === PackageState::Stopped));
     }
 
     /**

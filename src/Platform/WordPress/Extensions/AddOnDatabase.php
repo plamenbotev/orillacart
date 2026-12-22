@@ -19,8 +19,9 @@ use OrillaCart\Shared\Persistence\Transactions;
  */
 final readonly class AddOnDatabase implements Database
 {
+    /** @param \Closure(): Connection $connection a closure: a request that asks no table anything starts no database layer */
     public function __construct(
-        private Connection $connection,
+        private \Closure $connection,
         private Transactions $transactions,
         private TableNames $names,
     ) {}
@@ -36,7 +37,7 @@ final readonly class AddOnDatabase implements Database
             throw new \LogicException('execute() runs one INSERT, UPDATE, DELETE or REPLACE; the tables themselves are changed by their steps.');
         }
 
-        return $this->saved(fn(): int => (int) $this->connection->executeStatement($this->names->fill($sql), self::bound($values), self::types($values)));
+        return $this->saved(fn(): int => (int) ($this->connection)()->executeStatement($this->names->fill($sql), self::bound($values), self::types($values)));
     }
 
     public function insert(string $table, array $row): int
@@ -51,9 +52,9 @@ final readonly class AddOnDatabase implements Database
 
         // The id is read before the transaction ends, as committing forgets it.
         return $this->saved(function () use ($sql, $values): int {
-            $this->connection->executeStatement($sql, self::bound($values), self::types($values));
+            ($this->connection)()->executeStatement($sql, self::bound($values), self::types($values));
             try {
-                return (int) $this->connection->lastInsertId();
+                return (int) ($this->connection)()->lastInsertId();
             } catch (DriverException $e) {
                 return $e->getPrevious() instanceof NoIdentityValue ? 0 : throw $e;
             }
@@ -66,7 +67,7 @@ final readonly class AddOnDatabase implements Database
             throw new \LogicException('rows() runs one SELECT.');
         }
 
-        return $this->connection->fetchAllAssociative($this->names->fill($sql), self::bound($values), self::types($values));
+        return ($this->connection)()->fetchAllAssociative($this->names->fill($sql), self::bound($values), self::types($values));
     }
 
     /**

@@ -228,6 +228,9 @@ then the container of its own.
 3. **Its other data** (1314): of its seven tables, records and fields are the shop's store by then (1308). The other
    five are made by steps of its own and written in plain SQL through `Data\Database`, in the shop's transaction, in
    place of the core's Doctrine. No shop is live, so no data moves.
+   As built: `ExtensionTables` gives the steps and is the first of Extensions' registrants, since those after it read
+   which extensions run. While the tables are not ready no extension runs, their screens say so, and the shop goes on.
+   An extension is one object with its files, held once in a request; a save of a copy changed meanwhile is refused.
 4. **The container of its own** (1305), and the companion mechanism is removed: the manifest, the module, the
    second compiled container, and the building of containers on a site.
 

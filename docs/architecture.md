@@ -122,7 +122,9 @@ orillacart.php → Plugin::boot()
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **Add-ons' own tables** ([design 84](designs/84-plugins-on-the-public-api.md)) are made and changed by `AddOnTables` as an
-  add-on registers, under the upgrade's lock (`UpgradeLock`), and written through `AddOnDatabase`.
+  add-on registers, under the upgrade's lock (`UpgradeLock`), and written through `AddOnDatabase`. OrillaCart
+  Extensions keeps its files, versions, runs and recordings so (`ExtensionTables`); `npm run db:diff` leaves such tables
+  alone.
 - **The database** is Doctrine ORM over WordPress's connection. The schema changes only by
   [migrations](../migrations/). Personal and secret columns are `sealed_json` / `sealed_string`, encrypted.
   What the shop hands out and must recognise again (OAuth tokens, an API key's secret, an authorization code) is

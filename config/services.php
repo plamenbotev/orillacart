@@ -349,6 +349,7 @@ use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Lifecycle\AfterResponse;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -785,6 +786,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(DatabaseMigrator::class)->public();
     $services->set(SealedValues::class)->public();
     $services->set(WordPressExtensions::class)->public();
-    $services->set(AddOnTables::class)->public();
+    // The first told of an activation or an upgrade: the listeners after it may need an add-on's tables.
+    $services->set(AddOnTables::class)->tag(LifecycleListener::TAG, ['priority' => 100])->public();
     $services->set(AddOnStores::class)->public();
 };

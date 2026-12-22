@@ -37,11 +37,12 @@ use OrillaCart\Packages\Http\RouteRegistrant;
 use OrillaCart\Packages\Http\ScriptedRouteAnswers;
 use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCart\Packages\Http\ScriptRoutes;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageRepository;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageVersions;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRecordings;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRunLog;
-use OrillaCart\Packages\Infrastructure\Doctrine\PackageViewSources;
+use OrillaCart\Packages\Infrastructure\Database\DatabasePackageRepository;
+use OrillaCart\Packages\Infrastructure\Database\DatabasePackageVersions;
+use OrillaCart\Packages\Infrastructure\Database\DatabaseRecordings;
+use OrillaCart\Packages\Infrastructure\Database\DatabaseRunLog;
+use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
+use OrillaCart\Packages\Infrastructure\PackageViewSources;
 use OrillaCart\Packages\Infrastructure\WordPress\OptionCaptures;
 use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCart\Packages\Infrastructure\WordPress\ScriptedSlots;
@@ -93,12 +94,16 @@ return static function (ContainerConfigurator $container): void {
             '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php',
             '../src/Scripting/Application/Nodes/',
             '../src/Packages/Application/Adapters/',
+            '../src/Packages/Infrastructure/Database/{HeldPackages,LatestRows,Row,RowsHoldingEmail}.php',
         ]);
 
     // Application services are each area's API, as the core's are.
     $services->load('OrillaCart\\', '../src/*/Application/')
         ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
         ->public();
+
+    // Before everything that reads an extension: with their tables not ready there are none.
+    $services->set(ExtensionTables::class)->tag(Registrant::TAG, ['priority' => 20]);
 
     // Before the extensions themselves (ScriptedRegistrant): their names and labels are read translated as they register.
     $services->set(ExtensionWordHolder::class)->tag(Registrant::TAG, ['priority' => 10])->public();
@@ -113,10 +118,10 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RolledBackCaches::class, WordPressRolledBackCaches::class);
     $services->alias(TestIsolation::class, RolledBackTests::class)->public();
     $services->alias(ScriptGuide::class, PluginScriptGuide::class);
-    $services->alias(PackageRepository::class, DoctrinePackageRepository::class);
+    $services->alias(PackageRepository::class, DatabasePackageRepository::class);
     $services->alias(RunningExtensions::class, OptionRunningExtensions::class);
-    $services->alias(ListedExtensions::class, DoctrinePackageRepository::class);
-    $services->alias(PackageStates::class, DoctrinePackageRepository::class);
+    $services->alias(ListedExtensions::class, DatabasePackageRepository::class);
+    $services->alias(PackageStates::class, DatabasePackageRepository::class);
     $services->alias(ViewSources::class, PackageViewSources::class);
     $services->alias(TemplateWords::class, ViewTemplateWords::class);
     $services->alias(AssetFiles::class, UploadedAssetFiles::class);
@@ -127,9 +132,9 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(SiteWords::class, WordPressSiteWords::class);
     $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
     $services->alias(PackageArchives::class, ZipPackageArchives::class);
-    $services->alias(PackageVersions::class, DoctrinePackageVersions::class);
-    $services->alias(RunLog::class, DoctrineRunLog::class);
-    $services->alias(Recordings::class, DoctrineRecordings::class);
+    $services->alias(PackageVersions::class, DatabasePackageVersions::class);
+    $services->alias(RunLog::class, DatabaseRunLog::class);
+    $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
     // What the core answers alone, the extensions answer once they are here.

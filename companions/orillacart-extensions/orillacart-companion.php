@@ -9,5 +9,4 @@ return [
     'module' => 'OrillaCart\Platform\Companion\ExtensionsModule',
     'core' => '2.0',
     'autoload' => ['OrillaCart\\' => 'src/'],
-    'migrations' => 'OrillaCart\Packages\Migrations',
 ];

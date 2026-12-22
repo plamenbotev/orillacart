@@ -15,7 +15,7 @@ use OrillaCart\Packages\Application\PackageTranslations;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Packages\Infrastructure\Doctrine\PackageViewSources;
+use OrillaCart\Packages\Infrastructure\PackageViewSources;
 use OrillaCart\Platform\Views\ViewTemplateWords;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Dto\Grant;

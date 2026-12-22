@@ -15,7 +15,7 @@ final class ForgottenRunsTest extends RestTestCase
     {
         $wpdb = $GLOBALS['wpdb'];
         self::assertInstanceOf(\wpdb::class, $wpdb);
-        $runs = $wpdb->prefix . 'orillacart_extension_runs';
+        $runs = $wpdb->prefix . 'orillacart_addon_extensions_extension_runs';
         $at = static fn(string $ago): string => new \DateTimeImmutable($ago)->format('Y-m-d H:i:s');
         try {
             foreach ([['retention-old', $at('-400 days')], ['retention-new', $at('-10 days')]] as [$extension, $ranAt]) {

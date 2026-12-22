@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Doctrine;
+namespace OrillaCart\Packages\Infrastructure;
 
 use OrillaCart\Packages\Application\ExtensionTranslations;
 use OrillaCart\Packages\Domain\PackageRepository;

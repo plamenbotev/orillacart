@@ -23,7 +23,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Packages\PackagesInMemory;
+use OrillaCart\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use PHPUnit\Framework\TestCase;
@@ -191,7 +191,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
         $transactions = $this->transactions;
-        $packages = new PackagesInMemory($transactions);
+        $packages = new InMemoryPackageRepository($transactions);
         $runs = new class ($transactions, $this->recorded) implements RunLog {
             use WrittenInTransactions;
 

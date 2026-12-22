@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
+use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Types\BigIntType;
 use Doctrine\DBAL\Types\BooleanType;
 use Doctrine\DBAL\Types\DateImmutableType;
@@ -27,6 +28,7 @@ use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\Doctrine\MigrationsFactory;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
+use OrillaCart\Platform\WordPress\Extensions\TableNames;
 use OrillaCart\Reviews\Infrastructure\WordPress\OptionReviewSettingsRepository;
 use OrillaCart\Search\Infrastructure\EngineCatalogSearch;
 use OrillaCart\Search\Infrastructure\WordPress\OptionEngineSettingsRepository;
@@ -66,6 +68,7 @@ final class PluginDatabaseTest extends TestCase
         $this->wpdb()->query('DROP TABLE IF EXISTS ' . $this->wpdb()->prefix . self::OTHER_PLUGIN_TABLE);
         // Leave the schema as activation left it for the next test.
         $this->migrator()->migrate();
+        AddOnTablesAgain::make();
         // The plugin running these tests keeps one Doctrine session for the whole run, which still holds rows of
         // the tables dropped here: new rows must not take their ids, or it refuses them as already known.
         self::$ids += 1_000_000;
@@ -137,6 +140,13 @@ final class PluginDatabaseTest extends TestCase
     public function testTheMigrationsCreateExactlyTheMappedSchema(): void
     {
         $entityManager = new EntityManagerFactory($this->database, SiteContext::now())->create();
+        $prefix = $this->database->tablePrefix;
+        // The add-ons' tables are made by their own steps, as bin/make-migration.php has it.
+        $entityManager->getConnection()->getConfiguration()->setSchemaAssetsFilter(static function (string|AbstractAsset $asset) use ($prefix): bool {
+            $table = \is_string($asset) ? $asset : $asset->getName();
+
+            return str_starts_with($table, $prefix) && !TableNames::isAddOns($table, $prefix);
+        });
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
 
         self::assertNotEmpty($metadata);
@@ -169,6 +179,7 @@ final class PluginDatabaseTest extends TestCase
         $this->connection->executeStatement('CREATE TABLE ' . $this->database->tablePrefix . 'scratch (id INT)');
 
         $this->migrator()->uninstall();
+        AddOnTablesAgain::dropped();
 
         $remaining = $wpdb->get_col('SHOW TABLES');
         self::assertContains($wpdb->posts, $remaining);
@@ -184,6 +195,7 @@ final class PluginDatabaseTest extends TestCase
         // A site whose files are newer than its database: here, one without any of the plugin's tables.
         update_option(PluginLifecycle::VERSION_OPTION, '1.0.0');
         $this->migrator()->uninstall();
+        AddOnTablesAgain::dropped();
 
         $lifecycle = $this->kernel->container()->get(PluginLifecycle::class);
         self::assertInstanceOf(PluginLifecycle::class, $lifecycle);
@@ -198,6 +210,7 @@ final class PluginDatabaseTest extends TestCase
         // The same version built again with a migration more: the build differs, so the upgrade runs.
         update_option(PluginLifecycle::VERSION_OPTION, ORILLACART_VERSION);
         $this->migrator()->uninstall();
+        AddOnTablesAgain::dropped();
         $again = new Kernel(SiteContext::now())->container()->get(PluginLifecycle::class);
         self::assertInstanceOf(PluginLifecycle::class, $again);
         $again->upgradeIfNeeded();
@@ -270,6 +283,7 @@ final class PluginDatabaseTest extends TestCase
         $entityManager = new EntityManagerFactory($this->database, $context)->create();
         $migrations = new MigrationsFactory($entityManager, $this->database, $context)->create();
         $this->migrator()->uninstall();
+        AddOnTablesAgain::dropped();
         $migrations->getMetadataStorage()->ensureInitialized();
         $configuration = new MigratorConfiguration()->setAllOrNothing(false);
 
@@ -288,6 +302,7 @@ final class PluginDatabaseTest extends TestCase
         } finally {
             // The other tests start from the plugin's own tables, empty.
             $fresh()->uninstall();
+            AddOnTablesAgain::dropped();
             $fresh()->migrate();
         }
     }

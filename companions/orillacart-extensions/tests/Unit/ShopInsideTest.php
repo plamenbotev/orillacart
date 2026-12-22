@@ -32,7 +32,7 @@ final class ShopInsideTest extends TestCase
         $shop = self::classes(\dirname($companion, 2) . '/src');
         $own = self::classes($companion . '/src');
         $used = [];
-        foreach ([...self::files($companion . '/src'), ...self::files($companion . '/config'), ...self::files($companion . '/migrations'), ...(array) glob($companion . '/*.php')] as $file) {
+        foreach ([...self::files($companion . '/src'), ...self::files($companion . '/config'), ...(array) glob($companion . '/*.php')] as $file) {
             foreach (\PhpToken::tokenize((string) file_get_contents((string) $file)) as $token) {
                 $name = ltrim($token->text, '\\');
                 if ($token->is([\T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED]) && isset($shop[$name]) && !isset($own[$name]) && !str_starts_with($name, 'OrillaCart\Extension\\')) {

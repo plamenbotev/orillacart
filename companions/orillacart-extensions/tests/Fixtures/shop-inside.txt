@@ -2,6 +2,8 @@ OrillaCart\Customers\Application\Accounts
 OrillaCart\Customers\Application\PersonalDataSource
 OrillaCart\Notifications\Application\ExtensionEmails
 OrillaCart\Platform\Doctrine\Migration
+OrillaCart\Platform\CacheFolders
+OrillaCart\Platform\Companion\Companion
 OrillaCart\Platform\PluginContext
 OrillaCart\Records\Application\DeclaresFields
 OrillaCart\Records\Application\Dto\FieldSection
@@ -18,6 +20,9 @@ OrillaCart\Shared\Extension\Registrant
 OrillaCart\Shared\I18n\Translations
 OrillaCart\Shared\Persistence\LoadedEntities
 OrillaCart\Shared\Persistence\OnceKept
+OrillaCart\Shared\Lifecycle\Languages
+OrillaCart\Shared\Lifecycle\LifecycleListener
+OrillaCart\Shared\Lifecycle\RemovesShopData
 OrillaCart\Shared\Persistence\Transactions
 OrillaCart\Shared\Privacy\ErasesPersonalData
 OrillaCart\Shared\Privacy\HeldEmail

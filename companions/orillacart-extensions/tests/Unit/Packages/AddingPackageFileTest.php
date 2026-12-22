@@ -6,15 +6,14 @@ namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Packages\Application\Dto\InstallPackage;
 use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageFileExists;
-use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -60,30 +59,7 @@ final class AddingPackageFileTest extends TestCase
     private function service(): PackageService
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $packages = new class implements PackageRepository {
-            /** @var array<string, Package> */
-            private array $packages = [];
-
-            public function all(): array
-            {
-                return array_values($this->packages);
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $this->packages[$slug] ?? null;
-            }
-
-            public function save(Package $package): void
-            {
-                $this->packages[$package->slug()] = $package;
-            }
-
-            public function remove(Package $package): void
-            {
-                unset($this->packages[$package->slug()]);
-            }
-        };
+        $packages = new InMemoryPackageRepository();
 
         return new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-19 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
     }

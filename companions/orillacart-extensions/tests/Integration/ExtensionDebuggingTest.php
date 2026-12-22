@@ -225,7 +225,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(200, $this->request('GET', '/addons/extensions/dbg/recordings/' . $id)->get_status());
 
         // No other recording was saved since and the day's task has not run: it is gone all the same (PLAN 881).
-        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET recorded_at = %s WHERE id = %d', $wpdb->prefix . 'orillacart_extension_recordings', gmdate('Y-m-d H:i:s', time() - 25 * 3600), (int) $id));
+        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET recorded_at = %s WHERE id = %d', $wpdb->prefix . 'orillacart_addon_extensions_extension_recordings', gmdate('Y-m-d H:i:s', time() - 25 * 3600), (int) $id));
         self::assertSame(404, $this->request('GET', '/addons/extensions/dbg/recordings/' . $id)->get_status());
         self::assertSame([], self::rows($this->data($this->request('GET', '/addons/extensions/dbg/recordings')), 'recordings'));
     }

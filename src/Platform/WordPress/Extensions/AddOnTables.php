@@ -38,6 +38,8 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
     private array $waiting = [];
     /** @var array<string, string> what failed in this request, by add-on */
     private array $failed = [];
+    /** Whether the plugin's activation or upgrade, under way in this request, has made the shop's own tables. */
+    private bool $shopIsDone = false;
 
     public function __construct(
         private readonly EntityManagerInterface $entities,
@@ -76,7 +78,7 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
             $this->bringUp($tables, $plugin);
         }
 
-        return new AddOnDatabase($this->entities->getConnection(), $this->transactions, TableNames::of($tables, self::wpdb()->prefix));
+        return new AddOnDatabase($this->entities->getConnection(...), $this->transactions, TableNames::of($tables, self::wpdb()->prefix));
     }
 
     /**
@@ -167,7 +169,7 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
     /** Refuses to change tables at this moment. */
     private function refuseNow(): void
     {
-        if (get_option(PluginLifecycle::VERSION_OPTION) !== $this->context->build) {
+        if (!$this->shopIsDone && get_option(PluginLifecycle::VERSION_OPTION) !== $this->context->build) {
             throw new TablesNotReady('the shop\'s own tables come first');
         }
         if ($this->transactions->isOpen()) {
@@ -255,9 +257,16 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
         return $wpdb;
     }
 
-    public function activate(): void {}
+    /** First of the listeners (config/services.php), after the shop's migrations: the others may need an add-on's tables. */
+    public function activate(): void
+    {
+        $this->shopIsDone = true;
+    }
 
-    public function upgrade(?string $fromVersion): void {}
+    public function upgrade(?string $fromVersion): void
+    {
+        $this->shopIsDone = true;
+    }
 
     public function deactivate(): void {}
 

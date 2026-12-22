@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform;
 
+use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
+
 /** This plugin's own files: where they are and which build of it they are. */
 final class OwnPlugin
 {
@@ -25,18 +27,12 @@ final class OwnPlugin
     }
 
     /**
-     * The version its header says and its newest migration, "2.0.0+20261222100000": what it keeps prepared, and what
-     * it does once after an update, go by it.
+     * The version its header says and the last step of its tables, "2.0.0+5": what it keeps prepared, and what it does
+     * once after an update, go by it.
      */
     public function build(): string
     {
-        if ($this->build === null) {
-            $found = glob($this->path('migrations/Version*.php'));
-            $migrations = array_map(static fn(string $file): string => basename($file, '.php'), $found === false ? [] : $found);
-            $this->build = $this->version() . '+' . substr($migrations === [] ? '' : max($migrations), \strlen('Version'));
-        }
-
-        return $this->build;
+        return $this->build ??= $this->version() . '+' . array_key_last(ExtensionTables::STEPS);
     }
 
     public function version(): string
