@@ -108,7 +108,9 @@ Where this page left a choice, the stricter one was taken (the owner's word, 202
 
 - **A key is its role and nothing of WordPress beyond it.** The role's capabilities are an allow-list for every
   question WordPress asks about the key's user, not only the shop's rights. An administrator's key is at most a
-  Shop manager: no plugins, users or WordPress settings.
+  Shop manager: no plugins, users or WordPress settings. One tool set asks about the person instead: the shop's six
+  page templates may be changed when the key's maker may edit the theme
+  ([design 85](85-templates-through-the-assistant.md)); the key still holds no such right.
 - **Only the shop's own roles can be a key's.** "Administrator" or "Editor" is refused. There is no
   "Everything I may": the widest is Shop manager.
 - **No role is chosen for anyone.** The API refuses a key without one; the screens start at "Choose".

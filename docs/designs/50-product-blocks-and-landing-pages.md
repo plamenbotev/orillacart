@@ -75,7 +75,8 @@ cart); gift card (when the shop sells one: Settings → Gift cards); a whole lau
 **The assistant** (design 49) lists the patterns (`list_patterns`) and makes a landing page from them
 (`create_landing_page`, a draft). Its page tools still reach only the shop's pages: a landing page it made is one
 (meta `_orillacart_landing`), the site's other pages are not. Putting one live is `publish_page`, the `publishing`
-risk.
+risk. The product, category, brand and tag pages are templates, with tools of their own
+([design 85](85-templates-through-the-assistant.md)).
 
 ## Add-ons' blocks
 

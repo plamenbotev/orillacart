@@ -55,7 +55,7 @@ Six boxes, all ticked to start:
 | **something is deleted** | A product, a coupon, a tax group |
 | **customers hear of it** | An email, a note sent to the customer |
 | **the shop opens or closes** | Switching "Opening soon" off |
-| **a page customers read goes live, changes or comes down** | The terms, shipping and payment; putting a product on sale |
+| **a page customers read goes live, changes or comes down** | The terms, shipping and payment; putting a product on sale; the design of every product page |
 | **something else in the shop changes** | Any other change that is not plainly harmless |
 
 The question says what the call would do, in the shop's own words: a refund with its amount, the order and
@@ -96,6 +96,16 @@ A **read** key is offered only the tools that read, whatever else is ticked.
 
 Every screen of the admin has its tools: orders, products, customers, stock, tax, shipping, payments, coupons,
 reports, emails, settings and the setup. Extensions can add tools of their own.
+
+**The design of the shop's pages.** The assistant can rearrange the blocks of the product, category, brand and tag
+pages. Each is one template, so a change shows on every page of that kind. A good way to go about it:
+
+1. Ask it to **try the design on a draft product**. Only that product changes, and you get a link to look at it.
+2. If you like it, ask for it on every product. The assistant asks you first, and lists every block.
+3. If you change your mind, ask it to **put the original back**.
+
+An administrator must have connected the assistant, and the theme must be a block theme. It works with blocks alone:
+it writes no files and no code, and it cannot touch the header, the footer, the cart or the checkout.
 
 Some things are left out on purpose. **API keys and webhooks are managed by a person logged in, never by an
 assistant.** The assistant cannot give itself more access.

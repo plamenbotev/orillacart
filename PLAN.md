@@ -1843,6 +1843,12 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1316 | P1 | WordPress would not turn on any plugin that says it needs OrillaCart: it took the second plugin of the shop's folder, "OrillaCart Network", for the shop. Renamed "Network Updates for OrillaCart", it comes before the shop in WordPress's list, where the last one counts; a test keeps it so. Found with the starter plugin (1304) | |
 | ✅ | 1317 | P1 | Installing the shop from its zip turned on "Network Updates for OrillaCart" and not the shop: WordPress turns on the first plugin of a folder, and takes the last for the one another plugin requires, so no name serves both (1316). It is a plugin of its own now, with a zip of its own; a folder holds one plugin, held by a test | |
 
+## The shop's page templates through the assistant (design 85, 2026-12-22)
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 1318 | P2 | The assistant can read, try on one draft product, change and put back the templates of the product, category, brand and tag pages: allowed blocks alone, in the database, the owner asked before customers see it; only when an administrator connected it | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

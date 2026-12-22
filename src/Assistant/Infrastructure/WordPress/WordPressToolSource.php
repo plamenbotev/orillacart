@@ -33,7 +33,7 @@ use Psr\Log\LoggerInterface;
  * Tools for what WordPress keeps of the shop rather than the shop's own tables: a product's post (name, texts,
  * categories, brands, tags, pictures), the categories, the media library's images and the shop's own pages (the
  * shop, cart, checkout and account pages, the legal ones, and the landing pages the assistant made from the shop's
- * patterns), never the site's other pages. The commerce side of a product (price, stock, shipping) is the route tools' (show_product, update_product).
+ * patterns), never the site's other pages; and the templates of its product and category pages (TemplateTools). The commerce side of a product (price, stock, shipping) is the route tools' (show_product, update_product).
  * A change is written into the change log as the assistant's, as a route's would be.
  */
 final readonly class WordPressToolSource implements ToolSource
@@ -57,6 +57,7 @@ final readonly class WordPressToolSource implements ToolSource
         private LegalSettingsService $legal,
         private ProductTranslations $translations,
         private ContentLanguages $languages,
+        private TemplateTools $templates,
     ) {}
 
     public function tools(): array
@@ -117,6 +118,7 @@ final readonly class WordPressToolSource implements ToolSource
                 'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
                 'content' => ['description' => 'The whole text, HTML or blocks; replaces what it had.', 'type' => 'string', 'maxLength' => 200000],
             ], ['id'], false, Tool::PUBLISHING),
+            ...$this->templates->tools(),
         ];
     }
 
@@ -139,7 +141,7 @@ final readonly class WordPressToolSource implements ToolSource
                 'show_page' => $this->page(self::id($arguments), true),
                 'change_page' => $this->changePage($arguments, null),
                 'publish_page' => $this->changePage($arguments, ($arguments['publish'] ?? true) === false ? 'draft' : 'publish'),
-                default => throw new \InvalidArgumentException("The shop has no tool {$tool->name}."),
+                default => $this->templates->answer($tool->name, $arguments) ?? throw new \InvalidArgumentException("The shop has no tool {$tool->name}."),
             };
         } catch (\InvalidArgumentException $e) {
             return ToolOutcome::refused($e->getMessage());
@@ -160,7 +162,7 @@ final readonly class WordPressToolSource implements ToolSource
      * @param array<string, array<string, mixed>> $properties
      * @param list<string>                        $required
      */
-    private static function tool(string $name, string $title, string $description, array $properties, array $required, bool $readOnly, ?string $risk = null, ?string $unasked = null): ToolDefinition
+    public static function tool(string $name, string $title, string $description, array $properties, array $required, bool $readOnly, ?string $risk = null, ?string $unasked = null): ToolDefinition
     {
         $schema = $properties === [] ? ['type' => 'object'] : ['type' => 'object', 'properties' => $properties];
         if ($required !== []) {

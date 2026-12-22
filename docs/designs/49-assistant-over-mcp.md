@@ -89,6 +89,8 @@ itself.
   live, changes a live one or takes it down, and asks first as customers see it, naming the page and its whole
   new text. `change_page` edits only a draft or a page pending review: a scheduled or private page is
   `publish_page`'s too.
+- **The templates of the product, category, brand and tag pages** ([design 85](85-templates-through-the-assistant.md)):
+  read, tried on one draft product, changed and put back, made of allowed blocks alone.
 
 **The setup as tools.** One tool per step, `setup_answer_business`, `setup_answer_tax` and so on, with the step's
 answers DTO as its schema. Add-ons' steps get theirs too. The setup's other routes are tools already:

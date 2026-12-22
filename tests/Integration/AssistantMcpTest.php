@@ -18,6 +18,7 @@ use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
 use OrillaCart\Assistant\Infrastructure\WordPress\SignedRequestStates;
 use OrillaCart\Assistant\Infrastructure\WordPress\TransientCallApprovals;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Registry;
@@ -462,6 +463,36 @@ final class AssistantMcpTest extends RestTestCase
             if ($term instanceof \WP_Term) {
                 wp_delete_term($term->term_id, 'orillacart_category');
             }
+        }
+    }
+
+    public function testATemplateIsTriedOnADraftAndGivenToEveryProductOnlyWithTheOwnersYes(): void
+    {
+        $product = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Trial lamp', 'post_status' => 'draft']);
+        self::assertIsInt($product);
+        $this->connect('read_write');
+        $shown = self::at($this->mcp('tools/call', ['name' => 'show_template', 'arguments' => ['name' => 'product']]), 'result', 'structuredContent');
+        self::assertFalse(self::at($shown, 'changed'));
+        $blocks = str_replace('<!-- wp:orillacart/product-price /-->', '<!-- wp:paragraph --><p>Made by hand.</p><!-- /wp:paragraph --><!-- wp:orillacart/product-price /-->', self::textAt($shown, 'content'));
+        try {
+            $trial = $this->mcp('tools/call', ['name' => 'try_template', 'arguments' => ['product_id' => $product, 'content' => $blocks]]);
+            self::assertFalse(self::at($trial, 'result', 'isError'), (string) wp_json_encode($trial));
+
+            $change = ['name' => 'product', 'was' => self::textAt($shown, 'was'), 'from_trial' => $product];
+            $asked = $this->mcp('tools/call', ['name' => 'change_template', 'arguments' => $change]);
+            self::assertStringContainsString('waits for the owner\'s yes', self::textAt($asked, 'result', 'content', 0, 'text'));
+            $question = $this->mcp('tools/call', ['name' => 'change_template', 'arguments' => $change, '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
+            $message = self::textAt($question, 'result', 'inputRequests', 'confirm', 'params', 'message');
+            self::assertStringContainsString('every page made from it looks different to customers at once', $message);
+            self::assertStringContainsString('Trial lamp', $message);
+            $after = $this->mcp('tools/call', ['name' => 'show_template', 'arguments' => ['name' => 'product']]);
+            self::assertFalse(self::at($after, 'result', 'structuredContent', 'changed'), 'nothing changed without the yes');
+        } finally {
+            $this->mcp('tools/call', ['name' => 'end_template_trial', 'arguments' => ['product_id' => $product]]);
+            foreach (get_posts(['post_type' => 'wp_template', 'post_status' => 'any', 'name' => 'orillacart-trial-' . $product]) as $left) {
+                wp_delete_post($left->ID, true);
+            }
+            wp_delete_post($product, true);
         }
     }
 
