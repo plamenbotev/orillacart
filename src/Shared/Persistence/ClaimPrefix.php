@@ -18,4 +18,7 @@ enum ClaimPrefix: string
 
     /** A signature a shopper's agent's request carried, taken once. */
     case AgentSignature = '_orillacart_ucp_sig_';
+
+    /** A turn of an add-on's scheduled work, taken once in its period. */
+    case AddOnSchedule = '_orillacart_schedule_';
 }

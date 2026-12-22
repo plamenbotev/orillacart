@@ -1,7 +1,8 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
 Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
-plugin's failure stays its own (1295); `add()` and the attribute for events (1294).
+plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
+background work (1296).
 
 ## Why
 
@@ -55,7 +56,7 @@ final class Appointments
     #[Route('GET', '/appointments', capability: …)]
     public function list(): array { … }
 
-    #[Every('daily')]
+    #[Every(Interval::Daily)]
     public function remind(): void { … }
 }
 

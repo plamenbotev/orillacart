@@ -35,6 +35,6 @@ final class WordPressExtensionsTest extends InstalledExtensionsContract
             }
         };
 
-        return new WordPressExtensions($builtInGateways, new MemoryLogger(), $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, [$addOn]);
+        return new WordPressExtensions($builtInGateways, new MemoryLogger(), $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, $unasked, [$addOn]);
     }
 }

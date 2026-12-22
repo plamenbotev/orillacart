@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Background\Every;
+use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Event\OnEvent;
 
 /**
@@ -24,34 +26,67 @@ final class AddedClass
     ) {}
 
     /**
-     * The handlers a class has, by its attributes.
+     * Adds what the class does, by its attributes, to what is registered.
      *
      * @param \Closure(): object $make
+     * @param \Closure(string, list<mixed>): void $later puts one of the background calls in the queue, with its arguments
      *
-     * @return list<AddedHandler>
-     *
-     * @throws \LogicException for a class that is not there, says nothing the shop reads, or says it where the shop may not call
+     * @throws \LogicException for a class that is not there, says nothing the shop reads, or says it wrongly
      */
-    public static function handlers(string $class, \Closure $make): array
+    public static function read(string $class, \Closure $make, RegisteredParts $parts, \Closure $later): void
     {
         if (!class_exists($class)) {
             throw new \LogicException(\sprintf('The class %s given to the shop does not exist.', $class));
         }
+        if (isset($parts->classes[$class])) {
+            throw new \LogicException(\sprintf('The class %s was given to the shop already.', $class));
+        }
         $added = new self($class, $make);
-        $handlers = [];
-        foreach (new \ReflectionClass($class)->getMethods() as $method) {
-            foreach ($method->getAttributes(OnEvent::class) as $attribute) {
-                if (!$method->isPublic() || $method->isStatic()) {
-                    throw new \LogicException(\sprintf('%s::%s() has #[OnEvent] but is not a public method of the object.', $class, $method->getName()));
+        $found = false;
+        foreach (new \ReflectionClass($class)->getMethods() as $reflected) {
+            $method = new AddedMethod($added, $reflected);
+            foreach ([OnEvent::class, Job::class, Every::class] as $kind) {
+                foreach ($reflected->getAttributes($kind) as $attribute) {
+                    if (!$reflected->isPublic() || $reflected->isStatic()) {
+                        throw new \LogicException(\sprintf('%s() has an attribute the shop reads but is not a public method of the object.', $method->name()));
+                    }
+                    $found = true;
+                    self::add($attribute->newInstance(), $method, $reflected, $parts, $later);
                 }
-                $handlers[] = new AddedHandler($added, $method, $attribute->newInstance()->event, $method->isVariadic() ? \PHP_INT_MAX : $method->getNumberOfParameters());
             }
         }
-        if ($handlers === []) {
+        if (!$found) {
             throw new \LogicException(\sprintf('The class %s given to the shop has no method with an attribute the shop reads, such as #[OnEvent].', $class));
         }
+        $parts->classes[$class] = true;
+    }
 
-        return $handlers;
+    /** @param \Closure(string, list<mixed>): void $later */
+    private static function add(OnEvent|Job|Every $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
+    {
+        if ($says instanceof OnEvent) {
+            $call = 'event:' . $says->event->value . ':' . $method->name();
+            $parts->handlers[] = new AddedHandler($method, $says->event, $says->background ? static fn(array $values) => $later($call, array_values($values)) : null);
+            if (!$says->background) {
+                return;
+            }
+        } elseif ($says instanceof Job) {
+            $call = AddOnJobs::callOf($says->name);
+            if (!WordPressExtensions::isId($says->name)) {
+                throw new \LogicException(\sprintf('The job "%s" of %s() is not named in lowercase letters, digits and underscores, up to 40.', $says->name, $method->name()));
+            }
+            if (isset($parts->calls[$call])) {
+                // Not one left out: what this add-on then pushed would run the other's.
+                throw new \LogicException(\sprintf('The job "%s" of %s() has the name of %s().', $says->name, $method->name(), $parts->calls[$call]->name()));
+            }
+        } else {
+            if ($reflected->getNumberOfRequiredParameters() > 0) {
+                throw new \LogicException(\sprintf('%s() runs on a schedule, which gives it no arguments.', $method->name()));
+            }
+            $call = 'every:' . $says->interval->value . ':' . $method->name();
+            $parts->schedules[$call] = $says->interval;
+        }
+        $parts->calls[$call] = $method;
     }
 
     public function object(): object

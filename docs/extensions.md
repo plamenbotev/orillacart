@@ -46,7 +46,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   orders (`CreatesOrders::quote`); 28 since site blocks that hold blocks, know where they are and have an editing
   screen (`PlacedSiteBlock`), a block's own kinds of settings (`Setting::BLOCK_TYPES`) and block patterns
   (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
-  (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`).
+  (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
+  40 since work in the background (`jobs()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1077,6 +1078,38 @@ The method takes the event's values in the order above, as many as it needs. The
 time something happens, at most once a request, and never if nothing does; make it with `new` or take it from a
 container of your own. The handlers are connected when add-ons register, by `wp_loaded`: hook the WordPress action
 itself for what may happen earlier in a request. A library's attributes, such as Symfony's, tell the shop nothing.
+
+### Work in the background
+
+Whatever is slow or calls another service belongs in the shop's queue, not in a shopper's request (version 40). Three
+attributes put it there, on the public methods of a class given to `add()`:
+
+```php
+use OrillaCart\Extension\Background\{Every, Interval, Job};
+
+#[OnEvent(ShopEvent::OrderPaid, background: true)]
+public function book(int $order): void { … }
+
+#[Job('bookings_remind')]
+public function remind(int $booking): void { … }
+
+#[Every(Interval::Daily)]
+public function tidy(): void { … }
+```
+
+- **An event** in the background is heard just after the request it happened in, or by a worker.
+- **A job** runs when the add-on pushes it: `$registry->jobs()->push('bookings_remind', [$booking], $at, $key)`. `$at` is
+  the moment it waits for, and may be left out. With a `$key` only one job of it waits: pushed again, it takes the newer
+  arguments and the sooner time, and `cancel('bookings_remind', $key)` takes it back. A job's name is unique in the shop;
+  an add-on that takes another's is left out, since it would run the other's work.
+- **A schedule** runs once in each period: hourly, twice a day, daily or weekly. The shop looks once an hour.
+- Arguments are numbers, texts, true or false, null and lists of them, up to 64 KB. Give ids, and read the rest when it
+  runs: it may have changed.
+- One that throws is tried again after 1, 4, 16 and 60 minutes, then waits among the failed jobs (Shop → Background
+  jobs), where the shop manager retries it. So work may run twice: ask the other service with the same reference, or note
+  what is done.
+- The jobs screen shows which class and method it is, never the arguments. A job of an add-on that is switched off fails,
+  and says so. Waiting jobs given the email of a person the shop erases are removed.
 
 | filter | value | arguments |
 |---|---|---|

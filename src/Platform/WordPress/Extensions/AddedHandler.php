@@ -6,25 +6,28 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Event\ShopEvent;
 
-/** A method of an add-on's class that hears of one of the shop's events. */
+/** An add-on's method hearing of one of the shop's events: as it happens, or later in the shop's queue. */
 final readonly class AddedHandler
 {
-    /** @param int $arguments how many of the event's values it takes */
+    /** @param \Closure(list<mixed>): void|null $later puts it in the queue with the event's values; null runs it at once */
     public function __construct(
-        private AddedClass $added,
-        private \ReflectionMethod $method,
+        private AddedMethod $method,
         public ShopEvent $event,
-        public int $arguments,
+        private ?\Closure $later,
     ) {}
 
-    public function __invoke(mixed ...$arguments): void
+    public function __invoke(mixed ...$values): void
     {
-        $this->method->invoke($this->added->object(), ...$arguments);
+        $values = array_values($values);
+        if ($this->later !== null) {
+            ($this->later)($values);
+        } else {
+            $this->method->call($values);
+        }
     }
 
-    /** Where it is, for the log. */
     public function name(): string
     {
-        return $this->added->class . '::' . $this->method->getName();
+        return $this->method->name();
     }
 }

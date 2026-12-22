@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Background\Interval;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Catalog\FindsProducts;
@@ -89,6 +90,12 @@ final class RegisteredParts
     public array $untrustedFolders = [];
     /** @var array<string, TemplateFilter> */
     public array $templateFilters = [];
-    /** @var array<string, list<AddedHandler>> by the class added */
+    /** @var array<class-string, true> the classes given to the shop (AddedClass) */
+    public array $classes = [];
+    /** @var list<AddedHandler> */
     public array $handlers = [];
+    /** @var array<string, AddedMethod> what may run in the background, by the name its job gives it */
+    public array $calls = [];
+    /** @var array<string, Interval> the calls that run on a schedule */
+    public array $schedules = [];
 }

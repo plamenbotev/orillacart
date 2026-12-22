@@ -61,6 +61,8 @@ final class Version
      * Catalog\AttributeSets::slice).
      * 39: a class whose attributes say what it does (Registry::add), and hearing of the shop's events by one
      * (Event\OnEvent, Event\ShopEvent).
+     * 40: work in the background: an event's handler (Event\OnEvent::$background), the add-on's own jobs
+     * (Background\Job, Registry::jobs) and schedules (Background\Every).
      */
-    public const int CURRENT = 39;
+    public const int CURRENT = 40;
 }

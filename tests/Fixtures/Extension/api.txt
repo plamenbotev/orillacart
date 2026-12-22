@@ -1,4 +1,4 @@
-version 39
+version 40
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -22,6 +22,26 @@ OrillaCart\Extension\Assistant\ToolCall::__construct(int $userId, ?string $keyNa
 OrillaCart\Extension\Assistant\ToolRefused is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Assistant\ToolRefused::$details: array readonly
 OrillaCart\Extension\Assistant\ToolRefused::__construct(string $message, array $details = optional): mixed
+OrillaCart\Extension\Background\Every is final readonly class
+OrillaCart\Extension\Background\Every::$interval: OrillaCart\Extension\Background\Interval readonly
+OrillaCart\Extension\Background\Every::__construct(OrillaCart\Extension\Background\Interval $interval): mixed
+OrillaCart\Extension\Background\Interval is enum implements BackedEnum, UnitEnum
+OrillaCart\Extension\Background\Interval::$name: string readonly
+OrillaCart\Extension\Background\Interval::$value: string readonly
+OrillaCart\Extension\Background\Interval::Daily case = "daily"
+OrillaCart\Extension\Background\Interval::Hourly case = "hourly"
+OrillaCart\Extension\Background\Interval::TwiceDaily case = "twicedaily"
+OrillaCart\Extension\Background\Interval::Weekly case = "weekly"
+OrillaCart\Extension\Background\Interval::cases(): array static
+OrillaCart\Extension\Background\Interval::from(string|int $value): static static
+OrillaCart\Extension\Background\Interval::seconds(): int
+OrillaCart\Extension\Background\Interval::tryFrom(string|int $value): ?static static
+OrillaCart\Extension\Background\Job is final readonly class
+OrillaCart\Extension\Background\Job::$name: string readonly
+OrillaCart\Extension\Background\Job::__construct(string $name): mixed
+OrillaCart\Extension\Background\Jobs is interface
+OrillaCart\Extension\Background\Jobs::cancel(string $job, string $key): bool
+OrillaCart\Extension\Background\Jobs::push(string $job, array $arguments = optional, ?DateTimeImmutable $at = optional, ?string $key = optional): void
 OrillaCart\Extension\Cart\CartLineType is interface
 OrillaCart\Extension\Cart\CartLineType::id(): string
 OrillaCart\Extension\Cart\CartLineType::label(): string
@@ -341,8 +361,9 @@ OrillaCart\Extension\Customer\NewCustomer::$shippingAddress: ?OrillaCart\Extensi
 OrillaCart\Extension\Customer\NewCustomer::$test: bool readonly
 OrillaCart\Extension\Customer\NewCustomer::__construct(string $email, string $firstName = optional, string $lastName = optional, ?OrillaCart\Extension\Order\OrderAddress $billing = optional, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, bool $test = optional): mixed
 OrillaCart\Extension\Event\OnEvent is final readonly class
+OrillaCart\Extension\Event\OnEvent::$background: bool readonly
 OrillaCart\Extension\Event\OnEvent::$event: OrillaCart\Extension\Event\ShopEvent readonly
-OrillaCart\Extension\Event\OnEvent::__construct(OrillaCart\Extension\Event\ShopEvent $event): mixed
+OrillaCart\Extension\Event\OnEvent::__construct(OrillaCart\Extension\Event\ShopEvent $event, bool $background = optional): mixed
 OrillaCart\Extension\Event\ShopEvent is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Event\ShopEvent::$name: string readonly
 OrillaCart\Extension\Event\ShopEvent::$value: string readonly
@@ -736,6 +757,7 @@ OrillaCart\Extension\Registry::customers(): OrillaCart\Extension\Customer\Custom
 OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvoiceSender $sender): void
 OrillaCart\Extension\Registry::emails(): OrillaCart\Extension\Notifications\Emails
 OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
+OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
 OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void

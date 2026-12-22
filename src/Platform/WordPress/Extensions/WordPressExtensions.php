@@ -13,6 +13,8 @@ use OrillaCart\Checkout\Application\ExtensionOrders;
 use OrillaCart\Customers\Application\CustomerSummaries;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Background\Interval;
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Catalog\AttributeSets;
@@ -97,6 +99,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AttributeSets  $attributeSets  a closure, as orders
      * @param \Closure(): Categories     $categories     a closure, as orders
      * @param \Closure(): Catalog        $catalog        a closure, as orders (design 74)
+     * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      */
     public function __construct(
         #[AutowireIterator(self::GATEWAY_TAG)]
@@ -126,6 +129,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $categories,
         #[AutowireServiceClosure(AddOnCatalog::class)]
         private readonly \Closure $catalog,
+        #[AutowireServiceClosure(AddOnJobs::class)]
+        private readonly \Closure $jobs,
         /** @var iterable<Registrant> */
         #[AutowireIterator(Registrant::TAG)]
         private readonly iterable $registrants = [],
@@ -474,10 +479,36 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Add a class on the %s action.', self::ACTION));
         }
-        if (isset($this->parts->handlers[$class])) {
-            throw new \LogicException(\sprintf('The class %s was given to the shop already.', $class));
-        }
-        $this->parts->handlers[$class] = AddedClass::handlers($class, $make);
+        AddedClass::read($class, $make, $this->parts, fn(string $call, array $arguments) => $this->backgroundJobs()->later($call, array_values($arguments)));
+    }
+
+    public function jobs(): Jobs
+    {
+        return $this->backgroundJobs();
+    }
+
+    /** What an add-on's job runs, by the name the job gives it; null when no active add-on has it. */
+    public function call(string $call): ?AddedMethod
+    {
+        $this->collect();
+
+        return $this->parts->calls[$call] ?? null;
+    }
+
+    /** @return array<string, Interval> the calls that run on a schedule */
+    public function schedules(): array
+    {
+        $this->collect();
+
+        return $this->parts->schedules;
+    }
+
+    private function backgroundJobs(): AddOnJobs
+    {
+        $jobs = ($this->jobs)();
+        \assert($jobs instanceof AddOnJobs);
+
+        return $jobs;
     }
 
     public function log(): Log
@@ -670,10 +701,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** The add-ons' handlers hear of the shop's events from now on, each as a callback of its WordPress action. */
     private function listen(): void
     {
-        foreach ($this->parts->handlers as $handlers) {
-            foreach ($handlers as $handler) {
-                add_action(WordPressActionBridge::PREFIX . $handler->event->value, $handler, 10, $handler->arguments);
-            }
+        foreach ($this->parts->handlers as $handler) {
+            add_action(WordPressActionBridge::PREFIX . $handler->event->value, $handler, 10, \PHP_INT_MAX);
         }
     }
 

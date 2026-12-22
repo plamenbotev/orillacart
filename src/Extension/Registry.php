@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Extension;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Catalog\AttributeSets;
@@ -173,7 +174,8 @@ interface Registry
 
     /**
      * A class of the add-on's own, whose attributes say what its methods do: hear of the shop's events
-     * (Event\OnEvent). The shop calls $make for its object the first time one is needed, at most once a request: the
+     * (Event\OnEvent), do work in the background when pushed (Background\Job) or on a schedule (Background\Every). The
+     * shop calls $make for its object the first time one is needed, at most once a request: the
      * add-on makes it as it likes, with `new` or from a container of its own. Since version 39.
      *
      *     $registry->add(Appointments::class, static fn(): Appointments => new Appointments());
@@ -182,6 +184,9 @@ interface Registry
      * @param \Closure(): object $make
      */
     public function add(string $class, \Closure $make): void;
+
+    /** The shop's queue, for the add-ons' own jobs. Since version 40. */
+    public function jobs(): Jobs;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;
