@@ -1,6 +1,6 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
-Status: agreed in outline 2026-12-22, being built (PLAN 1293–1314). Built: only OrillaCart's own companion joins the core (1293); one
+Status: agreed in outline 2026-12-22, being built (PLAN 1293–1315). Built: only OrillaCart's own companion joins the core (1293); one
 plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
 background work (1296);
 routes and staff rights (1297);
@@ -168,6 +168,7 @@ then the container of its own.
    | 1311 | The shop's cleaning of HTML and SVG, with word of what it took out |
    | 1312 | Routes finished: known at run time, with a status, headers, files or a redirect, closed to API keys; and how the assistant may use one |
    | 1313 | Words of a plugin's own that the owner translates, WPML and Polylang included |
+   | 1315 | A plugin's own event as a webhook, said where the event is declared and picked by the owner on the webhooks screen |
 
 3. **Its data** (1314): seven tables made by steps of its own and written in plain SQL through `Data\Database`, in the
    shop's transaction, in place of the core's Doctrine. No shop is live, so no data moves.
@@ -191,7 +192,7 @@ Settled with it:
 3. Background work, events and routes (1296–1300).
 4. Screens, tables and personal data (1301–1303).
 5. The starter plugin (1304), begun with step 2 and grown with each part, so each is tried from outside.
-6. The list that only shrinks, and what the API lacks (1307–1313).
+6. The list that only shrinks, and what the API lacks (1307–1313, 1315).
 7. Extensions' data (1314), then its own container, and the companion mechanism goes (1305).
 
 ## Rejected
