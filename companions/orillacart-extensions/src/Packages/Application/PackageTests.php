@@ -10,6 +10,7 @@ use OrillaCart\Packages\Domain\ExtensionRun;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\TestResult;

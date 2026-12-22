@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Scripting;
 
 use OrillaCart\Packages\Application\ObjectDefinitions;
+use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
@@ -183,7 +184,7 @@ final class SecondAuditTest extends TestCase
         self::assertSame([['sku', 'in', ['a', 'b'], 'text'], ['points', '=', null, 'number'], ['created_at', '>=', '2025-12-31T22:00:00+00:00', 'moment']], $query->where);
         self::assertSame(['points', true, 10], [$query->orderBy, $query->descending, $query->limit]);
 
-        $next = ObjectDefinitions::nextCursor('points', [7, 12]);
+        $next = ObjectQuery::cursorAfter('points', [7, 12]);
         self::assertSame([7, 12], ObjectDefinitions::query(['order_by' => 'points', 'after' => $next], $declared, ['sku', 'points'], self::now())->cursor);
         self::assertSame([12], ObjectDefinitions::query(['after' => 12], $declared, ['sku'], self::now())->cursor);
     }

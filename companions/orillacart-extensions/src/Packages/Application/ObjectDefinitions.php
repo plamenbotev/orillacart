@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
+use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Ops;
@@ -22,8 +23,6 @@ final class ObjectDefinitions
     public const array OWNERS = ['product', 'order', 'customer'];
     /** The most a list or map field holds, as JSON. */
     public const int MOST_BYTES = 65536;
-    /** The kinds of field that refer to a record: the shop's, or another of the extension's objects. */
-    public const array REFERENCES = ['product', 'order', 'customer', 'object'];
     public const array FIELD_KINDS = ['text', 'number', 'money', 'boolean', 'date', 'datetime', 'choice', 'list', 'map', 'product', 'order', 'customer', 'object'];
 
     /** @var array<string, array<string, array<string, array{string, array<string, mixed>}>>> extension → type → field → [kind, options] */
@@ -70,7 +69,7 @@ final class ObjectDefinitions
     {
         $fields = $index;
         foreach ($declared as $field => [$kind]) {
-            if (\in_array($kind, self::REFERENCES, true) && !\in_array($field, $fields, true)) {
+            if (\in_array($kind, ObjectQuery::REFERENCES, true) && !\in_array($field, $fields, true)) {
                 $fields[] = $field;
             }
         }
@@ -247,22 +246,12 @@ final class ObjectDefinitions
 
             return [(int) $after];
         }
-        $decoded = \is_string($after) ? json_decode((string) base64_decode(strtr($after, '-_', '+/'), true), true) : null;
-        if (!\is_array($decoded) || !array_is_list($decoded) || ($decoded[0] ?? null) !== $orderBy || !\is_int(end($decoded))) {
-            throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+
+        try {
+            return ObjectQuery::cursorOf(\is_string($after) ? $after : '', $orderBy);
+        } catch (RecordRefused $e) {
+            throw new ScriptError($e->getMessage(), 0, $e);
         }
-
-        return \array_slice($decoded, 1);
-    }
-
-    /**
-     * A cursor for the page after a record: what it is sorted by, then its id.
-     *
-     * @param list<mixed> $key
-     */
-    public static function nextCursor(string $orderBy, array $key): string
-    {
-        return rtrim(strtr(base64_encode((string) json_encode([$orderBy, ...$key])), '+/', '-_'), '=');
     }
 
     private function read(string $extension): void

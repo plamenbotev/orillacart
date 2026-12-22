@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Dto\TestResult;
 use OrillaCart\Scripting\Application\TestIsolation;
 

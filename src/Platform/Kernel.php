@@ -16,6 +16,7 @@ use OrillaCart\Platform\DependencyInjection\HookPass;
 use OrillaCart\Platform\DependencyInjection\LazyServicesPass;
 use OrillaCart\Platform\DependencyInjection\RoutePass;
 use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
+use OrillaCart\Records\Application\NamesOwners;
 use OrillaCart\Search\Application\FacetSource;
 use OrillaCart\Settings\Application\KeptHistory;
 use OrillaCart\Setup\Application\ReadinessCheck;
@@ -132,6 +133,7 @@ final class Kernel
         $builder->registerForAutoconfiguration(TranslatableType::class)->addTag(TranslatableType::TAG);
         $builder->registerForAutoconfiguration(TranslationPackageSource::class)->addTag(TranslationPackageSource::TAG);
         $builder->registerForAutoconfiguration(PersonalDataSource::class)->addTag(PersonalDataSource::TAG);
+        $builder->registerForAutoconfiguration(NamesOwners::class)->addTag(NamesOwners::OWNERS_TAG);
         $builder->registerForAutoconfiguration(KeptHistory::class)->addTag(KeptHistory::TAG);
         $builder->registerForAutoconfiguration(ErasesPersonalData::class)->addTag(ErasesPersonalData::TAG);
         $builder->registerForAutoconfiguration(SetupStep::class)->addTag(SetupStep::TAG);

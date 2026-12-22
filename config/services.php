@@ -273,6 +273,8 @@ use OrillaCart\Platform\WordPress\WordPressIntegration;
 use OrillaCart\Platform\WordPress\WordPressLanguages;
 use OrillaCart\Platform\WordPress\WordPressShopManagers;
 use OrillaCart\Platform\WordPress\WordPressUserNames;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Infrastructure\Doctrine\DoctrineObjectStore;
 use OrillaCart\Reports\Application\HomeCache;
 use OrillaCart\Reports\Application\ReportQueries;
 use OrillaCart\Reports\Application\ReportStore;
@@ -653,6 +655,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(WishlistSetting::class, StorefrontWishlistSetting::class);
     $services->alias(CustomerOrders::class, OrderCustomers::class);
     $services->alias(StoreCredit::class, GiftCardService::class);
+    $services->alias(ObjectStore::class, DoctrineObjectStore::class)->public();
     // Without the extensions companion no extension declares fields; it answers instead (design 81).
     $services->alias(ExtensionFieldValues::class, \OrillaCart\Shared\Extension\NoExtensionFieldValues::class);
     $services->alias(ShopEmail::class, EmailWriter::class);

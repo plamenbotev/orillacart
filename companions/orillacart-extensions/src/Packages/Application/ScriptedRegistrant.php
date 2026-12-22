@@ -26,6 +26,7 @@ use OrillaCart\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCart\Packages\Application\Adapters\ScriptedShippingMethod;
 use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
+use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\I18n\Translations;

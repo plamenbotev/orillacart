@@ -27,7 +27,7 @@ With the companion installed, everything works as it does today: same screens, r
 - The host functions (16 namespaces, all already inside the two modules), 37 REST routes, 2 hooks.
 - The admin screens `extensions` and `extension-frame`.
 - The tables `packages`, `package_versions`, `package_files`, `extension_runs`, `extension_recordings`,
-  `extension_values`, `extension_objects`: created by the companion's own migrations. There are no production
+  `extension_values`, `extension_objects` (since PLAN 1308 the shop's own `addon_fields` and `addon_records`): created by the companion's own migrations. There are no production
   shops, so no data moves; the core's migrations stop creating them.
 - The extension parts of the template engine and its WordPress side (`Platform/Twig`: templates replaced by
   extensions, extension words, extension assets; `Platform/WordPress/Extensions`: the frames and their HTML

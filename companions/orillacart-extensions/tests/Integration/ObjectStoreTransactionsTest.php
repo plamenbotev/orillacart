@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Packages\Domain\ExtensionValue;
-use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineObjectStore;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
+use OrillaCart\Records\Domain\AddOnField;
+use OrillaCart\Records\Domain\RecordOwner;
+use OrillaCart\Records\Infrastructure\Doctrine\DoctrineObjectStore;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -52,16 +53,16 @@ final class ObjectStoreTransactionsTest extends TestCase
         $customer = 987_650_001;
 
         try {
-            $transactions->run(static fn() => $store->setField('reread-test', 'customer', $customer, 'tier', 'gold'));
-            $loaded = $entities->getRepository(ExtensionValue::class)->findOneBy(['extension' => 'reread-test', 'ownerId' => $customer]);
-            self::assertInstanceOf(ExtensionValue::class, $loaded);
+            $transactions->run(static fn() => $store->setField(RecordOwner::script('reread-test'), 'customer', $customer, 'tier', 'gold'));
+            $loaded = $entities->getRepository(AddOnField::class)->findOneBy(['owner' => RecordOwner::script('reread-test')->key(), 'recordId' => $customer]);
+            self::assertInstanceOf(AddOnField::class, $loaded);
 
             $transactions->run(static fn() => $store->forgetCustomer($customer));
 
             self::assertFalse($entities->contains($loaded), 'the deleted field is no longer held by the request');
-            self::assertNull($store->fieldValue('reread-test', 'customer', $customer, 'tier'));
+            self::assertNull($store->fieldValue(RecordOwner::script('reread-test'), 'customer', $customer, 'tier'));
         } finally {
-            $transactions->run(static fn() => $store->forgetExtension('reread-test'));
+            $transactions->run(static fn() => $store->forgetOwner(RecordOwner::script('reread-test')));
         }
     }
 }

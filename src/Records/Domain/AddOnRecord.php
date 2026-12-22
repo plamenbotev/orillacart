@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCart\Records\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\References;
 
 /**
- * A record of a kind an extension declared (`object "ticket" { fields … }`): its data as the script gave it,
+ * A record of a kind an add-on declared (a script extension's `object "ticket" { fields … }`): its data as the add-on gave it,
  * and the product, order or customer it refers to, as columns, so a deleted order takes its records with it and
  * an erased customer leaves none behind.
  */
 #[ORM\Entity]
-#[ORM\Table(name: 'extension_objects')]
-#[ORM\Index(name: 'extension_object_type', columns: ['extension', 'type', 'id'])]
-#[ORM\Index(name: 'extension_object_product', columns: ['product_id'])]
-#[ORM\Index(name: 'extension_object_order', columns: ['order_id'])]
-#[ORM\Index(name: 'extension_object_customer', columns: ['customer_id'])]
-class ExtensionObject
+#[ORM\Table(name: 'addon_records')]
+#[ORM\Index(name: 'addon_record_type', columns: ['owner', 'type', 'id'])]
+#[ORM\Index(name: 'addon_record_product', columns: ['product_id'])]
+#[ORM\Index(name: 'addon_record_order', columns: ['order_id'])]
+#[ORM\Index(name: 'addon_record_customer', columns: ['customer_id'])]
+class AddOnRecord
 {
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
@@ -33,6 +33,10 @@ class ExtensionObject
     /** @var array<string, mixed> */
     #[ORM\Column(type: 'json')]
     private array $data;
+
+    /** Whose it is, as RecordOwner::key() writes it. */
+    #[ORM\Column(length: RecordOwner::LONGEST)]
+    private string $owner;
 
     #[ORM\Column(nullable: true)]
     #[References('products', 'CASCADE')]
@@ -55,13 +59,13 @@ class ExtensionObject
      * @param array<string, mixed> $data
      */
     public function __construct(
-        #[ORM\Column(length: 40)]
-        private string $extension,
+        RecordOwner $owner,
         #[ORM\Column(length: 40)]
         private string $type,
         array $data,
         \DateTimeImmutable $at,
     ) {
+        $this->owner = $owner->key();
         $this->createdAt = $at;
         $this->change($data, $at);
     }
@@ -81,9 +85,9 @@ class ExtensionObject
         return $this->id ?? throw new \LogicException('The object is not saved yet.');
     }
 
-    public function extension(): string
+    public function owner(): RecordOwner
     {
-        return $this->extension;
+        return RecordOwner::of($this->owner);
     }
 
     public function type(): string
@@ -98,7 +102,7 @@ class ExtensionObject
     }
 
     /**
-     * The record as a script sees it: its data with id, type and the moments.
+     * The record as an add-on sees it: its data with id, type and the moments.
      *
      * @return array<string, mixed>
      */

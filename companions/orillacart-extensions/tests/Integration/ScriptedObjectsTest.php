@@ -183,7 +183,7 @@ final class ScriptedObjectsTest extends RestTestCase
         $ticket = $this->record($this->call('open', ['Counted', 1]));
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
-        $added = $wpdb->prepare("UPDATE %i SET data = JSON_SET(data, '\$.priority', 8) WHERE id = %d", $wpdb->prefix . 'orillacart_extension_objects', $ticket['id']);
+        $added = $wpdb->prepare("UPDATE %i SET data = JSON_SET(data, '\$.priority', 8) WHERE id = %d", $wpdb->prefix . 'orillacart_addon_records', $ticket['id']);
         self::assertIsString($added);
         $wpdb->query($added);
 

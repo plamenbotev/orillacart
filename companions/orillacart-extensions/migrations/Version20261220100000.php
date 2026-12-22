@@ -14,9 +14,7 @@ use OrillaCart\Platform\Doctrine\Migration;
  */
 final class Version20261220100000 extends Migration
 {
-    private const array TABLES = [
-        'extension_objects' => 'version', 'extension_values' => 'version', 'package_files' => 'version', 'packages' => 'revision',
-    ];
+    private const array TABLES = ['package_files' => 'version', 'packages' => 'revision'];
 
     public function getDescription(): string
     {

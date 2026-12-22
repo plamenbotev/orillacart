@@ -7,7 +7,8 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Packages\Application\ExtensionJobHandler;
-use OrillaCart\Packages\Application\ObjectStore;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\RecordOwner;
 
 /**
  * What an extension keeps of a person that the shop cannot find, by a reference or by their email, is the
@@ -56,8 +57,8 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         $store = $container->get(ObjectStore::class);
         self::assertInstanceOf(ObjectStore::class, $store);
         [$theirs, $others] = self::saved($container, static fn(): array => [
-            $store->create('callers', 'caller', ['key' => 'ann at example.com', 'phone' => '555 0100'], ['key']),
-            $store->create('callers', 'caller', ['key' => 'bo at example.com', 'phone' => '555 0199'], ['key']),
+            $store->create(RecordOwner::script('callers'), 'caller', ['key' => 'ann at example.com', 'phone' => '555 0100'], ['key']),
+            $store->create(RecordOwner::script('callers'), 'caller', ['key' => 'bo at example.com', 'phone' => '555 0199'], ['key']),
         ]);
         self::assertIsInt($theirs['id']);
         self::assertIsInt($others['id']);
@@ -69,12 +70,12 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         self::tool('wp_privacy_personal_data_erasers')('Ann@Example.com', 1);
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
-        self::assertNotNull($store->find('callers', 'caller', $theirs['id']), 'the shop cannot find it: no reference, no email');
+        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $theirs['id']), 'the shop cannot find it: no reference, no email');
         self::assertSame(1, $jobs->pending(ExtensionJobHandler::TYPE), 'the extension is told, in a job');
 
         $this->work();
-        self::assertNull($store->find('callers', 'caller', $theirs['id']), 'and forgets what it knows of them');
-        self::assertNotNull($store->find('callers', 'caller', $others['id']));
+        self::assertNull($store->find(RecordOwner::script('callers'), 'caller', $theirs['id']), 'and forgets what it knows of them');
+        self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $others['id']));
         self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE));
     }
 

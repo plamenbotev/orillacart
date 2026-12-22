@@ -33,6 +33,8 @@ use OrillaCart\Packages\Domain\PackageRuleViolation;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Packages\Domain\PackageVersion;
 use OrillaCart\Packages\Domain\PackageVersions;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Dto\Compiled;
@@ -210,7 +212,7 @@ final readonly class PackageService implements StoppedExtensions
             $this->packages->save($package);
             // An index the version adds covers the records made before it.
             foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
-                $this->objects?->reindex($slug, $type, $fields);
+                $this->objects?->reindex(RecordOwner::script($slug), $type, $fields);
             }
         });
         // What is served follows what runs: its files are written once it is saved, and a file the new files no
@@ -236,12 +238,24 @@ final readonly class PackageService implements StoppedExtensions
         return $this->view($package, $this->compile($package), [], $filesNotRight);
     }
 
+    /**
+     * What the extension keeps: the records of its own objects.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function records(string $slug): array
+    {
+        $this->get($slug);
+
+        return $this->objects?->all(RecordOwner::script($slug)) ?? [];
+    }
+
     /** Removes the extension, its files and its records; its compiled class is left to the cache's next clearing. */
     public function uninstall(string $slug): void
     {
         $this->transactions->run(function () use ($slug): void {
             $package = $this->get($slug);
-            $this->objects?->forgetExtension($slug);
+            $this->objects?->forgetOwner(RecordOwner::script($slug));
             $this->runs?->forgetExtension($slug);
             $this->recordings?->forgetExtension($slug);
             $this->versions?->forget($package);

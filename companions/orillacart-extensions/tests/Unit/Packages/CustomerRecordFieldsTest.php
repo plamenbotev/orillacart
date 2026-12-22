@@ -6,8 +6,8 @@ namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageService;
+use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;

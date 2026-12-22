@@ -13,7 +13,8 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Downloads;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
-use OrillaCart\Packages\Application\ObjectStore;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Shared\Persistence\ChangedMeanwhile;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
@@ -444,9 +445,9 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertInstanceOf(ObjectStore::class, $store);
         $orders->markPaid($placed['number'], 'txn_erased_' . $placed['number']);
         $record = self::saved($container, static function () use ($store, $placed): array {
-            $store->setField('privacy-test', 'order', $placed['number'], 'gift_for', 'Grace');
+            $store->setField(RecordOwner::script('privacy-test'), 'order', $placed['number'], 'gift_for', 'Grace');
 
-            return $store->create('privacy-test', 'note', ['order' => ['$ref' => 'order', 'id' => $placed['number']], 'text' => 'Ada asked for gift wrap'], []);
+            return $store->create(RecordOwner::script('privacy-test'), 'note', ['order' => ['$ref' => 'order', 'id' => $placed['number']], 'text' => 'Ada asked for gift wrap'], []);
         });
         $this->actAs('administrator');
         self::assertSame([$placed['number']], array_column($this->rows($this->data($this->request('GET', '/orders?search=txn_erased_' . $placed['number']))['orders']), 'number'), 'found by its transaction id');
@@ -455,11 +456,11 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             $erased = $this->privacyCallback('wp_privacy_personal_data_erasers')('ada@example.com', 1);
             self::assertIsArray($erased);
 
-            self::assertNull($store->find('privacy-test', 'note', self::int($record['id'] ?? null)), 'the extension\'s record of the order');
-            self::assertSame([], $store->fieldsOf('privacy-test', 'order', $placed['number']), 'its fields on the order');
+            self::assertNull($store->find(RecordOwner::script('privacy-test'), 'note', self::int($record['id'] ?? null)), 'the extension\'s record of the order');
+            self::assertSame([], $store->fieldsOf(RecordOwner::script('privacy-test'), 'order', $placed['number']), 'its fields on the order');
             self::assertSame([], $this->rows($this->data($this->request('GET', '/orders?search=txn_erased_' . $placed['number']))['orders']), 'the transaction id stays, but finds no erased order');
         } finally {
-            self::saved($container, static fn() => $store->forgetExtension('privacy-test'));
+            self::saved($container, static fn() => $store->forgetOwner(RecordOwner::script('privacy-test')));
         }
     }
 

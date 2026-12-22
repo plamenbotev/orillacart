@@ -15,7 +15,7 @@ API join the parts. Why each part is as it is lives in [the designs](designs/); 
 | People | Customers, Reviews, Newsletter, Notifications |
 | Running the shop | Reports, Exchange (import and export), Jobs, Audit, Search, Settings, Setup, Translations, Geography, Forms |
 | Outward | Storefront (blocks and pages), Integrations (API keys, OAuth), Assistant (MCP for the shop's manager, [assistant.md](assistant.md)), Agents (UCP for shoppers' agents, [shoppers-agents.md](shoppers-agents.md)) |
-| Extensibility | Extension (the public API), Scripting (the extension language), Packages (installed extensions) |
+| Extensibility | Extension (the public API), Records (what add-ons keep), Scripting (the extension language), Packages (installed extensions) |
 | Base | Shared (what every module builds on), Platform (start-up and wiring) |
 
 ## Layers
@@ -64,7 +64,7 @@ the tiers below its own and, in its own tier, only those its rule names, so the 
 | 2. What is sold and to whom | Inventory, Catalog, Forms, Customers, Tax, Newsletter |
 | 3. Selling | Ordering, Payment, GiftCards, Coupons, Cart, Shipping |
 | 4. What follows from orders | Reports, Returns, Invoicing, Checkout, Notifications, Search, Exchange, Reviews, Integrations |
-| 5. The edges | Storefront, Scripting, Setup, Assistant, Agents, Packages |
+| 5. The edges | Storefront, Records, Scripting, Setup, Assistant, Agents, Packages |
 
 A lower module that needs something of a higher one declares an interface the higher one implements, or reacts to
 its events through an interface of its own (see below). There are no exceptions: a module that uses another it
@@ -213,6 +213,11 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
    [extension-scripts.md](extension-scripts.md) and [the guide](extension-scripts-guide.md).
 3. **Packages** (`src/Packages`): installing, versioning, uploading and exporting extensions as zips; their routes
    (limits, cache) and files. Their code in the browser runs in a worker inside a sandboxed frame, and draws there through the shop's script (design 83).
+
+4. **Records** (`src/Records`): the one store of what add-ons keep, which are script extensions and PHP plugins: objects
+   of their own (`addon_records`), and the values their queries go by and their fields on products, orders and customers
+   (`addon_fields`). Each call is for one owner (`RecordOwner`), whose kind is part of its key, so a script and a plugin
+   of the same name never meet. A person's export and erasure cover all of it (design 84).
 
 ## The browser's side
 

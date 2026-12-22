@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTests;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
+use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;

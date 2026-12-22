@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionLimits;
@@ -20,14 +21,17 @@ use OrillaCart\Packages\Application\Host\ShippingFunctions;
 use OrillaCart\Packages\Application\Host\TextFunctions;
 use OrillaCart\Packages\Application\Host\ViewFunctions;
 use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Application\ObjectStore;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
+use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
@@ -304,67 +308,67 @@ final class PackageHostMemoryTest extends TestCase
     private static function store(): ObjectStore
     {
         return new class implements ObjectStore {
-            public function create(string $extension, string $type, array $data, array $indexed): array
+            public function create(RecordOwner $owner, string $type, array $data, array $indexed): array
             {
                 return ['id' => 1] + $data;
             }
 
-            public function find(string $extension, string $type, int $id): ?array
+            public function find(RecordOwner $owner, string $type, int $id): ?array
             {
                 return null;
             }
 
-            public function update(string $extension, string $type, int $id, array $data, array $indexed): array
+            public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed): array
             {
                 return ['id' => $id] + $data;
             }
 
-            public function delete(string $extension, string $type, int $id): bool
+            public function delete(RecordOwner $owner, string $type, int $id): bool
             {
                 return false;
             }
 
-            public function query(string $extension, string $type, ObjectQuery $query): array
+            public function query(RecordOwner $owner, string $type, ObjectQuery $query): array
             {
                 return [['id' => 1]];
             }
 
-            public function count(string $extension, string $type, ObjectQuery $query): int
+            public function count(RecordOwner $owner, string $type, ObjectQuery $query): int
             {
                 return 0;
             }
 
-            public function page(string $extension, string $type, ObjectQuery $query): array
+            public function page(RecordOwner $owner, string $type, ObjectQuery $query): array
             {
                 return ['records' => [], 'next' => null, 'has_more' => false];
             }
 
-            public function increment(string $extension, string $type, int $id, string $field, int|float $by, array $indexed): ?array
+            public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?array
             {
                 return null;
             }
 
-            public function reindex(string $extension, string $type, array $indexed, int $most = 5000): int
+            public function reindex(RecordOwner $owner, string $type, array $indexed, int $most = 5000): int
             {
                 return 0;
             }
 
-            public function fieldValue(string $extension, string $kind, int $ownerId, string $field): mixed
+            public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
             {
                 return null;
             }
 
-            public function fieldsOf(string $extension, string $kind, int $ownerId): array
+            public function fieldsOf(RecordOwner $owner, string $kind, int $recordId): array
             {
                 return [];
             }
 
-            public function fieldsOfMany(string $extension, string $kind, array $ownerIds): array
+            public function fieldsOfMany(RecordOwner $owner, string $kind, array $recordIds): array
             {
                 return [];
             }
 
-            public function setField(string $extension, string $kind, int $ownerId, string $field, mixed $value): void {}
+            public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void {}
 
             public function exists(string $kind, int $id): bool
             {
@@ -381,9 +385,14 @@ final class PackageHostMemoryTest extends TestCase
                 return true;
             }
 
-            public function forgetExtension(string $extension): void {}
+            public function forgetOwner(RecordOwner $owner): void {}
 
-            public function holdingEmail(string $extension, string $email): array
+            public function holdingEmail(RecordOwner $owner, string $email): array
+            {
+                return [];
+            }
+
+            public function owners(): array
             {
                 return [];
             }
@@ -394,17 +403,17 @@ final class PackageHostMemoryTest extends TestCase
 
             public function forgetOrder(int $orderId): void {}
 
-            public function ofOrders(string $extension, array $orderIds): array
+            public function ofOrders(RecordOwner $owner, array $orderIds): array
             {
                 return [];
             }
 
-            public function ofCustomer(string $extension, int $customerId): array
+            public function ofCustomer(RecordOwner $owner, int $customerId): array
             {
                 return [];
             }
 
-            public function all(string $extension): array
+            public function all(RecordOwner $owner): array
             {
                 return [];
             }

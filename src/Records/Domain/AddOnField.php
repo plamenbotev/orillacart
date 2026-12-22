@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCart\Records\Domain;
 
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * One indexed value: of a field an extension declared on one of the shop's own records (`fields on product`),
- * or of an indexed field of an extension's object, so a query filters and sorts by it in the database. Text,
+ * One indexed value: of a field an add-on declared on one of the shop's own records (`fields on product` in a script),
+ * or of an indexed field of an add-on's object, so a query filters and sorts by it in the database. Text,
  * number and date columns, the one the field's kind fills.
  */
 #[ORM\Entity]
-#[ORM\Table(name: 'extension_values')]
-#[ORM\UniqueConstraint(name: 'extension_value_owner', columns: ['extension', 'kind', 'owner_id', 'field'])]
-#[ORM\Index(name: 'extension_value_text', columns: ['extension', 'kind', 'field', 'value_text'])]
-#[ORM\Index(name: 'extension_value_number', columns: ['extension', 'kind', 'field', 'value_number'])]
-#[ORM\Index(name: 'extension_value_date', columns: ['extension', 'kind', 'field', 'value_date'])]
-class ExtensionValue
+#[ORM\Table(name: 'addon_fields')]
+#[ORM\UniqueConstraint(name: 'addon_field_record', columns: ['owner', 'kind', 'record_id', 'field'])]
+#[ORM\Index(name: 'addon_field_text', columns: ['owner', 'kind', 'field', 'value_text'])]
+#[ORM\Index(name: 'addon_field_number', columns: ['owner', 'kind', 'field', 'value_number'])]
+#[ORM\Index(name: 'addon_field_date', columns: ['owner', 'kind', 'field', 'value_date'])]
+class AddOnField
 {
     public const string OBJECT = 'object';
     public const int MAX_TEXT = 191;
@@ -45,19 +45,23 @@ class ExtensionValue
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $value = null;
 
+    /** Whose it is, as RecordOwner::key() writes it. */
+    #[ORM\Column(length: RecordOwner::LONGEST)]
+    private string $owner;
+
     public function __construct(
-        #[ORM\Column(length: 40)]
-        private string $extension,
+        RecordOwner $owner,
         /** `object`, or the shop's kind: `product`, `order`, `customer`. */
         #[ORM\Column(length: 20)]
         private string $kind,
         /** The object's id, or the product's, order's or customer's. */
         #[ORM\Column]
-        private int $ownerId,
+        private int $recordId,
         #[ORM\Column(length: 60)]
         private string $field,
         mixed $value,
     ) {
+        $this->owner = $owner->key();
         $this->set($value);
     }
 
@@ -121,9 +125,9 @@ class ExtensionValue
         return $this->field;
     }
 
-    public function ownerId(): int
+    public function recordId(): int
     {
-        return $this->ownerId;
+        return $this->recordId;
     }
 
     public function value(): mixed

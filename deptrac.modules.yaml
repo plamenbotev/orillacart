@@ -119,6 +119,10 @@ deptrac:
       collectors:
         - type: directory
           value: 'src/Integrations/.*'
+    - name: Records
+      collectors:
+        - type: directory
+          value: 'src/Records/.*'
     - name: Storefront
       collectors:
         - type: directory
@@ -474,7 +478,26 @@ deptrac:
       - Coupons
       - Cart
       - Shipping
-    # Tier 5. The edges: pages, assistants, agents, extensions.
+    # Tier 5. The edges: pages, assistants, agents, extensions and what add-ons keep.
+    Records:
+      - Extension
+      - Jobs
+      - Geography
+      - Translations
+      - Settings
+      - Audit
+      - Inventory
+      - Catalog
+      - Forms
+      - Customers
+      - Tax
+      - Newsletter
+      - Ordering
+      - Payment
+      - GiftCards
+      - Coupons
+      - Cart
+      - Shipping
     Storefront:
       - Extension
       - Jobs
@@ -650,3 +673,4 @@ deptrac:
       - Integrations
       - Assistant
       - Scripting
+      - Records

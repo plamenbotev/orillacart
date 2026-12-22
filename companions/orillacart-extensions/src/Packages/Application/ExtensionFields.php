@@ -9,6 +9,8 @@ use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Packages\Application\Dto\FieldSection;
 use OrillaCart\Packages\Application\Dto\FieldSpec;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Extension\ExtensionFieldValues;
@@ -89,7 +91,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
     {
         $values = array_fill_keys($ids, []);
         foreach ($this->declared($owner) as $section) {
-            $stored = $ids === [] ? [] : $this->store->fieldsOfMany($section->extension, $owner, $ids);
+            $stored = $ids === [] ? [] : $this->store->fieldsOfMany(RecordOwner::script($section->extension), $owner, $ids);
             foreach ($ids as $id) {
                 $fields = [];
                 foreach ($section->fields as $field) {
@@ -135,7 +137,7 @@ final readonly class ExtensionFields implements ExtensionFieldValues
         // Every field checked first, then all of them saved, or none.
         $this->transactions->run(function () use ($checked, $extension, $owner, $id): void {
             foreach ($checked as $name => $value) {
-                $this->store->setField($extension, $owner, $id, $name, $value);
+                $this->store->setField(RecordOwner::script($extension), $owner, $id, $name, $value);
             }
         });
 

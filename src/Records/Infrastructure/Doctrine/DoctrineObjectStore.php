@@ -2,19 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Doctrine;
+namespace OrillaCart\Records\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use OrillaCart\Packages\Application\Dto\ObjectQuery;
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Application\ObjectStore;
-use OrillaCart\Packages\Domain\ExtensionObject;
-use OrillaCart\Packages\Domain\ExtensionValue;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Records\Application\Dto\ObjectQuery;
+use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Domain\AddOnField;
+use OrillaCart\Records\Domain\AddOnRecord;
+use OrillaCart\Records\Domain\RecordOwner;
+use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
@@ -25,17 +24,17 @@ use OrillaCart\Shared\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
 /**
- * The extensions' records in two tables: the objects with their data and references, and the indexed values the
+ * The add-ons' records in two tables: the objects with their data and references, and the indexed values the
  * queries filter and sort by, kept beside each write.
  */
 final readonly class DoctrineObjectStore implements ObjectStore
 {
     public function __construct(private EntityManagerInterface $entityManager, private ClockInterface $clock, private Transactions $transactions, private LoadedEntities $loaded) {}
 
-    public function create(string $extension, string $type, array $data, array $indexed): array
+    public function create(RecordOwner $owner, string $type, array $data, array $indexed): array
     {
         $this->referencesExist($data);
-        $object = new ExtensionObject($extension, $type, $data, $this->now());
+        $object = new AddOnRecord($owner, $type, $data, $this->now());
         $this->entityManager->persist($object);
         $this->entityManager->flush();
         $this->index($object, $indexed);
@@ -49,18 +48,18 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
     }
 
-    public function find(string $extension, string $type, int $id): ?array
+    public function find(RecordOwner $owner, string $type, int $id): ?array
     {
-        return $this->object($extension, $type, $id)?->toArray();
+        return $this->object($owner, $type, $id)?->toArray();
     }
 
-    public function update(string $extension, string $type, int $id, array $data, array $indexed): ?array
+    public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed): ?array
     {
         // The fields not given are kept as they are now, read under the row's lock as increment() reads them: an
         // earlier read of this request (the record found, then changed) may be older than another's increment, which
         // writing it back would undo. Another change or increment at once waits for this one's transaction. Locked at
         // the first read (PLAN 1070): read first, what this transaction read next (its index rows) was as before.
-        $object = $this->object($extension, $type, $id, true);
+        $object = $this->object($owner, $type, $id, true);
         if ($object === null) {
             return null;
         }
@@ -72,52 +71,52 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $object->toArray();
     }
 
-    public function delete(string $extension, string $type, int $id): bool
+    public function delete(RecordOwner $owner, string $type, int $id): bool
     {
-        $object = $this->object($extension, $type, $id);
+        $object = $this->object($owner, $type, $id);
         if ($object === null) {
             return false;
         }
         $this->entityManager->remove($object);
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
-            ->setParameter('e', $extension)->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $id)->execute();
-        $this->loaded->reread(ExtensionValue::class);
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.owner = :e AND v.kind = :k AND v.recordId = :id')
+            ->setParameter('e', $owner->key())->setParameter('k', AddOnField::OBJECT)->setParameter('id', $id)->execute();
+        $this->loaded->reread(AddOnField::class);
         $this->entityManager->flush();
 
         return true;
     }
 
-    public function query(string $extension, string $type, ObjectQuery $query): array
+    public function query(RecordOwner $owner, string $type, ObjectQuery $query): array
     {
-        return $this->page($extension, $type, $query)['records'];
+        return $this->page($owner, $type, $query)['records'];
     }
 
-    public function page(string $extension, string $type, ObjectQuery $query): array
+    public function page(RecordOwner $owner, string $type, ObjectQuery $query): array
     {
-        $builder = $this->filtered($extension, $type, $query);
+        $builder = $this->filtered($owner, $type, $query);
         $keys = $this->sorted($builder, $query);
         if ($query->cursor !== null) {
             if (\count($query->cursor) !== \count($keys)) {
-                throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+                throw new RecordRefused(ObjectQuery::NO_CURSOR);
             }
             $this->after($builder, $keys, $query->cursor, $query->descending);
         }
-        /** @var list<array<int|string, mixed>|ExtensionObject> $rows */
+        /** @var list<array<int|string, mixed>|AddOnRecord> $rows */
         $rows = $builder->setMaxResults($query->limit + 1)->getQuery()->getResult();
         $more = \count($rows) > $query->limit;
         $rows = \array_slice($rows, 0, $query->limit);
         $records = [];
         $last = null;
         foreach ($rows as $row) {
-            $object = $row instanceof ExtensionObject ? $row : $row[0];
-            \assert($object instanceof ExtensionObject);
+            $object = $row instanceof AddOnRecord ? $row : $row[0];
+            \assert($object instanceof AddOnRecord);
             $records[] = $object->toArray();
             $last = [$object, \is_array($row) ? $row : []];
         }
         $next = null;
         if ($more && $last !== null) {
             [$object, $scalars] = $last;
-            $next = ObjectDefinitions::nextCursor($query->orderBy, match ($query->orderBy) {
+            $next = ObjectQuery::cursorAfter($query->orderBy, match ($query->orderBy) {
                 'id' => [$object->id()],
                 'created_at', 'updated_at' => [$object->toArray()[$query->orderBy], $object->id()],
                 default => [self::numberKey($scalars['sortNumber'] ?? null), self::textKey($scalars['sortText'] ?? null), $object->id()],
@@ -143,8 +142,8 @@ final readonly class DoctrineObjectStore implements ObjectStore
         };
         if (\count($keys) === 3) {
             // Null values sort first, as the cursor reads them: what the COALESCEs make of them.
-            $builder->leftJoin(ExtensionValue::class, 's', 'WITH', 's.extension = o.extension AND s.kind = :objectKind AND s.ownerId = o.id AND s.field = :sortField')
-                ->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter('sortField', $query->orderBy)
+            $builder->leftJoin(AddOnField::class, 's', 'WITH', 's.owner = o.owner AND s.kind = :objectKind AND s.recordId = o.id AND s.field = :sortField')
+                ->setParameter('objectKind', AddOnField::OBJECT)->setParameter('sortField', $query->orderBy)
                 ->addSelect('s.valueNumber AS sortNumber', 's.valueText AS sortText')
                 // DQL orders by a path or an alias, not by COALESCE: the keys as hidden aliases.
                 ->addSelect(self::NUMBER_KEY . ' AS HIDDEN sortNumberKey', self::TEXT_KEY . ' AS HIDDEN sortTextKey');
@@ -195,7 +194,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
                 try {
                     $value = ShopTime::kept(\is_string($value) ? $value : '@0')->setTimezone(new \DateTimeZone('UTC'));
                 } catch (\Exception) {
-                    throw new ScriptError('"after" is the `next` of a page of the same query, or an id.');
+                    throw new RecordRefused(ObjectQuery::NO_CURSOR);
                 }
             } elseif ($key === 'o.id') {
                 $value = \is_int($value) ? $value : 0;
@@ -208,24 +207,24 @@ final readonly class DoctrineObjectStore implements ObjectStore
         }
     }
 
-    public function count(string $extension, string $type, ObjectQuery $query): int
+    public function count(RecordOwner $owner, string $type, ObjectQuery $query): int
     {
-        $count = $this->filtered($extension, $type, $query)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
+        $count = $this->filtered($owner, $type, $query)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
 
         return is_numeric($count) ? (int) $count : 0;
     }
 
-    public function increment(string $extension, string $type, int $id, string $field, int|float $by, array $indexed): ?array
+    public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?array
     {
         $connection = $this->entityManager->getConnection();
-        $table = $this->entityManager->getClassMetadata(ExtensionObject::class)->getTableName();
+        $table = $this->entityManager->getClassMetadata(AddOnRecord::class)->getTableName();
         // In the caller's transaction, the shop's (PLAN 1173): the row's lock holds until that work is kept or undone,
         // and the sum is kept or undone with it. A transaction of its own here was a savepoint inside the caller's at
         // best, and outside one a sum kept whatever became of the work it was part of.
         Contract::holds($this->transactions->isOpen(), 'objects.increment() adds inside the shop\'s transaction: run it in Transactions::run().');
         // The row locked at the first read, while it is read and written: another run adding at once waits, then
         // adds to this, and what is read after it (the object, its index rows) is as that run left it (PLAN 1070).
-        $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? AND extension = ? AND type = ? FOR UPDATE", [$id, $extension, $type]);
+        $json = $connection->fetchOne("SELECT data FROM {$table} WHERE id = ? AND owner = ? AND type = ? FOR UPDATE", [$id, $owner->key(), $type]);
         if ($json === false) {
             return null;
         }
@@ -233,16 +232,16 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $data = \is_array($data) ? $data : [];
         $current = $data[$field] ?? 0;
         if (!\is_int($current) && !\is_float($current)) {
-            throw new ScriptError(\sprintf('"%s" is not a number to add to.', $field));
+            throw new RecordRefused('"%s" is not a number to add to.', values: [$field]);
         }
         $sum = $current + $by;
         if (\is_float($sum) && !is_finite($sum)) {
-            throw new ScriptError('The number is too large');
+            throw new RecordRefused('The number is too large');
         }
         $data[$field] = $sum;
         // The version moves with it, so a save of a copy read before this is refused, not written over it.
         $connection->executeStatement("UPDATE {$table} SET data = ?, updated_at = ?, version = version + 1 WHERE id = ?", [(string) json_encode($data), UtcDateTimeType::text($this->now()), $id]);
-        $object = $this->object($extension, $type, $id);
+        $object = $this->object($owner, $type, $id);
         if ($object === null) {
             return null;
         }
@@ -252,13 +251,13 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $object->toArray();
     }
 
-    public function reindex(string $extension, string $type, array $indexed, int $most = 5000): int
+    public function reindex(RecordOwner $owner, string $type, array $indexed, int $most = 5000): int
     {
         $done = [];
         foreach ($indexed as $field) {
-            /** @var list<ExtensionObject> $missing */
-            $missing = $this->entityManager->createQuery('SELECT o FROM ' . ExtensionObject::class . ' o WHERE o.extension = :e AND o.type = :t AND NOT EXISTS (SELECT v.id FROM ' . ExtensionValue::class . ' v WHERE v.extension = o.extension AND v.kind = :k AND v.ownerId = o.id AND v.field = :f) ORDER BY o.id')
-                ->setParameter('e', $extension)->setParameter('t', $type)->setParameter('k', ExtensionValue::OBJECT)->setParameter('f', $field)
+            /** @var list<AddOnRecord> $missing */
+            $missing = $this->entityManager->createQuery('SELECT o FROM ' . AddOnRecord::class . ' o WHERE o.owner = :e AND o.type = :t AND NOT EXISTS (SELECT v.id FROM ' . AddOnField::class . ' v WHERE v.owner = o.owner AND v.kind = :k AND v.recordId = o.id AND v.field = :f) ORDER BY o.id')
+                ->setParameter('e', $owner->key())->setParameter('t', $type)->setParameter('k', AddOnField::OBJECT)->setParameter('f', $field)
                 ->setMaxResults(max(1, $most - \count($done)))->getResult();
             foreach ($missing as $object) {
                 if (!isset($done[$object->id()])) {
@@ -274,36 +273,36 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return \count($done);
     }
 
-    public function fieldValue(string $extension, string $kind, int $ownerId, string $field): mixed
+    public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
     {
-        $value = $this->entityManager->getRepository(ExtensionValue::class)->findOneBy(['extension' => $extension, 'kind' => $kind, 'ownerId' => $ownerId, 'field' => $field]);
+        $value = $this->entityManager->getRepository(AddOnField::class)->findOneBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordId, 'field' => $field]);
 
         return $value?->value();
     }
 
-    public function fieldsOf(string $extension, string $kind, int $ownerId): array
+    public function fieldsOf(RecordOwner $owner, string $kind, int $recordId): array
     {
         $fields = [];
-        foreach ($this->entityManager->getRepository(ExtensionValue::class)->findBy(['extension' => $extension, 'kind' => $kind, 'ownerId' => $ownerId]) as $value) {
+        foreach ($this->entityManager->getRepository(AddOnField::class)->findBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordId]) as $value) {
             $fields[$value->field()] = $value->value();
         }
 
         return $fields;
     }
 
-    public function fieldsOfMany(string $extension, string $kind, array $ownerIds): array
+    public function fieldsOfMany(RecordOwner $owner, string $kind, array $recordIds): array
     {
         $fields = [];
-        foreach ($this->entityManager->getRepository(ExtensionValue::class)->findBy(['extension' => $extension, 'kind' => $kind, 'ownerId' => $ownerIds]) as $value) {
-            $fields[$value->ownerId()][$value->field()] = $value->value();
+        foreach ($this->entityManager->getRepository(AddOnField::class)->findBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordIds]) as $value) {
+            $fields[$value->recordId()][$value->field()] = $value->value();
         }
 
         return $fields;
     }
 
-    public function setField(string $extension, string $kind, int $ownerId, string $field, mixed $value): void
+    public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void
     {
-        $row = $this->entityManager->getRepository(ExtensionValue::class)->findOneBy(['extension' => $extension, 'kind' => $kind, 'ownerId' => $ownerId, 'field' => $field]);
+        $row = $this->entityManager->getRepository(AddOnField::class)->findOneBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordId, 'field' => $field]);
         if ($value === null) {
             if ($row !== null) {
                 $this->entityManager->remove($row);
@@ -313,7 +312,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
             return;
         }
         if ($row === null) {
-            $row = new ExtensionValue($extension, $kind, $ownerId, $field, $value);
+            $row = new AddOnField($owner, $kind, $recordId, $field, $value);
             $this->entityManager->persist($row);
         } else {
             $row->set($value);
@@ -357,9 +356,9 @@ final readonly class DoctrineObjectStore implements ObjectStore
      */
     private function referencesExist(array $data): void
     {
-        foreach (ExtensionObject::references($data) as $field => [$kind, $id]) {
+        foreach (AddOnRecord::references($data) as $field => [$kind, $id]) {
             if (($kind === 'product' || $kind === 'order') && !$this->exists($kind, $id)) {
-                throw new ScriptError(\sprintf('There is no %s %d in this shop: the record\'s "%s" is one of the shop\'s %ss.', $kind, $id, $field, $kind));
+                throw new RecordRefused('There is no %s %d in this shop: the record\'s "%s" is one of the shop\'s %ss.', values: [$kind, $id, $field, $kind]);
             }
         }
     }
@@ -371,60 +370,69 @@ final readonly class DoctrineObjectStore implements ObjectStore
             'order' => 'orders',
             default => throw new \InvalidArgumentException(\sprintf('No table keeps the shop\'s %ss.', $kind)),
         };
-        $prefix = substr($this->entityManager->getClassMetadata(ExtensionObject::class)->getTableName(), 0, -\strlen('extension_objects'));
+        $prefix = substr($this->entityManager->getClassMetadata(AddOnRecord::class)->getTableName(), 0, -\strlen('addon_records'));
 
         return $this->entityManager->getConnection()->fetchOne('SELECT 1 FROM ' . $prefix . $table . ' WHERE id = ?', [$id]) !== false;
     }
 
-    public function forgetExtension(string $extension): void
+    public function forgetOwner(RecordOwner $owner): void
     {
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e')->setParameter('e', $extension)->execute();
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionObject::class . ' o WHERE o.extension = :e')->setParameter('e', $extension)->execute();
-        $this->loaded->reread(ExtensionValue::class, ExtensionObject::class);
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.owner = :e')->setParameter('e', $owner->key())->execute();
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnRecord::class . ' o WHERE o.owner = :e')->setParameter('e', $owner->key())->execute();
+        $this->loaded->reread(AddOnField::class, AddOnRecord::class);
+    }
+
+    public function owners(): array
+    {
+        $records = $this->entityManager->getClassMetadata(AddOnRecord::class)->getTableName();
+        $fields = $this->entityManager->getClassMetadata(AddOnField::class)->getTableName();
+        $keys = $this->entityManager->getConnection()->fetchFirstColumn("SELECT DISTINCT owner FROM {$records} UNION SELECT DISTINCT owner FROM {$fields} ORDER BY owner");
+
+        return array_map(RecordOwner::of(...), array_values(array_filter($keys, \is_string(...))));
     }
 
     public function forgetCustomer(int $customerId): void
     {
         $this->forgetReferring('customer', $customerId);
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :c')->setParameter('k', 'customer')->setParameter('c', $customerId)->execute();
-        $this->loaded->reread(ExtensionValue::class);
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :c')->setParameter('k', 'customer')->setParameter('c', $customerId)->execute();
+        $this->loaded->reread(AddOnField::class);
     }
 
     public function forgetOrder(int $orderId): void
     {
         $this->forgetReferring('order', $orderId);
-        $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.kind = :k AND v.ownerId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
-        $this->loaded->reread(ExtensionValue::class);
+        $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :o')->setParameter('k', 'order')->setParameter('o', $orderId)->execute();
+        $this->loaded->reread(AddOnField::class);
     }
 
-    public function holdingEmail(string $extension, string $email): array
+    public function holdingEmail(RecordOwner $owner, string $email): array
     {
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->holding($extension, $email));
+        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->holding($owner, $email));
     }
 
     public function forgetHoldingEmail(string $email): void
     {
         $this->forgetObjects($this->holding(null, $email));
-        // The extensions' fields on the shop's records: a text or a list that holds the address.
-        $values = $this->entityManager->getClassMetadata(ExtensionValue::class);
-        $ids = $this->idsHolding($values->getTableName(), [$values->getColumnName('valueText'), $values->getColumnName('value')], $email, $values->getColumnName('kind') . ' <> ?', [ExtensionValue::OBJECT]);
+        // The add-ons' fields on the shop's records: a text or a list that holds the address.
+        $values = $this->entityManager->getClassMetadata(AddOnField::class);
+        $ids = $this->idsHolding($values->getTableName(), [$values->getColumnName('valueText'), $values->getColumnName('value')], $email, $values->getColumnName('kind') . ' <> ?', [AddOnField::OBJECT]);
         foreach (array_chunk($ids, 500) as $chunk) {
             $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $values->getTableName() . ' WHERE id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
         }
-        $this->loaded->reread(ExtensionValue::class);
+        $this->loaded->reread(AddOnField::class);
     }
 
     /**
      * The records whose fields hold the email: the database chooses the rows worth reading, the text read decides.
      *
-     * @return list<ExtensionObject>
+     * @return list<AddOnRecord>
      */
-    private function holding(?string $extension, string $email): array
+    private function holding(?RecordOwner $owner, string $email): array
     {
-        $objects = $this->entityManager->getClassMetadata(ExtensionObject::class);
-        $ids = $this->idsHolding($objects->getTableName(), [$objects->getColumnName('data')], $email, $extension === null ? null : $objects->getColumnName('extension') . ' = ?', $extension === null ? [] : [$extension]);
-        /** @var list<ExtensionObject> $found */
-        $found = $ids === [] ? [] : $this->entityManager->getRepository(ExtensionObject::class)->findBy(['id' => $ids], ['id' => 'ASC']);
+        $objects = $this->entityManager->getClassMetadata(AddOnRecord::class);
+        $ids = $this->idsHolding($objects->getTableName(), [$objects->getColumnName('data')], $email, $owner === null ? null : $objects->getColumnName('owner') . ' = ?', $owner === null ? [] : [$owner->key()]);
+        /** @var list<AddOnRecord> $found */
+        $found = $ids === [] ? [] : $this->entityManager->getRepository(AddOnRecord::class)->findBy(['id' => $ids], ['id' => 'ASC']);
 
         return $found;
     }
@@ -456,21 +464,21 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $ids;
     }
 
-    /** The records, of every extension, that name the customer or order in any of their fields, with their values. */
+    /** The records, of every owner, that name the customer or order in any of their fields, with their values. */
     private function forgetReferring(string $kind, int $id): void
     {
         $this->forgetObjects($this->referring(null, $kind, [$id]));
     }
 
-    /** @param list<ExtensionObject> $objects */
+    /** @param list<AddOnRecord> $objects */
     private function forgetObjects(array $objects): void
     {
         foreach ($objects as $object) {
-            $this->entityManager->createQuery('DELETE FROM ' . ExtensionValue::class . ' v WHERE v.extension = :e AND v.kind = :k AND v.ownerId = :id')
-                ->setParameter('e', $object->extension())->setParameter('k', ExtensionValue::OBJECT)->setParameter('id', $object->id())->execute();
+            $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.owner = :e AND v.kind = :k AND v.recordId = :id')
+                ->setParameter('e', $object->owner()->key())->setParameter('k', AddOnField::OBJECT)->setParameter('id', $object->id())->execute();
             $this->entityManager->remove($object);
         }
-        $this->loaded->reread(ExtensionValue::class);
+        $this->loaded->reread(AddOnField::class);
         $this->entityManager->flush();
     }
 
@@ -480,43 +488,43 @@ final readonly class DoctrineObjectStore implements ObjectStore
      *
      * @param list<int> $ids
      *
-     * @return list<ExtensionObject>
+     * @return list<AddOnRecord>
      */
-    private function referring(?string $extension, string $kind, array $ids): array
+    private function referring(?RecordOwner $owner, string $kind, array $ids): array
     {
         if ($ids === []) {
             return [];
         }
-        $builder = $this->entityManager->createQueryBuilder()->select('o')->from(ExtensionObject::class, 'o')
-            ->where("o.{$kind}Id IN (:ids) OR o.id IN (SELECT r.ownerId FROM " . ExtensionValue::class . ' r WHERE r.extension = o.extension AND r.kind = :objectKind AND r.valueText = :reference AND r.valueNumber IN (:numbers))')
-            ->setParameter('ids', $ids)->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter('reference', ExtensionValue::REFERENCE . $kind)
+        $builder = $this->entityManager->createQueryBuilder()->select('o')->from(AddOnRecord::class, 'o')
+            ->where("o.{$kind}Id IN (:ids) OR o.id IN (SELECT r.recordId FROM " . AddOnField::class . ' r WHERE r.owner = o.owner AND r.kind = :objectKind AND r.valueText = :reference AND r.valueNumber IN (:numbers))')
+            ->setParameter('ids', $ids)->setParameter('objectKind', AddOnField::OBJECT)->setParameter('reference', AddOnField::REFERENCE . $kind)
             ->setParameter('numbers', array_map(static fn(int $id): string => number_format($id, 4, '.', ''), $ids))
             ->orderBy('o.id', 'ASC');
-        if ($extension !== null) {
-            $builder->andWhere('o.extension = :extension')->setParameter('extension', $extension);
+        if ($owner !== null) {
+            $builder->andWhere('o.owner = :owner')->setParameter('owner', $owner->key());
         }
-        /** @var list<ExtensionObject> $objects */
+        /** @var list<AddOnRecord> $objects */
         $objects = $builder->getQuery()->getResult();
 
         return $objects;
     }
 
-    public function ofOrders(string $extension, array $orderIds): array
+    public function ofOrders(RecordOwner $owner, array $orderIds): array
     {
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->referring($extension, 'order', array_values($orderIds)));
+        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->referring($owner, 'order', array_values($orderIds)));
     }
 
-    public function ofCustomer(string $extension, int $customerId): array
+    public function ofCustomer(RecordOwner $owner, int $customerId): array
     {
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $this->referring($extension, 'customer', [$customerId]));
+        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $this->referring($owner, 'customer', [$customerId]));
     }
 
-    public function all(string $extension): array
+    public function all(RecordOwner $owner): array
     {
-        /** @var list<ExtensionObject> $objects */
-        $objects = $this->entityManager->getRepository(ExtensionObject::class)->findBy(['extension' => $extension], ['id' => 'ASC']);
+        /** @var list<AddOnRecord> $objects */
+        $objects = $this->entityManager->getRepository(AddOnRecord::class)->findBy(['owner' => $owner->key()], ['id' => 'ASC']);
 
-        return array_map(static fn(ExtensionObject $object): array => $object->toArray(), $objects);
+        return array_map(static fn(AddOnRecord $object): array => $object->toArray(), $objects);
     }
 
     private static function json(mixed $value): string
@@ -526,13 +534,13 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $json === false ? '' : $json;
     }
 
-    private function object(string $extension, string $type, int $id, bool $lock = false): ?ExtensionObject
+    private function object(RecordOwner $owner, string $type, int $id, bool $lock = false): ?AddOnRecord
     {
         if (!$lock) {
-            return $this->entityManager->getRepository(ExtensionObject::class)->findOneBy(['id' => $id, 'extension' => $extension, 'type' => $type]);
+            return $this->entityManager->getRepository(AddOnRecord::class)->findOneBy(['id' => $id, 'owner' => $owner->key(), 'type' => $type]);
         }
-        return LockedReads::one($this->entityManager, ExtensionObject::class, $this->entityManager->createQuery('SELECT o FROM ' . ExtensionObject::class . ' o WHERE o.id = :id AND o.extension = :e AND o.type = :t')
-            ->setParameter('id', $id)->setParameter('e', $extension)->setParameter('t', $type));
+        return LockedReads::one($this->entityManager, AddOnRecord::class, $this->entityManager->createQuery('SELECT o FROM ' . AddOnRecord::class . ' o WHERE o.id = :id AND o.owner = :e AND o.type = :t')
+            ->setParameter('id', $id)->setParameter('e', $owner->key())->setParameter('t', $type));
     }
 
     /**
@@ -541,18 +549,18 @@ final readonly class DoctrineObjectStore implements ObjectStore
      *
      * @param list<string> $indexed
      */
-    private function index(ExtensionObject $object, array $indexed): void
+    private function index(AddOnRecord $object, array $indexed): void
     {
         $data = $object->data();
         $rows = [];
-        foreach ($this->entityManager->getRepository(ExtensionValue::class)->findBy(['extension' => $object->extension(), 'kind' => ExtensionValue::OBJECT, 'ownerId' => $object->id()]) as $row) {
+        foreach ($this->entityManager->getRepository(AddOnField::class)->findBy(['owner' => $object->owner()->key(), 'kind' => AddOnField::OBJECT, 'recordId' => $object->id()]) as $row) {
             $rows[$row->field()] = $row;
         }
         foreach ($indexed as $field) {
             $value = $data[$field] ?? null;
             $row = $rows[$field] ?? null;
             if ($row === null) {
-                $row = new ExtensionValue($object->extension(), ExtensionValue::OBJECT, $object->id(), $field, null);
+                $row = new AddOnField($object->owner(), AddOnField::OBJECT, $object->id(), $field, null);
                 $this->entityManager->persist($row);
             }
             if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
@@ -566,11 +574,11 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->flush();
     }
 
-    private function filtered(string $extension, string $type, ObjectQuery $query): QueryBuilder
+    private function filtered(RecordOwner $owner, string $type, ObjectQuery $query): QueryBuilder
     {
-        $builder = $this->entityManager->createQueryBuilder()->select('o')->from(ExtensionObject::class, 'o')
-            ->where('o.extension = :extension')->andWhere('o.type = :type')
-            ->setParameter('extension', $extension)->setParameter('type', $type);
+        $builder = $this->entityManager->createQueryBuilder()->select('o')->from(AddOnRecord::class, 'o')
+            ->where('o.owner = :owner')->andWhere('o.type = :type')
+            ->setParameter('owner', $owner->key())->setParameter('type', $type);
         foreach ($query->where as $index => [$field, $operator, $value, $kind]) {
             $parameter = 'w' . $index;
             if ($kind === 'id' || $kind === 'moment') {
@@ -578,14 +586,14 @@ final readonly class DoctrineObjectStore implements ObjectStore
                 $convert = $kind === 'id' ? self::id(...) : static fn(mixed $v): \DateTimeImmutable => self::moment($field, $v);
             } else {
                 $alias = 'f' . $index;
-                $builder->join(ExtensionValue::class, $alias, 'WITH', "{$alias}.extension = o.extension AND {$alias}.kind = :objectKind AND {$alias}.ownerId = o.id AND {$alias}.field = :{$parameter}f")
-                    ->setParameter('objectKind', ExtensionValue::OBJECT)->setParameter($parameter . 'f', $field);
+                $builder->join(AddOnField::class, $alias, 'WITH', "{$alias}.owner = o.owner AND {$alias}.kind = :objectKind AND {$alias}.recordId = o.id AND {$alias}.field = :{$parameter}f")
+                    ->setParameter('objectKind', AddOnField::OBJECT)->setParameter($parameter . 'f', $field);
                 // The column follows the field's declared kind, as the value was indexed: "2" in a text field is text.
                 [$column, $convert] = match (true) {
-                    \in_array($kind, ObjectDefinitions::REFERENCES, true) => ["{$alias}.valueNumber", static fn(mixed $v): string => number_format(self::id($v), 4, '.', '')],
+                    \in_array($kind, ObjectQuery::REFERENCES, true) => ["{$alias}.valueNumber", static fn(mixed $v): string => number_format(self::id($v), 4, '.', '')],
                     \in_array($kind, ['number', 'money', 'boolean'], true) => ["{$alias}.valueNumber", self::number(...)],
                     \in_array($kind, ['date', 'datetime'], true) => ["{$alias}.valueDate", static fn(mixed $v): \DateTimeImmutable => self::moment($field, $v)],
-                    default => ["{$alias}.valueText", static fn(mixed $v): string => ExtensionValue::indexedText(\is_string($v) ? $v : (\is_scalar($v) ? Ops::text($v) : self::json($v)))],
+                    default => ["{$alias}.valueText", static fn(mixed $v): string => AddOnField::indexedText(\is_string($v) ? $v : self::json($v))],
                 };
             }
             if ($value === null) {
@@ -616,7 +624,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
     private static function number(mixed $value): string
     {
         $number = \is_array($value) ? ($value['$money'] ?? ($value['id'] ?? 0)) : $value;
-        $number = \is_bool($number) ? (int) $number : (is_numeric($number) ? (float) $number : (Ops::truthy($number) ? 1 : 0));
+        $number = \is_bool($number) ? (int) $number : (is_numeric($number) ? (float) $number : (\in_array($number, ['', []], true) ? 0 : 1));
 
         return number_format($number, 4, '.', '');
     }
@@ -633,7 +641,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
             // A number or an empty text is no date: it was 1970, or now, and matched everything or nothing.
             return \is_string($value) && trim($value) !== '' ? new \DateTimeImmutable($value, $utc)->setTimezone($utc) : throw new \InvalidArgumentException('not a date');
         } catch (\Exception) {
-            throw new ScriptError(\sprintf('The field "%s" is compared with a date, not "%s".', $field, \is_scalar($value) ? (string) $value : Ops::kind($value)));
+            throw new RecordRefused('The field "%s" is compared with a date, not "%s".', values: [$field, \is_scalar($value) ? (string) $value : get_debug_type($value)]);
         }
     }
 }

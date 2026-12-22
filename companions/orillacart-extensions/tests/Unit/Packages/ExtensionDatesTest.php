@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Packages;
 
 use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Domain\ExtensionValue;
+use OrillaCart\Records\Domain\AddOnField;
+use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Domain\ScriptError;
 use PHPUnit\Framework\TestCase;
 
@@ -49,17 +50,17 @@ final class ExtensionDatesTest extends TestCase
 
     public function testAMomentIsIndexedInUtc(): void
     {
-        $indexed = static function (ExtensionValue $value): ?\DateTimeImmutable {
-            $date = new \ReflectionProperty(ExtensionValue::class, 'valueDate')->getValue($value);
+        $indexed = static function (AddOnField $value): ?\DateTimeImmutable {
+            $date = new \ReflectionProperty(AddOnField::class, 'valueDate')->getValue($value);
 
             return $date instanceof \DateTimeImmutable ? $date : null;
         };
 
-        $moment = $indexed(new ExtensionValue('x', ExtensionValue::OBJECT, 1, 'due', '2026-12-19T10:00:00+02:00'));
+        $moment = $indexed(new AddOnField(RecordOwner::script('x'), AddOnField::OBJECT, 1, 'due', '2026-12-19T10:00:00+02:00'));
         self::assertNotNull($moment);
         // Doctrine writes the wall clock: it must be UTC's.
         self::assertSame('2026-12-19 08:00:00', $moment->format('Y-m-d H:i:s'));
-        $day = $indexed(new ExtensionValue('x', ExtensionValue::OBJECT, 1, 'day', '2026-12-19'));
+        $day = $indexed(new AddOnField(RecordOwner::script('x'), AddOnField::OBJECT, 1, 'day', '2026-12-19'));
         self::assertSame('2026-12-19 00:00:00 UTC', $day?->format('Y-m-d H:i:s T'));
     }
 
