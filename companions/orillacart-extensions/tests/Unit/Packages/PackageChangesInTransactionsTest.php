@@ -15,7 +15,6 @@ use OrillaCart\Packages\Application\RunLog;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Dto\TestResult;
 use OrillaCart\Scripting\Application\Host\Builtins;
@@ -137,12 +136,9 @@ final class PackageChangesInTransactionsTest extends TestCase
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
-        $objects = self::createStub(ObjectStore::class);
-        $objects->method('isolated')->willReturnCallback(static fn(\Closure $work): mixed => $work());
-        $objects->method('intact')->willReturn(true);
         $this->logged->exchangeArray([]);
 
-        $result = new RolledBackTests($objects)->forARun()(function () use ($runner, $loaded): TestResult {
+        $result = new RolledBackTests($this->transactions)->forARun()(function () use ($runner, $loaded): TestResult {
             $this->transactions->run(function () use ($runner, $loaded): void {
                 try {
                     $runner->run($loaded, 'fn_boom', []);

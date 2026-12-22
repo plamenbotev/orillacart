@@ -50,9 +50,9 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
     }
 
-    public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
+    public function find(RecordOwner $owner, string $type, int $id, bool $lock = false): ?StoredRecord
     {
-        $object = $this->object($owner, $type, $id);
+        $object = $this->object($owner, $type, $id, $lock);
 
         return $object === null ? null : self::stored($object);
     }
@@ -326,34 +326,6 @@ final readonly class DoctrineObjectStore implements ObjectStore
             $row->set($value);
         }
         $this->entityManager->flush();
-    }
-
-    public function isolated(\Closure $work): mixed
-    {
-        // A transaction of the shop's (PLAN 1173), the only kind that opens one, undone whatever the work did: what
-        // the shop does at a rollback (the entity manager and WordPress's cache let go of what they held, the work
-        // for afterwards runs) is done for a test's too.
-        $done = null;
-        try {
-            $this->transactions->run(static function () use ($work, &$done): never {
-                $done = [$work()];
-
-                throw new UndoneOnPurpose();
-            });
-        } catch (UndoneOnPurpose) {
-        } finally {
-            $this->entityManager->clear();
-        }
-        if ($done === null) {
-            throw new \LogicException('The isolated work was not run.');
-        }
-
-        return $done[0];
-    }
-
-    public function intact(): bool
-    {
-        return $this->entityManager->isOpen();
     }
 
     /**

@@ -278,7 +278,6 @@ use OrillaCart\Platform\WordPress\WordPressIntegration;
 use OrillaCart\Platform\WordPress\WordPressLanguages;
 use OrillaCart\Platform\WordPress\WordPressShopManagers;
 use OrillaCart\Platform\WordPress\WordPressUserNames;
-use OrillaCart\Records\Application\DeclaresFields;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Application\RecordFields;
 use OrillaCart\Records\Application\RecordFieldWriting;
@@ -670,7 +669,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(StoreCredit::class, GiftCardService::class);
     $services->alias(ObjectStore::class, DoctrineObjectStore::class)->public();
     // Without the extensions companion no extension declares fields; it answers instead (design 81).
-    $services->set(RecordFields::class)->args(['$sources' => tagged_iterator(DeclaresFields::FIELDS_TAG)])->public();
+    $services->set(RecordFields::class)->public();
     $services->alias(ExtensionFieldValues::class, RecordFields::class);
     // Built when first asked for: the search index is built from the add-ons' fields too.
     $services->set(RecordFieldWriting::class)->arg('$indexing', service_closure(SearchIndexing::class));

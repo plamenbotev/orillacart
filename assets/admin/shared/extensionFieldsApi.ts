@@ -21,7 +21,6 @@ export interface FieldSpec {
 	kind: string;
 	label: string;
 	help: string | null;
-	required: boolean;
 	default: unknown;
 	/** The choices of a `choice`. */
 	of: string[];

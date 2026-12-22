@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Dto\TestResult;
 use OrillaCart\Scripting\Application\TestIsolation;
+use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * Each test in a transaction of the shop's database that is rolled back after it, with the object cache put back
@@ -14,15 +14,19 @@ use OrillaCart\Scripting\Application\TestIsolation;
  */
 final readonly class RolledBackTests implements TestIsolation
 {
-    public function __construct(private ObjectStore $objects, private ?RolledBackCaches $caches = null) {}
+    public function __construct(private Transactions $transactions, private ?RolledBackCaches $caches = null) {}
 
     public function forARun(): callable
     {
         // Once the shop's database refused a write, it takes no more in this request: the tests after are not run.
-        return new class ($this->objects, $this->caches) {
+        return new class ($this->undone(...), fn(): bool => self::writes($this->transactions), $this->caches) {
             private ?string $broken = null;
 
-            public function __construct(private readonly ObjectStore $objects, private readonly ?RolledBackCaches $caches) {}
+            /**
+             * @param \Closure(\Closure(): TestResult): TestResult $undone
+             * @param \Closure(): bool                              $writes
+             */
+            public function __construct(private readonly \Closure $undone, private readonly \Closure $writes, private readonly ?RolledBackCaches $caches) {}
 
             /** @param \Closure(): TestResult $one */
             public function __invoke(\Closure $one, string $name): TestResult
@@ -31,13 +35,45 @@ final readonly class RolledBackTests implements TestIsolation
                     return new TestResult($name, false, \sprintf('Not run: the shop\'s database refused a write in "%s", and nothing more can be written until the tests run again.', $this->broken), null, [], [], []);
                 }
                 // A test's failures are its report's, not the live extension's (PLAN 1144).
-                $result = ExtensionTestRun::during(fn(): TestResult => $this->caches === null ? $this->objects->isolated($one) : $this->caches->around(fn(): TestResult => $this->objects->isolated($one)));
-                if (!$this->objects->intact()) {
+                $result = ExtensionTestRun::during(fn(): TestResult => $this->caches === null ? ($this->undone)($one) : $this->caches->around(fn(): TestResult => ($this->undone)($one)));
+                if (!($this->writes)()) {
                     $this->broken = $result->name;
                 }
 
                 return $result;
             }
         };
+    }
+
+    /**
+     * Runs a test inside a transaction of the shop's that ends by a throw, whatever the test did, so nothing of it is kept.
+     *
+     * @param \Closure(): TestResult $test
+     */
+    private function undone(\Closure $test): TestResult
+    {
+        $result = null;
+        try {
+            $this->transactions->run(static function () use ($test, &$result): never {
+                $result = $test();
+
+                throw new TestDone();
+            });
+        } catch (TestDone) {
+        }
+
+        return $result instanceof TestResult ? $result : throw new \LogicException('The test was not run.');
+    }
+
+    /** Whether the shop's database still takes writes in this request: one it refused may leave nothing written after it. */
+    public static function writes(Transactions $transactions): bool
+    {
+        try {
+            $transactions->run(static fn(): null => null);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return true;
     }
 }

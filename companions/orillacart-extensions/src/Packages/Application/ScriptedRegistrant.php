@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Packages\Application\Adapters\ScriptedAssistantTool;
 use OrillaCart\Packages\Application\Adapters\ScriptedBlockPattern;
@@ -26,9 +27,7 @@ use OrillaCart\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCart\Packages\Application\Adapters\ScriptedShippingMethod;
 use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\ExtensionMarkup;
-use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -45,10 +44,9 @@ final readonly class ScriptedRegistrant
         private ScriptRunner $runner,
         private ExtensionMarkup $markup,
         private LoggerInterface $logger,
-        private Transactions $transactions,
         private SiteWords $words,
         private ?ExtensionFields $fields = null,
-        private ?ObjectStore $store = null,
+        private ?ExtensionRecords $records = null,
         private ?ExtensionAssets $assets = null,
         private ?ExtensionFrames $frames = null,
         private ?ShownViews $views = null,
@@ -122,18 +120,14 @@ final readonly class ScriptedRegistrant
      */
     public function columns(LoadedPackage $loaded): array
     {
-        if ($this->fields === null || $this->store === null) {
+        if ($this->fields === null || $this->records === null) {
             return [];
         }
         $columns = [];
-        foreach (['product', 'order'] as $owner) {
-            $section = $this->fields->section($owner, $loaded->slug);
-            if ($section === null) {
-                continue;
-            }
-            foreach ($section->fields as $field) {
-                if ($field->column) {
-                    $columns[] = [$owner, new ScriptedFieldColumn($owner, $section, $field, $this->store, $this->transactions, $this->fields)];
+        foreach ([ShopRecord::Product, ShopRecord::Order] as $record) {
+            foreach ($this->fields->of($loaded, $record) as $field) {
+                if ($field->column()) {
+                    $columns[] = [$record->value, new ScriptedFieldColumn($loaded, $record, $field, $this->records, $this->fields)];
                 }
             }
         }

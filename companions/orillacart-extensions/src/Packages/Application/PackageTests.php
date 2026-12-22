@@ -10,7 +10,6 @@ use OrillaCart\Packages\Domain\ExtensionRun;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\TestResult;
@@ -40,7 +39,6 @@ final readonly class PackageTests
         private PackageRepository $packages,
         private Scripts $scripts,
         private ScriptTests $tests,
-        private ObjectStore $objects,
         private ObjectDefinitions $definitions,
         private Transactions $transactions,
         private \Psr\Clock\ClockInterface $clock,
@@ -92,7 +90,7 @@ final readonly class PackageTests
         $this->definitions->use($slug, $manifest);
         try {
             $narrow = $readOnly ? static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED) : null;
-            $isolate = new RolledBackTests($this->objects, $this->caches)->forARun();
+            $isolate = new RolledBackTests($this->transactions, $this->caches)->forARun();
             $results = $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->declaring($manifest->needs())->recording($debug, Debugging::secrets($package, $manifest)));
         } finally {
             $this->definitions->forget($slug);
@@ -132,7 +130,7 @@ final readonly class PackageTests
      */
     private function keep(string $slug, string $what, string $outcome, ?string $message, array $recording): ?int
     {
-        if ($this->recordings === null || $this->readOnly?->readOnly() === true || !$this->objects->intact()) {
+        if ($this->recordings === null || $this->readOnly?->readOnly() === true || !RolledBackTests::writes($this->transactions)) {
             return null;
         }
         $saved = new ExtensionRecording($slug, ExtensionRecording::TEST, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, $recording, $this->clock->now());

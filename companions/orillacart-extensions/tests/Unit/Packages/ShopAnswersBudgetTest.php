@@ -88,6 +88,8 @@ final class ShopAnswersBudgetTest extends TestCase
      */
     private function context(int $bytes, array &$asked = []): Context
     {
+        // What earlier tests left is freed now, not during the run, whose room is measured by PHP's memory.
+        gc_collect_cycles();
         $text = static fn(): string => str_repeat('a', intdiv($bytes, 4));
         $product = static fn(): ProductSummary => new ProductSummary(1, $text(), 'simple', $text(), '1.00', null, true, null, false, attributes: [new AttributeSummary(1, 'Size', true, [1 => $text(), 2 => $text()])]);
 

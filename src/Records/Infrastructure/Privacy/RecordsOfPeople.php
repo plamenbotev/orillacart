@@ -6,11 +6,10 @@ namespace OrillaCart\Records\Infrastructure\Privacy;
 
 use OrillaCart\Customers\Application\PersonalDataSource;
 use OrillaCart\Ordering\Application\OrderService;
-use OrillaCart\Records\Application\NamesOwners;
 use OrillaCart\Records\Application\ObjectStore;
+use OrillaCart\Records\Application\PluginStores;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Shared\Privacy\PersonalRows;
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * What the add-ons' records keep about a person, without a line by an add-on's author: the records that refer to the
@@ -23,12 +22,10 @@ final readonly class RecordsOfPeople implements PersonalDataSource
     /** More orders than a person has. */
     private const int MOST_ORDERS = 100_000;
 
-    /** @param iterable<NamesOwners> $names */
     public function __construct(
         private ObjectStore $store,
         private OrderService $orders,
-        #[AutowireIterator(NamesOwners::OWNERS_TAG)]
-        private iterable $names,
+        private PluginStores $stores,
     ) {}
 
     public function personalData(string $email, ?int $customerId): array
@@ -38,14 +35,11 @@ final readonly class RecordsOfPeople implements PersonalDataSource
             return [];
         }
         $orderIds = trim($email) === '' && $customerId === null ? [] : $this->orders->idsOfPerson($email, $customerId, self::MOST_ORDERS);
-        $names = [];
-        foreach ($this->names as $source) {
-            $names += $source->names();
-        }
+        $names = $this->stores->names();
         $items = [];
         foreach ($owners as $owner) {
             foreach ($this->kept($owner, $email, $customerId, $orderIds) as $what => $record) {
-                $group = ($owner->isScript ? 'orillacart-extension-' : 'orillacart-addon-') . $owner->name;
+                $group = 'orillacart-addon-' . $owner->plugin . ($owner->part === null ? '' : '-' . $owner->part);
                 $items[] = ['group' => $group, 'label' => $names[$owner->key()] ?? $owner->name, 'id' => $group . '-' . $what, 'data' => PersonalRows::of($record)];
             }
         }

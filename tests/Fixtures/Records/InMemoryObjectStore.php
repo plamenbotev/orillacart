@@ -51,8 +51,11 @@ final class InMemoryObjectStore implements ObjectStore
         return self::stored($record);
     }
 
-    public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
+    public function find(RecordOwner $owner, string $type, int $id, bool $lock = false): ?StoredRecord
     {
+        if ($lock) {
+            $this->written('A record held');
+        }
         $record = $this->record($owner, $type, $id);
 
         return $record === null ? null : self::stored($record);
@@ -181,21 +184,6 @@ final class InMemoryObjectStore implements ObjectStore
     public function exists(string $kind, int $id): bool
     {
         return \in_array($id, $this->shop[$kind] ?? throw new \InvalidArgumentException(\sprintf('No table keeps the shop\'s %ss.', $kind)), true);
-    }
-
-    public function isolated(\Closure $work): mixed
-    {
-        $before = [array_map(static fn(AddOnRecord $record): AddOnRecord => clone $record, $this->records), array_map(static fn(AddOnField $field): AddOnField => clone $field, $this->fields)];
-        try {
-            return $work();
-        } finally {
-            [$this->records, $this->fields] = $before;
-        }
-    }
-
-    public function intact(): bool
-    {
-        return true;
     }
 
     public function forgetOwner(RecordOwner $owner): void

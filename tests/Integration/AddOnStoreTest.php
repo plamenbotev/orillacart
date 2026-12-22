@@ -73,7 +73,7 @@ final class AddOnStoreTest extends RestTestCase
         }
         $container = self::kernel()->container();
         self::saved($container, function () use ($container): void {
-            foreach ([RecordOwner::plugin(BookingsStore::NAME), RecordOwner::script(BookingsStore::NAME)] as $owner) {
+            foreach ([RecordOwner::plugin(BookingsStore::NAME), RecordOwner::plugin('extensions', BookingsStore::NAME)] as $owner) {
                 self::records($container)->forgetOwner($owner);
             }
         });
@@ -187,7 +187,7 @@ final class AddOnStoreTest extends RestTestCase
         $container = $this->registered();
         self::assertTrue($this->isIn($container));
         $kept = $this->store()->objects('counter')->create(['key' => 'ours']);
-        $script = RecordOwner::script(BookingsStore::NAME);
+        $script = RecordOwner::plugin('extensions', BookingsStore::NAME);
         self::assertNull(self::records($container)->find($script, 'counter', $kept->id));
         self::saved($container, static fn() => self::records($container)->forgetOwner($script));
         self::assertNotNull($this->store()->objects('counter')->find($kept->id));
@@ -209,7 +209,7 @@ final class AddOnStoreTest extends RestTestCase
         $this->expectErrorLog();
 
         self::assertFalse($this->isIn($this->registered(BookingsStore::declaration(WP_PLUGIN_DIR . '/not-on/not-on.php'))));
-        self::assertFalse(get_option(AddOnStores::OPTION));
+        self::assertArrayNotHasKey(BookingsStore::NAME, (array) get_option(AddOnStores::OPTION, []));
     }
 
     public function testAFieldIndexedLaterFindsWhatWasKeptBefore(): void

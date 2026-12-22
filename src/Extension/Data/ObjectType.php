@@ -15,8 +15,8 @@ namespace OrillaCart\Extension\Data;
  *
  * With a class, the store takes and gives objects of that class, and array values by field otherwise. The class has a
  * public property for each field, of its name, and no other; what its constructor takes are fields too, or optional.
- * The types are string (Text, Choice), int, float or int|float (Number), bool, DateTimeImmutable (Date), array (List,
- * Map) and int (Order, Product, Customer): with "?" where the field may be empty. A field added later is empty in the
+ * The types are string (Text, Choice, Day), int, float or int|float (Number), bool, DateTimeImmutable (Date), array (List,
+ * Map, Money) and int (Order, Product, Customer): with "?" where the field may be empty. A field added later is empty in the
  * objects kept before, so its property takes null or has a default.
  */
 final readonly class ObjectType

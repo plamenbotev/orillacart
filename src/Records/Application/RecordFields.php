@@ -26,9 +26,8 @@ final class RecordFields implements ExtensionFieldValues
     /** @var array<string, true> the names already said to be taken twice */
     private array $clashes = [];
 
-    /** @param iterable<DeclaresFields> $sources */
     public function __construct(
-        private readonly iterable $sources,
+        private readonly PluginStores $stores,
         private readonly ObjectStore $store,
         private readonly RecordFieldWriting $writing,
         private readonly ShopCalendar $calendar,
@@ -36,13 +35,31 @@ final class RecordFields implements ExtensionFieldValues
     ) {}
 
     /**
-     * What the add-ons declare on one of the shop's kinds, one section per add-on that declares anything.
+     * What the add-ons declare on one of the shop's kinds, one section per add-on, or part of one, that declares anything.
+     * A plugin and another's part (a script extension) may have one name, and their data never meets; but what is told of
+     * outside is told by the name, so there the plugin has it.
      *
      * @return list<FieldSection>
      */
     public function declared(string $kind): array
     {
-        return array_column($this->bySource($kind), 1);
+        $own = [];
+        $parts = [];
+        foreach ($this->stores->sections($kind) as $section) {
+            if ($section->owner()->part === null) {
+                $own[$section->extension] = $section;
+            } else {
+                $parts[$section->extension] ??= $section;
+            }
+        }
+        foreach (array_keys(array_intersect_key($parts, $own)) as $name) {
+            if (!isset($this->clashes[$name])) {
+                $this->clashes[$name] = true;
+                $this->logger->warning('A plugin and a script extension are both called "{name}": the shop shows the plugin\'s fields, and the script extension\'s are left out of its screens, answers and templates. Turn one of them off.', ['name' => $name]);
+            }
+        }
+
+        return array_values($own + $parts);
     }
 
     /**
@@ -94,7 +111,7 @@ final class RecordFields implements ExtensionFieldValues
             foreach ($ids as $id) {
                 $fields = [];
                 foreach ($section->fields as $field) {
-                    $fields[$field->name] = \array_key_exists($field->name, $stored[$id] ?? []) ? $this->given($field, $stored[$id][$field->name]) : $field->default;
+                    $fields[$field->name] = $this->given($field, $stored[$id][$field->name] ?? $field->default);
                 }
                 $values[$id][$section->extension] = $fields;
             }
@@ -116,9 +133,8 @@ final class RecordFields implements ExtensionFieldValues
      */
     public function save(string $kind, int $id, string $addOn, array $values): array
     {
-        [$source, $section] = array_find($this->bySource($kind), static fn(array $one): bool => $one[1]->extension === $addOn) ?? [null, null];
-        $section = $section?->only(static fn(FieldSpec $field): bool => $field->shown);
-        if ($source === null || $section === null) {
+        $section = array_find($this->declared($kind), static fn(FieldSection $one): bool => $one->extension === $addOn)?->only(static fn(FieldSpec $field): bool => $field->shown);
+        if ($section === null) {
             throw new RecordRefused('No enabled extension "%s" declares fields on %s.', 'orillacart_unknown_extension_fields', values: [$addOn, $kind]);
         }
         $checked = [];
@@ -128,7 +144,7 @@ final class RecordFields implements ExtensionFieldValues
             if ($field->readonly) {
                 throw new RecordRefused('The field "%s" is written by the extension only.', 'orillacart_readonly_extension_field', values: [$field->label]);
             }
-            $checked[$field->name] = $source->checked($section, $field, $value);
+            $checked[$field->name] = $this->stores->checked($field, $value);
             $filters = $filters || $field->filter;
         }
         // Every field checked first, then all of them saved, or none.
@@ -145,34 +161,5 @@ final class RecordFields implements ExtensionFieldValues
         }
 
         return ShopTime::kept($value)->setTimezone($this->calendar->timezone())->format(\DATE_ATOM);
-    }
-
-    /**
-     * The sections with who declared each. A script extension and a plugin may have one name, and their data never
-     * meets; but what is told of outside is told by the name, so there the plugin has it.
-     *
-     * @return list<array{DeclaresFields, FieldSection}>
-     */
-    private function bySource(string $kind): array
-    {
-        $plugins = [];
-        $scripts = [];
-        foreach ($this->sources as $source) {
-            foreach ($source->sections($kind) as $section) {
-                if ($section->owner()->isScript) {
-                    $scripts[$section->extension] = [$source, $section];
-                } else {
-                    $plugins[$section->extension] = [$source, $section];
-                }
-            }
-        }
-        foreach (array_keys(array_intersect_key($scripts, $plugins)) as $name) {
-            if (!isset($this->clashes[$name])) {
-                $this->clashes[$name] = true;
-                $this->logger->warning('A plugin and a script extension are both called "{name}": the shop shows the plugin\'s fields, and the script extension\'s are left out of its screens, answers and templates. Turn one of them off.', ['name' => $name]);
-            }
-        }
-
-        return array_values($plugins + $scripts);
     }
 }

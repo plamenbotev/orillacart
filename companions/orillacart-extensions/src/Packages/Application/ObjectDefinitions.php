@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Data\ObjectQuery;
+use OrillaCart\Extension\Data\ShopRecord;
+use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Records\Application\Dto\FieldSpec;
-use OrillaCart\Records\Application\Dto\ObjectQuery;
-use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\EmptyMap;
 use OrillaCart\Scripting\Domain\Money;
@@ -17,12 +17,18 @@ use OrillaCart\Scripting\Domain\ScriptError;
 /**
  * What an extension declared about its objects and fields, read from its manifest: the fields of each object
  * kind with their kinds, which are indexed, and the fields it adds to the shop's records. Checks what a script
- * writes against them, and turns a script's query map into an ObjectQuery that only names indexed fields.
+ * writes against them, and turns a script's query map into the store's query.
  */
 final class ObjectDefinitions
 {
     public const array OWNERS = ['product', 'order', 'customer'];
     public const array FIELD_KINDS = ['text', 'number', 'money', 'boolean', 'date', 'datetime', 'choice', 'list', 'map', 'product', 'order', 'customer', 'object'];
+    /** The kinds that name a record of the shop's, or another of the extension's objects. */
+    public const array REFERENCES = ['product', 'order', 'customer', 'object'];
+    /** The most characters of a text, unless its declaration says fewer or more. */
+    public const int LONGEST_TEXT = 2000;
+    /** The most a list or a map holds, as JSON. */
+    public const int MOST_BYTES = 65536;
 
     /** @var array<string, array<string, array<string, array{string, array<string, mixed>}>>> extension → type → field → [kind, options] */
     private array $objects = [];
@@ -30,6 +36,8 @@ final class ObjectDefinitions
     private array $indexed = [];
     /** @var array<string, array<string, array<string, array{string, array<string, mixed>}>>> extension → owner → field → [kind, options] */
     private array $fields = [];
+    /** @var array<string, StorePart> what each extension declares, as the store has it */
+    private array $parts = [];
     /** @var array<string, true> */
     private array $read = [];
 
@@ -68,7 +76,7 @@ final class ObjectDefinitions
     {
         $fields = $index;
         foreach ($declared as $field => [$kind]) {
-            if (\in_array($kind, ObjectQuery::REFERENCES, true) && !\in_array($field, $fields, true)) {
+            if (\in_array($kind, self::REFERENCES, true) && !\in_array($field, $fields, true)) {
                 $fields[] = $field;
             }
         }
@@ -76,21 +84,75 @@ final class ObjectDefinitions
         return $fields;
     }
 
-    /**
-     * What each object kind of a manifest indexes, for indexing the records again when an extension is enabled.
-     *
-     * @return array<string, list<string>> type → fields
-     */
-    public static function indexesOf(PackageManifest $manifest): array
+    /** What the store calls an object kind. */
+    public function kept(string $extension, string $type): string
     {
-        $indexes = [];
+        $this->object($extension, $type);
+
+        return StoredValues::names(array_keys($this->objects[$extension]))[$type];
+    }
+
+    /** What the extension keeps, by what it declares now, for the shop's store. */
+    public function part(string $extension): StorePart
+    {
+        $this->read($extension);
+
+        return $this->parts[$extension] ??= self::partOf($extension, $this->objects[$extension] ?? [], $this->indexed[$extension] ?? [], $this->fields[$extension] ?? []);
+    }
+
+    /** The objects an extension of this manifest keeps, whatever runs now. */
+    public static function declared(string $extension, PackageManifest $manifest): StorePart
+    {
+        $objects = [];
+        $indexed = [];
         foreach ($manifest->ofKind('object') as $declaration) {
-            $index = $declaration['props']['index'] ?? [];
-            $listed = array_values(array_filter(array_map(self::word(...), \is_array($index) ? $index : []), static fn(string $f): bool => $f !== ''));
-            $indexes[(string) $declaration['name']] = self::indexing(self::declaredFields($declaration['props']['fields'] ?? []), $listed);
+            [$objects[(string) $declaration['name']], $indexed[(string) $declaration['name']]] = self::objectOf($declaration['props']);
         }
 
-        return $indexes;
+        return self::partOf($extension, $objects, $indexed, []);
+    }
+
+    /**
+     * @param array<string, array<string, array{string, array<string, mixed>}>> $objects by type
+     * @param array<string, list<string>>                                        $indexed by type
+     * @param array<string, array<string, array{string, array<string, mixed>}>> $fields  by the shop's kind
+     */
+    private static function partOf(string $extension, array $objects, array $indexed, array $fields): StorePart
+    {
+        $onRecords = [];
+        foreach ($fields as $kind => $declared) {
+            foreach (DeclaredField::all($declared) as $field) {
+                $onRecords[] = $field->on(ShopRecord::from($kind));
+            }
+        }
+        $types = [];
+        foreach (StoredValues::names(array_keys($objects)) as $type => $kept) {
+            $types[] = StoredValues::object($kept, $objects[$type], self::indexing($objects[$type], $indexed[$type] ?? []));
+        }
+
+        return new StorePart($extension, $extension, $onRecords, $types);
+    }
+
+    /**
+     * An object's fields, and those its declaration indexes.
+     *
+     * @param array<string, mixed> $props
+     *
+     * @return array{array<string, array{string, array<string, mixed>}>, list<string>}
+     */
+    private static function objectOf(array $props): array
+    {
+        $index = $props['index'] ?? [];
+
+        return [self::declaredFields($props['fields'] ?? []), array_values(array_filter(array_map(self::word(...), \is_array($index) ? $index : []), static fn(string $f): bool => $f !== ''))];
+    }
+
+    /** @param array<string, mixed> $options */
+    public static function default(array $options): mixed
+    {
+        $default = $options['default'] ?? null;
+
+        return \is_array($default) && isset($default['$spec']) ? self::word($default) : $default;
     }
 
     /**
@@ -135,7 +197,7 @@ final class ObjectDefinitions
                     if (($options['required'] ?? false) === true) {
                         throw new ScriptError(\sprintf('The field "%s" is required.', $field));
                     }
-                    $checked[$field] = $options['default'] ?? null;
+                    $checked[$field] = self::value($field, $kind, $options, self::default($options), $now);
                 }
             }
         }
@@ -144,9 +206,9 @@ final class ObjectDefinitions
     }
 
     /**
-     * A script's query map as an ObjectQuery over indexed fields. Each filter carries the field's declared kind,
-     * so that "2" in a text field is looked for as text and a text field named `order` is not taken for the
-     * order reference.
+     * A script's query map as the store's query, which refuses a field that is not indexed. Each value is compared as
+     * the field's declared kind, so that "2" in a text field is looked for as text and a text field named `order` is
+     * not taken for the order reference.
      *
      * A date or a moment it compares with is read as a value of the field is (in the shop's zone when it names
      * none, "tomorrow" from the shop's clock) and given to the store as the store keeps them: a day as itself, a
@@ -168,26 +230,40 @@ final class ObjectDefinitions
         if ($unknown !== []) {
             throw new ScriptError(\sprintf('A query takes where, order_by, limit and after, not "%s".', reset($unknown)));
         }
-        // A script reads a field's kind where it is declared and indexed; an index of a field no longer declared is none.
-        $kinds = [];
-        foreach ($indexed as $field) {
-            if (isset($declared[$field])) {
-                $kinds[$field] = $declared[$field][0];
+        // A field of a name the store has for itself is not one a query goes by.
+        $names = array_diff_key(StoredValues::names(array_keys($declared)), array_flip(['id', 'created_at', 'updated_at']));
+        $where = [];
+        foreach (\is_array($map['where'] ?? null) ? $map['where'] : [] as $key => $value) {
+            [$field, $compares] = explode(' ', trim((string) $key), 2) + [1 => ''];
+            // What the store does not go by is left as it is, for the store to refuse.
+            $kind = match ($field) {
+                'id' => 'id',
+                'created_at', 'updated_at' => 'moment',
+                default => \in_array($field, $indexed, true) && StoredValues::compares($declared[$field][0] ?? 'list') ? $declared[$field][0] : null,
+            };
+            $value = Ops::plain($value);
+            if ($kind !== null) {
+                $one = static fn(mixed $one): mixed => $one === null ? null : StoredValues::compared($kind, \in_array($kind, ['date', 'datetime', 'moment'], true) ? self::compared($field, $kind, $one, $now) : $one);
+                $isList = str_ends_with(trim($compares), 'in');
+                $value = $isList && \is_array($value) && array_is_list($value) ? array_map($one, $value) : ($isList ? $value : $one($value));
             }
+            $where[trim(($names[$field] ?? $field) . ' ' . trim($compares))] = $value;
         }
         $orderBy = Ops::text($map['order_by'] ?? 'id');
-        try {
-            return ObjectQuery::of(
-                $kinds,
-                array_map(static fn(mixed $value): mixed => Ops::plain($value), \is_array($map['where'] ?? null) ? $map['where'] : []),
-                $orderBy,
-                Ops::integer($map['limit'] ?? 50),
-                self::cursor($map['after'] ?? null, ltrim($orderBy, '-')),
-                static fn(string $field, string $kind, mixed $value): mixed => \in_array($kind, ['date', 'datetime', 'moment'], true) ? self::compared($field, $kind, $value, $now) : $value,
-            );
-        } catch (RecordRefused $e) {
-            throw new ScriptError($e->getMessage(), 0, $e);
+        $by = ltrim($orderBy, '-');
+        $after = $map['after'] ?? null;
+        if (\is_int($after) || (\is_string($after) && ctype_digit($after))) {
+            if ($by !== 'id') {
+                throw new ScriptError('A query in another order than by id starts its next page at the `next` page() gave, not at an id.');
+            }
+            // The last id seen. Two spaces, which the store reads as one: a script may compare ids beside it.
+            $where[$orderBy === 'id' ? 'id  >' : 'id  <'] = (int) $after;
+            $after = null;
+        } elseif ($after !== null && !\is_string($after)) {
+            $after = '';
         }
+
+        return new ObjectQuery($where, (str_starts_with($orderBy, '-') ? '-' : '') . ($names[$by] ?? $by), Ops::integer($map['limit'] ?? 50), $after);
     }
 
     /**
@@ -204,28 +280,6 @@ final class ObjectDefinitions
         }
 
         return $kind === 'date' ? $moment->format('Y-m-d') : $moment->format(\DATE_ATOM);
-    }
-
-    /**
-     * Where a page starts: the `next` of the page before (what its last record was sorted by and its id), or, for
-     * a query in the order of ids, the last id seen.
-     *
-     * @return list<mixed>|null
-     */
-    private static function cursor(mixed $after, string $orderBy): ?array
-    {
-        if ($after === null) {
-            return null;
-        }
-        if (\is_int($after) || (\is_string($after) && ctype_digit($after))) {
-            if ($orderBy !== 'id') {
-                throw new ScriptError('A query in another order than by id starts its next page at the `next` page() gave, not at an id.');
-            }
-
-            return [(int) $after];
-        }
-
-        return ObjectQuery::cursorOf(\is_string($after) ? $after : '', $orderBy);
     }
 
     private function read(string $extension): void
@@ -254,16 +308,14 @@ final class ObjectDefinitions
 
     public function forget(string $extension): void
     {
-        unset($this->read[$extension], $this->objects[$extension], $this->indexed[$extension], $this->fields[$extension]);
+        unset($this->read[$extension], $this->parts[$extension], $this->objects[$extension], $this->indexed[$extension], $this->fields[$extension]);
     }
 
     private function apply(string $extension, PackageManifest $manifest): void
     {
         foreach ($manifest->ofKind('object') as $declaration) {
             $type = (string) $declaration['name'];
-            $this->objects[$extension][$type] = self::declaredFields($declaration['props']['fields'] ?? []);
-            $index = $declaration['props']['index'] ?? [];
-            $this->indexed[$extension][$type] = array_values(array_filter(array_map(self::word(...), \is_array($index) ? $index : []), static fn(string $f): bool => $f !== ''));
+            [$this->objects[$extension][$type], $this->indexed[$extension][$type]] = self::objectOf($declaration['props']);
         }
         foreach ($manifest->ofKind('fields') as $declaration) {
             $owner = $declaration['words'][1] ?? '';
@@ -320,7 +372,7 @@ final class ObjectDefinitions
         switch ($kind) {
             case 'text':
                 $text = Ops::text($value);
-                $longest = isset($options['longest']) ? Ops::integer($options['longest']) : FieldSpec::LONGEST_TEXT;
+                $longest = isset($options['longest']) ? Ops::integer($options['longest']) : self::LONGEST_TEXT;
 
                 return mb_strlen($text) > $longest ? throw new ScriptError(\sprintf('The field "%s" takes up to %d characters.', $field, $longest)) : $text;
             case 'number':
@@ -374,16 +426,16 @@ final class ObjectDefinitions
                 }
                 $packed = Ops::pack($value);
                 // Walked before it is written: a value many times the cap is never written whole only to be refused.
-                if (Ops::jsonOver($packed, FieldSpec::MOST_BYTES)) {
-                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, and this takes far more: keep long lists in records of their own.', $field, FieldSpec::MOST_BYTES));
+                if (Ops::jsonOver($packed, self::MOST_BYTES)) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, and this takes far more: keep long lists in records of their own.', $field, self::MOST_BYTES));
                 }
                 $json = json_encode($packed);
                 if ($json === false) {
                     throw new ScriptError(\sprintf('The field "%s" cannot be kept: %s.', $field, json_last_error_msg()));
                 }
                 $bytes = \strlen($json);
-                if ($bytes > FieldSpec::MOST_BYTES) {
-                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, FieldSpec::MOST_BYTES, $bytes));
+                if ($bytes > self::MOST_BYTES) {
+                    throw new ScriptError(\sprintf('The field "%s" holds at most %d bytes as JSON, not %d: keep long lists in records of their own.', $field, self::MOST_BYTES, $bytes));
                 }
 
                 return $packed;

@@ -29,6 +29,16 @@ interface Objects
     public function find(int $id): ?KeptObject;
 
     /**
+     * As find(), and nobody else changes it until the transaction open now ends (Transactions::run()): an update of it
+     * there is never refused as changed meanwhile.
+     *
+     * @return KeptObject<T>|null
+     *
+     * @throws \LogicException outside a transaction
+     */
+    public function locked(int $id): ?KeptObject;
+
+    /**
      * Saves a change to an object as it was read: refused when it was changed or deleted since, so nobody's change is
      * written over.
      *

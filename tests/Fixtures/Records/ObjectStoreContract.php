@@ -61,19 +61,19 @@ abstract class ObjectStoreContract extends TestCase
         self::assertNull($this->store()->find(self::plugin(), 'other', $kept->id), 'another kind');
     }
 
-    public function testAScriptAndAPluginOfOneNameNeverMeet(): void
+    public function testAPluginAndAnothersPartOfOneNameNeverMeet(): void
     {
         $kept = $this->create(['state' => 'open']);
-        $script = RecordOwner::script(self::NAME);
+        $part = RecordOwner::plugin('extensions', self::NAME);
         $this->inTransaction(fn() => $this->store()->setField(self::plugin(), 'order', $this->order(), 'gate', 'B2'));
 
-        self::assertNull($this->store()->find($script, 'ticket', $kept->id));
-        self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->update($script, 'ticket', $kept->id, ['state' => 'stolen'], self::INDEXED)));
-        self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->increment($script, 'ticket', $kept->id, 'points', 1, self::INDEXED)));
-        self::assertFalse($this->inTransaction(fn(): bool => $this->store()->delete($script, 'ticket', $kept->id)));
-        self::assertSame(0, $this->store()->count($script, 'ticket', new ObjectQuery()));
-        self::assertSame([], $this->store()->fieldsOf($script, 'order', $this->order()));
-        $this->inTransaction(fn() => $this->store()->forgetOwner($script));
+        self::assertNull($this->store()->find($part, 'ticket', $kept->id));
+        self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->update($part, 'ticket', $kept->id, ['state' => 'stolen'], self::INDEXED)));
+        self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->increment($part, 'ticket', $kept->id, 'points', 1, self::INDEXED)));
+        self::assertFalse($this->inTransaction(fn(): bool => $this->store()->delete($part, 'ticket', $kept->id)));
+        self::assertSame(0, $this->store()->count($part, 'ticket', new ObjectQuery()));
+        self::assertSame([], $this->store()->fieldsOf($part, 'order', $this->order()));
+        $this->inTransaction(fn() => $this->store()->forgetOwner($part));
         self::assertNotNull($this->store()->find(self::plugin(), 'ticket', $kept->id));
         self::assertSame(['gate' => 'B2'], $this->store()->fieldsOf(self::plugin(), 'order', $this->order()));
     }
@@ -203,11 +203,20 @@ abstract class ObjectStoreContract extends TestCase
         self::assertSame([[], [], []], [$this->store()->fieldsOf(self::plugin(), 'order', $order), $this->store()->fieldsOf(self::plugin(), 'customer', $customer), $this->store()->fieldsOf(self::plugin(), 'order', $this->order(1))]);
     }
 
-    public function testATestsWorkLeavesNothing(): void
+    public function testARecordIsHeldOnlyInATransaction(): void
     {
-        $made = $this->store()->isolated(fn(): int => $this->create(['state' => 'open'])->id);
+        $id = $this->create(['state' => 'open', 'points' => 1])->id;
 
-        self::assertNull($this->store()->find(self::plugin(), 'ticket', $made));
+        $moved = $this->inTransaction(function () use ($id): ?StoredRecord {
+            $held = $this->store()->find(self::plugin(), 'ticket', $id, true);
+            self::assertNotNull($held);
+            self::assertSame(1, $held->data['points'] ?? null);
+
+            return $this->store()->update(self::plugin(), 'ticket', $id, ['state' => 'closed'], self::INDEXED, $held->version);
+        });
+
+        self::assertSame('closed', $moved?->data['state'] ?? null);
+        self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->find(self::plugin(), 'other', $id, true)));
     }
 
     public function testAWriteOutsideATransactionIsRefused(): void

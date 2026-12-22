@@ -78,7 +78,14 @@ final readonly class AddOnStores implements LifecycleListener, RemovesShopData
         $all = self::kept(get_option(self::OPTION));
         foreach ($all as $name => $kept) {
             if ($kept['plugin'] === $plugin) {
-                $this->transactions->run(fn() => $this->records->forgetOwner(RecordOwner::plugin($name)));
+                $this->transactions->run(function () use ($name): void {
+                    foreach ($this->records->owners() as $owner) {
+                        // The plugin's own, and that of each of its parts.
+                        if ($owner->plugin === $name) {
+                            $this->records->forgetOwner($owner);
+                        }
+                    }
+                });
                 unset($all[$name]);
             }
         }

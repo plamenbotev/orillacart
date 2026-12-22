@@ -7,7 +7,6 @@ namespace OrillaCart\Tests\Fixtures\Records;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StoreDeclaration;
-use OrillaCart\Records\Application\DeclaresFields;
 use OrillaCart\Records\Application\PluginStores;
 use OrillaCart\Records\Application\RecordFields;
 use OrillaCart\Records\Application\RecordFieldWriting;
@@ -41,7 +40,7 @@ final class StoreShop
         $this->jobs = new TestJobs($this->shop->clock);
         $this->jobs->transactions = $this->shop->transactions;
         $this->writing = new RecordFieldWriting($this->records, $this->accounts, $this->shop->transactions, $this->indexing(...));
-        $this->stores = new PluginStores($this->shop->extensions, $this->records, $this->writing, $this->accounts, $this->shop->transactions, new SofiaCalendar());
+        $this->stores = new PluginStores($this->shop->extensions, $this->records, $this->writing, $this->accounts, $this->shop->transactions, new SofiaCalendar(), $this->shop->currencies, $this->shop->logger);
     }
 
     /** As the registry does: opened, then known to the shop. */
@@ -53,9 +52,9 @@ final class StoreShop
         return $store;
     }
 
-    public function fields(DeclaresFields ...$others): RecordFields
+    public function fields(): RecordFields
     {
-        return new RecordFields([...$others, $this->stores], $this->records, $this->writing, new SofiaCalendar(), $this->shop->logger);
+        return new RecordFields($this->stores, $this->records, $this->writing, new SofiaCalendar(), $this->shop->logger);
     }
 
     private function indexing(): SearchIndexing

@@ -41,17 +41,6 @@ final readonly class FieldSection
         return $fields === [] ? null : new self($this->owner, $this->name, $fields);
     }
 
-    /** @return array<string, array{string, array<string, mixed>}> each field's kind and what it may hold */
-    public function declared(): array
-    {
-        $declared = [];
-        foreach ($this->fields as $field) {
-            $declared[$field->name] = [$field->kind, ['required' => $field->required, 'default' => $field->default, 'of' => $field->of]];
-        }
-
-        return $declared;
-    }
-
     public function field(string $name): ?FieldSpec
     {
         foreach ($this->fields as $field) {

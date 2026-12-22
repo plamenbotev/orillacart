@@ -19,7 +19,6 @@ use OrillaCart\Packages\Application\Host\RespondFunctions;
 use OrillaCart\Packages\Application\Host\ShippingFunctions;
 use OrillaCart\Packages\Application\Host\TextFunctions;
 use OrillaCart\Packages\Application\Host\ViewFunctions;
-use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\RedirectTargets;
 use OrillaCart\Packages\Domain\Package;
@@ -28,10 +27,6 @@ use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
-use OrillaCart\Records\Application\Dto\ObjectQuery;
-use OrillaCart\Records\Application\Dto\StoredRecord;
-use OrillaCart\Records\Application\ObjectStore;
-use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Budget;
@@ -41,7 +36,6 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Shared\I18n\Language;
-use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\Extension\KeptWords;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
@@ -51,6 +45,7 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCart\Tests\Fixtures\Packages\ScriptStoreShop;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
@@ -140,13 +135,16 @@ final class PackageHostMemoryTest extends TestCase
         $clock = new MockClock('2026-12-19 10:00:00', 'Europe/Sofia');
         $repository = self::repository();
         $packages = self::packages($repository, $clock);
+        // A ticket to find, change and count.
+        $kept = new ScriptStoreShop($packages, $clock);
+        $kept->records->create('big', 'ticket', ['title' => 'One', 'state' => 'open']);
         $limiter = new CountingRateLimiter();
         $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
         $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
         $namespaces = [
-            new ObjectFunctions(self::store(), new ObjectDefinitions($packages), new InMemoryAccounts(), new ImmediateTransactions(), $clock),
+            new ObjectFunctions($kept->records, $kept->definitions, $kept->accounts, $kept->transactions, $clock),
             new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
@@ -192,7 +190,7 @@ final class PackageHostMemoryTest extends TestCase
             'objects.increment of a long field' => ['objects.ticket.increment', static fn(int $size): array => [1, $a($size)]],
             'fields.get of a long field' => ['fields.get', static fn(int $size): array => ['product', 1, $a($size)]],
             'fields.of of a long kind' => ['fields.of', static fn(int $size): array => [$a($size), 1]],
-            'fields.set of a map of control characters' => ['fields.set', static fn(int $size): array => ['product', 1, 'extra', ['x' => $controls($size)]]],
+            'fields.set of a map of control characters' => ['fields.set', static fn(int $size): array => ['product', 12, 'extra', ['x' => $controls($size)]]],
             'cache.get of a long key' => ['cache.get', static fn(int $size): array => [$a($size)]],
             'cache.set of control characters' => ['cache.set', static fn(int $size): array => ['k', $controls($size), 60]],
             'cache.set of a long list' => ['cache.set', static fn(int $size): array => ['k', $ints($size), 60]],
@@ -302,132 +300,6 @@ final class PackageHostMemoryTest extends TestCase
         $catalog = HostCatalog::of(new Builtins()->functions());
 
         return new PackageService($repository, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $clock, new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
-    }
-
-    /** The extension's records: what is written comes back as it was given, nothing is found. */
-    private static function store(): ObjectStore
-    {
-        return new class implements ObjectStore {
-            public function create(RecordOwner $owner, string $type, array $data, array $indexed): StoredRecord
-            {
-                return self::stored(1, $data);
-            }
-
-            public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
-            {
-                return null;
-            }
-
-            public function update(RecordOwner $owner, string $type, int $id, array $data, array $indexed, ?int $version = null): StoredRecord
-            {
-                return self::stored($id, $data);
-            }
-
-            /** @param array<string, mixed> $data */
-            private static function stored(int $id, array $data): StoredRecord
-            {
-                $at = new \DateTimeImmutable('2026-12-22 10:00:00');
-
-                return new StoredRecord($id, 'thing', 1, $at, $at, $data);
-            }
-
-            public function delete(RecordOwner $owner, string $type, int $id): bool
-            {
-                return false;
-            }
-
-            public function query(RecordOwner $owner, string $type, ObjectQuery $query): array
-            {
-                return [self::stored(1, [])];
-            }
-
-            public function count(RecordOwner $owner, string $type, ObjectQuery $query): int
-            {
-                return 0;
-            }
-
-            public function page(RecordOwner $owner, string $type, ObjectQuery $query): array
-            {
-                return ['records' => [], 'next' => null, 'has_more' => false];
-            }
-
-            public function increment(RecordOwner $owner, string $type, int $id, string $field, int|float $by, array $indexed): ?StoredRecord
-            {
-                return null;
-            }
-
-            public function reindex(RecordOwner $owner, string $type, array $indexed, int $most = 5000): int
-            {
-                return 0;
-            }
-
-            public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
-            {
-                return null;
-            }
-
-            public function fieldsOf(RecordOwner $owner, string $kind, int $recordId): array
-            {
-                return [];
-            }
-
-            public function fieldsOfMany(RecordOwner $owner, string $kind, array $recordIds): array
-            {
-                return [];
-            }
-
-            public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void {}
-
-            public function exists(string $kind, int $id): bool
-            {
-                return true;
-            }
-
-            public function isolated(\Closure $work): mixed
-            {
-                return $work();
-            }
-
-            public function intact(): bool
-            {
-                return true;
-            }
-
-            public function forgetOwner(RecordOwner $owner): void {}
-
-            public function holdingEmail(RecordOwner $owner, string $email): array
-            {
-                return [];
-            }
-
-            public function owners(): array
-            {
-                return [];
-            }
-
-            public function forgetHoldingEmail(string $email): void {}
-
-            public function forgetCustomer(int $customerId): void {}
-
-            public function forgetOrder(int $orderId): void {}
-
-            public function forgetProduct(int $productId): void {}
-
-            public function ofOrders(RecordOwner $owner, array $orderIds): array
-            {
-                return [];
-            }
-
-            public function ofCustomer(RecordOwner $owner, int $customerId): array
-            {
-                return [];
-            }
-
-            public function all(RecordOwner $owner): array
-            {
-                return [];
-            }
-        };
     }
 
     /** The extension's cache, keeping nothing. */

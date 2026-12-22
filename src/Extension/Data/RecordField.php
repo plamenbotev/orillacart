@@ -25,6 +25,14 @@ final readonly class RecordField
      *                             {{ ext.<the store's name>.product.<field> }}, .order or .customer
      * @param string|null  $filter products only: shoppers may filter the catalogue by it, under this name. The owner
      *                             picks the name for a filter, so it is the same in every language: not translated
+     * @param string|null  $help    a line under the field on the record's screen, translated
+     * @param mixed        $default what the shop shows while nothing is set, as the add-on would set it
+     * @param (\Closure(mixed): mixed)|null $check given what staff typed, as JSON has it, before it is saved: answers it as
+     *                             the add-on would set it, or throws an \InvalidArgumentException that says what is
+     *                             wrong. Without one the shop reads it by the field's kind
+     * @param bool         $column whether the add-on has a column of it in the exports (Registry::orderColumn(),
+     *                             productColumn()), for who asks which fields there are
+     * @param int          $longest the most characters of a Kind::Text
      */
     public function __construct(
         public ShopRecord $on,
@@ -36,6 +44,11 @@ final readonly class RecordField
         public bool $edited = false,
         public bool $themes = false,
         public ?string $filter = null,
+        public ?string $help = null,
+        public mixed $default = null,
+        public ?\Closure $check = null,
+        public bool $column = false,
+        public int $longest = 2000,
     ) {
         if (preg_match(Field::NAME, $name) !== 1) {
             throw new \LogicException(\sprintf('A field cannot be called "%s": it takes a lowercase letter, then letters, digits and underscores, up to 40.', $name));
@@ -51,6 +64,9 @@ final readonly class RecordField
         }
         if ($filter !== null && ($on !== ShopRecord::Product || $kind === Kind::Map || $kind === Kind::Date || trim($filter) === '')) {
             throw new \LogicException(\sprintf('The field "%s" cannot be a filter: only a product\'s is, with a name, and not a date or a map.', $name));
+        }
+        if ($longest < 1) {
+            throw new \LogicException(\sprintf('The field "%s" takes no text at all.', $name));
         }
     }
 }

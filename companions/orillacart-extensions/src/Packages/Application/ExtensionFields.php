@@ -4,68 +4,65 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Records\Application\DeclaresFields;
-use OrillaCart\Records\Application\Dto\FieldSection;
-use OrillaCart\Records\Application\Dto\FieldSpec;
-use OrillaCart\Records\Domain\RecordOwner;
-use OrillaCart\Records\Domain\RecordRefused;
+use OrillaCart\Extension\Data\ShopRecord;
+use OrillaCart\Extension\Data\StorePart;
+use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**
  * The fields the enabled extensions declare on the shop's products, orders and customers (`fields on product {
- * lead_time: number { label: "Lead time" } }`), for the shop to show and save (RecordFields), each value checked against
- * the declaration as a script's `fields.set` is; and read from a cell of an imported file.
+ * lead_time: number { label: "Lead time" } }`), for the shop to show and save (ExtensionStore::parts()), each value
+ * checked against the declaration as a script's `fields.set` is; and read from a cell of an imported file.
  */
-final readonly class ExtensionFields implements DeclaresFields
+final readonly class ExtensionFields
 {
     /** @param ClockInterface $clock the shop's (ShopTimeClock): its zone is what a date without one is read in */
-    public function __construct(private PackageService $packages, private ClockInterface $clock) {}
+    public function __construct(private PackageService $packages, private ClockInterface $clock, private SiteWords $words) {}
 
-    /**
-     * What the enabled extensions declare on one of the shop's kinds, one section per extension that declares
-     * anything.
-     *
-     * @return list<FieldSection>
-     */
-    public function sections(string $kind): array
+    /** @return list<StorePart> each enabled extension that declares any, with them */
+    public function parts(): array
     {
-        $sections = [];
+        $parts = [];
         foreach ($this->packages->loaded() as $loaded) {
             $fields = [];
-            foreach ($loaded->manifest->ofKind('fields') as $declaration) {
-                if (($declaration['words'][0] ?? '') !== 'on' || ($declaration['words'][1] ?? '') !== $kind) {
-                    continue;
-                }
-                foreach (ObjectDefinitions::declaredFields($declaration['props']) as $name => [$type, $options]) {
-                    $fields[] = self::spec($name, $type, $options, $loaded->word(...));
+            foreach (ShopRecord::cases() as $record) {
+                foreach ($this->of($loaded, $record) as $field) {
+                    $fields[] = $field->on($record, $loaded->word(...), fn(mixed $value): mixed => StoredValues::kept($field->kind, $this->checked($field, $value)), $this->words->text('Required.'));
                 }
             }
             if ($fields !== []) {
-                $sections[] = new FieldSection(RecordOwner::script($loaded->slug), $loaded->word($loaded->name), $fields);
+                $parts[] = new StorePart($loaded->slug, trim($loaded->word($loaded->name)) === '' ? $loaded->slug : $loaded->word($loaded->name), $fields);
             }
         }
 
-        return $sections;
+        return $parts;
     }
 
-    public function section(string $kind, string $extension): ?FieldSection
+    /** @return array<string, DeclaredField> by name */
+    public function of(LoadedPackage $extension, ShopRecord $record): array
     {
-        foreach ($this->sections($kind) as $section) {
-            if ($section->extension === $extension) {
-                return $section;
+        $declared = [];
+        foreach ($extension->manifest->ofKind('fields') as $declaration) {
+            if (($declaration['words'][0] ?? '') === 'on' && ($declaration['words'][1] ?? '') === $record->value) {
+                $declared += ObjectDefinitions::declaredFields($declaration['props']);
             }
         }
 
-        return null;
+        return DeclaredField::all($declared);
     }
 
-    public function checked(FieldSection $section, FieldSpec $field, mixed $value): mixed
+    /**
+     * @return mixed as ObjectDefinitions::check() answers it
+     *
+     * @throws \InvalidArgumentException for a value the field does not take, with why
+     */
+    private function checked(DeclaredField $field, mixed $value): mixed
     {
         try {
-            return ObjectDefinitions::check($section->declared(), [$field->name => $value], false, $this->clock->now())[$field->name];
+            return ObjectDefinitions::check([$field->name => [$field->kind, $field->options]], [$field->name => $value], false, $this->clock->now())[$field->name];
         } catch (ScriptError $e) {
-            throw new RecordRefused($e->getMessage(), 'orillacart_invalid_extension_field', $e);
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
     }
 
@@ -75,13 +72,14 @@ final readonly class ExtensionFields implements DeclaresFields
      *
      * @throws \InvalidArgumentException for text the field does not take, with why
      */
-    public function parse(FieldSection $section, FieldSpec $field, string $text): mixed
+    public function parse(DeclaredField $field, string $text): mixed
     {
         $text = trim($text);
         if ($text === '') {
             return null;
         }
-        $value = match ($field->kind) {
+
+        return $this->checked($field, match ($field->kind) {
             'boolean' => match (strtolower($text)) {
                 'yes', 'true', '1', 'on' => true,
                 'no', 'false', '0', 'off' => false,
@@ -90,39 +88,6 @@ final readonly class ExtensionFields implements DeclaresFields
             'number' => is_numeric($text) ? (float) $text : throw new \InvalidArgumentException(\sprintf('"%s" is not a number.', $text)),
             'list', 'map' => \is_array($decoded = json_decode($text, true)) ? $decoded : throw new \InvalidArgumentException(\sprintf('"%s" is not JSON of a %s.', $text, $field->kind)),
             default => $text,
-        };
-        try {
-            return $this->checked($section, $field, $value);
-        } catch (RecordRefused $e) {
-            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
-        }
-    }
-
-    /**
-     * @param array<string, mixed>    $options
-     * @param \Closure(string): string $word    the declared words in the language shown
-     */
-    private static function spec(string $name, string $kind, array $options, \Closure $word): FieldSpec
-    {
-        $label = $options['label'] ?? null;
-        $help = $options['help'] ?? null;
-        $of = [];
-        foreach (\is_array($options['of'] ?? null) ? $options['of'] : [] as $choice) {
-            $of[] = ObjectDefinitions::word($choice);
-        }
-
-        return new FieldSpec(
-            $name,
-            $kind,
-            \is_string($label) && $label !== '' ? $word($label) : ucfirst(str_replace('_', ' ', $name)),
-            \is_string($help) && $help !== '' ? $word($help) : null,
-            ($options['required'] ?? false) === true,
-            $options['default'] ?? null,
-            $of,
-            ($options['readonly'] ?? false) === true,
-            ($options['filter'] ?? false) === true,
-            ($options['column'] ?? true) !== false,
-            \is_string($label) && $label !== '' ? $label : ucfirst(str_replace('_', ' ', $name)),
-        );
+        });
     }
 }

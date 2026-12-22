@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Domain;
 
+use OrillaCart\Scripting\Domain\Refusal;
+
 /** An extension was saved or uninstalled since it was read: this save would undo that, so nothing of it is saved. */
-final class PackageChangedMeanwhile extends Conflict
+final class PackageChangedMeanwhile extends Refusal
 {
     public function __construct()
     {
-        parent::__construct('It was changed meanwhile: look again, then make your change once more.', 'orillacart_changed_meanwhile');
-    }
-
-    public function details(): array
-    {
-        return [];
+        parent::__construct('It was changed meanwhile: look again, then make your change once more.', 'orillacart_changed_meanwhile', status: 409);
     }
 }

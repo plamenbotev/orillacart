@@ -405,10 +405,11 @@ OrillaCart\Extension\Data\Database::table(string $name): string
 OrillaCart\Extension\Data\Field is final readonly class
 OrillaCart\Extension\Data\Field::$indexed: bool readonly
 OrillaCart\Extension\Data\Field::$kind: OrillaCart\Extension\Data\Kind readonly
+OrillaCart\Extension\Data\Field::$longest: int readonly
 OrillaCart\Extension\Data\Field::$name: string readonly
 OrillaCart\Extension\Data\Field::$of: array readonly
 OrillaCart\Extension\Data\Field::NAME const = "/\\A[a-z][A-Za-z0-9_]{0,39}\\z/"
-OrillaCart\Extension\Data\Field::__construct(string $name, OrillaCart\Extension\Data\Kind $kind, bool $indexed = optional, array $of = optional): mixed
+OrillaCart\Extension\Data\Field::__construct(string $name, OrillaCart\Extension\Data\Kind $kind, bool $indexed = optional, array $of = optional, int $longest = optional): mixed
 OrillaCart\Extension\Data\KeptObject is final readonly class
 OrillaCart\Extension\Data\KeptObject::$createdAt: DateTimeImmutable readonly
 OrillaCart\Extension\Data\KeptObject::$data: object|array readonly
@@ -423,8 +424,10 @@ OrillaCart\Extension\Data\Kind::Bool case = "bool"
 OrillaCart\Extension\Data\Kind::Choice case = "choice"
 OrillaCart\Extension\Data\Kind::Customer case = "customer"
 OrillaCart\Extension\Data\Kind::Date case = "date"
+OrillaCart\Extension\Data\Kind::Day case = "day"
 OrillaCart\Extension\Data\Kind::List case = "list"
 OrillaCart\Extension\Data\Kind::Map case = "map"
+OrillaCart\Extension\Data\Kind::Money case = "money"
 OrillaCart\Extension\Data\Kind::Number case = "number"
 OrillaCart\Extension\Data\Kind::Order case = "order"
 OrillaCart\Extension\Data\Kind::Product case = "product"
@@ -453,19 +456,25 @@ OrillaCart\Extension\Data\Objects::create(object|array $data): OrillaCart\Extens
 OrillaCart\Extension\Data\Objects::delete(int $id): bool
 OrillaCart\Extension\Data\Objects::find(int $id): ?OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\Objects::increment(int $id, string $field, int|float $by = optional): ?OrillaCart\Extension\Data\KeptObject
+OrillaCart\Extension\Data\Objects::locked(int $id): ?OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\Objects::query(OrillaCart\Extension\Data\ObjectQuery $query = optional): OrillaCart\Extension\Data\ObjectPage
 OrillaCart\Extension\Data\Objects::update(OrillaCart\Extension\Data\KeptObject $kept, object|array $data): OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\RecordField is final readonly class
+OrillaCart\Extension\Data\RecordField::$check: ?Closure readonly
+OrillaCart\Extension\Data\RecordField::$column: bool readonly
+OrillaCart\Extension\Data\RecordField::$default: mixed readonly
 OrillaCart\Extension\Data\RecordField::$edited: bool readonly
 OrillaCart\Extension\Data\RecordField::$filter: ?string readonly
+OrillaCart\Extension\Data\RecordField::$help: ?string readonly
 OrillaCart\Extension\Data\RecordField::$kind: OrillaCart\Extension\Data\Kind readonly
+OrillaCart\Extension\Data\RecordField::$longest: int readonly
 OrillaCart\Extension\Data\RecordField::$name: string readonly
 OrillaCart\Extension\Data\RecordField::$of: array readonly
 OrillaCart\Extension\Data\RecordField::$on: OrillaCart\Extension\Data\ShopRecord readonly
 OrillaCart\Extension\Data\RecordField::$shown: bool readonly
 OrillaCart\Extension\Data\RecordField::$themes: bool readonly
 OrillaCart\Extension\Data\RecordField::$title: string readonly
-OrillaCart\Extension\Data\RecordField::__construct(OrillaCart\Extension\Data\ShopRecord $on, string $name, OrillaCart\Extension\Data\Kind $kind, string $title, array $of = optional, bool $shown = optional, bool $edited = optional, bool $themes = optional, ?string $filter = optional): mixed
+OrillaCart\Extension\Data\RecordField::__construct(OrillaCart\Extension\Data\ShopRecord $on, string $name, OrillaCart\Extension\Data\Kind $kind, string $title, array $of = optional, bool $shown = optional, bool $edited = optional, bool $themes = optional, ?string $filter = optional, ?string $help = optional, mixed $default = optional, ?Closure $check = optional, bool $column = optional, int $longest = optional): mixed
 OrillaCart\Extension\Data\ShopRecord is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Data\ShopRecord::$name: string readonly
 OrillaCart\Extension\Data\ShopRecord::$value: string readonly
@@ -476,17 +485,31 @@ OrillaCart\Extension\Data\ShopRecord::cases(): array static
 OrillaCart\Extension\Data\ShopRecord::from(string|int $value): static static
 OrillaCart\Extension\Data\ShopRecord::tryFrom(string|int $value): ?static static
 OrillaCart\Extension\Data\Store is interface
+OrillaCart\Extension\Data\Store::all(): array
 OrillaCart\Extension\Data\Store::fields(OrillaCart\Extension\Data\ShopRecord $record, int $id): array
+OrillaCart\Extension\Data\Store::forget(): void
+OrillaCart\Extension\Data\Store::index(int $most = optional): int
 OrillaCart\Extension\Data\Store::objects(string $name): OrillaCart\Extension\Data\Objects
 OrillaCart\Extension\Data\Store::objectsOf(string $class): OrillaCart\Extension\Data\Objects
+OrillaCart\Extension\Data\Store::part(OrillaCart\Extension\Data\StorePart $part): OrillaCart\Extension\Data\Store
 OrillaCart\Extension\Data\Store::setFields(OrillaCart\Extension\Data\ShopRecord $record, int $id, array $values): void
 OrillaCart\Extension\Data\StoreDeclaration is final readonly class
 OrillaCart\Extension\Data\StoreDeclaration::$fields: array readonly
 OrillaCart\Extension\Data\StoreDeclaration::$file: string readonly
 OrillaCart\Extension\Data\StoreDeclaration::$name: string readonly
 OrillaCart\Extension\Data\StoreDeclaration::$objects: array readonly
+OrillaCart\Extension\Data\StoreDeclaration::$parts: ?OrillaCart\Extension\Data\StoreParts readonly
 OrillaCart\Extension\Data\StoreDeclaration::$title: string readonly
-OrillaCart\Extension\Data\StoreDeclaration::__construct(string $name, string $file, string $title, array $fields = optional, array $objects = optional): mixed
+OrillaCart\Extension\Data\StoreDeclaration::__construct(string $name, string $file, string $title, array $fields = optional, array $objects = optional, ?OrillaCart\Extension\Data\StoreParts $parts = optional): mixed
+OrillaCart\Extension\Data\StorePart is final readonly class
+OrillaCart\Extension\Data\StorePart::$fields: array readonly
+OrillaCart\Extension\Data\StorePart::$name: string readonly
+OrillaCart\Extension\Data\StorePart::$objects: array readonly
+OrillaCart\Extension\Data\StorePart::$title: string readonly
+OrillaCart\Extension\Data\StorePart::__construct(string $name, string $title, array $fields = optional, array $objects = optional): mixed
+OrillaCart\Extension\Data\StoreParts is interface
+OrillaCart\Extension\Data\StoreParts::parts(): array
+OrillaCart\Extension\Data\StoreParts::titles(): array
 OrillaCart\Extension\Data\Tables is final readonly class
 OrillaCart\Extension\Data\Tables::$file: string readonly
 OrillaCart\Extension\Data\Tables::$name: string readonly

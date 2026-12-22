@@ -18,6 +18,7 @@ final readonly class StoreDeclaration
      *                                   screens, and over its data in a person's export
      * @param list<RecordField> $fields
      * @param list<ObjectType>  $objects
+     * @param StoreParts|null   $parts   the parts of the add-on that keep something each apart (Store::part())
      */
     public function __construct(
         public string $name,
@@ -25,19 +26,11 @@ final readonly class StoreDeclaration
         public string $title,
         public array $fields = [],
         public array $objects = [],
+        public ?StoreParts $parts = null,
     ) {
         if (preg_match('/\A[a-z][a-z0-9]{0,39}\z/', $name) !== 1) {
             throw new \LogicException(\sprintf('The store\'s name "%s" is not made of lowercase letters and digits, from a letter, up to 40.', $name));
         }
-        if (trim($title) === '') {
-            throw new \LogicException(\sprintf('The store "%s" has no title.', $name));
-        }
-        $names = [
-            ...array_map(static fn(RecordField $field): string => $field->on->value . ' ' . strtolower($field->name), $fields),
-            ...array_map(static fn(ObjectType $type): string => strtolower($type->name), $objects),
-        ];
-        if (\count(array_unique($names)) !== \count($names)) {
-            throw new \LogicException(\sprintf('Two fields on one record, or two objects, of the store "%s" have one name.', $name));
-        }
+        new StorePart($name, $title, $fields, $objects);
     }
 }

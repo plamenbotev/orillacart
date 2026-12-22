@@ -9,7 +9,6 @@ use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTests;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
@@ -19,8 +18,8 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
-use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
@@ -180,21 +179,35 @@ final class PackageTestsTest extends TestCase
 
             public function remove(Package $package): void {}
         };
-        $objects = self::createStub(ObjectStore::class);
-        $ran = 0;
-        $breaksAfter = $this->breaksAfter;
-        $objects->method('isolated')->willReturnCallback(static function (\Closure $work) use (&$ran): mixed {
-            ++$ran;
+        $transactions = new class ($this->breaksAfter) implements Transactions {
+            private int $begun = 0;
 
-            return $work();
-        });
-        $objects->method('intact')->willReturnCallback(static function () use (&$ran, $breaksAfter): bool {
-            return $breaksAfter === null || $ran < $breaksAfter;
-        });
+            public function __construct(private readonly ?int $breaksAfter) {}
+
+            public function run(\Closure $work): mixed
+            {
+                // Each test is run in one and followed by one more, which finds whether the database still writes.
+                if ($this->breaksAfter !== null && ++$this->begun >= 2 * $this->breaksAfter) {
+                    throw new \RuntimeException('The database refuses.');
+                }
+
+                return $work();
+            }
+
+            public function afterwards(\Closure $work): void
+            {
+                $work();
+            }
+
+            public function isOpen(): bool
+            {
+                return false;
+            }
+        };
         $definitions = new ObjectDefinitions(new \ReflectionClass(PackageService::class)->newInstanceWithoutConstructor());
         $readOnly = $this->readOnly;
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $objects, $definitions, new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock(), new readonly class ($readOnly) implements ReadOnlyRequest {
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), new readonly class ($readOnly) implements ReadOnlyRequest {
             public function __construct(private bool $readOnly) {}
 
             public function readOnly(): bool

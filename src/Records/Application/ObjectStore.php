@@ -11,7 +11,8 @@ use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Domain\RecordRefused;
 
 /**
- * The records an add-on keeps, a script extension or a PHP plugin: its own objects, and its fields on the shop's products, orders and customers.
+ * The records an add-on keeps, a plugin or a part of one: its own objects, and its fields on the shop's products, orders
+ * and customers.
  * Every call is scoped to one owner; one owner never sees another's records.
  */
 interface ObjectStore
@@ -24,7 +25,8 @@ interface ObjectStore
      */
     public function create(RecordOwner $owner, string $type, array $data, array $indexed): StoredRecord;
 
-    public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord;
+    /** @param bool $lock held for the transaction open now, until it ends: nobody else changes it meanwhile */
+    public function find(RecordOwner $owner, string $type, int $id, bool $lock = false): ?StoredRecord;
 
     /**
      * @param array<string, mixed> $data    the fields to change; the rest stay
@@ -93,25 +95,6 @@ interface ObjectStore
 
     /** Whether the shop has the product or order (kind "product" or "order") of the id. */
     public function exists(string $kind, int $id): bool;
-
-    /**
-     * Runs the work inside a transaction that is rolled back afterwards, whatever it did: a test's records and
-     * field values leave no trace.
-     *
-     * @template T
-     *
-     * @param \Closure(): T $work
-     * @param-immediately-invoked-callable $work
-     *
-     * @return T
-     */
-    public function isolated(\Closure $work): mixed;
-
-    /**
-     * Whether the shop's database can still be written in this request: a write it refused (a broken constraint)
-     * leaves nothing written after it, so the tests after one that did that cannot run.
-     */
-    public function intact(): bool;
 
     /** Everything of the owner's: on uninstalling. */
     public function forgetOwner(RecordOwner $owner): void;

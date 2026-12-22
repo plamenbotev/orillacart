@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Packages\Application\RolledBackTests;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Records\Domain\AddOnField;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Infrastructure\Doctrine\DoctrineObjectStore;
+use OrillaCart\Scripting\Application\Dto\TestResult;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -26,20 +28,19 @@ final class ObjectStoreTransactionsTest extends TestCase
         $transactions = ShopDatabase::transactions();
         $afterCommit = new \ReflectionProperty(DoctrineTransactions::class, 'afterCommit')->getValue($transactions);
         self::assertInstanceOf(AfterCommit::class, $afterCommit);
-        $store = new DoctrineObjectStore(ShopDatabase::entities(), new MockClock(), $transactions, new DoctrineLoadedEntities(ShopDatabase::entities()));
         $done = false;
 
-        $answer = $store->isolated(static function () use ($transactions, $afterCommit, &$done): string {
+        $answer = new RolledBackTests($transactions)->forARun()(static function () use ($transactions, $afterCommit, &$done): TestResult {
             $transactions->run(static function () use ($afterCommit, &$done): void {
                 $afterCommit->defer(static function () use (&$done): void {
                     $done = true;
                 });
             });
 
-            return 'tested';
-        });
+            return new TestResult('waits', true, null, null, [], [], []);
+        }, 'waits');
 
-        self::assertSame('tested', $answer);
+        self::assertTrue($answer->ok, (string) $answer->message);
         self::assertFalse($done, 'the test was rolled back: nothing waiting for its commit ran');
         self::assertFalse($transactions->isOpen());
     }
@@ -53,16 +54,16 @@ final class ObjectStoreTransactionsTest extends TestCase
         $customer = 987_650_001;
 
         try {
-            $transactions->run(static fn() => $store->setField(RecordOwner::script('reread-test'), 'customer', $customer, 'tier', 'gold'));
-            $loaded = $entities->getRepository(AddOnField::class)->findOneBy(['owner' => RecordOwner::script('reread-test')->key(), 'recordId' => $customer]);
+            $transactions->run(static fn() => $store->setField(RecordOwner::plugin('extensions', 'reread_test'), 'customer', $customer, 'tier', 'gold'));
+            $loaded = $entities->getRepository(AddOnField::class)->findOneBy(['owner' => RecordOwner::plugin('extensions', 'reread_test')->key(), 'recordId' => $customer]);
             self::assertInstanceOf(AddOnField::class, $loaded);
 
             $transactions->run(static fn() => $store->forgetCustomer($customer));
 
             self::assertFalse($entities->contains($loaded), 'the deleted field is no longer held by the request');
-            self::assertNull($store->fieldValue(RecordOwner::script('reread-test'), 'customer', $customer, 'tier'));
+            self::assertNull($store->fieldValue(RecordOwner::plugin('extensions', 'reread_test'), 'customer', $customer, 'tier'));
         } finally {
-            $transactions->run(static fn() => $store->forgetOwner(RecordOwner::script('reread-test')));
+            $transactions->run(static fn() => $store->forgetOwner(RecordOwner::plugin('extensions', 'reread_test')));
         }
     }
 }

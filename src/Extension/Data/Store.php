@@ -48,4 +48,32 @@ interface Store
      * @throws \LogicException when none is declared with it
      */
     public function objectsOf(string $class): Objects;
+
+    /**
+     * What one part of the add-on keeps, apart from the rest (StoreDeclaration::$parts), whether that part is on or not.
+     *
+     * @throws \LogicException for a mistake in the declaration, or from a part's store: a part has no parts
+     */
+    public function part(StorePart $part): self;
+
+    /**
+     * Every object kept here, of kinds no longer declared too, for a copy to hand out: its values by field as the shop
+     * keeps them, with its id, type, created_at and updated_at.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function all(): array;
+
+    /**
+     * Makes the fields indexed now find the objects kept before they were. The shop does it for what the add-on
+     * declares when it registers; call this when a part declares another indexed field.
+     *
+     * @param int $most how many objects of each kind at a call
+     *
+     * @return int how many it indexed: call again when it is no less than $most
+     */
+    public function index(int $most = 5000): int;
+
+    /** Deletes everything kept here, objects and fields; of a part's store, that part's alone. */
+    public function forget(): void;
 }

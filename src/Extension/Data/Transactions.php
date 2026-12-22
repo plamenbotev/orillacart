@@ -17,7 +17,8 @@ interface Transactions
 {
     /**
      * Runs the work in one transaction: all it changed is saved when it returns, or nothing when it throws, and what
-     * it threw goes on to the caller: so throwing on purpose undoes it. Inside another transaction it joins that one: a
+     * it threw goes on to the caller: so throwing on purpose undoes it, as a trial run does, and the shop forgets
+     * what it read within the outermost one. Inside another transaction it joins that one: a
      * throw caught in between undoes this part alone, and the outer one saves or drops the rest.
      *
      * Nothing leaves the shop inside: no request to another server, no mail but through the shop, no file. Do that

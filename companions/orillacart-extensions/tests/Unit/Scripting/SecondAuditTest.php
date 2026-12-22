@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Scripting;
 
 use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
@@ -23,6 +22,7 @@ use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCart\Tests\Fixtures\Packages\ScriptStoreShop;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -181,12 +181,12 @@ final class SecondAuditTest extends TestCase
         $declared = ['sku' => ['text', []], 'points' => ['number', []]];
         $query = ObjectDefinitions::query(['where' => ['sku in' => ['a', 'b'], 'points' => null, 'created_at >=' => '2026-01-01'], 'order_by' => '-points', 'limit' => 10], $declared, ['sku', 'points'], self::now());
         // A moment without a zone is the shop's, compared in UTC (PLAN 1087): midnight in Sofia is 22:00 the day before.
-        self::assertSame([['sku', 'in', ['a', 'b'], 'text'], ['points', '=', null, 'number'], ['created_at', '>=', '2025-12-31T22:00:00+00:00', 'moment']], $query->where);
-        self::assertSame(['points', true, 10], [$query->orderBy, $query->descending, $query->limit]);
+        self::assertEquals(['sku in' => ['a', 'b'], 'points' => null, 'created_at >=' => new \DateTimeImmutable('2025-12-31 22:00', new \DateTimeZone('UTC'))], $query->where);
+        self::assertSame(['-points', 10], [$query->orderBy, $query->limit]);
 
-        $next = ObjectQuery::cursorAfter('points', [7, 12]);
-        self::assertSame([7, 12], ObjectDefinitions::query(['order_by' => 'points', 'after' => $next], $declared, ['sku', 'points'], self::now())->cursor);
-        self::assertSame([12], ObjectDefinitions::query(['after' => 12], $declared, ['sku'], self::now())->cursor);
+        self::assertSame('kept', ObjectDefinitions::query(['order_by' => 'points', 'after' => 'kept'], $declared, ['sku', 'points'], self::now())->after);
+        $after = ObjectDefinitions::query(['after' => 12], $declared, ['sku'], self::now());
+        self::assertSame([['id  >' => 12], null], [$after->where, $after->after]);
     }
 
     /**
@@ -211,7 +211,8 @@ final class SecondAuditTest extends TestCase
     {
         $this->expectException(ScriptError::class);
         $this->expectExceptionMessage($message);
-        ObjectDefinitions::query($map, ['sku' => ['text', []], 'note' => ['text', []]], ['sku'], self::now());
+        $shop = ScriptStoreShop::running('kept', "extension \"kept\" { name: \"Kept\" }\nobject \"thing\" { fields: { sku: text, note: text }, index: [sku] }\n", new MockClock(self::now()));
+        $shop->records->page('kept', 'thing', ObjectDefinitions::query($map, $shop->definitions->object('kept', 'thing'), $shop->definitions->indexed('kept', 'thing'), self::now()));
     }
 
     /** The shop's clock, in a zone that is not UTC. */

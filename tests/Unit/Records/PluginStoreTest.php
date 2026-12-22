@@ -14,6 +14,7 @@ use OrillaCart\Extension\Data\RecordField;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StoreDeclaration;
+use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Search\Application\IndexProducts;
 use OrillaCart\Tests\Fixtures\Records\Appointment;
@@ -159,7 +160,7 @@ final class PluginStoreTest extends TestCase
         self::assertSame(2, $counters->increment($kept->id, 'count', -1)?->data['count'] ?? null);
         self::assertNull($counters->increment($kept->id + 1, 'count'));
         try {
-            $counters->increment($kept->id, 'count', 10 ** 15);
+            $counters->increment($kept->id, 'count', \INF);
             self::fail('more than the store keeps');
         } catch (\InvalidArgumentException) {
             self::assertSame(2, $counters->find($kept->id)?->data['count'] ?? null, 'taken back');
@@ -246,6 +247,65 @@ final class PluginStoreTest extends TestCase
         self::assertSame(1, $this->shop->jobs->jobs->pending(IndexProducts::TYPE));
     }
 
+    public function testAPartKeepsItsOwnApartAndIsForgottenAlone(): void
+    {
+        $ticket = new ObjectType('ticket', [new Field('subject', Kind::Text, longest: 5000), new Field('fee', Kind::Money, indexed: true), new Field('due', Kind::Day, indexed: true), new Field('reference', Kind::Number)]);
+        $one = $this->store->part(new StorePart('one', 'One', [new RecordField(ShopRecord::Order, 'gate', Kind::Text, 'Gate')], [$ticket]));
+        $other = $this->store->part(new StorePart('other', 'Other', objects: [$ticket]));
+        $long = str_repeat('я', 3000);
+        $kept = $one->objects('ticket')->create(['subject' => $long, 'fee' => ['amount' => '9.00', 'currency' => 'EUR'], 'due' => '2026-12-24', 'reference' => 10 ** 17]);
+        $one->objects('ticket')->create(['fee' => ['amount' => '12.50', 'currency' => 'BGN']]);
+        $one->setFields(ShopRecord::Order, 71, ['gate' => 'A1']);
+
+        self::assertSame(['subject' => $long, 'fee' => ['amount' => '9.00', 'currency' => 'EUR'], 'due' => '2026-12-24', 'reference' => 10 ** 17], $one->objects('ticket')->find($kept->id)?->data);
+        self::assertSame(['12.50', '9.00'], array_map(static fn(KeptObject $found): mixed => \is_array($found->data['fee']) ? $found->data['fee']['amount'] : null, $one->objects('ticket')->query(new ObjectQuery(orderBy: '-fee'))->objects), 'by the amount, not as text');
+        self::assertSame(1, $one->objects('ticket')->count(['fee >' => '10']));
+        self::assertSame(1, $one->objects('ticket')->count(['due <=' => '2026-12-24']));
+        self::assertNull($other->objects('ticket')->find($kept->id));
+        self::assertNull($this->store->fields(ShopRecord::Order, 71)['gate']);
+        self::assertCount(2, $one->all());
+
+        $theirs = $other->objects('ticket')->create(['subject' => 'Theirs', 'fee' => ['amount' => '3', 'currency' => null]]);
+        self::assertSame(['amount' => '3', 'currency' => null], $theirs->data['fee'], 'an amount of no said currency');
+        $one->forget();
+
+        self::assertSame([], $one->all());
+        self::assertNull($one->fields(ShopRecord::Order, 71)['gate']);
+        self::assertNotNull($other->objects('ticket')->find($theirs->id));
+        $this->expectException(\LogicException::class);
+        $one->part(new StorePart('more', 'More'));
+    }
+
+    public function testAPartIndexesWhatItKeptBefore(): void
+    {
+        $this->store->part(new StorePart('one', 'One', objects: [new ObjectType('ticket', [new Field('state', Kind::Text)])]))->objects('ticket')->create(['state' => 'open']);
+        $one = $this->store->part(new StorePart('one', 'One', objects: [new ObjectType('ticket', [new Field('state', Kind::Text, indexed: true)])]));
+        self::assertSame(0, $one->objects('ticket')->count(['state' => 'open']));
+
+        self::assertSame(1, $one->index());
+
+        self::assertSame(1, $one->objects('ticket')->count(['state' => 'open']));
+        self::assertSame(0, $one->index());
+    }
+
+    public function testAnObjectHeldInATransactionIsChangedWhoeverReadItBefore(): void
+    {
+        $counters = $this->store->objects('counter');
+        $id = $counters->create(['key' => 'a', 'count' => 1])->id;
+        $counters->increment($id, 'count', 4);
+
+        $this->shop->shop->transactions->run(static function () use ($counters, $id): void {
+            $held = $counters->locked($id);
+            self::assertNotNull($held);
+            $counters->update($held, ['key' => 'b']);
+            self::assertNull($counters->locked(999));
+        });
+
+        self::assertSame(['key' => 'b', 'count' => 5], $counters->find($id)?->data);
+        $this->expectException(\LogicException::class);
+        $counters->locked($id);
+    }
+
     public function testAnotherAddOnOfTheSameObjectsSeesNothing(): void
     {
         $id = $this->store->objects('counter')->create(['key' => 'mine'])->id;
@@ -308,6 +368,8 @@ final class PluginStoreTest extends TestCase
         yield 'a choice of nothing' => [static fn(): object => new Field('state', Kind::Choice)];
         yield 'an indexed list' => [static fn(): object => new Field('extras', Kind::List, indexed: true)];
         yield 'an order on an order' => [static fn(): object => new RecordField(ShopRecord::Order, 'other', Kind::Order, 'Other')];
+        yield 'a part with a dash' => [static fn(): object => new StorePart('my-part', 'A')];
+        yield 'a text of no length' => [static fn(): object => new Field('note', Kind::Text, longest: 0)];
         yield 'a filter on orders' => [static fn(): object => new RecordField(ShopRecord::Order, 'gate', Kind::Text, 'Gate', filter: 'Gate')];
     }
 

@@ -62,6 +62,16 @@ final readonly class PluginObjects implements Objects
         return $found === null ? null : $this->given($found);
     }
 
+    public function locked(int $id): ?KeptObject
+    {
+        if (!$this->transactions->isOpen()) {
+            throw new \LogicException('An object is held only inside a transaction: Transactions::run().');
+        }
+        $found = $this->store->find($this->owner, $this->type->name, $id, true);
+
+        return $found === null ? null : $this->given($found);
+    }
+
     public function update(KeptObject $kept, object|array $data): KeptObject
     {
         return $this->saved(function () use ($kept, $data): KeptObject {
@@ -140,7 +150,7 @@ final readonly class PluginObjects implements Objects
         foreach ($values as $name => $value) {
             $field = $this->fields[$name] ?? throw new RecordRefused('The object "%s" has no field "%s".', values: [$this->type->name, $name]);
             $this->shape->check($field->name, $value);
-            $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value);
+            $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value, $field->longest, $field->indexed);
             if ($field->kind === Kind::Customer && \is_int($value) && !$this->accounts->isShopCustomer($value)) {
                 throw new RecordRefused('There is no customer %d in this shop.', values: [$value]);
             }
@@ -165,9 +175,20 @@ final readonly class PluginObjects implements Objects
             fn(string $field, string $kind, mixed $value): mixed => match ($kind) {
                 'id' => \is_int($value) ? $value : throw new RecordRefused('"id" is compared with a whole number.'),
                 'moment' => PluginValues::kept($field, Kind::Date, [], $value),
-                default => PluginValues::kept($field, $this->fields[$field]->kind, $this->fields[$field]->of, $value),
+                default => self::compared($this->fields[$field], $value),
             },
         );
+    }
+
+    /** A value a query compares a field with, as the store keeps the field's. */
+    private static function compared(Field $field, mixed $value): mixed
+    {
+        // No order has the number 0: that finds nothing, and is no mistake.
+        if ((self::names($field->kind) && \is_int($value)) || ($field->kind === Kind::Money && \is_string($value) && PluginValues::isAmount($value))) {
+            return $value;
+        }
+
+        return PluginValues::kept($field->name, $field->kind, $field->of, $value, $field->longest);
     }
 
     /** @return KeptObject<T> */

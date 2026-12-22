@@ -180,7 +180,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $tests = $container->get(PackageTests::class);
         self::assertInstanceOf(PackageTests::class, $tests);
         // The connection the tests' own transactions are begun on, so that they nest in this one.
-        $store = new \ReflectionProperty(PackageTests::class, 'objects')->getValue($tests);
+        $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
         $entities = \is_object($store) ? new \ReflectionProperty($store, 'entityManager')->getValue($store) : null;
         self::assertInstanceOf(EntityManagerInterface::class, $entities);
         $connection = $entities->getConnection();

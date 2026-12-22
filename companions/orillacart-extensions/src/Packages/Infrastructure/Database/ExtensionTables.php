@@ -10,8 +10,8 @@ use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
+use OrillaCart\Packages\Application\MainFile;
 use OrillaCart\Packages\Domain\ExtensionsNotReady;
-use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Extension\Registrant;
 
@@ -98,13 +98,13 @@ final class ExtensionTables implements Registrant, HoldsSecrets
     public function __construct(
         private readonly InstalledExtensions $shop,
         private readonly Registry $registry,
-        private readonly OwnPlugin $plugin,
+        private readonly MainFile $plugin,
     ) {}
 
     public function register(Registry $registry): void
     {
         $this->given = true;
-        $database = $registry->tables(new Tables(self::NAME, $this->plugin->file, self::STEPS));
+        $database = $registry->tables(new Tables(self::NAME, $this->plugin->file(), self::STEPS));
         $registry->holdsSecrets($this);
         $this->database = $database;
     }

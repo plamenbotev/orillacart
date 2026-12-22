@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform;
 
+use OrillaCart\Packages\Application\MainFile;
 use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
 
 /** This plugin's own files: where they are and which build of it they are. */
-final class OwnPlugin
+final class OwnPlugin implements MainFile
 {
     private const string FILE = 'orillacart-extensions.php';
 
@@ -19,6 +20,11 @@ final class OwnPlugin
     public function __construct(?string $file = null)
     {
         $this->file = $file ?? \dirname(__DIR__, 2) . '/' . self::FILE;
+    }
+
+    public function file(): string
+    {
+        return $this->file;
     }
 
     public function path(string $relative): string

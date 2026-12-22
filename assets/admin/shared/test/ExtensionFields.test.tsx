@@ -24,7 +24,6 @@ const SECTIONS = {
 					kind: 'number',
 					label: 'Lead time',
 					help: 'Days to make it',
-					required: false,
 					default: null,
 					of: [],
 					readonly: false,
@@ -36,7 +35,6 @@ const SECTIONS = {
 					kind: 'choice',
 					label: 'Material',
 					help: null,
-					required: false,
 					default: null,
 					of: [ 'wool', 'cotton' ],
 					readonly: false,
@@ -48,7 +46,6 @@ const SECTIONS = {
 					kind: 'boolean',
 					label: 'Rush orders',
 					help: null,
-					required: false,
 					default: false,
 					of: [],
 					readonly: false,
@@ -60,7 +57,6 @@ const SECTIONS = {
 					kind: 'list',
 					label: 'Tags',
 					help: null,
-					required: false,
 					default: null,
 					of: [],
 					readonly: false,
@@ -72,12 +68,22 @@ const SECTIONS = {
 					kind: 'number',
 					label: 'Score',
 					help: null,
-					required: false,
 					default: null,
 					of: [],
 					readonly: true,
 					filter: false,
 					column: true,
+				},
+				{
+					name: 'cost',
+					kind: 'money',
+					label: 'Cost',
+					help: null,
+					default: null,
+					of: [],
+					readonly: false,
+					filter: false,
+					column: false,
 				},
 			],
 		},
@@ -120,6 +126,7 @@ describe( 'ExtensionFieldsSection', () => {
 						rush: true,
 						tags: [ 'a', 'b' ],
 						score: 5,
+						cost: { $money: '12.50', currency: 'EUR' },
 					},
 				} }
 				onError={ () => {} }
@@ -133,6 +140,7 @@ describe( 'ExtensionFieldsSection', () => {
 		expect( screen.getByLabelText( 'Rush orders' ) ).toBeChecked();
 		expect( screen.getByLabelText( 'Tags' ) ).toHaveValue( 'a\nb' );
 		expect( screen.getByLabelText( 'Score' ) ).toBeDisabled();
+		expect( screen.getByLabelText( 'Cost' ) ).toHaveValue( '12.50' );
 	} );
 
 	it( 'saves the editable fields as the declaration takes them', async () => {
@@ -175,6 +183,7 @@ describe( 'ExtensionFieldsSection', () => {
 		);
 		expect( put?.data ).toEqual( {
 			fields: {
+				cost: null,
 				lead_time: 4,
 				material: 'cotton',
 				rush: true,

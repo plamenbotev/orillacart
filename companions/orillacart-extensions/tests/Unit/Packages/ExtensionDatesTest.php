@@ -33,11 +33,11 @@ final class ExtensionDatesTest extends TestCase
     {
         $query = ObjectDefinitions::query(['where' => ['due <' => '2026-12-19 10:00', 'day' => '2026-12-19T01:00:00+02:00', 'created_at >=' => '2026-12-19T10:00:00+02:00', 'due in' => ['2026-12-19 12:00', null]]], self::DECLARED, ['due', 'day'], self::now());
 
-        self::assertSame([
-            ['due', '<', '2026-12-19T08:00:00+00:00', 'datetime'],
-            ['day', '=', '2026-12-19', 'date'],
-            ['created_at', '>=', '2026-12-19T08:00:00+00:00', 'moment'],
-            ['due', 'in', ['2026-12-19T10:00:00+00:00', null], 'datetime'],
+        self::assertEquals([
+            'due <' => new \DateTimeImmutable('2026-12-19 08:00', new \DateTimeZone('UTC')),
+            'day' => '2026-12-19',
+            'created_at >=' => new \DateTimeImmutable('2026-12-19 08:00', new \DateTimeZone('UTC')),
+            'due in' => [new \DateTimeImmutable('2026-12-19 10:00', new \DateTimeZone('UTC')), null],
         ], $query->where);
     }
 
@@ -56,11 +56,11 @@ final class ExtensionDatesTest extends TestCase
             return $date instanceof \DateTimeImmutable ? $date : null;
         };
 
-        $moment = $indexed(new AddOnField(RecordOwner::script('x'), AddOnField::OBJECT, 1, 'due', '2026-12-19T10:00:00+02:00'));
+        $moment = $indexed(new AddOnField(RecordOwner::plugin('extensions', 'x'), AddOnField::OBJECT, 1, 'due', '2026-12-19T10:00:00+02:00'));
         self::assertNotNull($moment);
         // Doctrine writes the wall clock: it must be UTC's.
         self::assertSame('2026-12-19 08:00:00', $moment->format('Y-m-d H:i:s'));
-        $day = $indexed(new AddOnField(RecordOwner::script('x'), AddOnField::OBJECT, 1, 'day', '2026-12-19'));
+        $day = $indexed(new AddOnField(RecordOwner::plugin('extensions', 'x'), AddOnField::OBJECT, 1, 'day', '2026-12-19'));
         self::assertSame('2026-12-19 00:00:00 UTC', $day?->format('Y-m-d H:i:s T'));
     }
 

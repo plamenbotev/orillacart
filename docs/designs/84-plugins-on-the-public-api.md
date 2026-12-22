@@ -22,7 +22,8 @@ the routes of OrillaCart Extensions and of scripts (1305, in part);
 of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder (1305);
 of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder, and its work in the background, the events it hears and its line on Home, by the public API (1305);
 of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder, and its work in the background, the events it hears and its line on Home, by the public API;
-and its own hooks, slots, block, commands, health checks and uninstall.php, by WordPress (1305).
+and its own hooks, slots, block, commands, health checks and uninstall.php, by WordPress (1305);
+the extensions' own data in tables of their own and in the public store (1314).
 
 ## Why
 
@@ -161,9 +162,14 @@ plugin or Extensions shows that the store and SQL leave a gap: a promise made is
 As built (1308): `Registry::store(new StoreDeclaration('bookings', __FILE__, …))` answers a small `Store`: `fields()` and
 `setFields()` on the shop's records, and `objects()` or `objectsOf(Appointment::class)` for its own. A plugin's field is its
 own until it says that staff see or change it, that templates print it, or that shoppers filter by it. A class is
-checked when the plugin registers. An update takes the object as it was read, so no change is written over. Scripts
-keep their own rules over the same store (an update without a version, money as a kind), so Extensions does not use the
-public `Store`.
+checked when the plugin registers. An update takes the object as it was read, so no change is written over.
+
+As built (1314): OrillaCart Extensions uses that `Store` as any plugin does. For it, and for every plugin with parts of its
+own, the store learned parts (`StorePart`, `StoreParts`): each script is one, so a script and a plugin of one name never
+meet. It also learned days, money, longer texts, a field's help, default and check, and `Objects::locked()`. A script's
+looser ways are Extensions' own work: an update holds the object and then changes it, and names or values the store does
+not take are turned into ones it does and back. A test undone needed nothing new: a throw inside the public
+`Transactions::run()` takes everything back.
 
 ### A plugin's tables
 
@@ -230,6 +236,7 @@ then the container of its own.
    place of the core's Doctrine. No shop is live, so no data moves.
    As built: `ExtensionTables` gives the steps and is the first of Extensions' registrants, since those after it read
    which extensions run. While the tables are not ready no extension runs, their screens say so, and the shop goes on.
+   Its records and fields go through the public store ("What a plugin keeps", above).
    An extension is one object with its files, held once in a request; a save of a copy changed meanwhile is refused.
 4. **The container of its own** (1305), and the companion mechanism is removed: the manifest, the module, the
    second compiled container, and the building of containers on a site.
@@ -239,7 +246,7 @@ Settled with it:
 - **No exception stays**, the words the owner translates included, though nobody else asked for those yet.
 - **A plugin's table may refer to `orders` and `products` by their id**, with a foreign key: what belongs to an order
   goes with it in the same moment. Those two names and their `id` are promised; nothing else of the shop's tables is.
-- **Money stays texts in the API** ("12.50"). The script language needs exact amounts inside, so Extensions brings a
+- **Money stays texts in the API** ("12.50"), with a currency beside it where the store keeps it. The script language needs exact amounts inside, so Extensions brings a
   money type of its own; one set of cases tests it and the core's.
 - **The frame's host script stays the core's**: its block editor uses it for any plugin's block.
 - **The routes of scripts move under `/addons/…`** as every plugin's, now, while no shop is live.

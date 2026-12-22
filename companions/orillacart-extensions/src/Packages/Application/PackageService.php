@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
@@ -33,8 +34,6 @@ use OrillaCart\Packages\Domain\PackageRuleViolation;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Packages\Domain\PackageVersion;
 use OrillaCart\Packages\Domain\PackageVersions;
-use OrillaCart\Records\Application\ObjectStore;
-use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Dto\Compiled;
 use OrillaCart\Scripting\Application\Dto\Finding;
@@ -68,7 +67,7 @@ final readonly class PackageService
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private Transactions $transactions,
-        private ?ObjectStore $objects = null,
+        private ?ExtensionStore $store = null,
         private ?PackageVersions $versions = null,
         private ?RunLog $runs = null,
         private ?PackageTranslations $translations = null,
@@ -210,9 +209,7 @@ final readonly class PackageService
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
             // An index the version adds covers the records made before it.
-            foreach (ObjectDefinitions::indexesOf($manifest) as $type => $fields) {
-                $this->objects?->reindex(RecordOwner::script($slug), $type, $fields);
-            }
+            $this->store?->of(ObjectDefinitions::declared($slug, $manifest))->index();
         });
         // What is served follows what runs: its files are written once it is saved, and a file the new files no
         // longer have, a script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the
@@ -246,7 +243,7 @@ final readonly class PackageService
     {
         $this->get($slug);
 
-        return $this->objects?->all(RecordOwner::script($slug)) ?? [];
+        return $this->store?->of(new StorePart($slug, $slug))->all() ?? [];
     }
 
     /** Removes the extension, its files and its records; its compiled class is left to the cache's next clearing. */
@@ -254,7 +251,7 @@ final readonly class PackageService
     {
         $this->transactions->run(function () use ($slug): void {
             $package = $this->get($slug);
-            $this->objects?->forgetOwner(RecordOwner::script($slug));
+            $this->store?->of(new StorePart($slug, $slug))->forget();
             $this->runs?->forgetExtension($slug);
             $this->recordings?->forgetExtension($slug);
             $this->versions?->forget($package);

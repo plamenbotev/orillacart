@@ -577,7 +577,6 @@ describe( 'OrdersScreen', () => {
 									kind: 'text',
 									label: 'Gift note',
 									help: null,
-									required: false,
 									default: null,
 									of: [],
 									readonly: false,

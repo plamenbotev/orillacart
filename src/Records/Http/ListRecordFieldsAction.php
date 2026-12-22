@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * The fields the add-ons declare on products, orders or customers: one section per add-on, with
- * each field's kind, label, help, choices and whether it is required or read-only. The admin builds the
+ * each field's kind, label, help, choices and whether it is read-only. The admin builds the
  * "Extensions" section of the record's screen from it; a record's values are under extensions.<id> in every staff
  * answer that is the record: its view, and the answers to its changes alike. Nothing changes.
  */

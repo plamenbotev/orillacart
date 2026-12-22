@@ -5,47 +5,48 @@ declare(strict_types=1);
 namespace OrillaCart\Records\Domain;
 
 /**
- * Whose the records are: a script extension or a PHP plugin, by its name. Both kinds choose their names freely, so the
- * kind is part of what the rows are kept under: a script "bookings" and a plugin "bookings" never meet.
+ * Whose the records are: a plugin, or one part of it, such as a script extension of OrillaCart Extensions. Each plugin
+ * names its parts freely, so the plugin is part of what the rows are kept under: a plugin "bookings" and another's part
+ * "bookings" never meet.
  */
 final readonly class RecordOwner
 {
-    /** The kind, a colon and a name of up to 40 characters. */
-    public const int LONGEST = 48;
-    private const string SCRIPT = 'script';
+    /** The kind, the plugin's name and the part's, of up to 40 characters each, with a colon between. */
+    public const int LONGEST = 88;
     private const string PLUGIN = 'plugin';
+    private const string NAME = '/\A[a-z][a-z0-9_]{0,39}\z/';
 
-    private function __construct(public bool $isScript, public string $name)
+    /** What the shop calls it outside: the part's name, or the plugin's. */
+    public string $name;
+
+    private function __construct(public string $plugin, public ?string $part)
     {
-        if ($name === '' || mb_strlen($this->key()) > self::LONGEST) {
-            throw new \InvalidArgumentException(\sprintf('"%s" cannot keep records: a name has 1 to 40 characters.', $name));
+        foreach ([$plugin, $part ?? $plugin] as $name) {
+            if (preg_match(self::NAME, $name) !== 1) {
+                throw new \InvalidArgumentException(\sprintf('"%s" cannot keep records: a name has 1 to 40 lowercase letters, digits and underscores.', $name));
+            }
         }
+        $this->name = $part ?? $plugin;
     }
 
-    public static function script(string $extension): self
+    public static function plugin(string $plugin, ?string $part = null): self
     {
-        return new self(true, $extension);
-    }
-
-    public static function plugin(string $plugin): self
-    {
-        return new self(false, $plugin);
+        return new self($plugin, $part);
     }
 
     /** As the rows name it. */
     public function key(): string
     {
-        return ($this->isScript ? self::SCRIPT : self::PLUGIN) . ':' . $this->name;
+        return self::PLUGIN . ':' . $this->plugin . ($this->part === null ? '' : ':' . $this->part);
     }
 
     public static function of(string $key): self
     {
-        [$kind, $name] = explode(':', $key, 2) + [1 => ''];
+        $parts = explode(':', $key);
+        if ($parts[0] !== self::PLUGIN || \count($parts) < 2 || \count($parts) > 3) {
+            throw new \UnexpectedValueException(\sprintf('"%s" owns no records.', $key));
+        }
 
-        return match ($kind) {
-            self::SCRIPT => self::script($name),
-            self::PLUGIN => self::plugin($name),
-            default => throw new \UnexpectedValueException(\sprintf('"%s" owns no records.', $key)),
-        };
+        return new self($parts[1], $parts[2] ?? null);
     }
 }

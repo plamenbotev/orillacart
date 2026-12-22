@@ -11,27 +11,25 @@ use OrillaCart\Extension\Data\ObjectType;
 use OrillaCart\Extension\Data\RecordField;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\Store;
-use OrillaCart\Extension\Data\StoreDeclaration;
+use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Application\RecordFieldWriting;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Shared\Persistence\Transactions;
 
-/** What one plugin keeps in the shop's store: every call is for that plugin alone, whatever name it gives. */
+/** What one plugin, or one part of it, keeps in the shop's store: every call is for that one alone, whatever name it gives. */
 final readonly class PluginStore implements Store
 {
-    private RecordOwner $owner;
-
     /** @throws \LogicException for a class that does not fit its fields */
     public function __construct(
-        private StoreDeclaration $declaration,
+        private RecordOwner $owner,
+        private StorePart $declaration,
         private ObjectStore $store,
         private RecordFieldWriting $writing,
         private Accounts $accounts,
         private Transactions $transactions,
     ) {
-        $this->owner = RecordOwner::plugin($declaration->name);
         $classes = array_filter(array_column($declaration->objects, 'class'), is_string(...));
         if ($classes !== array_unique($classes)) {
             throw new \LogicException(\sprintf('Two objects of the store "%s" are of one class.', $declaration->name));
@@ -62,7 +60,7 @@ final readonly class PluginStore implements Store
         try {
             foreach ($values as $name => $value) {
                 $field = $declared[$name] ?? throw new RecordRefused('The store "%s" declares no field "%s" on this record.', values: [$this->declaration->name, $name]);
-                $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value);
+                $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value, $field->longest);
                 $filters = $filters || $field->filter !== null;
             }
             $this->writing->write($this->owner, $record->value, $id, $checked, $filters);
@@ -85,6 +83,30 @@ final readonly class PluginStore implements Store
             ?? throw new \LogicException(\sprintf('The store "%s" declares no object of the class %s.', $this->declaration->name, $class));
 
         return new PluginObjects($this->owner, $type, PluginObjectClass::of($type, $class), $this->store, $this->accounts, $this->transactions);
+    }
+
+    public function part(StorePart $part): Store
+    {
+        if ($this->owner->part !== null) {
+            throw new \LogicException(\sprintf('"%s" is a part itself, and has none.', $this->declaration->name));
+        }
+
+        return new self(RecordOwner::plugin($this->owner->plugin, $part->name), $part, $this->store, $this->writing, $this->accounts, $this->transactions);
+    }
+
+    public function all(): array
+    {
+        return $this->store->all($this->owner);
+    }
+
+    public function index(int $most = 5000): int
+    {
+        return $this->transactions->run(fn(): int => max([0, ...array_map(fn(ObjectType $type): int => $this->store->reindex($this->owner, $type->name, PluginObjects::indexed($type), max(1, $most)), $this->declaration->objects)]));
+    }
+
+    public function forget(): void
+    {
+        $this->transactions->run(fn() => $this->store->forgetOwner($this->owner));
     }
 
     /** @return array<string, RecordField> */

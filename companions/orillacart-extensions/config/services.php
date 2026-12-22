@@ -10,11 +10,14 @@ use OrillaCart\Packages\Application\Captures;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionFields;
 use OrillaCart\Packages\Application\ExtensionFrames;
+use OrillaCart\Packages\Application\ExtensionRecords;
+use OrillaCart\Packages\Application\ExtensionStore;
 use OrillaCart\Packages\Application\ExtensionWordHolder;
 use OrillaCart\Packages\Application\Host\ExtensionFunctions;
 use OrillaCart\Packages\Application\Host\JobFunctions;
 use OrillaCart\Packages\Application\Host\ObjectFunctions;
 use OrillaCart\Packages\Application\ListedExtensions;
+use OrillaCart\Packages\Application\MainFile;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\Recordings;
@@ -55,6 +58,7 @@ use OrillaCart\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressSiteWords;
 use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\Scripting\PluginScriptGuide;
 use OrillaCart\Platform\Scripting\ShopTimeClock;
 use OrillaCart\Platform\Views\ViewTemplateWords;
@@ -99,11 +103,16 @@ return static function (ContainerConfigurator $container): void {
 
     // Application services are each area's API, as the core's are.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/{PackageAlreadyInstalled,DeclaredField,TestDone}.php'])
         ->public();
 
     // Before everything that reads an extension: with their tables not ready there are none.
     $services->set(ExtensionTables::class)->tag(Registrant::TAG, ['priority' => 20]);
+
+    // What they keep, before they register themselves; built when first asked for: the package service needs it.
+    $services->set(ExtensionStore::class)
+        ->args(['$packages' => service_closure(PackageService::class), '$fields' => service_closure(ExtensionFields::class)])
+        ->tag(Registrant::TAG, ['priority' => 15]);
 
     // Before the extensions themselves (ScriptedRegistrant): their names and labels are read translated as they register.
     $services->set(ExtensionWordHolder::class)->tag(Registrant::TAG, ['priority' => 10])->public();
@@ -129,6 +138,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
     $services->alias(AnonymousCaller::class, WordPressAnonymousCaller::class);
     $services->alias(CallerRights::class, WordPressCallerRights::class);
+    $services->alias(MainFile::class, OwnPlugin::class);
     $services->alias(SiteWords::class, WordPressSiteWords::class);
     $services->alias(RedirectTargets::class, WordPressRedirectTargets::class);
     $services->alias(PackageArchives::class, ZipPackageArchives::class);
@@ -145,7 +155,7 @@ return static function (ContainerConfigurator $container): void {
     foreach ([TimeFunctions::class, JobFunctions::class, ScriptTests::class] as $reader) {
         $services->set($reader)->arg('$clock', service(ShopTimeClock::class));
     }
-    foreach ([ObjectFunctions::class, ExtensionFields::class] as $reader) {
+    foreach ([ObjectFunctions::class, ExtensionFields::class, ExtensionRecords::class] as $reader) {
         $services->get($reader)->arg('$clock', service(ShopTimeClock::class));
     }
 

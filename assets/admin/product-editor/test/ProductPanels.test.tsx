@@ -629,7 +629,6 @@ describe( 'ProductPanels', () => {
 			kind: 'number',
 			label: 'Lead time',
 			help: null,
-			required: false,
 			default: null,
 			of: [],
 			readonly: false,

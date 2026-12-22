@@ -12,11 +12,12 @@ use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The extensions' tables on a site that has none yet (PLAN 1314): the shop goes on without extensions until its own
- * tables are done, and the shop's upgrade makes them. The tables dropped here are put back with their rows after the
+ * tables are done, and the request that upgrades the shop makes them. The tables dropped here are put back with their rows after the
  * class (KeptDatabase).
  */
 final class ExtensionTablesTest extends TestCase
@@ -56,12 +57,17 @@ final class ExtensionTablesTest extends TestCase
         $packages->all();
     }
 
-    public function testTheShopsUpgradeMakesThemForTheListenersThatReadExtensions(): void
+    public function testTheRequestThatUpgradesTheShopMakesThem(): void
     {
-        $lifecycle = new Kernel(SiteContext::now())->container()->get(PluginLifecycle::class);
+        $container = new Kernel(SiteContext::now())->container();
+        $lifecycle = $container->get(PluginLifecycle::class);
         self::assertInstanceOf(PluginLifecycle::class, $lifecycle);
+        $shop = $container->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $shop);
 
         $lifecycle->upgradeIfNeeded();
+        // As the same request does next, on wp_loaded.
+        $shop->collected();
 
         self::assertSame(\count(ExtensionTables::STEPS), AddOnTables::stepsDone(get_option(AddOnTables::OPTION), ExtensionTables::NAME));
         self::assertSame(self::table('packages'), $this->found(self::table('packages')));

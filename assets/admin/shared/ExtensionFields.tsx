@@ -83,6 +83,9 @@ function toDraft( spec: FieldSpec, value: unknown ): string | boolean {
 		if ( ref.$ref ) {
 			return String( ref.id ?? '' );
 		}
+		if ( spec.kind === 'money' && '$money' in value ) {
+			return String( value.$money );
+		}
 		return JSON.stringify( value, null, 2 );
 	}
 	if ( spec.kind === 'datetime' ) {
@@ -174,9 +177,7 @@ function FieldControl( {
 	value: string | boolean;
 	onChange: ( value: string | boolean ) => void;
 } ) {
-	const help =
-		spec.help ??
-		( spec.required ? __( 'Required.', 'orillacart' ) : undefined );
+	const help = spec.help ?? undefined;
 	if ( spec.kind === 'boolean' ) {
 		return (
 			<CheckboxControl

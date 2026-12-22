@@ -7,7 +7,7 @@ namespace OrillaCart\Records\Domain;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * One indexed value: of a field an add-on declared on one of the shop's own records (`fields on product` in a script),
+ * One indexed value: of a field an add-on declared on one of the shop's own records,
  * or of an indexed field of an add-on's object, so a query filters and sorts by it in the database. Text,
  * number and date columns, the one the field's kind fills.
  */
@@ -21,6 +21,8 @@ class AddOnField
 {
     public const string OBJECT = 'object';
     public const int MAX_TEXT = 191;
+    /** Where an amount of money is in its value, its currency beside it. */
+    public const string MONEY = '$money';
 
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
@@ -97,8 +99,8 @@ class AddOnField
     {
         if (\is_array($value) && \is_string($value['$ref'] ?? null) && \is_int($value['id'] ?? null)) {
             $this->setReference($value['$ref'], $value['id']);
-        } elseif (\is_array($value) && isset($value['$money']) && is_numeric($value['$money'])) {
-            $this->set((float) $value['$money']);
+        } elseif (\is_array($value) && isset($value[self::MONEY]) && is_numeric($value[self::MONEY])) {
+            $this->set((float) $value[self::MONEY]);
         } else {
             $this->set(\is_array($value) ? (string) json_encode($value) : $value);
         }

@@ -94,6 +94,9 @@ final class Version
      * tool that takes a file (Assistant\Tool::$file) or runs code (Assistant\AssistantTool::CODE).
      * 42: taking back jobs by what they were given (Background\Jobs::forget), the events the add-ons declare
      * (Event\Events::declared) and hearing of them all (Event\OnAddOnEvent::ANY).
+     * 42: parts of an add-on that keep something each apart (Data\StorePart, Data\StoreParts, Store::part), days and money
+     * (Data\Kind::Day, Kind::Money), objects held while they are changed (Objects::locked), and what an add-on says of a
+     * field on the shop's records: help, a default, a check of its own (Data\RecordField).
      */
     public const int CURRENT = 42;
 }

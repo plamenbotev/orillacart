@@ -138,11 +138,11 @@ final readonly class PluginObjectClass implements ObjectShape
         sort($names);
 
         return \in_array($names, match ($kind) {
-            Kind::Text, Kind::Choice => [['string']],
+            Kind::Text, Kind::Choice, Kind::Day => [['string']],
             Kind::Number => [['int'], ['float'], ['float', 'int']],
             Kind::Bool => [['bool']],
             Kind::Date => [[\DateTimeImmutable::class]],
-            Kind::List, Kind::Map => [['array']],
+            Kind::List, Kind::Map, Kind::Money => [['array']],
             Kind::Order, Kind::Product, Kind::Customer => [['int']],
         }, true);
     }

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Records;
 
 use OrillaCart\Customers\Domain\CustomerNotFound;
-use OrillaCart\Records\Application\DeclaresFields;
-use OrillaCart\Records\Application\Dto\FieldSection;
-use OrillaCart\Records\Application\Dto\FieldSpec;
+use OrillaCart\Extension\Data\Kind;
+use OrillaCart\Extension\Data\RecordField;
+use OrillaCart\Extension\Data\ShopRecord;
+use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Tests\Fixtures\Records\StoreShop;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,23 +35,13 @@ final class CustomerRecordFieldsTest extends TestCase
         if ($staff) {
             $shop->accounts->staff[] = $id;
         }
-        $loyalty = new class implements DeclaresFields {
-            public function sections(string $kind): array
-            {
-                return [new FieldSection(RecordOwner::script('loyalty'), 'Loyalty', [new FieldSpec('tier', 'text', 'Tier', null, false, null, [], false, false, false)])];
-            }
-
-            public function checked(FieldSection $section, FieldSpec $field, mixed $value): mixed
-            {
-                return $value;
-            }
-        };
+        $shop->open(new StoreDeclaration('loyalty', 'loyalty/loyalty.php', 'Loyalty', [new RecordField(ShopRecord::Customer, 'tier', Kind::Text, 'Tier', edited: true)]));
 
         try {
-            $shop->fields($loyalty)->save('customer', $id, 'loyalty', ['tier' => 'gold']);
+            $shop->fields()->save('customer', $id, 'loyalty', ['tier' => 'gold']);
             self::fail('nobody of that id is a customer');
         } catch (CustomerNotFound) {
-            self::assertSame([], $shop->records->fieldsOf(RecordOwner::script('loyalty'), 'customer', $id));
+            self::assertSame([], $shop->records->fieldsOf(RecordOwner::plugin('loyalty'), 'customer', $id));
         }
     }
 }

@@ -9,16 +9,14 @@ use OrillaCart\Packages\Application\ErasureNotices;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Records\Application\NamesOwners;
-use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Privacy\PersonalRows;
 
 /**
- * What only an extension knows it keeps of a person, in the personal data export; and the extensions' names, for what
- * their records keep, which the store exports and erases itself (Records\Infrastructure\Privacy\RecordsOfPeople).
+ * What only an extension knows it keeps of a person, in the personal data export, beside what the store finds of
+ * its records and exports itself (Records\Infrastructure\Privacy\RecordsOfPeople).
  */
-final readonly class ExtensionPersonalData implements PersonalDataSource, NamesOwners
+final readonly class ExtensionPersonalData implements PersonalDataSource
 {
     /** The records one extension's `personal_data` adds to an export. */
     private const int MOST_TOLD = 200;
@@ -53,22 +51,12 @@ final readonly class ExtensionPersonalData implements PersonalDataSource, NamesO
                 }
                 foreach (\array_slice(\is_array($records) && array_is_list($records) ? $records : [], 0, self::MOST_TOLD) as $at => $record) {
                     if (\is_array($record) && $record !== []) {
-                        $items[] = ['group' => 'orillacart-extension-' . $slug, 'label' => $loaded->name, 'id' => \sprintf('orillacart-extension-%s-told-%d', $slug, $at), 'data' => PersonalRows::of($record)];
+                        $items[] = ['group' => 'orillacart-addon-extensions-' . $slug, 'label' => $loaded->name, 'id' => \sprintf('orillacart-addon-extensions-%s-told-%d', $slug, $at), 'data' => PersonalRows::of($record)];
                     }
                 }
             }
         }
 
         return $items;
-    }
-
-    public function names(): array
-    {
-        $names = [];
-        foreach ($this->packages->all() as $package) {
-            $names[RecordOwner::script($package->id)->key()] = $package->name;
-        }
-
-        return $names;
     }
 }

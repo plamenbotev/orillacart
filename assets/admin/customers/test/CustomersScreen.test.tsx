@@ -147,7 +147,6 @@ describe( 'CustomersScreen', () => {
 									kind: 'number',
 									label: 'Points',
 									help: null,
-									required: false,
 									default: 0,
 									of: [],
 									readonly: false,

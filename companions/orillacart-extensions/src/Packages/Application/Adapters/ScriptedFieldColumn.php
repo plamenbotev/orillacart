@@ -6,13 +6,14 @@ namespace OrillaCart\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Catalog\ImportsProductColumn;
 use OrillaCart\Extension\Catalog\ProductItem;
+use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Order\OrderColumn;
 use OrillaCart\Extension\Order\OrderSummary;
+use OrillaCart\Packages\Application\DeclaredField;
+use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Records\Application\Dto\FieldSection;
-use OrillaCart\Records\Application\Dto\FieldSpec;
-use OrillaCart\Records\Application\ObjectStore;
-use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Packages\Application\ExtensionRecords;
+use OrillaCart\Scripting\Domain\ScriptError;
 
 /**
  * A field an extension declares on products or orders as a column of the export, `x_<extension>_<field>`, named
@@ -25,17 +26,16 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
     private const int LONGEST_ID = 40;
 
     public function __construct(
-        private string $owner,
-        private FieldSection $section,
-        private FieldSpec $field,
-        private ObjectStore $store,
-        private Transactions $transactions,
+        private LoadedPackage $extension,
+        private ShopRecord $record,
+        private DeclaredField $field,
+        private ExtensionRecords $records,
         private ExtensionFields $fields,
     ) {}
 
     public function id(): string
     {
-        return self::idOf($this->section->extension, $this->field->name);
+        return self::idOf($this->extension->slug, $this->field->name);
     }
 
     /**
@@ -55,17 +55,17 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
 
     public function label(): string
     {
-        return $this->field->label;
+        return $this->extension->word($this->field->label());
     }
 
     public function value(OrderSummary|ProductItem $row): string
     {
-        if ($row instanceof ProductItem) {
+        if ($row instanceof ProductItem && $row->variationId !== null) {
             // The field is the product's: its variations' rows leave the cell empty, as the shop's own product columns do.
-            return $row->variationId !== null ? '' : $this->field->text($this->store->fieldValue($this->section->owner(), $this->owner, $row->productId, $this->field->name));
+            return '';
         }
 
-        return $this->field->text($this->store->fieldValue($this->section->owner(), $this->owner, $row->number, $this->field->name));
+        return $this->field->text($this->records->fields($this->extension->slug, $this->record, $row instanceof ProductItem ? $row->productId : $row->number)[$this->field->name] ?? null);
     }
 
     public function import(ProductItem $item, string $value): void
@@ -73,9 +73,11 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
         if ($item->variationId !== null) {
             return;
         }
-        $parsed = $this->fields->parse($this->section, $this->field, $value);
-        // An import saves its row in a transaction already; this one is a savepoint in it, and keeps a caller that
-        // has none from saving outside one.
-        $this->transactions->run(fn() => $this->store->setField($this->section->owner(), $this->owner, $item->productId, $this->field->name, $parsed));
+        $parsed = $this->fields->parse($this->field, $value);
+        try {
+            $this->records->setField($this->extension->slug, $this->record, $item->productId, $this->field->name, $parsed);
+        } catch (ScriptError $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 }

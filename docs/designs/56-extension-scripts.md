@@ -246,8 +246,8 @@ arguments against the method's before calling, so a function called with too few
 An extension carries its own tests: `test "name" { http, now, settings } fn() { … assert … }` declarations.
 `ScriptTests` runs each in a fresh instance whose catalogue is the shop's with fakes in place (`HostCatalog::with`):
 `http.*` answer from the test's map and refuse what is not in it, `time.*` stand at `now`, `settings.get` reads the
-test's settings only (never the saved ones, so no stored secret reaches a test), `jobs.push` records. `PackageTests` wraps each run in `ObjectStore::isolated`,
-a transaction rolled back afterwards, and takes the object declarations from the manifest under test, so a draft's
+test's settings only (never the saved ones, so no stored secret reaches a test), `jobs.push` records. `PackageTests` wraps each run in
+a transaction rolled back afterwards (`RolledBackTests`), and takes the object declarations from the manifest under test, so a draft's
 tests run against the real objects and fields and leave nothing. The shop's functions hold to what was granted at
 enabling (nothing for a draft or a disabled extension); the stand-ins answer for what the `needs` declare. A read-only
 caller tests the saved files only. `POST /addons/extensions/{id}/test` runs the saved files or the `files` sent, for the editor's buffers and VS Code;

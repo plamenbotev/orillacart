@@ -1675,9 +1675,10 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
 
 - **The name** (`bookings`) is the add-on's for good: lowercase letters and digits, unique in the shop. A second add-on
   of the name is left out. `__FILE__` is the plugin's main file, so call it there.
-- **The kinds**: `Text` (up to 2000 characters), `Number`, `Bool`, `Date` (a `DateTimeImmutable`, kept to the second and
-  given back in UTC), `Choice`, `List` and `Map` (plain values, up to 64 KB). Money is a text amount with its currency in
-  a text beside it. Every value is checked against the declaration; one that does not fit is an
+- **The kinds**: `Text` (up to 2000 characters, or the field's `longest`), `Number`, `Bool`, `Date` (a
+  `DateTimeImmutable`, kept to the second and given back in UTC), `Day` (`'2026-12-24'`), `Money`
+  (`['amount' => '12.50', 'currency' => 'EUR']`; a query compares it with an amount, `'12.50'`), `Choice`, `List` and
+  `Map` (plain values, up to 64 KB). Every value is checked against the declaration; one that does not fit is an
   `InvalidArgumentException`, and nothing is saved.
 - **`Order`, `Product` and `Customer`** hold an id of the shop's, which must be there. The object belongs to that record:
   it goes when the order or product is deleted for good, or the person is erased.
@@ -1690,6 +1691,9 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
 | `edited: true` | Staff who may change the record change it there too (it is shown then) |
 | `themes: true` | The shop's templates may print it, for anyone to read: `{{ ext.bookings.product.room }}`, and `.order` in an order's emails |
 | `filter: 'Room'` | Products only: the owner can offer it to shoppers as a search filter of that name. It is one name in every language, so it is not translated |
+
+A field may also have a line of `help`, a `default` shown while nothing is set, and a `check` of its own for what staff
+type: a function that answers the value to keep, or throws an `InvalidArgumentException` whose message staff read.
 
 A plugin and a script extension of one name keep their data apart, but only the plugin's fields are shown; the log says so.
 
@@ -1709,6 +1713,8 @@ $appointments->delete($kept->id);
   `$store->objects('appointment')` gives and takes arrays.
 - **`update()`** takes the object as you read it. When someone changed it since, it throws `ChangedMeanwhile`: read it again
   and change that. `increment()` needs no reading: two at once both count.
+- **`locked()`** reads an object and holds it until the transaction ends, so nobody changes it in between:
+  `$transactions->run(fn() => $appointments->update($appointments->locked($id), ['seats' => 3]))`.
 - **A query** goes by the `indexed` fields, the orders, products and customers named, and `id`, `created_at` and
   `updated_at`, with `=`, `!=`, `<`, `<=`, `>`, `>=`, `in` and `not in` (up to 100 values), all of which must hold; `null`
   is what is empty. Texts compare as the database does, letter case aside. A page holds up to 200; give its `next` as the
@@ -1719,8 +1725,26 @@ $appointments->delete($kept->id);
   together, use `$registry->transactions()->run()` (below).
 - **Personal data**: what belongs to a customer or an order, the fields on them, and any object with the person's email in
   it are in their export and go with their erasure. Only what you know people by in another way needs `personalData()`.
+- **To try something and keep none of it**, throw an exception of your own inside `$registry->transactions()->run()` and
+  catch it outside.
 - **When the plugin is deleted** in WordPress, its data goes if the owner chose "Remove all shop data when the plugin is
   deleted", and is kept for its return otherwise.
+
+**Parts** (since version 42). A plugin that has things of its own which each keep data, such as the forms of a plugin for
+forms, gives each a part of its store. No part sees another's data, or the plugin's own, and each can be forgotten alone.
+
+```php
+$form = new StorePart('contact', __('Contact form', 'forms'), objects: [
+    new ObjectType('entry', [new Field('email', Kind::Text, indexed: true), new Field('sent', Kind::Day)]),
+]);
+$store->part($form)->objects('entry')->create(['email' => 'ada@example.com', 'sent' => '2026-12-24']);
+$store->part($form)->index();  // after a field is indexed anew: the entries kept before are found by it too
+$store->part($form)->forget(); // the form was deleted, and all it kept with it
+```
+
+Fields that parts have on the shop's records are shown when the declaration's `parts:` names a `StoreParts`: `parts()` says
+which are on now, `titles()` what each is called, those switched off too, for a person's export. OrillaCart Extensions keeps
+each script's data as such a part.
 
 ### Tables of your own
 

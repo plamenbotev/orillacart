@@ -8,7 +8,7 @@ use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\References;
 
 /**
- * A record of a kind an add-on declared (a script extension's `object "ticket" { fields … }`): its data as the add-on gave it,
+ * A record of a kind an add-on declared: its data as the add-on gave it,
  * and the product, order or customer it refers to, as columns, so a deleted order takes its records with it and
  * an erased customer leaves none behind.
  */
