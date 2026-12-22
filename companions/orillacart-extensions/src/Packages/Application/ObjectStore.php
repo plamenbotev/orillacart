@@ -91,11 +91,12 @@ interface ObjectStore
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
+     * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    public function isolated(callable $work): mixed;
+    public function isolated(\Closure $work): mixed;
 
     /**
      * Whether the shop's database can still be written in this request: a write it refused (a broken constraint)

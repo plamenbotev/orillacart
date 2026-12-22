@@ -351,7 +351,7 @@ final class PackageHostMemoryTest extends TestCase
                 return true;
             }
 
-            public function isolated(callable $work): mixed
+            public function isolated(\Closure $work): mixed
             {
                 return $work();
             }

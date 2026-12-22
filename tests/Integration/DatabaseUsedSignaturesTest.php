@@ -19,7 +19,7 @@ final class DatabaseUsedSignaturesTest extends UsedSignaturesContract
 
     protected function inTransaction(\Closure $work): mixed
     {
-        return ShopDatabase::transactions()->run($work);
+        return ShopDatabase::transactions()->run(static fn(): mixed => $work());
     }
 
     protected function tearDown(): void

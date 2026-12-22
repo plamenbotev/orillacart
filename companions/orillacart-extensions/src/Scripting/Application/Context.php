@@ -15,9 +15,9 @@ use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
- * One run of a script: its budget, counted down by the generated code at every loop iteration and call, and the
+ * One run of a script: its budget, counted down by the program's nodes (design 82) at every loop iteration and call, and the
  * host it may call, each call checked against the permissions the extension was granted. Made per run; a script
- * never sees it, only the generated code does.
+ * never sees it, only the nodes the Engine made do.
  */
 final class Context
 {
@@ -425,7 +425,7 @@ final class Context
     }
 
     /**
-     * Checks what the run holds once a string or a list was made; the generated code calls it for what can grow
+     * Checks what the run holds once a string or a list was made; the nodes call it for what can grow
      * (`~`, filters, a range).
      *
      * @template T

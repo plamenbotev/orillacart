@@ -189,8 +189,10 @@ Money, personal data and other people's code pass through this plugin.
 - Every route declares who may call it (`#[Route(…, capability: …)]`); a public write is rate-limited. A staff
   route names the right of its work (`Capability`, design 78), and `looking:` where it also shows: one that
   names `MANAGE_SHOP` is a full manager's alone and is listed, with why, in `RouteRightsTest`.
-- Extension scripts and others' templates run sandboxed. New compiler output must be allowed by
-  `GeneratedCodeGate`, and new template functions by the sandbox policy.
+- Extension scripts and others' templates run sandboxed. No PHP is ever made from a script (design 82): the
+  compiler writes plain data and the `Engine` makes it into objects of known operations (`Scripting\Application\Nodes`);
+  a new operation is a node there, never generated code. No `eval`, no include of a file the plugin wrote, no call
+  of a callable made from a value (a PHPStan rule). New template functions need the sandbox policy.
 - Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through
   `Shared\WordPress\OutboundRequests`.
 - A PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or starts

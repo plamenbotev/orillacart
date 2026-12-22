@@ -948,9 +948,7 @@ final class Ops
         if (!$callable instanceof \Closure) {
             throw new ScriptError(\sprintf('Cannot call %s', self::kind($callable)));
         }
-        $function = new \ReflectionFunction($callable);
-        $takes = $function->getNumberOfParameters();
-        $needs = $function->getNumberOfRequiredParameters();
+        [$needs, $takes] = self::arity($callable);
         if (\count($args) < $needs || \count($args) > $takes) {
             throw new ScriptError($needs === $takes
                 ? \sprintf('The function takes %d argument%s, not %d', $takes, $takes === 1 ? '' : 's', \count($args))
@@ -968,13 +966,43 @@ final class Ops
      */
     private static function callback(\Closure $callback, array $args, string $filter): mixed
     {
-        $function = new \ReflectionFunction($callback);
-        $needs = $function->getNumberOfRequiredParameters();
+        [$needs, $takes] = self::arity($callback);
         if ($needs > \count($args)) {
             throw new ScriptError(\sprintf('"%s" gives its function %d argument%s, not %d', $filter, \count($args), \count($args) === 1 ? '' : 's', $needs));
         }
 
-        return $callback(...\array_slice($args, 0, $function->getNumberOfParameters()));
+        return $callback(...\array_slice($args, 0, $takes));
+    }
+
+    /** @var \WeakMap<\Closure, array{int, int}>|null the functions scripts made, with how many arguments each takes */
+    private static ?\WeakMap $made = null;
+
+    /**
+     * A function a script made (the Engine's): it takes its arguments as a list, so how many it takes, at least and
+     * at most, is kept beside it for invoke() and the filters that call it.
+     */
+    public static function made(\Closure $function, int $least, int $most): \Closure
+    {
+        self::$made ??= new \WeakMap();
+        self::$made[$function] = [$least, $most];
+
+        return $function;
+    }
+
+    /**
+     * How many arguments a function takes, at least and at most: a script's as it was made, the host's own as PHP
+     * declares them.
+     *
+     * @return array{int, int}
+     */
+    private static function arity(\Closure $function): array
+    {
+        if (self::$made !== null && isset(self::$made[$function])) {
+            return self::$made[$function];
+        }
+        $reflection = new \ReflectionFunction($function);
+
+        return [$reflection->getNumberOfRequiredParameters(), $reflection->isVariadic() ? \PHP_INT_MAX : $reflection->getNumberOfParameters()];
     }
 
     /**

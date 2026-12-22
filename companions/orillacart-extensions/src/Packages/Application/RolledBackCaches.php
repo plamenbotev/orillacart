@@ -13,9 +13,10 @@ interface RolledBackCaches
     /**
      * @template T
      *
-     * @param callable(): T $work the test, whose transaction is rolled back before this returns
+     * @param \Closure(): T $work the test, whose transaction is rolled back before this returns
+     * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    public function around(callable $work): mixed;
+    public function around(\Closure $work): mixed;
 }

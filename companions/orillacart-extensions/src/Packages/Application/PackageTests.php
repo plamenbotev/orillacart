@@ -86,7 +86,7 @@ final readonly class PackageTests
 
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $findings)]);
         }
-        $manifest = PackageManifest::ofClass($this->scripts->load($source, $scope)::class);
+        $manifest = PackageManifest::of($this->scripts->load($source, $scope)->program());
         $grant = new Grant($slug, array_values(array_intersect($manifest->needs(), $package->granted())), $manifest->hosts());
         $this->definitions->use($slug, $manifest);
         try {

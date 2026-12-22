@@ -8,7 +8,7 @@ use OrillaCart\Scripting\Application\ScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\ScriptStoreContract;
 
-/** The tests' compiled classes, to the same contract as the site's (CompiledScriptStoreContractTest). */
+/** The tests' prepared programs, to the same contract as the site's (CompiledScriptStoreContractTest). */
 final class InMemoryScriptStoreTest extends ScriptStoreContract
 {
     private InMemoryScriptStore $store;

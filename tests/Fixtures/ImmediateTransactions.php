@@ -48,7 +48,7 @@ final class ImmediateTransactions implements Transactions, OnceKept
     }
 
     /** As DoctrineTransactions: once, a transaction the database gave up answered Contention (PLAN 1227). */
-    public function run(callable $work): mixed
+    public function run(\Closure $work): mixed
     {
         ++$this->runs;
         if ($this->depth === 0) {
@@ -225,11 +225,12 @@ final class ImmediateTransactions implements Transactions, OnceKept
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
+     * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    public function apart(callable $work): mixed
+    public function apart(\Closure $work): mixed
     {
         $saved = [$this->depth, $this->kept, $this->ended, $this->held];
         [$this->depth, $this->kept, $this->ended, $this->held] = [0, [], [], []];

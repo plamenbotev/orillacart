@@ -10,23 +10,35 @@ use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
 
 /**
- * What a compiled package is: a class whose static manifest holds its declarations as data, and whose methods
- * are its functions, each run with a context that holds the budget and the host.
+ * A package ready to run: its prepared program (design 82) with a context that holds the run's budget and host.
  */
-abstract class CompiledScript
+final readonly class CompiledScript
 {
-    public function __construct(protected readonly Context $c) {}
+    public function __construct(private Program $program, private Context $c) {}
 
     /**
-     * The declarations as data: for each, kind, words, name, props (specs as `['$spec' => name, …options]`,
-     * functions as their method names), functions by name, nested declarations, and the handler's method.
+     * The declarations as data (Program::manifest()).
      *
      * @return list<array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string}>
      */
-    abstract public static function manifest(): array;
+    public function manifest(): array
+    {
+        return $this->program->manifest();
+    }
+
+    public function program(): Program
+    {
+        return $this->program;
+    }
+
+    /** The run's context: what it used, where it stopped. */
+    public function context(): Context
+    {
+        return $this->c;
+    }
 
     /**
-     * Calls one of the class's methods with the script's arguments.
+     * Calls one of the program's functions, by the name the manifest gives it, with the script's arguments.
      *
      * @throws ScriptError    when the arguments are too few or too many for the function: a failure of the script's,
      *                        not of the host's, so a caller sees it as any other
@@ -35,7 +47,7 @@ abstract class CompiledScript
      */
     public function run(string $method, mixed ...$args): mixed
     {
-        $reflection = new \ReflectionMethod($this, $method);
+        [$least, $most] = $this->program->arity($method) ?? throw new ScriptError(\sprintf('The script has no function "%s"', $method));
         // The currency of what the shop hands a handler (a cart, a shipment, a session): what it answers is in it.
         foreach ($args as $arg) {
             if (\is_array($arg) && \is_string($arg['currency'] ?? null) && $arg['currency'] !== '') {
@@ -44,8 +56,6 @@ abstract class CompiledScript
             }
         }
         $given = \count($args);
-        $least = $reflection->getNumberOfRequiredParameters();
-        $most = $reflection->isVariadic() ? \PHP_INT_MAX : $reflection->getNumberOfParameters();
         // The shop gives a handler all it has (a gateway's start, the session and the settings); one that takes fewer
         // gets the first of them. The extension's own functions, called from the console, take what they name.
         if (!str_starts_with($method, 'fn_') && $given > $most) {
@@ -66,7 +76,7 @@ abstract class CompiledScript
         $this->c->handed(...$args);
         try {
             // What the shop hands a handler (a session, an order) says its amounts' currency.
-            return Ops::argument($reflection->invoke($this, ...array_map(static fn(mixed $arg): mixed => Ops::withCurrencies($arg), $args)));
+            return Ops::argument($this->program->function($method)->call($this->c, array_values(array_map(static fn(mixed $arg): mixed => Ops::withCurrencies($arg), $args)), []));
         } finally {
             Ops::watched($was);
             Ops::held($held);

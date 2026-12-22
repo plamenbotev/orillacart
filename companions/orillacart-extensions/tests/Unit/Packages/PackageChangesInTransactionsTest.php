@@ -137,7 +137,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
         $objects = self::createStub(ObjectStore::class);
-        $objects->method('isolated')->willReturnCallback(static fn(callable $work): mixed => $work());
+        $objects->method('isolated')->willReturnCallback(static fn(\Closure $work): mixed => $work());
         $objects->method('intact')->willReturn(true);
         $this->logged->exchangeArray([]);
 

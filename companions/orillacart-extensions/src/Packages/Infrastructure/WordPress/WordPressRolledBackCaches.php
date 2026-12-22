@@ -15,7 +15,7 @@ use OrillaCart\Shared\WordPress\RolledBackObjectCache;
  */
 final readonly class WordPressRolledBackCaches implements RolledBackCaches
 {
-    public function around(callable $work): mixed
+    public function around(\Closure $work): mixed
     {
         $suspended = wp_suspend_cache_addition();
         wp_suspend_cache_addition(true);

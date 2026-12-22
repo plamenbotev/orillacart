@@ -5,17 +5,25 @@ declare(strict_types=1);
 namespace OrillaCart\Scripting\Application;
 
 /**
- * Where compiled classes live: a cache folder per site, build and checksum, or memory when there is none. Loading
- * a class that is there costs a `require`; one that is not is compiled again by the caller and put.
+ * Where prepared programs live (design 82): plain data, in a cache folder per site and build, or nowhere when there
+ * is none. A program that is there is made ready from it; one that is not is compiled again by the caller and put.
  */
 interface ScriptStore
 {
-    /** The site whose classes the store keeps: its id, part of every class's namespace and key. */
+    /** The site whose programs the store keeps: its id, part of every key. */
     public function site(): string;
 
-    /** Loads the class if the store has it; whether it is defined now. */
-    public function load(string $key, string $className): bool;
+    /**
+     * The program kept under the key, as plain data, if the store has one it vouches for.
+     *
+     * @return array<mixed>|null
+     */
+    public function load(string $key): ?array;
 
-    /** Keeps the source under the key and defines the class. */
-    public function put(string $key, string $className, string $source): void;
+    /**
+     * Keeps the program under the key.
+     *
+     * @param array<mixed> $program
+     */
+    public function put(string $key, array $program): void;
 }

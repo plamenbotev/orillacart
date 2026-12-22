@@ -11,12 +11,13 @@ use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Scripting\Application\Scripts;
 
 /**
- * Compiled classes as files under the cache folder: signed when written, checked before included, and a file
- * that was planted, edited or signed by another site is thrown away and the class compiled again.
+ * Prepared programs as files under the cache folder (design 82): plain JSON, signed when written, checked before
+ * read, and a file that was planted, edited or signed by another site is thrown away and the program prepared
+ * again. No file of the store is PHP, and none is ever included.
  */
 final class CompiledScriptStoreTest extends RestTestCase
 {
-    public function testAFileIsSignedAndAnEditedOrPlantedOneIsNotIncluded(): void
+    public function testAFileIsSignedDataAndAnEditedOrPlantedOneIsNotRead(): void
     {
         $container = self::kernel()->container();
         $scripts = $container->get(Scripts::class);
@@ -28,38 +29,36 @@ final class CompiledScriptStoreTest extends RestTestCase
         $site = (string) get_current_blog_id();
         $key = Scripts::key($site, $scope, $source);
         self::assertStringStartsWith('s' . $site . '-store_test_', $key, 'the file is this site\'s');
-        $namespace = 'OrillaCart\\Generated\\Scripts\\Site' . $site;
-        self::assertSame($namespace, $scripts->namespace());
 
         self::assertSame('signed', $scripts->load($source, $scope)->run('fn_f'));
         $folder = CacheFolders::path('scripts', $context->build);
         self::assertNotNull($folder, 'the cache folder is writable here');
-        $path = $folder . '/' . $key . '.php';
+        $path = $folder . '/' . $key . '.json';
+        self::assertFileDoesNotExist($folder . '/' . $key . '.php', 'no PHP is written');
         $file = (string) file_get_contents($path);
         self::assertMatchesRegularExpression('/\n\/\/ signed [0-9a-f]{32}\n$/', $file);
-        self::assertTrue($store->load($key, $scripts->className($scope, $source)));
+        self::assertStringStartsWith('{"manifest":', $file, 'plain data');
+        self::assertIsArray($store->load($key));
 
         // Signed for another key: moved to this one, it is refused as an edited file is.
         $other = Scripts::key($site, $scope, "fn g() { return 1 }\n");
-        file_put_contents($folder . '/' . $other . '.php', $file);
-        self::assertFalse($store->load($other, $scripts->className($scope, $source)));
-        self::assertFileDoesNotExist($folder . '/' . $other . '.php');
+        file_put_contents($folder . '/' . $other . '.json', $file);
+        self::assertNull($store->load($other));
+        self::assertFileDoesNotExist($folder . '/' . $other . '.json');
 
-        // Edited after signing: the signature no longer matches, the file goes, and the class is not defined by it.
-        file_put_contents($path, str_replace("'signed'", "'edited'", $file));
-        self::assertFalse($store->load($key, $namespace . '\\Script_not_this'));
+        // Edited after signing: the signature no longer matches, and the file goes.
+        file_put_contents($path, str_replace('signed"', 'edited"', $file));
+        self::assertNull($store->load($key));
         self::assertFileDoesNotExist($path);
 
-        // Planted: well-formed PHP with the right name but no signature.
-        file_put_contents($path, "<?php\nnamespace {$namespace};\nfile_put_contents('/tmp/pwned', '1');\n");
-        self::assertFalse($store->load($key, $namespace . '\\Script_not_this'));
+        // Planted: a program with no signature.
+        file_put_contents($path, '{"manifest":[],"functions":{}}');
+        self::assertNull($store->load($key));
         self::assertFileDoesNotExist($path);
-        self::assertFileDoesNotExist('/tmp/pwned');
 
-        // Signed, but the code is outside the compiler's grammar: refused by the gate as well.
-        file_put_contents($path, $store->signed($key, "<?php\nnamespace {$namespace};\nfile_put_contents('/tmp/pwned', '1');\n"));
-        self::assertFalse($store->load($key, $namespace . '\\Script_not_this'));
-        self::assertFileDoesNotExist($path);
-        self::assertFileDoesNotExist('/tmp/pwned');
+        // Signed, but not a program the Compiler makes: the Engine refuses it, and the source is prepared again.
+        $refusedScope = $scope . '-refused';
+        $store->put(Scripts::key($site, $refusedScope, $source), ['manifest' => [], 'functions' => ['fn_f' => ['label' => 'f', 'line' => 1, 'params' => [], 'locals' => [], 'captured' => [], 'body' => [['system', 1, null, 'id']]]]]);
+        self::assertSame('signed', $scripts->load($source, $refusedScope)->run('fn_f'));
     }
 }

@@ -14,6 +14,7 @@ use OrillaCart\Tests\Fixtures\ImmediateTransactions;
  */
 final class RacingReturnRepository implements ReturnRepository
 {
+    /** @var (\Closure(): mixed)|null */
     private ?\Closure $beforeLockedRead;
 
     /** @param ImmediateTransactions|null $transactions the first request's run apart from the second's, as another request's */

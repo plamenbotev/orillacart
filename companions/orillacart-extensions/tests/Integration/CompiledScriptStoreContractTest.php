@@ -11,7 +11,7 @@ use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Scripting\Application\ScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\ScriptStoreContract;
 
-/** The compiled classes as the site keeps them, in its cache folder, to the same contract as the tests' (InMemoryScriptStoreTest). */
+/** The prepared programs as the site keeps them, in its cache folder, to the same contract as the tests' (InMemoryScriptStoreTest). */
 final class CompiledScriptStoreContractTest extends ScriptStoreContract
 {
     protected function tearDown(): void

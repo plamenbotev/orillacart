@@ -131,11 +131,11 @@ abstract class RestTestCase extends TestCase
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
      *
      * @return T
      */
-    protected static function saved(ContainerInterface $container, callable $work): mixed
+    protected static function saved(ContainerInterface $container, \Closure $work): mixed
     {
         $transactions = $container->get(Transactions::class);
         self::assertInstanceOf(Transactions::class, $transactions);
@@ -154,11 +154,11 @@ abstract class RestTestCase extends TestCase
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
      *
      * @return array{T, string}
      */
-    protected static function withLog(callable $work): array
+    protected static function withLog(\Closure $work): array
     {
         $log = tempnam(sys_get_temp_dir(), 'oc-log');
         self::assertIsString($log);

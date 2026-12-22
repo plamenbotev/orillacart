@@ -297,9 +297,9 @@ final readonly class PackageService implements StoppedExtensions
      */
     private function runningSettings(Package $package): array
     {
-        $class = $this->scripts->kept($package->slug(), Scripts::checksum($package->runningSource()));
+        $program = $this->scripts->stored($package->slug(), Scripts::checksum($package->runningSource()));
 
-        return $class !== null ? PackageManifest::ofClass($class)->settings() : ($this->settingFields($package)[1] ?? []);
+        return $program !== null ? PackageManifest::of($program)->settings() : ($this->settingFields($package)[1] ?? []);
     }
 
     /**
@@ -348,7 +348,7 @@ final readonly class PackageService implements StoppedExtensions
         $recorder = $command->debug ? new Recorder($grant->secrets) : null;
         $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->recordedBy($recorder));
         $method = 'fn_' . $command->function;
-        if (!method_exists($script, $method)) {
+        if ($script->program()->arity($method) === null) {
             throw new PackageRuleViolation('The extension has no top-level function "%s".', 'orillacart_extension_no_function', values: [$command->function]);
         }
         $what = 'console: ' . $command->function;
@@ -370,8 +370,7 @@ final readonly class PackageService implements StoppedExtensions
         } catch (BudgetExceeded $e) {
             [$outcome, $message, $answer] = [ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), new RunResult(false, null, null, $grant->hidden($e->getMessage()), [])];
         }
-        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
-        $stack = $outcome !== ExtensionRun::OK && $context instanceof \OrillaCart\Scripting\Application\Context ? $context->stack() : [];
+        $stack = $outcome !== ExtensionRun::OK ? $script->context()->stack() : [];
         // The run is over: what it did is recorded in a transaction of its own, the run itself in none, since a
         // script may call other sites.
         $recording = $this->transactions->run(function () use ($slug, $what, $outcome, $message, $scripts, $stack, $script, $recorder): ?array {
@@ -583,23 +582,23 @@ final readonly class PackageService implements StoppedExtensions
             }
             $slug = $entry->slug;
             $find = fn(): Package => $this->get($slug);
-            // The class the list names, from the store; where the store has none (a new server, a cache emptied),
+            // The program the list names, from the store; where the store has none (a new server, a cache emptied),
             // compiled from the row as ever.
-            $className = $this->scripts->kept($slug, $entry->checksum);
-            if ($className === null) {
+            $program = $this->scripts->stored($slug, $entry->checksum);
+            if ($program === null) {
                 $package = $this->packages->find($slug);
                 if ($package === null) {
                     continue;
                 }
                 try {
-                    $className = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))::class;
+                    $program = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))->program();
                 } catch (\InvalidArgumentException $e) {
                     $this->failed($slug, $e->getMessage());
                     continue;
                 }
                 $find = static fn(): Package => $package;
             }
-            $one = new LoadedPackage($slug, $entry->name, $entry->state, $className, PackageManifest::ofClass($className), $find, $this->words);
+            $one = new LoadedPackage($slug, $entry->name, $entry->state, $program, PackageManifest::of($program), $find, $this->words);
             $entry->state === PackageState::Enabled ? $loaded[] = $one : $others[] = $one;
         }
 
@@ -754,7 +753,7 @@ final readonly class PackageService implements StoppedExtensions
             return new Grant($package->slug());
         }
         $running = $package->runningSource();
-        $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::ofClass($this->scripts->load($running, $package->slug())::class) : null;
+        $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::of($this->scripts->load($running, $package->slug())->program()) : null;
 
         return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($manifest));
     }
@@ -793,7 +792,7 @@ final readonly class PackageService implements StoppedExtensions
     {
         $script = $this->scripts->load($package->source(), $package->slug());
 
-        return PackageManifest::ofClass($script::class);
+        return PackageManifest::of($script->program());
     }
 
     /** The `extension` block names and versions the package, when it compiles. */
@@ -854,7 +853,7 @@ final readonly class PackageService implements StoppedExtensions
         if (!$package->state()->runs() || $source === $package->source() || !$this->scripts->compile($source, $package->slug())->ok()) {
             return $live === null ? null : [$live, $live];
         }
-        $running = PackageManifest::ofClass($this->scripts->load($source, $package->slug())::class)->settings();
+        $running = PackageManifest::of($this->scripts->load($source, $package->slug())->program())->settings();
         $all = $running;
         $keys = array_map(static fn(Setting $setting): string => $setting->key, $running);
         foreach ($live ?? [] as $setting) {
@@ -1208,8 +1207,6 @@ final readonly class PackageService implements StoppedExtensions
     /** @return array<string, int|float> */
     private function used(CompiledScript $script): array
     {
-        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
-
-        return $context instanceof \OrillaCart\Scripting\Application\Context ? $context->used() : [];
+        return $script->context()->used();
     }
 }

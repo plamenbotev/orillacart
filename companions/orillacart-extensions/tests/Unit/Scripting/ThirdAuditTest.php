@@ -173,7 +173,9 @@ fn f() { return [g(1), g(1, 5, "z"), RATE, ZONES.eu[1], ZONES.fee + 1, ZONES.low
     {
         $script = self::load("fn f() {\n  let kept = []\n  for i in 1..2000 { kept[len(kept)] = \"#{i}\" ~ \"0123456789\"|split(\"\")|join(\"-\") ~ \"0123456789012345678901234567890123456789\" }\n  return len(kept)\n}", new Budget(bytes: 100_000));
         $this->expectException(BudgetExceeded::class);
-        $this->expectExceptionMessage('holds more than 100000 bytes');
+        // Stopped by the bytes it keeps: at a step (it holds too much) or at a filter (no room left for what it makes),
+        // whichever comes first.
+        $this->expectExceptionMessageMatches('/holds more than 100000 bytes|would make more than its \\d+ bytes/');
         $script->run('fn_f');
     }
 

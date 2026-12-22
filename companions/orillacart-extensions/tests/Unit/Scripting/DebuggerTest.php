@@ -9,7 +9,6 @@ use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\GeneratedCodeGate;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Recorder;
@@ -107,7 +106,7 @@ final class DebuggerTest extends TestCase
         self::assertSame(2, $lines[2]['depth'], 'inside price_for');
         $returns = array_values(array_filter($events, static fn(array $e): bool => $e['k'] === 'return'));
         self::assertSame([8, 9], array_column($returns, 'value'));
-        self::assertNotSame($this->load()::class, $script::class, 'a class of its own, never the one the shop runs');
+        self::assertNotSame($this->load()->program(), $script->program(), 'a program of its own, never the one the shop runs');
     }
 
     public function testCallsAreRecordedWithTheirAnswersAndSecretsNeverShow(): void
@@ -141,16 +140,22 @@ final class DebuggerTest extends TestCase
         self::assertSame(80, $list['count']);
     }
 
-    public function testBothBuildsPassTheGate(): void
+    public function testOnlyTheDebugBuildGivesItsVariables(): void
     {
         $program = Parser::parse(self::SCRIPT);
         $compiler = $this->compilerOf();
+        $given = [[], []];
         foreach ([false, true] as $debug) {
-            $compiled = $compiler->compile($program, 'dbg_' . (int) $debug, 'OrillaCart\Generated\Scripts\Site1', $debug);
-            self::assertNotNull($compiled->source, implode("\n", array_map(strval(...), $compiled->findings)));
-            self::assertNull(GeneratedCodeGate::refuse($compiled->source, '1'), $debug ? 'the debug build' : 'the normal build');
+            $compiled = $compiler->compile($program, $debug);
+            self::assertNotNull($compiled->program, implode("\n", array_map(strval(...), $compiled->findings)));
+            foreach ($compiled->program['functions'] as $function) {
+                foreach (\is_array($function['body'] ?? null) ? $function['body'] : [] as $statement) {
+                    $given[(int) $debug][] = \is_array($statement) ? $statement[2] ?? null : null;
+                }
+            }
         }
-        self::assertStringNotContainsString("'unit' => \$v_unit", (string) $compiler->compile($program, 'dbg_n', 'OrillaCart\Generated\Scripts\Site1')->source, 'the normal build passes no variables');
+        self::assertSame([null], array_values(array_unique($given[0], \SORT_REGULAR)), 'the normal build passes no variables');
+        self::assertSame([], array_filter($given[1], static fn(mixed $vars): bool => !\is_array($vars)), 'the debug build names its variables at each statement');
     }
 
     public function testDebugAnswersItsValueAndRecordsNothingWithoutARecording(): void
@@ -193,9 +198,6 @@ final class DebuggerTest extends TestCase
 
     private static function context(CompiledScript $script): Context
     {
-        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
-        self::assertInstanceOf(Context::class, $context);
-
-        return $context;
+        return $script->context();
     }
 }

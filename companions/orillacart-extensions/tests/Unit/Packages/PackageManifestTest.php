@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Packages;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Scripting\Application\Compiler;
+use OrillaCart\Scripting\Application\Engine;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\Parser;
@@ -32,13 +33,10 @@ final class PackageManifestTest extends TestCase
               odd: thing
             }
             OCS;
-        $compiled = new Compiler(HostCatalog::of(new Builtins()->functions()))->compile(Parser::parse($source), 'manifest_test', Compiler::NAMESPACE . '\\Site1');
+        $compiled = new Compiler(HostCatalog::of(new Builtins()->functions()))->compile(Parser::parse($source));
         self::assertSame([], $compiled->findings);
-        self::assertNotNull($compiled->source);
-        eval(substr($compiled->source, 5));
-        /** @var class-string<\OrillaCart\Scripting\Application\CompiledScript> $class */
-        $class = $compiled->className;
-        $manifest = PackageManifest::ofClass($class);
+        self::assertNotNull($compiled->program);
+        $manifest = PackageManifest::of(Engine::program($compiled->program));
 
         self::assertSame(['Shop X', '2.1'], [$manifest->name(), $manifest->version()]);
         self::assertSame(['orders:read', 'orders:write', 'customers:read', 'http', 'assets'], $manifest->needs());

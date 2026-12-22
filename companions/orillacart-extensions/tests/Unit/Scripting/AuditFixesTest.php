@@ -164,7 +164,7 @@ final class AuditFixesTest extends TestCase
         $catalog = self::catalog();
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $script = $scripts->load("shipping_method \"post\" {\n  fn quote(shipment) { return shipment.country }\n}\n", 'handler');
-        $method = $script::manifest()[0]['functions']['quote'];
+        $method = $script->manifest()[0]['functions']['quote'];
 
         self::assertSame('BG', $script->run($method, ['country' => 'BG'], ['key' => 'secret']), 'the settings left out');
         $this->expectException(ScriptError::class);

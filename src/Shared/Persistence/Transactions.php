@@ -18,13 +18,12 @@ interface Transactions
      *
      * @template T
      *
-     * @param callable(): T $work
-     *
+     * @param \Closure(): T $work
      * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    public function run(callable $work): mixed;
+    public function run(\Closure $work): mixed;
 
     /**
      * Whether work runs in a transaction now: what is done now is kept or dropped with it, so nothing may leave
@@ -39,6 +38,7 @@ interface Transactions
      * with the rest. The work starts its own transaction if it writes.
      *
      * @param \Closure(): void $work
+     * @param-immediately-invoked-callable $work
      */
     public function afterwards(\Closure $work): void;
 }

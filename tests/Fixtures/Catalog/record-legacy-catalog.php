@@ -253,7 +253,7 @@ foreach ($products as $product => $fields) {
 // Availability, with stock checks on and off, with and without other shoppers' carts.
 $available = static fn($result): int|bool => is_bool($result) ? $result : (int) $result;
 // The old code threw on some inputs (a query with an empty IN()); that is recorded as "error".
-$attempt = static function (callable $ask): mixed {
+$attempt = static function (\Closure $ask): mixed {
     try {
         return $ask();
     } catch (Throwable) {

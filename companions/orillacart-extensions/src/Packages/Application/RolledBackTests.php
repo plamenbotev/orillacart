@@ -23,8 +23,8 @@ final readonly class RolledBackTests implements TestIsolation
 
             public function __construct(private readonly ObjectStore $objects, private readonly ?RolledBackCaches $caches) {}
 
-            /** @param callable(): TestResult $one */
-            public function __invoke(callable $one, string $name): TestResult
+            /** @param \Closure(): TestResult $one */
+            public function __invoke(\Closure $one, string $name): TestResult
             {
                 if ($this->broken !== null) {
                     return new TestResult($name, false, \sprintf('Not run: the shop\'s database refused a write in "%s", and nothing more can be written until the tests run again.', $this->broken), null, [], [], []);

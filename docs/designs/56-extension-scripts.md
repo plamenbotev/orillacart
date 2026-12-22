@@ -214,6 +214,10 @@ The compiled PHP is never stored in the database: it is derived from the files a
 clears the folder as it clears Twig's; nothing has to be invalidated by hand. On a network each site compiles its
 own, under its own id, so two tenants with the same extension id never share a class.
 
+*Since design 82 (2026-12-22) no PHP is made from a script: the compiler writes plain data and the `Engine` runs
+it as objects of known operations; the gate, the generated classes and their signed PHP files are gone, and the
+store keeps signed JSON. What follows is how it was.*
+
 Compiling to PHP makes the compiler a security boundary: an escaping bug would let a script's string or name
 become PHP that runs with the plugin's powers. The sandbox therefore does not rest on the compiler alone.
 `GeneratedCodeGate` reads every generated source with PHP's own tokenizer and refuses it unless each token is one

@@ -188,7 +188,7 @@ final class PackageTestsTest extends TestCase
         $objects = self::createStub(ObjectStore::class);
         $ran = 0;
         $breaksAfter = $this->breaksAfter;
-        $objects->method('isolated')->willReturnCallback(static function (callable $work) use (&$ran): mixed {
+        $objects->method('isolated')->willReturnCallback(static function (\Closure $work) use (&$ran): mixed {
             ++$ran;
 
             return $work();

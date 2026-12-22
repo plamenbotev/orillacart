@@ -126,15 +126,13 @@ final readonly class ScriptRunner
         $stack = [];
         $recorder = null;
         if ($script !== null) {
-            $context = new \ReflectionProperty(\OrillaCart\Scripting\Application\CompiledScript::class, 'c')->getValue($script);
-            if ($context instanceof Context) {
-                $used = $context->used();
-                if ($context->log() !== []) {
-                    $used['log'] = $context->log();
-                }
-                $stack = $outcome === ExtensionRun::OK ? [] : $context->stack();
-                $recorder = $context->recorder();
+            $context = $script->context();
+            $used = $context->used();
+            if ($context->log() !== []) {
+                $used['log'] = $context->log();
             }
+            $stack = $outcome === ExtensionRun::OK ? [] : $context->stack();
+            $recorder = $context->recorder();
         }
         $scripts = $loaded->package->runningScripts();
         $what = self::what($loaded, $method);
@@ -189,7 +187,7 @@ final readonly class ScriptRunner
      */
     public static function takes(LoadedPackage $loaded, string $method): int
     {
-        return class_exists($loaded->className, false) && method_exists($loaded->className, $method) ? new \ReflectionMethod($loaded->className, $method)->getNumberOfParameters() : 0;
+        return $loaded->program->arity($method)[1] ?? 0;
     }
 
     /**

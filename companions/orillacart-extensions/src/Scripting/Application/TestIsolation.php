@@ -17,7 +17,7 @@ interface TestIsolation
      * For one run of tests: what ScriptTests::run takes as `$isolate`. It runs a test (by its name) and undoes
      * what it wrote; once the shop's database has refused a write, the tests after it are reported as not run.
      *
-     * @return callable(callable(): TestResult, string): TestResult
+     * @return callable(\Closure(): TestResult, string): TestResult
      */
     public function forARun(): callable;
 }

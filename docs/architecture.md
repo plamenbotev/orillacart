@@ -94,7 +94,7 @@ orillacart.php → Plugin::boot()
   repositories to that.
 - **The list of extensions** is kept beside the options (`RunningExtensions`, PLAN 1027), as WordPress keeps the
   list of its active plugins: each installed extension's id, name, state and the checksum of the scripts it runs.
-  A start loads the compiled classes the list names from the signed store, which checks them as ever, and they
+  A start loads the prepared programs the list names from the signed store, which checks them as ever, and they
   register what they declare; no row is read, so the database layer does not start for them. An extension's row is
   read when something of it is used (`LoadedPackage::$package`). A class the store lacks (a new server, a cache
   emptied) is compiled from the row.
@@ -202,8 +202,9 @@ module that keeps history implements it, and the daily task gathers them by tag.
    plugins register providers there through `Registry`: payment, shipping, tax, the catalogue, and more. The
    closed Platform plugin (`../orillacart-platform`) may use only this API and WordPress, as its own Deptrac rules
    hold. See [extensions.md](extensions.md).
-2. **Extension scripts** (`src/Scripting`): a sandboxed language compiled to PHP, whose output is checked against
-   an allowlist (`GeneratedCodeGate`). Scripts reach the shop only through host functions, each behind a
+2. **Extension scripts** (`src/Scripting`): a sandboxed language whose compiler writes plain data, which the
+   `Engine` makes into objects of known operations (design 82): no PHP is made from a script, written or
+   evaluated. Scripts reach the shop only through host functions, each behind a
    permission the extension declares: routes, admin pages, blocks, templates, tests, and a debugger. See
    [extension-scripts.md](extension-scripts.md) and [the guide](extension-scripts-guide.md).
 3. **Packages** (`src/Packages`): installing, versioning, uploading and exporting extensions as zips; their routes

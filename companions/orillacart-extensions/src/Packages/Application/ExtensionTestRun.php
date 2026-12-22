@@ -22,11 +22,12 @@ final class ExtensionTestRun
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
+     * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    public static function during(callable $work): mixed
+    public static function during(\Closure $work): mixed
     {
         ++self::$depth;
         try {

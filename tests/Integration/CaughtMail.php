@@ -83,7 +83,7 @@ trait CaughtMail
 
     protected function inTransaction(\Closure $work): void
     {
-        SiteWiring::get(Transactions::class)->run($work);
+        SiteWiring::get(Transactions::class)->run(static fn(): mixed => $work());
     }
 
     /** @return list<string> */

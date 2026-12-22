@@ -7,7 +7,7 @@ namespace OrillaCart\Packages\Application\Dto;
 use OrillaCart\Packages\Application\ExtensionTranslations;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Scripting\Application\CompiledScript;
+use OrillaCart\Scripting\Application\Program;
 
 /**
  * An enabled extension ready to run: its id, name and state as the list of extensions has them, its compiled
@@ -25,27 +25,22 @@ final class LoadedPackage
     }
 
     /**
-     * @param class-string<CompiledScript> $className
-     * @param \Closure(): Package          $find      reads the row
+     * @param \Closure(): Package $find reads the row
      */
     public function __construct(
         public readonly string $slug,
         public readonly string $name,
         public readonly PackageState $state,
-        public readonly string $className,
+        public readonly Program $program,
         public readonly PackageManifest $manifest,
         private readonly \Closure $find,
         public readonly ?ExtensionTranslations $translations = null,
     ) {}
 
-    /**
-     * Of a row already read.
-     *
-     * @param class-string<CompiledScript> $className
-     */
-    public static function of(Package $package, string $className, PackageManifest $manifest, ?ExtensionTranslations $translations = null): self
+    /** Of a row already read. */
+    public static function of(Package $package, Program $program, PackageManifest $manifest, ?ExtensionTranslations $translations = null): self
     {
-        return new self($package->slug(), $package->name(), $package->state(), $className, $manifest, static fn(): Package => $package, $translations);
+        return new self($package->slug(), $package->name(), $package->state(), $program, $manifest, static fn(): Package => $package, $translations);
     }
 
     /** One of the words its declarations hold, in the language shown; the words as written without translations. */

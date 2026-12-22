@@ -41,7 +41,7 @@ final readonly class ExtensionWords
         $compiled = $this->scripts->compile($source, $package->slug());
         if ($compiled->ok()) {
             $script = $this->scripts->load($source, $package->slug());
-            self::declared(PackageManifest::ofClass($script::class)->all(), $add);
+            self::declared(PackageManifest::of($script->program())->all(), $add);
         }
         $scripts = array_filter($running, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
         foreach ($compiled->words as $word) {

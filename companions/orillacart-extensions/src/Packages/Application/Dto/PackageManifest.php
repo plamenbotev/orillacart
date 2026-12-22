@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
-use OrillaCart\Scripting\Application\CompiledScript;
+use OrillaCart\Scripting\Application\Program;
 
 /**
  * Reads a compiled extension's declarations: what the `extension` block says, the `settings` it declares as the
@@ -18,12 +18,9 @@ final readonly class PackageManifest
      */
     public function __construct(private array $declarations) {}
 
-    /**
-     * @param class-string<CompiledScript> $className
-     */
-    public static function ofClass(string $className): self
+    public static function of(Program $program): self
     {
-        return new self($className::manifest());
+        return new self($program->manifest());
     }
 
     public function name(): string

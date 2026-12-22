@@ -48,7 +48,7 @@ final readonly class DoctrineTransactions implements Transactions
         return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
     }
 
-    public function run(callable $work): mixed
+    public function run(\Closure $work): mixed
     {
         $outermost = !$this->isOpen();
         try {
@@ -73,11 +73,12 @@ final readonly class DoctrineTransactions implements Transactions
      *
      * @template T
      *
-     * @param callable(): T $work
+     * @param \Closure(): T $work
+     * @param-immediately-invoked-callable $work
      *
      * @return T
      */
-    private function transaction(callable $work): mixed
+    private function transaction(\Closure $work): mixed
     {
         $connection = $this->entityManager->getConnection();
         if (!$connection->isTransactionActive()) {

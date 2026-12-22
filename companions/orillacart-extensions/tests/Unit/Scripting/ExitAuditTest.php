@@ -156,13 +156,12 @@ final class ExitAuditTest extends TestCase
         self::assertSame([], array_map(strval(...), $compiled->findings));
     }
 
-    public function testADebugBuildAndAnExtensionNamedLikeOneAreTwoClasses(): void
+    public function testADebugBuildAndAnExtensionNamedLikeOneAreTwoPrograms(): void
     {
-        $scripts = self::scripts();
         $source = "fn f() { return 1 }\n";
-        self::assertNotSame($scripts->className('x', $source, true), $scripts->className('x-debug', $source));
-        self::assertNotSame($scripts->className('x', $source, true), $scripts->className('x_debug', $source));
-        self::assertNotSame($scripts->className('a/b', $source), $scripts->className('a-b', $source));
+        self::assertNotSame(Scripts::key('1', 'x/debug', $source), Scripts::key('1', 'x-debug', $source));
+        self::assertNotSame(Scripts::key('1', 'x/debug', $source), Scripts::key('1', 'x_debug', $source));
+        self::assertNotSame(Scripts::key('1', 'a/b', $source), Scripts::key('1', 'a-b', $source));
     }
 
     public function testAnAmountAnsweredAsANumberIsRounded(): void
@@ -237,8 +236,7 @@ final class ExitAuditTest extends TestCase
             $script->run('fn_f');
             self::fail('The script did not fail.');
         } catch (ScriptError) {
-            $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
-            self::assertInstanceOf(Context::class, $context);
+            $context = $script->context();
             self::assertSame([['fn' => 'f', 'line' => $line]], $context->stack());
         }
     }

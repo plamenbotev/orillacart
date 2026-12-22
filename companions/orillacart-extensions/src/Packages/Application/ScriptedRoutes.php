@@ -135,11 +135,11 @@ final class ScriptedRoutes implements DynamicRoutes
     /**
      * Who calls, as a script is told: `manager` is a full manager, `rights` the words of the rights they hold.
      *
-     * @param callable(string): bool $holds whether the caller holds a capability
+     * @param \Closure(string): bool $holds whether the caller holds a capability
      *
      * @return array{id: ?int, logged_in: bool, manager: bool, rights: list<string>}
      */
-    public static function user(?int $userId, callable $holds): array
+    public static function user(?int $userId, \Closure $holds): array
     {
         return [
             'id' => $userId,

@@ -15,7 +15,7 @@ frame's variables at every step. The run itself is never paused, so the same deb
 run and a live checkout.
 
 **Two builds.** The compiler makes the debug build only when a recording is asked for, as a class of its own; the
-shop runs the normal one. Both pass the GeneratedCodeGate, which now also takes `finally` and the context's
+shop runs the normal one. (Since design 82 both are plain data the Engine runs; no PHP is generated.) Both passed the GeneratedCodeGate, which now also takes `finally` and the context's
 `enter`, `at`, `result` and `leave`.
 
 **Where, always.** Every function tells the context where it starts and ends, every statement its line, in both

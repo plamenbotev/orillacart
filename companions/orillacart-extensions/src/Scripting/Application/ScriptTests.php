@@ -54,7 +54,7 @@ final readonly class ScriptTests
         $results = [];
         $jobs = [];
         $settings = [];
-        foreach ($script::manifest() as $declaration) {
+        foreach ($script->manifest() as $declaration) {
             if ($declaration['kind'] === 'job' && $declaration['handler'] !== null && \is_string($declaration['name'])) {
                 $jobs[] = $declaration['name'];
             }
@@ -64,7 +64,7 @@ final readonly class ScriptTests
                 }
             }
         }
-        foreach ($script::manifest() as $declaration) {
+        foreach ($script->manifest() as $declaration) {
             if ($declaration['kind'] !== 'test' || $declaration['handler'] === null) {
                 continue;
             }
@@ -230,8 +230,8 @@ final readonly class ScriptTests
             : $f, $fakes);
         $host = $this->scripts->catalog()->with($fakes);
         $script = $this->scripts->load($source, $scope, RunSetup::granted($testGrant)->calling($narrow === null ? $host : $narrow($host))->recordedBy($recorder));
-        $context = new \ReflectionProperty(CompiledScript::class, 'c')->getValue($script);
-        if ($standsAt !== null && $context instanceof Context) {
+        $context = $script->context();
+        if ($standsAt !== null) {
             // What counts from now outside time.* (a job's `at`, a search's "yesterday") counts from the test's now.
             $context->standAt($standsAt);
         }
@@ -249,14 +249,14 @@ final readonly class ScriptTests
         } catch (\Throwable $e) {
             $outcome = [false, 'The host broke: ' . $e->getMessage(), null];
         }
-        $stack = $context instanceof Context && !$outcome[0] ? $context->stack() : [];
+        $stack = !$outcome[0] ? $context->stack() : [];
         // An error without a line of its own is where the run was when it failed.
         $line = $outcome[2] ?? ($stack[0]['line'] ?? null);
         if (!$outcome[0] && $recorder !== null) {
             $recorder->failed((string) $outcome[1], $line ?? 0, \count($stack));
         }
 
-        return new TestResult($name, $outcome[0], $outcome[1], $line, $http, $jobs, $context instanceof Context ? $context->used() : [], $effects, $stack, $recorder, $mocked);
+        return new TestResult($name, $outcome[0], $outcome[1], $line, $http, $jobs, $context->used(), $effects, $stack, $recorder, $mocked);
     }
 
     /**

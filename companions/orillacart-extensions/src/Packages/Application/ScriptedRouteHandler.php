@@ -7,6 +7,7 @@ namespace OrillaCart\Packages\Application;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
+use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\HttpException;
@@ -97,7 +98,7 @@ final readonly class ScriptedRouteHandler
         [$loaded, $declaration] = $found;
         $seconds = ScriptedRoutes::cacheOf($declaration);
 
-        return $seconds === 0 || $loaded->state !== PackageState::Enabled ? null : [$seconds, $loaded->slug . '|' . md5($loaded->className . '|' . serialize($loaded->package->settings()))];
+        return $seconds === 0 || $loaded->state !== PackageState::Enabled ? null : [$seconds, $loaded->slug . '|' . md5(Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
     }
 
     /**

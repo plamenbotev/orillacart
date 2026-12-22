@@ -321,7 +321,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
         $this->entityManager->flush();
     }
 
-    public function isolated(callable $work): mixed
+    public function isolated(\Closure $work): mixed
     {
         // A transaction of the shop's (PLAN 1173), the only kind that opens one, undone whatever the work did: what
         // the shop does at a rollback (the entity manager and WordPress's cache let go of what they held, the work

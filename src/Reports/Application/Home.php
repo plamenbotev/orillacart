@@ -188,11 +188,12 @@ final readonly class Home
     /**
      * An add-on that throws loses its place on the screen, not the screen.
      *
-     * @param callable(): list<object> $ask
+     * @param \Closure(): list<object> $ask
+     * @param-immediately-invoked-callable $ask
      *
      * @return list<object>
      */
-    private function guarded(HomeContributor $contributor, callable $ask): array
+    private function guarded(HomeContributor $contributor, \Closure $ask): array
     {
         try {
             return $ask();

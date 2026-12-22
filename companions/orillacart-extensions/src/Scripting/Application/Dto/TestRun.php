@@ -14,7 +14,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 final readonly class TestRun
 {
     /**
-     * @param (\Closure(callable(): TestResult, string): TestResult)|null $isolate  runs one test (by its name) so that
+     * @param (\Closure(\Closure(): TestResult, string): TestResult)|null $isolate  runs one test (by its name) so that
      *                                                                             what it wrote is undone
      * @param (\Closure(HostCatalog): HostCatalog)|null                    $narrow   the host each test runs against, from
      *                                                                             the one with its stand-ins
@@ -39,7 +39,7 @@ final readonly class TestRun
         return new self(null);
     }
 
-    /** @param callable(callable(): TestResult, string): TestResult $isolate runs one test so what it wrote is undone */
+    /** @param callable(\Closure(): TestResult, string): TestResult $isolate runs one test so what it wrote is undone */
     public static function isolated(callable $isolate): self
     {
         return new self($isolate(...));

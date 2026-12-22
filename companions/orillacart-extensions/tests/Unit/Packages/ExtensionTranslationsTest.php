@@ -218,8 +218,8 @@ final class ExtensionTranslationsTest extends TestCase
             ExtensionWord::field(ExtensionWord::keyOf('Tickets')) => ['de_DE' => 'Tickets (de)'],
         ]));
         $this->locale->locale = 'de_DE';
-        $class = $this->scripts->load(self::SCRIPT . "\n", 'greeter')::class;
-        $loaded = LoadedPackage::of($this->package, $class, PackageManifest::ofClass($class), $this->translations);
+        $program = $this->scripts->load(self::SCRIPT . "\n", 'greeter')->program();
+        $loaded = LoadedPackage::of($this->package, $program, PackageManifest::of($program), $this->translations);
 
         $settings = $this->translations->settings('greeter', ...$loaded->manifest->settings());
         self::assertSame(['Gruß', 'What it says', ['warm' => 'Warm (de)', 'cold' => 'Cold']], [$settings[0]->label, $settings[0]->help, $settings[1]->choices]);

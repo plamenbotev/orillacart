@@ -23,7 +23,7 @@ final class RunArityTest extends TestCase
 
         self::assertSame('hi Ada', $script->run('fn_hello', 'Ada'));
         self::assertSame(1, $script->run('fn_none'));
-        self::assertStringStartsWith('OrillaCart\\Generated\\Scripts\\Site1\\Script_arity_', $script::class);
+        self::assertSame([1, 1], $script->program()->arity('fn_hello'));
 
         foreach ([['fn_hello', [], 'hello expects 1 argument, 0 given'], ['fn_hello', [1, 2], 'hello expects 1 argument, 2 given'], ['fn_pair', [1], 'pair expects 2 arguments, 1 given'], ['fn_none', [1], 'none expects 0 arguments, 1 given']] as [$method, $args, $message]) {
             try {

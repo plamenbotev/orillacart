@@ -83,13 +83,14 @@ return static function (ContainerConfigurator $container): void {
             '../src/*/Domain/',
             '../src/*/Application/Dto/',
             '../src/Platform/Companion/ExtensionsModule.php',
-            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession}.php',
+            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell}.php',
+            '../src/Scripting/Application/Nodes/',
             '../src/Packages/Application/Adapters/',
         ]);
 
     // Application services are each area's API, as the core's are.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/PackageAlreadyInstalled.php'])
         ->public();
 
     // The host functions scripts may call: every tagged namespace, gathered once.

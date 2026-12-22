@@ -49,7 +49,7 @@ final class DbalJobQueueTest extends JobQueueContract
 
     protected function inTransaction(\Closure $work): mixed
     {
-        return $this->transactions->run($work);
+        return $this->transactions->run(static fn(): mixed => $work());
     }
 
     private function clean(): void

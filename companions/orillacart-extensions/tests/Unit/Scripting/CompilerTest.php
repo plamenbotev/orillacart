@@ -46,7 +46,7 @@ final class CompilerTest extends TestCase
     {
         $compiled = self::compile($source);
 
-        self::assertNull($compiled->source);
+        self::assertNull($compiled->program);
         self::assertStringContainsString($finding, implode("\n", array_map(strval(...), $compiled->findings)));
     }
 
@@ -55,8 +55,8 @@ final class CompilerTest extends TestCase
         $compiled = self::compile("extension \"x\" { needs: { orders: [read, write], http: [\"a.example\"] } }\nfn f() { return shop.orders.find(1) }");
 
         self::assertSame([], $compiled->findings);
-        self::assertNotNull($compiled->source);
-        self::assertStringContainsString("\$this->c->call('shop.orders.find', [1])", $compiled->source);
+        self::assertNotNull($compiled->program);
+        self::assertStringContainsString('["host","shop.orders.find",[["value",1]]]', (string) json_encode($compiled->program), 'the host function by the name the script wrote');
     }
 
     public function testTheManifestHoldsTheDeclarationsAsData(): void
@@ -68,9 +68,8 @@ final class CompilerTest extends TestCase
             OCS);
 
         self::assertSame([], $compiled->findings);
-        self::assertNotNull($compiled->source);
-        eval(substr($compiled->source, 5));
-        $manifest = $compiled->className::manifest();
+        self::assertNotNull($compiled->program);
+        $manifest = $compiled->program['manifest'];
         $at = static function (array $path) use ($manifest): mixed {
             $value = $manifest;
             foreach ($path as $key) {
@@ -91,7 +90,7 @@ final class CompilerTest extends TestCase
         self::assertSame(['$spec' => 'account'], $at([1, 'props', 'who']));
         $check = $at([1, 'props', 'check']);
         self::assertIsString($check);
-        self::assertMatchesRegularExpression('/^m_\d+$/', $check, 'a function in a declaration is its method');
+        self::assertMatchesRegularExpression('/^m_\d+$/', $check, 'a function in a declaration is its name in the program');
         $handler = $at([1, 'handler']);
         self::assertIsString($handler);
         self::assertMatchesRegularExpression('/^m_\d+$/', $handler);
@@ -99,26 +98,22 @@ final class CompilerTest extends TestCase
         self::assertSame('settings', $at([2, 'nested', 0, 'kind']));
     }
 
-    public function testTheGeneratedCodeNamesNothingOfPhpButTheRuntime(): void
+    public function testTheProgramIsPlainDataOfTheEnginesOperationsOnly(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/conformance/language.ocs');
         $compiled = self::compile($source);
 
         self::assertSame([], $compiled->findings);
-        self::assertNotNull($compiled->source);
-        $code = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'/', "''", $compiled->source) ?? '';
-        $code = preg_replace('/^namespace .*$/m', '', $code) ?? '';
-        // No class but the runtime's, no function call but through Ops, $this->c and the script's own methods.
-        preg_match_all('/\\\\[A-Za-z_\\\\]+/', $code, $classes);
-        $named = array_values(array_unique(array_filter($classes[0], static fn(string $name): bool => $name !== '\\')));
-        sort($named);
-        self::assertSame(['\\OrillaCart\\Scripting\\Application\\CompiledScript', '\\OrillaCart\\Scripting\\Domain\\Catchable', '\\OrillaCart\\Scripting\\Domain\\Ops'], $named);
-        // Calls through Ops, the context and the class's own methods taken out, nothing else may be called.
-        $bare = preg_replace('/(::|->|function )\w+\s*\(/', '#', $code) ?? '';
-        preg_match_all('/\b([a-z_][a-z0-9_]*)\s*\(/i', $bare, $calls);
-        $allowed = ['declare', 'if', 'elseif', 'while', 'foreach', 'catch', 'function', 'use', 'unset'];
-        self::assertSame([], array_values(array_diff(array_unique($calls[1]), $allowed)), 'no bare PHP function is called');
-        self::assertDoesNotMatchRegularExpression('/\bnew\b|\beval\b|\binclude\b|\brequire\b|\$GLOBALS|\$_[A-Z]+|`/', $code);
+        self::assertNotNull($compiled->program);
+        // Nothing but arrays and scalars: no object, no closure, nothing PHP would run.
+        $program = $compiled->program;
+        array_walk_recursive($program, static function (mixed $value): void {
+            self::assertTrue($value === null || \is_scalar($value), 'plain data');
+        });
+        // The same after JSON, as the store keeps it.
+        $json = json_encode($compiled->program, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        self::assertSame($compiled->program, json_decode($json, true, 512, JSON_THROW_ON_ERROR));
+        self::assertDoesNotMatchRegularExpression('/<\?php|\beval\b/', $json);
     }
 
     private static function compile(string $source): \OrillaCart\Scripting\Application\Dto\Compiled
@@ -133,10 +128,10 @@ final class CompilerTest extends TestCase
         try {
             $program = Parser::parse($source . "\n");
         } catch (\OrillaCart\Scripting\Domain\SyntaxError $e) {
-            return new \OrillaCart\Scripting\Application\Dto\Compiled('', null, [new \OrillaCart\Scripting\Application\Dto\Finding($e->sourceLine, $e->sourceColumn, $e->getMessage())]);
+            return new \OrillaCart\Scripting\Application\Dto\Compiled(null, [new \OrillaCart\Scripting\Application\Dto\Finding($e->sourceLine, $e->sourceColumn, $e->getMessage())]);
         }
 
         // The compiler's own checks: what declarations may say is ExtensionDeclarationsTest's.
-        return new Compiler(HostCatalog::of($functions), null)->compile($program, 'test_' . substr(md5($source), 0, 8), Compiler::NAMESPACE . '\\Site1');
+        return new Compiler(HostCatalog::of($functions), null)->compile($program);
     }
 }

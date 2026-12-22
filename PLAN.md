@@ -1767,20 +1767,21 @@ proved with an example companion in the tests, then the move.
 
 ## Scripts without generated code (design 82, 2026-12-22)
 
-For security: scripts run as a tree of PHP closures instead of compiled PHP source, so a compiler bug can give a
-wrong value but never code on the site; no `eval`, no generated file included. Planned, after the companion split.
+For security: scripts run as a tree of objects of known operations, made from the compiler's plain data, instead of
+compiled PHP source, so a compiler bug can give a wrong value but never code on the site; no `eval`, no generated
+file included. Built 2026-12-22.
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
-| ➖ | 1261 | P2 | A script engine that turns the checked syntax tree into PHP closures instead of PHP source: every kind of node, variables and functions as numbered slots, script functions as closures a host function can call back | |
-| ➖ | 1262 | P2 | The engine keeps today's limits, debugger and recordings: steps counted at the same points, limits no `try` catches, function entries, lines and returns recorded, errors with their stack | |
-| ➖ | 1263 | P1 | Host functions bound when the tree is prepared, from the host catalog only, and each checks the extension's permission when called, so nothing a script's value names is ever called and a changed tree reaches nothing more | |
-| ➖ | 1264 | P2 | The prepared tree cached as plain data, signed with the site's key and build; an edited, moved or foreign entry is refused and prepared again from the source | |
-| ➖ | 1265 | P1 | Both engines run every script test, the guide's and the book's examples and a fuzz suite of generated scripts, with the same results, errors, step counts and limit stops, before the compiler goes | |
-| ➖ | 1266 | P2 | Benchmarks: the checkout's adjusters, a product listing running a price adjuster per product, a loop of 50 000 steps, preparing a large extension | |
-| ➖ | 1267 | P1 | Switch to the engine and remove the PHP writer, the gate on generated code, the store that includes and evals it, its signed files and cache folder | |
-| ➖ | 1268 | P1 | A PHPStan rule: no `eval`, no include of a file the plugin wrote, no call of a callable made from a value | |
-| ➖ | 1269 | P3 | Docs: the guide's and the architecture's pages on how scripts run, the security notes and AGENTS.md's rule on generated code | |
+| ✅ | 1261 | P2 | A script engine that turns the checked syntax tree into PHP closures instead of PHP source: every kind of node, variables as cells by name, script functions as closures a host function can call back | |
+| ✅ | 1262 | P2 | The engine keeps today's limits, debugger and recordings: steps counted at the same points, limits no `try` catches, function entries, lines and returns recorded, errors with their stack | |
+| ✅ | 1263 | P1 | Host functions bound when the tree is prepared, from the host catalog only, and each checks the extension's permission when called, so nothing a script's value names is ever called and a changed tree reaches nothing more | |
+| ✅ | 1264 | P2 | The prepared tree cached as plain data, signed with the site's key and build; an edited, moved or foreign entry is refused and prepared again from the source | |
+| ✅ | 1265 | P1 | Both engines run every script test, the guide's and the book's examples and a fuzz suite of generated scripts, with the same results, errors, step counts and limit stops, before the compiler goes | |
+| ✅ | 1266 | P2 | Benchmarks: the checkout's adjusters, a product listing running a price adjuster per product, a loop of 50 000 steps, preparing a large extension | |
+| ✅ | 1267 | P1 | Switch to the engine and remove the PHP writer, the gate on generated code, the store that includes and evals it, its signed files and cache folder | |
+| ✅ | 1268 | P1 | A PHPStan rule: no `eval`, no include of a file the plugin wrote, no call of a callable made from a value | |
+| ✅ | 1269 | P3 | Docs: the guide's and the architecture's pages on how scripts run, the security notes and AGENTS.md's rule on generated code | |
 
 ## What extensions show (design 83, 2026-12-22)
 
