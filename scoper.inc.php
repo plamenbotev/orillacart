@@ -59,8 +59,9 @@ return [
         static fn(string $file): string => getcwd() . '/' . $file,
         [
             'orillacart.php', 'network.php', 'uninstall.php', 'generated/container.php',
-            // A companion's plugin file and manifest, and the loaders of the containers compiled with it.
+            // A companion's plugin file, manifest and uninstall.php, and the loaders of the containers compiled with it.
             ...(glob('companions/*/orillacart-*.php') ?: []),
+            ...(glob('companions/*/uninstall.php') ?: []),
             ...(glob('companions/*/generated/*/container.php') ?: []),
         ],
     ),

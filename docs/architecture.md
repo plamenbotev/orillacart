@@ -117,6 +117,8 @@ orillacart.php → Plugin::boot()
   extensions and their script language are such a companion, in `companions/orillacart-extensions` (the core uses
   none of it: `deptrac.companions.yaml`), and the only one a site loads: other companies' plugins use the public API
   and never join the core's container ([design 84](designs/84-plugins-on-the-public-api.md)).
+  It hooks itself into WordPress in one class (`Platform\WordPress\OnWordPress`), and gives the shop its jobs, events
+  and Home line through the registry (`OnTheShop`), as any plugin does (design 84).
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **Add-ons' own tables** ([design 84](designs/84-plugins-on-the-public-api.md)) are made and changed by `AddOnTables` as an

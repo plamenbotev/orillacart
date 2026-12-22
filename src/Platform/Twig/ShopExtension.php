@@ -12,7 +12,6 @@ use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\View\MoneyText;
-use OrillaCart\Shared\WordPress\SlotContent;
 use OrillaCart\Tax\Application\TaxCalculator;
 use OrillaCart\Tax\Domain\TaxNumber;
 use OrillaCart\Tax\Domain\TaxSettings;
@@ -38,6 +37,8 @@ final class ShopExtension extends AbstractExtension
 
     /** A global the storefront's environment sets: its slots are open to every template, an email's only to email_. */
     public const string STOREFRONT = '_orillacart_storefront';
+    /** The slots the storefront's templates have; add-ons print in them by the actions orillacart_<slot>. */
+    public const array SLOTS = ['account_after', 'cart_after', 'cart_after_totals', 'cart_before', 'checkout_after_billing', 'checkout_after_details', 'checkout_after_shipping', 'checkout_before_details', 'checkout_before_place_order', 'email_after_order', 'product_after_details', 'product_after_form', 'product_before_form', 'receipt_after'];
     /**
      * What the shop gives each slot that is given something, as where it is in what the page was rendered with.
      * The shop's templates write the same (`slot('receipt_after', order.number)`); an extension's override writes
@@ -214,7 +215,7 @@ final class ShopExtension extends AbstractExtension
      * trusted code, like any plugin hooked into WordPress, so the output is not escaped. An email's template runs
      * in the sandbox, written by whoever edits emails in the admin: it reaches only the email_ slots, never the
      * shop's other actions (orillacart_order_paid and the like, which would act). On the storefront, where an
-     * extension's template runs too, it reaches the slots there are (SlotContent::SLOTS) and nothing else.
+     * extension's template runs too, it reaches the slots there are (self::SLOTS) and nothing else.
      *
      * @param array<array-key, mixed> $arguments
      */
@@ -225,8 +226,8 @@ final class ShopExtension extends AbstractExtension
         }
         // The slots there are, and no other action of the shop: a template an extension wrote runs here too, and
         // orillacart_order_paid, orillacart_newsletter_unsubscribed or a scheduled task's hook would act, not print.
-        if (!\in_array($name, SlotContent::SLOTS, true)) {
-            throw new SecurityNotAllowedFunctionError(\sprintf('There is no slot "%s": the slots are %s.', $name, implode(', ', SlotContent::SLOTS)), 'slot');
+        if (!\in_array($name, self::SLOTS, true)) {
+            throw new SecurityNotAllowedFunctionError(\sprintf('There is no slot "%s": the slots are %s.', $name, implode(', ', self::SLOTS)), 'slot');
         }
         // An extension's template took part in this render: it included the shop's own template, or extends it and
         // set `order` or `me` before the shop's template ran, or overrides it. What the template says the slot is

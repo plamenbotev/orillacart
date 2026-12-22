@@ -367,7 +367,7 @@ final class PackagesRestTest extends RestTestCase
         self::assertCount(1, $published(), 'the old b.css went with the files that had it');
         self::assertStringStartsWith('a-', $published()[0]);
 
-        $this->lifecycle()->deactivate();
+        $this->lifecycle()->end();
         self::assertDirectoryDoesNotExist(\dirname($folder), 'the plugin switched off serves no extension file');
         $this->takeDown();
     }
@@ -407,16 +407,21 @@ final class PackagesRestTest extends RestTestCase
     {
         $this->servingExtension('updated');
         $assets = $this->assets();
-        $this->lifecycle($assets)->deactivate();
+        $this->lifecycle($assets)->end();
 
         // Updated: the files are made right in the same request, before it renders (PLAN 992).
-        $this->lifecycle($assets)->upgrade('0.9.0');
+        $mark = get_option(\OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK);
+        $this->lifecycle($assets)->begin();
+        self::assertNotSame($mark, get_option(\OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK), 'the list of the running ones is made again');
         $url = $assets->url('updated', 'a.css');
         self::assertIsString($url);
         self::assertFileExists(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/updated/' . basename($url));
 
-        $this->lifecycle($assets)->deactivate();
-        $this->lifecycle($assets)->activate();
+        do_action('deactivated_plugin', 'akismet/akismet.php', false);
+        self::assertNotNull($assets->url('updated', 'a.css'), 'another plugin switched off is nothing to it');
+        do_action('deactivated_plugin', 'orillacart/orillacart.php', false);
+        self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions', 'the shop switched off takes its extensions\' files along');
+        $this->lifecycle($assets)->begin();
         self::assertNotNull($assets->url('updated', 'a.css'), 'switched on again, written again');
         $this->takeDown();
     }
@@ -435,12 +440,12 @@ final class PackagesRestTest extends RestTestCase
             self::assertIsArray($left);
             self::assertCount(1, $left, 'still on disk, still served');
             // Site Health tries again, and names what stays (PLAN 979).
-            self::assertSame(\OrillaCart\Shared\WordPress\HealthStatus::CRITICAL, $health->check()->status);
-            self::assertStringContainsString($left[0], $health->check()->description);
+            self::assertSame('critical', $health->check()['status']);
+            self::assertStringContainsString($left[0], $health->check()['description']);
         } finally {
             chmod($folder, 0o755);
         }
-        self::assertNotSame(\OrillaCart\Shared\WordPress\HealthStatus::CRITICAL, $health->check()->status);
+        self::assertNotSame('critical', $health->check()['status']);
         self::assertDirectoryDoesNotExist($folder);
         $this->takeDown();
     }
@@ -484,7 +489,7 @@ final class PackagesRestTest extends RestTestCase
         chmod($folder . '/css', $mode);
         try {
             $this->request('POST', '/addons/extensions/dark/disable', nonce: true);
-            self::assertStringContainsString($folder . '/css', $this->health()->check()->description);
+            self::assertStringContainsString($folder . '/css', $this->health()->check()['description']);
         } finally {
             chmod($folder . '/css', 0o755);
         }
@@ -506,7 +511,7 @@ final class PackagesRestTest extends RestTestCase
             $left = glob($folder . '/*.css');
             self::assertIsArray($left);
             self::assertCount(1, $left, 'nothing removed without the lock (PLAN 987, 991)');
-            self::assertStringContainsString($folder, $this->health()->check()->description);
+            self::assertStringContainsString($folder, $this->health()->check()['description']);
         } finally {
             chmod($lock, 0o644);
         }
@@ -529,16 +534,40 @@ final class PackagesRestTest extends RestTestCase
         $this->takeDown();
     }
 
+    public function testAStartThatFailsLeavesTheSiteUpAndIsTriedAgainLater(): void
+    {
+        $plugin = new \OrillaCart\Platform\OwnPlugin();
+        $running = self::createStub(\OrillaCart\Packages\Application\RunningExtensions::class);
+        $tries = 0;
+        $running->method('changed')->willReturnCallback(static function () use (&$tries): void {
+            ++$tries;
+            throw new \RuntimeException('no table');
+        });
+        $logger = new \OrillaCart\Tests\Fixtures\Http\MemoryLogger();
+        $lifecycle = new \OrillaCart\Platform\WordPress\OwnLifecycle($this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $running, new \OrillaCart\Platform\Scripting\PreparedFolder($plugin), $plugin, $logger);
+        delete_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION);
+        try {
+            $lifecycle->begin();
+            $lifecycle->begin();
+            self::assertSame(1, $tries, 'not on every request');
+            self::assertCount(1, $logger->records);
+            self::assertFalse(get_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION));
+        } finally {
+            delete_transient('orillacart_extensions_not_ready');
+            $this->takeDown();
+        }
+    }
+
     public function testNothingWritesOnceThePluginIsSwitchedOff(): void
     {
         $this->servingExtension('late');
         // A Site Health check that began before the plugin was switched off, and runs on after.
         $health = $this->health();
-        $this->lifecycle()->deactivate();
+        $this->lifecycle()->end();
         $health->check();
         self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions', 'nothing written back (PLAN 995)');
 
-        $this->lifecycle()->activate();
+        $this->lifecycle()->begin();
         self::assertNotNull($this->assets()->url('late', 'a.css'), 'switched on again, written again');
         $this->takeDown();
     }
@@ -619,7 +648,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testTheProbeWritesNothingOnceThePluginIsSwitchedOff(): void
     {
-        $this->lifecycle()->deactivate();
+        $this->lifecycle()->end();
         delete_transient('orillacart_extension_files_check');
         $this->health()->check();
         self::assertDirectoryDoesNotExist(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions', 'no probe, no folder (PLAN 1000)');
@@ -657,11 +686,14 @@ final class PackagesRestTest extends RestTestCase
         $files = new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles();
         $files->clear();
         $files->switchOn();
+        update_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION, new \OrillaCart\Platform\OwnPlugin()->build(), true);
     }
 
-    private function lifecycle(?\OrillaCart\Packages\Application\ExtensionAssets $assets = null): \OrillaCart\Packages\Infrastructure\WordPress\ExtensionFilesLifecycle
+    private function lifecycle(?\OrillaCart\Packages\Application\ExtensionAssets $assets = null): \OrillaCart\Platform\WordPress\OwnLifecycle
     {
-        return new \OrillaCart\Packages\Infrastructure\WordPress\ExtensionFilesLifecycle($assets ?? $this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles());
+        $plugin = new \OrillaCart\Platform\OwnPlugin();
+
+        return new \OrillaCart\Platform\WordPress\OwnLifecycle($assets ?? $this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), new \OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions(), new \OrillaCart\Platform\Scripting\PreparedFolder($plugin), $plugin, new \Psr\Log\NullLogger());
     }
 
     private function health(): \OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth

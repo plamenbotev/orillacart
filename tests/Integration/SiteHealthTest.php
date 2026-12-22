@@ -34,6 +34,8 @@ final class SiteHealthTest extends RestTestCase
             $statuses[$id] = $result['status'];
         }
         self::assertSame('good', $statuses['orillacart_database'] ?? null, 'the test site is migrated');
+        self::assertArrayHasKey('orillacart_extension_files', $statuses, 'OrillaCart Extensions checks what is its own');
+        self::assertSame('good', $statuses['orillacart_extension_programs'] ?? null);
 
         $info = apply_filters('debug_information', []);
         self::assertIsArray($info);
@@ -42,6 +44,10 @@ final class SiteHealthTest extends RestTestCase
         self::assertIsArray($section['fields']);
         self::assertArrayHasKey('jobs_runner', $section['fields']);
         self::assertArrayHasKey('database_pending', $section['fields']);
+        $extensions = $info['orillacart_extensions'] ?? null;
+        self::assertIsArray($extensions);
+        self::assertIsArray($extensions['fields']);
+        self::assertArrayHasKey('refuses', $extensions['fields']);
     }
 
     /**
@@ -66,14 +72,14 @@ final class SiteHealthTest extends RestTestCase
         self::assertTrue($serving['refuses'], 'Apache reads the .htaccess: only the shop\'s files');
         self::assertIsBool($serving['headers']);
         // wp-env's Apache has no mod_headers: the files go without nosniff and the SVG policy, which is said.
-        self::assertSame($serving['headers'] ? 'good' : 'recommended', new ExtensionFilesHealth($files, $assets)->check()->status);
+        self::assertSame($serving['headers'] ? 'good' : 'recommended', new ExtensionFilesHealth($files, $assets)->check()['status']);
         self::assertStringContainsString('location ^~ /wp-content/uploads/orillacart/extensions/ {', $serving['rule']);
 
         set_transient('orillacart_extension_files_check', ['refuses' => false, 'headers' => null], 60);
         try {
             $found = new ExtensionFilesHealth($files, $assets)->check();
-            self::assertSame('critical', $found->status);
-            self::assertStringContainsString('deny all;', $found->description);
+            self::assertStringContainsString('deny all;', $found['description']);
+            self::assertSame('critical', $found['status']);
         } finally {
             delete_transient('orillacart_extension_files_check');
         }

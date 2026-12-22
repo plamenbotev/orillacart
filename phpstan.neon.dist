@@ -54,6 +54,8 @@ parameters:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
                 - examples/*/*.php
+                # A plugin on the public API hooks itself, in one place (PLAN 1305).
+                - companions/*/src/Platform/WordPress/*
                 - tests/*
                 - companions/*/tests/*
         -

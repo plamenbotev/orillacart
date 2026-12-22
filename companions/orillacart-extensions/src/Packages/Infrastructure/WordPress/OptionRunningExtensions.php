@@ -8,15 +8,13 @@ use OrillaCart\Packages\Application\Dto\ListedExtension;
 use OrillaCart\Packages\Application\RunningExtensions;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Shared\Lifecycle\LifecycleListener;
-use OrillaCart\Shared\Lifecycle\RemovesShopData;
 
 /**
  * The list and its mark as two options of the site, read with the options every request reads anyway. The mark
- * changes when the plugin is activated or upgraded, where a migration may have changed the extensions without
+ * changes when the plugin is switched on or updated (OwnLifecycle), where a migration may have changed the extensions without
  * saving them one by one. A list is read back only in the shape it was written in: anything else is no list.
  */
-final readonly class OptionRunningExtensions implements RunningExtensions, LifecycleListener, RemovesShopData
+final readonly class OptionRunningExtensions implements RunningExtensions
 {
     public const string OPTION = 'orillacart_extensions_running';
     public const string MARK = 'orillacart_extensions_mark';
@@ -78,23 +76,5 @@ final readonly class OptionRunningExtensions implements RunningExtensions, Lifec
     private static function fresh(): string
     {
         return bin2hex(random_bytes(8));
-    }
-
-    public function activate(): void
-    {
-        $this->changed();
-    }
-
-    public function upgrade(?string $fromVersion): void
-    {
-        $this->changed();
-    }
-
-    public function deactivate(): void {}
-
-    public function uninstall(): void
-    {
-        delete_option(self::OPTION);
-        delete_option(self::MARK);
     }
 }

@@ -6,8 +6,6 @@ namespace OrillaCart\Packages\Infrastructure\WordPress\Admin;
 
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Shared\WordPress\HealthCheck;
-use OrillaCart\Shared\WordPress\HealthStatus;
 
 /**
  * Whether the web server serves the extensions' folder as the shop asks (PLAN 966): only the files it writes,
@@ -16,26 +14,23 @@ use OrillaCart\Shared\WordPress\HealthStatus;
  * serve whatever lies there, PHP included, so the check shows the rule to add. And whether the folder holds what
  * the extensions serve and nothing else: the check makes it so, and names what PHP could not change (PLAN 979).
  */
-final readonly class ExtensionFilesHealth implements HealthCheck
+final readonly class ExtensionFilesHealth
 {
     public function __construct(private UploadedAssetFiles $files, private ExtensionAssets $assets) {}
-
-    public static function id(): string
-    {
-        return 'extension_files';
-    }
 
     public static function label(): string
     {
         return __('Extension files on the web', 'orillacart');
     }
 
-    public function check(): HealthStatus
+    /** @return array{status: string, label: string, description: string} */
+    public function check(): array
     {
         // Made right first, as it should be: what stays wrong, whatever else holds (PLAN 979).
         $left = $this->assets->publishAll();
         if ($left !== []) {
-            return HealthStatus::critical(
+            return self::found(
+                'critical',
                 __('The extensions’ files on the web are not as they should be', 'orillacart'),
                 \sprintf(
                     /* translators: %s: files and folders on the server */
@@ -46,7 +41,8 @@ final readonly class ExtensionFilesHealth implements HealthCheck
         }
         $serving = $this->files->serving();
         if ($serving['refuses'] === false) {
-            return HealthStatus::critical(
+            return self::found(
+                'critical',
                 __('The web server serves any file in the extensions’ folder', 'orillacart'),
                 \sprintf(
                     /* translators: %s: the web server's rule */
@@ -56,7 +52,8 @@ final readonly class ExtensionFilesHealth implements HealthCheck
             );
         }
         if ($serving['headers'] === false) {
-            return HealthStatus::recommended(
+            return self::found(
+                'recommended',
                 __('The web server sends extension files without their protections', 'orillacart'),
                 \sprintf(
                     /* translators: %s: the web server's rule */
@@ -66,7 +63,8 @@ final readonly class ExtensionFilesHealth implements HealthCheck
             );
         }
         if ($serving['refuses'] === null || $serving['headers'] === null) {
-            return HealthStatus::recommended(
+            return self::found(
+                'recommended',
                 __('The shop could not test how extension files are served', 'orillacart'),
                 \sprintf(
                     /* translators: %s: the web server's rule */
@@ -76,12 +74,14 @@ final readonly class ExtensionFilesHealth implements HealthCheck
             );
         }
 
-        return HealthStatus::good(
+        return self::found(
+            'good',
             __('Extension files are served safely', 'orillacart'),
             __('The web server serves only the files the shop writes, with their protections.', 'orillacart'),
         );
     }
 
+    /** @return array<string, array{label: string, value: string}> for Site Health → Info */
     public function info(): array
     {
         $serving = $this->files->serving();
@@ -95,5 +95,11 @@ final readonly class ExtensionFilesHealth implements HealthCheck
             'refuses' => ['label' => __('Refuses other files', 'orillacart'), 'value' => $said($serving['refuses'])],
             'headers' => ['label' => __('Sends the protections', 'orillacart'), 'value' => $said($serving['headers'])],
         ];
+    }
+
+    /** @return array{status: string, label: string, description: string} */
+    private static function found(string $status, string $label, string $description): array
+    {
+        return ['status' => $status, 'label' => $label, 'description' => $description];
     }
 }

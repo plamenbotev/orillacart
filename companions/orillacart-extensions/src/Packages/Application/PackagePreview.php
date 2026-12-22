@@ -11,9 +11,9 @@ use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCart\Scripting\Application\ScriptReference;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\WordPress\SlotContent;
 
 /**
  * An extension's views rendered on demand (`POST /addons/extensions/{id}/preview`, the assistant's extensions_preview):
@@ -31,7 +31,7 @@ final readonly class PackagePreview
         private ScriptRunner $runner,
         private Views $views,
         private ShownViews $shown,
-        private SlotContent $slots,
+        private ShownSlots $slots,
         private ReadingRuns $reading,
     ) {}
 
@@ -56,8 +56,8 @@ final readonly class PackagePreview
     private function view(LoadedPackage $loaded, string $slug, PreviewExtension $command): PreviewView
     {
         if ($command->kind === PreviewExtension::SLOT) {
-            if (!\in_array($command->name, SlotContent::SLOTS, true)) {
-                throw new PackageRuleViolation('There is no slot "%s"; the slots are %s.', 'orillacart_extension_no_such_view', values: [$command->name, implode(', ', SlotContent::SLOTS)]);
+            if (!isset(ScriptReference::SLOTS[$command->name])) {
+                throw new PackageRuleViolation('There is no slot "%s"; the slots are %s.', 'orillacart_extension_no_such_view', values: [$command->name, implode(', ', array_keys(ScriptReference::SLOTS))]);
             }
 
             return new PreviewView($this->slots->render($command->name, $command->arguments), null);

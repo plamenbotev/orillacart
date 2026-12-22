@@ -7,11 +7,11 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\ShownSlots;
 use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
  * one of the storefront's slots, with what the slot gives and what the handler adds; in a frame of its own when it
  * names `assets` (ShownViews).
  */
-final readonly class ScriptedSlots implements SlotContent
+final readonly class ScriptedSlots implements ShownSlots
 {
     public function __construct(
         private PackageService $packages,

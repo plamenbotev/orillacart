@@ -11,7 +11,6 @@ use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Catchable;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\WordPress\CliCommand;
 
 /**
  * `wp orillacart script check <file>`: the static check's findings. `wp orillacart script run <file> <function>
@@ -19,14 +18,9 @@ use OrillaCart\Shared\WordPress\CliCommand;
  * and prints what it returned and what the run used. `wp orillacart script test <file> [--grant=<permissions>]`:
  * runs the file's own `test` declarations, each undone after it as on the Extensions screen. `wp orillacart script functions`: the host's catalogue.
  */
-final readonly class ScriptCommand implements CliCommand
+final readonly class ScriptCommand
 {
     public function __construct(private Scripts $scripts, private ScriptTests $tests, private TestIsolation $isolation) {}
-
-    public static function name(): string
-    {
-        return 'orillacart script';
-    }
 
     /**
      * @param list<string>          $args

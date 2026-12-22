@@ -13,7 +13,10 @@ use OrillaCart\Packages\Infrastructure\WordPress\ScriptedEvents;
 use OrillaCart\Shared\Extension\Registrant;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
-/** What this plugin puts on the shop's registry: its own work, events and Home line, then what the extensions declare. */
+/**
+ * What this plugin puts on the shop's registry: its own work, events and Home line, then what the extensions declare.
+ * The shop asks for it once per site and request, before WordPress shows anything: its own hooks begin then too.
+ */
 final readonly class OnTheShop implements Registrant
 {
     /**
@@ -30,6 +33,7 @@ final readonly class OnTheShop implements Registrant
         private \Closure $forgetting,
         private StoppedExtensions $stopped,
         private ScriptedRegistrant $extensions,
+        private OnWordPress $wordpress,
     ) {}
 
     public function register(Registry $registry): void
@@ -39,5 +43,6 @@ final readonly class OnTheShop implements Registrant
         $registry->add(ForgetExtensionRuns::class, $this->forgetting);
         $registry->homeContributor($this->stopped);
         $this->extensions->register($registry);
+        $this->wordpress->start();
     }
 }

@@ -58,7 +58,7 @@ for companion in "${COMPANIONS[@]}"; do
     from="$ROOT/companions/$companion"
     to="$STAGE/companions/$companion"
     mkdir -p "$to/build"
-    cp -R "$from/$companion.php" "$from/orillacart-companion.php" "$from/LICENSE" "$from/src" "$from/config" "$from/migrations" "$to/"
+    cp -R "$from/$companion.php" "$from/orillacart-companion.php" "$from/uninstall.php" "$from/LICENSE" "$from/src" "$from/config" "$from/migrations" "$from/blocks" "$to/"
     cp -R "$from/build/admin" "$to/build/"
 done
 $COMPOSER_BIN install --working-dir="$STAGE" --no-dev --no-scripts --no-plugins --prefer-dist --no-interaction --no-progress --quiet
@@ -84,7 +84,7 @@ mkdir -p "$OUT/migrations"
 for companion in "${COMPANIONS[@]}"; do
     rm -rf "${WORK:?}/$companion"
     mv "$OUT/companions/$companion" "$WORK/$companion"
-    cp -R "$STAGE/companions/$companion/build" "$STAGE/companions/$companion/LICENSE" "$WORK/$companion/"
+    cp -R "$STAGE/companions/$companion/build" "$STAGE/companions/$companion/LICENSE" "$STAGE/companions/$companion/blocks" "$WORK/$companion/"
 done
 rmdir "$OUT/companions"
 

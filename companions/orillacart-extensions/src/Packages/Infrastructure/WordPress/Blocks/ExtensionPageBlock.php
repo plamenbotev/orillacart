@@ -11,15 +11,13 @@ use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Shared\WordPress\BlockContext;
-use OrillaCart\Shared\WordPress\BlockDefinition;
 use Psr\Log\LoggerInterface;
 
 /**
  * The Extension page block: a `page "/support" { template } fn(request)` declaration of an enabled extension
  * rendered on the page the editor put the block on, with the page's query string as the request.
  */
-final readonly class ExtensionPageBlock implements BlockDefinition
+final readonly class ExtensionPageBlock
 {
     public function __construct(
         private PackageService $packages,
@@ -29,12 +27,8 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         private Limits $limits,
     ) {}
 
-    public static function name(): string
-    {
-        return 'orillacart/extension-page';
-    }
-
-    public function render(array $attributes, BlockContext $context): string
+    /** @param array<mixed> $attributes */
+    public function render(array $attributes): string
     {
         $slug = \is_string($attributes['extension'] ?? null) ? $attributes['extension'] : '';
         $path = '/' . trim(\is_string($attributes['path'] ?? null) ? $attributes['path'] : '', '/');
@@ -85,7 +79,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
         $query = [];
         foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, a page's query string
             // The page's own parameters, by plain names: not WordPress's (a preview's nonce, `_wpnonce`).
-            if (\is_string($key) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $key) === 1 && !\in_array($key, ['preview', 'preview_id', 'preview_nonce'], true) && (\is_string($value) || \is_array($value))) {
+            if (\is_string($key) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}\z/', $key) === 1 && !\in_array($key, ['preview', 'preview_id', 'preview_nonce'], true) && (\is_string($value) || \is_array($value))) {
                 $query[$key] = \is_array($value) ? array_map(static fn(mixed $v): string => \is_string($v) ? sanitize_text_field(wp_unslash($v)) : '', $value) : sanitize_text_field(wp_unslash($value));
             }
         }

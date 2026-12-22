@@ -18,11 +18,13 @@ use OrillaCart\Packages\Application\ListedExtensions;
 use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\Recordings;
+use OrillaCart\Packages\Application\RedirectTargets;
 use OrillaCart\Packages\Application\RolledBackCaches;
 use OrillaCart\Packages\Application\RolledBackTests;
 use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\RunLog;
 use OrillaCart\Packages\Application\RunningExtensions;
+use OrillaCart\Packages\Application\ShownSlots;
 use OrillaCart\Packages\Application\SiteWords;
 use OrillaCart\Packages\Application\TemplateWords;
 use OrillaCart\Packages\Domain\PackageRepository;
@@ -63,7 +65,9 @@ use OrillaCart\Scripting\Application\ScriptGuide;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Application\ViewSources;
+use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Extension\Registrant;
+use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -107,8 +111,7 @@ return static function (ContainerConfigurator $container): void {
     $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class], array_map(service_closure(...), $routes)));
     $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class));
 
-    // The extensions' slots, as the preview of an extension shows them (the slots also reach the page by their tag).
-    $services->alias(SlotContent::class, ScriptedSlots::class);
+    $services->alias(ShownSlots::class, ScriptedSlots::class);
     $services->alias(RolledBackCaches::class, WordPressRolledBackCaches::class);
     $services->alias(TestIsolation::class, RolledBackTests::class)->public();
     $services->alias(ScriptGuide::class, PluginScriptGuide::class);

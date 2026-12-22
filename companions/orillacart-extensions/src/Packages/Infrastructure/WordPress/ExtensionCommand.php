@@ -7,7 +7,6 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 use OrillaCart\Packages\Application\PackageAlreadyInstalled;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Scripting\Domain\Refusal;
-use OrillaCart\Shared\WordPress\CliCommand;
 
 /**
  * `wp orillacart extension install <file.zip> [--replace] [--keep-secrets]`: installs an extension from a zip
@@ -16,14 +15,9 @@ use OrillaCart\Shared\WordPress\CliCommand;
  * it as a zip, by default `<id>-<version>.zip` in the current folder. `wp orillacart extension list`: the site's
  * extensions with their state.
  */
-final readonly class ExtensionCommand implements CliCommand
+final readonly class ExtensionCommand
 {
     public function __construct(private PackageService $packages) {}
-
-    public static function name(): string
-    {
-        return 'orillacart extension';
-    }
 
     /**
      * @param list<string>          $args

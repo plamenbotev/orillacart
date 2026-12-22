@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress\Hooks;
+namespace OrillaCart\Packages\Infrastructure\WordPress\Admin;
 
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ExtensionFrames;
@@ -12,8 +12,6 @@ use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Shared\WordPress\AsHook;
-use OrillaCart\Shared\WordPress\ShopMenu;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -24,13 +22,14 @@ use Psr\Log\LoggerInterface;
  * the scripts it names under `assets` run there in a worker, and call the extension's manager routes through the bridge,
  * `orillacart.api()`, which the admin's side answers with the nonce the frame never sees.
  */
-#[AsHook('admin_menu', method: 'register', priority: 20)]
-#[AsHook('admin_enqueue_scripts', method: 'enqueue')]
 final class ScriptedAdminPages
 {
     public const string KIND = 'admin_page';
+    /** The Shop menu, and its last entry, which an extension's screens go before. */
+    private const string MENU = 'orillacart';
+    private const string SYSTEM = 'orillacart-status';
     /** admin.php?page=orillacart-x-<extension>-<path>. */
-    public const string SLUG = ShopMenu::SLUG . '-x-';
+    public const string SLUG = self::MENU . '-x-';
 
     /** @var array<string, true> the screens added, by hook suffix */
     private array $screens = [];
@@ -46,8 +45,9 @@ final class ScriptedAdminPages
     public function register(): void
     {
         foreach ($this->pages() as [$loaded, $declaration, $path, $title]) {
-            $hook = ShopMenu::add(self::slug($loaded->slug, $path), $title, $title, ScriptedRoutes::rightOf($declaration), fn() => $this->render($loaded, $declaration, $path, $title));
-            if ($hook !== null) {
+            // WordPress prints a menu's title as HTML.
+            $hook = add_submenu_page(self::MENU, $title, esc_html($title), ScriptedRoutes::rightOf($declaration), self::slug($loaded->slug, $path), fn() => $this->render($loaded, $declaration, $path, $title), self::beforeSystem());
+            if (\is_string($hook)) {
                 $this->screens[$hook] = true;
             }
         }
@@ -59,6 +59,16 @@ final class ScriptedAdminPages
         if (isset($this->screens[$hookSuffix])) {
             $this->frame->enqueue();
         }
+    }
+
+    /** Where in the Shop menu System is; null to go last. */
+    private static function beforeSystem(): ?int
+    {
+        $submenu = $GLOBALS['submenu'] ?? null;
+        $items = \is_array($submenu) ? ($submenu[self::MENU] ?? null) : null;
+        $at = array_search(self::SYSTEM, array_column(\is_array($items) ? array_values($items) : [], 2), true);
+
+        return \is_int($at) ? $at : null;
     }
 
     public static function slug(string $extension, string $path): string
