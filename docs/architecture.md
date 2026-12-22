@@ -295,6 +295,11 @@ One way to load, save and send (design 79), which ESLint holds every script to:
 - **The release** (`bin/build`, `bin/check-build.php`, `bin/smoke-test-release`): the build is checked for what
   prefixing breaks (a site's constant prefixed, a library class named in a string), then installed on a clean
   WordPress and taken through its life.
+- **Licences.** `npm run build` writes `THIRD-PARTY-NOTICES.txt` beside the scripts of each folder it builds
+  (`tools/webpack/notices.js`): the licence of every package that is really in them, from the package itself. It
+  fails for a package whose licence is not on the list of those that may be part of a GPL 3 work, and for one
+  without a licence text; the text its authors publish then goes in `tools/webpack/licences`. The PHP libraries keep
+  their own files in `vendor/`, which `bin/check-build.php` looks for.
 - **What changes together and what is read again** (PLAN 732–733): a change to a cart or an order runs in a
   transaction (the in-memory repositories fail a test that writes outside one), on the aggregate read again under
   its lock; `FreshEntitiesTest` holds the mappings and the statements that go past entities to it.

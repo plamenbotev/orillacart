@@ -27,5 +27,7 @@ return [
         // Licences, which go with the code they cover.
         '#^([^/]+/[^/]+/|composer/)(LICEN[CS]E|COPYING|NOTICE|CREDITS)(\.[A-Za-z]+)?$#',
         '#^dompdf/dompdf/lib/res/sRGB2014\.icc\.LICENSE$#',
+        // Adobe's font measures (.afm) may be passed on only with this file.
+        '#^dompdf/dompdf/lib/fonts/mustRead\.html$#',
     ],
 ];

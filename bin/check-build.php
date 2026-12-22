@@ -258,7 +258,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($vendor, F
     }
     ++$shipped;
 }
-foreach (['dompdf/dompdf/lib/res/html.css', 'dompdf/dompdf/VERSION', 'composer/autoload_classmap.php'] as $needed) {
+foreach (['dompdf/dompdf/lib/res/html.css', 'dompdf/dompdf/lib/fonts/mustRead.html', 'dompdf/dompdf/VERSION', 'composer/autoload_classmap.php'] as $needed) {
     if (!is_file($vendor . '/' . $needed)) {
         $fail("vendor/{$needed} is missing from the build.");
     }
@@ -277,9 +277,20 @@ foreach (array_slice($argv ?? [], 1) as $dir) {
     if (!is_file($dir . '/LICENSE') || !str_contains((string) file_get_contents($dir . '/LICENSE'), 'GNU GENERAL PUBLIC LICENSE')) {
         $fail("{$dir} ships without its licence.");
     }
-    $notices = is_file($dir . '/THIRD-PARTY-NOTICES.txt') ? (string) file_get_contents($dir . '/THIRD-PARTY-NOTICES.txt') : '';
-    if (is_file($dir . '/build/admin/extension-worker.js') && (!str_contains($notices, 'Copyright 2020-present, Shopify Inc.') || !str_contains($notices, 'Permission is hereby granted'))) {
-        $fail("{$dir} ships Shopify's remote-dom without its licence's notice (THIRD-PARTY-NOTICES.txt).");
+    // Written by the build beside the scripts (tools/webpack/notices.js), which fails for a library without one.
+    $builds = glob($dir . '/build/*', GLOB_ONLYDIR);
+    foreach ($builds === false ? [] : $builds as $scripts) {
+        if (!is_file($scripts . '/THIRD-PARTY-NOTICES.txt')) {
+            $fail("{$scripts} ships without the notices of the libraries in its scripts (THIRD-PARTY-NOTICES.txt).");
+        }
+    }
+}
+/** @var array{packages: list<array{name: string}>} $installed */
+$installed = json_decode((string) file_get_contents($vendor . '/composer/installed.json'), true, 512, JSON_THROW_ON_ERROR);
+foreach ($installed['packages'] as $library) {
+    $its = scandir($vendor . '/' . $library['name']);
+    if ($its === false || preg_grep('/^(LICEN[CS]E|COPYING)(\.[A-Za-z]+)?$/', $its) === []) {
+        $fail("vendor/{$library['name']} ships without its licence.");
     }
 }
 echo "Each plugin ships its licence and the notices of what it includes\n";

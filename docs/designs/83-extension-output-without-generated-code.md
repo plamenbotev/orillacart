@@ -187,7 +187,8 @@ the examples, the guide and the book's script course.
   script and one allow-list (`extension-frame/draw.ts`, `allowed.ts`), written here: the library's own receiver for
   the page is deprecated by its makers and blocks a list of known dangers, where this shop allows a list of what is
   known. The library has no `style`, no live form values and only simple selectors: `dom.ts` and `selectors.ts` add
-  them. Its licence's notice ships with the plugin (`THIRD-PARTY-NOTICES.txt`), which the release checks.
+  them. Its licence's notice ships beside the scripts, as those
+  of every library built into them do: the build gathers them (`THIRD-PARTY-NOTICES.txt`, PLAN 1288).
 - **An extension's scripts reach the frame as text**, not as addresses: the shop's script makes the worker from it. So
   the page policy names the shop's two scripts and nothing of the extension's, and the browser itself refuses to run
   an extension's code in the window, whatever is drawn there. The cost is that a screen's scripts come with its page
