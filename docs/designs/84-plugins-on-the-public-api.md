@@ -1,0 +1,141 @@
+# 84. Other companies' plugins: the core stays closed, the public API is the way in
+
+Status: agreed in outline 2026-12-22, nothing built yet (PLAN 1293–1305).
+
+## Why
+
+Plugins of other companies are to be the main way to extend the shop. The way a companion joins (design 81) does
+not serve them: its services are added to the core's container, so each set of active plugins is a container of its
+own (ten plugins make 1,024 sets), a plugin's mistake can stop the whole container from being built, and a plugin
+that may use any class of the core breaks when the core changes inside.
+
+## The rules
+
+1. **The core's container is for the core and OrillaCart Extensions only.** A release compiles two: the core alone,
+   and the core with Extensions. No other plugin registers a service in it or takes one from it. In the end not even
+   Extensions does ("The companion goes last", below), and one container is left.
+2. **Other plugins give and take only through the public API**, `OrillaCart\Extension`: versioned, and changed only
+   by adding. What the registry hands out (`orders()`, `emails()`…) is made by the core's container behind it.
+3. **How a plugin makes its own objects is its own business**: with `new`, or with a container of its own, into
+   which it may put what the registry hands out.
+
+A plugin can add to the shop, influence what the shop decides where the shop asks, and replace the parts made to be
+replaced (a tax service, templates). It cannot replace a service inside the core or change the core's tables. What
+a company needs and the API lacks becomes a new place in the API, open to every plugin.
+
+This keeps the core free to change and plugins apart. It is no sandbox: a WordPress plugin is trusted by whoever
+installs it, and PHP can reach anything. Only script extensions are locked in.
+
+| Who | How | Trust |
+| --- | --- | --- |
+| The shop's owner, the AI assistant | Script extensions | A sandbox |
+| Other companies | PHP plugins on the public API | Trusted by whoever installs them |
+| OrillaCart | The Extensions companion, until it moves to the public API | Part of the shop |
+
+## What the API has, and what it lacks
+
+It has (version 38) payments, shipping, prices, fees, cart rules, checkout fields, taxes, e-invoices, mailing lists,
+blocks, page slots, columns and filters of lists, assistant tools, Home, templates, and reading and making orders,
+products and customers. Seventeen WordPress actions announce what happened, after it is saved.
+
+It lacks the following. The code shows the intended shape, not final names.
+
+### Attributes of our own
+
+The shop cannot read a plugin's Symfony attributes: its own Symfony is renamed in the release, and its container does
+not know the plugin's classes. So the API has attributes that belong to it and do not change with a library:
+
+```php
+final class Appointments
+{
+    #[OnEvent('order_paid', background: true)]
+    public function book(int $order): void { … }
+
+    #[Route('GET', '/appointments', capability: …)]
+    public function list(): array { … }
+
+    #[Every('daily')]
+    public function remind(): void { … }
+}
+
+add_action('orillacart_extensions', static function (Registry $shop): void {
+    $shop->add(Appointments::class, static fn(): Appointments => new Appointments());
+});
+```
+
+The shop reads the class's attributes and asks for the object only when something calls it. Attributes are for
+events, routes, jobs and schedules; gateways, couriers and the like stay objects with an interface.
+
+### Events
+
+- **More of them**: shipments, returns, customers, invoices. Each is a promise, so they are chosen, not all opened.
+- **In the background**: a handler that runs in the shop's queue, is tried again when it fails, and shows in the
+  jobs screen. Its job names the plugin and what it handles; what it carries is shown only as far as the plugin says.
+- **"May I?" questions** before a change, such as deleting an order. The answer is yes, or a reason to show. It is
+  asked inside the change, so it may not call out. A plugin that fails to answer counts as a no, said as such.
+- **A plugin's own events**, declared once with the names and kinds of their values. Script extensions and other
+  plugins can then listen to them as to the shop's, and the assistant can list them.
+
+### Routes, admin screens, tables, personal data
+
+- **Routes** under the plugin's own prefix. Each names who may call it, with the shop's rights; one that names no one
+  is refused, and a public one that changes something is rate limited.
+- **Admin screens** in the Shop menu, naming the right they need and their script.
+- **Tables** of the plugin's own, below.
+- **Personal data**: what the plugin holds of a person joins the shop's export and erasure.
+
+### A plugin's tables
+
+A plugin gives numbered steps of SQL when it registers. The core upgrades first, by itself, as now; then each plugin,
+under the same lock and with the same walk through a network's sites. The shop keeps the last step each plugin
+finished on each site and runs the newer ones. A step that fails leaves that plugin alone off, with the reason in the
+admin, and is tried again from there; the shop's own upgrade does not count as failed, as it does today for a
+companion's. Table names carry the site's prefix and the plugin's. A step makes one change, since MySQL cannot take
+back half of one. Deleting the plugin removes its tables, unless the owner keeps them. No Doctrine is needed.
+
+What a plugin saves together with a change of the shop's must be saved with it or not at all, so the API also has an
+official way to join the shop's transaction, with its rules: nothing leaves the shop inside one.
+
+### One plugin's failure stays its own
+
+Today a plugin that throws while registering keeps what it registered before, so half of it may run. Instead it is
+taken in whole or not at all: a failure leaves all of it out, is logged, and shows in the admin. A failure in a
+handler is logged under the plugin and stops neither the change that was announced nor the other plugins.
+
+### The companion goes last
+
+OrillaCart Extensions registers about 160 services in the core's container, uses about 30 of the core's and joins the
+core in about 30 places (counted on the built container, 2026-12-22). Most of those places are what this design adds
+to the API: routes, jobs, screens, tables, personal data, events. Once they exist, Extensions moves onto the API with
+a container of its own, as any plugin would, and the companion mechanism is removed: the manifest, the module, the
+second compiled container and the building of containers on a site for it. This also proves the API complete.
+
+Its seven tables and nine migrations become one first step of its own: no shop is live, so no data moves. It reads and
+writes them through the core's Doctrine today, and then through a copy of its own or plain SQL, in the shop's
+transaction.
+
+First each core service it uses is listed: already in the API, worth adding for everyone, or no longer needed. One that
+fits none of these comes back to the owner before anything moves. It does not get a container of its own while it
+is still a companion: joining the two would be built only to be thrown away.
+
+## Order
+
+1. Close the companion route (1293).
+2. Attributes and whole-or-nothing registration (1294, 1295), which the rest is built on.
+3. Background work, events and routes (1296–1300).
+4. Screens, tables and personal data (1301–1303).
+5. The starter plugin (1304), begun with step 2 and grown with each part, so each is tried from outside.
+6. OrillaCart Extensions moves to the API and the companion mechanism goes (1305).
+
+## Rejected
+
+- **A container for every set of plugins**, shipped or built on the site: the sets double with each plugin, and one
+  plugin's mistake stops them all.
+- **A container for each plugin, joined to the core's** (PLAN 1274): plugins would still take the core's own
+  services, and every place that collects routes, jobs or screens would have to join containers.
+- **An open core**, where a plugin may replace any service: every update becomes a risk to the shops that run it,
+  and what protects money and stock could no longer be promised.
+
+## Open
+
+- Whether a plugin may add a staff right of its own to the roles screen, or uses the shop's rights only.

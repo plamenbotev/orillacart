@@ -1810,6 +1810,27 @@ runtime the admin's frames run on (1280–1282, 1286) are built, and the storefr
 | ⬜ | 1291 | P3 | A storefront frame's scripts come inside each page that has it, so a large bundle makes those pages heavier: let the shop's script fetch them once and the browser keep them, with the same rule that the frame's window never runs them | |
 | ⬜ | 1292 | P2 | The browser tests of extensions' frames run in Safari's engine too: this machine lacks the packages it needs (`npx playwright install-deps`) | |
 
+## Other companies' plugins on the public API (design 84, 2026-12-22)
+
+Agreed in outline: the core's container is for the core and, until it moves to the public API too, OrillaCart Extensions; every other plugin gives and takes
+through `OrillaCart\Extension` and makes its own objects as it likes ([design 84](docs/designs/84-plugins-on-the-public-api.md)).
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ⬜ | 1293 | P1 | Only OrillaCart Extensions may join the core's container: any other plugin with a companion's manifest is refused, and the admin is told | |
+| ⬜ | 1294 | P1 | Attributes of the API's own and `add()`: a plugin hands over a class and how to make it; the shop connects what its attributes say and makes the object only when it is called | |
+| ⬜ | 1295 | P1 | A plugin is taken in whole or not at all: one that fails while registering is left out, logged and shown in the admin, and a failing handler stops neither the change nor other plugins | |
+| ⬜ | 1296 | P1 | Background work for plugins: event handlers, jobs and schedules in the shop's queue, tried again when they fail and shown in the jobs screen | |
+| ⬜ | 1297 | P1 | Routes for plugins under a prefix of their own: each names who may call it, with the shop's rights, and public ones that change something are rate limited | |
+| ⬜ | 1298 | P2 | More public events: shipments, returns, customers and invoices | |
+| ⬜ | 1299 | P2 | "May I?" questions before a change, such as deleting an order: a plugin can say no with a reason, and one that fails to answer counts as a no | |
+| ⬜ | 1300 | P2 | Plugins declare events of their own, which script extensions and other plugins can listen to as to the shop's | |
+| ⬜ | 1301 | P2 | Admin screens of plugins in the Shop menu, with the right each needs | |
+| ⬜ | 1302 | P2 | Tables of a plugin's own: made and changed by numbered steps the shop runs once on each site, and removed with the plugin; one plugin's failed step leaves only that plugin off; with them, an official way to save together with the shop's own changes | |
+| ⬜ | 1303 | P2 | What a plugin holds of a person joins the shop's export and erasure of personal data | |
+| ⬜ | 1304 | P2 | A starter plugin that uses each part from outside, with a container of its own, tested with the shop; the add-on guide follows it | |
+| ⬜ | 1305 | P2 | OrillaCart Extensions moves to the public API with a container of its own, and the way companions join the core's container is removed; after 1294–1303, starting with a list of the core services it uses and what becomes of each; its migrations become one first step | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
