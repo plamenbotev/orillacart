@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Domain;
 
-use OrillaCart\Shared\Domain\Currency;
-use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\Domain\RuleViolation;
-
 /**
  * What the generated PHP does with values: every operator, member read, filter and test of the language is one of
  * these, so a script can do nothing PHP can that the language cannot. Values are null, bool, int, float, string,
@@ -79,7 +75,7 @@ final class Ops
         if ($currency === null) {
             return $money;
         }
-        if (!Currency::isCode($currency)) {
+        if (!Money::isCurrency($currency)) {
             throw new ScriptError(\sprintf('"%s" is not a currency code such as EUR', $currency));
         }
         $known = self::currencyOf($money);
@@ -119,7 +115,7 @@ final class Ops
         if (\is_array($value) && $depth < self::DEPTH) {
             self::walked(\count($value));
             $own = $value['currency'] ?? null;
-            if (\is_string($own) && Currency::isCode($own)) {
+            if (\is_string($own) && Money::isCurrency($own)) {
                 $currency = $own;
             }
             foreach ($value as $key => $item) {
@@ -1577,7 +1573,7 @@ final class Ops
         if (isset($value['$money']) && \is_string($value['$money']) && array_diff(array_keys($value), ['$money', 'currency']) === []) {
             try {
                 $money = Money::of($value['$money']);
-            } catch (RuleViolation) {
+            } catch (Refusal) {
                 return $value;
             }
 
@@ -1942,7 +1938,7 @@ final class Ops
             }
             $units = $divide ? $money->tenThousandths / $factor : $money->tenThousandths * $factor;
             if (!is_finite($units) || abs($units) > PHP_INT_MAX / 2) {
-                throw new RuleViolation('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
+                throw new Refusal('The amount is larger than %s.', 'orillacart_amount_too_large', values: ['99999999999.9999']);
             }
 
             return Money::fromTenThousandths((int) round($units));
@@ -2007,7 +2003,7 @@ final class Ops
     {
         try {
             return $work();
-        } catch (RuleViolation $e) {
+        } catch (Refusal $e) {
             throw new ScriptError($e->getMessage());
         }
     }

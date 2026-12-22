@@ -8,8 +8,8 @@ use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Pricing\PriceQuery;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\Domain\Money;
 
 /** `price_adjuster "id" { fn adjust(query) }`: answers the price to charge, or null to leave it. */
 final class ScriptedPriceAdjuster extends ScriptedProvider implements PriceAdjuster

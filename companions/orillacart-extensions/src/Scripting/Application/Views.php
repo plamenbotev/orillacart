@@ -8,13 +8,13 @@ use OrillaCart\Extension\Shop;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\CleanHtml;
 use OrillaCart\Scripting\Domain\EmptyMap;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\NumberedMap;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\View\ViewNode;
 use OrillaCart\Scripting\Domain\View\ViewParser;
 use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
-use OrillaCart\Shared\Domain\Money;
 
 /**
  * Renders an extension's templates (design 83): the one owner of what a template prints. A template is read into

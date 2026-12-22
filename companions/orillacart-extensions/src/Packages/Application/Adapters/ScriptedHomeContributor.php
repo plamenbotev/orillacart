@@ -9,10 +9,9 @@ use OrillaCart\Extension\Home\HomeLine;
 use OrillaCart\Extension\Home\HomeTile;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\SiteWords;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\Domain\Text;
-use OrillaCart\Shared\I18n\Translations;
 
 /**
  * `home "id" { fn tiles(); fn needs_you() }`: home.tile() and home.line() lists on the Home screen. Each line and
@@ -23,7 +22,7 @@ final class ScriptedHomeContributor extends ScriptedProvider implements HomeCont
     /**
      * @param array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string} $declaration
      */
-    public function __construct(LoadedPackage $loaded, array $declaration, ScriptRunner $runner, private readonly ?Translations $translations = null)
+    public function __construct(LoadedPackage $loaded, array $declaration, ScriptRunner $runner, private readonly SiteWords $words)
     {
         parent::__construct($loaded, $declaration, $runner);
     }
@@ -44,9 +43,7 @@ final class ScriptedHomeContributor extends ScriptedProvider implements HomeCont
      */
     private function named(string $text): string
     {
-        $named = Text::of('Extension “%1$s” (%2$s): %3$s', $this->loaded->name, $this->loaded->slug, $text);
-
-        return $this->translations?->text($named) ?? (string) $named;
+        return $this->words->text('Extension “%1$s” (%2$s): %3$s', [$this->loaded->name, $this->loaded->slug, $text]);
     }
 
     /**

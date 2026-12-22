@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Domain\ExtensionRecording;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
@@ -90,13 +90,13 @@ final readonly class PackageRecordings
                 }
             }
 
-            throw new Refused(\sprintf('The extension has no test "%s".', $test), 404, 'orillacart_unknown_test');
+            throw new Refusal('The extension has no test "%s".', 'orillacart_unknown_test', values: [$test], status: 404);
         }
         if ($recording !== null) {
             return self::forAgent(['id' => $recording] + $this->recording($slug, $recording)->data());
         }
 
-        throw new Refused('Say what to debug: a test by its name, or a recording by its id.', 422, 'orillacart_debug_what');
+        throw new Refusal('Say what to debug: a test by its name, or a recording by its id.', 'orillacart_debug_what');
     }
 
     /**
@@ -172,7 +172,7 @@ final readonly class PackageRecordings
         $this->package($slug);
         $this->forgetTheOld();
 
-        return $this->recordings->find($slug, $id) ?? throw new Refused(\sprintf('The extension has no recording %d: recordings are kept a day.', $id), 404, 'orillacart_unknown_recording');
+        return $this->recordings->find($slug, $id) ?? throw new Refusal('The extension has no recording %d: recordings are kept a day.', 'orillacart_unknown_recording', values: [$id], status: 404);
     }
 
     private function package(string $slug): void

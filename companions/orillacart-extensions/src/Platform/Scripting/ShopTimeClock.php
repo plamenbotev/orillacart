@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Scripting;
 
-use OrillaCart\Settings\Application\ShopCalendar;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -13,10 +12,11 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class ShopTimeClock implements ClockInterface
 {
-    public function __construct(private ClockInterface $clock, private ShopCalendar $calendar) {}
+    /** @param \DateTimeZone|null $zone the shop's; null for the site's own, as its settings say it at each reading */
+    public function __construct(private ClockInterface $clock, private ?\DateTimeZone $zone = null) {}
 
     public function now(): \DateTimeImmutable
     {
-        return $this->clock->now()->setTimezone($this->calendar->timezone());
+        return $this->clock->now()->setTimezone($this->zone ?? wp_timezone());
     }
 }

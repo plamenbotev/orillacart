@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
-use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\Host\HourlyQuota;
 use OrillaCart\Packages\Application\PackageService;
@@ -20,6 +19,7 @@ use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\LimitReached;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
@@ -57,7 +57,7 @@ final class HostLimitsTest extends TestCase
         try {
             $handler->handle('GET', ScriptedRoutes::PREFIX . 'shopx/hit', self::request(), 'ip:203.0.113.7');
             self::fail('The visitor over the limit was answered.');
-        } catch (Refused $e) {
+        } catch (Refusal $e) {
             self::assertSame([429, ['retry_after' => 60]], [$e->status, $e->details]);
         }
         self::assertSame([], $this->did, 'nothing was written past the limit');

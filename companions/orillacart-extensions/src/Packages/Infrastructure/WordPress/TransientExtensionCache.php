@@ -7,7 +7,6 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 use OrillaCart\Packages\Application\CacheRoom;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Shared\Privacy\HeldEmail;
-use OrillaCart\Shared\WordPress\Transients;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -41,7 +40,7 @@ final readonly class TransientExtensionCache implements ExtensionCache
         update_option($this->ledger($extension), $ledger, false);
         // The key beside the value: `cache.set("points:" ~ email, 420)` names the person in the key alone, and an
         // erasure looks through both.
-        Transients::keep($name, ['v' => $value, 'k' => $key], $seconds);
+        KeptAWhile::keep($name, ['v' => $value, 'k' => $key], $seconds);
     }
 
     public function forget(string $extension, string $key): void

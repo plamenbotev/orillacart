@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Platform;
 
-use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\Scripting\CompiledScriptStore;
+use OrillaCart\Platform\Scripting\PreparedFolder;
 use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Shared\Security\Signatures;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -36,7 +36,7 @@ final class CompiledScriptStoreTest extends TestCase
         $signed = self::store('secret-a')->signed('s1-unit-k', self::JSON);
 
         self::assertNull(self::store('secret-a')->unsigned('s1-unit-other', $signed), 'another key');
-        self::assertNull(self::store('secret-a', '0.0.1-test')->unsigned('s1-unit-k', $signed), 'another build');
+        self::assertNull(self::store('secret-a', '0.0.1')->unsigned('s1-unit-k', $signed), 'another build');
     }
 
     public function testAProgramAndItsKeyGoByTheWholeChecksumOfTheSource(): void
@@ -55,8 +55,16 @@ final class CompiledScriptStoreTest extends TestCase
         self::assertNull($store->load('s1-unit-none'));
     }
 
-    private static function store(string $secret, string $version = '0.0.0-test'): CompiledScriptStore
+    /** @param string $version the plugin's, whose header says it */
+    private static function store(string $secret, string $version = '0.0.0'): CompiledScriptStore
     {
-        return new CompiledScriptStore(new PluginContext(__DIR__ . '/orillacart.php', $version), new Signatures($secret));
+        $file = tempnam(sys_get_temp_dir(), 'orillacart');
+        self::assertIsString($file);
+        file_put_contents($file, "<?php\n/**\n * Version: {$version}\n */\n");
+        $plugin = new OwnPlugin($file);
+        $plugin->build();
+        unlink($file);
+
+        return new CompiledScriptStore($plugin, new PreparedFolder($plugin), $secret);
     }
 }

@@ -39,9 +39,9 @@ use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\Money;
 
 /**
  * The add-on API's records as a script sees them: maps with snake_case keys, amounts as money. Read-only by
@@ -658,7 +658,7 @@ final class Values
         }
         try {
             return Money::of(\OrillaCart\Scripting\Domain\Ops::text($value))->toFixed();
-        } catch (\OrillaCart\Shared\Domain\RuleViolation $e) {
+        } catch (\OrillaCart\Scripting\Domain\Refusal $e) {
             throw new \OrillaCart\Scripting\Domain\ScriptError($e->getMessage());
         }
     }

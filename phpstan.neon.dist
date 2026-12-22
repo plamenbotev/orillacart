@@ -72,8 +72,9 @@ parameters:
                 - src/Notifications/Infrastructure/WordPress/WordPressMailer.php
         -
             function: 'set_transient()'
-            message: 'WordPress keeps a transient of 0 seconds for ever: keep it through Shared\WordPress\Transients::keep(), which refuses less than a second (PLAN 1193)'
+            message: 'WordPress keeps a transient of 0 seconds for ever: keep it through Shared\WordPress\Transients::keep(), which refuses less than a second (PLAN 1193); OrillaCart Extensions through its own KeptAWhile::keep()'
             allowIn:
+                - companions/orillacart-extensions/src/Packages/Infrastructure/WordPress/KeptAWhile.php
                 - src/Shared/WordPress/Transients.php
                 # A test sets up what the site would hold.
                 - tests/*

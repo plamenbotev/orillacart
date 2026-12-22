@@ -8,7 +8,6 @@ use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Security\Uuid;
 
 /**
  * `crypto`: what a script needs to tell a provider's signed message from a made-up one: the HMAC a provider signs
@@ -76,8 +75,18 @@ final readonly class CryptoFunctions implements HostNamespace
 
                 return $encoding === 'hex' ? bin2hex($random) : base64_encode($random);
             }, 0, 2, 'crypto.random(bytes?, "hex"?): that many random bytes (16 when not said, at most 256), written as hex or base64: a nonce, a state to check on return'),
-            new HostFunction('crypto.uuid', static fn(Context $c): string => Uuid::random(), 0, 0, 'crypto.uuid(): a new random UUID (version 4), as a provider\'s idempotency key takes one'),
+            new HostFunction('crypto.uuid', static fn(Context $c): string => self::uuid(), 0, 0, 'crypto.uuid(): a new random UUID (version 4), as a provider\'s idempotency key takes one'),
             new HostFunction('crypto.equals', static fn(Context $c, mixed $known, mixed $given): bool => hash_equals(Ops::text($known), Ops::text($given)), 2, 2, 'crypto.equals(expected, given): whether two strings are the same, in a time that tells nothing of where they differ: compare signatures with it, never with =='),
         ]);
+    }
+
+    /** A version 4 UUID (RFC 9562): random digits but for the version, 4, and the variant, 8 to b. */
+    private static function uuid(): string
+    {
+        $digits = bin2hex(random_bytes(16));
+        $digits[12] = '4';
+        $digits[16] = '89ab'[random_int(0, 3)];
+
+        return implode('-', [substr($digits, 0, 8), substr($digits, 8, 4), substr($digits, 12, 4), substr($digits, 16, 4), substr($digits, 20)]);
     }
 }

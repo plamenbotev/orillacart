@@ -15,10 +15,10 @@ use OrillaCart\Scripting\Application\Host\WebhookFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\EmptyMap;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 

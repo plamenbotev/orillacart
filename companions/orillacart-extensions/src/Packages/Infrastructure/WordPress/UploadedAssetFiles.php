@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\AssetFiles;
-use OrillaCart\Shared\WordPress\Transients;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -203,7 +202,7 @@ final readonly class UploadedAssetFiles implements AssetFiles
             };
             $refuses = $plain instanceof \WP_Error ? null : !$served($plain);
             $headers = !$served($css) || !$served($svg) ? null : $header($css, 'x-content-type-options') === 'nosniff' && $header($svg, 'x-content-type-options') === 'nosniff' && str_contains($header($svg, 'content-security-policy'), "script-src 'none'");
-            Transients::keep(self::CHECK_TRANSIENT, ['refuses' => $refuses, 'headers' => $headers], DAY_IN_SECONDS);
+            KeptAWhile::keep(self::CHECK_TRANSIENT, ['refuses' => $refuses, 'headers' => $headers], DAY_IN_SECONDS);
 
             return ['refuses' => $refuses, 'headers' => $headers];
         });

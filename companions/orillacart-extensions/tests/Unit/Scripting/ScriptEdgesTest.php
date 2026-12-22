@@ -11,10 +11,10 @@ use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Lexer;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\SyntaxError;
-use OrillaCart\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
 
 /**

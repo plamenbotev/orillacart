@@ -6,7 +6,6 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Shop;
 use OrillaCart\Packages\Application\RouteAnswers;
-use OrillaCart\Shared\WordPress\Transients;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -50,7 +49,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
         if (wp_using_ext_object_cache()) {
             wp_cache_set($key, $answer, self::GROUP, $seconds);
         } else {
-            Transients::keep($key, $answer, $seconds);
+            KeptAWhile::keep($key, $answer, $seconds);
         }
     }
 
@@ -73,7 +72,7 @@ final readonly class WordPressRouteAnswers implements RouteAnswers
         if ($made >= self::MAX_ANSWERS) {
             return false;
         }
-        Transients::keep($counter, [$made + 1, $since], $seconds);
+        KeptAWhile::keep($counter, [$made + 1, $since], $seconds);
 
         return true;
     }

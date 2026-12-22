@@ -10,9 +10,9 @@ use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
 use OrillaCart\Scripting\Domain\EmptyMap;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\Money;
 
 /**
  * What an extension declared about its objects and fields, read from its manifest: the fields of each object

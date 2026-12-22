@@ -20,7 +20,6 @@ use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -253,12 +252,7 @@ final class ExitAuditTest extends TestCase
 
     public function testTheScriptsClockIsInTheShopsTimezone(): void
     {
-        $clock = new ShopTimeClock(new MockClock('2026-12-12 23:30:00 UTC'), new class implements ShopCalendar {
-            public function timezone(): \DateTimeZone
-            {
-                return new \DateTimeZone('Europe/Sofia');
-            }
-        });
+        $clock = new ShopTimeClock(new MockClock('2026-12-12 23:30:00 UTC'), new \DateTimeZone('Europe/Sofia'));
         $functions = HostCatalog::of(new TimeFunctions($clock)->functions());
         $context = new Context($functions, new Budget());
         self::assertSame('2026-12-13', $context->call('time.today', []));

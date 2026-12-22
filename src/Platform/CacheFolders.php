@@ -21,7 +21,7 @@ use OrillaCart\Shared\Lifecycle\OutsideTheSite;
  */
 final class CacheFolders implements LifecycleListener, OutsideTheSite
 {
-    public const array KINDS = ['twig', 'twig-emails', 'doctrine', 'pdf-fonts', 'scripts'];
+    public const array KINDS = ['twig', 'twig-emails', 'doctrine', 'pdf-fonts'];
     /** Folders the development container is cached in, one per plugin folder (Kernel). */
     public const string CONTAINER = 'container';
     public const string WORLD = 'world';

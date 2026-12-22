@@ -88,18 +88,6 @@ final readonly class Companions
         return self::load($found, $coreVersion);
     }
 
-    /** The loaded companion of that name, as its manifest names it; null when it is not loaded. */
-    public function named(string $name): ?Companion
-    {
-        foreach ($this->loaded as $companion) {
-            if ($companion->name === $name) {
-                return $companion;
-            }
-        }
-
-        return null;
-    }
-
     /** The part of the PluginContext's build that is the companions': empty without any, so the core's own is as before. */
     public function build(): string
     {

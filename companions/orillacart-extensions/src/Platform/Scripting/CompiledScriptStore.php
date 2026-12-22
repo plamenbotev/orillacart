@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Scripting;
 
-use OrillaCart\Platform\CacheFolders;
-use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Scripting\Application\ScriptStore;
-use OrillaCart\Shared\Security\Signatures;
 
 /**
- * Prepared programs as JSON files under the shop's cache folder (`scripts/<build>/<key>.json`, design 82); a new
- * build gets a new folder and the old one is cleared, as Twig's is. Without a writable folder nothing is kept and
+ * Prepared programs as JSON files under a cache folder of the plugin's own (PreparedFolder, `<build>/<key>.json`, design 82); a new
+ * build gets a new folder and the old one is cleared. Without a writable folder nothing is kept and
  * each request prepares the programs it runs.
  *
  * A file is plain data, decoded to arrays, never objects; nothing in it is ever evaluated or included. It carries
@@ -24,12 +22,12 @@ use OrillaCart\Shared\Security\Signatures;
  */
 final readonly class CompiledScriptStore implements ScriptStore
 {
-    private const string PURPOSE = 'prepared-script';
     private const string TRAILER = "\n// signed ";
     /** How deep a program's data may nest: as deep as the parser lets a script go, and some. */
     private const int DEPTH = 512;
 
-    public function __construct(private PluginContext $context, private Signatures $signatures) {}
+    /** @param string|null $secret what the signatures are made with; null for the site's own */
+    public function __construct(private OwnPlugin $plugin, private PreparedFolder $folder, #[\SensitiveParameter] private ?string $secret = null) {}
 
     public function site(): string
     {
@@ -74,7 +72,7 @@ final readonly class CompiledScriptStore implements ScriptStore
      */
     public function signed(string $key, string $json): string
     {
-        return $json . self::TRAILER . $this->signatures->sign(self::PURPOSE, $this->signedWhat($key, $json)) . "\n";
+        return $json . self::TRAILER . $this->signature($key, $json) . "\n";
     }
 
     /** The data a signed file of this key holds, or null when the signature is missing, not this site's, or of another key or build. */
@@ -87,17 +85,18 @@ final readonly class CompiledScriptStore implements ScriptStore
         $json = substr($file, 0, $at);
         $signature = rtrim(substr($file, $at + \strlen(self::TRAILER)), "\n");
 
-        return $this->signatures->verify(self::PURPOSE, $this->signedWhat($key, $json), $signature) ? $json : null;
+        return hash_equals($this->signature($key, $json), $signature) ? $json : null;
     }
 
-    private function signedWhat(string $key, string $json): string
+    /** This plugin's alone: what else the site signs with its secret, it signs with other words before it. */
+    private function signature(string $key, string $json): string
     {
-        return $this->context->build . "\n" . $key . "\n" . $json;
+        return hash_hmac('sha256', "orillacart-extensions prepared script\n{$this->plugin->build()}\n{$key}\n{$json}", $this->secret ?? wp_salt('auth') . '|' . $this->site());
     }
 
     private function path(string $key): ?string
     {
-        $folder = CacheFolders::path('scripts', $this->context->build);
+        $folder = $this->folder->path();
 
         return $folder === null ? null : $folder . '/' . self::safe($key) . '.json';
     }

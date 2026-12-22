@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Limit\Limits;
-use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Packages\Domain\PackageState;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\Refusal;
 
 /**
  * Answers a scripted route: finds the extension and declaration a method and path are for, runs the handler with
@@ -29,7 +29,7 @@ final readonly class ScriptedRouteHandler
      * @param string|null          $caller  who sent it over HTTP (Limits::visitor()); null for the
      *                                      assistant's tools, which are no request to the route
      *
-     * @throws Refused 429 for a caller over the route's limit
+     * @throws Refusal 429 for a caller over the route's limit
      */
     public function handle(string $method, string $path, array $request, ?string $caller = null, bool $onlyReads = false): ScriptResponse
     {
@@ -53,7 +53,7 @@ final readonly class ScriptedRouteHandler
                 $spending = static function () use ($count): void {
                     try {
                         $count();
-                    } catch (Refused $e) {
+                    } catch (Refusal $e) {
                         throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => \is_int($e->details['retry_after'] ?? null) ? $e->details['retry_after'] : 60, 'too_many' => true]);
                     }
                 };
@@ -116,8 +116,8 @@ final readonly class ScriptedRouteHandler
     }
 
     /** @param mixed $wait seconds until the caller may again */
-    private static function tooMany(mixed $wait): Refused
+    private static function tooMany(mixed $wait): Refusal
     {
-        return new Refused('That was a lot at once. Wait a little, then try again.', 429, 'orillacart_too_many_requests', ['retry_after' => $wait]);
+        return new Refusal('That was a lot at once. Wait a little, then try again.', 'orillacart_too_many_requests', status: 429, details: ['retry_after' => $wait]);
     }
 }

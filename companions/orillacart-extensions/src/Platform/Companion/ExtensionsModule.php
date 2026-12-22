@@ -12,9 +12,6 @@ use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 /** The extensions and their script language as a companion of OrillaCart (design 81). */
 final class ExtensionsModule implements Module
 {
-    /** The name orillacart-companion.php gives this companion. */
-    public const string NAME = 'extensions';
-
     public function configure(ContainerBuilder $builder, Companion $companion): void
     {
         // The host functions scripts may call, each namespace found by its interface.

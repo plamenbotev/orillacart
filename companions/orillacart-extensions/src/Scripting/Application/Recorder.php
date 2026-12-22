@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Scripting\Application;
 
-use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Scripting\Domain\Money;
 
 /**
  * Records one run of a script for its debugger (design 71): every line it reached with the variables there, the

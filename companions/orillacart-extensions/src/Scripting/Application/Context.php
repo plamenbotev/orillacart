@@ -8,11 +8,11 @@ use OrillaCart\Scripting\Application\Dto\Budget;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\NumberedMap;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * One run of a script: its budget, counted down by the program's nodes (design 82) at every loop iteration and call, and the
@@ -264,7 +264,7 @@ final class Context
         }
         try {
             return Money::of(Ops::text($amount))->toFixed();
-        } catch (RuleViolation $e) {
+        } catch (Refusal $e) {
             throw new ScriptError($e->getMessage());
         }
     }
@@ -569,7 +569,7 @@ final class Context
             Ops::spare(...$args);
 
             return Ops::withCurrencies($this->given(fn(): mixed => ($function->callable)($this, ...$captured, ...$args)));
-        } catch (RuleViolation|\JsonException|\ValueError $e) {
+        } catch (\DomainException|\JsonException|\ValueError $e) {
             throw new ScriptError($e->getMessage(), 0, $e);
         }
     }

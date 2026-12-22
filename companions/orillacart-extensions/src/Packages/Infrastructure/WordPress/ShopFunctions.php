@@ -15,10 +15,10 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Host\HostRules;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Shared\Domain\Money;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 

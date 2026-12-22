@@ -13,10 +13,10 @@ use OrillaCart\Scripting\Application\Host\CryptoFunctions;
 use OrillaCart\Scripting\Application\Host\EncodingFunctions;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -203,7 +203,7 @@ final class AuditFixesTest extends TestCase
 
     public function testWhatTheShopRefusesOfAHostCallIsTheScriptsError(): void
     {
-        $catalog = self::catalog([new HostFunction('shop.refuse', static fn(Context $c): never => throw new RuleViolation('No such thing.', 'orillacart_no'), 0, 0, '')]);
+        $catalog = self::catalog([new HostFunction('shop.refuse', static fn(Context $c): never => throw new Refusal('No such thing.', 'orillacart_no'), 0, 0, '')]);
         $script = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load("fn f() {\n  try { shop.refuse() } catch e { return e.message }\n}\n", 'refuse');
 
         self::assertSame('No such thing.', $script->run('fn_f'));

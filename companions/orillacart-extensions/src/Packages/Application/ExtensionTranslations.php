@@ -6,8 +6,10 @@ namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Setting;
 use OrillaCart\Packages\Application\Dto\ExtensionWord;
+use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Translations\Application\ContentTranslations;
 
 /**
  * An extension's words in the language the shop shows (design 57): its own translation from the translations
@@ -18,8 +20,7 @@ final readonly class ExtensionTranslations
 {
     public function __construct(
         private ExtensionWordHolder $words,
-        private Translations $shop,
-        private Languages $languages,
+        private SiteWords $site,
     ) {}
 
     public function word(string $extension, string $text, string $context = ''): string
@@ -29,7 +30,7 @@ final readonly class ExtensionTranslations
         }
         $id = $this->words->idOf($extension);
 
-        return ($id === 0 ? null : $this->words->kept()->text($id, ExtensionWord::keyOf($text, null, $context))) ?? $this->shop->word($text, $context);
+        return ($id === 0 ? null : $this->words->kept()->text($id, ExtensionWord::keyOf($text, null, $context))) ?? $this->site->word($text, $context);
     }
 
     /** The form the count takes in the language shown; a form not translated takes the nearest filled one before it. */
@@ -37,7 +38,7 @@ final readonly class ExtensionTranslations
     {
         $id = $this->words->idOf($extension);
 
-        return ($id === 0 ? null : $this->words->kept()->plural($id, ExtensionWord::keyOf($single, $plural, $context), $count)) ?? $this->shop->plural($single, $plural, $count, $context);
+        return ($id === 0 ? null : $this->words->kept()->plural($id, ExtensionWord::keyOf($single, $plural, $context), $count)) ?? $this->site->plural($single, $plural, $count, $context);
     }
 
     /**
@@ -61,6 +62,6 @@ final readonly class ExtensionTranslations
     /** The locale words are shown in now: "de_DE". */
     public function locale(): string
     {
-        return $this->languages->current();
+        return $this->site->locale();
     }
 }

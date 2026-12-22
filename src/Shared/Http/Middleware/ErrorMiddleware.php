@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Http\Middleware;
 
-use OrillaCart\Shared\Domain\Conflict;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -90,9 +89,6 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
             // Saving would have undone someone else's change (design 79), or the database gave the work up for
             // another's on the same rows: nothing was saved, ask again (PLAN 1227).
             return $this->responder->error(409, $e->errorCode, $this->translations->text($e->text));
-        } catch (Conflict $e) {
-            // What the change would make is there already, and is kept.
-            return $this->responder->error(409, $e->errorCode, $this->translations->text($e->text), $e->details());
         } catch (InvalidFields $e) {
             return $this->responder->error(422, $e->errorCode, $this->translations->text($e->text), ['violations' => $this->violations($e->violations)]);
         } catch (RuleViolation $e) {

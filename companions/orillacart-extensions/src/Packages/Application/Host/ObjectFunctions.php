@@ -16,7 +16,6 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
@@ -182,7 +181,7 @@ final readonly class ObjectFunctions implements HostNamespace
         foreach (['created_at', 'updated_at'] as $moment) {
             if (\is_string($record[$moment] ?? null)) {
                 try {
-                    $record[$moment] = ShopTime::kept($record[$moment])->setTimezone($zone)->format(\DATE_ATOM);
+                    $record[$moment] = new \DateTimeImmutable($record[$moment], new \DateTimeZone('UTC'))->setTimezone($zone)->format(\DATE_ATOM);
                 } catch (\Exception) {
                     // Not one the store wrote: given as it is.
                 }

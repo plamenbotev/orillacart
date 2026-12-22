@@ -29,7 +29,6 @@ use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Shared\Extension\Registrant;
-use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\LoggerInterface;
 
@@ -48,11 +47,11 @@ final readonly class ScriptedRegistrant implements Registrant
         private ExtensionMarkup $markup,
         private LoggerInterface $logger,
         private Transactions $transactions,
+        private SiteWords $words,
         private ?ExtensionFields $fields = null,
         private ?ObjectStore $store = null,
         private ?ExtensionAssets $assets = null,
         private ?ExtensionFrames $frames = null,
-        private ?Translations $translations = null,
         private ?ShownViews $views = null,
     ) {}
 
@@ -101,7 +100,7 @@ final readonly class ScriptedRegistrant implements Registrant
                 'order_action' => new ScriptedOrderAction($loaded, $declaration, $this->runner),
                 'order_column', 'product_column' => new ScriptedColumn($loaded, $declaration, $this->runner),
                 'order_filter', 'product_filter' => new ScriptedFilter($loaded, $declaration, $this->runner),
-                'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner, $this->translations),
+                'home' => new ScriptedHomeContributor($loaded, $declaration, $this->runner, $this->words),
                 'assistant_tool' => new ScriptedAssistantTool($loaded, $declaration, $this->runner),
                 'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->views),
                 'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->assets, $this->frames, $this->views),

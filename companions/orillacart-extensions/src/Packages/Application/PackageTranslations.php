@@ -11,7 +11,10 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Translations\Application\ContentTranslations;
+use OrillaCart\Translations\Application\Dto\ContentLanguageView;
+use OrillaCart\Translations\Application\TranslationPackages;
 
 /**
  * An extension's words and their translations, for the Extensions screen, the assistant and an export (design
@@ -65,7 +68,7 @@ final readonly class PackageTranslations
         try {
             $this->held->kept()->save($package->id(), $given);
         } catch (Refused $e) {
-            throw new PackageRuleViolation(Text::of('%s', $e->getMessage()), 'orillacart_extension_translation', $e);
+            throw new PackageRuleViolation('%s', 'orillacart_extension_translation', $e, [$e->getMessage()]);
         }
 
         return $this->show($slug);

@@ -6,11 +6,11 @@ namespace OrillaCart\Scripting\Application\Host;
 
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Shared\Domain\Money;
-use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * The functions every script has without a namespace: values (money, the error values `fail` takes), sizes,
@@ -25,7 +25,7 @@ final readonly class Builtins implements HostNamespace
             new HostFunction('money', static function (Context $c, mixed $amount, mixed $currency = null): Money {
                 try {
                     $money = $amount instanceof Money ? $amount : Money::of(self::decimal($amount));
-                } catch (RuleViolation $e) {
+                } catch (Refusal $e) {
                     throw new ScriptError($e->getMessage());
                 }
 

@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Platform\CacheFolders;
-use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\Scripting\CompiledScriptStore;
-use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Platform\Scripting\PreparedFolder;
 use OrillaCart\Scripting\Application\ScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\ScriptStoreContract;
 
@@ -16,7 +15,7 @@ final class CompiledScriptStoreContractTest extends ScriptStoreContract
 {
     protected function tearDown(): void
     {
-        $folder = CacheFolders::path('scripts', self::context()->build);
+        $folder = new PreparedFolder(new OwnPlugin())->path();
         $files = $folder === null ? false : glob($folder . '/*' . self::KEY . '*');
         foreach (\is_array($files) ? $files : [] as $file) {
             @unlink($file);
@@ -25,11 +24,6 @@ final class CompiledScriptStoreContractTest extends ScriptStoreContract
 
     protected function store(): ScriptStore
     {
-        return new CompiledScriptStore(self::context(), SiteSignatures::create());
-    }
-
-    private static function context(): PluginContext
-    {
-        return SiteContext::now();
+        return new CompiledScriptStore(new OwnPlugin(), new PreparedFolder(new OwnPlugin()));
     }
 }

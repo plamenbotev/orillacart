@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Application\Dto\PackageManifest;
 use OrillaCart\Packages\Domain\ExtensionRecording;
 use OrillaCart\Packages\Domain\ExtensionRun;
@@ -19,6 +18,7 @@ use OrillaCart\Scripting\Application\Dto\TestRun;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 
@@ -62,7 +62,7 @@ final readonly class PackageTests
         $package = $this->packages->find($slug) ?? throw new PackageNotFound($slug);
         $readOnly = $this->readOnly?->readOnly() === true;
         if ($readOnly && $files !== null) {
-            throw new Refused('This API key only reads: it tests the saved files, not files sent with the request.', 403, 'orillacart_read_only_key');
+            throw new Refusal('This API key only reads: it tests the saved files, not files sent with the request.', 'orillacart_read_only_key', status: 403);
         }
         $scripts = [];
         foreach ($package->scripts() as $file) {

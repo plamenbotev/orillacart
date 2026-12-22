@@ -18,7 +18,8 @@ words the owner translates (1313);
 a plugin's own event as a webhook (1315);
 the store for what plugins keep (1308);
 the starter plugin, with a container of its own (1304);
-the routes of OrillaCart Extensions and of scripts (1305, in part).
+the routes of OrillaCart Extensions and of scripts (1305, in part);
+of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder (1305).
 
 ## Why
 

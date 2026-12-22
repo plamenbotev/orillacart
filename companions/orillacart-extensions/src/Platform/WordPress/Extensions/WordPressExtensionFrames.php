@@ -7,10 +7,8 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Platform\Companion\Companion;
-use OrillaCart\Platform\Companion\ExtensionsModule;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\PluginContext;
-use OrillaCart\Platform\WordPress\Translations;
 
 /**
  * An extension's screen in the admin, in a frame of its own (design 83): a sandboxed iframe with no
@@ -39,13 +37,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
-    /** The plugin the frames' scripts are built into: this companion's, by the name its manifest gives. */
-    private Companion $plugin;
-
-    public function __construct(private PluginContext $context, private ExtensionAssets $assets, private Page $page)
-    {
-        $this->plugin = $context->companions->named(ExtensionsModule::NAME) ?? throw new \LogicException('The extensions companion is not loaded.');
-    }
+    public function __construct(private PluginContext $context, private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page) {}
 
     public function enqueue(): void
     {
@@ -158,8 +150,8 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     private function side(string $handle, string $path, array $after): void
     {
         $meta = $this->meta($path);
-        wp_enqueue_script($handle, plugins_url($path . '.js', $this->plugin->pluginFile), [...$meta['dependencies'], ...$after], $meta['version'], ['in_footer' => true, 'strategy' => 'defer']);
-        wp_set_script_translations($handle, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
+        wp_enqueue_script($handle, plugins_url($path . '.js', $this->plugin->file), [...$meta['dependencies'], ...$after], $meta['version'], ['in_footer' => true, 'strategy' => 'defer']);
+        wp_set_script_translations($handle, 'orillacart', $this->context->path('languages'));
     }
 
     /**
@@ -252,7 +244,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     /** The address of one of the shop's own scripts for the frame, with its version. */
     private function script(string $path): string
     {
-        return plugins_url($path . '.js', $this->plugin->pluginFile) . '?ver=' . rawurlencode($this->meta($path)['version']);
+        return plugins_url($path . '.js', $this->plugin->file) . '?ver=' . rawurlencode($this->meta($path)['version']);
     }
 
     /** A URL as a policy names one file: no query string, which a policy never matches against. */
@@ -303,6 +295,6 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             }
         }
 
-        return ['dependencies' => $dependencies, 'version' => \is_array($meta) && \is_string($meta['version'] ?? null) ? $meta['version'] : $this->plugin->version];
+        return ['dependencies' => $dependencies, 'version' => \is_array($meta) && \is_string($meta['version'] ?? null) ? $meta['version'] : $this->plugin->version()];
     }
 }

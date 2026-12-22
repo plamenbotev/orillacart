@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Shared\I18n;
+namespace OrillaCart\Packages\Application;
 
 /**
  * How many plural forms a language has and which one a count takes, by gettext's rules (the `Plural-Forms` of

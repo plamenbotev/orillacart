@@ -6,7 +6,7 @@ namespace OrillaCart\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Packages\Application\PackageAlreadyInstalled;
 use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Shared\WordPress\CliCommand;
 
 /**
@@ -39,7 +39,7 @@ final readonly class ExtensionCommand implements CliCommand
             $installed = $this->packages->installArchive($file, isset($options['replace']), isset($options['keep-secrets']));
         } catch (PackageAlreadyInstalled $e) {
             \WP_CLI::error(\sprintf('An extension with the id "%s" is installed: %s. Add --replace to put the zip\'s files in its place; its secrets are forgotten unless you also add --keep-secrets, for a new version of the same extension.', $e->id, $e->name));
-        } catch (RuleViolation $e) {
+        } catch (Refusal $e) {
             \WP_CLI::error($e->getMessage());
         }
         foreach ($installed->skipped as $skipped) {
@@ -63,7 +63,7 @@ final readonly class ExtensionCommand implements CliCommand
         }
         try {
             $archive = $this->packages->archive($id);
-        } catch (RuleViolation $e) {
+        } catch (Refusal $e) {
             \WP_CLI::error($e->getMessage());
         }
         $to = $args[1] ?? $archive->filename;

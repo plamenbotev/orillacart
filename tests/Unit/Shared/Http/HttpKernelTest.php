@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Unit\Shared\Http;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
-use OrillaCart\Packages\Domain\PackageFileExists;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Shared\Domain\NotFound;
@@ -178,11 +177,6 @@ final class HttpKernelTest extends TestCase
         $this->action->throw = new ChangedMeanwhile();
         $changed = $this->send('GET', $this->route(['GET'], Route::PUBLIC));
         self::assertSame([409, 'orillacart_changed_meanwhile'], [$changed->getStatusCode(), $this->body($changed)['code'] ?? null]);
-        // What a change would make is there already: 409, naming it.
-        $this->action->throw = new PackageFileExists('scripts/main.ocs');
-        $exists = $this->send('GET', $this->route(['GET'], Route::PUBLIC));
-        self::assertSame(409, $exists->getStatusCode());
-        self::assertSame(['status' => 409, 'path' => 'scripts/main.ocs'], $this->body($exists)['data'] ?? null);
         self::assertSame([], $this->logger->records);
     }
 

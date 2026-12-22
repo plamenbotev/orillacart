@@ -50,6 +50,7 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
@@ -223,7 +224,7 @@ final class PackageHostMemoryTest extends TestCase
             'view of a long list' => ['view', static fn(int $size): array => ['list.html', ['items' => $values($size)]]],
             'view of a long list printed many times' => ['view', static fn(int $size): array => ['many.html', ['items' => $values(intdiv($size, 8))]]],
             'html.clean of long HTML' => ['html.clean', static fn(int $size): array => [str_repeat('<b>x</b>', intdiv($size, 8))]],
-            'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCart\Shared\Domain\Money::of('-99999999999.9999')]],
+            'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCart\Scripting\Domain\Money::of('-99999999999.9999')]],
             'respond.redirect of a long address' => ['respond.redirect', static fn(int $size): array => ['/' . $a($size)]],
             'respond.error of a long message' => ['respond.error', static fn(int $size): array => [400, $a($size)]],
             '__ of a long text' => ['__', static fn(int $size): array => [$a($size)]],
@@ -451,10 +452,9 @@ final class PackageHostMemoryTest extends TestCase
     private static function words(PackageRepository $repository): ExtensionTranslations
     {
         $locale = new FakeLanguages('en_US');
-        $shop = KeptWords::asWritten();
         $holder = new ExtensionWordHolder($repository, new ExtensionWords(new Scripts(new Compiler(HostCatalog::of([])), HostCatalog::of([]), new InMemoryScriptStore())), new FixedExtensions());
         LoneRegistry::with(new NullLogger(), [$holder], words: static fn(): WordLists => new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale)->lists)->heldWords();
 
-        return new ExtensionTranslations($holder, $shop, $locale);
+        return new ExtensionTranslations($holder, new FakeSiteWords($locale));
     }
 }

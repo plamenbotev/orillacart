@@ -10,9 +10,9 @@ use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\CleanHtml;
+use OrillaCart\Scripting\Domain\Money;
 use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Domain\Money;
 
 /**
  * What an extension shows (design 83): `view()` renders one of its templates with the values the script prepared,

@@ -4,6 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Domain;
 
-use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Scripting\Domain\Refusal;
 
-final class PackageRuleViolation extends RuleViolation {}
+final class PackageRuleViolation extends Refusal {}

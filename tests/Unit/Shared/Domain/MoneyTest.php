@@ -6,7 +6,8 @@ namespace OrillaCart\Tests\Unit\Shared\Domain;
 
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
-use PHPUnit\Framework\Attributes\DataProvider;
+use OrillaCart\Tests\Fixtures\MoneyCases;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 
 final class MoneyTest extends TestCase
@@ -53,25 +54,28 @@ final class MoneyTest extends TestCase
         self::assertSame(1, Money::of('2')->compare(Money::of('1.9999')));
     }
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function notAmounts(): iterable
+    /** With the script language's own amounts, which must reckon alike (ScriptMoneyTest). */
+    #[DataProviderExternal(MoneyCases::class, 'all')]
+    public function testItReckonsAsEveryAmountDoes(string $asked, string $amount, string|int $with, string $answer): void
     {
-        yield 'empty' => [''];
-        yield 'comma' => ['1,5'];
-        yield 'five decimals' => ['0.12345'];
-        yield 'too large' => ['123456789012'];
-        yield 'plus sign' => ['+1'];
-        yield 'words' => ['ten'];
-    }
+        try {
+            $money = Money::of($amount);
+            $got = (string) match ($asked) {
+                'of' => $money,
+                'add' => $money->add(Money::of((string) $with)),
+                'subtract' => $money->subtract(Money::of((string) $with)),
+                'times' => $money->times((int) $with),
+                'rounded' => $money->rounded((int) $with),
+                'format' => $money->format((int) $with),
+                'toFixed' => $money->toFixed(),
+                'compare' => $money->compare(Money::of((string) $with)),
+                default => self::fail("Nothing asks {$asked}."),
+            };
+        } catch (RuleViolation $e) {
+            $got = $e->errorCode;
+        }
 
-    #[DataProvider('notAmounts')]
-    public function testOnlyDecimalsAreAmounts(string $value): void
-    {
-        $this->expectException(RuleViolation::class);
-
-        Money::of($value);
+        self::assertSame($answer, $got);
     }
 
     public function testProportionsAreExactEvenForLargeAmounts(): void

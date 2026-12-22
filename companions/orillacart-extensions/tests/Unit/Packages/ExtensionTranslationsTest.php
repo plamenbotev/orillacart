@@ -12,6 +12,7 @@ use OrillaCart\Packages\Application\ExtensionWordHolder;
 use OrillaCart\Packages\Application\ExtensionWords;
 use OrillaCart\Packages\Application\Host\TextFunctions;
 use OrillaCart\Packages\Application\PackageTranslations;
+use OrillaCart\Packages\Application\PluralForms;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
@@ -24,7 +25,6 @@ use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
@@ -33,6 +33,8 @@ use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Translations\Application\WordLists;
@@ -117,7 +119,7 @@ final class ExtensionTranslationsTest extends TestCase
         $this->scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $this->holder = new ExtensionWordHolder($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->kept->extensions);
         $this->kept->extensions->heldWords = LoneRegistry::with(new NullLogger(), [$this->holder], words: fn(): WordLists => $this->kept->lists)->heldWords();
-        $this->translations = new ExtensionTranslations($this->holder, self::shop($this->locale), $this->locale);
+        $this->translations = new ExtensionTranslations($this->holder, new FakeSiteWords($this->locale, ['de_DE' => ['Free shipping' => 'Kostenloser Versand', '%d item' => '%d Stück']]));
     }
 
     public function testPluralRulesFollowTheLanguage(): void
@@ -300,33 +302,5 @@ final class ExtensionTranslationsTest extends TestCase
         $words = new ViewTemplateWords(MarkupInMemory::with());
         self::assertSame(['line' => 1, 'message' => 'Words are written in double quotes, with no quote or backslash inside: {{ "Add to cart" }}'], $words->problem('greeter', 'templates/bad.html', "{{ 'Thanks' }}"));
         self::assertNull($words->problem('greeter', 'templates/note.html', '{{ "Post" }}'));
-    }
-
-    /** The plugin's own translations: it knows "Free shipping" and the plural of items in German. */
-    private static function shop(FakeLanguages $locale): Translations
-    {
-        return new class ($locale) implements Translations {
-            public function __construct(private readonly FakeLanguages $locale) {}
-
-            public function text(Text|string $text): string
-            {
-                return (string) $text;
-            }
-
-            public function message(string $template, array $parameters = [], ?int $count = null): string
-            {
-                return $template;
-            }
-
-            public function word(string $text, string $context = ''): string
-            {
-                return $text === 'Free shipping' && $this->locale->locale === 'de_DE' ? 'Kostenloser Versand' : $text;
-            }
-
-            public function plural(string $single, string $plural, int $count, string $context = ''): string
-            {
-                return $single === '%d item' && $this->locale->locale === 'de_DE' ? '%d Stück' : ($count === 1 ? $single : $plural);
-            }
-        };
     }
 }

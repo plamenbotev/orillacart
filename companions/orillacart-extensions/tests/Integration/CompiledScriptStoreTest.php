@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Platform\CacheFolders;
-use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\Scripting\CompiledScriptStore;
-use OrillaCart\Platform\WordPress\Security\SiteSignatures;
+use OrillaCart\Platform\Scripting\PreparedFolder;
 use OrillaCart\Scripting\Application\Scripts;
 
 /**
@@ -21,9 +20,10 @@ final class CompiledScriptStoreTest extends RestTestCase
     {
         $container = self::kernel()->container();
         $scripts = $container->get(Scripts::class);
-        $context = $container->get(PluginContext::class);
-        \assert($scripts instanceof Scripts && $context instanceof PluginContext);
-        $store = new CompiledScriptStore($context, SiteSignatures::create());
+        \assert($scripts instanceof Scripts);
+        $plugin = new OwnPlugin();
+        $kept = new PreparedFolder($plugin);
+        $store = new CompiledScriptStore($plugin, $kept);
         $source = "fn f() { return 'signed' }\n";
         $scope = 'store-test/' . bin2hex(random_bytes(4));
         $site = (string) get_current_blog_id();
@@ -31,12 +31,12 @@ final class CompiledScriptStoreTest extends RestTestCase
         self::assertStringStartsWith('s' . $site . '-store_test_', $key, 'the file is this site\'s');
 
         self::assertSame('signed', $scripts->load($source, $scope)->run('fn_f'));
-        $folder = CacheFolders::path('scripts', $context->build);
+        $folder = $kept->path();
         self::assertNotNull($folder, 'the cache folder is writable here');
         $path = $folder . '/' . $key . '.json';
         self::assertFileDoesNotExist($folder . '/' . $key . '.php', 'no PHP is written');
         $file = (string) file_get_contents($path);
-        self::assertMatchesRegularExpression('/\n\/\/ signed [0-9a-f]{32}\n$/', $file);
+        self::assertMatchesRegularExpression('/\n\/\/ signed [0-9a-f]{64}\n$/', $file);
         self::assertStringStartsWith('{"manifest":', $file, 'plain data');
         self::assertIsArray($store->load($key));
 
