@@ -45,8 +45,6 @@ final class AddOnStoreTest extends RestTestCase
     private mixed $server = null;
     private ?Store $store = null;
     /** @var list<int> */
-    private array $orders = [];
-    /** @var list<int> */
     private array $posts = [];
 
     protected function setUp(): void
@@ -69,9 +67,7 @@ final class AddOnStoreTest extends RestTestCase
         $wp_rest_server = $this->server;
         TestAddOn::$registry = $this->testAddOns;
         $this->actAs('administrator');
-        foreach ($this->orders as $order) {
-            $this->request('DELETE', "/orders/{$order}", nonce: true);
-        }
+        $this->request('DELETE', '/test-data', nonce: true);
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
         }
@@ -147,9 +143,10 @@ final class AddOnStoreTest extends RestTestCase
         self::assertSame([$kept->id], array_map(static fn($one): int => $one->id, $found->objects));
 
         $this->actAs('administrator');
+        // This request is the site's own again, which read its add-ons long ago.
+        remove_all_actions(WordPressExtensions::ACTION);
         self::assertSame(200, $this->request('PUT', "/orders/{$order}/status", ['status' => 'cancelled'], nonce: true)->get_status());
         self::assertLessThan(300, $this->request('DELETE', "/orders/{$order}", nonce: true)->get_status());
-        $this->orders = [];
         self::assertTrue($this->isIn($this->registered()));
         self::assertNull($this->store()->objectsOf(Appointment::class)->find($kept->id), 'it belonged to the order');
     }
@@ -375,7 +372,6 @@ final class AddOnStoreTest extends RestTestCase
         self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
         $number = $this->data($placed)['number'];
         self::assertIsInt($number);
-        $this->orders[] = $number;
 
         return $number;
     }
