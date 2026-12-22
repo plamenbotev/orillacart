@@ -3,7 +3,8 @@
 Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
 companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
 editors run on (PLAN 1280–1282, 1286), and frames on the storefront that wear the theme (PLAN 1283, 1284). What
-other sites show, inside them, is built too (PLAN 1289), and the guide, the book and VS Code know it all (PLAN 1287). The owner's rule for every choice
+other sites show, inside them, is built too (PLAN 1289), so is fetching a storefront frame's scripts once (PLAN 1291),
+and the guide, the book and VS Code know it all (PLAN 1287). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -192,7 +193,7 @@ the examples, the guide and the book's script course.
 - **An extension's scripts reach the frame as text**, not as addresses: the shop's script makes the worker from it. So
   the page policy names the shop's two scripts and nothing of the extension's, and the browser itself refuses to run
   an extension's code in the window, whatever is drawn there. The cost is that a screen's scripts come with its page
-  instead of from the browser's cache.
+  instead of from the browser's cache; on the shop's pages they no longer do (below).
 - **A screen's HTML is not cleaned for a page.** It is never printed into one: the frame reads it as text, in a
   document that runs nothing, and draws of it what its list allows. So a screen may have forms, a canvas and names
   of its own, and there is one gate, not two.
@@ -222,6 +223,27 @@ the examples, the guide and the book's script course.
 - **Where no frame shows** is decided twice: the check allows `assets` on a list of slots, and the server prints no
   frame on the checkout and account pages, a receipt, or a page holding the checkout, account or withdrawal block. The
   storefront's script also starts none beside a checkout or payment form.
+
+## A frame's scripts fetched once (PLAN 1291)
+
+On the shop's pages, the page around a frame names its scripts instead of holding their text, so a large bundle is
+downloaded once and not with every page. No rule is weaker for it:
+
+- **The page's script fetches them, not the frame.** The frame still connects nowhere, its policy still names only the
+  shop's two scripts, and it still gets the extension's as text, which its window hands to the worker. The policy
+  refuses them in the window as before.
+- **Only from the site's own address, and only what the page named.** Each script stands on the page with its address
+  (design 59: the uploads, a name with a hash of the content) and its SHA-256. The request is for the same origin,
+  follows no redirect, and carries the hash as `integrity`, so the browser hands over nothing else. A hash the browser
+  would not know how to check is refused, as it would be passed over.
+- **The browser keeps the file and asks whether it is still there** (`no-cache`, a 304 without the file). The name would
+  allow keeping it for good without asking, but a file the shop took down, its extension switched off, is not to be
+  used from a cache (PLAN 980). That costs one small request per script and page, made as the shopper comes near.
+- **A page kept by a cache** from before an extension changed names a file that is gone: the frame says that this part
+  of the page could not be loaded, and starts nothing of the extension's.
+- **Uploads on another host** (a CDN), or a file that could not be written: the scripts come inside the page as before.
+  Fetching them from there would need that host's leave (CORS), which the shop cannot give.
+- **Admin screens and block editors** keep their scripts in the page: one manager's screen, made anew each time.
 
 ## Other sites in a frame (PLAN 1289)
 

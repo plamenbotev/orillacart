@@ -1136,7 +1136,11 @@ admin screen); past them the render fails.
     one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a page placed there
     shows nothing.
   - A route the frame calls is open to anyone who writes the request: check what it is sent, as for any public route.
-  - The scripts come with each page that has the frame, so keep a bundle small.
+  - The page's script fetches the frame's scripts as the shopper comes near it, and the browser keeps them for the
+    next page. Each is held to a hash the page carries, so a plugin or a CDN that rewrites scripts (a minifier) must
+    leave `uploads/orillacart/extensions/` alone, or the frame says "This part of the page could not be loaded." So it
+    does on a page a cache kept from before you changed the extension: empty the page cache after a new version. Where
+    the uploads are on another host than the site, the scripts come inside each page instead: keep a bundle small there.
   - A theme with a cart drawer listens on the document for `orillacart:open-mini-cart`, opens it and calls
     `event.preventDefault()`.
 

@@ -207,6 +207,36 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );
 } );
 
+test( 'a frame runs its script only as its page named it', async ( {
+	page,
+} ) => {
+	const asked: string[] = [];
+	page.on( 'request', ( request ) => {
+		if ( /\/gifts\/gift-[0-9a-f]{12}\.js$/.test( request.url() ) ) {
+			asked.push( request.url() );
+		}
+	} );
+	const out = page.frameLocator( FRAME ).locator( '#out' );
+	await page.goto( `/?page_id=${ plain }` );
+	await expect( out ).toHaveText( 'ready null refused' );
+	expect( asked ).toHaveLength( 1 );
+
+	// Another script at its address, then none, as where a cache kept the page of an older version.
+	const missing = page
+		.frameLocator( FRAME )
+		.getByText( 'This part of the page could not be loaded.' );
+	for ( const answer of [
+		{ contentType: 'text/javascript', body: 'throw new Error();' },
+		{ status: 404, body: '' },
+	] ) {
+		await page.route( asked[ 0 ]!, ( route ) => route.fulfill( answer ) );
+		await page.reload();
+		await expect( missing ).toBeVisible();
+		await expect( out ).toHaveCount( 0 );
+		await page.unroute( asked[ 0 ]! );
+	}
+} );
+
 test( 'an extension shows a player and a picture of a site it was granted, and of no other', async ( {
 	page,
 } ) => {

@@ -209,6 +209,29 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertSame(['product' => $product, 'category' => null], $given['page'] ?? null);
         self::assertSame('<form id="f"><b>&lt;/script&gt;&lt;b&gt;</b></form>', $given['screen'] ?? null);
         self::assertTrue(wp_script_is('orillacart-extension-storefront', 'enqueued'));
+        // The page names its script, by address and hash, and holds none of its text (PLAN 1291).
+        self::assertArrayNotHasKey('scripts', $given);
+        self::assertStringNotContainsString('orillacart.page', $html);
+        self::assertStringContainsString('<!--orillacart-scripts-->', $document);
+        self::assertSame(1, preg_match('#data-scripts="([^"]*)"#', $html, $match));
+        $named = json_decode(html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($named);
+        self::assertCount(1, $named, 'its stylesheet is the frame\'s own to load');
+        self::assertIsArray($named[0]);
+        self::assertSame(['blocks/counter.js', 'sha256-' . base64_encode(hash('sha256', 'orillacart.page', true))], [$named[0]['name'] ?? null, $named[0]['integrity'] ?? null]);
+        self::assertIsString($named[0]['url'] ?? null);
+        self::assertMatchesRegularExpression('#/orillacart/extensions/blocks/counter-[0-9a-f]{12}\.js\z#', $named[0]['url']);
+
+        // Uploads on another host: the page's script may not read them, so the frame's page holds the text.
+        $elsewhere = static fn(array $uploads): array => ['baseurl' => 'https://cdn.example/uploads'] + $uploads;
+        add_filter('upload_dir', $elsewhere);
+        try {
+            $html = $counter->render(['start' => '1']);
+        } finally {
+            remove_filter('upload_dir', $elsewhere);
+        }
+        self::assertStringNotContainsString('data-scripts', $html);
+        self::assertStringContainsString('orillacart.page', $html);
 
         $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $checkout]);
         $beside = $counter->render(['start' => '1']);

@@ -17,6 +17,7 @@ import {
 	type Request,
 	type ShopPage,
 } from './protocol';
+import { broughtScripts, type Script } from './scripts';
 import type {
 	FromWorker,
 	LocalRequest,
@@ -30,7 +31,10 @@ import type {
 type Given = {
 	screen: string;
 	worker: string;
-	scripts: Array< { name: string; code: string } >;
+	/** The extension's scripts, where the shop's page does not bring them (scripts.ts). */
+	scripts?: Script[];
+	/** Said in the screen's place when the shop's page could not bring them. */
+	missing?: string;
 	/** The shop's page it is on; none in the admin. */
 	page?: ShopPage;
 	/** Said when the extension's script does not start. */
@@ -60,6 +64,7 @@ keyHolder?.remove();
 const given = JSON.parse(
 	document.getElementById( 'orillacart-frame' )?.textContent ?? '{}'
 ) as Given;
+const brought = given.scripts ?? broughtScripts( document );
 document.body.replaceChildren();
 
 const { port1: port, port2 } = new MessageChannel();
@@ -166,8 +171,19 @@ function read( node: Node ): Read[] {
 	];
 }
 
+/** What is shown for a screen whose scripts did not come: nothing of the extension's starts. */
+function absent(): string {
+	const line = document.createElement( 'p' );
+	line.textContent = given.missing ?? '';
+	return line.outerHTML;
+}
+
 function start(): Worker {
-	const screen = new DOMParser().parseFromString( given.screen, 'text/html' );
+	const screen = new DOMParser().parseFromString(
+		brought ? given.screen : absent(),
+		'text/html'
+	);
+	const scripts = brought ?? [];
 	const begin: Start = {
 		page: given.page ?? null,
 		screen: [
@@ -187,8 +203,8 @@ function start(): Worker {
 			[
 				`importScripts(${ JSON.stringify( given.worker ) });\n`,
 				`orillacartStart(${ JSON.stringify( begin ) });\n`,
-				...given.scripts.map( ( { code } ) => `${ code }\n;\n` ),
-				`//# sourceURL=${ given.scripts
+				...scripts.map( ( { code } ) => `${ code }\n;\n` ),
+				`//# sourceURL=${ scripts
 					.map( ( { name } ) => name.replace( /[^\w./-]/g, '' ) )
 					.join( '+' ) }\n`,
 			],

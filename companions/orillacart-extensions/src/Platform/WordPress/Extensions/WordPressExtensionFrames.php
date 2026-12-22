@@ -35,6 +35,8 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     private const array PRIVATE_BLOCKS = ['orillacart/checkout', 'orillacart/account', 'orillacart/withdrawal'];
     /** Where the storefront's script puts the theme's styles (extension-frame/theme.ts). */
     private const string THEME_PLACE = '<!--orillacart-theme-->';
+    /** Where that script puts the extension's scripts it fetched (extension-frame/scripts.ts). */
+    private const string SCRIPTS_PLACE = '<!--orillacart-scripts-->';
     /** The theme as the page around the frame shows it, from the variables that script gives; :where, so any rule wins. */
     private const string THEMED = 'body{color:var(--oc-theme-text);font-family:var(--oc-theme-font);font-size:var(--oc-theme-size);line-height:var(--oc-theme-line)}'
         . ':where(a){color:var(--oc-theme-link)}'
@@ -61,7 +63,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
     public function render(string $extension, string $html, string $title, string $name, array $files = []): string
     {
-        return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px');
+        return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px', []);
     }
 
     public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string
@@ -87,7 +89,55 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $blocks = $themed ? self::styleUrl('wp-block-library') : null;
         $styles = $themed ? ($blocks === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($blocks))) . self::THEME_PLACE . '<style>' . self::THEMED . '</style>' : '';
 
-        return $this->frame($extension, $this->page($extension, $html, $files, $styles, '', ['page' => $page]), $title, $name, '', $themed);
+        // The page names the scripts and its script fetches them, so the browser keeps them for the next page.
+        $fetched = $this->fetched($extension, $files);
+        $given = ['page' => $page] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart')]);
+
+        return $this->frame($extension, $this->page($extension, $html, $files, ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given), $title, $name, '', $fetched, $themed);
+    }
+
+    /**
+     * The frame's scripts as the page's script fetches them: each one's address, and the hash it must have to be
+     * used. None when one of them is not on the site's own address (uploads on a CDN, or a folder that could not be
+     * written): the frame's page then carries their text.
+     *
+     * @param list<string> $files
+     *
+     * @return list<array{name: string, url: string, integrity: string}>
+     */
+    private function fetched(string $extension, array $files): array
+    {
+        $fetched = [];
+        foreach ($this->scripts($extension, $files) as $file => ['name' => $name, 'code' => $code]) {
+            $url = $this->assets->url($extension, $file);
+            if ($url === null || self::origin($url) !== self::origin(home_url('/'))) {
+                return [];
+            }
+            $fetched[] = ['name' => $name, 'url' => $url, 'integrity' => 'sha256-' . base64_encode(hash('sha256', $code, true))];
+        }
+
+        return $fetched;
+    }
+
+    /**
+     * The scripts among a frame's files, as text: it goes to the worker, and to no address the window could load it
+     * from.
+     *
+     * @param list<string> $files
+     *
+     * @return array<string, array{name: string, code: string}> by file
+     */
+    private function scripts(string $extension, array $files): array
+    {
+        $scripts = [];
+        foreach ($files as $file) {
+            $code = str_ends_with($file, '.js') ? $this->assets->content($extension, $file) : null;
+            if ($code !== null) {
+                $scripts[$file] = ['name' => $extension . '/' . ltrim($file, '/'), 'code' => $code];
+            }
+        }
+
+        return $scripts;
     }
 
     /**
@@ -132,18 +182,22 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         wp_set_script_translations($handle, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
     }
 
-    private function frame(string $extension, string $document, string $title, string $name, string $style, bool $themed = false): string
+    /**
+     * @param list<array{name: string, url: string, integrity: string}> $fetched the scripts the page's script brings
+     */
+    private function frame(string $extension, string $document, string $title, string $name, string $style, array $fetched, bool $themed = false): string
     {
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s"%s data-document="%s"></iframe>',
             $themed ? ' data-orillacart-theme' : '',
             esc_attr($extension),
             esc_attr(implode(' ', $this->assets->embeds($extension))),
             esc_attr($name),
             esc_attr($title),
             esc_attr($style),
+            $fetched === [] ? '' : ' data-scripts="' . htmlspecialchars(json_encode($fetched, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8') . '"',
             htmlspecialchars($document, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'),
         );
     }
@@ -158,31 +212,22 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             }
         }
 
-        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', []);
+        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))]);
     }
 
     /**
      * The document of a frame: the styles it wears, the extension's own, and the shop's script with what it starts.
+     * A stylesheet is loaded from the address it is served at.
      *
      * @param list<string>         $files
-     * @param array<string, mixed> $more  what else the shop's script is given
+     * @param array<string, mixed> $more  what else the shop's script is given: the scripts, or what it says without them
      */
     private function page(string $extension, string $html, array $files, string $styles, string $class, array $more): string
     {
-        // A stylesheet is loaded from the address it is served at; a script's text goes to the worker, and to no
-        // address the window could load it from.
         $sheets = '';
-        $scripts = [];
         foreach ($files as $file) {
-            if (str_ends_with($file, '.css')) {
-                $url = $this->assets->url($extension, $file);
-                $sheets .= $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
-            } elseif (str_ends_with($file, '.js')) {
-                $code = $this->assets->content($extension, $file);
-                if ($code !== null) {
-                    $scripts[] = ['name' => $extension . '/' . ltrim($file, '/'), 'code' => $code];
-                }
-            }
+            $url = str_ends_with($file, '.css') ? $this->assets->url($extension, $file) : null;
+            $sheets .= $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
         }
         $folder = $this->assets->folderUrl($extension);
         $runtime = $this->script('build/admin/extension-runtime');
@@ -209,7 +254,6 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $given = $more + [
             'screen' => $html,
             'worker' => $worker,
-            'scripts' => $scripts,
             'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart'),
         ];
 

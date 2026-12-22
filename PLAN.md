@@ -1807,7 +1807,7 @@ runtime the admin's frames run on (1280–1282, 1286) are built, and the storefr
 | ✅ | 1288 | P2 | The notices of the other libraries built into the scripts (CodeMirror, TanStack Query and what they bring, MIT) ship with each plugin as Shopify's does, gathered by the build so none is forgotten | |
 | ✅ | 1289 | P2 | Extensions' developers build maps, videos and the like themselves, with ordinary `<iframe>`, `<img>` and `<video>` of other sites in their frames: the extension names the hosts in its `needs`, the manager grants them on enabling it, and nothing else loads; no feature of the shop's for any of them, and no list of providers | |
 | ➖ | 1290 | P3 | File uploads from an extension's frame: put off by the owner (2026-12-22), since a stranger's file stays on the server; what it needs first is in design 83, "Put off" | |
-| ⬜ | 1291 | P3 | A storefront frame's scripts come inside each page that has it, so a large bundle makes those pages heavier: let the shop's script fetch them once and the browser keep them, with the same rule that the frame's window never runs them | |
+| ✅ | 1291 | P3 | A storefront frame's scripts come inside each page that has it, so a large bundle makes those pages heavier: let the shop's script fetch them once and the browser keep them, with the same rule that the frame's window never runs them | |
 | ✅ | 1292 | P2 | The browser tests of extensions' frames run in Safari's engine too, here and in CI | |
 
 ## Other companies' plugins on the public API (design 84, 2026-12-22)

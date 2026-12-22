@@ -3,23 +3,28 @@
  * frame far down the page costs nothing until then. None is started beside the shop's checkout or payment form,
  * whatever page the owner put them on.
  */
+import { withScripts } from './scripts';
 import { attachToShop, type Site } from './shop';
 
 const NEAR = '400px';
 
-function start( element: HTMLIFrameElement ): void {
+async function start( element: HTMLIFrameElement ): Promise< void > {
 	const shop = window.orillacart;
 	const site = ( window as unknown as { orillacartShopFrames?: Site } )
 		.orillacartShopFrames;
 	if ( ! shop || ! site ) {
 		return;
 	}
+	const page = await withScripts(
+		element.dataset.document ?? '',
+		element.dataset.scripts
+	);
 	attachToShop(
 		{
 			element,
 			extension: element.dataset.extension ?? '',
 			name: element.dataset.extensionName ?? '',
-			page: element.dataset.document ?? '',
+			page,
 			themed: element.dataset.orillacartTheme !== undefined,
 		},
 		shop,
@@ -40,7 +45,7 @@ function watch(): void {
 			for ( const { isIntersecting, target } of entries ) {
 				if ( isIntersecting ) {
 					near.unobserve( target );
-					start( target as HTMLIFrameElement );
+					void start( target as HTMLIFrameElement );
 				}
 			}
 		},
