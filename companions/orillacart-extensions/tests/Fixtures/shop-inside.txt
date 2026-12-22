@@ -3,10 +3,6 @@ OrillaCart\Assistant\Application\Dto\Caller
 OrillaCart\Assistant\Application\Dto\ToolDefinition
 OrillaCart\Assistant\Application\Dto\ToolOutcome
 OrillaCart\Assistant\Application\ToolSource
-OrillaCart\Catalog\Application\Dto\ProductOffer
-OrillaCart\Catalog\Application\ProductTranslations
-OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy
-OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType
 OrillaCart\Customers\Application\Accounts
 OrillaCart\Customers\Application\PersonalDataSource
 OrillaCart\Jobs\Application\Dto\JobOutcome
@@ -33,11 +29,6 @@ OrillaCart\Records\Domain\AddOnRecord
 OrillaCart\Records\Domain\RecordOwner
 OrillaCart\Records\Domain\RecordRefused
 OrillaCart\Reports\Application\StoppedExtensions
-OrillaCart\Search\Application\Dto\DocumentOption
-OrillaCart\Search\Application\FacetSource
-OrillaCart\Search\Infrastructure\WordPress\IndexChanges
-OrillaCart\Settings\Application\Currencies
-OrillaCart\Settings\Application\KeptHistory
 OrillaCart\Settings\Application\ShopCalendar
 OrillaCart\Shared\Domain\Conflict
 OrillaCart\Shared\Domain\Currency
@@ -76,10 +67,6 @@ OrillaCart\Shared\Security\ReadOnlyRequest
 OrillaCart\Shared\Security\Shows
 OrillaCart\Shared\Security\Signatures
 OrillaCart\Shared\Security\Uuid
-OrillaCart\Shared\View\TemplateContextSource
-OrillaCart\Shared\View\HtmlCleaner
-OrillaCart\Shared\View\MoneyText
-OrillaCart\Shared\View\PlainSvg
 OrillaCart\Shared\WordPress\AdminPage
 OrillaCart\Shared\WordPress\AsHook
 OrillaCart\Shared\WordPress\BlockContext

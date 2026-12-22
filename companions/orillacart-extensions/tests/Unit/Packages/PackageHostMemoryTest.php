@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
-use OrillaCart\Geography\Application\GeographyService;
-use OrillaCart\Packages\Application\Dto\ObjectQuery;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\ExtensionTranslations;
@@ -26,7 +24,6 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
 use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
-use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
