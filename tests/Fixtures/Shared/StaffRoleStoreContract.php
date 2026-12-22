@@ -59,6 +59,16 @@ abstract class StaffRoleStoreContract extends TestCase
         }
     }
 
+    public function testARoleKeepsAnAddOnsRightBesideTheShops(): void
+    {
+        $store = $this->store();
+        $slug = $store->add('Contract host', [Capability::added('contract_host'), Capability::ORDERS, 'orillacart_addon_']);
+
+        self::assertSame([Capability::ORDERS, Capability::VIEW_ORDERS, Capability::added('contract_host')], $this->role($store->listed(), $slug)['rights']);
+        self::assertTrue($store->change($slug, 'Contract host', [Capability::ORDERS]));
+        self::assertSame([Capability::ORDERS, Capability::VIEW_ORDERS], $this->role($store->listed(), $slug)['rights']);
+    }
+
     public function testOnlyARoleTheOwnerMadeIsRemoved(): void
     {
         $store = $this->store();

@@ -35,7 +35,7 @@ final class FixedStaffRoles implements StaffRoles
         if ($role === null || $slug === self::MANAGER) {
             return $role;
         }
-        $held = array_values(array_intersect($role['capabilities'], [...ShopCapabilities::beside($slug), ...Capability::rights(), Capability::STAFF]));
+        $held = array_values(array_intersect($role['capabilities'], [...ShopCapabilities::beside($slug), ...Capability::given($role['capabilities']), Capability::STAFF]));
 
         return ['capabilities' => array_values(array_unique([...$held, ...Capability::held($held)]))] + $role;
     }

@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Extension\Rest;
+
+/**
+ * Who may call an add-on's route (Route): anyone, a customer logged in, or staff whose role holds one of the shop's
+ * rights. Changing includes looking, and a full manager may call every one. Since version 41.
+ */
+enum Access: string
+{
+    /** Visitors too. */
+    case Anyone = 'anyone';
+    /** Whoever is logged in; the route sees to it that they reach only what is theirs (Request::$userId). */
+    case Customer = 'customer';
+    /** Only who may do everything in the shop. */
+    case FullManager = 'full_manager';
+
+    case Orders = 'orders';
+    case ViewOrders = 'view_orders';
+    case Refunds = 'refunds';
+    case Customers = 'customers';
+    case ViewCustomers = 'view_customers';
+    case Catalog = 'catalog';
+    case ViewCatalog = 'view_catalog';
+    case Marketing = 'marketing';
+    case ViewMarketing = 'view_marketing';
+    case ViewReports = 'view_reports';
+    case Settings = 'settings';
+    case ViewSettings = 'view_settings';
+    case Extensions = 'extensions';
+    case ViewExtensions = 'view_extensions';
+}

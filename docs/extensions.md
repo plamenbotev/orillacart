@@ -47,7 +47,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   screen (`PlacedSiteBlock`), a block's own kinds of settings (`Setting::BLOCK_TYPES`) and block patterns
   (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
-  40 since work in the background (`jobs()`).
+  40 since work in the background (`jobs()`);
+  41 since routes (`Rest\Route`) and staff rights (`staffRight()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1123,6 +1124,48 @@ public function tidy(): void { … }
 | `orillacart_seo_plugin_active` | whether an SEO plugin writes Open Graph tags, so the shop's are left out (Settings → Storefront: unless an SEO plugin adds them) | |
 
 The page slots above are actions too.
+
+### Routes
+
+A method answers a route of the site's REST API with an attribute (version 41):
+
+```php
+use OrillaCart\Extension\Rest\{Access, Refused, Request, Route};
+use OrillaCart\Extension\Staff\StaffRight;
+
+final class Appointments
+{
+    #[Route('GET', '/bookings/slots/{day}', Access::Anyone)]
+    public function slots(Request $request): array { return $this->freeOn($request->params['day']); }
+
+    #[Route('DELETE', '/bookings/appointments/{id}', 'bookings_manage')]
+    public function cancel(Request $request): void
+    {
+        $this->remove((int) $request->params['id']) || throw new Refused(__('There is no such appointment.', 'bookings'), 404);
+    }
+}
+
+$registry->staffRight(new StaffRight('bookings_manage', __('Bookings', 'bookings'), __('Moves and cancels appointments.', 'bookings')));
+$registry->add(Appointments::class, static fn(): Appointments => new Appointments());
+```
+
+The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
+
+- **The path** starts with the add-on's own name. A `{name}` takes one part of it.
+- **Who may call it** is always said: `Access::Anyone`, `Access::Customer` (whoever is logged in: give them only what is
+  theirs, by `$request->userId`), one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or the name of a
+  staff right of the add-on's. The shop checks it before the method runs. An API key may call what its role holds.
+- **What changes something** is not a GET. It needs WordPress's REST nonce (`X-WP-Nonce`), as the shop's own routes do; a
+  visitor's page takes one from `GET /session` and sends it as `X-OrillaCart-Nonce`. What anyone may change passes the
+  site's human check, and one caller may do it 1,200 times in ten minutes (`addon_public` in
+  `orillacart_rate_limits`). A route sets a lower limit of its own with `limit: 20`: do so where a code could be guessed.
+- **The answer** is what the method returns, as JSON; nothing returned is an answer without content. `Refused` tells the
+  caller why not. Anything else thrown is logged, and the caller is told only that something went wrong.
+- `$request` holds what was sent, not checked: `params`, `query`, `body`, `raw`, `headers`.
+
+A **staff right** of the add-on's own shows on Settings › Advanced › Staff roles beside the shop's. Only full managers
+hold it until the owner gives it to a role. Elsewhere, such as in an admin page of its own, the add-on asks WordPress:
+`current_user_can('orillacart_addon_bookings_manage')`. A role keeps the right while the add-on is switched off.
 
 ### Events in the browser
 

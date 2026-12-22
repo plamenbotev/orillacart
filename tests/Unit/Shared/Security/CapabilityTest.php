@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Shared\Security;
 
+use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Shared\Security\Capability;
 use PHPUnit\Framework\TestCase;
 
@@ -64,5 +65,27 @@ final class CapabilityTest extends TestCase
         self::assertSame([], Capability::held(['manage_options', 'edit_posts', 'read']));
         self::assertFalse(Capability::isStaff(Capability::ACCOUNT));
         self::assertTrue(Capability::isStaff(Capability::VIEW_REPORTS));
+    }
+
+    public function testAnAddOnsRightIsKnownByItsShapeAndIsNoneOfTheShops(): void
+    {
+        $right = Capability::added('bookings_manage');
+
+        self::assertTrue(Capability::isStaff($right));
+        foreach (['orillacart_addon_', 'orillacart_addon_Up', "orillacart_addon_a\n", 'orillacart_addon_' . str_repeat('a', 41), 'addon_a', 'manage_options'] as $none) {
+            self::assertFalse(Capability::isAdded($none), $none);
+        }
+        self::assertSame([$right, Capability::STAFF], Capability::held([$right, 'edit_posts']));
+        self::assertSame([$right, Capability::ORDERS], Capability::given([$right, Capability::MANAGE_SHOP, Capability::STAFF, 'manage_options', Capability::ORDERS]));
+        self::assertTrue(Capability::covers([Capability::MANAGE_SHOP], $right), 'a full manager holds it though no list of theirs says so');
+        self::assertFalse(Capability::covers([Capability::MANAGE_SHOP], 'manage_options'));
+        self::assertFalse(Capability::covers([Capability::ORDERS], $right));
+    }
+
+    public function testTheExtensionApiHasAWordForEachRight(): void
+    {
+        $words = array_map(static fn(Access $access): string => $access->value, Access::cases());
+
+        self::assertEqualsCanonicalizing(['anyone', 'customer', 'full_manager', ...Capability::words()], $words);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Shared\Http\Input;
 
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -13,6 +14,19 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class PathParameter
 {
+    /** @return array<string, ?string> every placeholder of the route, decoded, for a route whose own the shop does not know */
+    public static function all(ServerRequestInterface $request, RouteDefinition $route): array
+    {
+        preg_match_all('/\{([A-Za-z_][A-Za-z0-9_]*)\}/', $route->path, $names);
+        $all = [];
+        foreach ($names[1] as $name) {
+            $value = $request->getAttribute($name);
+            $all[$name] = \is_scalar($value) ? rawurldecode((string) $value) : null;
+        }
+
+        return $all;
+    }
+
     public static function string(ServerRequestInterface $request, string $name): string
     {
         $value = $request->getAttribute($name);

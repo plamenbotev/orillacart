@@ -22,6 +22,7 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Tax\TaxProvider;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\InstalledExtensions;
@@ -35,6 +36,9 @@ final class FixedExtensions implements InstalledExtensions
 {
     /** @var list<\OrillaCart\Extension\Storefront\TemplateFilter> */
     public array $templateFilters = [];
+
+    /** @var list<StaffRight> */
+    public array $staffRights = [];
 
     /** @var list<PriceAdjuster> */
     public array $adjusters = [];
@@ -205,6 +209,11 @@ final class FixedExtensions implements InstalledExtensions
     public function templateFilters(): array
     {
         return self::registered($this->templateFilters, static fn(\OrillaCart\Extension\Storefront\TemplateFilter $filter): string => $filter->name());
+    }
+
+    public function staffRights(): array
+    {
+        return self::registered($this->staffRights, static fn(StaffRight $right): string => $right->name);
     }
 
     /**

@@ -121,7 +121,7 @@ final readonly class ShopCapabilities implements LifecycleListener
             update_option(self::KEPT_OPTION, self::narrowerAsTheyAre(), false);
         }
         foreach (wp_roles()->role_objects as $role) {
-            foreach (Capability::all() as $capability) {
+            foreach (array_filter(array_map(strval(...), array_keys($role->capabilities)), Capability::isStaff(...)) as $capability) {
                 $role->remove_cap($capability);
             }
         }
@@ -179,10 +179,10 @@ final readonly class ShopCapabilities implements LifecycleListener
      * @param list<string> $held
      *
      * @return list<string> what of these a narrower role may hold: reading, what the shop ships it with of
-     *                      WordPress, and the shop's rights
+     *                      WordPress, and the shop's rights and the add-ons'
      */
     private static function allowed(string $slug, array $held): array
     {
-        return array_values(array_intersect($held, [...self::beside($slug), ...Capability::rights(), Capability::STAFF]));
+        return array_values(array_intersect($held, [...self::beside($slug), ...Capability::given($held), Capability::STAFF]));
     }
 }

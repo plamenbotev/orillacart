@@ -17,8 +17,9 @@ import { useForm } from '../shared/useForm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import {
 	addStaffRole,
-	AREAS,
+	type AddedRight,
 	type Area,
+	areasOf,
 	changeStaffRole,
 	fetchStaffRoles,
 	type Level,
@@ -28,10 +29,17 @@ import {
 	rightsOf,
 	staffRolesKey,
 	type StaffRole,
+	type StaffRoles,
 } from './roles';
 
-/** What each area of the shop's work is called, and what its right covers. */
-const areaLabels = (): Record< string, { name: string; covers: string } > => ( {
+/**
+ * What each area of the shop's work is called, and what its right covers.
+ *
+ * @param added The add-ons' rights.
+ */
+const areaLabels = (
+	added: AddedRight[]
+): Record< string, { name: string; covers: string } > => ( {
 	orders: {
 		name: __( 'Orders', 'orillacart' ),
 		covers: __( 'Orders, shipments, returns and invoices.', 'orillacart' ),
@@ -69,6 +77,7 @@ const areaLabels = (): Record< string, { name: string; covers: string } > => ( {
 			'orillacart'
 		),
 	},
+	...Object.fromEntries( added.map( ( one ) => [ one.right, one ] ) ),
 	extensions: {
 		name: __( 'Extensions and keys', 'orillacart' ),
 		covers: __(
@@ -103,12 +112,15 @@ function levelOptions( area: Area ) {
 /**
  * What a role may do, in words: "Orders: look and change · Catalog: look".
  *
- * @param role The role.
+ * @param role  The role.
+ * @param added The add-ons' rights.
  */
-function summary( role: StaffRole ): string {
-	const labels = areaLabels();
-	const levels = levelsOf( role.rights );
-	return AREAS.filter( ( area ) => levels[ area.id ] !== 'none' )
+function summary( role: StaffRole, added: AddedRight[] ): string {
+	const labels = areaLabels( added );
+	const areas = areasOf( added );
+	const levels = levelsOf( areas, role.rights );
+	return areas
+		.filter( ( area ) => levels[ area.id ] !== 'none' )
 		.map( ( area ) => {
 			const name = labels[ area.id ]?.name ?? area.id;
 			if ( area.look === null || area.change === null ) {
@@ -134,29 +146,36 @@ function summary( role: StaffRole ): string {
  *
  * @param props
  * @param props.role    The role to change, or null for a new one.
+ * @param props.added   The add-ons' rights.
  * @param props.onClose Closes the dialog.
  * @param props.onSaved Called with the roles as they are now.
  */
 function RoleModal( {
 	role,
+	added,
 	onClose,
 	onSaved,
 }: {
 	role: StaffRole | null;
+	added: AddedRight[];
 	onClose: () => void;
-	onSaved: ( roles: StaffRole[] ) => void;
+	onSaved: ( roles: StaffRoles ) => void;
 } ) {
+	const areas = areasOf( added );
 	const [ error, setError ] = useState< string | null >( null );
 	// Closing with changes not saved asks first.
 	const [ leaving, guard, , scope ] = useLeaveGuard();
 	const form = useForm(
-		{ name: role?.name ?? '', levels: levelsOf( role?.rights ?? [] ) },
+		{
+			name: role?.name ?? '',
+			levels: levelsOf( areas, role?.rights ?? [] ),
+		},
 		{ onError: ( failure ) => setError( errorMessage( failure ) ), scope }
 	);
 	const { name, levels } = form.draft;
 	const saving = form.busy;
-	const labels = areaLabels();
-	const rights = rightsOf( levels );
+	const labels = areaLabels( added );
+	const rights = rightsOf( areas, levels );
 	const close = () => guard( onClose );
 
 	const submit = ( event: FormEvent ) => {
@@ -165,11 +184,14 @@ function RoleModal( {
 			.save(
 				( sent ) =>
 					role === null
-						? addStaffRole( sent.name, rightsOf( sent.levels ) )
+						? addStaffRole(
+								sent.name,
+								rightsOf( areas, sent.levels )
+							)
 						: changeStaffRole(
 								role.slug,
 								sent.name,
-								rightsOf( sent.levels )
+								rightsOf( areas, sent.levels )
 							),
 				{ form: ( _roles, sent ) => sent }
 			)
@@ -218,7 +240,7 @@ function RoleModal( {
 					maxLength={ 60 }
 					onChange={ ( value ) => form.edit( 'name', value ) }
 				/>
-				{ AREAS.map( ( area ) => (
+				{ areas.map( ( area ) => (
 					<SelectControl
 						key={ area.id }
 						__next40pxDefaultSize
@@ -268,11 +290,13 @@ export function StaffRolesSection() {
 	);
 	const [ confirmation, confirm ] = useConfirm();
 	const fail = ( failure: unknown ) => setError( errorMessage( failure ) );
-	const roles =
-		useServer( staffRolesKey, fetchStaffRoles, { onError: fail } ).data ??
-		null;
+	const answer = useServer( staffRolesKey, fetchStaffRoles, {
+		onError: fail,
+	} ).data;
+	const roles = answer?.roles ?? null;
+	const added = answer?.added ?? [];
 
-	const done = ( message: string ) => ( now: StaffRole[] ) => {
+	const done = ( message: string ) => ( now: StaffRoles ) => {
 		remember( staffRolesKey, now );
 		setError( null );
 		notify( message );
@@ -317,7 +341,7 @@ export function StaffRolesSection() {
 						{ roles.map( ( role ) => (
 							<tr key={ role.slug }>
 								<td>{ role.name }</td>
-								<td>{ summary( role ) }</td>
+								<td>{ summary( role, added ) }</td>
 								<td>{ role.holders }</td>
 								<td className="oc-table__actions">
 									<Button
@@ -425,6 +449,7 @@ export function StaffRolesSection() {
 			{ editing !== undefined && (
 				<RoleModal
 					role={ editing }
+					added={ added }
 					onClose={ () => setEditing( undefined ) }
 					onSaved={ ( now ) => {
 						setEditing( undefined );

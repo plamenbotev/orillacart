@@ -8,12 +8,12 @@ use OrillaCart\Packages\Application\Dto\ScriptResponse;
 use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
 use OrillaCart\Packages\Application\ScriptedRoutes;
+use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Output\RedirectResponder;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
-use OrillaCart\Shared\Http\Security\ClientAddress;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -69,7 +69,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
             // parameters, the query, the language and the currency), not from what one visitor's browser sent.
             $map = ['headers' => [], 'body' => null, 'raw' => ''] + $map;
         }
-        $answer = $this->handler->handle($method, $route->path, $map, $this->caller($request));
+        $answer = $this->handler->handle($method, $route->path, $map, CallerKeys::caller($this->authorization->userId(), $request->getServerParams()));
 
         $body = match ($answer->kind) {
             ScriptResponse::JSON => $answer->data,
@@ -101,23 +101,9 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
         return $response->withHeader(self::CACHE_HEADER, 'miss');
     }
 
-    /** Who sent it: a signed-in caller by account, a visitor by address (an IPv6 /64), as one office's staff are not one caller. */
-    private function caller(ServerRequestInterface $request): string
-    {
-        $userId = $this->authorization->userId();
-
-        return $userId !== null ? 'user:' . $userId : CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()));
-    }
-
     /** @return array<string, mixed> */
     private function requestMap(ServerRequestInterface $request, RouteDefinition $route): array
     {
-        $params = [];
-        preg_match_all('/\{([A-Za-z_][A-Za-z0-9_]*)\}/', $route->path, $names);
-        foreach ($names[1] as $name) {
-            $value = $request->getAttribute($name);
-            $params[$name] = \is_scalar($value) ? rawurldecode((string) $value) : null;
-        }
         $headers = [];
         foreach (self::HEADERS as $name) {
             if ($request->hasHeader($name)) {
@@ -135,7 +121,7 @@ final readonly class ScriptedRouteAction implements RequestHandlerInterface
         return [
             'method' => $request->getMethod(),
             'path' => substr($route->path, \strlen(ScriptedRoutes::PREFIX)),
-            'params' => $params,
+            'params' => PathParameter::all($request, $route),
             'query' => $request->getQueryParams(),
             'body' => $body,
             // The body as sent, byte for byte: what a webhook's signature is of.

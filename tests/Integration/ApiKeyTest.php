@@ -66,6 +66,7 @@ final class ApiKeyTest extends RestTestCase
         self::assertTrue(current_user_can(Capability::VIEW_CATALOG));
         self::assertFalse(current_user_can(Capability::MANAGE_SHOP));
         self::assertFalse(current_user_can(Capability::REFUNDS));
+        self::assertFalse(current_user_can(Capability::added('bookings_manage')), 'nor an add-on\'s right the role was not given');
         foreach (['manage_options', 'edit_posts', 'edit_users', 'install_plugins', 'upload_files'] as $wordpress) {
             self::assertFalse(current_user_can($wordpress), "{$wordpress}: the role holds nothing of WordPress but reading");
         }
@@ -81,6 +82,7 @@ final class ApiKeyTest extends RestTestCase
 
         self::assertTrue(current_user_can(Capability::MANAGE_SHOP));
         self::assertSame(200, $this->request('GET', '/settings')->get_status());
+        self::assertTrue(current_user_can(Capability::added('bookings_manage')), 'an add-on\'s right is a full manager\'s, and so their key\'s');
         foreach (['manage_options', 'edit_users', 'install_plugins', 'unfiltered_html'] as $wordpress) {
             self::assertFalse(current_user_can($wordpress), "{$wordpress} is the administrator's own, not their key's");
         }

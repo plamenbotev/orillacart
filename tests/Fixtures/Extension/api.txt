@@ -1,4 +1,4 @@
-version 40
+version 41
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -780,11 +780,53 @@ OrillaCart\Extension\Registry::productWriting(): OrillaCart\Extension\Catalog\Wr
 OrillaCart\Extension\Registry::products(): OrillaCart\Extension\Catalog\Products
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
 OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
+OrillaCart\Extension\Registry::staffRight(OrillaCart\Extension\Staff\StaffRight $right): void
 OrillaCart\Extension\Registry::taxProvider(OrillaCart\Extension\Tax\TaxProvider $provider): void
 OrillaCart\Extension\Registry::templateFilter(OrillaCart\Extension\Storefront\TemplateFilter $filter): void
 OrillaCart\Extension\Registry::templates(): OrillaCart\Extension\Storefront\Templates
 OrillaCart\Extension\Registry::untrustedTemplates(OrillaCart\Extension\Storefront\UntrustedTemplateFolders $folders): void
 OrillaCart\Extension\Registry::version(): int
+OrillaCart\Extension\Rest\Access is enum implements BackedEnum, UnitEnum
+OrillaCart\Extension\Rest\Access::$name: string readonly
+OrillaCart\Extension\Rest\Access::$value: string readonly
+OrillaCart\Extension\Rest\Access::Anyone case = "anyone"
+OrillaCart\Extension\Rest\Access::Catalog case = "catalog"
+OrillaCart\Extension\Rest\Access::Customer case = "customer"
+OrillaCart\Extension\Rest\Access::Customers case = "customers"
+OrillaCart\Extension\Rest\Access::Extensions case = "extensions"
+OrillaCart\Extension\Rest\Access::FullManager case = "full_manager"
+OrillaCart\Extension\Rest\Access::Marketing case = "marketing"
+OrillaCart\Extension\Rest\Access::Orders case = "orders"
+OrillaCart\Extension\Rest\Access::Refunds case = "refunds"
+OrillaCart\Extension\Rest\Access::Settings case = "settings"
+OrillaCart\Extension\Rest\Access::ViewCatalog case = "view_catalog"
+OrillaCart\Extension\Rest\Access::ViewCustomers case = "view_customers"
+OrillaCart\Extension\Rest\Access::ViewExtensions case = "view_extensions"
+OrillaCart\Extension\Rest\Access::ViewMarketing case = "view_marketing"
+OrillaCart\Extension\Rest\Access::ViewOrders case = "view_orders"
+OrillaCart\Extension\Rest\Access::ViewReports case = "view_reports"
+OrillaCart\Extension\Rest\Access::ViewSettings case = "view_settings"
+OrillaCart\Extension\Rest\Access::cases(): array static
+OrillaCart\Extension\Rest\Access::from(string|int $value): static static
+OrillaCart\Extension\Rest\Access::tryFrom(string|int $value): ?static static
+OrillaCart\Extension\Rest\Refused is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Rest\Refused::$status: int readonly
+OrillaCart\Extension\Rest\Refused::__construct(string $message, int $status = optional): mixed
+OrillaCart\Extension\Rest\Request is final readonly class
+OrillaCart\Extension\Rest\Request::$body: array readonly
+OrillaCart\Extension\Rest\Request::$headers: array readonly
+OrillaCart\Extension\Rest\Request::$method: string readonly
+OrillaCart\Extension\Rest\Request::$params: array readonly
+OrillaCart\Extension\Rest\Request::$query: array readonly
+OrillaCart\Extension\Rest\Request::$raw: string readonly
+OrillaCart\Extension\Rest\Request::$userId: ?int readonly
+OrillaCart\Extension\Rest\Request::__construct(string $method, array $params, array $query, array $body, string $raw, array $headers, ?int $userId): mixed
+OrillaCart\Extension\Rest\Route is final readonly class
+OrillaCart\Extension\Rest\Route::$access: OrillaCart\Extension\Rest\Access|string readonly
+OrillaCart\Extension\Rest\Route::$limit: ?int readonly
+OrillaCart\Extension\Rest\Route::$method: string readonly
+OrillaCart\Extension\Rest\Route::$path: string readonly
+OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional): mixed
 OrillaCart\Extension\Setting is final readonly class
 OrillaCart\Extension\Setting::$choices: array readonly
 OrillaCart\Extension\Setting::$fields: array readonly
@@ -910,6 +952,11 @@ OrillaCart\Extension\Shipping\Units::convert(string $value, float $factor): stri
 OrillaCart\Extension\Shipping\Units::decimal(float $value): string static
 OrillaCart\Extension\Shipping\Units::lengthFactor(string $from, string $to): float static
 OrillaCart\Extension\Shipping\Units::weightFactor(string $from, string $to): float static
+OrillaCart\Extension\Staff\StaffRight is final readonly class
+OrillaCart\Extension\Staff\StaffRight::$covers: string readonly
+OrillaCart\Extension\Staff\StaffRight::$label: string readonly
+OrillaCart\Extension\Staff\StaffRight::$name: string readonly
+OrillaCart\Extension\Staff\StaffRight::__construct(string $name, string $label, string $covers): mixed
 OrillaCart\Extension\Storefront\BlockEditor is final readonly class
 OrillaCart\Extension\Storefront\BlockEditor::$document: string readonly
 OrillaCart\Extension\Storefront\BlockEditor::$extension: string readonly

@@ -46,7 +46,7 @@ final readonly class GuardMiddleware implements MiddlewareInterface
         foreach ($callers as $caller) {
             $wait = $this->limits->hit($guard, $caller);
             if ($wait !== null) {
-                throw new HttpException(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait]);
+                throw HttpException::tooMany($wait);
             }
         }
 

@@ -47,6 +47,7 @@ use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
@@ -480,6 +481,36 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             throw new \LogicException(\sprintf('Add a class on the %s action.', self::ACTION));
         }
         AddedClass::read($class, $make, $this->parts, fn(string $call, array $arguments) => $this->backgroundJobs()->later($call, array_values($arguments)));
+    }
+
+    public function staffRight(StaffRight $right): void
+    {
+        $taken = $this->parts->staffRights[$right->name] ?? null;
+        if ($taken !== null) {
+            // Not one left out: staff given the first's right would be let into the second's routes.
+            throw new \LogicException(\sprintf('The staff right "%s" (%s) has the name of another\'s (%s).', $right->name, $right->label, $taken->label));
+        }
+        if (trim($right->label) === '') {
+            throw new \LogicException(\sprintf('The staff right "%s" says nothing the owner could read.', $right->name));
+        }
+        if ($this->accepts('staff right', $right->name, null, $right)) {
+            $this->parts->staffRights[$right->name] = $right;
+        }
+    }
+
+    public function staffRights(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->staffRights);
+    }
+
+    /** @return list<AddedRoute> */
+    public function routes(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->routes);
     }
 
     public function jobs(): Jobs

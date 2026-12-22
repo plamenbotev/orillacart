@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Background\Every;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Event\OnEvent;
+use OrillaCart\Extension\Rest\Route;
 
 /**
  * A class an add-on gave the shop (Registry::add(), design 84): what its attributes say it does, and its object, which
@@ -45,7 +46,7 @@ final class AddedClass
         $found = false;
         foreach (new \ReflectionClass($class)->getMethods() as $reflected) {
             $method = new AddedMethod($added, $reflected);
-            foreach ([OnEvent::class, Job::class, Every::class] as $kind) {
+            foreach ([OnEvent::class, Job::class, Every::class, Route::class] as $kind) {
                 foreach ($reflected->getAttributes($kind) as $attribute) {
                     if (!$reflected->isPublic() || $reflected->isStatic()) {
                         throw new \LogicException(\sprintf('%s() has an attribute the shop reads but is not a public method of the object.', $method->name()));
@@ -62,8 +63,17 @@ final class AddedClass
     }
 
     /** @param \Closure(string, list<mixed>): void $later */
-    private static function add(OnEvent|Job|Every $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
+    private static function add(OnEvent|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
     {
+        if ($says instanceof Route) {
+            $route = AddedRoute::of($says, $method, $parts);
+            if (isset($parts->routes[$route->key()])) {
+                throw new \LogicException(\sprintf('The route "%s %s" of %s() is %s()\'s already.', $says->method, $says->path, $method->name(), $parts->routes[$route->key()]->method->name()));
+            }
+            $parts->routes[$route->key()] = $route;
+
+            return;
+        }
         if ($says instanceof OnEvent) {
             $call = 'event:' . $says->event->value . ':' . $method->name();
             $parts->handlers[] = new AddedHandler($method, $says->event, $says->background ? static fn(array $values) => $later($call, array_values($values)) : null);

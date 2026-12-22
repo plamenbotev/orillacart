@@ -131,7 +131,7 @@ export function serve(
 			return Promise.resolve( languages );
 		}
 		if ( path === '/orillacart/v1/staff-roles' && method !== 'POST' ) {
-			return Promise.resolve( { roles: staffRoles, rights: [] } );
+			return Promise.resolve( { roles: staffRoles, added: [] } );
 		}
 		if ( path === '/orillacart/v1/download-delivery' ) {
 			return Promise.resolve(

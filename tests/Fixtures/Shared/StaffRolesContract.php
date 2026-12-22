@@ -71,6 +71,13 @@ abstract class StaffRolesContract extends TestCase
         self::assertContains(Capability::ORDERS, $desk['capabilities'], 'its own still');
     }
 
+    public function testARoleIsFoundWithTheAddOnsRightsItHolds(): void
+    {
+        $this->grantOutsideTheShop(self::ORDER_DESK, Capability::added('contract_host'));
+
+        self::assertContains(Capability::added('contract_host'), $this->roles()->find(self::ORDER_DESK)['capabilities'] ?? []);
+    }
+
     public function testARoleNotTheShopsIsNone(): void
     {
         $roles = $this->roles();

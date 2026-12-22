@@ -63,6 +63,7 @@ final class Version
      * (Event\OnEvent, Event\ShopEvent).
      * 40: work in the background: an event's handler (Event\OnEvent::$background), the add-on's own jobs
      * (Background\Job, Registry::jobs) and schedules (Background\Every).
+     * 41: routes of the add-on's own (Rest\Route) and rights of its own for staff roles (Registry::staffRight).
      */
-    public const int CURRENT = 40;
+    public const int CURRENT = 41;
 }

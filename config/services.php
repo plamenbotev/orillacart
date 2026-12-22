@@ -246,6 +246,7 @@ use OrillaCart\Platform\Twig\EmailTwig;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
 use OrillaCart\Platform\WordPress\AfterResponse\ShutdownWork;
+use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Files\LocalPrivateFiles;
@@ -320,6 +321,7 @@ use OrillaCart\Shared\Extension\ExtensionFieldValues;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Files\FileDelivery;
 use OrillaCart\Shared\Files\PrivateFiles;
+use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\I18n\AskedLanguage;
 use OrillaCart\Shared\I18n\ContentLanguages;
@@ -473,6 +475,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(PayPalGateway::class)->tag(WordPressExtensions::GATEWAY_TAG, ['priority' => 10]);
     $services->alias(ReadOnlyRequest::class, KeyReadOnlyRequest::class);
     $services->alias(InstalledExtensions::class, WordPressExtensions::class);
+    // The add-ons' routes are known at run time: the action behind them has no #[Route] to find it by.
+    $services->set(CallAddOnRoute::class)->tag(ActionDispatcher::ROUTE_TAG);
     $services->alias(ClosedFailures::class, OptionClosedFailures::class);
     $services->alias(Registry::class, WordPressExtensions::class);
     $services->alias(PayPalApi::class, WordPressPayPalApi::class);

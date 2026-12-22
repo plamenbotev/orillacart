@@ -51,7 +51,7 @@ change, the shop refuses the change and says their role does not include it.
 | **A role for each person's work** | Each account can do its job and no more | The shipped roles are six; a different mix is a role of your own (below) |
 | **An API key held to a role** | A tool or an assistant that can do one job | Made by someone who may change extensions |
 | **A read-only key** | Reading without any way to change, within its role | Through a tool or the API, not the admin screens |
-| **A role of your own** | Any mix of the shop's rights, under **Settings › Advanced › Staff roles** | Made and changed by a full shop manager; holds the shop's rights only, nothing of WordPress |
+| **A role of your own** | Any mix of the shop's rights, under **Settings › Advanced › Staff roles** | Made and changed by a full shop manager; holds the shop's rights and those your plugins add to that screen, nothing of WordPress |
 
 ## What we recommend
 

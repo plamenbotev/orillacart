@@ -30,7 +30,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
         if ($slug !== ShopCapabilities::SHOP_MANAGER) {
             // A narrower role is made of the shop's rights. Whatever else it was given since, by a role editor or
             // by hand, a key held to it is given what is on this list: never the site's settings, never everything.
-            $allowed = [...ShopCapabilities::beside($slug), ...Capability::rights(), Capability::STAFF];
+            $allowed = [...ShopCapabilities::beside($slug), ...Capability::given($held), Capability::STAFF];
             $held = array_values(array_intersect($held, $allowed));
         }
 
@@ -58,7 +58,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
             $listed[] = [
                 'slug' => $slug,
                 'name' => self::name($slug),
-                'rights' => array_values(array_intersect(Capability::rights(), Capability::held(self::held($role)))),
+                'rights' => Capability::given(Capability::held(self::held($role))),
                 'shipped' => ShopCapabilities::asShipped($slug) !== null,
                 'holders' => (int) ($counts[$slug] ?? 0),
             ];
@@ -72,7 +72,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
         do {
             $slug = self::PREFIX . bin2hex(random_bytes(4));
         } while (get_role($slug) !== null);
-        add_role($slug, $name, array_fill_keys(['read', ...Capability::held(self::rights($rights))], true));
+        add_role($slug, $name, array_fill_keys(['read', ...Capability::held(Capability::given($rights))], true));
 
         return $slug;
     }
@@ -87,7 +87,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
         $kept = array_filter($role->capabilities, static fn(string|int $capability): bool => !Capability::isStaff((string) $capability), ARRAY_FILTER_USE_KEY);
         // WordPress has no way to rename a role or replace its capabilities but to make it again.
         remove_role($slug);
-        add_role($slug, $name, $kept + array_fill_keys(Capability::held(self::rights($rights)), true));
+        add_role($slug, $name, $kept + array_fill_keys(Capability::held(Capability::given($rights)), true));
 
         return true;
     }
@@ -137,19 +137,6 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
     public static function isMade(string $slug): bool
     {
         return preg_match('/^' . self::PREFIX . '[a-f0-9]{8}$/', $slug) === 1;
-    }
-
-    /**
-     * The rights a role is made of, of those given: an allow-list (PLAN 1160). A full manager's right among them
-     * would make the role hold everything, and being staff or anything of WordPress is not a right to give here.
-     *
-     * @param list<string> $rights
-     *
-     * @return list<string>
-     */
-    private static function rights(array $rights): array
-    {
-        return array_values(array_intersect($rights, Capability::rights()));
     }
 
     /** @return list<string> */

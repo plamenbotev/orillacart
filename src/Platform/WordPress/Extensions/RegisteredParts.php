@@ -25,6 +25,7 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
@@ -96,6 +97,10 @@ final class RegisteredParts
     public array $handlers = [];
     /** @var array<string, AddedMethod> what may run in the background, by the name its job gives it */
     public array $calls = [];
+    /** @var array<string, StaffRight> */
+    public array $staffRights = [];
+    /** @var array<string, AddedRoute> by their keys */
+    public array $routes = [];
     /** @var array<string, Interval> the calls that run on a schedule */
     public array $schedules = [];
 }

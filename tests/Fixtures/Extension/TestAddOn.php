@@ -19,12 +19,13 @@ use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Pricing\PriceQuery;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Extension\Staff\StaffRight;
 
 /**
  * An add-on, registered on orillacart_extensions as another plugin would be: a gateway and a shipping method of
  * its own, a checkout field, a price adjuster (off until a test
  * sets a price), a cart rule (at most 50 of an item), an order action (which marks the order exported) and an order column,
- * an order filter and search, and a product filter and search.
+ * an order filter and search, a product filter and search, and routes with a staff right of its own (RoutingAddOn).
  */
 final class TestAddOn
 {
@@ -157,6 +158,10 @@ final class TestAddOn
                     return TestAddOn::$barcodes[$text] ?? [];
                 }
             });
+        }
+        if ($registry->version() >= 41) {
+            $registry->staffRight(new StaffRight('test_bookings', 'Bookings', 'Cancels test bookings.'));
+            $registry->add(RoutingAddOn::class, static fn(): RoutingAddOn => new RoutingAddOn());
         }
         if ($registry->version() >= 24) {
             $registry->siteBlock(new class implements \OrillaCart\Extension\Storefront\SiteBlock {

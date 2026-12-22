@@ -24,6 +24,7 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
@@ -181,4 +182,11 @@ interface InstalledExtensions
      * @return list<TemplateFilter>
      */
     public function templateFilters(): array;
+
+    /**
+     * Add-ons' rights for the shop's staff roles (extension API 41).
+     *
+     * @return list<StaffRight>
+     */
+    public function staffRights(): array;
 }

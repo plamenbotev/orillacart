@@ -12,9 +12,18 @@ export interface StaffRole {
 	holders: number;
 }
 
-interface Answer {
+/** A right an add-on brings, for the roles as the shop's own (design 84). */
+export interface AddedRight {
+	right: string;
+	name: string;
+	/** What it lets staff do. */
+	covers: string;
+}
+
+/** The roles, and the rights add-ons bring beside the shop's. */
+export interface StaffRoles {
 	roles: StaffRole[];
-	rights: string[];
+	added: AddedRight[];
 }
 
 const PATH = '/orillacart/v1/staff-roles';
@@ -22,10 +31,8 @@ const PATH = '/orillacart/v1/staff-roles';
 /** The staff roles' key in the page's cache (shared/query). */
 export const staffRolesKey = [ 'staff-roles' ] as const;
 
-export function fetchStaffRoles(): Promise< StaffRole[] > {
-	return apiFetch< Answer >( { path: PATH } ).then(
-		( answer ) => answer.roles
-	);
+export function fetchStaffRoles(): Promise< StaffRoles > {
+	return apiFetch< StaffRoles >( { path: PATH } );
 }
 
 /**
@@ -37,12 +44,12 @@ export function fetchStaffRoles(): Promise< StaffRole[] > {
 export function addStaffRole(
 	name: string,
 	rights: string[]
-): Promise< StaffRole[] > {
-	return apiFetch< Answer >( {
+): Promise< StaffRoles > {
+	return apiFetch< StaffRoles >( {
 		path: PATH,
 		method: 'POST',
 		data: { name, rights },
-	} ).then( ( answer ) => answer.roles );
+	} );
 }
 
 /**
@@ -56,12 +63,12 @@ export function changeStaffRole(
 	slug: string,
 	name: string,
 	rights: string[]
-): Promise< StaffRole[] > {
-	return apiFetch< Answer >( {
+): Promise< StaffRoles > {
+	return apiFetch< StaffRoles >( {
 		path: `${ PATH }/${ slug }`,
 		method: 'PUT',
 		data: { name, rights },
-	} ).then( ( answer ) => answer.roles );
+	} );
 }
 
 /**
@@ -69,11 +76,11 @@ export function changeStaffRole(
  *
  * @param slug The role.
  */
-export function removeStaffRole( slug: string ): Promise< StaffRole[] > {
-	return apiFetch< Answer >( {
+export function removeStaffRole( slug: string ): Promise< StaffRoles > {
+	return apiFetch< StaffRoles >( {
 		path: `${ PATH }/${ slug }`,
 		method: 'DELETE',
-	} ).then( ( answer ) => answer.roles );
+	} );
 }
 
 /**
@@ -81,11 +88,11 @@ export function removeStaffRole( slug: string ): Promise< StaffRole[] > {
  *
  * @param slug The role.
  */
-export function restoreStaffRole( slug: string ): Promise< StaffRole[] > {
-	return apiFetch< Answer >( {
+export function restoreStaffRole( slug: string ): Promise< StaffRoles > {
+	return apiFetch< StaffRoles >( {
 		path: `${ PATH }/${ slug }/restore`,
 		method: 'POST',
-	} ).then( ( answer ) => answer.roles );
+	} );
 }
 
 /** How far a role goes in one area of the shop's work. */
@@ -98,7 +105,7 @@ export interface Area {
 	change: string | null;
 }
 
-export const AREAS: Area[] = [
+const AREAS: Area[] = [
 	{
 		id: 'orders',
 		look: 'orillacart_view_orders',
@@ -134,13 +141,33 @@ export const AREAS: Area[] = [
 ];
 
 /**
+ * The areas a role is made of: the shop's, then one for each right an add-on brings.
+ *
+ * @param added The add-ons' rights.
+ */
+export function areasOf( added: AddedRight[] ): Area[] {
+	return [
+		...AREAS,
+		...added.map( ( { right } ) => ( {
+			id: right,
+			look: null,
+			change: right,
+		} ) ),
+	];
+}
+
+/**
  * How far the rights go in each area.
  *
+ * @param areas  The areas.
  * @param rights The rights a role holds.
  */
-export function levelsOf( rights: string[] ): Record< string, Level > {
+export function levelsOf(
+	areas: Area[],
+	rights: string[]
+): Record< string, Level > {
 	const levels: Record< string, Level > = {};
-	for ( const area of AREAS ) {
+	for ( const area of areas ) {
 		levels[ area.id ] = 'none';
 		if ( area.change !== null && rights.includes( area.change ) ) {
 			levels[ area.id ] = 'change';
@@ -154,11 +181,15 @@ export function levelsOf( rights: string[] ): Record< string, Level > {
 /**
  * The rights that say so: one per area, the server adds looking to changing.
  *
+ * @param areas  The areas.
  * @param levels How far the role goes in each area.
  */
-export function rightsOf( levels: Record< string, Level > ): string[] {
+export function rightsOf(
+	areas: Area[],
+	levels: Record< string, Level >
+): string[] {
 	const rights: string[] = [];
-	for ( const area of AREAS ) {
+	for ( const area of areas ) {
 		const level = levels[ area.id ] ?? 'none';
 		if ( level === 'change' && area.change !== null ) {
 			rights.push( area.change );

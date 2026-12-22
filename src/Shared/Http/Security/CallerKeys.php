@@ -25,6 +25,17 @@ final readonly class CallerKeys
     }
 
     /**
+     * Who sent a request, for a limit: a signed-in caller by account, a visitor by address, as one office's staff are
+     * not one caller.
+     *
+     * @param array<array-key, mixed> $server
+     */
+    public static function caller(?int $userId, array $server): string
+    {
+        return $userId !== null ? 'user:' . $userId : self::network('ip:' . ClientAddress::of($server));
+    }
+
+    /**
      * A caller as the limits count it. `ip:` an address: an IPv6 one by its /64, since one connection is given a
      * whole /64 to pick addresses from and counting each address would give one caller billions of tries; an
      * IPv4 one as it is, also when it comes written as IPv6 (`::ffff:a.b.c.d`, or the NAT64 prefix `64:ff9b::/96`),

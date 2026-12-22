@@ -26,7 +26,7 @@ final class InMemoryStaffRoleStore implements StaffRoleStore
 
     public function listed(): array
     {
-        return array_values(array_map(static fn(array $role): array => ['slug' => $role['slug'], 'name' => $role['name'], 'rights' => array_values(array_intersect(Capability::rights(), Capability::held($role['rights']))), 'shipped' => $role['shipped'], 'holders' => $role['holders']], $this->roles));
+        return array_values(array_map(static fn(array $role): array => ['slug' => $role['slug'], 'name' => $role['name'], 'rights' => Capability::given(Capability::held($role['rights'])), 'shipped' => $role['shipped'], 'holders' => $role['holders']], $this->roles));
     }
 
     public function add(string $name, array $rights): string
@@ -81,6 +81,6 @@ final class InMemoryStaffRoleStore implements StaffRoleStore
      */
     private static function rights(array $rights): array
     {
-        return array_values(array_unique(array_intersect($rights, Capability::rights())));
+        return array_values(array_unique(Capability::given($rights)));
     }
 }

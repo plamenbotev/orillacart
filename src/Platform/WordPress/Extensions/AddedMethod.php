@@ -13,9 +13,9 @@ final readonly class AddedMethod
     ) {}
 
     /** @param list<mixed> $arguments in order; those the method has no place for are left out */
-    public function call(array $arguments): void
+    public function call(array $arguments): mixed
     {
-        $this->method->invoke($this->added->object(), ...($this->method->isVariadic() ? $arguments : \array_slice($arguments, 0, $this->method->getNumberOfParameters())));
+        return $this->method->invoke($this->added->object(), ...($this->method->isVariadic() ? $arguments : \array_slice($arguments, 0, $this->method->getNumberOfParameters())));
     }
 
     /** Where it is, for the log and the jobs screen. */

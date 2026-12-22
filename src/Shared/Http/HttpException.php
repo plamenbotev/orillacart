@@ -54,6 +54,12 @@ final class HttpException extends \RuntimeException
         return new self(404, 'orillacart_not_found', $message);
     }
 
+    /** @param int $wait seconds until the caller may again */
+    public static function tooMany(int $wait): self
+    {
+        return new self(429, 'orillacart_too_many_requests', 'That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait]);
+    }
+
     /**
      * @param list<array{field: string, message: string|Text}> $violations
      */

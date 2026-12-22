@@ -36,6 +36,7 @@ use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Shipping\ShippingMethod;
+use OrillaCart\Extension\Staff\StaffRight;
 use OrillaCart\Extension\Storefront\BlockPattern;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
@@ -174,7 +175,8 @@ interface Registry
 
     /**
      * A class of the add-on's own, whose attributes say what its methods do: hear of the shop's events
-     * (Event\OnEvent), do work in the background when pushed (Background\Job) or on a schedule (Background\Every). The
+     * (Event\OnEvent), do work in the background when pushed (Background\Job) or on a schedule (Background\Every),
+     * and answer routes of the site's REST API (Rest\Route). The
      * shop calls $make for its object the first time one is needed, at most once a request: the
      * add-on makes it as it likes, with `new` or from a container of its own. Since version 39.
      *
@@ -184,6 +186,9 @@ interface Registry
      * @param \Closure(): object $make
      */
     public function add(string $class, \Closure $make): void;
+
+    /** A right of the add-on's own for the shop's staff roles; before the class whose routes name it. Since version 41. */
+    public function staffRight(StaffRight $right): void;
 
     /** The shop's queue, for the add-ons' own jobs. Since version 40. */
     public function jobs(): Jobs;

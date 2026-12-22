@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Integrations\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Integrations\Infrastructure\WordPress\ApiKeyRequest;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Users\StaffRoles;
 use OrillaCart\Shared\WordPress\AsHook;
 
@@ -31,7 +32,7 @@ final readonly class KeyRights
         $allowed = $this->roles->find($key->role)['capabilities'] ?? [];
         foreach ($needed as $one) {
             // "exist" is what WordPress asks of anyone at all.
-            if ($one !== 'exist' && !\in_array($one, $allowed, true)) {
+            if ($one !== 'exist' && !(\is_string($one) && Capability::covers($allowed, $one))) {
                 return ['do_not_allow'];
             }
         }

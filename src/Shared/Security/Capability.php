@@ -53,6 +53,9 @@ final class Capability
     /** A customer's own account: WordPress's "read", which every logged-in user has. */
     public const string ACCOUNT = 'read';
 
+    /** The rights add-ons bring (extension API 41), each by its name; the shop knows them by their shape. */
+    private const string ADDED = 'orillacart_addon_';
+
     /** What holding a right also gives: changing includes looking. */
     private const array GIVES = [
         self::ORDERS => [self::VIEW_ORDERS],
@@ -68,6 +71,45 @@ final class Capability
     public static function all(): array
     {
         return [self::MANAGE_SHOP, self::STAFF, ...self::rights()];
+    }
+
+    /** The capability of an add-on's own right (Staff\StaffRight). */
+    public static function added(string $name): string
+    {
+        return self::ADDED . $name;
+    }
+
+    /**
+     * Whether it is an add-on's right. Known by its shape and not from the add-ons there now: a role keeps what it
+     * was given while its add-on is off, and a right no add-on has opens nothing.
+     */
+    public static function isAdded(string $capability): bool
+    {
+        return preg_match('/^' . self::ADDED . '[a-z][a-z0-9_]{0,39}\z/', $capability) === 1;
+    }
+
+    /**
+     * What of these a role is made of: the shop's rights and the add-ons', never everything, nor being staff, nor
+     * anything of WordPress.
+     *
+     * @param list<string> $capabilities
+     *
+     * @return list<string>
+     */
+    public static function given(array $capabilities): array
+    {
+        return array_values(array_filter($capabilities, static fn(string $capability): bool => \in_array($capability, self::rights(), true) || self::isAdded($capability)));
+    }
+
+    /**
+     * Whether whoever holds these holds this one: a full manager's gives every right of the add-ons', which no list
+     * of theirs names.
+     *
+     * @param list<string> $held
+     */
+    public static function covers(array $held, string $capability): bool
+    {
+        return \in_array($capability, $held, true) || (self::isAdded($capability) && \in_array(self::MANAGE_SHOP, $held, true));
     }
 
     /**
@@ -123,7 +165,7 @@ final class Capability
     /** Whether the capability is one of the shop's staff rights: not a customer's, not WordPress's. */
     public static function isStaff(string $capability): bool
     {
-        return \in_array($capability, self::all(), true);
+        return \in_array($capability, self::all(), true) || self::isAdded($capability);
     }
 
     /**
@@ -136,8 +178,9 @@ final class Capability
      */
     public static function held(array $held): array
     {
+        $added = array_values(array_unique(array_filter($held, self::isAdded(...))));
         if (\in_array(self::MANAGE_SHOP, $held, true)) {
-            return self::all();
+            return [...self::all(), ...$added];
         }
         $effective = [];
         foreach (self::rights() as $right) {
@@ -148,10 +191,8 @@ final class Capability
                 }
             }
         }
-        if ($effective !== [] || \in_array(self::STAFF, $held, true)) {
-            $effective[self::STAFF] = true;
-        }
+        $rights = [...array_values(array_intersect(self::rights(), array_keys($effective))), ...$added];
 
-        return array_keys($effective);
+        return $rights !== [] || \in_array(self::STAFF, $held, true) ? [...$rights, self::STAFF] : [];
     }
 }

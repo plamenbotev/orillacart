@@ -54,7 +54,7 @@ describe( 'AdvancedScreen', () => {
 		serve( mockedFetch, [], ( request ) =>
 			request.path.startsWith( '/orillacart/v1/staff-roles' ) &&
 			request.method !== undefined
-				? Promise.resolve( { roles: staffRoles, rights: [] } )
+				? Promise.resolve( { roles: staffRoles, added: [] } )
 				: undefined
 		);
 		const user = userEvent.setup( { delay: null } );
@@ -111,6 +111,57 @@ describe( 'AdvancedScreen', () => {
 		expect( lastWrite( mockedFetch ) ).toEqual( {
 			path: '/orillacart/v1/staff-roles/orillacart_role_0a1b2c3d',
 			method: 'DELETE',
+		} );
+	} );
+
+	it( 'lists an add-on’s own right beside the shop’s, and gives it to a role', async () => {
+		const added = [
+			{
+				right: 'orillacart_addon_bookings_manage',
+				name: 'Bookings',
+				covers: 'Moves and cancels appointments.',
+			},
+		];
+		const roles = [
+			staffRoles[ 0 ],
+			{
+				...staffRoles[ 1 ],
+				rights: [ 'orillacart_addon_bookings_manage' ],
+			},
+		];
+		serve( mockedFetch, [], ( request ) =>
+			request.path.startsWith( '/orillacart/v1/staff-roles' )
+				? Promise.resolve( { roles, added } )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <AdvancedScreen /> );
+
+		expect(
+			( await screen.findByText( 'Returns clerk' ) ).closest( 'tr' )
+		).toHaveTextContent( 'Bookings' );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Change Order desk' } )
+		);
+		expect(
+			screen.getByText( 'Moves and cancels appointments.' )
+		).toBeVisible();
+		await user.selectOptions(
+			screen.getByRole( 'combobox', { name: 'Bookings' } ),
+			'change'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		expect( lastWrite( mockedFetch ) ).toEqual( {
+			path: '/orillacart/v1/staff-roles/orillacart_order_desk',
+			method: 'PUT',
+			data: {
+				name: 'Order desk',
+				rights: [
+					'orillacart_orders',
+					'orillacart_view_customers',
+					'orillacart_addon_bookings_manage',
+				],
+			},
 		} );
 	} );
 
