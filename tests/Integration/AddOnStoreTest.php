@@ -147,6 +147,7 @@ final class AddOnStoreTest extends RestTestCase
         self::assertSame([$kept->id], array_map(static fn($one): int => $one->id, $found->objects));
 
         $this->actAs('administrator');
+        self::assertSame(200, $this->request('PUT', "/orders/{$order}/status", ['status' => 'cancelled'], nonce: true)->get_status());
         self::assertLessThan(300, $this->request('DELETE', "/orders/{$order}", nonce: true)->get_status());
         $this->orders = [];
         self::assertTrue($this->isIn($this->registered()));

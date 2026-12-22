@@ -47,7 +47,7 @@ final readonly class DoctrineObjectStore implements ObjectStore
     /** Now in UTC, as the moments are kept: Doctrine writes a moment's wall clock and drops its zone. */
     private function now(): \DateTimeImmutable
     {
-        return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+        return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->setMicrosecond(0);
     }
 
     public function find(RecordOwner $owner, string $type, int $id): ?StoredRecord
