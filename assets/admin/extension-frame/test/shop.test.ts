@@ -85,7 +85,7 @@ describe( 'a frame of the shop', () => {
 		expect(
 			await ask( 'api', {
 				method: 'post',
-				path: '/x/gifts/wrap?b=1',
+				path: '/addons/x/gifts/wrap?b=1',
 				body: { c: 2 },
 			} )
 		).toEqual( {
@@ -96,12 +96,16 @@ describe( 'a frame of the shop', () => {
 		} );
 		expect( shop.api ).toHaveBeenCalledWith(
 			'POST',
-			'/x/gifts/wrap?b=1',
+			'/addons/x/gifts/wrap?b=1',
 			{ c: 2 },
 			true
 		);
 
-		for ( const path of [ '/orders', '/cart/items', '/x/other/a' ] ) {
+		for ( const path of [
+			'/orders',
+			'/cart/items',
+			'/addons/x/other/a',
+		] ) {
 			expect( await ask( 'api', { method: 'GET', path } ) ).toMatchObject(
 				{
 					status: 403,

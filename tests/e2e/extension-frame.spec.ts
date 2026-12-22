@@ -16,10 +16,10 @@ admin_page "/" { title: "framed", template: "screen.html", assets: ["screen.js"]
 		html: '<p id="x-framed-hello">Hello {{ hello }}</p><p id="x-framed-out"></p><script type="application/json">{"n":41,"text":"a < b > c"}</script>',
 		js: `(async () => {
   const data = JSON.parse(document.querySelector('script[type="application/json"]').textContent);
-  const ping = await window.orillacart.api('POST', '/x/framed/ping', { n: data.n });
+  const ping = await window.orillacart.api('POST', '/addons/x/framed/ping', { n: data.n });
   const other = await window.orillacart.api('GET', '/orders');
   // Its own route, sending it on to the site's users with the manager's nonce (PLAN 958).
-  const sent = await window.orillacart.api('GET', '/x/framed/users');
+  const sent = await window.orillacart.api('GET', '/addons/x/framed/users');
   let network = 'blocked';
   try { await fetch('/wp-json/'); network = 'open'; } catch (e) {}
   document.getElementById('x-framed-out').textContent = [ping.data.pong, data.text, other.status, typeof document.cookie, network, sent.status, JSON.stringify(sent.data ?? null).includes('@') ? 'emails' : 'none'].join(' ');
@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const form = document.querySelector('#x-drawn-form');
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const answer = await orillacart.api('POST', '/x/drawn/save', Object.fromEntries(new FormData(form)));
+    const answer = await orillacart.api('POST', '/addons/x/drawn/save', Object.fromEntries(new FormData(form)));
     document.querySelector('#x-drawn-got').textContent = answer.data.got.email + ' ' + answer.data.got.size;
     form.reset();
   });
@@ -96,11 +96,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 test.beforeAll( async ( { requestUtils } ) => {
 	for ( const [ id, { ocs, html, js } ] of Object.entries( SCREENS ) ) {
-		await remove( requestUtils, `/orillacart/v1/extensions/${ id }` ).catch(
-			() => undefined
-		);
+		await remove(
+			requestUtils,
+			`/orillacart/v1/addons/extensions/${ id }`
+		).catch( () => undefined );
 		await requestUtils.rest( {
-			path: '/orillacart/v1/extensions',
+			path: '/orillacart/v1/addons/extensions',
 			method: 'POST',
 			data: {
 				id,
@@ -119,7 +120,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			},
 		} );
 		await requestUtils.rest( {
-			path: `/orillacart/v1/extensions/${ id }/enable`,
+			path: `/orillacart/v1/addons/extensions/${ id }/enable`,
 			method: 'POST',
 			data: { grant: [ 'assets' ] },
 		} );
@@ -128,7 +129,10 @@ test.beforeAll( async ( { requestUtils } ) => {
 
 test.afterAll( async ( { requestUtils } ) => {
 	for ( const id of Object.keys( SCREENS ) ) {
-		await remove( requestUtils, `/orillacart/v1/extensions/${ id }` );
+		await remove(
+			requestUtils,
+			`/orillacart/v1/addons/extensions/${ id }`
+		);
 	}
 } );
 

@@ -6,6 +6,8 @@ namespace OrillaCart\Platform\Http;
 
 use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Security\TransientRateLimiter;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
@@ -13,11 +15,14 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Routing\RouteInputs;
 use OrillaCart\Shared\Http\Routing\RuleWords;
 use OrillaCart\Shared\Security\Capability;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * The shop's REST routes as documentation, read from the routes themselves: each route's methods, who may call
  * it, its rate limit and nonce, what its action says it does, and the fields its body or query takes, with their
- * rules, from the DTO the action maps the request to. docs/rest-api.md is what markdown() writes (bin/rest-docs),
+ * rules, from the DTO the action maps the request to. The routes of the shop's companions are among them, read from what
+ * they register. docs/rest-api.md is what markdown() writes (bin/rest-docs),
  * and a test fails when it falls behind the code.
  */
 final readonly class RouteDocumentation
@@ -70,7 +75,8 @@ final readonly class RouteDocumentation
 
         MD;
 
-    public function __construct(private RouteCollection $routes) {}
+    /** @param list<AddedRoute> $added the routes of plugins that use the shop's public API, those of its own companions */
+    public function __construct(private RouteCollection $routes, private array $added = []) {}
 
     /** The routes of the plugin in the folder, without WordPress: for bin/rest-docs and the test. */
     public static function ofPlugin(string $pluginDir): self
@@ -78,11 +84,15 @@ final readonly class RouteDocumentation
         // The routes of the plugins assembled: the core's and its companions' (design 81).
         $builder = Kernel::buildContainer($pluginDir, Companions::inSource($pluginDir));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
+        // What reads the site to register (the routes scripts declare) cannot here, and is not this document's.
+        $builder->register(NullLogger::class);
+        $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
         $routes = $builder->get(RouteCollection::class);
-        \assert($routes instanceof RouteCollection);
+        $extensions = $builder->get(WordPressExtensions::class);
+        \assert($routes instanceof RouteCollection && $extensions instanceof WordPressExtensions);
 
-        return new self($routes);
+        return new self($routes, $extensions->routes());
     }
 
     /**
@@ -106,6 +116,21 @@ final readonly class RouteDocumentation
                 ];
             }
         }
+        foreach ($this->added as $added) {
+            $route = $added->definition;
+            $method = $route->methods[0];
+            $fields = self::fieldsOf($added);
+            $documented[] = [
+                'method' => $method,
+                'path' => $route->path,
+                'access' => self::access($route, $method),
+                'nonce' => $route->needsNonce($method),
+                'limit' => self::limit($route->guard),
+                'summary' => self::saidOf($added),
+                'body' => $method === 'GET' ? [] : $fields,
+                'query' => $method === 'GET' ? $fields : [],
+            ];
+        }
         usort($documented, static fn(array $a, array $b): int => [$a['path'], self::order($a['method'])] <=> [$b['path'], self::order($b['method'])]);
 
         return $documented;
@@ -116,7 +141,8 @@ final readonly class RouteDocumentation
         $out = [self::INTRO];
         $area = null;
         foreach ($this->routes() as $route) {
-            $first = explode('/', trim($route['path'], '/'))[0] ?? '';
+            $parts = explode('/', trim($route['path'], '/'));
+            $first = $parts[0] === 'addons' ? implode('/', \array_slice($parts, 0, 2)) : $parts[0];
             if ($first !== $area) {
                 $area = $first;
                 $out[] = "## /{$area}\n";
@@ -150,6 +176,48 @@ final readonly class RouteDocumentation
         }
 
         return rtrim(implode("\n", $out)) . "\n";
+    }
+
+    /** What a plugin says of its route: as the assistant's tool, else what its method's docblock begins with. */
+    private static function saidOf(AddedRoute $added): string
+    {
+        if ($added->tool !== null) {
+            return $added->tool->tool->description;
+        }
+        [$class, $method] = [...explode('::', rtrim($added->name, '()')), ''];
+
+        return method_exists($class, $method) ? RouteInputs::said(new \ReflectionMethod($class, $method)) : '';
+    }
+
+    /**
+     * What a plugin's route takes beside the parts of its path, as its tool's schema says it.
+     *
+     * @return list<array{name: string, type: string, rules: string}>
+     */
+    private static function fieldsOf(AddedRoute $added): array
+    {
+        $tool = $added->tool?->tool;
+        $schema = $tool->inputSchema ?? [];
+        $required = \is_array($schema['required'] ?? null) ? $schema['required'] : [];
+        $fields = [];
+        foreach (\is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $says) {
+            if (!\is_array($says) || \in_array($name, $tool->placeholders ?? [], true)) {
+                continue;
+            }
+            $rules = \in_array($name, $required, true) ? ['required'] : [];
+            if (\is_string($says['description'] ?? null)) {
+                $rules[] = $says['description'];
+            } elseif (\is_string($says['pattern'] ?? null)) {
+                $rules[] = 'matches `' . $says['pattern'] . '`';
+            }
+            if (\is_scalar($says['default'] ?? null) && $says['default'] !== '') {
+                $rules[] = 'default ' . var_export($says['default'], true);
+            }
+            $types = \is_array($says['type'] ?? null) ? $says['type'] : [$says['type'] ?? 'mixed'];
+            $fields[] = ['name' => (string) $name, 'type' => implode('|', array_filter($types, \is_string(...))), 'rules' => implode('; ', $rules)];
+        }
+
+        return $fields;
     }
 
     /**

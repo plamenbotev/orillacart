@@ -16,7 +16,7 @@ use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\WordPress\SlotContent;
 
 /**
- * An extension's views rendered on demand (`POST /extensions/{id}/preview`, the assistant's preview_package):
+ * An extension's views rendered on demand (`POST /addons/extensions/{id}/preview`, the assistant's extensions_preview):
  * what a page, an admin page, a slot or a GET route would show, for whoever writes the extension without
  * opening a browser. The handler runs as the shop runs it, as a manager, with the query or arguments given, but
  * only reading: a preview shows, and the assistant calls it without asking the owner, so nothing it runs may

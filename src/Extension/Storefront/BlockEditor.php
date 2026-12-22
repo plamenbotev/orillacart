@@ -7,7 +7,7 @@ namespace OrillaCart\Extension\Storefront;
 /**
  * A site block's own editing screen (API 28): the document of a sandboxed frame in the block's sidebar. Its script
  * runs in a worker the frame's own script starts (design 83), reads and sets the block's settings through
- * orillacart.block, and may call the routes of the scripted extension it names (`/x/<extension>/…`; '' for none).
+ * orillacart.block, and may call the routes of the scripted extension it names (`/addons/x/<extension>/…`; '' for none).
  */
 final readonly class BlockEditor
 {

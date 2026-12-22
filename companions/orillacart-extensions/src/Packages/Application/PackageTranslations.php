@@ -124,6 +124,33 @@ final readonly class PackageTranslations
         $this->held->kept()->changed($package->id());
     }
 
+    /**
+     * extension.json's translations as an import takes them: by word and locale, a string or a list of strings.
+     *
+     * @return array<string, array<string, list<string>|string>>
+     */
+    public static function given(mixed $given): array
+    {
+        $translations = [];
+        foreach (\is_array($given) ? $given : [] as $key => $byLocale) {
+            if (!\is_string($key) || !\is_array($byLocale)) {
+                continue;
+            }
+            foreach ($byLocale as $locale => $forms) {
+                if (!\is_string($locale)) {
+                    continue;
+                }
+                if (\is_string($forms)) {
+                    $translations[$key][$locale] = $forms;
+                } elseif (\is_array($forms)) {
+                    $translations[$key][$locale] = array_values(array_map(static fn(mixed $form): string => \is_string($form) ? $form : '', $forms));
+                }
+            }
+        }
+
+        return $translations;
+    }
+
     private function get(string $slug): Package
     {
         return $this->packages->find($slug) ?? throw new PackageNotFound($slug);

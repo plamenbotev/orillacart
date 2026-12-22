@@ -19,6 +19,7 @@ OrillaCart\Extension\Assistant\AssistantText::$uri: string readonly
 OrillaCart\Extension\Assistant\AssistantText::__construct(string $uri, string $name, string $title, string $description, Closure $text, string $type = optional): mixed
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
+OrillaCart\Extension\Assistant\AssistantTool::CODE const = "code"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
 OrillaCart\Extension\Assistant\AssistantTool::DELETING const = "deleting"
 OrillaCart\Extension\Assistant\AssistantTool::MONEY const = "money"
@@ -38,12 +39,13 @@ OrillaCart\Extension\Assistant\DescribesCalls::describe(array $arguments): ?stri
 OrillaCart\Extension\Assistant\Tool is final readonly class
 OrillaCart\Extension\Assistant\Tool::$describe: Closure|string|null readonly
 OrillaCart\Extension\Assistant\Tool::$description: string readonly
+OrillaCart\Extension\Assistant\Tool::$file: bool readonly
 OrillaCart\Extension\Assistant\Tool::$input: ?array readonly
 OrillaCart\Extension\Assistant\Tool::$name: string readonly
 OrillaCart\Extension\Assistant\Tool::$risk: ?string readonly
 OrillaCart\Extension\Assistant\Tool::$title: string readonly
 OrillaCart\Extension\Assistant\Tool::$unasked: ?string readonly
-OrillaCart\Extension\Assistant\Tool::__construct(string $name, string $title, string $description, ?array $input = optional, ?string $risk = optional, ?string $unasked = optional, Closure|string|null $describe = optional): mixed
+OrillaCart\Extension\Assistant\Tool::__construct(string $name, string $title, string $description, ?array $input = optional, ?string $risk = optional, ?string $unasked = optional, Closure|string|null $describe = optional, bool $file = optional): mixed
 OrillaCart\Extension\Assistant\ToolCall is final readonly class
 OrillaCart\Extension\Assistant\ToolCall::$keyName: ?string readonly
 OrillaCart\Extension\Assistant\ToolCall::$userId: int readonly
@@ -1033,17 +1035,20 @@ OrillaCart\Extension\Rest\Answer is final readonly class
 OrillaCart\Extension\Rest\Answer::$data: mixed readonly
 OrillaCart\Extension\Rest\Answer::$fileName: ?string readonly
 OrillaCart\Extension\Rest\Answer::$headers: array readonly
+OrillaCart\Extension\Rest\Answer::$hosts: array readonly
 OrillaCart\Extension\Rest\Answer::$status: int readonly
 OrillaCart\Extension\Rest\Answer::$text: ?string readonly
 OrillaCart\Extension\Rest\Answer::$url: ?string readonly
 OrillaCart\Extension\Rest\Answer::file(string $contents, string $name): OrillaCart\Extension\Rest\Answer static
 OrillaCart\Extension\Rest\Answer::json(mixed $data, int $status = optional): OrillaCart\Extension\Rest\Answer static
-OrillaCart\Extension\Rest\Answer::redirect(string $url, int $status = optional): OrillaCart\Extension\Rest\Answer static
+OrillaCart\Extension\Rest\Answer::redirect(string $url, int $status = optional, array $hosts = optional): OrillaCart\Extension\Rest\Answer static
 OrillaCart\Extension\Rest\Answer::text(string $text, int $status = optional): OrillaCart\Extension\Rest\Answer static
 OrillaCart\Extension\Rest\Answer::withHeader(string $name, string $value): OrillaCart\Extension\Rest\Answer
 OrillaCart\Extension\Rest\Refused is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Rest\Refused::$details: array readonly
+OrillaCart\Extension\Rest\Refused::$errorCode: string readonly
 OrillaCart\Extension\Rest\Refused::$status: int readonly
-OrillaCart\Extension\Rest\Refused::__construct(string $message, int $status = optional): mixed
+OrillaCart\Extension\Rest\Refused::__construct(string $message, int $status = optional, string $errorCode = optional, array $details = optional): mixed
 OrillaCart\Extension\Rest\Request is final readonly class
 OrillaCart\Extension\Rest\Request::$body: array readonly
 OrillaCart\Extension\Rest\Request::$files: array readonly
@@ -1058,12 +1063,13 @@ OrillaCart\Extension\Rest\Request::__construct(string $method, array $params, ar
 OrillaCart\Extension\Rest\Route is final readonly class
 OrillaCart\Extension\Rest\Route::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Rest\Route::$changes: bool readonly
+OrillaCart\Extension\Rest\Route::$countsItself: bool readonly
 OrillaCart\Extension\Rest\Route::$keys: bool readonly
 OrillaCart\Extension\Rest\Route::$limit: ?int readonly
 OrillaCart\Extension\Rest\Route::$method: string readonly
 OrillaCart\Extension\Rest\Route::$path: string readonly
 OrillaCart\Extension\Rest\Route::$patterns: array readonly
-OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional, array $patterns = optional, bool $keys = optional, bool $changes = optional): mixed
+OrillaCart\Extension\Rest\Route::__construct(string $method, string $path, OrillaCart\Extension\Rest\Access|string $access, ?int $limit = optional, array $patterns = optional, bool $keys = optional, bool $changes = optional, bool $countsItself = optional): mixed
 OrillaCart\Extension\Rest\UploadedFile is final readonly class
 OrillaCart\Extension\Rest\UploadedFile::$name: string readonly
 OrillaCart\Extension\Rest\UploadedFile::$path: string readonly

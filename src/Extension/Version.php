@@ -89,6 +89,9 @@ final class Version
      * 42: the shop's parts by their types, for an add-on with a container of its own (Parts).
      * 42: what the add-on keeps in the shop's store: fields of its own on products, orders and customers, and objects of
      * its own, of its own classes (Registry::store, Data\StoreDeclaration, Data\Store, Data\Objects).
+     * 42: routes: a refusal with a code and details (Rest\Refused), a path of the add-on's name alone or with dots, one
+     * that counts its callers itself (Rest\Route::$countsItself), a redirect to hosts the add-on names (Rest\Answer); a
+     * tool that takes a file (Assistant\Tool::$file) or runs code (Assistant\AssistantTool::CODE).
      */
     public const int CURRENT = 42;
 }

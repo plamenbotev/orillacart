@@ -10,7 +10,7 @@ Every example here compiles: `tests/Unit/Platform/ScriptGuideTest.php` extracts 
 ## 1. What an extension is
 
 An extension is a package of one or more `.ocs` files, plus templates, kept in the site's database and edited on
-Settings › Extensions or through the assistant's `extension_*` tools. Enabling it compiles the files together,
+Settings › Extensions or through the assistant's `extensions_*` tools. Enabling it compiles the files together,
 runs the static check and registers what the files declare on the same registry the shop's PHP add-ons use. From
 then on the shop calls the extension's functions as it would call a PHP provider: at checkout for a quote, from an
 order's screen for a label, on a REST request for a route.
@@ -25,7 +25,7 @@ function of the shop, an optional argument or a key of a map it takes, a filter,
 one, an event, a slot, a permission, a higher limit), and each addition raises the version. Nothing a script can
 use goes or changes its meaning. An extension may say the version it was written for, `language: 1` in its
 `extension` block: a shop that reads an older one refuses it and says to update, instead of failing on the first
-function it does not know. The version a shop reads is `version` in the reference (`GET /script-guide`, the
+function it does not know. The version a shop reads is `version` in the reference (`GET /addons/extensions/script-guide`, the
 `extensions_guide` resource).
 
 ## 2. The shape of a file
@@ -838,7 +838,7 @@ page "/support" { template: "support.html" } fn(request) {
 }
 ```
 
-A route lives at `/wp-json/orillacart/v1/x/<extension>/<path>` and runs through the shop's own REST pipeline:
+A route lives at `/wp-json/orillacart/v1/addons/x/<extension>/<path>` and runs through the shop's own REST pipeline:
 authorization, the REST nonce for browsers, API keys and OAuth for agents, the rate limit of a visitor's forms (a public
 route that changes something: 1 200 per caller in 10 minutes for all the extension's, or the route's own `limit: n`
 or `limit: none`; signed-in callers are not counted, and a public read only from the moment it spends: the first
@@ -930,7 +930,7 @@ and no network (`fetch` is refused). `orillacart` is their way out, each call a 
 
 | Call                                        | Answers                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
-| `orillacart.api(method, path, body)`        | one of the extension's own routes, `/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
+| `orillacart.api(method, path, body)`        | one of the extension's own routes, `/addons/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
 | `orillacart.notice(text, tone)`             | a notice above the screen, after whose it is (`Extension “Tickets” (tickets): Closed.`); tone `success`, `error`, `warning` or `info` |
 | `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
@@ -967,7 +967,7 @@ A script with a mistake in its writing does not start, and the screen says so wi
 // assets/tickets.js
 // in the template: {{#open}}<button type="button" data-x-support-close="{{ id }}">Close</button>{{/open}}
 document.querySelectorAll('[data-x-support-close]').forEach((button) => button.addEventListener('click', async () => {
-  const result = await orillacart.api('POST', `/x/support/tickets/${button.dataset.xSupportClose}/close`);
+  const result = await orillacart.api('POST', `/addons/x/support/tickets/${button.dataset.xSupportClose}/close`);
   orillacart.notice(result.ok ? 'Closed.' : result.message, result.ok ? 'success' : 'error');
 }));
 ```
@@ -1354,7 +1354,7 @@ The shop shows and uses the fields without a line of script for it:
 
 The records and field values are the extension's: uninstalling asks for an export first and then deletes them.
 A field's value goes with the order or product it is on when that is deleted for good.
-`GET /extensions/<id>/data` exports them at any time.
+`GET /addons/extensions/<id>/data` exports them at any time.
 
 **What only the extension knows of a person.** Two declarations, both with `customers: read`, cover what the
 shop cannot find and what left the shop:
@@ -1441,9 +1441,9 @@ every "daily" fn() {
   `event.arguments`. The reference lists those of this shop under `addon_events`. While the plugin is switched off the
   handler never runs, and nothing else changes; so check the name, since a misspelt one is no finding.
 
-  The reference (`GET /script-reference`, the assistant's `extensions_reference` resource) carries the same under
+  The reference (`GET /addons/extensions/script-reference`, the assistant's `extensions_reference` resource) carries the same under
   `events` and `slots`, what each handler receives and answers under `handlers`, and `permissions`, `kinds`,
-  `limits`, `template_sandbox` and the shop's `templates` with what each gets; this guide is `GET /script-guide`
+  `limits`, `template_sandbox` and the shop's `templates` with what each gets; this guide is `GET /addons/extensions/script-guide`
   and the `extensions_guide` resource, and the shop's REST API the `rest_api` resource.
 - `job "<name>" fn(payload)` runs when the extension calls `jobs.push("<name>", payload, options?)`. `options` is
   `{ at, key }`, or the `at` alone: a moment in the shop's timezone (`"2026-12-24 09:00"`) or `"30 minutes"` from
@@ -1648,7 +1648,7 @@ charge.
 
 On a site in several languages (Polylang or WPML), an extension's words are translated as the shop's own are:
 in the shop's translations table, edited in the Translations section of the extension's screen, by an agent with
-`save_package_translations`, or by WPML's translators, each extension being one of its string packages.
+`extensions_save_translations`, or by WPML's translators, each extension being one of its string packages.
 
 ```
 fn greeting(name) {
@@ -1710,7 +1710,7 @@ fn posted() {
 - **Recent runs.** Each handler call and console run is logged with how it ended and the budget it used, kept
   as long as the shop keeps its history; the screen shows the latest.
 - **Tests.** An extension declares its own tests and runs them from the Console's *Run tests* button, from VS
-  Code, from `POST /extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.
+  Code, from `POST /addons/extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.
 - **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. Changing
   `needs` later asks again. An extension with templates (any file under `templates/`), patterns or files under `assets/` prints
   HTML into pages others view, and code into its frames, so it is enabled only by a user who may publish raw HTML (`unfiltered_html`: an
@@ -1724,13 +1724,13 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*
   zip's `README.md` comes in as `readme.md`. Block patterns (`patterns/*.html`) come in as the export writes them; a zip with two names that would be the same file (`README.md` and
   `readme.md`) is refused, so neither is kept in the other's place. A new extension comes in as a draft. A file with the id of an
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line
-  takes `--replace`; the REST API replaces through `POST /extensions/<id>/upload` or `/extensions/<id>/import`
+  takes `--replace`; the REST API replaces through `POST /addons/extensions/<id>/upload` or `/addons/extensions/<id>/import`
   (an assistant's tool for these asks the owner). The id is only a name the files give themselves, and the files
   that take it get the extension's settings, records and jobs, so its secrets are forgotten, and with them what it
   kept with `cache.*` (a provider's token got with those secrets), unless you say the file is a new version of the
   same extension (the screen's checkbox, `--keep-secrets`, `keep_secrets=1`). It
   keeps running its old files, under their name, until enabled again, and keeps a version of the change. Records
-  and field values are exported separately from `/extensions/<id>/data`.
+  and field values are exported separately from `/addons/extensions/<id>/data`.
 - **In VS Code.** The extension under `tools/vscode` (see its README) highlights `.ocs` files and the tags of templates and runs a
   language server that proxies the site: the same check as you type, of scripts and templates, the same completion
   and hover, through an API key. Its pull and push commands move an extension's files between a folder named after the id and the
@@ -1738,7 +1738,7 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*
 - **From the command line.** `wp orillacart script check file.ocs` and `wp orillacart script run file.ocs
 function --input='["a", 2]'` (the arguments as a JSON list) compile and run a file against a site without installing it; `wp orillacart script functions`
   lists the host functions the site offers.
-- **Agents.** The assistant's `extension_*` tools install, write, check, run, enable and export extensions with
+- **Agents.** The assistant's `extensions_*` tools install, write, check, run, enable and export extensions with
   the same rules, and the MCP resource `orillacart://extensions/reference` is the catalogue.
 
 ### Tests
@@ -1807,7 +1807,7 @@ saved files are tested; files sent with the request are refused. Inside a test:
 `assert test, message?` is the check; `fail`, an error or a budget used up also fail the test. The result lists the
 requests made and the budget used. The editor runs the tests over the files as they are on screen, saved or not,
 and the VS Code command sends the folder's files the same way. Files sent to test or debug (`POST
-/extensions/{id}/test`, `/debug`, the assistant's `test_package` and `debug_package`) lie over the saved ones: a
+/addons/extensions/{id}/test`, `/debug`, the assistant's `extensions_test` and `extensions_debug`) lie over the saved ones: a
 path sent stands in for its saved file or is added, `null` removes one, and the files not sent stay as saved, so
 sending one changed file is enough.
 
@@ -1897,15 +1897,15 @@ functions it entered and what they returned, each call to the shop with its argu
 `debug(value)` marked; the normal build the shop runs records nothing, and `debug()` there only answers its value,
 so it may stay in.
 
-- **A test:** "Debug" next to a test in the editor, F5 in VS Code, or `POST /extensions/<id>/test` with
+- **A test:** "Debug" next to a test in the editor, F5 in VS Code, or `POST /addons/extensions/<id>/test` with
   `{ debug: "test name" }`.
-- **A console run:** "Debug" in the console, or `POST /extensions/<id>/run` with `debug: true`.
+- **A console run:** "Debug" in the console, or `POST /addons/extensions/<id>/run` with `debug: true`.
 - **Live runs:** Recordings → Capture records the next runs of the extension's handlers as the shop makes them, up
   to 20 in up to 60 minutes, only those whose name starts with what you give (`cart_rule age`, `on order_paid`):
-  `POST /extensions/<id>/capture { what, runs, minutes }`, `DELETE` to stop. It ends by itself.
+  `POST /addons/extensions/<id>/capture { what, runs, minutes }`, `DELETE` to stop. It ends by itself.
 - **Stepping:** in the editor's debugger or VS Code: step in, over and out, back and back over, run to a
   breakpoint forwards or backwards, the call stack with each function's variables, and the shop's answers.
-- **For an agent:** `debug_package` runs a test with a recording, or opens one, and answers where it ended, the
+- **For an agent:** `extensions_debug` runs a test with a recording, or opens one, and answers where it ended, the
   variables there, the last steps and the calls to the shop.
 
 A recording keeps at most 10,000 steps (it says so when the run went on past them), texts cut at 200 characters,
@@ -1923,7 +1923,7 @@ run log and the records an extension keeps are shown only to staff with the full
 Every failure, recorded or not, says where it happened and what called it: the run log's message ends with
 `(at price.ocs:4 in price, from main.ocs:6 in total)`, a failed test has its `stack`, and so does a console run.
 
-**Seeing a screen without a browser.** `POST /extensions/<id>/preview` (the assistant's `preview_package`)
+**Seeing a screen without a browser.** `POST /addons/extensions/<id>/preview` (the assistant's `extensions_preview`)
 renders one of the extension's views as the shop would show it and answers the HTML with the handler's data:
 `{ kind: "page" | "admin_page" | "slot" | "route", name, query, arguments }`, with `name` the page's or GET
 route's path (`"/page"` or `"GET /page"`; a path written as declared), or the slot's name, and `arguments` what the

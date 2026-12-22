@@ -56,10 +56,10 @@ The declaration reads: *for a GET request to `/rates/` and a country, which anyo
 Enable the new files, and the route lives at
 
 ```text
-https://your-shop.example/wp-json/orillacart/v1/x/post/rates/bg?weight=3
+https://your-shop.example/wp-json/orillacart/v1/addons/x/post/rates/bg?weight=3
 ```
 
-that is, `/wp-json/orillacart/v1/x/`, the extension's id, and the path you declared. Open it in a browser:
+that is, `/wp-json/orillacart/v1/addons/x/`, the extension's id, and the path you declared. Open it in a browser:
 
 ```json
 { "country": "Bulgaria", "weight": 3, "standard": "8.9000", "express": "13.9000" }
@@ -255,7 +255,7 @@ test "a country we do not serve is refused" fn() {
 ## What you have learned
 
 - `route METHOD "/path/{param}" { who: … } fn(request) { … }` answers at
-  `/wp-json/orillacart/v1/x/<extension>/<path>`.
+  `/wp-json/orillacart/v1/addons/x/<extension>/<path>`.
 - The request has `params`, `query`, `body`, `headers` and `user`; `params` and `query` are text.
 - A returned map is sent as JSON; a `refused` failure becomes a 400 with your message; `respond.json`,
   `respond.error` and `respond.redirect` choose the answer.

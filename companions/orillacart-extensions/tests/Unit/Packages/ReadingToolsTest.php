@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
-use OrillaCart\Assistant\Application\Dto\Caller;
+use OrillaCart\Extension\Assistant\ToolCall;
+use OrillaCart\Extension\Assistant\ToolRefused;
+use OrillaCart\Packages\Application\Adapters\ScriptedRouteTool;
+use OrillaCart\Packages\Application\CallerRights;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
 use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Application\ScriptedRouteToolSource;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
@@ -18,8 +20,6 @@ use OrillaCart\Scripting\Application\Dto\HostFunction;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Shared\Security\Capability;
-use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -76,14 +76,17 @@ final class ReadingToolsTest extends TestCase
         $service = new PackageService($packages, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions());
         $routes = new ScriptedRoutes($service);
         $handler = new ScriptedRouteHandler($routes, new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock()));
-        $source = new ScriptedRouteToolSource($routes, $handler, new FakeAuthorization(true, [Capability::MANAGE_SHOP], 1));
-        $tool = $source->tools()[0];
-        self::assertSame([true, null], [$tool->readOnly, $tool->risk], 'listed as reading: nobody is asked');
+        [[$loaded, $declaration, $method, $path]] = $routes->manager();
+        $tool = new ScriptedRouteTool($loaded, $declaration, $method, $path, $handler, self::createStub(CallerRights::class));
+        self::assertSame([true, null], [$tool->readOnly(), $tool->risk()], 'listed as reading: nobody is asked');
 
-        $outcome = $source->run($tool, [], new Caller(1, null, false));
-
+        try {
+            $tool->run([], new ToolCall(1, null));
+            self::fail('It ran.');
+        } catch (ToolRefused $e) {
+            self::assertStringContainsString('shop.orders.create changes the shop', $e->getMessage());
+        }
         self::assertSame([], $placed, 'so it changes nothing');
-        self::assertStringContainsString('shop.orders.create changes the shop', (string) json_encode($outcome));
 
         // The same route called as a route, by the manager's own screen, is the extension's as it was written.
         $handler->handle('GET', ScriptedRoutes::PREFIX . 'shopx/report', ['method' => 'GET', 'path' => 'shopx/report', 'params' => [], 'query' => [], 'body' => null, 'headers' => [], 'user' => ['id' => 1, 'logged_in' => true, 'manager' => true]]);

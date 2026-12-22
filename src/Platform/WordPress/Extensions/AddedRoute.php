@@ -16,7 +16,11 @@ final readonly class AddedRoute
     public const string PREFIX = '/addons';
     /** What anyone may change passes the site's human check and is counted (TransientRateLimiter has the limit). */
     public const string GUARD = 'addon_public';
+    /** The human check alone, of a route that counts its callers itself: a guard with no limit, unless a site's filter gives it one. */
+    public const string GUARD_COUNTS_ITSELF = 'addon_counted';
     private const int MOST_LIMIT = 100_000;
+    /** A {name} begins with a letter, so that none is one of the shop's own on the request. */
+    private const string PATH = '#^/[a-z][a-z0-9-]*(/([A-Za-z0-9_.-]|\{[A-Za-z][A-Za-z0-9_]{0,31}\})+)*\z#';
 
     /** @param \Closure(Request): mixed $answer */
     private function __construct(
@@ -41,8 +45,8 @@ final readonly class AddedRoute
         if (!\in_array($says->method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             throw new \LogicException(\sprintf('The route of %s has the method "%s", not GET, POST, PUT, PATCH or DELETE.', $name, $says->method));
         }
-        if (preg_match('#^/[a-z][a-z0-9-]*(/([A-Za-z0-9_-]+|\{[A-Za-z][A-Za-z0-9_]{0,31}\}))+\z#', $says->path) !== 1) {
-            throw new \LogicException(\sprintf('The route "%s" of %s is not the add-on\'s own name and a path below it, such as /bookings/appointments/{id}.', $says->path, $name));
+        if (preg_match(self::PATH, $says->path) !== 1) {
+            throw new \LogicException(\sprintf('The route "%s" of %s is not the add-on\'s own name, alone or with a path below it, such as /bookings/appointments/{id}.', $says->path, $name));
         }
         preg_match_all('/\{(\w+)\}/', $says->path, $names);
         if (array_unique($names[1]) !== $names[1]) {
@@ -57,6 +61,10 @@ final readonly class AddedRoute
             throw new \LogicException(\sprintf('The limit of the route "%s" of %s is not 1 to %d.', $says->path, $name, self::MOST_LIMIT));
         }
         $unsafe = $says->method !== 'GET';
+        $public = $unsafe && $says->access === Access::Anyone;
+        if ($says->countsItself && !$public) {
+            throw new \LogicException(\sprintf('The route "%s" of %s counts its callers itself, which only one by which anyone may change something does.', $says->path, $name));
+        }
         $definition = new RouteDefinition(
             CallAddOnRoute::class,
             self::PREFIX . $says->path,
@@ -64,7 +72,7 @@ final readonly class AddedRoute
             AddedAccess::capability($says->access, \sprintf('The route "%s" of %s', $says->path, $name), $parts),
             'wp_rest',
             $says->patterns,
-            guard: $unsafe && $says->access === Access::Anyone ? self::GUARD : null,
+            guard: $public ? ($says->countsItself ? self::GUARD_COUNTS_ITSELF : self::GUARD) : null,
             changes: $unsafe && $says->changes,
             keys: $says->keys,
         );

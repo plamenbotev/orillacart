@@ -5,6 +5,7 @@ declare(strict_types=1);
 use OrillaCart\Extension\Registry;
 use OrillaCart\Packages\Application\AnonymousCaller;
 use OrillaCart\Packages\Application\AssetFiles;
+use OrillaCart\Packages\Application\CallerRights;
 use OrillaCart\Packages\Application\Captures;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionFields;
@@ -26,7 +27,14 @@ use OrillaCart\Packages\Application\TemplateWords;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageStates;
 use OrillaCart\Packages\Domain\PackageVersions;
+use OrillaCart\Packages\Http\PackageFileRoutes;
+use OrillaCart\Packages\Http\PackageRoutes;
+use OrillaCart\Packages\Http\PackageRunRoutes;
+use OrillaCart\Packages\Http\RouteRegistrant;
+use OrillaCart\Packages\Http\ScriptRoutes;
 use OrillaCart\Packages\Http\ScriptedRouteAction;
+use OrillaCart\Packages\Http\ScriptedRouteAnswers;
+use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageRepository;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrinePackageVersions;
 use OrillaCart\Packages\Infrastructure\Doctrine\DoctrineRecordings;
@@ -38,6 +46,7 @@ use OrillaCart\Packages\Infrastructure\WordPress\ScriptedSlots;
 use OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
+use OrillaCart\Packages\Infrastructure\WordPress\WordPressCallerRights;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
 use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
@@ -55,7 +64,6 @@ use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Application\TestIsolation;
 use OrillaCart\Scripting\Application\ViewSources;
 use OrillaCart\Shared\Extension\Registrant;
-use OrillaCart\Shared\Http\Routing\ActionDispatcher;
 use OrillaCart\Shared\WordPress\SlotContent;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -95,8 +103,9 @@ return static function (ContainerConfigurator $container): void {
 
     // The host functions scripts may call: every tagged namespace, gathered once.
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
-    // The one action behind every scripted route (design 56): named by ScriptedRoutes, not by a #[Route].
-    $services->set(ScriptedRouteAction::class)->tag(ActionDispatcher::ROUTE_TAG);
+    // Each class of routes is made when one of its routes is called.
+    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class], array_map(service_closure(...), $routes)));
+    $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class));
 
     // The extensions' slots, as the preview of an extension shows them (the slots also reach the page by their tag).
     $services->alias(SlotContent::class, ScriptedSlots::class);
@@ -113,6 +122,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(ExtensionFrames::class, WordPressExtensionFrames::class);
     $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
     $services->alias(AnonymousCaller::class, WordPressAnonymousCaller::class);
+    $services->alias(CallerRights::class, WordPressCallerRights::class);
     $services->alias(PackageArchives::class, ZipPackageArchives::class);
     $services->alias(PackageVersions::class, DoctrinePackageVersions::class);
     $services->alias(RunLog::class, DoctrineRunLog::class);

@@ -23,7 +23,7 @@ final readonly class ScriptDocumentation
             records and fields, templates, handlers that run after the shop's events. It is written in the shop's own
             script language, lives in the site's database, and runs in a sandbox with a budget and the permissions a
             manager granted it (design 56). Write one on Settings › Extensions, or let an agent write it through the
-            assistant's `extension_*` tools; the same reference is the MCP resource `orillacart://extensions/reference`.
+            assistant's `extensions_*` tools; the same reference is the MCP resource `orillacart://extensions/reference`.
             This is the catalogue: every declaration, function, filter and test in a line. The guide to writing one,
             with what each handler receives and answers and how a script fails, is `docs/extension-scripts-guide.md`.
             Editors: Settings › Extensions checks and completes as you type; VS Code does the same through
@@ -125,7 +125,7 @@ final readonly class ScriptDocumentation
             earlier visitor got: kept by its path, parameters and query (in any order), the language and currency
             shown, the extension's build and settings, and the shop's search index, so a product whose price, stock
             or text changes is answered anew. Only answers that went well (200) are kept, and a signed-in caller's
-            are never, as they may be theirs alone; the header `X-OrillaCart-Cache` says `hit` or `miss`. A landing
+            are never, as they may be theirs alone; the header `X-Addon-Cache` says `hit` or `miss`. A landing
             page's filters then cost the shop once per choice, not once per visitor. A visitor's or customer's
             failures count towards stopping the extension once an hour each, so nobody switches an extension off by
             sending the input it breaks on ten times; a failure real traffic meets still stops it.

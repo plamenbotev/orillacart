@@ -58,10 +58,10 @@ final class ScriptedRoutesTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        foreach ($this->rows($this->data($this->request('GET', '/extensions'))['extensions']) as $existing) {
-            $this->request('DELETE', '/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
+        foreach ($this->rows($this->data($this->request('GET', '/addons/extensions'))['extensions']) as $existing) {
+            $this->request('DELETE', '/addons/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
         }
-        $this->request('POST', '/extensions', ['id' => 'pages', 'name' => 'Pages', 'files' => [
+        $this->request('POST', '/addons/extensions', ['id' => 'pages', 'name' => 'Pages', 'files' => [
             'main.ocs' => self::SCRIPT,
             'templates/hello.html' => '<p>Hello {{ who }} {{ total }}{{#lines}} {{ price }}{{/lines}}</p>',
             'templates/support.html' => '<ul>{{#tickets}}<li>{{ . }}</li>{{/tickets}}</ul><em>{{ from }}</em>',
@@ -72,10 +72,9 @@ final class ScriptedRoutesTest extends RestTestCase
             'templates/plain.html' => '<i>{{ slot }}</i>',
             'assets/note.css' => '.note { color: red }',
         ]], nonce: true);
-        $enabled = $this->request('POST', '/extensions/pages/enable', ['grant' => ['assets']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
-        // The REST routes register once per server: a new server reads the extension's routes.
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
     }
 
     public function testManagerRoutesAreTheAssistantsTools(): void
@@ -89,7 +88,7 @@ final class ScriptedRoutesTest extends RestTestCase
         }
         self::assertArrayHasKey('x_pages_post_echo', $offered, 'the manager route; public and account routes make no tool');
         self::assertArrayNotHasKey('x_pages_get_hello_name', $offered);
-        self::assertSame(['Extensions', false, true, 'POST /echo of the extension "Pages".'], [$offered['x_pages_post_echo']->area, $offered['x_pages_post_echo']->readOnly, $offered['x_pages_post_echo']->addOn, $offered['x_pages_post_echo']->description]);
+        self::assertSame(['x pages', false, true, 'POST /echo of the extension "Pages".'], [$offered['x_pages_post_echo']->area, $offered['x_pages_post_echo']->readOnly, $offered['x_pages_post_echo']->addOn, $offered['x_pages_post_echo']->description]);
         self::assertSame(Tool::CHANGES, $offered['x_pages_post_echo']->risk, 'a route that changes something and names no risk waits for the owner\'s yes');
 
         $outcome = $tools->call('x_pages_post_echo', ['body' => ['a' => 1]], $caller);
@@ -102,36 +101,36 @@ final class ScriptedRoutesTest extends RestTestCase
     public function testRoutesAnswerThroughTheShopsPipeline(): void
     {
         wp_set_current_user(0);
-        $hello = $this->request('GET', '/x/pages/hello/ada?x=1');
+        $hello = $this->request('GET', '/addons/x/pages/hello/ada?x=1');
         self::assertSame(200, $hello->get_status(), (string) wp_json_encode($hello->get_data()));
         self::assertSame(['hello' => 'ada', 'q' => '1', 'path' => 'pages/hello/{name}'], $this->data($hello));
         // A map in the answer is a map on the wire, whatever its keys; a list a list.
-        self::assertSame('{"none":{},"by_row":{"0":"a","1":"b"},"list":["a"],"empty":[]}', wp_json_encode($this->request('GET', '/x/pages/hello/ada?maps=1')->get_data()));
+        self::assertSame('{"none":{},"by_row":{"0":"a","1":"b"},"list":["a"],"empty":[]}', wp_json_encode($this->request('GET', '/addons/x/pages/hello/ada?maps=1')->get_data()));
 
-        self::assertSame(401, $this->request('GET', '/x/pages/mine')->get_status(), 'an account route asks a guest to log in');
-        self::assertSame(401, $this->request('POST', '/x/pages/echo', ['a' => 1])->get_status(), 'a manager route refuses a guest');
+        self::assertSame(401, $this->request('GET', '/addons/x/pages/mine')->get_status(), 'an account route asks a guest to log in');
+        self::assertSame(401, $this->request('POST', '/addons/x/pages/echo', ['a' => 1])->get_status(), 'a manager route refuses a guest');
 
-        $away = $this->request('GET', '/x/pages/away');
+        $away = $this->request('GET', '/addons/x/pages/away');
         self::assertSame(307, $away->get_status(), 'the status the script asked for');
         self::assertSame('/thanks?from=away', $away->get_headers()['Location'] ?? null, 'a path of the site; another host is refused (RespondRedirectTest)');
 
-        $nope = $this->request('GET', '/x/pages/nope');
+        $nope = $this->request('GET', '/addons/x/pages/nope');
         self::assertSame([418, 'No tea.'], [$nope->get_status(), $this->data($nope)['message']]);
-        $boom = $this->request('GET', '/x/pages/boom');
+        $boom = $this->request('GET', '/addons/x/pages/boom');
         self::assertSame([400, 'Not today.'], [$boom->get_status(), $this->data($boom)['message']]);
 
-        $page = $this->request('GET', '/x/pages/page');
+        $page = $this->request('GET', '/addons/x/pages/page');
         self::assertSame(200, $page->get_status());
         self::assertSame(['html' => $this->hello()], $this->data($page), 'the template as JSON; money as the shop writes prices, in a section too');
 
         $this->actAs('administrator');
-        $echo = $this->request('POST', '/x/pages/echo', ['a' => 1], nonce: true);
+        $echo = $this->request('POST', '/addons/x/pages/echo', ['a' => 1], nonce: true);
         self::assertSame(201, $echo->get_status(), (string) wp_json_encode($echo->get_data()));
         self::assertSame(['got' => ['a' => 1], 'manager' => true], $this->data($echo));
-        $mine = $this->request('GET', '/x/pages/mine');
+        $mine = $this->request('GET', '/addons/x/pages/mine');
         self::assertSame(get_current_user_id(), $this->data($mine)['id']);
         // A script with the manager's nonce would follow it to /wp-json/wp/v2/users as the manager (PLAN 958).
-        $sent = $this->request('GET', '/x/pages/away', nonce: true);
+        $sent = $this->request('GET', '/addons/x/pages/away', nonce: true);
         self::assertSame(409, $sent->get_status(), 'a signed-in caller is not sent on');
         self::assertArrayNotHasKey('Location', $sent->get_headers());
     }
@@ -142,27 +141,27 @@ final class ScriptedRoutesTest extends RestTestCase
         add_filter('orillacart_rate_limits', $limits);
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         try {
-            $this->request('POST', '/extensions', ['id' => 'second', 'name' => 'Second', 'files' => [
+            $this->request('POST', '/addons/extensions', ['id' => 'second', 'name' => 'Second', 'files' => [
                 'main.ocs' => "extension \"second\" { name: \"Second\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
             ]], nonce: true);
-            self::assertSame(200, $this->request('POST', '/extensions/second/enable', ['grant' => []], nonce: true)->get_status());
-            $GLOBALS['wp_rest_server'] = null;
+            self::assertSame(200, $this->request('POST', '/addons/extensions/second/enable', ['grant' => []], nonce: true)->get_status());
+            self::readScriptedRoutes();
 
             // A manager calls as often as the work needs: signed-in callers are not counted.
             for ($i = 0; $i < 5; ++$i) {
-                self::assertSame(201, $this->request('POST', '/x/pages/echo', ['n' => $i], nonce: true)->get_status());
+                self::assertSame(201, $this->request('POST', '/addons/x/pages/echo', ['n' => $i], nonce: true)->get_status());
             }
 
             // A visitor's forms are, by address, and each extension's apart; reads are not.
             wp_set_current_user(0);
             $_SERVER['REMOTE_ADDR'] = self::someAddress();
             for ($i = 0; $i < 5; ++$i) {
-                self::assertSame(200, $this->request('GET', '/x/pages/hello/v' . $i)->get_status(), 'a read is never counted');
+                self::assertSame(200, $this->request('GET', '/addons/x/pages/hello/v' . $i)->get_status(), 'a read is never counted');
             }
             foreach ([1, 2] as $n) {
-                self::assertSame(200, $this->request('POST', '/x/pages/vote', ['n' => $n], nonce: true)->get_status());
+                self::assertSame(200, $this->request('POST', '/addons/x/pages/vote', ['n' => $n], nonce: true)->get_status());
             }
-            $away = $this->request('POST', '/x/pages/vote', ['n' => 3], nonce: true);
+            $away = $this->request('POST', '/addons/x/pages/vote', ['n' => 3], nonce: true);
             self::assertSame(429, $away->get_status(), (string) wp_json_encode($away->get_data()));
             $data = $this->data($away);
             self::assertSame('orillacart_too_many_requests', $data['code'] ?? null);
@@ -172,21 +171,21 @@ final class ScriptedRoutesTest extends RestTestCase
             self::assertIsInt($wait);
             self::assertGreaterThan(0, $wait);
             self::assertSame((string) $wait, self::text($away->get_headers()['Retry-After'] ?? null), 'the header says it too');
-            self::assertSame(200, $this->request('POST', '/x/second/vote', nonce: true)->get_status(), 'another extension counts its own');
-            self::assertSame(200, $this->request('POST', '/x/pages/hook', nonce: true)->get_status(), 'limit: none');
+            self::assertSame(200, $this->request('POST', '/addons/x/second/vote', nonce: true)->get_status(), 'another extension counts its own');
+            self::assertSame(200, $this->request('POST', '/addons/x/pages/hook', nonce: true)->get_status(), 'limit: none');
 
             // A route's own limit counts it alone, whatever the extension's.
             $_SERVER['REMOTE_ADDR'] = self::someAddress();
             foreach (['a', 'b'] as $code) {
-                self::assertSame(200, $this->request('POST', '/x/pages/code', ['code' => $code], nonce: true)->get_status());
+                self::assertSame(200, $this->request('POST', '/addons/x/pages/code', ['code' => $code], nonce: true)->get_status());
             }
-            self::assertSame(429, $this->request('POST', '/x/pages/code', ['code' => 'c'], nonce: true)->get_status());
-            self::assertSame(200, $this->request('POST', '/x/pages/vote', nonce: true)->get_status(), 'the route\'s own count is not the extension\'s');
+            self::assertSame(429, $this->request('POST', '/addons/x/pages/code', ['code' => 'c'], nonce: true)->get_status());
+            self::assertSame(200, $this->request('POST', '/addons/x/pages/vote', nonce: true)->get_status(), 'the route\'s own count is not the extension\'s');
         } finally {
             remove_filter('orillacart_rate_limits', $limits);
             $_SERVER['REMOTE_ADDR'] = $address;
             $this->actAs('administrator');
-            $this->request('DELETE', '/extensions/second', nonce: true);
+            $this->request('DELETE', '/addons/extensions/second', nonce: true);
         }
     }
 
@@ -194,19 +193,19 @@ final class ScriptedRoutesTest extends RestTestCase
     {
         wp_set_current_user(0);
         $colour = 'c' . wp_generate_password(8, false);
-        $first = $this->request('GET', '/x/pages/listed?colour[]=' . $colour . '&colour[]=red');
+        $first = $this->request('GET', '/addons/x/pages/listed?colour[]=' . $colour . '&colour[]=red');
         self::assertSame(200, $first->get_status(), (string) wp_json_encode($first->get_data()));
-        self::assertSame('miss', $first->get_headers()['X-OrillaCart-Cache'] ?? null);
-        $again = $this->request('GET', '/x/pages/listed?colour[]=red&colour[]=' . $colour);
-        self::assertSame('hit', $again->get_headers()['X-OrillaCart-Cache'] ?? null, 'the same choices in another order');
+        self::assertSame('miss', $first->get_headers()['X-Addon-Cache'] ?? null);
+        $again = $this->request('GET', '/addons/x/pages/listed?colour[]=red&colour[]=' . $colour);
+        self::assertSame('hit', $again->get_headers()['X-Addon-Cache'] ?? null, 'the same choices in another order');
         self::assertSame($this->data($first), $this->data($again));
 
-        $other = $this->request('GET', '/x/pages/listed?colour[]=blue&colour[]=' . $colour);
-        self::assertSame('miss', $other->get_headers()['X-OrillaCart-Cache'] ?? null, 'other choices are another answer');
+        $other = $this->request('GET', '/addons/x/pages/listed?colour[]=blue&colour[]=' . $colour);
+        self::assertSame('miss', $other->get_headers()['X-Addon-Cache'] ?? null, 'other choices are another answer');
 
         $this->actAs('administrator');
-        $signedIn = $this->request('GET', '/x/pages/listed?colour[]=' . $colour . '&colour[]=red');
-        self::assertArrayNotHasKey('X-OrillaCart-Cache', $signedIn->get_headers(), 'a signed-in caller\'s answer may be theirs alone');
+        $signedIn = $this->request('GET', '/addons/x/pages/listed?colour[]=' . $colour . '&colour[]=red');
+        self::assertArrayNotHasKey('X-Addon-Cache', $signedIn->get_headers(), 'a signed-in caller\'s answer may be theirs alone');
         self::assertSame(get_current_user_id(), $this->data($signedIn)['who'] ?? null);
     }
 
@@ -220,11 +219,11 @@ final class ScriptedRoutesTest extends RestTestCase
         wp_set_current_user(0);
         $this->expectOutputRegex('/WARNING: The extension "pages" failed: Division by zero.*ERROR: The extension "pages" failed 10 times/s');
         for ($i = 0; $i < Package::FAILURES_TO_STOP; ++$i) {
-            $broken = $this->request('GET', '/x/pages/broken');
+            $broken = $this->request('GET', '/addons/x/pages/broken');
             self::assertSame(500, $broken->get_status(), 'a broken handler is a failure of the extension');
         }
 
-        $answer = $this->request('GET', '/x/pages/hello/ada');
+        $answer = $this->request('GET', '/addons/x/pages/hello/ada');
         self::assertSame(503, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $message = $this->data($answer)['message'] ?? null;
         self::assertIsString($message);
@@ -298,25 +297,25 @@ final class ScriptedRoutesTest extends RestTestCase
     /** PLAN 373: a view rendered over REST, for whoever writes the extension without a browser. */
     public function testAViewIsPreviewedAsTheShopWouldShowIt(): void
     {
-        $page = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'page', 'name' => '/support', 'query' => ['from' => 'the console']], nonce: true));
+        $page = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'page', 'name' => '/support', 'query' => ['from' => 'the console']], nonce: true));
         self::assertSame('<ul><li>one</li><li>two</li></ul><em>the console</em>', $page['html']);
         self::assertSame(['tickets' => ['one', 'two'], 'from' => 'the console'], $page['data']);
 
-        $admin = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/tickets', 'query' => ['state' => 'open']], nonce: true));
+        $admin = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/tickets', 'query' => ['state' => 'open']], nonce: true));
         self::assertStringStartsWith('<p class="tickets">3 open, open, manager yes</p>', self::text($admin['html']));
 
-        $route = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'GET /page'], nonce: true));
+        $route = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'route', 'name' => 'GET /page'], nonce: true));
         self::assertSame($this->hello(), $route['html'], 'a route answering HTML, rendered');
         // A preview only reads: a route that is not GET is called as its own tool (PackagePreviewTest).
-        $changing = $this->request('POST', '/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo'], nonce: true);
+        $changing = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo'], nonce: true);
         self::assertSame([422, 'orillacart_extension_preview_reads'], [$changing->get_status(), $this->data($changing)['code'] ?? null]);
 
-        $slot = $this->data($this->request('POST', '/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
+        $slot = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
         self::assertSame(['html' => '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><i>cart_after</i></div>', 'data' => null], $slot);
 
-        $refused = $this->request('POST', '/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/broken'], nonce: true);
+        $refused = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/broken'], nonce: true);
         self::assertSame([422, 'The handler refused: Not for you.'], [$refused->get_status(), $this->data($refused)['message']]);
-        $missing = $this->request('POST', '/extensions/pages/preview', ['kind' => 'page', 'name' => '/nowhere'], nonce: true);
+        $missing = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'page', 'name' => '/nowhere'], nonce: true);
         self::assertSame(422, $missing->get_status());
     }
 
@@ -347,13 +346,13 @@ final class ScriptedRoutesTest extends RestTestCase
         do_action('orillacart_product_after_details', ['id' => 2]);
         self::assertSame($box, (string) ob_get_clean(), 'each slot alike');
 
-        $checked = $this->data($this->request('POST', '/script/check', ['files' => ['templates/x.html' => '<script src="/a.js"></script>'], 'id' => 'draft'], nonce: true));
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['templates/x.html' => '<script src="/a.js"></script>'], 'id' => 'draft'], nonce: true));
         $findings = \is_array($checked['findings']) ? $checked['findings'] : [];
         self::assertCount(1, $findings, (string) wp_json_encode($findings));
         $finding = \is_array($findings[0]) ? $findings[0] : [];
         self::assertSame(['templates/x.html', 1], [$finding['file'] ?? null, $finding['line'] ?? null]);
         self::assertStringContainsString('A script is taken out', self::text($finding['message'] ?? null));
-        $this->request('DELETE', '/extensions/pages', nonce: true);
+        $this->request('DELETE', '/addons/extensions/pages', nonce: true);
         self::assertDirectoryDoesNotExist($uploads['basedir'] . '/orillacart/extensions/pages', 'uninstalled, files and all');
     }
 
@@ -391,7 +390,7 @@ final class ScriptedRoutesTest extends RestTestCase
     public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
     {
         $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
-        $path = static fn(int $id): string => '/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
+        $path = static fn(int $id): string => '/addons/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
         // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
         for ($id = 1; $id <= 501; ++$id) {
             $answers->set('capped', $path($id), [], ['status' => 200, 'body' => ['id' => $id]], 60);

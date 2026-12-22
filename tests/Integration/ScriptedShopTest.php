@@ -45,15 +45,15 @@ final class ScriptedShopTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/shopper', nonce: true);
-        $this->request('POST', '/extensions', ['id' => 'shopper', 'name' => 'Shopper', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/extensions/shopper/enable', ['grant' => ['products:read', 'customers:read', 'orders:create', 'email:send']], nonce: true);
+        $this->request('DELETE', '/addons/extensions/shopper', nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'shopper', 'name' => 'Shopper', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/shopper/enable', ['grant' => ['products:read', 'customers:read', 'orders:create', 'email:send']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
     protected function tearDown(): void
     {
-        $this->request('DELETE', '/extensions/shopper', nonce: true);
+        $this->request('DELETE', '/addons/extensions/shopper', nonce: true);
         foreach ($this->posts as $id) {
             wp_delete_post($id, true);
         }
@@ -85,7 +85,7 @@ final class ScriptedShopTest extends RestTestCase
         self::assertStringNotContainsString('<script', $mail[0]['message'], 'cleaned');
         self::assertStringContainsString('<h1', $mail[0]['message'], 'in the shop\'s layout');
 
-        $over = $this->data($this->request('POST', '/extensions/shopper/run', ['function' => 'too_many', 'arguments' => ['buyer@example.com']], nonce: true));
+        $over = $this->data($this->request('POST', '/addons/extensions/shopper/run', ['function' => 'too_many', 'arguments' => ['buyer@example.com']], nonce: true));
         self::assertFalse($over['ok']);
         self::assertStringContainsString('more than 5 emails', self::text($over['stopped'] ?? ''));
     }
@@ -109,7 +109,7 @@ final class ScriptedShopTest extends RestTestCase
     /** @param list<mixed> $arguments */
     private function call(string $function, array $arguments = []): mixed
     {
-        $answer = $this->data($this->request('POST', '/extensions/shopper/run', ['function' => $function, 'arguments' => $arguments], nonce: true));
+        $answer = $this->data($this->request('POST', '/addons/extensions/shopper/run', ['function' => $function, 'arguments' => $arguments], nonce: true));
         self::assertTrue($answer['ok'] ?? false, (string) wp_json_encode($answer));
 
         return $answer['result'];

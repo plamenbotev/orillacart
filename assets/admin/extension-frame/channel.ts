@@ -80,7 +80,7 @@ const QUERY_NAME = /^[A-Za-z][A-Za-z0-9_-]*(\[[A-Za-z0-9_-]*\])*$/;
 const SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*$/;
 
 /**
- * Whether a path is one of the extension's routes: /x/<extension>, or under it, with a query of plain names.
+ * Whether a path is one of the extension's routes: /addons/x/<extension>, or under it, with a query of plain names.
  * What is not known to be the extension's is refused: the call is made as the manager who has the screen open.
  *
  * @param extension The extension the frame is.
@@ -92,7 +92,7 @@ export function isOwnRoute( extension: string, path: string ): boolean {
 	}
 	const at = path.indexOf( '?' );
 	const route = at === -1 ? path : path.slice( 0, at );
-	const own = `/x/${ extension }`;
+	const own = `/addons/x/${ extension }`;
 	if ( route !== own && ! route.startsWith( `${ own }/` ) ) {
 		return false;
 	}
@@ -169,7 +169,7 @@ export function notOwn( extension: string ): ApiResult {
 		ok: false,
 		status: 403,
 		code: 'orillacart_frame_refused',
-		message: `A frame calls only its extension's routes (/x/${ extension }/…).`,
+		message: `A frame calls only its extension's routes (/addons/x/${ extension }/…).`,
 		violations: [],
 		retryAfter: null,
 	};

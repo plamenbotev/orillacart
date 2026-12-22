@@ -27,8 +27,8 @@ final class ScriptFreeTemplatesTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/clean', nonce: true);
-        $installed = $this->request('POST', '/extensions', ['id' => 'clean', 'name' => 'Clean', 'files' => [
+        $this->request('DELETE', '/addons/extensions/clean', nonce: true);
+        $installed = $this->request('POST', '/addons/extensions', ['id' => 'clean', 'name' => 'Clean', 'files' => [
             'main.ocs' => self::SCRIPT,
             'templates/raw.html' => '<p>{{ html }}</p>',
             'templates/text.html' => '<p>{{ text }}</p>',
@@ -38,10 +38,9 @@ final class ScriptFreeTemplatesTest extends RestTestCase
             'templates/parts/link.html' => '<a href="{{ url }}">go</a>',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/extensions/clean/enable', ['grant' => []], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/clean/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
-        // The REST routes register once per server: a new server reads the extension's routes.
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
     }
 
     public function testWhatATemplatePrintsIsCleanedAsPrinted(): void
@@ -57,7 +56,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
 
     public function testTheCheckSaysWhatWouldNotRun(): void
     {
-        $checked = $this->data($this->request('POST', '/script/check', ['files' => [
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => [
             'templates/x.html' => "<p>{{ a }}</p>\n<script>alert(1)</script>\n<button onclick=\"go()\">b</button><a href=\"javascript:go()\">c</a>\n<script type=\"application/json\">{}</script>\n<form action=\"/x\"><b data-wp-on--click=\"x\" data-x-draft-ok ping=\"/p\" id=\"total\" style=\"color: red; position: fixed\">d</b></form>\n<style>p{color:red}</style>",
         ], 'id' => 'draft'], nonce: true));
         self::assertIsArray($checked);
@@ -232,7 +231,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
      */
     private function shown(string $template, array $query): string
     {
-        $answer = $this->request('GET', '/x/clean/clean?' . http_build_query(['template' => $template] + $query));
+        $answer = $this->request('GET', '/addons/x/clean/clean?' . http_build_query(['template' => $template] + $query));
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         // As a browser reads it: the answer's data may be a map object, which WordPress writes as JSON.
         $data = json_decode((string) wp_json_encode($answer->get_data()), true);

@@ -33,7 +33,7 @@ live ones hold customers' data and are a manager's to arm, read and delete.
 
 **One stepping logic, three front ends.** `assets/admin/extensions/editor/replay.ts` steps through a recording; the
 Extensions screen's debugger and the VS Code debugger (a Debug Adapter Protocol adapter replaying the recording,
-with step back) both use it; the assistant's `debug_package` sums a recording up for a model.
+with step back) both use it; the assistant's `extensions_debug` sums a recording up for a model.
 
 ## Left out
 

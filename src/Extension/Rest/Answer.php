@@ -18,7 +18,10 @@ final readonly class Answer
     private const array HEADERS = ['cache-control', 'content-language', 'etag', 'last-modified', 'retry-after'];
     private const string OWN_HEADER = 'x-addon-';
 
-    /** @param array<string, string> $headers by name in lowercase */
+    /**
+     * @param array<string, string> $headers by name in lowercase
+     * @param list<string>          $hosts   where a redirect may go beside the site
+     */
     private function __construct(
         public int $status,
         public mixed $data = null,
@@ -26,6 +29,7 @@ final readonly class Answer
         public ?string $fileName = null,
         public ?string $url = null,
         public array $headers = [],
+        public array $hosts = [],
     ) {}
 
     /** @param int $status 200 to 299, or 400 to 599 for a problem the caller reads about in $data (Refused has a message) */
@@ -50,14 +54,17 @@ final readonly class Answer
      * Sends a visitor's browser on: to the site itself, or to a host the site allows (WordPress's filter
      * allowed_redirect_hosts). A caller who is logged in is told no instead: that is a script with their sign-in,
      * which would follow it as them.
+     *
+     * @param list<string> $hosts others it may go to, over https: the add-on's own list, such as its payment provider's,
+     *                            never one that comes from the request
      */
-    public static function redirect(string $url, int $status = 303): self
+    public static function redirect(string $url, int $status = 303, array $hosts = []): self
     {
         if (!\in_array($status, [301, 302, 303, 307, 308], true)) {
             throw new \InvalidArgumentException(\sprintf('A redirect is 301, 302, 303, 307 or 308, not %d.', $status));
         }
 
-        return new self($status, url: $url);
+        return new self($status, url: $url, hosts: $hosts);
     }
 
     /**
@@ -74,7 +81,7 @@ final readonly class Answer
             throw new \InvalidArgumentException(\sprintf('The header "%s" is one line of plain characters, at most 1000.', $name));
         }
 
-        return new self($this->status, $this->data, $this->text, $this->fileName, $this->url, [$key => $value] + $this->headers);
+        return new self($this->status, $this->data, $this->text, $this->fileName, $this->url, [$key => $value] + $this->headers, $this->hosts);
     }
 
     private static function status(int $status): int

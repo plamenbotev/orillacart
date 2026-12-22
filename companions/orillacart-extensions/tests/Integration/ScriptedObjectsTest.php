@@ -88,11 +88,11 @@ final class ScriptedObjectsTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        foreach ($this->rows($this->data($this->request('GET', '/extensions'))['extensions']) as $existing) {
-            $this->request('DELETE', '/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
+        foreach ($this->rows($this->data($this->request('GET', '/addons/extensions'))['extensions']) as $existing) {
+            $this->request('DELETE', '/addons/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
         }
-        $this->request('POST', '/extensions', ['id' => 'tickets', 'name' => 'Tickets', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/extensions/tickets/enable', ['grant' => []], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'tickets', 'name' => 'Tickets', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -128,15 +128,15 @@ final class ScriptedObjectsTest extends RestTestCase
         self::assertSame(['Coded 2', 'Coded 02'], $this->call('by_order_text', ['7']));
         self::assertSame([], $this->call('by_order_text', ['8']));
 
-        $refused = $this->data($this->request('POST', '/extensions/tickets/run', ['function' => 'bad_filter'], nonce: true));
+        $refused = $this->data($this->request('POST', '/addons/extensions/tickets/run', ['function' => 'bad_filter'], nonce: true));
         self::assertStringContainsString('"body" is not indexed', self::text($this->assoc($refused['failure'])['message']));
-        $refused = $this->data($this->request('POST', '/extensions/tickets/run', ['function' => 'bad_field'], nonce: true));
+        $refused = $this->data($this->request('POST', '/addons/extensions/tickets/run', ['function' => 'bad_field'], nonce: true));
         self::assertStringContainsString('No field "colour" is declared', self::text($this->assoc($refused['failure'])['message']));
 
-        $export = $this->data($this->request('GET', '/extensions/tickets/data'));
+        $export = $this->data($this->request('GET', '/addons/extensions/tickets/data'));
         self::assertCount(4, (array) $export['objects']);
-        $this->request('DELETE', '/extensions/tickets', nonce: true);
-        self::assertSame(404, $this->request('GET', '/extensions/tickets/data')->get_status(), 'uninstalled, records and all');
+        $this->request('DELETE', '/addons/extensions/tickets', nonce: true);
+        self::assertSame(404, $this->request('GET', '/addons/extensions/tickets/data')->get_status(), 'uninstalled, records and all');
     }
 
     /**
@@ -219,7 +219,7 @@ final class ScriptedObjectsTest extends RestTestCase
             self::assertSame([3, ['lead_time' => 3]], $this->call('lead', [$product, 3]));
             self::assertSame([5, ['lead_time' => 5]], $this->call('lead', [$product, 5]), 'set again: one value');
             // Only on a product the shop has.
-            $refused = $this->data($this->request('POST', '/extensions/tickets/run', ['function' => 'lead', 'arguments' => [999999, 1]], nonce: true));
+            $refused = $this->data($this->request('POST', '/addons/extensions/tickets/run', ['function' => 'lead', 'arguments' => [999999, 1]], nonce: true));
             self::assertStringContainsString('There is no product 999999 in this shop', self::text($this->assoc($refused['failure'])['message']));
         } finally {
             wp_delete_post($product, true);
@@ -253,8 +253,8 @@ final class ScriptedObjectsTest extends RestTestCase
         $this->call('later', ['Ada']);
         do_action('orillacart_order_placed', 4242);
         $updated = str_replace(['job "follow_up"', 'on order_placed fn(event) { objects.ticket.create({ subject: "Order " ~ event.order, state: "open" }) }'], ['on order_paid fn(event) { objects.ticket.create({ subject: "Paid", state: "open" }) }' . "\n" . 'job "follow_up"', ''], self::SCRIPT);
-        self::assertSame(200, $this->request('PUT', '/extensions/tickets/files/main.ocs', ['content' => $updated], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/extensions/tickets/enable', ['grant' => []], nonce: true);
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/tickets/files/main.ocs', ['content' => $updated], nonce: true)->get_status());
+        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $runner = self::kernel()->container()->get(JobRunner::class);
@@ -404,7 +404,7 @@ final class ScriptedObjectsTest extends RestTestCase
     /** @param list<mixed> $arguments */
     private function call(string $function, array $arguments = []): mixed
     {
-        $answer = $this->data($this->request('POST', '/extensions/tickets/run', ['function' => $function, 'arguments' => $arguments], nonce: true));
+        $answer = $this->data($this->request('POST', '/addons/extensions/tickets/run', ['function' => $function, 'arguments' => $arguments], nonce: true));
         self::assertTrue($answer['ok'] ?? false, (string) wp_json_encode($answer));
 
         return $answer['result'];

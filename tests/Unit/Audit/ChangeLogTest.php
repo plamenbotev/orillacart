@@ -57,7 +57,7 @@ final class ChangeLogTest extends TestCase
         // The extension's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('merchant_pin', 'PIN', Setting::SECRET), new Setting('signing_salt', 'Salt', Setting::SECRET), new Setting('shop_id', 'Shop', Setting::TEXT)], [], [], 'ERP');
 
-        $log->record(RecordedChange::by(1, 'PUT', '/extensions/{id}/settings', '/extensions/erp/settings', ['settings' => ['merchant_pin' => '1234', 'signing_salt' => 'NaCl', 'shop_id' => '7']]));
+        $log->record(RecordedChange::by(1, 'PUT', '/addons/extensions/{id}/settings', '/addons/extensions/erp/settings', ['settings' => ['merchant_pin' => '1234', 'signing_salt' => 'NaCl', 'shop_id' => '7']]));
 
         self::assertSame(['settings' => ['merchant_pin' => '••••', 'signing_salt' => '••••', 'shop_id' => '7']], $log->page(new ChangeLogQuery())->records[0]->values);
     }
@@ -74,7 +74,7 @@ final class ChangeLogTest extends TestCase
             }
         }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
 
-        $log->record(RecordedChange::by(1, 'PUT', '/extensions/{id}/settings', '/extensions/erp/settings', ['note' => 'kept', 'settings' => ['access_code' => '1234', 'empty' => '', 'off' => false]]));
+        $log->record(RecordedChange::by(1, 'PUT', '/addons/extensions/{id}/settings', '/addons/extensions/erp/settings', ['note' => 'kept', 'settings' => ['access_code' => '1234', 'empty' => '', 'off' => false]]));
 
         self::assertSame(['note' => 'kept', 'settings' => ['access_code' => '••••', 'empty' => '', 'off' => false]], $log->page(new ChangeLogQuery())->records[0]->values, 'no declaration read: a value could be a secret, whatever its name');
     }

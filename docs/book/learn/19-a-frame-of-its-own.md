@@ -147,7 +147,7 @@ const answer = document.getElementById('answer');
 
 async function ask() {
   const chosen = new URLSearchParams(new FormData(form));
-  const result = await orillacart.api('GET', `/x/post/quote?${chosen}`);
+  const result = await orillacart.api('GET', `/addons/x/post/quote?${chosen}`);
   answer.textContent = result.ok ? result.data.text : result.message;
 }
 
@@ -162,7 +162,7 @@ ask();
 `document`, `addEventListener` and `FormData` are what they are in any page. Only `orillacart` is new, and
 `orillacart.api(method, path, body)` is the call you will use most:
 
-- The path is `/x/`, the extension's id, and the route. **It reaches your own extension's routes and nothing else.**
+- The path is `/addons/x/`, the extension's id, and the route. **It reaches your own extension's routes and nothing else.**
 - It calls as whoever is looking at the page: a visitor, or a customer who is signed in, so a route with
   `who: account` works too.
 - It answers `{ ok: true, data }` with what the route returned, or `{ ok: false, message }` when the route refused.

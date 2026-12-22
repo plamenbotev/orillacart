@@ -13,35 +13,46 @@ jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 
 describe( 'a frame', () => {
 	it( "calls only its own extension's routes", () => {
-		expect( isOwnRoute( 'loyalty', '/x/loyalty' ) ).toBe( true );
-		expect( isOwnRoute( 'loyalty', '/x/loyalty/points/use' ) ).toBe( true );
-		expect( isOwnRoute( 'loyalty', '/x/loyalty?page=2' ) ).toBe( true );
-		expect( isOwnRoute( 'loyalty', '/x/loyalty-two/points' ) ).toBe(
+		expect( isOwnRoute( 'loyalty', '/addons/x/loyalty' ) ).toBe( true );
+		expect( isOwnRoute( 'loyalty', '/addons/x/loyalty/points/use' ) ).toBe(
+			true
+		);
+		expect( isOwnRoute( 'loyalty', '/addons/x/loyalty?page=2' ) ).toBe(
+			true
+		);
+		expect( isOwnRoute( 'loyalty', '/addons/x/loyalty-two/points' ) ).toBe(
 			false
 		);
-		expect( isOwnRoute( 'loyalty', '/x/other/points' ) ).toBe( false );
+		expect( isOwnRoute( 'loyalty', '/addons/x/other/points' ) ).toBe(
+			false
+		);
 		expect( isOwnRoute( 'loyalty', '/orders' ) ).toBe( false );
-		expect( isOwnRoute( 'loyalty', '/x/loyalty/../../orders' ) ).toBe(
-			false
-		);
-		expect( isOwnRoute( 'loyalty', '/x/loyalty/..%2f..%2forders' ) ).toBe(
-			false
-		);
 		expect(
-			isOwnRoute( 'loyalty', '/x/loyalty/points?filter[status]=open&p=2' )
+			isOwnRoute( 'loyalty', '/addons/x/loyalty/../../orders' )
+		).toBe( false );
+		expect(
+			isOwnRoute( 'loyalty', '/addons/x/loyalty/..%2f..%2forders' )
+		).toBe( false );
+		expect(
+			isOwnRoute(
+				'loyalty',
+				'/addons/x/loyalty/points?filter[status]=open&p=2'
+			)
 		).toBe( true );
-		expect( isOwnRoute( 'loyalty', '/x/loyalty/a%20b/' ) ).toBe( true );
+		expect( isOwnRoute( 'loyalty', '/addons/x/loyalty/a%20b/' ) ).toBe(
+			true
+		);
 	} );
 
 	it( 'cannot name another route where the REST address is a parameter', () => {
 		// With plain permalinks the path is the value of rest_route, and "&" would begin another.
 		for ( const path of [
-			'/x/loyalty/a&rest_route=/wp/v2/users',
-			'/x/loyalty/a&rest_route=/wp/v2/users/1&_method=DELETE',
-			'/x/loyalty/a=b',
-			'/x/loyalty/a%26rest_route%3D%2Fwp',
-			'/x/loyalty/a;b',
-			'/x/loyalty/a b',
+			'/addons/x/loyalty/a&rest_route=/wp/v2/users',
+			'/addons/x/loyalty/a&rest_route=/wp/v2/users/1&_method=DELETE',
+			'/addons/x/loyalty/a=b',
+			'/addons/x/loyalty/a%26rest_route%3D%2Fwp',
+			'/addons/x/loyalty/a;b',
+			'/addons/x/loyalty/a b',
 		] ) {
 			expect( [ path, isOwnRoute( 'loyalty', path ) ] ).toEqual( [
 				path,
@@ -53,20 +64,20 @@ describe( 'a frame', () => {
 	it( 'cannot send its call to another route of the site', () => {
 		// WordPress reads rest_route from the query before the path: the call would go there as the manager.
 		for ( const path of [
-			'/x/loyalty?rest_route=/wp/v2/users',
-			'/x/loyalty/points?a=1&rest_route=/wp/v2/users',
-			'/x/loyalty?%72est_route=/wp/v2/users',
-			'/x/loyalty?rest.route=/wp/v2/users',
-			'/x/loyalty?rest route=/wp/v2/users',
-			'/x/loyalty?rest_route[]=/wp/v2/users',
-			'/x/loyalty?REST_ROUTE=/wp/v2/users',
-			'/x/loyalty?_method=DELETE',
-			'/x/loyalty?_envelope=1',
-			'/x/loyalty/%3Frest_route=/wp/v2/users',
-			'/x/loyalty/a%252fb',
-			'/x/loyalty/a%0Ab',
-			'/x/loyalty/a%00',
-			'/x/loyalty#?rest_route=/wp/v2/users',
+			'/addons/x/loyalty?rest_route=/wp/v2/users',
+			'/addons/x/loyalty/points?a=1&rest_route=/wp/v2/users',
+			'/addons/x/loyalty?%72est_route=/wp/v2/users',
+			'/addons/x/loyalty?rest.route=/wp/v2/users',
+			'/addons/x/loyalty?rest route=/wp/v2/users',
+			'/addons/x/loyalty?rest_route[]=/wp/v2/users',
+			'/addons/x/loyalty?REST_ROUTE=/wp/v2/users',
+			'/addons/x/loyalty?_method=DELETE',
+			'/addons/x/loyalty?_envelope=1',
+			'/addons/x/loyalty/%3Frest_route=/wp/v2/users',
+			'/addons/x/loyalty/a%252fb',
+			'/addons/x/loyalty/a%0Ab',
+			'/addons/x/loyalty/a%00',
+			'/addons/x/loyalty#?rest_route=/wp/v2/users',
 		] ) {
 			expect( [ path, isOwnRoute( 'loyalty', path ) ] ).toEqual( [
 				path,
@@ -108,7 +119,7 @@ describe( 'a frame', () => {
 			source: FROM_FRAME,
 			id: 1,
 			kind: 'api',
-			payload: { method: 'GET', path: '/x/loyalty/points' },
+			payload: { method: 'GET', path: '/addons/x/loyalty/points' },
 		} );
 		await until( () => frame.received.length > 1 );
 
@@ -352,7 +363,7 @@ describe( 'a page the frame moves to (PLAN 968, 974)', () => {
 			source: FROM_FRAME,
 			id: 5,
 			kind: 'api',
-			payload: { method: 'GET', path: '/x/loyalty/points' },
+			payload: { method: 'GET', path: '/addons/x/loyalty/points' },
 		} );
 		await until(
 			() => ( apiFetch as unknown as jest.Mock ).mock.calls.length > asked

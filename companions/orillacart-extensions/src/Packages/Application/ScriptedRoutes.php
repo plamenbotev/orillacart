@@ -4,29 +4,25 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Rest\Access;
+use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Shared\Http\Routing\DynamicRoutes;
-use OrillaCart\Shared\Http\Routing\Route;
-use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Security\Capability;
 
 /**
  * The `route METHOD "/path" { who } fn(request)` declarations of the enabled extensions as REST routes
- * under `/x/<extension>/…`, through the same pipeline as the shop's own: authorization, nonce, guards, the change
- * log. A stopped extension keeps its routes, which answer 503, so a caller learns why rather than meeting a 404.
+ * under `/addons/x/<extension>/…`, on the shop's registry as any plugin's: authorization, nonce, guards, the change
+ * log are the shop's. A stopped extension keeps its routes, which answer 503, so a caller learns why rather than meeting a 404.
  *
  * @phpstan-type Declaration array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string}
  */
-final class ScriptedRoutes implements DynamicRoutes
+final class ScriptedRoutes
 {
+    /** Below the add-ons' routes of the shop's REST API: /addons/x/<extension>/…. */
     public const string PREFIX = '/x/';
-    /**
-     * The guard of the public routes that change something (design 74): the site's human check, which a captcha
-     * add-on answers, and no count of its own (TransientRateLimiter knows no such guard unless a site gives it a
-     * limit). The count is each extension's, in ScriptedRouteHandler.
-     */
-    public const string GUARD = 'extension_forms';
+    /** The paths the shop takes: of letters, digits, _, -, . and {names} that begin with a letter. */
+    private const string PATH = '#^(/([A-Za-z0-9_.-]|\{[A-Za-z][A-Za-z0-9_]{0,31}\})+)+\z#';
     /** Each extension's public routes that change something, per caller (ExtensionLimits has the limit). */
     public const string GUARD_PUBLIC = 'extension_public';
     /** A route that declares its own `limit`, counted alone. */
@@ -36,9 +32,6 @@ final class ScriptedRoutes implements DynamicRoutes
     /** The most a route's own `limit` may be, and the longest its `cache` is kept. */
     public const int MOST_LIMIT = 100000;
     public const int LONGEST_CACHE = 3600;
-    /** The action behind every scripted route, named as a string: it is in the Http layer, which this one does not use. */
-    public const string ACTION = 'OrillaCart\\Packages\\Http\\ScriptedRouteAction';
-
     /** @var array<string, array{LoadedPackage, Declaration}>|null by method and path */
     private ?array $handlers = null;
 
@@ -50,35 +43,26 @@ final class ScriptedRoutes implements DynamicRoutes
         return $this->packages->isStopped($slug);
     }
 
+    /**
+     * The routes of the enabled and the stopped extensions, as the shop's registry takes them.
+     *
+     * @return list<array{LoadedPackage, Route}>
+     */
     public function routes(): array
     {
-        // Read anew each time the REST routes register: an extension enabled since is in, one uninstalled is out.
+        // Read anew each time the shop asks what is registered: one enabled since is in, one uninstalled is out.
         $this->handlers = null;
         $routes = [];
         foreach ($this->handlers() as $key => [$loaded, $declaration]) {
             [$method, $path] = explode(' ', $key, 2);
-            $who = self::who($declaration);
-            try {
-                $routes[] = new RouteDefinition(
-                    self::ACTION,
-                    $path,
-                    [$method],
-                    match ($who) {
-                        'public' => Route::PUBLIC,
-                        'account' => Capability::ACCOUNT,
-                        default => self::rightOf($declaration),
-                    },
-                    'wp_rest',
-                    self::requirements($path),
-                    false,
-                    // A visitor's form passes the site's human check; reads and signed-in callers do not.
-                    $who === 'public' && $method !== 'GET' ? self::GUARD : null,
-                    $method !== 'GET',
-                );
-            } catch (\InvalidArgumentException $e) {
-                // One route the shop cannot take does not keep the site's REST API from registering.
-                $this->packages->failed($loaded->slug, \sprintf('The route %s %s cannot be registered: %s', $method, $declaration['name'] ?? '', $e->getMessage()));
-            }
+            $access = match (self::who($declaration)) {
+                'public' => Access::Anyone,
+                'account' => Access::Customer,
+                default => self::staffOf($declaration),
+            };
+            // A visitor's form passes the site's human check; the callers of one are counted extension by extension
+            // (ScriptedRouteHandler), reads and signed-in callers not at all.
+            $routes[] = [$loaded, new Route($method, $path, $access, keys: true, countsItself: $access === Access::Anyone && $method !== 'GET')];
         }
 
         return $routes;
@@ -130,6 +114,19 @@ final class ScriptedRoutes implements DynamicRoutes
         $right = \is_array($right) ? ($right['$spec'] ?? null) : $right;
 
         return (\is_string($right) ? Capability::named($right) : null) ?? Capability::MANAGE_SHOP;
+    }
+
+    /**
+     * The staff a route is for, by its `right`: only a right of the staff's, so that no word a script writes opens it
+     * to customers or visitors.
+     *
+     * @param array{props: array<string, mixed>, ...} $declaration
+     */
+    private static function staffOf(array $declaration): Access
+    {
+        $right = array_find(Access::cases(), static fn(Access $access): bool => Capability::named($access->value) === self::rightOf($declaration));
+
+        return $right ?? Access::FullManager;
     }
 
     /**
@@ -202,7 +199,17 @@ final class ScriptedRoutes implements DynamicRoutes
         return $value;
     }
 
+    /** Whether the shop can answer a route of this path. */
+    public static function takes(string $path): bool
+    {
+        preg_match_all('/\{(\w+)\}/', $path, $names);
+
+        return ($path === '/' || preg_match(self::PATH, $path) === 1) && array_unique($names[1]) === $names[1];
+    }
+
     /**
+     * Two paths that differ only in the names of their parts are one address: the first declared answers it.
+     *
      * @return array<string, array{LoadedPackage, Declaration}>
      */
     private function handlers(): array
@@ -211,6 +218,7 @@ final class ScriptedRoutes implements DynamicRoutes
             return $this->handlers;
         }
         $this->handlers = [];
+        $taken = [];
         foreach ($this->packages->loaded(PackageState::Stopped) as $loaded) {
             foreach ($loaded->manifest->ofKind('route') as $declaration) {
                 $method = strtoupper($declaration['words'][0] ?? 'GET');
@@ -218,25 +226,19 @@ final class ScriptedRoutes implements DynamicRoutes
                     continue;
                 }
                 $path = '/' . trim((string) $declaration['name'], '/');
-                if (preg_match('#^(/[A-Za-z0-9_{}.-]+)+$#', $path) !== 1 && $path !== '/') {
+                if (!self::takes($path)) {
                     continue;
                 }
-                $this->handlers[$method . ' ' . self::PREFIX . $loaded->slug . ($path === '/' ? '' : $path)] = [$loaded, $declaration];
+                $key = $method . ' ' . self::PREFIX . $loaded->slug . ($path === '/' ? '' : $path);
+                $address = (string) preg_replace('/\{\w+\}/', '{}', $key);
+                if (($taken[$address] ?? $key) !== $key) {
+                    continue;
+                }
+                $taken[$address] = $key;
+                $this->handlers[$key] = [$loaded, $declaration];
             }
         }
 
         return $this->handlers;
-    }
-
-    /**
-     * Every `{name}` in the path takes one segment.
-     *
-     * @return array<string, string>
-     */
-    private static function requirements(string $path): array
-    {
-        preg_match_all('/\{([A-Za-z_][A-Za-z0-9_]*)\}/', $path, $matches);
-
-        return array_fill_keys($matches[1], '[^/]+');
     }
 }

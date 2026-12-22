@@ -94,7 +94,7 @@ final class StartUpTest extends RestTestCase
         $this->start(1);
         self::assertNotNull($this->listed());
 
-        $disabled = $this->request('POST', '/extensions/start_up/disable', [], nonce: true);
+        $disabled = $this->request('POST', '/addons/extensions/start_up/disable', [], nonce: true);
         self::assertSame(200, $disabled->get_status(), (string) wp_json_encode($disabled->get_data()));
 
         self::assertNull($this->listed(), 'the list that says it runs is not believed');
@@ -143,8 +143,8 @@ final class StartUpTest extends RestTestCase
     {
         $this->enable();
         $this->start(1);
-        $ping = AtOnce::request('GET', '/x/start_up/ping', nonce: false);
-        $disable = AtOnce::request('POST', '/extensions/start_up/disable', user: $this->administrator);
+        $ping = AtOnce::request('GET', '/addons/x/start_up/ping', nonce: false);
+        $disable = AtOnce::request('POST', '/addons/extensions/start_up/disable', user: $this->administrator);
 
         $answers = AtOnce::together($ping, $disable, $ping, $ping, $ping);
 
@@ -173,8 +173,8 @@ final class StartUpTest extends RestTestCase
 
     private function enable(): void
     {
-        self::assertSame(201, $this->request('POST', '/extensions', ['id' => 'start_up', 'name' => 'Start up', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/extensions/start_up/enable', ['grant' => []], nonce: true);
+        self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'start_up', 'name' => 'Start up', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
+        $enabled = $this->request('POST', '/addons/extensions/start_up/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

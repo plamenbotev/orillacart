@@ -42,7 +42,7 @@ export interface TestResult {
 	recording?: ( Recording & { id: number | null } ) | null;
 }
 
-/** An answer of `POST /extensions/{id}/run`. */
+/** An answer of `POST /addons/extensions/{id}/run`. */
 export interface RunAnswer {
 	ok: boolean;
 	result: unknown;
@@ -100,7 +100,10 @@ export class Site {
 		files: Record< string, string >,
 		id?: string
 	): Promise< { findings: Finding[] } > {
-		return this.call( 'POST', '/script/check', { files, id } );
+		return this.call( 'POST', '/addons/extensions/script-check', {
+			files,
+			id,
+		} );
 	}
 
 	/**
@@ -111,7 +114,7 @@ export class Site {
 		files: Record< string, string > | null,
 		debug?: string
 	): Promise< { tests: TestResult[] } > {
-		return this.call( 'POST', `/extensions/${ id }/test`, {
+		return this.call( 'POST', `/addons/extensions/${ id }/test`, {
 			...( files === null ? {} : { files } ),
 			...( debug === undefined ? {} : { debug } ),
 		} );
@@ -119,7 +122,7 @@ export class Site {
 
 	/** Runs one of an extension's functions with a recording for the debugger. */
 	run( id: string, fn: string, args: unknown[] ): Promise< RunAnswer > {
-		return this.call( 'POST', `/extensions/${ id }/run`, {
+		return this.call( 'POST', `/addons/extensions/${ id }/run`, {
 			function: fn,
 			arguments: args,
 			debug: true,
@@ -129,7 +132,7 @@ export class Site {
 	recordings(
 		id: string
 	): Promise< { recordings: RecordingSummary[]; capture: unknown } > {
-		return this.call( 'GET', `/extensions/${ id }/recordings` );
+		return this.call( 'GET', `/addons/extensions/${ id }/recordings` );
 	}
 
 	recording(
@@ -138,16 +141,16 @@ export class Site {
 	): Promise< Omit< Recording, 'steps' > & { steps: unknown } > {
 		return this.call(
 			'GET',
-			`/extensions/${ id }/recordings/${ recording }`
+			`/addons/extensions/${ id }/recordings/${ recording }`
 		);
 	}
 
 	reference(): Promise< Reference > {
-		return this.call( 'GET', '/script-reference' );
+		return this.call( 'GET', '/addons/extensions/script-reference' );
 	}
 
 	extension( id: string ): Promise< Extension > {
-		return this.call( 'GET', `/extensions/${ id }` );
+		return this.call( 'GET', `/addons/extensions/${ id }` );
 	}
 
 	install(
@@ -155,7 +158,7 @@ export class Site {
 		name: string,
 		files: Record< string, string >
 	): Promise< Extension > {
-		return this.call( 'POST', '/extensions', { id, name, files } );
+		return this.call( 'POST', '/addons/extensions', { id, name, files } );
 	}
 
 	writeFile(
@@ -165,7 +168,7 @@ export class Site {
 	): Promise< Extension > {
 		return this.call(
 			'PUT',
-			`/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
+			`/addons/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
 			{ content }
 		);
 	}

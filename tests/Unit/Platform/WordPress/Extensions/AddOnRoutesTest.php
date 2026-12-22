@@ -8,10 +8,12 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\UploadedFile as SentFile;
 use OrillaCart\Extension\Assistant\AssistantText;
+use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
+use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
 use OrillaCart\Extension\Rest\UploadedFile;
@@ -21,6 +23,7 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnAnswers;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRoutes;
 use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Platform\WordPress\Security\TransientRateLimiter;
 use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\FileResponder;
@@ -67,6 +70,74 @@ final class AddOnRoutesTest extends TestCase
         self::assertSame([[false, false], [true, true], [true, false]], array_map(static fn(AddedRoute $route): array => [$route->definition->keys, $route->definition->changes], $routes));
     }
 
+    public function testAPathMayBeTheAddOnsNameAloneHoldDotsAndMixNamesIntoAPart(): void
+    {
+        $routes = $this->registered(static function (Registry $registry): void {
+            $registry->route(new Route('GET', '/bookings', Access::Anyone), static fn(): array => []);
+            $registry->route(new Route('GET', '/bookings/feed.xml', Access::Anyone), static fn(): array => []);
+            $registry->route(new Route('GET', '/bookings/{day}.{kind}', Access::Anyone), static fn(): array => []);
+        })->routes();
+
+        self::assertSame(['/addons/bookings', '/addons/bookings/feed.xml', '/addons/bookings/{day}.{kind}'], array_map(static fn(AddedRoute $route): string => $route->definition->path, $routes));
+    }
+
+    public function testARouteThatCountsItsCallersItselfStillKeepsRobotsOut(): void
+    {
+        $guards = [];
+        foreach ([false, true] as $itself) {
+            $guards[] = $this->registered(static fn(Registry $registry) => $registry->route(new Route('POST', '/bookings/ask', Access::Anyone, countsItself: $itself), static fn(): array => []))->routes()[0]->definition->guard;
+        }
+
+        self::assertSame([AddedRoute::GUARD, AddedRoute::GUARD_COUNTS_ITSELF], $guards);
+        self::assertArrayHasKey(AddedRoute::GUARD, TransientRateLimiter::limits());
+        self::assertArrayNotHasKey(AddedRoute::GUARD_COUNTS_ITSELF, TransientRateLimiter::limits());
+    }
+
+    public function testARefusalSaysItsStatusItsCodeAndMore(): void
+    {
+        $route = new Route('POST', '/bookings/ask', Access::Orders);
+        foreach ([
+            [new Refused('No room.'), [422, 'orillacart_addon_refused', 'No room.', []]],
+            [new Refused('Wait.', 429, 'bookings_busy', ['retry_after' => 60]), [429, 'bookings_busy', 'Wait.', ['retry_after' => 60]]],
+        ] as [$refused, $said]) {
+            try {
+                $this->called($route, static fn(): never => throw $refused);
+                self::fail('It answered.');
+            } catch (HttpException $e) {
+                self::assertSame($said, [$e->status, $e->errorCode, $e->getMessage(), $e->details]);
+            }
+        }
+    }
+
+    public function testARedirectMayGoToAHostTheAddOnNamesOverHttpsOnly(): void
+    {
+        $route = new Route('GET', '/bookings/onward', Access::Anyone);
+        $onward = fn(string $url): string => $this->called($route, static fn(): Answer => Answer::redirect($url, hosts: ['Pay.example.com']))->getHeaderLine('Location');
+
+        self::assertSame('https://pay.example.com/7?a=b', $onward('https://pay.example.com/7?a=b'));
+        foreach (['http://pay.example.com/', 'https://pay.example.com.evil.example/', 'https://evil.example\\@pay.example.com/', "https://pay.example.com/\n", 'https://evil.example/', 'javascript://pay.example.com/'] as $url) {
+            try {
+                $onward($url);
+                self::fail("It sent the visitor on to {$url}.");
+            } catch (\LogicException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAToolMayTakeTheRoutesFileAndRunCode(): void
+    {
+        $routes = $this->registered(static function (Registry $registry): void {
+            $registry->route(new Route('POST', '/bookings/import', Access::Orders), static fn(): null => null, new Tool('bookings_import', 'Import', 'Imports a file.', risk: AssistantTool::CODE, file: true));
+        })->routes();
+        $tool = $routes[0]->tool?->tool;
+
+        self::assertNotNull($tool);
+        self::assertTrue($tool->file);
+        self::assertSame([AssistantTool::CODE, null], [$tool->risk, $tool->input]);
+        self::assertNotSame([], $tool->inputSchema['properties']);
+    }
+
     /** @return iterable<string, array{Route, ?Tool}> */
     public static function wrong(): iterable
     {
@@ -75,6 +146,10 @@ final class AddOnRoutesTest extends TestCase
         yield 'a pattern that names a group' => [new Route('GET', '/bookings/{id}', Access::Orders, patterns: ['id' => '(?<id>a)']), null];
         yield 'a pattern with the shop\'s delimiter' => [new Route('GET', '/bookings/{id}', Access::Orders, patterns: ['id' => 'a@b']), null];
         yield 'a part with the name of the shop\'s own' => [new Route('GET', '/bookings/{_orillacart_via}', Access::Orders), null];
+        yield 'a read that counts its callers itself' => [new Route('GET', '/bookings/days', Access::Anyone, countsItself: true), null];
+        yield 'a staff route that counts its callers itself' => [new Route('POST', '/bookings/days', Access::Orders, countsItself: true), null];
+        yield 'a path of two slashes' => [new Route('GET', '/bookings//days', Access::Orders), null];
+        yield 'a read that takes a file' => [new Route('GET', '/bookings/days', Access::Orders), new Tool('bookings_days', 'Days', 'Lists the days.', file: true)];
         yield 'a tool of a visitor\'s route' => [new Route('GET', '/bookings/days', Access::Anyone), new Tool('bookings_days', 'Days', 'Lists the days.')];
         yield 'a tool without the add-on\'s name' => [new Route('GET', '/bookings/days', Access::Orders), new Tool('days', 'Days', 'Lists the days.')];
         yield 'a tool of an unknown risk' => [new Route('POST', '/bookings/days', Access::Orders), new Tool('bookings_days', 'Days', 'Adds a day.', risk: 'some')];
@@ -285,7 +360,6 @@ final class AddOnRoutesTest extends TestCase
             new AddOnRoutes($registry),
             new CountingRateLimiter(),
             new FakeAuthorization($loggedIn),
-            $json,
             new AddOnAnswers($json, new FileResponder($psr17, $psr17), new RedirectResponder($psr17), $targets),
             $scope,
         )->handle($request);

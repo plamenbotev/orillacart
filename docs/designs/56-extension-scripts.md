@@ -141,7 +141,7 @@ change, versioned with `Extension\Version` as the add-on API is.
 
 ## Endpoints and pages
 
-A `route` declares a method, a path under the extension's own prefix (`/orillacart/v1/x/<extension>/…`), who may
+A `route` declares a method, a path under the extension's own prefix (`/orillacart/v1/addons/x/<extension>/…`), who may
 call it (`public`, `account`, `manager`) and a handler. The shop makes a real `RouteDefinition` from it, so the
 route goes through the same HttpKernel pipeline as the plugin's own: authorization, CSRF nonce for browsers, API
 keys and OAuth for apps, the `GuardMiddleware` rate limits (an extension's routes share one guard with a default of
@@ -250,7 +250,7 @@ test's settings only (never the saved ones, so no stored secret reaches a test),
 a transaction rolled back afterwards, and takes the object declarations from the manifest under test, so a draft's
 tests run against the real objects and fields and leave nothing. The shop's functions hold to what was granted at
 enabling (nothing for a draft or a disabled extension); the stand-ins answer for what the `needs` declare. A read-only
-caller tests the saved files only. `POST /extensions/{id}/test` runs the saved files or the `files` sent, for the editor's buffers and VS Code;
+caller tests the saved files only. `POST /addons/extensions/{id}/test` runs the saved files or the `files` sent, for the editor's buffers and VS Code;
 `wp orillacart script test` runs a file. The language gained `assert test, message?` (kind `assertion`, the line in
 its data), `fail` as a value, and line ends as separators in lists and maps.
 
@@ -263,7 +263,7 @@ tool (`ScriptedRouteToolSource`), `x_<slug>_<method>_<path>` unless `tool: false
 `title`, `description`, `input` and `risk`, run through the same handler as a REST call with the caller as the
 manager. A `templates/<name>` file that overrides one of the shop's templates records the original's hash when
 saved (`PluginTemplates`), the file view says what it overrides and whether it is stale, and
-`GET /extensions/{id}/files/{path}/original` gives the shop's source for the diff the editor draws.
+`GET /addons/extensions/{id}/files/{path}/original` gives the shop's source for the diff the editor draws.
 
 ## Where it runs
 
@@ -291,7 +291,7 @@ a package as a zip with a checksum; the log of its runs with budgets used.
 
 **The editor** (PLAN 335, 336) is CodeMirror with a stream grammar for the language and Twig and HTML modes for
 templates. The compiler on the server stays the only parser: as the manager types, the buffer and the package's
-other files go to `POST /script/check`, a stateless route that answers each finding with its file, line and
+other files go to `POST /addons/extensions/script-check`, a stateless route that answers each finding with its file, line and
 column, and the editor underlines them; completion and hover come from `GET /script-reference`, which lists every
 host function with arity, summary and permission, the filters, tests, keywords and slots, plus the names the
 buffer declares (`let`, parameters, top-level functions, the extension's object kinds for `objects.<kind>.…`).

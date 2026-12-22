@@ -59,7 +59,7 @@ the save's check does, as it refuses any template that does not compile.
   with where each stands (`main.ocs, line 12`, `settings: merchant_id, label`, `templates/support.html.twig`).
 - **The Extensions screen** has a Translations section on a site in several languages: each word with a field per
   other language (as many as the language has forms for a plural), saved together with
-  `PUT /extensions/{id}/translations`; `GET` gives the words, the languages with their plural forms, and what is
+  `PUT /addons/extensions/{id}/translations`; `GET` gives the words, the languages with their plural forms, and what is
   translated. Both are assistant tools, as every manager route is.
 - **WPML**: each extension is a string package (`ExtensionPackages`), registered when its files are saved,
   imported or restored, removed when it is uninstalled, its translators' work pulled back as other packages' is.

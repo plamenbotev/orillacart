@@ -26,11 +26,12 @@ const EDITOR = `document.getElementById('editor').innerHTML = '<button id="set">
 document.getElementById('set').addEventListener('click', () => window.orillacart.block.set({ heading: 'From the frame', nope: 'kept out' }));`;
 
 test.beforeAll( async ( { requestUtils } ) => {
-	await remove( requestUtils, '/orillacart/v1/extensions/panels' ).catch(
-		() => undefined
-	);
+	await remove(
+		requestUtils,
+		'/orillacart/v1/addons/extensions/panels'
+	).catch( () => undefined );
 	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
+		path: '/orillacart/v1/addons/extensions',
 		method: 'POST',
 		data: {
 			id: 'panels',
@@ -44,7 +45,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/panels/enable',
+		path: '/orillacart/v1/addons/extensions/panels/enable',
 		method: 'POST',
 		data: { grant: [ 'assets' ] },
 	} );
@@ -61,7 +62,7 @@ test.afterAll( async ( { requestUtils } ) => {
 	) ) {
 		await remove( requestUtils, `/wp/v2/pages/${ id }?force=true` );
 	}
-	await remove( requestUtils, '/orillacart/v1/extensions/panels' );
+	await remove( requestUtils, '/orillacart/v1/addons/extensions/panels' );
 } );
 
 test( "an extension's block is edited in its frame, holds blocks, and brings no script to the page", async ( {

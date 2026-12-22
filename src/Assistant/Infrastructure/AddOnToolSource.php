@@ -99,7 +99,7 @@ final class AddOnToolSource implements ToolSource
             !self::prefixed($name, $tool->addOn()) => 'its name does not start with its add-on\'s prefix (' . implode(' or ', self::prefixes($tool->addOn())) . ')',
             isset($this->taken()[$name]) => 'the shop has a tool of that name',
             ($tool->inputSchema()['type'] ?? null) !== 'object' => 'its input schema is not an object schema',
-            $tool->risk() !== null && !\in_array($tool->risk(), Tool::RISKS, true) => 'its risk is not one of ' . implode(', ', Tool::RISKS),
+            $tool->risk() !== null && $tool->risk() !== Tool::CODE && !\in_array($tool->risk(), Tool::RISKS, true) => 'its risk is not one of ' . implode(', ', Tool::RISKS),
             trim($tool->description()) === '' => 'it has no description',
             default => null,
         };

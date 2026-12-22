@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 document.getElementById('wrap').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const answer = await orillacart.api('POST', '/x/gifts/wrap', Object.fromEntries(new FormData(event.target)));
+  const answer = await orillacart.api('POST', '/addons/x/gifts/wrap', Object.fromEntries(new FormData(event.target)));
   say(answer.data.paper);
 });
 document.getElementById('add').addEventListener('click', async () => {
@@ -58,11 +58,12 @@ let film: number;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	shop = await setUpShop( requestUtils );
-	await remove( requestUtils, '/orillacart/v1/extensions/gifts' ).catch(
-		() => undefined
-	);
+	await remove(
+		requestUtils,
+		'/orillacart/v1/addons/extensions/gifts'
+	).catch( () => undefined );
 	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions',
+		path: '/orillacart/v1/addons/extensions',
 		method: 'POST',
 		data: {
 			id: 'gifts',
@@ -79,7 +80,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	await requestUtils.rest( {
-		path: '/orillacart/v1/extensions/gifts/enable',
+		path: '/orillacart/v1/addons/extensions/gifts/enable',
 		method: 'POST',
 		data: { grant: [ 'assets', 'embed:player.example' ] },
 	} );
@@ -120,7 +121,7 @@ test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, `/wp/v2/pages/${ paying }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ plain }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ film }?force=true` );
-	await remove( requestUtils, '/orillacart/v1/extensions/gifts' );
+	await remove( requestUtils, '/orillacart/v1/addons/extensions/gifts' );
 	await tearDownShop( requestUtils );
 } );
 

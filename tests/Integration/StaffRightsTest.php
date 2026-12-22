@@ -32,8 +32,8 @@ final class StaffRightsTest extends RestTestCase
         Capability::VIEW_REPORTS => ['GET', '/reports/sales'],
         Capability::VIEW_SETTINGS => ['GET', '/settings'],
         Capability::SETTINGS => ['DELETE', '/forms/999999'],
-        Capability::VIEW_EXTENSIONS => ['GET', '/extensions'],
-        Capability::EXTENSIONS => ['DELETE', '/extensions/no_such_extension'],
+        Capability::VIEW_EXTENSIONS => ['GET', '/addons/extensions'],
+        Capability::EXTENSIONS => ['DELETE', '/addons/extensions/no_such_extension'],
         Capability::MANAGE_SHOP => ['GET', '/change-log'],
     ];
 
@@ -103,8 +103,8 @@ final class StaffRightsTest extends RestTestCase
         try {
             $this->actAs('orillacart_test_extension_onlooker');
 
-            self::assertSame(200, $this->request('GET', '/extensions')->get_status());
-            foreach (['/extensions/no_such_extension/recordings', '/extensions/no_such_extension/recordings/1', '/extensions/no_such_extension/runs', '/extensions/no_such_extension/data'] as $route) {
+            self::assertSame(200, $this->request('GET', '/addons/extensions')->get_status());
+            foreach (['/addons/extensions/no_such_extension/recordings', '/addons/extensions/no_such_extension/recordings/1', '/addons/extensions/no_such_extension/runs', '/addons/extensions/no_such_extension/data'] as $route) {
                 self::assertSame(403, $this->request('GET', $route)->get_status(), $route);
             }
         } finally {
@@ -244,26 +244,26 @@ final class StaffRightsTest extends RestTestCase
             OCS;
         $this->actAs('administrator');
         try {
-            self::assertSame(201, $this->request('POST', '/extensions', ['id' => 'desk', 'name' => 'Desk', 'files' => ['main.ocs' => $script, 'templates/slips.html' => '<p>{{#manager}}yes{{/manager}}{{^manager}}no{{/manager}}</p>']], nonce: true)->get_status());
-            $enabled = $this->request('POST', '/extensions/desk/enable', [], nonce: true);
+            self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'desk', 'name' => 'Desk', 'files' => ['main.ocs' => $script, 'templates/slips.html' => '<p>{{#manager}}yes{{/manager}}{{^manager}}no{{/manager}}</p>']], nonce: true)->get_status());
+            $enabled = $this->request('POST', '/addons/extensions/desk/enable', [], nonce: true);
             self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
-            $GLOBALS['wp_rest_server'] = null;
+            self::readScriptedRoutes();
 
             $this->actAs(ShopCapabilities::ORDER_DESK);
-            $slips = $this->data($this->request('GET', '/x/desk/slips'));
+            $slips = $this->data($this->request('GET', '/addons/x/desk/slips'));
             self::assertFalse($slips['manager'], 'an order desk is no full manager');
             self::assertIsArray($slips['rights']);
             self::assertContains('orders', $slips['rights']);
             self::assertContains('view_customers', $slips['rights']);
             self::assertNotContains('refunds', $slips['rights']);
-            self::assertSame(200, $this->request('POST', '/x/desk/slips', [], nonce: true)->get_status());
-            self::assertSame(403, $this->request('POST', '/x/desk/prices', [], nonce: true)->get_status(), 'the catalog is not the desk\'s');
-            self::assertSame(403, $this->request('GET', '/x/desk/all')->get_status(), 'a route that names no right is a full manager\'s');
+            self::assertSame(200, $this->request('POST', '/addons/x/desk/slips', [], nonce: true)->get_status());
+            self::assertSame(403, $this->request('POST', '/addons/x/desk/prices', [], nonce: true)->get_status(), 'the catalog is not the desk\'s');
+            self::assertSame(403, $this->request('GET', '/addons/x/desk/all')->get_status(), 'a route that names no right is a full manager\'s');
 
             // Looking is not changing.
             $this->actAs(ShopCapabilities::BOOKKEEPER);
-            self::assertSame(200, $this->request('GET', '/x/desk/slips')->get_status());
-            self::assertSame(403, $this->request('POST', '/x/desk/slips', [], nonce: true)->get_status());
+            self::assertSame(200, $this->request('GET', '/addons/x/desk/slips')->get_status());
+            self::assertSame(403, $this->request('POST', '/addons/x/desk/slips', [], nonce: true)->get_status());
 
             // The tools follow: the desk's assistant is offered the one of its right.
             $this->actAs(ShopCapabilities::ORDER_DESK);
@@ -283,8 +283,8 @@ final class StaffRightsTest extends RestTestCase
             self::assertSame(['orillacart-x-desk-slips' => Capability::VIEW_ORDERS, 'orillacart-x-desk-owner' => Capability::MANAGE_SHOP], $this->addOnScreens());
         } finally {
             $this->actAs('administrator');
-            $this->request('DELETE', '/extensions/desk', nonce: true);
-            $GLOBALS['wp_rest_server'] = null;
+            $this->request('DELETE', '/addons/extensions/desk', nonce: true);
+            self::readScriptedRoutes();
         }
     }
 

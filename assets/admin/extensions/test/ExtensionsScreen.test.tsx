@@ -97,7 +97,7 @@ function serve(
 			return answer;
 		}
 		if (
-			request.path === '/orillacart/v1/extensions' &&
+			request.path === '/orillacart/v1/addons/extensions' &&
 			request.method === undefined
 		) {
 			return Promise.resolve( {
@@ -106,7 +106,9 @@ function serve(
 				],
 			} );
 		}
-		if ( request.path === '/orillacart/v1/script-reference' ) {
+		if (
+			request.path === '/orillacart/v1/addons/extensions/script-reference'
+		) {
 			return Promise.resolve( {
 				language: '',
 				declarations: {},
@@ -118,10 +120,14 @@ function serve(
 				templates: {},
 			} );
 		}
-		if ( request.path === '/orillacart/v1/script/check' ) {
+		if (
+			request.path === '/orillacart/v1/addons/extensions/script-check'
+		) {
 			return Promise.resolve( { findings: [] } );
 		}
-		if ( request.path === '/orillacart/v1/extensions/greeter/versions' ) {
+		if (
+			request.path === '/orillacart/v1/addons/extensions/greeter/versions'
+		) {
 			return Promise.resolve( {
 				versions: [
 					{
@@ -143,7 +149,9 @@ function serve(
 				],
 			} );
 		}
-		if ( request.path === '/orillacart/v1/extensions/greeter/runs' ) {
+		if (
+			request.path === '/orillacart/v1/addons/extensions/greeter/runs'
+		) {
 			return Promise.resolve( {
 				runs: [
 					{
@@ -157,20 +165,26 @@ function serve(
 			} );
 		}
 		if (
-			request.path === '/orillacart/v1/extensions/greeter/recordings' &&
+			request.path ===
+				'/orillacart/v1/addons/extensions/greeter/recordings' &&
 			request.method === undefined
 		) {
 			return Promise.resolve( { recordings: [], capture: null } );
 		}
 		if (
-			request.path === '/orillacart/v1/extensions/greeter/translations'
+			request.path ===
+			'/orillacart/v1/addons/extensions/greeter/translations'
 		) {
 			return Promise.resolve( { languages: [], words: [] } );
 		}
-		if ( request.path === '/orillacart/v1/extensions/greeter' ) {
+		if ( request.path === '/orillacart/v1/addons/extensions/greeter' ) {
 			return Promise.resolve( greeter );
 		}
-		if ( request.path.startsWith( '/orillacart/v1/extensions/greeter/' ) ) {
+		if (
+			request.path.startsWith(
+				'/orillacart/v1/addons/extensions/greeter/'
+			)
+		) {
 			return Promise.resolve( greeter );
 		}
 		return Promise.reject( new Error( 'unexpected ' + request.path ) );
@@ -208,7 +222,7 @@ describe( 'ExtensionsScreen', () => {
 	it( 'saves a file and shows the findings the check returns', async () => {
 		serve( ( { path, method, data } ) =>
 			method === 'PUT' &&
-			path === '/orillacart/v1/extensions/greeter/files/main.ocs'
+			path === '/orillacart/v1/addons/extensions/greeter/files/main.ocs'
 				? Promise.resolve( {
 						...greeter,
 						files: [
@@ -261,7 +275,8 @@ describe( 'ExtensionsScreen', () => {
 			],
 		};
 		serve( ( { path, method } ) =>
-			method === undefined && path === '/orillacart/v1/extensions/greeter'
+			method === undefined &&
+			path === '/orillacart/v1/addons/extensions/greeter'
 				? Promise.resolve( twoFiles )
 				: undefined
 		);
@@ -318,7 +333,7 @@ describe( 'ExtensionsScreen', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Add file' } ) );
 		await waitFor( () =>
 			expect( mockedFetch ).toHaveBeenCalledWith( {
-				path: '/orillacart/v1/extensions/greeter/files/more.ocs',
+				path: '/orillacart/v1/addons/extensions/greeter/files/more.ocs',
 				method: 'PUT',
 				data: { content: '', new: true },
 			} )
@@ -330,7 +345,7 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method, data } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/test'
+				path === '/orillacart/v1/addons/extensions/greeter/test'
 			) {
 				sent = data;
 				return Promise.resolve( {
@@ -400,7 +415,7 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method, data } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/test'
+				path === '/orillacart/v1/addons/extensions/greeter/test'
 			) {
 				sent = data;
 				const debugged =
@@ -465,7 +480,7 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method, data } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/run'
+				path === '/orillacart/v1/addons/extensions/greeter/run'
 			) {
 				sent = data;
 				return Promise.resolve( {
@@ -510,7 +525,7 @@ describe( 'ExtensionsScreen', () => {
 		const asked: string[] = [];
 		let capture: unknown = null;
 		serve( ( { path, method, data } ) => {
-			const base = '/orillacart/v1/extensions/greeter';
+			const base = '/orillacart/v1/addons/extensions/greeter';
 			if ( path === `${ base }/recordings` && method === undefined ) {
 				return Promise.resolve( {
 					recordings: [
@@ -578,8 +593,8 @@ describe( 'ExtensionsScreen', () => {
 			await screen.findByText( 'Recording deleted.', TOAST )
 		).toBeVisible();
 		expect( asked ).toEqual( [
-			'GET /orillacart/v1/extensions/greeter/recordings/7',
-			'DELETE /orillacart/v1/extensions/greeter/recordings/7',
+			'GET /orillacart/v1/addons/extensions/greeter/recordings/7',
+			'DELETE /orillacart/v1/addons/extensions/greeter/recordings/7',
 		] );
 
 		expect(
@@ -612,7 +627,8 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/versions/1/restore'
+				path ===
+					'/orillacart/v1/addons/extensions/greeter/versions/1/restore'
 			) {
 				restored = path;
 				return Promise.resolve( greeter );
@@ -635,7 +651,7 @@ describe( 'ExtensionsScreen', () => {
 			await screen.findByText( 'Version 1 restored.', TOAST )
 		).toBeVisible();
 		expect( restored ).toBe(
-			'/orillacart/v1/extensions/greeter/versions/1/restore'
+			'/orillacart/v1/addons/extensions/greeter/versions/1/restore'
 		);
 
 		expect( screen.getByText( 'console: greet' ) ).toBeVisible();
@@ -710,7 +726,9 @@ describe( 'ExtensionsScreen', () => {
 			],
 		};
 		serve( ( { path, method, data } ) => {
-			if ( path === '/orillacart/v1/extensions/greeter/translations' ) {
+			if (
+				path === '/orillacart/v1/addons/extensions/greeter/translations'
+			) {
 				if ( method === 'PUT' ) {
 					saved = data;
 				}
@@ -761,7 +779,7 @@ describe( 'ExtensionsScreen', () => {
 		let sent: unknown = null;
 		serve( ( { path, method, ...rest } ) => {
 			if (
-				path === '/orillacart/v1/extensions/upload' &&
+				path === '/orillacart/v1/addons/extensions/upload' &&
 				method === 'POST'
 			) {
 				sent = ( rest as { body?: FormData } ).body?.get( 'file' );
@@ -800,7 +818,7 @@ describe( 'ExtensionsScreen', () => {
 				return undefined;
 			}
 			sent.push( path );
-			if ( path === '/orillacart/v1/extensions/upload' ) {
+			if ( path === '/orillacart/v1/addons/extensions/upload' ) {
 				return Promise.reject( {
 					code: 'orillacart_extension_installed',
 					message: 'An extension with the id "greeter" is installed.',
@@ -854,10 +872,10 @@ describe( 'ExtensionsScreen', () => {
 		);
 		await waitFor( () => expect( sent ).toHaveLength( 4 ) );
 		expect( sent ).toEqual( [
-			'/orillacart/v1/extensions/upload',
-			'/orillacart/v1/extensions/greeter/upload',
-			'/orillacart/v1/extensions/upload',
-			'/orillacart/v1/extensions/greeter/upload?keep_secrets=1',
+			'/orillacart/v1/addons/extensions/upload',
+			'/orillacart/v1/addons/extensions/greeter/upload',
+			'/orillacart/v1/addons/extensions/upload',
+			'/orillacart/v1/addons/extensions/greeter/upload?keep_secrets=1',
 		] );
 	} );
 
@@ -866,7 +884,7 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method, data } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/enable'
+				path === '/orillacart/v1/addons/extensions/greeter/enable'
 			) {
 				granted = ( data as { grant: string[] } ).grant;
 				return Promise.resolve( {
@@ -908,7 +926,7 @@ describe( 'ExtensionsScreen', () => {
 		serve( ( { path, method } ) => {
 			if (
 				method === 'POST' &&
-				path === '/orillacart/v1/extensions/greeter/enable'
+				path === '/orillacart/v1/addons/extensions/greeter/enable'
 			) {
 				return Promise.resolve( {
 					...greeter,

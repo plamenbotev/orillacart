@@ -74,22 +74,22 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/dbg', nonce: true);
-        $installed = $this->request('POST', '/extensions', ['id' => 'dbg', 'name' => 'Debugged', 'files' => self::FILES], nonce: true);
+        $this->request('DELETE', '/addons/extensions/dbg', nonce: true);
+        $installed = $this->request('POST', '/addons/extensions', ['id' => 'dbg', 'name' => 'Debugged', 'files' => self::FILES], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $saved = $this->request('PUT', '/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1']], nonce: true);
+        $saved = $this->request('PUT', '/addons/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1']], nonce: true);
         self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
     }
 
     protected function tearDown(): void
     {
-        $this->request('DELETE', '/extensions/dbg', nonce: true);
+        $this->request('DELETE', '/addons/extensions/dbg', nonce: true);
         parent::tearDown();
     }
 
     public function testATestDebuggedLeavesARecordingWithItsLinesStackAndNoSecret(): void
     {
-        $answer = $this->request('POST', '/extensions/dbg/test', ['debug' => 'refuses big ones'], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/dbg/test', ['debug' => 'refuses big ones'], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $tests = self::rows($answer->get_data(), 'tests');
         $byName = array_column($tests, null, 'name');
@@ -112,19 +112,19 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(['error', 'Failed with error: too much: 9', 'price.ocs', 4], [$last['k'], $last['message'], $last['file'], $last['line']]);
 
         // Kept, listed, opened and removed.
-        $listed = $this->request('GET', '/extensions/dbg/recordings')->get_data();
+        $listed = $this->request('GET', '/addons/extensions/dbg/recordings')->get_data();
         $first = self::rows($listed, 'recordings')[0];
         self::assertSame([$recording['id'], 'test', 'test "refuses big ones"', 'error'], [$first['id'], $first['source'], $first['what'], $first['outcome']]);
-        $opened = $this->request('GET', '/extensions/dbg/recordings/' . $recording['id'])->get_data();
+        $opened = $this->request('GET', '/addons/extensions/dbg/recordings/' . $recording['id'])->get_data();
         self::assertIsArray($opened);
         self::assertSame($steps, self::rows($opened, 'steps'));
-        self::assertSame(200, $this->request('DELETE', '/extensions/dbg/recordings/' . $recording['id'], nonce: true)->get_status());
-        self::assertSame(404, $this->request('GET', '/extensions/dbg/recordings/' . $recording['id'])->get_status());
+        self::assertSame(200, $this->request('DELETE', '/addons/extensions/dbg/recordings/' . $recording['id'], nonce: true)->get_status());
+        self::assertSame(404, $this->request('GET', '/addons/extensions/dbg/recordings/' . $recording['id'])->get_status());
     }
 
     public function testAnAgentDebugsATestSummedUp(): void
     {
-        $answer = $this->request('POST', '/extensions/dbg/debug', ['test' => 'refuses big ones'], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/dbg/debug', ['test' => 'refuses big ones'], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $summary = $answer->get_data();
         self::assertIsArray($summary);
@@ -132,12 +132,12 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(9, (array) $summary['variables'] === [] ? null : ((array) $summary['variables'])['unit']);
         self::assertIsArray($summary['path']);
         self::assertSame('price.ocs:4', end($summary['path']));
-        self::assertSame(404, $this->request('POST', '/extensions/dbg/debug', ['test' => 'no such'], nonce: true)->get_status());
+        self::assertSame(404, $this->request('POST', '/addons/extensions/dbg/debug', ['test' => 'no such'], nonce: true)->get_status());
     }
 
     public function testAConsoleRunDebuggedAndTheRunsLogSaysWhere(): void
     {
-        $answer = $this->request('POST', '/extensions/dbg/run', ['function' => 'total', 'arguments' => [[['unit' => 5, 'qty' => 2]]], 'debug' => true], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'total', 'arguments' => [[['unit' => 5, 'qty' => 2]]], 'debug' => true], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $run = $answer->get_data();
         self::assertIsArray($run);
@@ -145,7 +145,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame([['fn' => 'price', 'file' => 'price.ocs', 'line' => 4], ['fn' => 'total', 'file' => 'main.ocs', 'line' => 6]], $run['stack']);
         self::assertSame('console: total', self::map($run['recording'])['what']);
 
-        $runs = $this->request('GET', '/extensions/dbg/runs')->get_data();
+        $runs = $this->request('GET', '/addons/extensions/dbg/runs')->get_data();
         self::assertSame('too much: 10 (at price.ocs:4 in price, from main.ocs:6 in total)', self::rows($runs, 'runs')[0]['message'], 'every failure in the log says where it happened');
     }
 
@@ -153,17 +153,17 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
     {
         $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
-        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
 
-        $console = (string) wp_json_encode($this->request('POST', '/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)->get_data(), JSON_UNESCAPED_UNICODE);
+        $console = (string) wp_json_encode($this->request('POST', '/addons/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)->get_data(), JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('refused with •••', $console, 'the console says what failed');
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
         $manager = get_current_user_id();
         wp_set_current_user(0);
-        $this->request('GET', '/x/dbg/leak');
+        $this->request('GET', '/addons/x/dbg/leak');
         wp_set_current_user($manager);
 
-        $runs = self::rows($this->request('GET', '/extensions/dbg/runs')->get_data(), 'runs');
+        $runs = self::rows($this->request('GET', '/addons/extensions/dbg/runs')->get_data(), 'runs');
         self::assertSame(['route GET /leak', 'console: leak'], \array_slice(array_column($runs, 'what'), 0, 2));
         $written = (string) wp_json_encode($runs, JSON_UNESCAPED_UNICODE) . $console;
         self::assertStringNotContainsString('tok-secret-1', $written);
@@ -176,15 +176,15 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testATokenARunRenewsIsHiddenInItsLaterLines(): void
     {
         $this->expectOutputRegex('/^(?![\s\S]*fresh-access-0042)[\s\S]*Extension dbg: renewed to •••/');
-        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
 
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
         $manager = get_current_user_id();
         wp_set_current_user(0);
-        self::assertSame(200, $this->request('GET', '/x/dbg/renew')->get_status());
+        self::assertSame(200, $this->request('GET', '/addons/x/dbg/renew')->get_status());
         wp_set_current_user($manager);
 
-        $runs = (string) wp_json_encode(self::rows($this->request('GET', '/extensions/dbg/runs')->get_data(), 'runs'), JSON_UNESCAPED_UNICODE);
+        $runs = (string) wp_json_encode(self::rows($this->request('GET', '/addons/extensions/dbg/runs')->get_data(), 'runs'), JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('renewed to •••', $runs);
         self::assertStringNotContainsString('fresh-access-0042', $runs);
     }
@@ -195,15 +195,15 @@ final class ExtensionDebuggingTest extends RestTestCase
      */
     public function testARecordingHidesTheRunningFilesSecretsAndThoseReadAsNumbers(): void
     {
-        $this->request('PUT', '/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1', 'access_key' => 'live-access-9876', 'pin' => '48213']], nonce: true);
-        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        $this->request('PUT', '/addons/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1', 'access_key' => 'live-access-9876', 'pin' => '48213']], nonce: true);
+        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
         $edited = str_replace('access_key: secret { label: "Access key", goes_with: [] }', 'region: text { label: "Region" }', self::FILES['main.ocs']);
-        self::assertSame(200, $this->request('PUT', '/extensions/dbg/files/main.ocs', ['content' => $edited], nonce: true)->get_status());
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/dbg/files/main.ocs', ['content' => $edited], nonce: true)->get_status());
 
-        $answer = $this->request('POST', '/extensions/dbg/run', ['function' => 'use_key', 'arguments' => [], 'debug' => true], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'use_key', 'arguments' => [], 'debug' => true], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $recording = self::map(self::map($answer->get_data())['recording']);
-        $kept = (string) wp_json_encode($this->request('GET', '/extensions/dbg/recordings/' . self::text($recording['id']))->get_data());
+        $kept = (string) wp_json_encode($this->request('GET', '/addons/extensions/dbg/recordings/' . self::text($recording['id']))->get_data());
 
         foreach ([(string) wp_json_encode($recording), $kept] as $written) {
             self::assertStringContainsString('"key"', $written, 'the variables are recorded');
@@ -216,14 +216,14 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);
-        $run = self::map($this->request('POST', '/extensions/dbg/run', ['function' => 'greet', 'arguments' => ['a@example.com'], 'debug' => true], nonce: true)->get_data());
+        $run = self::map($this->request('POST', '/addons/extensions/dbg/run', ['function' => 'greet', 'arguments' => ['a@example.com'], 'debug' => true], nonce: true)->get_data());
         $id = self::text(self::map($run['recording'])['id']);
-        self::assertSame(200, $this->request('GET', '/extensions/dbg/recordings/' . $id)->get_status());
+        self::assertSame(200, $this->request('GET', '/addons/extensions/dbg/recordings/' . $id)->get_status());
 
         // No other recording was saved since and the day's task has not run: it is gone all the same (PLAN 881).
         $wpdb->query((string) $wpdb->prepare('UPDATE %i SET recorded_at = %s WHERE id = %d', $wpdb->prefix . 'orillacart_extension_recordings', gmdate('Y-m-d H:i:s', time() - 25 * 3600), (int) $id));
-        self::assertSame(404, $this->request('GET', '/extensions/dbg/recordings/' . $id)->get_status());
-        self::assertSame([], self::rows($this->request('GET', '/extensions/dbg/recordings')->get_data(), 'recordings'));
+        self::assertSame(404, $this->request('GET', '/addons/extensions/dbg/recordings/' . $id)->get_status());
+        self::assertSame([], self::rows($this->request('GET', '/addons/extensions/dbg/recordings')->get_data(), 'recordings'));
     }
 
     public function testWhatARunLeftOfAnErasedPersonIsForgotten(): void
@@ -232,7 +232,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
         // The third address holds the erased one inside it, and is another person's.
         foreach (['Erased.Person@example.com', 'stays@example.com', 'xerased.person@example.com'] as $email) {
-            self::assertSame(200, $this->request('POST', '/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
+            self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
             $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'dbg', 'job' => 'remind', 'payload' => ['email' => $email]], 'remind-' . $email, new \DateTimeImmutable('+1 day'));
         }
         self::assertSame(3, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
@@ -258,7 +258,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertStringContainsString('asked for a quote', $exported, 'the export holds the record that holds their email');
         self::assertStringNotContainsString('xerased.person', $exported);
 
-        self::assertStringContainsString('no mailbox for Erased.Person@example.com', (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data()));
+        self::assertStringContainsString('no mailbox for Erased.Person@example.com', (string) wp_json_encode($this->request('GET', '/addons/extensions/dbg/runs')->get_data()));
 
         // The email as the request for erasure gives it, in another case than the run wrote it.
         $tools = apply_filters('wp_privacy_personal_data_erasers', []);
@@ -268,8 +268,8 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertIsCallable($tool['callback']);
         $tool['callback']('erased.person@example.com', 1);
 
-        $runs = (string) wp_json_encode($this->request('GET', '/extensions/dbg/runs')->get_data());
-        $recordings = self::rows($this->request('GET', '/extensions/dbg/recordings')->get_data(), 'recordings');
+        $runs = (string) wp_json_encode($this->request('GET', '/addons/extensions/dbg/runs')->get_data());
+        $recordings = self::rows($this->request('GET', '/addons/extensions/dbg/recordings')->get_data(), 'recordings');
         self::assertStringNotContainsString('for Erased.Person@example.com', $runs);
         self::assertStringContainsString('stays@example.com', $runs, 'another person\'s stay');
         self::assertStringContainsString('xerased.person@example.com', $runs, 'and so does what was kept of an address the erased one is only part of');
@@ -293,35 +293,34 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         // The run that fails is the extension's failure, logged as any is.
         $this->expectOutputRegex('/The extension "dbg" failed: too much: 18/');
-        self::assertSame(200, $this->request('POST', '/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
-        $armed = $this->request('POST', '/extensions/dbg/capture', ['what' => 'route', 'runs' => 2, 'minutes' => 5], nonce: true);
+        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        $armed = $this->request('POST', '/addons/extensions/dbg/capture', ['what' => 'route', 'runs' => 2, 'minutes' => 5], nonce: true);
         self::assertSame(200, $armed->get_status(), (string) wp_json_encode($armed->get_data()));
         $capture = self::map(self::map($armed->get_data())['capture']);
         self::assertSame(['route', 2], [$capture['what'], $capture['left']]);
 
-        // The REST routes register once per server: a new server reads the extension's routes.
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
         $manager = get_current_user_id();
         wp_set_current_user(0);
         foreach (['2', '9', '3'] as $qty) {
-            $this->request('GET', '/x/dbg/price?qty=' . $qty);
+            $this->request('GET', '/addons/x/dbg/price?qty=' . $qty);
         }
         wp_set_current_user($manager);
 
-        $listed = $this->request('GET', '/extensions/dbg/recordings')->get_data();
+        $listed = $this->request('GET', '/addons/extensions/dbg/recordings')->get_data();
         $live = array_values(array_filter(self::rows($listed, 'recordings'), static fn(array $r): bool => $r['source'] === 'live'));
         self::assertSame([['route GET /price', 'error'], ['route GET /price', 'ok']], array_map(static fn(array $r): array => [$r['what'], $r['outcome']], $live), 'two runs, newest first; the third ran unrecorded');
         self::assertNull(self::map($listed)['capture'], 'used up, it ended by itself');
         // A live run reads the saved settings: the secret one never shows, even inside a text.
-        $opened = $this->request('GET', '/extensions/dbg/recordings/' . self::text($live[1]['id']))->get_data();
+        $opened = $this->request('GET', '/addons/extensions/dbg/recordings/' . self::text($live[1]['id']))->get_data();
         $encoded = (string) wp_json_encode($opened);
         self::assertStringNotContainsString('tok-secret-1', $encoded);
         $marked = array_values(array_filter(self::rows($opened, 'steps'), static fn(array $s): bool => $s['k'] === 'debug'));
         self::assertSame('•••', $marked[0]['value'] ?? null);
 
-        $this->request('POST', '/extensions/dbg/capture', ['runs' => 1], nonce: true);
-        self::assertSame(200, $this->request('DELETE', '/extensions/dbg/capture', nonce: true)->get_status());
-        $after = $this->request('GET', '/extensions/dbg/recordings')->get_data();
+        $this->request('POST', '/addons/extensions/dbg/capture', ['runs' => 1], nonce: true);
+        self::assertSame(200, $this->request('DELETE', '/addons/extensions/dbg/capture', nonce: true)->get_status());
+        $after = $this->request('GET', '/addons/extensions/dbg/recordings')->get_data();
         self::assertIsArray($after);
         self::assertNull($after['capture'], 'stopped');
     }

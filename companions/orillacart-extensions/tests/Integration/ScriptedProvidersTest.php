@@ -101,8 +101,8 @@ final class ScriptedProvidersTest extends RestTestCase
         foreach ($this->packages->all() as $existing) {
             $this->packages->uninstall($existing->id);
         }
-        $this->request('POST', '/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -196,13 +196,13 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertStringContainsString('Division by zero', (string) $package->lastProblem);
         self::assertSame([], $this->packages->loaded(), 'a stopped extension registers nothing');
 
-        $enabled = $this->data($this->request('POST', '/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true));
+        $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true));
         self::assertSame(['enabled', 0], [$enabled['state'], $enabled['failures']], 'a manager enables it again after reading the problem');
     }
 
     public function testTheOtherContractsAnswerThroughTheirAdapters(): void
     {
-        $this->request('PUT', '/extensions/scripted/files/' . rawurlencode('more.ocs'), ['content' => <<<'OCS'
+        $this->request('PUT', '/addons/extensions/scripted/files/' . rawurlencode('more.ocs'), ['content' => <<<'OCS'
             cart_rule "no_thirteen" {
               fn check(basket) {
                 let refusals = []
@@ -273,7 +273,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn forget(email) { return null }
             }
             OCS], nonce: true);
-        $enabled = $this->request('POST', '/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');

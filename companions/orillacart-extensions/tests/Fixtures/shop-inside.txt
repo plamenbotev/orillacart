@@ -3,6 +3,7 @@ OrillaCart\Assistant\Application\Dto\Caller
 OrillaCart\Assistant\Application\Dto\ToolDefinition
 OrillaCart\Assistant\Application\Dto\ToolOutcome
 OrillaCart\Assistant\Application\ToolSource
+OrillaCart\Catalog\Application\Dto\ProductOffer
 OrillaCart\Customers\Application\Accounts
 OrillaCart\Customers\Application\PersonalDataSource
 OrillaCart\Jobs\Application\Dto\JobOutcome
@@ -44,12 +45,8 @@ OrillaCart\Shared\Http\HttpException
 OrillaCart\Shared\Http\Input\PathParameter
 OrillaCart\Shared\Http\Input\RequestMapper
 OrillaCart\Shared\Http\Output\JsonResponder
-OrillaCart\Shared\Http\Output\RedirectResponder
 OrillaCart\Shared\Http\RedirectTargets
-OrillaCart\Shared\Http\Routing\ActionDispatcher
-OrillaCart\Shared\Http\Routing\DynamicRoutes
 OrillaCart\Shared\Http\Routing\Route
-OrillaCart\Shared\Http\Routing\RouteDefinition
 OrillaCart\Shared\Http\Routing\Tool
 OrillaCart\Shared\Http\Security\Authorization
 OrillaCart\Shared\I18n\Translations
@@ -64,7 +61,6 @@ OrillaCart\Shared\Privacy\HeldEmail
 OrillaCart\Shared\Privacy\PersonalRows
 OrillaCart\Shared\Security\Capability
 OrillaCart\Shared\Security\ReadOnlyRequest
-OrillaCart\Shared\Security\Shows
 OrillaCart\Shared\Security\Signatures
 OrillaCart\Shared\Security\Uuid
 OrillaCart\Shared\WordPress\AdminPage

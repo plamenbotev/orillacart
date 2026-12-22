@@ -127,7 +127,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/probe', nonce: true);
+        $this->request('DELETE', '/addons/extensions/probe', nonce: true);
         $writing = self::kernel()->container()->get(AddOnProductWriting::class);
         self::assertInstanceOf(AddOnProductWriting::class, $writing);
         $this->other = $writing->create(new ProductDraft(name: 'Not the probe\'s', price: '3.00'))->id;
@@ -135,7 +135,7 @@ final class PortableExtensionTestsTest extends RestTestCase
 
     protected function tearDown(): void
     {
-        $this->request('DELETE', '/extensions/probe', nonce: true);
+        $this->request('DELETE', '/addons/extensions/probe', nonce: true);
         if ($this->other !== null) {
             wp_delete_post($this->other, true);
         }
@@ -224,7 +224,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $tests = $this->tests(['more.ocs' => null, 'main.ocs' => "extension \"probe\" { name: \"Probe\" }\ntest \"replaced\" fn() { assert true }\n"]);
         self::assertSame(['replaced'], array_column($tests, 'name'));
 
-        $debugged = $this->request('POST', '/extensions/probe/debug', ['test' => 'sent', 'files' => ['extra.ocs' => "test \"sent\" fn() { assert true }\n"]], nonce: true);
+        $debugged = $this->request('POST', '/addons/extensions/probe/debug', ['test' => 'sent', 'files' => ['extra.ocs' => "test \"sent\" fn() { assert true }\n"]], nonce: true);
         self::assertSame(200, $debugged->get_status(), (string) wp_json_encode($debugged->get_data()));
         self::assertStringNotContainsString('does not compile', (string) wp_json_encode($debugged->get_data()));
     }
@@ -251,10 +251,10 @@ final class PortableExtensionTestsTest extends RestTestCase
     /** @param array<string, string> $files */
     private function install(array $files): void
     {
-        $installed = $this->request('POST', '/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
+        $installed = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         // Granted only what it declares: nothing it makes in its tests asks for more.
-        $enabled = $this->request('POST', '/extensions/probe/enable', ['grant' => ['customers:read', 'orders:read']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => ['customers:read', 'orders:read']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -265,7 +265,7 @@ final class PortableExtensionTestsTest extends RestTestCase
      */
     private function tests(?array $files = null): array
     {
-        $answer = $this->request('POST', '/extensions/probe/test', $files === null ? [] : ['files' => $files], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/probe/test', $files === null ? [] : ['files' => $files], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $data = $answer->get_data();
         self::assertIsArray($data);

@@ -192,6 +192,272 @@ The visitor followed the emailed link and chose a password: the account is made 
   - `token` (string): required; matches `/^[a-f0-9]{64}$/`
   - `password` (string): required; not empty; at most 200 characters
 
+## /addons/extensions
+
+### `GET /addons/extensions`
+
+The extensions written in the script language, with where each stands; the files come with one extension.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `POST /addons/extensions`
+
+Installs a new extension as a draft: its id, name and files, or no files to write them one by one. It runs nothing until enabled.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `id` (string): required; Up to 40 lowercase letters, digits and underscores, starting with a letter.
+  - `name` (string): required; Not empty. At most 100 characters.
+  - `files` (object|array): By path.
+
+### `POST /addons/extensions/import`
+
+Puts an exported extension in place as a draft, when no extension has its id: the file as export gives it. An installed one with that id is replaced only by extensions_replace (POST /addons/extensions/{id}/import).
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `id` (string): required; Not empty.
+  - `name` (string): required; Not empty.
+  - `version` (string)
+  - `files` (object|array): By path.
+  - `format` (string): default 'orillacart-extension/1'
+  - `translations` (object|array): By word key, then locale: the word's forms as a list.
+
+### `POST /addons/extensions/script-check`
+
+Runs the static check over script files sent in the request, saved nowhere: an editor's check as its user types. Answers each finding with its file, line and column.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `files` (object|array): By path: what each holds.
+  - `id` (string): The extension they are of; its own functions and settings are known then.
+
+### `GET /addons/extensions/script-guide`
+
+The written guide to extension scripts, as Markdown, for whoever writes an extension; extensions_show_script_reference is the generated list beside it.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `GET /addons/extensions/script-reference`
+
+The script language's reference for whoever writes an extension: every host function with what it takes and needs, the filters and the tests.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `POST /addons/extensions/upload`
+
+Installs an extension from a zip of its files, sent as the form's field "file": the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). It is a draft. An installed one with the zip's id is replaced only through POST /addons/extensions/{id}/upload. Answers the extension and the zip's files that are not an extension's, which were left out.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `file_name` (string): required; The file's name, with its extension: "products.csv".
+  - `file_base64` (string): The file's contents, base64-encoded, up to 20 MB of base64 (about 15 MB of file). Give this or file_url; a larger file only as file_url.
+  - `file_url` (string): An http(s) address the shop fetches the file from. Give this or file_base64.
+
+### `POST /addons/extensions/{extension}/import`
+
+Replaces the files of the installed extension named by `extension` by an exported extension's. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `id` (string): required; Not empty.
+  - `name` (string): required; Not empty.
+  - `version` (string)
+  - `files` (object|array): By path.
+  - `format` (string): default 'orillacart-extension/1'
+  - `translations` (object|array): By word key, then locale: the word's forms as a list.
+
+### `GET /addons/extensions/{id}`
+
+One extension with its files, its settings as shown, what it needs, and the static check's findings.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `DELETE /addons/extensions/{id}`
+
+Removes an extension with its files and settings. Export it first to keep a copy.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `GET /addons/extensions/{id}/archive`
+
+An extension as a zip to keep, edit or install on another shop: its files, and an extension.json with its id, name, version and translations. The zip is base64, with its file name. Settings and permissions stay with the shop.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `POST /addons/extensions/{id}/capture`
+
+Records the extension's next runs as the shop makes them, for its debugger: `runs` of them (at most 20) within `minutes` (at most 60), only the handlers whose name starts with `what` when given (`cart_rule age`, `on order_paid`). The recordings hold what those runs saw, customers' data among it, and are kept a day.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `what` (string|null): Only the handlers whose name starts so: "cart_rule age", "on order_paid"; every one when left out. At most 120 characters.
+  - `runs` (integer): How many runs to record. 1 to 20.; default 5
+  - `minutes` (integer): For how long, in minutes, at most. 1 to 60.; default 15
+
+### `DELETE /addons/extensions/{id}/capture`
+
+Ends a live capture of the extension's runs before its runs or minutes are used up.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `POST /addons/extensions/{id}/check`
+
+Runs the static check over an extension's files: syntax, unknown names and functions, arities, permissions it uses but did not declare. Changes nothing.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `GET /addons/extensions/{id}/data`
+
+The records an extension keeps (its objects), as JSON to keep before uninstalling it.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
+
+### `POST /addons/extensions/{id}/debug`
+
+Debugs an extension: runs one of its tests (`test`, by name, over the saved files or with `files` sent laid over them: a path sent stands in for the saved one or is added, null removes one) with a recording, or opens a recording (`recording`, by id, from a debugged run or a live capture), and answers where it ended and how it got there: the outcome and message, the place and the stack, the variables at the last line, the last steps by file and line, and the calls to the shop with their answers. Changes nothing: a test's writes are rolled back.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `test` (string|null): The test to run with a recording, by its name. 1 to 200 characters.
+  - `recording` (integer|null): A recording to open instead, by its id. More than 0.
+  - `files` (object|array|null): By path, laid over the saved files: a path sent stands in for the saved one or is added, null removes one, the others stay.
+
+### `POST /addons/extensions/{id}/disable`
+
+Switches an extension off: its files, settings and data stay; nothing of it runs until enabled again.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `POST /addons/extensions/{id}/enable`
+
+Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `grant` (array): The permissions, as the extension needs them: "orders", "http", "embed:video.example.com".
+
+### `GET /addons/extensions/{id}/export`
+
+An extension as a file to keep or move: its id, name, version and files. Settings and permissions stay with the shop.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `PUT /addons/extensions/{id}/files/{path}`
+
+Writes one file of an extension (a script ending in .ocs, or a template under templates/), making it when it is not there. Sent with `new: true` it only makes one: a path the extension has already is refused with 409 orillacart_extension_file_exists, and that file is kept. An enabled extension keeps running its old files until it is enabled again; the answer's findings are the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `content` (string)
+  - `new` (boolean): True to make a new file: a path the extension has already is refused, its file kept.; default false
+
+### `DELETE /addons/extensions/{id}/files/{path}`
+
+Removes one file of an extension; the files before are kept as a version, and an enabled extension runs its old files until enabled again.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `POST /addons/extensions/{id}/preview`
+
+Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `kind` (string): required; One of page, admin_page, slot, route.
+  - `name` (string): required; The page's or route's path ("/tickets"), or the slot's name ("account_after"); a route is a GET route, "/path" or "GET /path". Not empty. At most 200 characters.
+  - `query` (object|array): The query string a page or route would get.
+  - `arguments` (array): What the storefront would pass a slot: [section, customer] for account_after.
+
+### `GET /addons/extensions/{id}/recordings`
+
+The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
+
+### `GET /addons/extensions/{id}/recordings/{recording}`
+
+One recording of an extension's run, whole: the files it ran, every step with its line and variables, the calls to the shop with their answers, and where it failed. It is for a debugger to step through, so neither the assistant, which reads one summed up with extensions_debug, nor an API key may read it.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
+
+### `DELETE /addons/extensions/{id}/recordings/{recording}`
+
+Removes one recording of an extension's run before its day is out.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `POST /addons/extensions/{id}/run`
+
+The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted. Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks whenever the owner wants to be asked about any risk.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `function` (string): required; matches `^[A-Za-z_][A-Za-z0-9_]*$`
+  - `arguments` (array)
+  - `debug` (boolean): Records the run for its debugger: the answer has its recording.; default false
+
+### `GET /addons/extensions/{id}/runs`
+
+The latest runs of an extension's handlers and console functions, newest first: what ran, how it ended, its message and the budget it used.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
+- Query:
+  - `limit` (integer): default 50
+
+### `PUT /addons/extensions/{id}/settings`
+
+Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `settings` (object|array): By key. One left out keeps its value; a secret sent empty keeps its value, false clears it.
+
+### `POST /addons/extensions/{id}/test`
+
+Runs an extension's own tests, over its saved files or with `files` sent in the request laid over them (a path sent stands in for the saved one or is added, null removes one, the others stay); answers each test's outcome, message and place, the requests it made and the jobs it pushed. Changes nothing: what a test writes is rolled back, and with a read-only key every function that writes refuses. With `debug`, a test's name, that test is recorded for the debugger and its result has the recording.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `files` (object|array|null): By path, laid over the saved files: a path sent stands in for the saved one or is added, null removes one, the others stay.
+  - `debug` (string|null): A test to record for the debugger, by its name. 1 to 200 characters.
+
+### `GET /addons/extensions/{id}/translations`
+
+The words an extension shows people and their translations: each word with its key, its plural and context, where it stands in the extension, and its forms in each of the site's other languages; the languages with how many plural forms each has. Words come from the declarations (labels, names, help) and the scripts' and templates' __(), _x(), _n() and _nx() calls. On a site in one language there are no languages to translate into.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `PUT /addons/extensions/{id}/translations`
+
+Saves translations of an extension's words, by the word's key (from its translations) and the locale: a plural's forms as a list, as many as the language has, a word without one as a string. The words and languages not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `translations` (object|array): By word key, then locale (de_DE): the word's forms as a list, as many as the language has for a plural, or a string for a word without one. A language left out keeps its translation, an empty form removes it.
+
+### `POST /addons/extensions/{id}/upload`
+
+Replaces the files of the installed extension with this id by those of a zip, sent as the form's field "file", as upload takes it. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version. Answers the extension and the zip's files that are not an extension's, which were left out.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `file_name` (string): required; The file's name, with its extension: "products.csv".
+  - `file_base64` (string): The file's contents, base64-encoded, up to 20 MB of base64 (about 15 MB of file). Give this or file_url; a larger file only as file_url.
+  - `file_url` (string): An http(s) address the shop fetches the file from. Give this or file_base64.
+
+### `GET /addons/extensions/{id}/versions`
+
+The versions kept of an extension's files, newest first: one for every save, delete, import and restore, with a note of what changed and whether it is what the files are now.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `POST /addons/extensions/{id}/versions/{number}/restore`
+
+Puts an extension's files back as a kept version had them; that becomes the newest version. An enabled extension keeps running what it was enabled with until enabled again.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
 ## /agent-commerce
 
 ### `GET /agent-commerce`
@@ -1041,241 +1307,6 @@ Chooses which columns the products export holds, in this order; answers with eve
 - Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `columns` (list<string>): at least 1 items
-
-## /extensions
-
-### `GET /extensions`
-
-The extensions written in the script language, with where each stands; the files come with one extension.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `POST /extensions`
-
-Installs a new extension as a draft: its id, name and files, or no files to write them one by one. It runs nothing until enabled.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `id` (string): required; matches `/^[a-z][a-z0-9_]{0,39}$/`
-  - `name` (string): required; not empty; at most 100 characters
-  - `files` (array)
-
-### `POST /extensions/import`
-
-Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `id` (string): required; not empty
-  - `name` (string): required; not empty
-  - `version` (string)
-  - `files` (array)
-  - `format` (string): default 'orillacart-extension/1'
-  - `translations` (array)
-
-### `POST /extensions/upload`
-
-Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `GET /extensions/{id}`
-
-One extension with its files, its settings as shown, what it needs, and the static check's findings.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `DELETE /extensions/{id}`
-
-Removes an extension with its files and settings. Export it first to keep a copy.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `GET /extensions/{id}/archive`
-
-An extension as a zip to keep, edit or install on another shop: its files, and an extension.json with its id, name, version and translations. The zip is base64, with its file name. Settings and permissions stay with the shop.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `POST /extensions/{id}/capture`
-
-Records the extension's next runs as the shop makes them, for its debugger: `runs` of them (at most 20) within `minutes` (at most 60), only the handlers whose name starts with `what` when given (`cart_rule age`, `on order_paid`). The recordings hold what those runs saw, customers' data among it, and are kept a day.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `what` (string|null): at most 120 characters
-  - `runs` (int): 1 to 20; default 5
-  - `minutes` (int): 1 to 60; default 15
-
-### `DELETE /extensions/{id}/capture`
-
-Ends a live capture of the extension's runs before its runs or minutes are used up.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `POST /extensions/{id}/check`
-
-Runs the static check over an extension's files: syntax, unknown names and functions, arities, permissions it uses but did not declare. Changes nothing.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `GET /extensions/{id}/data`
-
-The records an extension keeps (its objects), as JSON to keep before uninstalling it.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
-
-### `POST /extensions/{id}/debug`
-
-Debugs an extension: runs one of its tests (`test`, by name, over the saved files or with `files` sent laid over them: a path sent stands in for the saved one or is added, null removes one) with a recording, or opens a recording (`recording`, by id, from a debugged run or a live capture), and answers where it ended and how it got there: the outcome and message, the place and the stack, the variables at the last line, the last steps by file and line, and the calls to the shop with their answers. Changes nothing: a test's writes are rolled back.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `test` (string|null): 1 to 200 characters
-  - `recording` (int|null): more than 0
-  - `files` (array|null)
-
-### `POST /extensions/{id}/disable`
-
-Switches an extension off: its files, settings and data stay; nothing of it runs until enabled again.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `POST /extensions/{id}/enable`
-
-Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `grant` (list<string>)
-
-### `GET /extensions/{id}/export`
-
-An extension as a file to keep or move: its id, name, version and files. Settings and permissions stay with the shop.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `PUT /extensions/{id}/files/{path}`
-
-Writes one file of an extension (a script ending in .ocs, or a template under templates/), making it when it is not there. Sent with `new: true` it only makes one: a path the extension has already is refused with 409 orillacart_extension_file_exists, and that file is kept. An enabled extension keeps running its old files until it is enabled again; the answer's findings are the static check of the new ones. What is written reaches no one until a manager enables it, which asks, so the assistant does not ask for each file (an import replaces them all unasked too); every write is kept as a version.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `content` (string)
-  - `new` (bool): default false
-
-### `DELETE /extensions/{id}/files/{path}`
-
-Removes one file of an extension; the files before are kept as a version, and an enabled extension runs its old files until enabled again.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `POST /extensions/{id}/import`
-
-Puts an exported extension in place as a draft, when no extension has its id. POST /extensions/{id}/import replaces the files of the installed one with that id instead (it keeps running its old files until enabled again), and forgets its secrets, and what it cached, unless `keep_secrets=1` says these are its own new files (PLAN 965).
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `id` (string): required; not empty
-  - `name` (string): required; not empty
-  - `version` (string)
-  - `files` (array)
-  - `format` (string): default 'orillacart-extension/1'
-  - `translations` (array)
-
-### `POST /extensions/{id}/preview`
-
-Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `kind` (string): required; one of page, admin_page, slot, route
-  - `name` (string): required; not empty; at most 200 characters
-  - `query` (array)
-  - `arguments` (list<mixed>)
-
-### `GET /extensions/{id}/recordings`
-
-The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
-
-### `GET /extensions/{id}/recordings/{recording}`
-
-One recording of an extension's run, whole: the files it ran, every step with its line and variables, the calls to the shop with their answers, and where it failed.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
-
-### `DELETE /extensions/{id}/recordings/{recording}`
-
-Removes one recording of an extension's run before its day is out.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `POST /extensions/{id}/run`
-
-The console: runs one top-level function of an extension with the given arguments; an enabled one runs the files it was enabled with and its granted permissions, a draft or a disabled one its saved files with nothing granted. Answers what it returned or how it failed, and what the run used. A function run with arguments of the caller's choosing may mail customers, place orders or send their data to the extension's hosts, so the assistant asks whenever the owner wants to be asked about any risk.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `function` (string): required; matches `/^[A-Za-z_][A-Za-z0-9_]*$/`
-  - `arguments` (list<mixed>)
-  - `debug` (bool): default false
-
-### `GET /extensions/{id}/runs`
-
-The latest runs of an extension's handlers and console functions, newest first: what ran, how it ended, its message and the budget it used.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`)
-
-### `PUT /extensions/{id}/settings`
-
-Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `settings` (array)
-
-### `POST /extensions/{id}/test`
-
-Runs an extension's own tests, over its saved files or with `files` sent in the request laid over them (a path sent stands in for the saved one or is added, null removes one, the others stay); answers each test's outcome, message and place, the requests it made and the jobs it pushed. Changes nothing: what a test writes is rolled back, and with a read-only key every function that writes refuses. With `debug`, a test's name, that test is recorded for the debugger (design 71) and its result has the recording.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `files` (array|null)
-  - `debug` (string|null): 1 to 200 characters
-
-### `GET /extensions/{id}/translations`
-
-The words an extension shows people and their translations: each word with its key, its plural and context, where it stands in the extension, and its forms in each of the site's other languages; the languages with how many plural forms each has. Words come from the declarations (labels, names, help) and the scripts' and templates' __(), _x(), _n() and _nx() calls. On a site in one language there are no languages to translate into.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `PUT /extensions/{id}/translations`
-
-Saves translations of an extension's words, by the word's key (from its translations) and the locale: a plural's forms as a list, as many as the language has, a word without one as a string. The words and languages not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-- Body (JSON):
-  - `translations` (array)
-
-### `POST /extensions/{id}/upload`
-
-Installs an extension from a zip of its files, a multipart upload in the "file" field: the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). A new extension is a draft. An installed one with the zip's id is replaced only through POST /extensions/{id}/upload, as an import replaces it (PLAN 965). Answers the extension and the zip's files that are not an extension's, which were left out.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
-
-### `GET /extensions/{id}/versions`
-
-The versions kept of an extension's files, newest first: one for every save, delete, import and restore, with a note of what changed and whether it is what the files are now.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-### `POST /extensions/{id}/versions/{number}/restore`
-
-Puts an extension's files back as a kept version had them; that becomes the newest version. An enabled extension keeps running what it was enabled with until enabled again.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /form-uploads
 
@@ -2472,30 +2503,6 @@ Whether the sample products are in the shop (GET), adds them (POST), or takes th
 Whether the sample products are in the shop (GET), adds them (POST), or takes them away (DELETE).
 
 - Who: full shop managers only; needs a nonce (not with an API key)
-
-## /script-guide
-
-### `GET /script-guide`
-
-The written guide to extension scripts, as Markdown, for whoever writes an extension; /script-reference is the generated list beside it.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-## /script-reference
-
-### `GET /script-reference`
-
-The script language's reference for whoever writes an extension: every host function with what it takes and needs, the filters and the tests.
-
-- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
-
-## /script
-
-### `POST /script/check`
-
-Runs the static check over script files sent in the request, saved nowhere: an editor's check as its user types. Answers each finding with its file, line and column.
-
-- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
 ## /search-engine
 

@@ -6,7 +6,6 @@ namespace OrillaCart\Packages\Application\Dto;
 
 use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Shared\Security\Shows;
 
 /**
  * An extension as the admin and the tools see it. The files come with one extension, not with the list, and their
@@ -14,7 +13,6 @@ use OrillaCart\Shared\Security\Shows;
  * a check, a delete, a settings save or a switch (each file then as it was when last read). The settings come as
  * the add-on API shows them: secrets as whether one is set, never the value.
  */
-#[Shows(Shows::ROUTES_RIGHT)]
 final readonly class PackageView
 {
     /**

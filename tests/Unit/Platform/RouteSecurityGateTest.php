@@ -7,6 +7,8 @@ namespace OrillaCart\Tests\Unit\Platform;
 use Nyholm\Psr7\ServerRequest;
 use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\WordPress\Extensions\AddOnRoutes;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Http\HttpKernel;
 use OrillaCart\Shared\Http\Middleware\AuthorizationMiddleware;
 use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
@@ -18,6 +20,8 @@ use OrillaCart\Shared\Http\Security\CsrfProtection;
 use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\Http\FakeCsrfProtection;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -153,6 +157,9 @@ final class RouteSecurityGateTest extends TestCase
         $builder->register('test.csrf', FakeCsrfProtection::class)->setSynthetic(true);
         $builder->setAlias(Authorization::class, 'test.authorization');
         $builder->setAlias(CsrfProtection::class, 'test.csrf');
+        // What reads the site to register (the routes scripts declare) cannot here, and says so in the log.
+        $builder->register(NullLogger::class);
+        $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
 
         // Services built once hold these instances; tests change their state, never replace them.
@@ -315,7 +322,12 @@ final class RouteSecurityGateTest extends TestCase
         $routes = self::$container->get(RouteCollection::class);
         self::assertInstanceOf(RouteCollection::class, $routes);
 
-        return $routes->all();
+        $extensions = self::$container->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $extensions);
+        $added = new AddOnRoutes($extensions)->routes();
+        self::assertNotEmpty($added, 'the companions\' routes, which go through the public API');
+
+        return [...$routes->all(), ...$added];
     }
 
     /**

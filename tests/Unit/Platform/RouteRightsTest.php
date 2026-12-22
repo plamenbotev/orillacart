@@ -33,10 +33,10 @@ final class RouteRightsTest extends TestCase
      * Reads that take the right to change: what they show is what the work's changers alone may see. Each says why.
      */
     private const array SEEN_BY_CHANGERS = [
-        'GET /extensions/{id}/recordings' => 'what an extension\'s runs touched: customers\' data, the shop\'s answers, what it was given',
-        'GET /extensions/{id}/recordings/{recording}' => 'the same, whole',
-        'GET /extensions/{id}/runs' => 'its runs\' log lines, which may quote what the runs were given',
-        'GET /extensions/{id}/data' => 'the records it keeps, customers\' among them',
+        'GET /addons/extensions/{id}/recordings' => 'what an extension\'s runs touched: customers\' data, the shop\'s answers, what it was given',
+        'GET /addons/extensions/{id}/recordings/{recording}' => 'the same, whole',
+        'GET /addons/extensions/{id}/runs' => 'its runs\' log lines, which may quote what the runs were given',
+        'GET /addons/extensions/{id}/data' => 'the records it keeps, customers\' among them',
     ];
 
     public function testOnlyTheListedRoutesAreAFullManagersAlone(): void
@@ -53,9 +53,11 @@ final class RouteRightsTest extends TestCase
 
     public function testLookingNeverAsksForTheRightToChange(): void
     {
+        $seenByChangers = [];
         foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3))->routes() as $route) {
             if ($route['method'] === 'GET') {
                 if (isset(self::SEEN_BY_CHANGERS["GET {$route['path']}"])) {
+                    $seenByChangers[] = "GET {$route['path']}";
                     self::assertStringContainsString('may change', $route['access'], "GET {$route['path']} is listed as seen by changers alone");
 
                     continue;
@@ -64,5 +66,6 @@ final class RouteRightsTest extends TestCase
                 self::assertStringNotContainsString('give money back', $route['access'], "GET {$route['path']}");
             }
         }
+        self::assertEqualsCanonicalizing(array_keys(self::SEEN_BY_CHANGERS), $seenByChangers, 'every one listed is a route');
     }
 }

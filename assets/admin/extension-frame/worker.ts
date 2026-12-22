@@ -3,7 +3,7 @@
  * `orillacart`, their only way out. The worker has no page, no cookies and no network; each call here is a message
  * the frame's window passes on and the shop's page checks and answers.
  *
- *     const result = await orillacart.api( 'POST', '/x/loyalty/points/use', { points: 100 } );
+ *     const result = await orillacart.api( 'POST', '/addons/x/loyalty/points/use', { points: 100 } );
  *     orillacart.notice( result.ok ? 'Used.' : result.message, result.ok ? 'success' : 'error' );
  */
 import { Window } from '@remote-dom/polyfill';
@@ -92,7 +92,7 @@ function start( begin: Start ): void {
 	scope.requestAnimationFrame ??= ( callback: ( at: number ) => void ) =>
 		setTimeout( () => callback( performance.now() ), 16 );
 	scope.orillacart = {
-		// One of the extension's own routes: '/x/<extension>/…'. Answers as the storefront's client does.
+		// One of the extension's own routes: '/addons/x/<extension>/…'. Answers as the storefront's client does.
 		api: (
 			method: string,
 			path: string,

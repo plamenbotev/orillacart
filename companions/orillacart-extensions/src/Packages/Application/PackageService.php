@@ -524,7 +524,7 @@ final readonly class PackageService implements StoppedExtensions
         if ($expected !== null && $id !== $expected) {
             throw new PackageRuleViolation('The zip is the extension "%1$s", not "%2$s": it replaces only the extension it names.', 'orillacart_extension_zip_other', values: [$id, $expected]);
         }
-        $export = new PackageExport($id, $name !== '' ? $name : $id, $version, $archive->files, translations: self::translations($manifest['translations'] ?? []));
+        $export = new PackageExport($id, $name !== '' ? $name : $id, $version, $archive->files, translations: PackageTranslations::given($manifest['translations'] ?? []));
 
         return new ArchiveInstalled($this->import($export, $replace, $keepSecrets), $archive->skipped);
     }
@@ -567,33 +567,6 @@ final readonly class PackageService implements StoppedExtensions
         }
 
         return ['', ''];
-    }
-
-    /**
-     * extension.json's translations as an import takes them: by word and locale, a string or a list of strings.
-     *
-     * @return array<string, array<string, list<string>|string>>
-     */
-    private static function translations(mixed $given): array
-    {
-        $translations = [];
-        foreach (\is_array($given) ? $given : [] as $key => $byLocale) {
-            if (!\is_string($key) || !\is_array($byLocale)) {
-                continue;
-            }
-            foreach ($byLocale as $locale => $forms) {
-                if (!\is_string($locale)) {
-                    continue;
-                }
-                if (\is_string($forms)) {
-                    $translations[$key][$locale] = $forms;
-                } elseif (\is_array($forms)) {
-                    $translations[$key][$locale] = array_values(array_map(static fn(mixed $form): string => \is_string($form) ? $form : '', $forms));
-                }
-            }
-        }
-
-        return $translations;
     }
 
     private static function text(mixed $value): string
@@ -1162,7 +1135,8 @@ final readonly class PackageService implements StoppedExtensions
 
     /**
      * A route's `cache` and `limit` where they do something (design 74): a cache keeps a visitor's answer from a
-     * public GET; a limit counts a public route that changes something. Said where the route is declared.
+     * public GET; a limit counts a public route that changes something; and a path the shop cannot answer. Said where
+     * the route is declared.
      *
      * @param array<string, string>      $scripts path → content
      * @param list<array<string, mixed>> $routes
@@ -1182,6 +1156,9 @@ final readonly class PackageService implements StoppedExtensions
             }
             if (\array_key_exists('limit', $route['props']) && ($method === 'GET' || !$public || ScriptedRoutes::limitOf($route) === null)) {
                 $problems[] = \sprintf('limit: n (1 to %d in 10 minutes) or limit: none counts each caller of a public route that changes something; %s %s is not one, or the limit is not', ScriptedRoutes::MOST_LIMIT, $method, $route['name'] ?? '');
+            }
+            if (!ScriptedRoutes::takes('/' . trim((string) $route['name'], '/'))) {
+                $problems[] = \sprintf('The shop cannot answer the path "%s": it is of letters, digits, _, -, . and {names}, each name its own, up to 32 characters, beginning with a letter', $route['name'] ?? '');
             }
             if ($problems === []) {
                 continue;

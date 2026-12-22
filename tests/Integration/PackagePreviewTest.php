@@ -35,19 +35,19 @@ final class PackagePreviewTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/previewed', nonce: true);
-        $made = $this->request('POST', '/extensions', ['id' => 'previewed', 'name' => 'Previewed', 'files' => [
+        $this->request('DELETE', '/addons/extensions/previewed', nonce: true);
+        $made = $this->request('POST', '/addons/extensions', ['id' => 'previewed', 'name' => 'Previewed', 'files' => [
             'main.ocs' => self::SCRIPT,
             'templates/count.html' => '<p>{{ n }} notes</p>',
         ]], nonce: true);
         self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
-        $enabled = $this->request('POST', '/extensions/previewed/enable', ['grant' => []], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/previewed/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
     protected function tearDown(): void
     {
-        $this->request('DELETE', '/extensions/previewed', nonce: true);
+        $this->request('DELETE', '/addons/extensions/previewed', nonce: true);
         parent::tearDown();
     }
 
@@ -87,7 +87,7 @@ final class PackagePreviewTest extends RestTestCase
     /** @param array<string, mixed> $body */
     private function preview(array $body): \WP_REST_Response
     {
-        return $this->request('POST', '/extensions/previewed/preview', $body, nonce: true);
+        return $this->request('POST', '/addons/extensions/previewed/preview', $body, nonce: true);
     }
 
     /** @param array<string, mixed> $body */

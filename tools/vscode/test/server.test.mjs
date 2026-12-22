@@ -56,7 +56,7 @@ const site = createServer( async ( request, response ) => {
 		body += part;
 	}
 	let answer = reference;
-	if ( request.url.endsWith( '/script/check' ) ) {
+	if ( request.url.endsWith( '/addons/extensions/script-check' ) ) {
 		const asked = JSON.parse( body );
 		checked.push( asked );
 		answer = {

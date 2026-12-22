@@ -9,7 +9,6 @@ use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\UploadedFile;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\PathParameter;
-use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
@@ -35,7 +34,6 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
         private AddOnRoutes $routes,
         private RateLimiter $limits,
         private Authorization $authorization,
-        private JsonResponder $responder,
         private AddOnAnswers $answers,
         private ReadOnlyRequest $scope,
     ) {}
@@ -77,7 +75,8 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
                 $this->scope->readOnly(),
             ));
         } catch (Refused $e) {
-            return $this->responder->error($e->status, 'orillacart_addon_refused', $e->getMessage());
+            // In the shop's own shape, a 429 with its Retry-After (ErrorMiddleware).
+            throw new HttpException($e->status, $e->errorCode, $e->getMessage(), $e->details, $e);
         }
 
         return $this->answers->of($answer, $userId !== null);

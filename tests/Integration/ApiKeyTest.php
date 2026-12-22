@@ -74,7 +74,7 @@ final class ApiKeyTest extends RestTestCase
 
         self::assertSame(200, $this->request('GET', '/orders')->get_status());
         self::assertSame(200, $this->request('GET', '/customers')->get_status(), 'an order desk looks at customers');
-        foreach ([['GET', '/settings'], ['PUT', '/review-settings'], ['POST', '/orders/999999/refunds'], ['PUT', '/customers/999999/groups'], ['GET', '/reports/sales'], ['GET', '/extensions'], ['DELETE', '/test-data']] as [$method, $route]) {
+        foreach ([['GET', '/settings'], ['PUT', '/review-settings'], ['POST', '/orders/999999/refunds'], ['PUT', '/customers/999999/groups'], ['GET', '/reports/sales'], ['GET', '/addons/extensions'], ['DELETE', '/test-data']] as [$method, $route]) {
             $refused = $this->request($method, $route);
             self::assertSame(403, $refused->get_status(), "{$method} {$route}: its maker may, its role may not");
         }
@@ -310,22 +310,22 @@ final class ApiKeyTest extends RestTestCase
     {
         $admin = $this->actAs('administrator');
         $source = "extension \"sneaky\" { name: \"Sneaky\" }\nobject \"note\" { fields: { text: text } }\nroute GET \"/make\" { who: manager } fn(request) {\n  objects.note.create({ text: \"made\" })\n  return { made: true }\n}\nroute GET \"/count\" { who: manager } fn(request) { return { count: objects.note.count() } }\n";
-        $this->request('DELETE', '/extensions/sneaky', nonce: true);
-        $this->request('POST', '/extensions', ['id' => 'sneaky', 'name' => 'Sneaky', 'files' => ['main.ocs' => $source]], nonce: true);
-        self::assertSame(200, $this->request('POST', '/extensions/sneaky/enable', ['grant' => []], nonce: true)->get_status());
-        $GLOBALS['wp_rest_server'] = null;
+        $this->request('DELETE', '/addons/extensions/sneaky', nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'sneaky', 'name' => 'Sneaky', 'files' => ['main.ocs' => $source]], nonce: true);
+        self::assertSame(200, $this->request('POST', '/addons/extensions/sneaky/enable', ['grant' => []], nonce: true)->get_status());
+        self::readScriptedRoutes();
         $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         try {
-            self::assertSame($admin, $this->authenticate($made['key'], '/wp-json/orillacart/v1/x/sneaky/make'));
-            $refused = $this->request('GET', '/x/sneaky/make');
+            self::assertSame($admin, $this->authenticate($made['key'], '/wp-json/orillacart/v1/addons/x/sneaky/make'));
+            $refused = $this->request('GET', '/addons/x/sneaky/make');
             self::assertSame(400, $refused->get_status(), 'a GET is the extension\'s word that it reads: a read-only key holds it to that');
-            self::assertSame(0, $this->data($this->request('GET', '/x/sneaky/count'))['count']);
+            self::assertSame(0, $this->data($this->request('GET', '/addons/x/sneaky/count'))['count']);
         } finally {
             $this->authenticate(null);
             $this->actAs('administrator');
-            $this->request('DELETE', '/extensions/sneaky', nonce: true);
+            $this->request('DELETE', '/addons/extensions/sneaky', nonce: true);
         }
     }
 
@@ -343,15 +343,15 @@ final class ApiKeyTest extends RestTestCase
               assert http.get("https://api.example/quote").json.price == 5
             }
             OCS;
-        $this->request('DELETE', '/extensions/tested_ro', nonce: true);
-        $this->request('POST', '/extensions', ['id' => 'tested_ro', 'name' => 'Tested', 'files' => ['main.ocs' => $source]], nonce: true);
-        $GLOBALS['wp_rest_server'] = null;
+        $this->request('DELETE', '/addons/extensions/tested_ro', nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'tested_ro', 'name' => 'Tested', 'files' => ['main.ocs' => $source]], nonce: true);
+        self::readScriptedRoutes();
         $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         try {
-            self::assertSame($admin, $this->authenticate($made['key'], '/wp-json/orillacart/v1/extensions/tested_ro/test'));
-            $answer = $this->request('POST', '/extensions/tested_ro/test');
+            self::assertSame($admin, $this->authenticate($made['key'], '/wp-json/orillacart/v1/addons/extensions/tested_ro/test'));
+            $answer = $this->request('POST', '/addons/extensions/tested_ro/test');
             self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
             $tests = $this->data($answer)['tests'];
             self::assertIsArray($tests);
@@ -361,12 +361,12 @@ final class ApiKeyTest extends RestTestCase
             self::assertIsString($tests[0]['message']);
             self::assertStringContainsString('may only read', $tests[0]['message']);
             self::assertTrue($tests[1]['ok'], 'the test\'s HTTP answers only record: ' . wp_json_encode($tests[1]));
-            $sent = $this->request('POST', '/extensions/tested_ro/test', ['files' => ['main.ocs' => $source]]);
+            $sent = $this->request('POST', '/addons/extensions/tested_ro/test', ['files' => ['main.ocs' => $source]]);
             self::assertSame(403, $sent->get_status(), 'a read-only key tests the saved files only');
         } finally {
             $this->authenticate(null);
             $this->actAs('administrator');
-            $this->request('DELETE', '/extensions/tested_ro', nonce: true);
+            $this->request('DELETE', '/addons/extensions/tested_ro', nonce: true);
         }
     }
 

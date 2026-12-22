@@ -40,11 +40,11 @@ final class CatalogListTest extends RestTestCase
             self::assertSame(200, $this->request('PUT', "/products/{$post}", ['price' => $price, 'stock_mode' => 'always_available'], nonce: true)->get_status());
             wp_set_object_terms($post, [$this->term], ProductCategoryTaxonomy::NAME);
         }
-        $this->request('DELETE', '/extensions/landing', nonce: true);
-        self::assertSame(201, $this->request('POST', '/extensions', ['id' => 'landing', 'name' => 'Landing', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/extensions/landing/enable', ['grant' => []], nonce: true);
+        $this->request('DELETE', '/addons/extensions/landing', nonce: true);
+        self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'landing', 'name' => 'Landing', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
+        $enabled = $this->request('POST', '/addons/extensions/landing/enable', ['grant' => []], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
-        $GLOBALS['wp_rest_server'] = null;
+        self::readScriptedRoutes();
         $runner = self::kernel()->container()->get(JobRunner::class);
         self::assertInstanceOf(JobRunner::class, $runner);
         while ($runner->work(['search'], 100, 'test')->count() > 0);
@@ -54,7 +54,7 @@ final class CatalogListTest extends RestTestCase
     protected function tearDown(): void
     {
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/landing', nonce: true);
+        $this->request('DELETE', '/addons/extensions/landing', nonce: true);
         foreach ($this->posts as $post) {
             wp_delete_post($post, true);
         }
@@ -64,7 +64,7 @@ final class CatalogListTest extends RestTestCase
 
     public function testAnExtensionListsWhatShoppersFindAsTheShopListsIt(): void
     {
-        $first = $this->request('GET', '/x/landing/products?category=' . $this->term);
+        $first = $this->request('GET', '/addons/x/landing/products?category=' . $this->term);
         self::assertSame(200, $first->get_status(), (string) wp_json_encode($first->get_data()));
         $page = $this->data($first);
         self::assertSame([3, 1, 2, 2], [$page['total'] ?? null, $page['page'] ?? null, $page['pages'] ?? null, $page['per_page'] ?? null], 'the draft and the one behind a password are not a shopper\'s');
@@ -87,11 +87,11 @@ final class CatalogListTest extends RestTestCase
         self::assertSame('Recommended', $sorts['order'] ?? null);
         self::assertIsArray($page['facets'] ?? null, 'the filters\' counts, asked for');
 
-        $next = $this->data($this->request('GET', '/x/landing/products?page=2&category=' . $this->term));
+        $next = $this->data($this->request('GET', '/addons/x/landing/products?page=2&category=' . $this->term));
         $more = $next['products'] ?? null;
         self::assertIsArray($more);
         self::assertSame(['Lamp C'], array_column($more, 'name'));
-        self::assertSame('hit', $this->request('GET', '/x/landing/products?category=' . $this->term)->get_headers()['X-OrillaCart-Cache'] ?? null);
+        self::assertSame('hit', $this->request('GET', '/addons/x/landing/products?category=' . $this->term)->get_headers()['X-Addon-Cache'] ?? null);
     }
 
     public function testTheGuidesLandingRoutePassesTheCheck(): void
@@ -102,7 +102,7 @@ final class CatalogListTest extends RestTestCase
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
         $this->actAs('administrator');
-        $checked = $this->data($this->request('POST', '/script/check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);
     }
 }

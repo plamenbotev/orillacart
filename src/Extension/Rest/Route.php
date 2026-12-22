@@ -18,7 +18,7 @@ final readonly class Route
 {
     /**
      * @param string        $method GET, POST, PUT, PATCH or DELETE; a GET changes nothing
-     * @param string        $path   starts with the add-on's own name; a {name} takes one part of it
+     * @param string        $path   the add-on's own name, and what it likes below it; a {name} takes one part of it
      * @param Access|string $access who may call it, or the name of a staff right of the add-ons' own (Staff\StaffRight)
      * @param int|null      $limit  how many times in ten minutes one caller may, for what could be guessed at or
      *                              misused; what anyone may change has the shop's limit besides
@@ -28,6 +28,9 @@ final readonly class Route
      *                              key that only reads never reaches what changes something. Since version 42
      * @param bool          $changes false for a route that is no GET and yet only works something out, such as a
      *                              price: keys that only read may call it, and the change log leaves it out. Since version 42
+     * @param bool          $countsItself true for a route by which anyone may change something and which counts its
+     *                              callers with a limit of the add-on's own (Registry::limits()): the shop then counts
+     *                              none, and still keeps robots out. Since version 42
      */
     public function __construct(
         public string $method,
@@ -37,5 +40,6 @@ final readonly class Route
         public array $patterns = [],
         public bool $keys = false,
         public bool $changes = true,
+        public bool $countsItself = false,
     ) {}
 }

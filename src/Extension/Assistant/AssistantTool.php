@@ -31,6 +31,11 @@ interface AssistantTool
 
     /** Something else in the shop changes: what a tool that does not only read risks when it names nothing else. */
     public const string CHANGES = 'changes';
+    /**
+     * It runs code whose effects no one can name before it runs: it waits for the owner's yes whenever they want to be
+     * asked about any risk. Since version 42.
+     */
+    public const string CODE = 'code';
 
     /**
      * Lowercase letters, digits and underscores, up to 64, starting with the add-on's own prefix
@@ -62,7 +67,7 @@ interface AssistantTool
     public function readOnly(): bool;
 
     /**
-     * One of MONEY, DELETING, CUSTOMERS, OPENING, PUBLISHING or CHANGES, or null. A tool that does not only read
+     * One of MONEY, DELETING, CUSTOMERS, OPENING, PUBLISHING, CHANGES or CODE, or null. A tool that does not only read
      * always waits for the owner's yes when they ask about its risk: with null its risk is CHANGES.
      */
     public function risk(): ?string;

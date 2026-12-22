@@ -6,8 +6,11 @@ namespace OrillaCart\Tests\Unit\Assistant;
 
 use OrillaCart\Assistant\Application\Dto\RouteTool;
 use OrillaCart\Assistant\Application\RouteTools;
+use OrillaCart\Extension\Assistant\Tool as ExtensionTool;
 use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\Http\Routing\RouteInputs;
@@ -15,6 +18,8 @@ use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Security\Capability;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Every shop manager's route is one of the assistant's tools, or its action says why not: the assistant covers
@@ -24,6 +29,8 @@ final class RouteToolsTest extends TestCase
 {
     private static ?RouteTools $tools = null;
     private static ?RouteCollection $routes = null;
+    /** @var array<string, AddedRoute> the companions' routes, by their tool's name, else by method and path */
+    private static array $added = [];
 
     public function testEveryManagersRouteIsAToolOrSaysWhyNot(): void
     {
@@ -45,13 +52,25 @@ final class RouteToolsTest extends TestCase
             }
         }
 
+        self::assertNotEmpty(self::$added);
+        foreach (self::$added as $name => $route) {
+            if ($route->tool === null && !isset(self::NO_TOOL[$name])) {
+                $missing[] = $name;
+            }
+        }
+
         self::assertSame([], $missing, 'These routes are neither tools nor left out with #[Tool(leftOut: …)].');
     }
 
+    /** The companions' routes that are no tool, and why. */
+    private const array NO_TOOL = [
+        'GET /addons/extensions/{id}/recordings/{recording}' => 'every step of a run with its variables, for a debugger to step through: the assistant reads it summed up with extensions_debug',
+    ];
+
     public function testTestingAndDebuggingAnExtensionTakeTheFilesTheySayTheyTake(): void
     {
-        $tools = self::catalogue()->all();
-        foreach (['test_package' => ['files', 'debug'], 'debug_package' => ['files', 'test', 'recording']] as $name => $arguments) {
+        $tools = self::everyTool();
+        foreach (['extensions_test' => ['files', 'debug'], 'extensions_debug' => ['files', 'test', 'recording']] as $name => $arguments) {
             $found = array_values(array_filter($tools, static fn(RouteTool $tool): bool => $tool->name === $name))[0] ?? null;
             self::assertNotNull($found, $name);
             $properties = \is_array($found->inputSchema['properties'] ?? null) ? $found->inputSchema['properties'] : [];
@@ -117,14 +136,19 @@ final class RouteToolsTest extends TestCase
         'create_shipping_class',
         'create_stockroom',
         'create_tax_group',
-        'delete_package_file',
-        'delete_package_recording',
-        'disable_package',
+        'extensions_delete_file',
+        'extensions_delete_recording',
+        'extensions_disable',
+        'extensions_import',
+        'extensions_install',
+        'extensions_preview',
+        'extensions_restore_version',
+        'extensions_save_translations',
+        'extensions_stop_capture',
+        'extensions_upload',
+        'extensions_write_file',
         'finish_setup',
-        'import_package',
-        'install_package',
         'mark_order_handled',
-        'preview_package',
         'rebuild_reports',
         'rebuild_search_index',
         'receive_return',
@@ -134,28 +158,23 @@ final class RouteToolsTest extends TestCase
         'rename_shipping_class',
         'restart_workers',
         'restock_order',
-        'restore_package_version',
         'retry_failed_jobs',
-        'save_package_translations',
         'save_record_fields',
         'send_test_email',
-        'stop_package_capture',
         'update_attribute_set',
         'update_search_filter',
         'update_stockroom',
-        'upload_package_archive',
         'upload_product_import',
-        'write_package_file',
     ];
 
     public function testEveryChangeSaysWhatItRisksOrWhyItNeedNotAsk(): void
     {
         $unmarked = [];
-        foreach (self::catalogue()->all() as $tool) {
+        foreach (self::everyTool() as $tool) {
             if ($tool->readOnly || $tool->method === 'DELETE') {
                 continue;
             }
-            $said = RouteTools::attribute(self::action($tool), $tool->path, $tool->method);
+            $said = self::said($tool);
             if ($said?->risk === null && $said?->unasked === null) {
                 $unmarked[] = $tool->name;
             }
@@ -167,12 +186,13 @@ final class RouteToolsTest extends TestCase
     public function testEveryChangeTheOwnerIsNotAskedAboutIsChosen(): void
     {
         $unasked = [];
-        foreach (self::catalogue()->all() as $tool) {
+        foreach (self::everyTool() as $tool) {
             if (!$tool->readOnly && $tool->risk === null) {
                 self::assertNotNull($tool->unasked, "{$tool->name} runs unasked without saying why.");
                 $unasked[] = $tool->name;
             }
         }
+        sort($unasked);
 
         self::assertSame(self::UNASKED, $unasked, 'A tool that changes something runs unasked only when its action says why with #[Tool(unasked: …)] and it is listed in UNASKED.');
     }
@@ -231,7 +251,7 @@ final class RouteToolsTest extends TestCase
     public function testItsRiskIsTheRoutes(RouteTool $tool): void
     {
         if (!$tool->readOnly) {
-            $said = RouteTools::attribute(self::action($tool), $tool->path, $tool->method);
+            $said = self::said($tool);
             self::assertTrue($tool->risk !== null || $said?->unasked !== null, "{$tool->name} changes something, so it asks, or says why not.");
         }
         self::assertFalse($tool->readOnly && $tool->destructive, "{$tool->name} only reads, so it destroys nothing.");
@@ -241,7 +261,8 @@ final class RouteToolsTest extends TestCase
     #[DataProvider('tools')]
     public function testAnActionThatReadsTheBodyHasADtoTheSchemaComesFrom(RouteTool $tool): void
     {
-        if ($tool->readOnly || $tool->input !== null || $tool->wholeBody !== null) {
+        // A companion's route is read by its tool's schema itself (Packages\Http\Input).
+        if (isset(self::$added[$tool->name]) || $tool->readOnly || $tool->input !== null || $tool->wholeBody !== null) {
             $this->addToAssertionCount(1);
 
             return;
@@ -256,7 +277,7 @@ final class RouteToolsTest extends TestCase
     /** @return iterable<string, array{RouteTool}> */
     public static function tools(): iterable
     {
-        foreach (self::catalogue()->all() as $tool) {
+        foreach (self::everyTool() as $tool) {
             yield $tool->name => [$tool];
         }
     }
@@ -271,7 +292,7 @@ final class RouteToolsTest extends TestCase
     {
         $file = __DIR__ . '/tool-areas.json';
         $areas = [];
-        foreach (self::catalogue()->all() as $tool) {
+        foreach (self::everyTool() as $tool) {
             $areas[$tool->name] = $tool->area;
         }
         ksort($areas);
@@ -291,6 +312,24 @@ final class RouteToolsTest extends TestCase
         self::assertSame(['Inventory', 'Inventory'], [self::catalogue()->get('update_stock')?->area, self::catalogue()->get('show_stock')?->area]);
         self::assertNotNull(self::catalogue()->get('change_order_status'));
         self::assertSame(RouteInputs::summary('OrillaCart\Ordering\Http\ChangeOrderStatusAction'), self::catalogue()->get('change_order_status')->description);
+    }
+
+    /** @return list<RouteTool> the shop's own and its companions', which come through the public API */
+    private static function everyTool(): array
+    {
+        return [...self::catalogue()->all(), ...array_values(array_filter(array_map(static fn(AddedRoute $route): ?RouteTool => $route->tool?->tool, self::$added)))];
+    }
+
+    /** What the tool's own code says of its risk. */
+    private static function said(RouteTool $tool): Tool|ExtensionTool|null
+    {
+        $added = self::$added[$tool->name] ?? null;
+        if ($added === null) {
+            return RouteTools::attribute(self::action($tool), $tool->path, $tool->method);
+        }
+        $said = \ReflectionMethod::createFromMethodName(rtrim($added->name, '()'))->getAttributes(ExtensionTool::class);
+
+        return ($said[0] ?? null)?->newInstance();
     }
 
     private static function action(RouteTool $tool): string
@@ -326,11 +365,19 @@ final class RouteToolsTest extends TestCase
         }
         $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::inSource(\dirname(__DIR__, 3)));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
+        // What reads the site to register (the routes scripts declare) cannot here, and says so in the log.
+        $builder->register(NullLogger::class);
+        $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
         $tools = $builder->get(RouteTools::class);
         $routes = $builder->get(RouteCollection::class);
         \assert($tools instanceof RouteTools && $routes instanceof RouteCollection);
         self::$tools = $tools;
         self::$routes = $routes;
+        $extensions = $builder->get(WordPressExtensions::class);
+        \assert($extensions instanceof WordPressExtensions);
+        foreach ($extensions->routes() as $added) {
+            self::$added[$added->tool->tool->name ?? "{$added->definition->methods[0]} {$added->definition->path}"] = $added;
+        }
     }
 }

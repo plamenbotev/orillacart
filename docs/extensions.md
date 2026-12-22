@@ -60,6 +60,9 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   saving together with the shop (`transactions()`) and personal data (`personalData()`).
   42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
   made at run time (`route()`) or used by the assistant (`Assistant\Tool`, `assistantText()`).
+  42 since a refusal with a code and details (`Rest\Refused`), a public route that counts its callers itself
+  (`Route::$countsItself`), a redirect to hosts the add-on names, and a tool that takes a file or runs code (`Tool::$file`,
+  `AssistantTool::CODE`).
   42 since an event of the add-on's own as a webhook (`EventDeclaration::$webhook`).
   42 since words of the add-on's own that the owner translates (`words()`).
   42 since the events of shipments, returns, invoices and customers, `CustomerSummary::$test`, and events of the add-on's
@@ -178,7 +181,7 @@ add_action('orillacart_extensions', static function (Registry $registry): void {
 
 // In Bookings: a code tried by a visitor, then the calendar's address the owner typed.
 if ($this->limits->hit('bookings_code', $this->limits->visitor()) !== null) {
-    throw new Refused(429, 'That was a lot at once. Wait a little, then try again.');
+    throw new Refused('That was a lot at once. Wait a little, then try again.', 429);
 }
 $key = $this->secrets->open(get_option('bookings_key', '')) ?? '';
 $answer = $this->web->send('POST', $address, ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'], $json);
@@ -230,7 +233,7 @@ foreach ($markup->takenOut($typed) as $gone) {     // for the editor, by line
 
 $logo = $markup->svg($uploaded);
 if ($logo->svg === null) {
-    throw new Refused(422, $logo->takenOut[0]->why);
+    throw new Refused($logo->takenOut[0]->why, 422);
 }
 file_put_contents($path, $logo->svg);              // what was checked, never the file it was read from
 ```
@@ -1473,16 +1476,21 @@ $registry->add(Appointments::class, static fn(): Appointments => new Appointment
 
 The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
 
-- **The path** starts with the add-on's own name. A `{name}` takes one part of it.
+- **The path** starts with the add-on's own name, and may be the name alone (version 42). A `{name}` takes one part of it, or
+  a piece of one (`/bookings/{day}.{kind}`), and begins with a letter.
 - **Who may call it** is always said: `Access::Anyone`, `Access::Customer` (whoever is logged in: give them only what is
   theirs, by `$request->userId`), one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or the name of a
   staff right of the add-on's. The shop checks it before the method runs.
 - **What changes something** is not a GET. It needs WordPress's REST nonce (`X-WP-Nonce`), as the shop's own routes do; a
   visitor's page takes one from `GET /session` and sends it as `X-OrillaCart-Nonce`. What anyone may change passes the
   site's human check, and one caller may do it 1,200 times in ten minutes (`addon_public` in
-  `orillacart_rate_limits`). A route sets a lower limit of its own with `limit: 20`: do so where a code could be guessed.
+  `orillacart_rate_limits`). A route sets a lower limit of its own with `limit: 20`: do so where a code could be guessed. One that
+  counts its callers with a limit of the add-on's own (`limits()`, above) says `countsItself: true` (version 42): the shop then
+  counts none, and still does its human check.
 - **The answer** is what the method returns, as JSON; nothing returned is an answer without content. `Refused` tells the
-  caller why not. Anything else thrown is logged, and the caller is told only that something went wrong.
+  caller why not: `new Refused($words, 409, 'bookings_taken', ['day' => $day])` gives a status, a code for programs, and what
+  else they need (version 42). `retry_after`, in seconds, is sent as the header `Retry-After` too, and `violations`, a list of
+  `['field' => …, 'message' => …]`, is shown beside a form's fields. Anything else thrown is logged, and the caller is told only that something went wrong.
 - `$request` holds what was sent, not checked: `params`, `query`, `body`, `raw`, `headers`, and since version 42 `files`
   (below) and `readOnly`.
 
@@ -1519,7 +1527,8 @@ $registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), f
   only reads never reaches what changes something: a route that is no GET and yet only works something out says
   `changes: false`, and a GET that would write asks `$request->readOnly` first.
 - **`Answer`**: `json($data, 201)`, `text()`, `file($contents, $name)`, which the browser saves and never shows, and
-  `redirect($url)`, to the site itself or a host the site allows (WordPress's filter `allowed_redirect_hosts`). A redirect is
+  `redirect($url)`, to the site itself or a host the site allows (WordPress's filter `allowed_redirect_hosts`), or over https
+  to one of `hosts:`, a list you wrote in the code, never one that comes from the request. A redirect is
   for a visitor's browser: a caller who is logged in gets a 409 instead. `withHeader()` sets `Cache-Control` (left out for who
   is logged in), `Content-Language`, `ETag`, `Last-Modified`, `Retry-After`, or a header of your own named `X-Addon-…`.
 - **Files** of a form come in `$request->files['photo']`, with `name`, `path` and `size`. They arrived whole, and are gone when
@@ -1528,7 +1537,9 @@ $registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), f
   add-on's name, the first part of the path in words ("parcel-co" is Parcel Co). It waits for their yes by its `risk:`:
   `DELETING` for a DELETE and `CHANGES` for any other change when it names none. One that needs no yes says why with
   `unasked:`. `describe:` tells the owner what one call would do; an `AssistantTool` does the same by implementing
-  `DescribesCalls`. The tool works for the assistant's key though the route is closed to keys elsewhere.
+  `DescribesCalls`. The tool works for the assistant's key though the route is closed to keys elsewhere. One
+  that takes the form's field `file` says `file: true`; one that runs code somebody wrote has the risk `AssistantTool::CODE`,
+  which asks whenever the owner is asked about any risk.
 
 A **staff right** of the add-on's own shows on Settings › Advanced › Staff roles beside the shop's. Only full managers
 hold it until the owner gives it to a role. The add-on's admin screens name it too (below); elsewhere it asks WordPress:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tools\PHPStan;
 
+use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Shared\WordPress\AsHook;
 use ShipMonk\PHPStan\DeadCode\Provider\ReflectionBasedMemberUsageProvider;
 use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
@@ -45,6 +46,13 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
         foreach ($method->getAttributes() as $attribute) {
             if (str_starts_with($attribute->getName(), 'OrillaCart\\Extension\\')) {
                 return VirtualUsageData::withNote('the shop calls it by its attribute, in a class given to Registry::add()');
+            }
+        }
+        foreach ($class->getMethods() as $tool) {
+            foreach ($tool->getAttributes(Tool::class) as $attribute) {
+                if (($attribute->getArguments()['describe'] ?? null) === $name) {
+                    return VirtualUsageData::withNote('the shop asks it what a tool\'s call would do');
+                }
             }
         }
         if ((self::HEARD[$class->getName()] ?? null) === $name) {

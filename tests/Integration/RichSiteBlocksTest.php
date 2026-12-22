@@ -77,8 +77,8 @@ final class RichSiteBlocksTest extends RestTestCase
         $registrant = $container->get(ScriptedRegistrant::class);
         \assert($registrant instanceof ScriptedRegistrant);
         $this->registrant = $registrant;
-        $this->request('DELETE', '/extensions/blocks', nonce: true);
-        $installed = $this->request('POST', '/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
+        $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
+        $installed = $this->request('POST', '/addons/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
             'main.ocs' => self::SCRIPT,
             'templates/counter.html' => '<form id="f"><b>{{ start }}</b></form>',
             'assets/counter.js' => 'orillacart.page',
@@ -92,7 +92,7 @@ final class RichSiteBlocksTest extends RestTestCase
             'patterns/called.html' => '<!-- wp:search {"label":"[audio src=https://e.example/a.mp3]"} /-->',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/extensions/blocks/enable', ['grant' => ['assets']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/blocks/enable', ['grant' => ['assets']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -105,7 +105,7 @@ final class RichSiteBlocksTest extends RestTestCase
             wp_delete_term($id, ProductCategoryTaxonomy::NAME);
         }
         $this->posts = $this->terms = [];
-        $this->request('DELETE', '/extensions/blocks', nonce: true);
+        $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
         parent::tearDown();
     }
 
@@ -286,7 +286,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsInt($end);
         $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\n" . substr($guide, $start, $end - $start);
 
-        $checked = $this->data($this->request('POST', '/script/check', ['files' => ['main.ocs' => $script], 'id' => 'draft'], nonce: true));
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => $script], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);
     }
 

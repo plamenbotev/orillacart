@@ -34,11 +34,16 @@ final readonly class AddedTool
         $schema = $says->input ?? InputSchemas::forRoute($route->path, $route->requirements, null);
         $properties = \is_array($schema['properties'] ?? null) ? $schema['properties'] : [];
         $placeholders = InputSchemas::placeholders($route->path, null);
+        $input = \count($properties) === \count($placeholders) ? null : ($method === 'GET' ? 'query' : 'body');
+        if ($says->file) {
+            $schema = InputSchemas::withFile($schema);
+        }
         $problem = match (true) {
             !$route->isStaff() => 'its route is not for staff, whom the assistant works for',
             !AddOnToolSource::prefixed($says->name, $addOn) => 'its name does not begin with the add-on\'s (' . implode(' or ', AddOnToolSource::prefixes($addOn)) . ')',
             trim($says->title) === '' || trim($says->description) === '' => 'it has no title or no description',
             $readOnly && ($says->risk !== null || $says->unasked !== null) => 'its route changes nothing, so it has no risk',
+            $says->file && $method === 'GET' => 'its route is a GET, which takes no file',
             ($schema['type'] ?? null) !== 'object' => 'its input is not the schema of an object',
             array_diff($placeholders, array_keys($properties)) !== [] => 'its input leaves out a part of the path',
             default => null,
@@ -55,13 +60,14 @@ final readonly class AddedTool
             $method,
             $route->path,
             $placeholders,
-            \count($properties) === \count($placeholders) ? null : ($method === 'GET' ? 'query' : 'body'),
+            $input,
             $schema,
             $readOnly,
             $risk !== null,
             $readOnly || \in_array($method, ['PUT', 'DELETE'], true),
             $risk,
             $route->capability,
+            $says->file,
             unasked: $says->unasked,
         ), $describe);
     }

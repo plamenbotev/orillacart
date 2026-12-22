@@ -22,7 +22,6 @@ use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Integrations\Application\OAuthServer;
-use OrillaCart\Packages\Application\ScriptedRouteToolSource;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
@@ -38,6 +37,9 @@ use Symfony\Component\Clock\NativeClock;
  */
 final class AssistantMcpTest extends RestTestCase
 {
+    /** How the areas of the tools that extensions' routes are begin: "x pages". */
+    private const string SCRIPTS = 'x ';
+
     /** @var array<mixed> */
     private array $server = [];
 
@@ -112,7 +114,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertContains('list_orders', $names);
         self::assertContains('change_order_status', $names);
         self::assertContains('list_customers', $names, 'an order desk looks at customers');
-        foreach (['create_tax_group', 'update_settings', 'refund_order', 'set_customer_groups', 'show_sales_report', 'install_package', 'remove_test_data', 'update_payment_method'] as $tool) {
+        foreach (['create_tax_group', 'update_settings', 'refund_order', 'set_customer_groups', 'show_sales_report', 'extensions_install', 'remove_test_data', 'update_payment_method'] as $tool) {
             self::assertNotContains($tool, $names, "{$tool} is not the order desk's");
         }
         // Asked for by name all the same, as an assistant told of the tool elsewhere would: it is not there to call.
@@ -558,10 +560,10 @@ final class AssistantMcpTest extends RestTestCase
     public function testAnEnableTheOwnerSaidYesToDoesNotRunOnceItsFilesChanged(): void
     {
         $this->actAs('administrator');
-        $this->request('POST', '/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
         $this->connect('read_write', null, 'page');
         $owner = get_current_user_id();
-        $call = ['name' => 'enable_package', 'arguments' => ['id' => 'approved', 'grant' => []]];
+        $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'grant' => []]];
 
         $asked = $this->mcp('tools/call', $call);
         $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
@@ -600,7 +602,7 @@ final class AssistantMcpTest extends RestTestCase
         }
 
         // Then the script changes, and the assistant calls again with the yes it was given.
-        self::assertSame(200, $this->request('PUT', '/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
         $_SERVER['HTTP_AUTHORIZATION'] = $key;
         $user = apply_filters('determine_current_user', 0);
         wp_set_current_user(\is_int($user) ? $user : 0);
@@ -611,8 +613,8 @@ final class AssistantMcpTest extends RestTestCase
         unset($_SERVER['HTTP_AUTHORIZATION']);
         apply_filters('determine_current_user', 0);
         wp_set_current_user($owner);
-        self::assertSame('draft', $this->data($this->request('GET', '/extensions/approved'))['state'] ?? null, 'not switched on');
-        $this->request('DELETE', '/extensions/approved', nonce: true);
+        self::assertSame('draft', $this->data($this->request('GET', '/addons/extensions/approved'))['state'] ?? null, 'not switched on');
+        $this->request('DELETE', '/addons/extensions/approved', nonce: true);
     }
 
     public function testAReadOnlyKeyIsOfferedOnlyWhatReads(): void
@@ -711,7 +713,7 @@ final class AssistantMcpTest extends RestTestCase
         $byId = [];
         foreach ($tools->offered($caller) as $tool) {
             $required = $tool->inputSchema['required'] ?? [];
-            if ($tool->area === ScriptedRouteToolSource::AREA) {
+            if (str_starts_with($tool->area, self::SCRIPTS)) {
                 // An add-on's own tools (an installed extension's routes): what they need is the add-on's to say.
                 continue;
             }
@@ -737,7 +739,7 @@ final class AssistantMcpTest extends RestTestCase
             self::assertStringContainsStringIgnoringCase('no ', (string) $outcome->refusal, "{$area}: {$names[0]}");
             $answered[] = $area;
         }
-        $areas = array_values(array_unique(array_filter(array_map(static fn($tool): string => $tool->area, $tools->offered($caller)), static fn(string $area): bool => $area !== ScriptedRouteToolSource::AREA)));
+        $areas = array_values(array_unique(array_filter(array_map(static fn($tool): string => $tool->area, $tools->offered($caller)), static fn(string $area): bool => !str_starts_with($area, self::SCRIPTS))));
         self::assertSame([], array_values(array_diff($areas, $answered)), 'every area has a reading tool that needs nothing, and it answers');
     }
 

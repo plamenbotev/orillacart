@@ -6,8 +6,9 @@ namespace OrillaCart\Tests\Unit\Assistant;
 
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\RouteTools;
+use OrillaCart\Extension\Assistant\Tool as ExtensionTool;
 use OrillaCart\Ordering\Http\RunOrderActionAction;
-use OrillaCart\Packages\Http\RunPackageFunctionAction;
+use OrillaCart\Packages\Http\PackageRunRoutes;
 use OrillaCart\Shared\Http\Routing\Tool;
 use PHPUnit\Framework\TestCase;
 
@@ -24,8 +25,10 @@ final class AssistantChoicesTest extends TestCase
      */
     public function testAToolThatRunsCodeAsksWheneverAnyRiskDoes(): void
     {
-        foreach ([[RunPackageFunctionAction::class, '/extensions/{id}/run'], [RunOrderActionAction::class, '/orders/{id}/actions/{action}']] as [$action, $path]) {
-            $risk = RouteTools::risk(RouteTools::attribute($action, $path, 'POST'), 'POST');
+        foreach ([
+            'the console' => new \ReflectionMethod(PackageRunRoutes::class, 'run')->getAttributes(ExtensionTool::class)[0]->newInstance()->risk,
+            'an add-on\'s order action' => RouteTools::risk(RouteTools::attribute(RunOrderActionAction::class, '/orders/{id}/actions/{action}', 'POST'), 'POST'),
+        ] as $action => $risk) {
             foreach (Tool::RISKS as $only) {
                 self::assertTrue(new AssistantChoices(ask: [$only])->asksBefore($risk), "{$action} asks an owner who asks only about {$only}");
             }

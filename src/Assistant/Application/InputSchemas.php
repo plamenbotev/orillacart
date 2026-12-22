@@ -74,10 +74,6 @@ final class InputSchemas
             }
             array_push($required, ...$object['required'] ?? []);
         }
-        if ($file) {
-            $properties += self::FILE;
-            $required[] = 'file_name';
-        }
         // No properties: the spec's recommended schema for a tool without arguments, and nothing that encodes as [].
         $schema = $properties === [] ? ['type' => 'object'] : ['type' => 'object', 'properties' => $properties];
         if ($required !== []) {
@@ -89,7 +85,22 @@ final class InputSchemas
             $schema['$defs'] = $defs;
         }
 
-        return $schema;
+        return $file ? self::withFile($schema) : $schema;
+    }
+
+    /**
+     * The schema of a tool that sends a file with its other arguments.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    public static function withFile(array $schema): array
+    {
+        $properties = \is_array($schema['properties'] ?? null) ? $schema['properties'] : [];
+        $required = \is_array($schema['required'] ?? null) ? $schema['required'] : [];
+
+        return ['type' => 'object', 'properties' => $properties + self::FILE, 'required' => [...$required, 'file_name']] + $schema;
     }
 
     /**

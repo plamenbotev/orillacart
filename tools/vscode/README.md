@@ -2,8 +2,8 @@
 
 Highlighting, the static check as you type, completion, hover and a debugger for `.ocs` files, and the first three for an
 extension's templates, against the shop they will run on. The shop's compiler is the only implementation of the language: this extension runs a small language
-server that sends the extension's scripts and templates, as open in the editor, to the site's `POST /script/check` and reads
-the site's `GET /script-reference` for completions, so what VS Code says is what the shop will say. A
+server that sends the extension's scripts and templates, as open in the editor, to the site's `POST /addons/extensions/script-check` and reads
+the site's `GET /addons/extensions/script-reference` for completions, so what VS Code says is what the shop will say. A
 script or stylesheet named under `assets` that the extension does not have is found when it is pushed.
 
 Completion offers functions, filters, tests, the kinds of declaration, what each takes inside its block (`template`,

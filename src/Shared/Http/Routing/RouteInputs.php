@@ -18,10 +18,17 @@ final class RouteInputs
     /** The first paragraph of the class's docblock, on one line. */
     public static function summary(string $class): string
     {
-        if (!class_exists($class)) {
-            return '';
-        }
-        $doc = (string) new \ReflectionClass($class)->getDocComment();
+        return class_exists($class) ? self::said(new \ReflectionClass($class)) : '';
+    }
+
+    /**
+     * The first paragraph of a class's or a method's docblock, on one line.
+     *
+     * @param \ReflectionClass<object>|\ReflectionMethod $of
+     */
+    public static function said(\ReflectionClass|\ReflectionMethod $of): string
+    {
+        $doc = (string) $of->getDocComment();
         $lines = [];
         foreach (explode("\n", $doc) as $line) {
             $line = trim(preg_replace(['#^\s*(/\*\*|\*/|\*)\s?#', '#\s*\*/$#'], '', $line) ?? '');

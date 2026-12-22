@@ -74,7 +74,7 @@ final class ExtensionCatalogTest extends RestTestCase
     {
         parent::setUp();
         $this->actAs('administrator');
-        $this->request('DELETE', '/extensions/catalog', nonce: true);
+        $this->request('DELETE', '/addons/extensions/catalog', nonce: true);
         // Stock is kept in stockrooms: the test's own, should the shop have none.
         $rooms = self::kernel()->container()->get(StockroomService::class);
         self::assertInstanceOf(StockroomService::class, $rooms);
@@ -95,12 +95,12 @@ final class ExtensionCatalogTest extends RestTestCase
 
     public function testAnExtensionsTestMakesProductsAttributesAndCategoriesAndLeavesNoneBehind(): void
     {
-        $installed = $this->request('POST', '/extensions', ['id' => 'catalog', 'name' => 'Catalog', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
+        $installed = $this->request('POST', '/addons/extensions', ['id' => 'catalog', 'name' => 'Catalog', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/extensions/catalog/enable', ['grant' => ['products:read', 'products:write', 'products:publish']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/catalog/enable', ['grant' => ['products:read', 'products:write', 'products:publish']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
-        $answer = $this->request('POST', '/extensions/catalog/test', [], nonce: true);
+        $answer = $this->request('POST', '/addons/extensions/catalog/test', [], nonce: true);
         self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
         $data = $answer->get_data();
         self::assertIsArray($data);
@@ -119,7 +119,7 @@ final class ExtensionCatalogTest extends RestTestCase
         self::assertNull($lookup->withSku('TEST-MUG-1'), 'the test\'s product went with it');
         self::assertNull($lookup->withSku('TEST-PLAIN'));
         self::assertNull(term_exists('Test kit', 'product_cat'), 'and its category');
-        $this->request('DELETE', '/extensions/catalog', nonce: true);
+        $this->request('DELETE', '/addons/extensions/catalog', nonce: true);
     }
 
     public function testAnAddOnsTextsAreCleanedWhoeverRunsItAndANewProductIsADraft(): void

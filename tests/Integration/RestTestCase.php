@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Jobs\Application\JobRunner;
+use OrillaCart\Packages\Application\Adapters\ScriptedRouteTool;
 use OrillaCart\Packages\Application\PackageService;
+use OrillaCart\Packages\Application\ScriptedRoutes;
+use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
+use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
+use OrillaCart\Platform\WordPress\Extensions\RegisteredParts;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
@@ -198,6 +205,35 @@ abstract class RestTestCase extends TestCase
         self::forgetLoaded();
 
         return rest_do_request($request);
+    }
+
+    /**
+     * What scripts declare is registered when a request starts, and this process is one long request: after a test
+     * switches an extension on or off, its routes and their tools are read again, as the next request reads them.
+     */
+    protected static function readScriptedRoutes(): void
+    {
+        $GLOBALS['wp_rest_server'] = null;
+        $extensions = Plugin::booted()?->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $extensions);
+        $extensions->collected();
+        $held = static fn(string $name): \ReflectionProperty => new \ReflectionProperty(WordPressExtensions::class, $name);
+        $parts = $held('parts')->getValue($extensions);
+        self::assertInstanceOf(RegisteredParts::class, $parts);
+        $parts->routes = array_filter($parts->routes, static fn(AddedRoute $route): bool => !str_starts_with($route->definition->path, AddedRoute::PREFIX . ScriptedRoutes::PREFIX));
+        $parts->assistantTools = array_filter($parts->assistantTools, static fn(AssistantTool $tool): bool => !$tool instanceof ScriptedRouteTool);
+        $registrants = $held('registrants')->getValue($extensions);
+        self::assertIsIterable($registrants);
+        $held('collecting')->setValue($extensions, true);
+        try {
+            foreach ($registrants as $registrant) {
+                if ($registrant instanceof ScriptedRouteRegistrant) {
+                    $registrant->register($extensions);
+                }
+            }
+        } finally {
+            $held('collecting')->setValue($extensions, false);
+        }
     }
 
     /**

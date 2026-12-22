@@ -15,7 +15,7 @@ import type { ExtensionRoute } from '../api';
 const CALLS: [ call: string, template: string, detail: string ][] = [
 	[
 		'orillacart.api',
-		"orillacart.api('${POST}', '/x/${extension}/${path}', ${body})",
+		"orillacart.api('${POST}', '/addons/x/${extension}/${path}', ${body})",
 		'calls a route of the extension, as whoever is looking',
 	],
 	[
@@ -82,7 +82,7 @@ export function browserCompletion(
 	const options: Completion[] = [
 		...routes.map( ( route ) =>
 			snippetCompletion(
-				`orillacart.api('${ route.method }', '/x/${ '${extension}' }${ route.path }'${
+				`orillacart.api('${ route.method }', '/addons/x/${ '${extension}' }${ route.path }'${
 					route.method === 'GET' ? '' : ', ${body}'
 				})`,
 				{

@@ -17,7 +17,8 @@ routes finished, and the assistant (1312);
 words the owner translates (1313);
 a plugin's own event as a webhook (1315);
 the store for what plugins keep (1308);
-the starter plugin, with a container of its own (1304).
+the starter plugin, with a container of its own (1304);
+the routes of OrillaCart Extensions and of scripts (1305, in part).
 
 ## Why
 
@@ -112,8 +113,10 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   the plugin's own; one that names no one is refused, and a public one that changes something is rate limited.
   As finished (1312): closed to API keys unless the route opens to them, and never the assistant's unless it says so with a
   `#[Tool]`. The assistant's call goes through the shop's HTTP kernel as its own routes' do. A route answers a status, a
-  file, a text or a redirect; its headers are an allow-list. The run-time routes of scripts stay where they are until the
-  scripts' addresses move (1305).
+  file, a text or a redirect; its headers are an allow-list. OrillaCart Extensions uses nothing else (1305): its own
+  routes are under `/addons/extensions/…`, the routes scripts declare under `/addons/x/<extension>/…`. For it the API got a
+  refusal with a code, a public route that counts its callers itself, a redirect to hosts the plugin names, and a tool that
+  takes a file or runs code.
 - **Words the owner translates** (1313): a plugin says which of its things have words; the shop keeps the translations in
   its own table under the plugin's name for them, gives them to WPML's translators and takes them back, and shows them
   under Settings → Advanced. Script extensions are one such plugin, with a screen of their own.

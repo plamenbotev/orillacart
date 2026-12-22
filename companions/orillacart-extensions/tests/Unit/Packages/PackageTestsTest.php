@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTests;
@@ -18,7 +19,6 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Application\ScriptTests;
 use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
@@ -130,7 +130,7 @@ final class PackageTestsTest extends TestCase
         try {
             $this->tests()->run('peek', ['main.ocs' => self::SCRIPT]);
             self::fail('files from a read-only caller ran');
-        } catch (HttpException $e) {
+        } catch (Refused $e) {
             self::assertSame(403, $e->status);
         }
         self::assertCount(6, $this->tests()->run('peek'), 'the saved files are tested');
