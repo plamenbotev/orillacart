@@ -191,7 +191,8 @@ test( 'a script with a mistake in it says so', async ( { admin, page } ) => {
 } );
 
 test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
-	// What reached the network: the browser tells of a request its policy stopped too, as failed for "csp".
+	// What reached the network. A request the page's policy stopped, Chromium tells of as failed for "csp", and
+	// WebKit in its console, with the address.
 	const asked: string[] = [];
 	const stopped: string[] = [];
 	const refused: string[] = [];
@@ -201,6 +202,12 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 		}
 	} );
 	page.on( 'console', ( message ) => {
+		const named = message
+			.text()
+			.match( /^Refused to \w+(?: to)? (https:\S+) because/ );
+		if ( named?.[ 1 ] !== undefined ) {
+			stopped.push( new URL( named[ 1 ] ).pathname );
+		}
 		if ( message.text().endsWith( ' refused' ) ) {
 			refused.push( message.text().replace( ' refused', '' ) );
 		}

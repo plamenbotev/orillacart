@@ -198,7 +198,8 @@ the examples, the guide and the book's script course.
 - **A form's submit is told by the shop's script.** A frame that may not send forms fires no `submit` event: the
   script has the browser check the fields, then tells the worker. A link and a submit are always stopped in the
   window; the worker's side then opens the link through the bridge unless a listener stopped it.
-- **Checked** in Chromium and Firefox with React and Preact (controlled fields, lists, SVG). Not yet in Safari.
+- **Checked** in Chromium and Firefox with React and Preact (controlled fields, lists, SVG). The browser
+  tests of frames run in Chromium and in WebKit, Safari's engine (PLAN 1292).
 - **`template_data` goes.** It added the extension's values to the shop's own Twig templates; with templates that
   are the plugin's code and extensions that add only through slots and blocks, it had no place. The fields
   extensions keep on records stay readable to the shop's templates (`ext.<extension>.product…`).
