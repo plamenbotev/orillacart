@@ -6,9 +6,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Shared\Http\Routing\Route as ShopRoute;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
-use OrillaCart\Shared\Security\Capability;
 
 /** A route an add-on's method answers, as the shop's kernel knows its own. */
 final readonly class AddedRoute
@@ -47,7 +45,7 @@ final readonly class AddedRoute
                 CallAddOnRoute::class,
                 self::PREFIX . $says->path,
                 [$says->method],
-                self::capability($says, $method, $parts),
+                AddedAccess::capability($says->access, \sprintf('The route "%s" of %s()', $says->path, $method->name()), $parts),
                 'wp_rest',
                 guard: $changes && $says->access === Access::Anyone ? self::GUARD : null,
                 changes: $changes,
@@ -61,21 +59,5 @@ final readonly class AddedRoute
     public function key(): string
     {
         return $this->definition->methods[0] . ' ' . preg_replace('/\{\w+\}/', '{}', $this->definition->path);
-    }
-
-    private static function capability(Route $says, AddedMethod $method, RegisteredParts $parts): string
-    {
-        if (\is_string($says->access)) {
-            // Not a full manager's alone instead: the author would think staff may, and the owner could give no one the right.
-            return isset($parts->staffRights[$says->access])
-                ? Capability::added($says->access)
-                : throw new \LogicException(\sprintf('The route "%s" of %s() names the staff right "%s", which no add-on brought: register it first, with Registry::staffRight().', $says->path, $method->name(), $says->access));
-        }
-
-        return match ($says->access) {
-            Access::Anyone => ShopRoute::PUBLIC,
-            Access::Customer => Capability::ACCOUNT,
-            default => Capability::named($says->access->value) ?? Capability::MANAGE_SHOP,
-        };
     }
 }

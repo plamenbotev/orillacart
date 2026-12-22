@@ -12,6 +12,7 @@ use OrillaCart\Checkout\Application\AddOnOrderPrices;
 use OrillaCart\Checkout\Application\ExtensionOrders;
 use OrillaCart\Customers\Application\CustomerSummaries;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
+use OrillaCart\Extension\Admin\AdminScreen;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Background\Interval;
 use OrillaCart\Extension\Background\Jobs;
@@ -506,6 +507,33 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return array_values($this->parts->staffRights);
     }
 
+    public function adminScreen(AdminScreen $screen): void
+    {
+        if ($this->accepts('admin screen', $screen->id, null, $screen)) {
+            $this->parts->screens[$screen->id] = AddedScreen::of($screen, $this->parts, self::hosts());
+        }
+    }
+
+    /** @return list<AddedScreen> */
+    public function adminScreens(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->screens);
+    }
+
+    /**
+     * The hosts the site's own files are on: its own, its admin's, and that of its plugins, which may be another.
+     *
+     * @return list<string> in lowercase
+     */
+    private static function hosts(): array
+    {
+        $hosts = array_map(static fn(string $url): mixed => wp_parse_url($url, \PHP_URL_HOST), [home_url(), admin_url(), plugins_url()]);
+
+        return array_map(strtolower(...), array_values(array_filter($hosts, \is_string(...))));
+    }
+
     /** @return list<AddedRoute> */
     public function routes(): array
     {
@@ -688,7 +716,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** Whether an add-on's part may have this id: lowercase letters, digits and underscores, up to 40, from a letter. */
     public static function isId(string $id): bool
     {
-        return preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) === 1;
+        return preg_match('/^[a-z][a-z0-9_]{0,39}\z/', $id) === 1;
     }
 
     private function accepts(string $kind, string $id, ?object $taken, object $registered): bool

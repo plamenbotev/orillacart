@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Extension;
 
+use OrillaCart\Extension\Admin\AdminScreen;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
@@ -187,8 +188,11 @@ interface Registry
      */
     public function add(string $class, \Closure $make): void;
 
-    /** A right of the add-on's own for the shop's staff roles; before the class whose routes name it. Since version 41. */
+    /** A right of the add-on's own for the shop's staff roles; before the class or screen that names it. Since version 41. */
     public function staffRight(StaffRight $right): void;
+
+    /** A screen of the add-on's own in the Shop menu, for the staff it names. Since version 42. */
+    public function adminScreen(AdminScreen $screen): void;
 
     /** The shop's queue, for the add-ons' own jobs. Since version 40. */
     public function jobs(): Jobs;

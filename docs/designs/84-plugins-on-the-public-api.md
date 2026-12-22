@@ -5,7 +5,8 @@ plugin's failure stays its own (1295); `add()` and the attribute for events (129
 background work (1296);
 routes and staff rights (1297);
 "May I?" questions (1299);
-more events of the shop's (1298).
+more events of the shop's (1298);
+admin screens (1301).
 
 ## Why
 

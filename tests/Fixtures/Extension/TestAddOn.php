@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Extension;
 
+use OrillaCart\Extension\Admin\AdminScreen;
 use OrillaCart\Extension\Cart\CartRefusal;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\CheckedCart;
@@ -25,8 +26,8 @@ use OrillaCart\Extension\Staff\StaffRight;
  * An add-on, registered on orillacart_extensions as another plugin would be: a gateway and a shipping method of
  * its own, a checkout field, a price adjuster (off until a test
  * sets a price), a cart rule (at most 50 of an item), an order action (which marks the order exported) and an order column,
- * an order filter and search, a product filter and search, routes with a staff right of its own (RoutingAddOn),
- * and a say before the shop's changes (AskedAddOn).
+ * an order filter and search, a product filter and search, routes and an admin screen with a staff right of its own
+ * (RoutingAddOn), and a say before the shop's changes (AskedAddOn).
  */
 final class TestAddOn
 {
@@ -166,6 +167,7 @@ final class TestAddOn
         }
         if ($registry->version() >= 42) {
             $registry->add(AskedAddOn::class, static fn(): AskedAddOn => new AskedAddOn());
+            $registry->adminScreen(new AdminScreen('test_bookings', 'Bookings & <b>tables</b>', 'test_bookings', plugins_url('test-shop/bookings.js'), ['wp-element', 'wp-api-fetch'], '1.2', plugins_url('test-shop/bookings.css'), 'Tables <3'));
         }
         if ($registry->version() >= 24) {
             $registry->siteBlock(new class implements \OrillaCart\Extension\Storefront\SiteBlock {

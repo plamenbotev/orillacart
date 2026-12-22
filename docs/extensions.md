@@ -51,6 +51,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`).
   42 since the events of shipments, returns, invoices and customers, and `CustomerSummary::$test`.
+  42 since screens in the Shop menu (`adminScreen()`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1219,8 +1220,72 @@ The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
 - `$request` holds what was sent, not checked: `params`, `query`, `body`, `raw`, `headers`.
 
 A **staff right** of the add-on's own shows on Settings › Advanced › Staff roles beside the shop's. Only full managers
-hold it until the owner gives it to a role. Elsewhere, such as in an admin page of its own, the add-on asks WordPress:
+hold it until the owner gives it to a role. The add-on's admin screens name it too (below); elsewhere it asks WordPress:
 `current_user_can('orillacart_addon_bookings_manage')`. A role keeps the right while the add-on is switched off.
+
+### Admin screens
+
+A screen of the add-on's own in the Shop menu, before System (version 42):
+
+```php
+use OrillaCart\Extension\Admin\AdminScreen;
+
+$registry->adminScreen(new AdminScreen(
+    id: 'bookings_calendar',
+    title: __('Appointments', 'bookings'),
+    access: 'bookings_manage',
+    script: plugins_url('admin/calendar.js', BOOKINGS_FILE),
+    dependencies: ['wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n'],
+    version: '1.4.0',
+));
+```
+
+`BOOKINGS_FILE` is the plugin's main file (`__FILE__` there). The shop prints the heading and an empty element,
+`orillacart-addon-` and the screen's id; the script fills it and calls the add-on's own routes, here a GET
+that lists the appointments and the DELETE above:
+
+```js
+const { createElement: el, createRoot, useEffect, useState } = wp.element;
+const { Button, Notice } = wp.components;
+const { __ } = wp.i18n;
+const path = '/orillacart/v1/addons/bookings/appointments';
+
+function Calendar() {
+	const [ appointments, setAppointments ] = useState( [] );
+	const [ problem, setProblem ] = useState( '' );
+	const load = () =>
+		wp.apiFetch( { path } ).then( setAppointments ).catch( ( error ) => setProblem( error.message ) );
+	const cancel = ( id ) =>
+		wp.apiFetch( { path: `${ path }/${ id }`, method: 'DELETE' } )
+			.then( load )
+			.catch( ( error ) => setProblem( error.message ) );
+	useEffect( () => void load(), [] );
+
+	return el( 'div', null,
+		problem && el( Notice, { status: 'error', isDismissible: false }, problem ),
+		el( 'ul', null, appointments.map( ( { id, name } ) =>
+			el( 'li', { key: id }, name, ' ',
+				el( Button, { variant: 'secondary', onClick: () => cancel( id ) }, __( 'Cancel', 'bookings' ) ) ) ) )
+	);
+}
+
+createRoot( document.getElementById( 'orillacart-addon-bookings_calendar' ) ).render( el( Calendar ) );
+```
+
+- **Who may open it** is said as a route's is: one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or
+  a staff right of the add-on's, registered first. `Access::Anyone` and `Access::Customer` are refused. Staff who hold only
+  that right see the Shop menu with this screen alone. The screen's right does not guard the data: each route names its own.
+- **The files** are on this site, by the address `plugins_url()` gives. They load on this screen only, with the styles of
+  WordPress's components; `style:` adds a stylesheet of the add-on's. A script built with `@wordpress/scripts` has its
+  `dependencies` and `version` in the `.asset.php` beside it. `wp-api-fetch` sends the nonce by itself.
+- **What the user may do** beyond opening the screen is best told by the route that loads its data, such as
+  `'may_cancel' => current_user_can('orillacart_addon_bookings_manage')`.
+- **The script's translations**: call `wp_set_script_translations('orillacart-addon-bookings_calendar', 'bookings', $folder)`
+  on `admin_enqueue_scripts` at priority 20; the script's handle is the element's id.
+- `menuTitle:` is a shorter title for the menu. Two screens cannot share an id: the add-on that comes second is left out.
+
+A page PHP prints needs none of this: use WordPress's `add_submenu_page('orillacart', …)` on `admin_menu` at priority
+20, once the Shop menu is there, with the capability `orillacart_addon_bookings_manage`, or `manage_orillacart` for full managers.
 
 ### Events in the browser
 

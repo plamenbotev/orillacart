@@ -13,6 +13,7 @@ use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\ShopMenu;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -28,11 +29,8 @@ use Psr\Log\LoggerInterface;
 final class ScriptedAdminPages
 {
     public const string KIND = 'admin_page';
-    /** The Shop menu (AdminPageRegistrar::MENU_SLUG) and its System entry, which the extensions' screens go before. */
-    public const string MENU = 'orillacart';
-    private const string SYSTEM = self::MENU . '-status';
     /** admin.php?page=orillacart-x-<extension>-<path>. */
-    public const string SLUG = self::MENU . '-x-';
+    public const string SLUG = ShopMenu::SLUG . '-x-';
 
     /** @var array<string, true> the screens added, by hook suffix */
     private array $screens = [];
@@ -47,16 +45,10 @@ final class ScriptedAdminPages
 
     public function register(): void
     {
-        $position = self::beforeSystem();
         foreach ($this->pages() as [$loaded, $declaration, $path, $title]) {
-            $slug = self::slug($loaded->slug, $path);
-            // WordPress prints a menu's title as HTML: the extension's is text.
-            $hook = add_submenu_page(self::MENU, $title, esc_html($title), ScriptedRoutes::rightOf($declaration), $slug, fn() => $this->render($loaded, $declaration, $path, $title), $position);
-            if (\is_string($hook)) {
+            $hook = ShopMenu::add(self::slug($loaded->slug, $path), $title, $title, ScriptedRoutes::rightOf($declaration), fn() => $this->render($loaded, $declaration, $path, $title));
+            if ($hook !== null) {
                 $this->screens[$hook] = true;
-            }
-            if ($position !== null) {
-                ++$position;
             }
         }
     }
@@ -141,24 +133,5 @@ final class ScriptedAdminPages
         $userId = get_current_user_id();
 
         return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ScriptedRoutes::user($userId > 0 ? $userId : null, current_user_can(...))];
-    }
-
-    /** Where in the Shop submenu the System entry is, so the extensions' screens go before it; null to go last. */
-    private static function beforeSystem(): ?int
-    {
-        $submenu = $GLOBALS['submenu'] ?? null;
-        $items = \is_array($submenu) ? ($submenu[self::MENU] ?? null) : null;
-        if (!\is_array($items)) {
-            return null;
-        }
-        $position = 0;
-        foreach ($items as $item) {
-            if (\is_array($item) && ($item[2] ?? null) === self::SYSTEM) {
-                return $position;
-            }
-            ++$position;
-        }
-
-        return null;
     }
 }

@@ -103,6 +103,8 @@ final class RegisteredParts
     public array $staffRights = [];
     /** @var array<string, AddedRoute> by their keys */
     public array $routes = [];
+    /** @var array<string, AddedScreen> */
+    public array $screens = [];
     /** @var array<string, Interval> the calls that run on a schedule */
     public array $schedules = [];
 }

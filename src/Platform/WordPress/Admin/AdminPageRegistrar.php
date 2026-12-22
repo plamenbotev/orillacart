@@ -8,6 +8,7 @@ use OrillaCart\Platform\WordPress\Registrar;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AdminPage;
 use OrillaCart\Shared\WordPress\MenuGroup;
+use OrillaCart\Shared\WordPress\ShopMenu;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -19,7 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
  */
 final class AdminPageRegistrar implements Registrar
 {
-    public const string MENU_SLUG = 'orillacart';
+    public const string MENU_SLUG = ShopMenu::SLUG;
     public const string ELEMENT_PREFIX = 'orillacart-admin-';
     /** The class of a submenu entry that is not shown: a tab's page, or a hidden one. */
     public const string HIDDEN_CLASS = 'orillacart-menu-hidden';
@@ -39,6 +40,7 @@ final class AdminPageRegistrar implements Registrar
     public function register(): void
     {
         add_action('admin_menu', $this->addMenu(...));
+        add_action('admin_menu', $this->openWhatTheyMay(...), \PHP_INT_MAX);
         add_action('admin_enqueue_scripts', $this->enqueue(...));
         add_action('admin_head', static function (): void {
             printf('<style>#adminmenu .%s{display:none}</style>', self::HIDDEN_CLASS);
@@ -125,6 +127,18 @@ final class AdminPageRegistrar implements Registrar
                     $this->screens[$hook] = $page;
                 }
             }
+        }
+    }
+
+    /**
+     * For staff who may not open the first page, WordPress puts a link to it before the first page they may: "Shop"
+     * would open a refusal. Without that link it opens the first of theirs, an add-on's screen too.
+     */
+    private function openWhatTheyMay(): void
+    {
+        $first = $this->first();
+        if ($first !== null && !current_user_can($first->capability())) {
+            remove_submenu_page(self::MENU_SLUG, self::MENU_SLUG);
         }
     }
 

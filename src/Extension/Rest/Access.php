@@ -6,7 +6,8 @@ namespace OrillaCart\Extension\Rest;
 
 /**
  * Who may call an add-on's route (Route): anyone, a customer logged in, or staff whose role holds one of the shop's
- * rights. Changing includes looking, and a full manager may call every one. Since version 41.
+ * rights. An admin screen (Admin\AdminScreen) is staff's only. Changing includes looking, and a full manager may call
+ * and open every one. Since version 41.
  */
 enum Access: string
 {

@@ -67,6 +67,7 @@ final class Version
      * 42: being asked before a change, such as deleting an order (Event\Asked, Event\Question).
      * 42: hearing of shipments, orders ready to collect, returns, invoices and customer accounts (Event\ShopEvent), and
      * whether a customer was made to try the shop out (Customer\CustomerSummary::$test).
+     * 42: screens of the add-on's own in the Shop menu (Registry::adminScreen, Admin\AdminScreen).
      */
     public const int CURRENT = 42;
 }
