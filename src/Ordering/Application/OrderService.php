@@ -30,6 +30,7 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Domain\Charge;
 use OrillaCart\Ordering\Domain\DeliveryChoice;
 use OrillaCart\Ordering\Domain\Event\OrderAnonymised;
+use OrillaCart\Ordering\Domain\Event\OrderCancelling;
 use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderDeleted;
 use OrillaCart\Ordering\Domain\Event\OrderDeleting;
@@ -512,13 +513,18 @@ final readonly class OrderService
      * The shop moves an order along from its admin screen.
      *
      * @throws OrderNotFound
-     * @throws OrderRuleViolation for a move the order's status does not allow
+     * @throws RuleViolation for a move the order's status does not allow, or a cancelling refused (OrderCancelling)
      */
     public function changeStatus(int $id, ChangeOrderStatus $command, ?int $userId): OrderView
     {
         return $this->changes->changing($id, function (Order $order) use ($command, $userId): OrderView {
             $previous = $order->status();
-            $taken = $order->moveTo(OrderStatus::from($command->status), $this->clock->now());
+            $to = OrderStatus::from($command->status);
+            // Asked before anything changes, and only of a move the order allows.
+            if ($to === OrderStatus::Cancelled && $order->move($to)->allowed) {
+                $this->events->dispatch(new OrderCancelling($order->id()));
+            }
+            $taken = $order->moveTo($to, $this->clock->now());
             $this->changes->changed($order, $previous, $taken, $command->note, $userId);
 
             return $this->changes->view($order, true);
@@ -723,7 +729,7 @@ final readonly class OrderService
                 $this->changes->changed($order, $previous, [], 'Removed with the test data.');
             }
             $this->changes->giveBack($held, new StockNote(StockReason::Release, $id));
-            $this->events->dispatch(new OrderDeleting($id));
+            $this->events->dispatch(new OrderDeleting($id, test: true));
             $this->orders->remove($order);
             $this->events->dispatch(new OrderDeleted($id, test: true));
         });

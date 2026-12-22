@@ -95,6 +95,8 @@ final class RegisteredParts
     public array $classes = [];
     /** @var list<AddedHandler> */
     public array $handlers = [];
+    /** @var array<string, list<AddedMethod>> the methods asked before a change, by the question's value */
+    public array $asked = [];
     /** @var array<string, AddedMethod> what may run in the background, by the name its job gives it */
     public array $calls = [];
     /** @var array<string, StaffRight> */

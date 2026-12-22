@@ -2,7 +2,8 @@
 
 Status: agreed in outline 2026-12-22, being built (PLAN 1293–1305). Built: only OrillaCart's own companion joins the core (1293); one
 plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
-background work (1296); routes and staff rights (1297).
+background work (1296); routes and staff rights (1297); "May I?" questions
+(1299).
 
 ## Why
 
@@ -75,6 +76,10 @@ events, routes, jobs and schedules; gateways, couriers and the like stay objects
   jobs screen. Its job names the plugin and what it handles; what it carries is shown only as far as the plugin says.
 - **"May I?" questions** before a change, such as deleting an order. The answer is yes, or a reason to show. It is
   asked inside the change, so it may not call out. A plugin that fails to answer counts as a no, said as such.
+  Built (1299) for three: deleting an order, someone cancelling an unpaid one, and deleting a product for good. Not
+  asked where the law or the money decides (erasing a person, a withdrawal, a payment's outcome, a refund) nor when test
+  data is removed. Background work leaves what is refused and goes on. Not opened, until a plugin needs it: changing an
+  order's address or items.
 - **A plugin's own events**, declared once with the names and kinds of their values. Script extensions and other
   plugins can then listen to them as to the shop's, and the assistant can list them.
 

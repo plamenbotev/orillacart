@@ -64,6 +64,7 @@ final class Version
      * 40: work in the background: an event's handler (Event\OnEvent::$background), the add-on's own jobs
      * (Background\Job, Registry::jobs) and schedules (Background\Every).
      * 41: routes of the add-on's own (Rest\Route) and rights of its own for staff roles (Registry::staffRight).
+     * 42: being asked before a change, such as deleting an order (Event\Asked, Event\Question).
      */
-    public const int CURRENT = 41;
+    public const int CURRENT = 42;
 }

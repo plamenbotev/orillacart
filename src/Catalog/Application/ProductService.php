@@ -24,6 +24,7 @@ use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Domain\Event\CatalogItemsRemoved;
 use OrillaCart\Catalog\Domain\Event\DownloadRemoved;
 use OrillaCart\Catalog\Domain\Event\ProductChanged;
+use OrillaCart\Catalog\Domain\Event\ProductDeleting;
 use OrillaCart\Catalog\Domain\PriceVisibility;
 use OrillaCart\Catalog\Domain\Pricing;
 use OrillaCart\Catalog\Domain\Product;
@@ -215,6 +216,21 @@ final readonly class ProductService
             $this->products->save($product);
         });
         $this->events->dispatch(new ProductChanged($id));
+    }
+
+    /**
+     * Whether the product may be deleted for good, asked before its post goes. In a transaction, though WordPress
+     * deletes the post after it: whoever answers is held to what holds inside a change (nothing leaves the shop).
+     *
+     * @throws \OrillaCart\Shared\Domain\RuleViolation when it must stay (ProductDeleting)
+     */
+    public function mayDelete(int $id): void
+    {
+        $this->transactions->run(function () use ($id): void {
+            if ($this->products->find($id) !== null) {
+                $this->events->dispatch(new ProductDeleting($id));
+            }
+        });
     }
 
     /**

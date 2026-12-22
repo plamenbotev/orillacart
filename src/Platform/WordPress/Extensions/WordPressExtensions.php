@@ -30,6 +30,7 @@ use OrillaCart\Extension\Checkout\AddressCheck;
 use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
+use OrillaCart\Extension\Event\Question;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Log;
@@ -524,6 +525,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $this->collect();
 
         return $this->parts->calls[$call] ?? null;
+    }
+
+    /** @return list<AddedMethod> the add-ons' methods to ask before a change */
+    public function asked(Question $question): array
+    {
+        $this->collect();
+
+        return $this->parts->asked[$question->value] ?? [];
     }
 
     /** @return array<string, Interval> the calls that run on a schedule */

@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\Sample;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\AskBeforeDeletingProducts;
 use OrillaCart\Settings\Application\SampleData;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
@@ -125,7 +126,7 @@ final readonly class SampleProducts implements SampleData
         $count = 0;
         foreach (get_posts(['post_type' => [ProductPostType::NAME, 'attachment'], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => self::META, 'fields' => 'ids']) as $post) {
             $count += get_post_type((int) $post) === ProductPostType::NAME ? 1 : 0;
-            wp_delete_post((int) $post, true);
+            AskBeforeDeletingProducts::unasked(static fn() => wp_delete_post((int) $post, true));
         }
         foreach ([ProductCategoryTaxonomy::NAME, ProductBrandTaxonomy::NAME] as $taxonomy) {
             $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false, 'meta_key' => self::META, 'fields' => 'ids']);

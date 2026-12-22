@@ -12,5 +12,6 @@ use OrillaCart\Shared\Domain\Event\DomainEvent;
  */
 final readonly class OrderDeleting implements DomainEvent
 {
-    public function __construct(public int $orderId) {}
+    /** @param bool $test a test order removed with the shop's test data (design 62) */
+    public function __construct(public int $orderId, public bool $test = false) {}
 }

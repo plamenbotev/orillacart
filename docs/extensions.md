@@ -48,7 +48,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
-  41 since routes (`Rest\Route`) and staff rights (`staffRight()`).
+  41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
+  42 since being asked before a change (`Event\Asked`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1079,6 +1080,40 @@ The method takes the event's values in the order above, as many as it needs. The
 time something happens, at most once a request, and never if nothing does; make it with `new` or take it from a
 container of your own. The handlers are connected when add-ons register, by `wp_loaded`: hook the WordPress action
 itself for what may happen earlier in a request. A library's attributes, such as Symfony's, tell the shop nothing.
+
+### Being asked before a change
+
+Before a few changes that cannot be taken back, the shop asks the add-ons (version 42). A method says yes with null, or
+no with the reason the shop manager reads:
+
+```php
+use OrillaCart\Extension\Event\{Asked, Question};
+
+#[Asked(Question::DeleteOrder)]
+public function mayDelete(int $order): ?string
+{
+    return $this->hasAppointment($order) ? __('An appointment was booked with this order: cancel it first.', 'bookings') : null;
+}
+```
+
+| question | the method gets | asked when |
+|---|---|---|
+| `Question::DeleteOrder` | order number | someone deletes a cancelled or failed order for good |
+| `Question::CancelOrder` | order number | someone cancels an unpaid order |
+| `Question::DeleteProduct` | product id | a product is deleted for good, by someone or by WordPress emptying its trash; not when it is put in the trash |
+
+- **Every add-on is asked** until one says no. Then nothing changes.
+- **The reason** is shown as it is: plain text, translated by the add-on, up to 300 characters. Say what to do about it.
+- **A method that throws counts as a no**: the shop manager is told which class could not answer, and the log says why.
+  An add-on left out because it failed while registering is not asked.
+- **It returns `?string`**, said in its declaration, and takes the one id. An add-on whose method does not is left out.
+- **It is asked inside the change**, while the rows wait: answer from what the add-on keeps. A request to another service
+  there is a mistake the shop reports (with `WP_DEBUG` it fails, and so counts as a no). A yes is no promise that the
+  change is made, since another add-on may refuse it: act on the event, such as `OrderDeleted`.
+- **What works in the background skips what is refused** and goes on: a product an add-on keeps stays in the trash, and
+  WordPress asks again the next day.
+- **Never asked about**: erasing a person's data, a refund, an order whose payment failed, was given up or never came,
+  one whose customer withdrew from the purchase, and removing test orders or sample products.
 
 ### Work in the background
 

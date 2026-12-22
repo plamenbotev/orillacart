@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Background\Every;
 use OrillaCart\Extension\Background\Job;
+use OrillaCart\Extension\Event\Asked;
 use OrillaCart\Extension\Event\OnEvent;
 use OrillaCart\Extension\Rest\Route;
 
@@ -46,7 +47,7 @@ final class AddedClass
         $found = false;
         foreach (new \ReflectionClass($class)->getMethods() as $reflected) {
             $method = new AddedMethod($added, $reflected);
-            foreach ([OnEvent::class, Job::class, Every::class, Route::class] as $kind) {
+            foreach ([OnEvent::class, Asked::class, Job::class, Every::class, Route::class] as $kind) {
                 foreach ($reflected->getAttributes($kind) as $attribute) {
                     if (!$reflected->isPublic() || $reflected->isStatic()) {
                         throw new \LogicException(\sprintf('%s() has an attribute the shop reads but is not a public method of the object.', $method->name()));
@@ -63,7 +64,7 @@ final class AddedClass
     }
 
     /** @param \Closure(string, list<mixed>): void $later */
-    private static function add(OnEvent|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
+    private static function add(OnEvent|Asked|Job|Every|Route $says, AddedMethod $method, \ReflectionMethod $reflected, RegisteredParts $parts, \Closure $later): void
     {
         if ($says instanceof Route) {
             $route = AddedRoute::of($says, $method, $parts);
@@ -71,6 +72,16 @@ final class AddedClass
                 throw new \LogicException(\sprintf('The route "%s %s" of %s() is %s()\'s already.', $says->method, $says->path, $method->name(), $parts->routes[$route->key()]->method->name()));
             }
             $parts->routes[$route->key()] = $route;
+
+            return;
+        }
+        if ($says instanceof Asked) {
+            $answer = $reflected->getReturnType();
+            // Refused here: a method that answers nothing would let everything pass, one that wants more would stop it all.
+            if (!$answer instanceof \ReflectionNamedType || $answer->getName() !== 'string' || !$answer->allowsNull() || $reflected->getNumberOfRequiredParameters() > 1) {
+                throw new \LogicException(\sprintf('%s() is asked before a change: it takes one id and returns ?string, null for yes or why not.', $method->name()));
+            }
+            $parts->asked[$says->question->value][] = $method;
 
             return;
         }

@@ -12,6 +12,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\AskBeforeDeletingProducts;
 use OrillaCart\Shared\WordPress\WordPressIds;
 
 /**
@@ -83,7 +84,8 @@ final readonly class WordPressProductPosts implements ProductPosts
 
     public function delete(int $id): void
     {
-        wp_delete_post($id, true);
+        // Only what the shop made a moment ago and could not finish: no add-on is asked.
+        AskBeforeDeletingProducts::unasked(static fn() => wp_delete_post($id, true));
     }
 
     public function trash(int $id): void

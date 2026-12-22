@@ -1,4 +1,4 @@
-version 41
+version 42
 OrillaCart\Extension\Assistant\AssistantTool is interface
 OrillaCart\Extension\Assistant\AssistantTool::CHANGES const = "changes"
 OrillaCart\Extension\Assistant\AssistantTool::CUSTOMERS const = "customers"
@@ -360,10 +360,22 @@ OrillaCart\Extension\Customer\NewCustomer::$lastName: string readonly
 OrillaCart\Extension\Customer\NewCustomer::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
 OrillaCart\Extension\Customer\NewCustomer::$test: bool readonly
 OrillaCart\Extension\Customer\NewCustomer::__construct(string $email, string $firstName = optional, string $lastName = optional, ?OrillaCart\Extension\Order\OrderAddress $billing = optional, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress = optional, bool $test = optional): mixed
+OrillaCart\Extension\Event\Asked is final readonly class
+OrillaCart\Extension\Event\Asked::$question: OrillaCart\Extension\Event\Question readonly
+OrillaCart\Extension\Event\Asked::__construct(OrillaCart\Extension\Event\Question $question): mixed
 OrillaCart\Extension\Event\OnEvent is final readonly class
 OrillaCart\Extension\Event\OnEvent::$background: bool readonly
 OrillaCart\Extension\Event\OnEvent::$event: OrillaCart\Extension\Event\ShopEvent readonly
 OrillaCart\Extension\Event\OnEvent::__construct(OrillaCart\Extension\Event\ShopEvent $event, bool $background = optional): mixed
+OrillaCart\Extension\Event\Question is enum implements BackedEnum, UnitEnum
+OrillaCart\Extension\Event\Question::$name: string readonly
+OrillaCart\Extension\Event\Question::$value: string readonly
+OrillaCart\Extension\Event\Question::CancelOrder case = "cancel_order"
+OrillaCart\Extension\Event\Question::DeleteOrder case = "delete_order"
+OrillaCart\Extension\Event\Question::DeleteProduct case = "delete_product"
+OrillaCart\Extension\Event\Question::cases(): array static
+OrillaCart\Extension\Event\Question::from(string|int $value): static static
+OrillaCart\Extension\Event\Question::tryFrom(string|int $value): ?static static
 OrillaCart\Extension\Event\ShopEvent is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Event\ShopEvent::$name: string readonly
 OrillaCart\Extension\Event\ShopEvent::$value: string readonly
