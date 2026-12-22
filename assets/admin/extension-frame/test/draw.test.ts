@@ -95,6 +95,34 @@ describe( 'a frame', () => {
 	} );
 
 	it.each( [
+		[
+			'https://a.example/1.png 1x, https://a.example/2.png 2x',
+			'https://a.example/1.png 1x, https://a.example/2.png 2x',
+		],
+		[
+			'HTTPS://A.example/1.png 100w,https://a.example/b,c.png 1.5x',
+			'https://a.example/1.png 100w, https://a.example/b,c.png 1.5x',
+		],
+		[ 'https://a.example/1.png', 'https://a.example/1.png' ],
+		[ '', '' ],
+	] )( 'writes the pictures of srcset="%s" anew', ( given, written ) => {
+		shown( part( 10, 'img', { srcset: given } ) );
+		expect( page.querySelector( 'img' )?.getAttribute( 'srcset' ) ).toBe(
+			written
+		);
+	} );
+
+	it.each( [
+		'javascript:alert(1)',
+		'https://a.example/1.png 1x, ftp://a.example/2.png 2x',
+		'https://a.example/1.png 1x 2x, https://a.example/2.png',
+		'https://a.example/1.png calc(1)',
+	] )( 'takes no srcset="%s"', ( srcset ) => {
+		expect( shown( part( 10, 'img', { srcset } ) ) ).toBe( '<img>' );
+		said();
+	} );
+
+	it.each( [
 		'script',
 		'SCRIPT',
 		'meta',

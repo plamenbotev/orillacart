@@ -122,6 +122,7 @@ final class WrittenBlocks
         if (self::hasBracket($block['attrs'])) {
             throw new \InvalidArgumentException("A setting of the block {$name} has a \"[\" in its text, which may be a shortcode: leave it out.");
         }
+        self::refuseAddress($name, $block['attrs']);
         $html = [];
         foreach ($block['innerContent'] as $part) {
             if ($part !== null && preg_match('/<[!?]|--!?>/', $part) === 1) {
@@ -142,6 +143,22 @@ final class WrittenBlocks
     private static function hasBracket(array $settings): bool
     {
         return array_any($settings, static fn(mixed $value): bool => \is_array($value) ? self::hasBracket($value) : \is_string($value) && str_contains($value, '['));
+    }
+
+    /**
+     * A setting named as an address holds one of the web, of mail or of a telephone, or one without a scheme.
+     *
+     * @param array<array-key, mixed> $settings
+     */
+    private static function refuseAddress(?string $block, array $settings): void
+    {
+        foreach ($settings as $name => $value) {
+            if (\is_array($value)) {
+                self::refuseAddress($block, $value);
+            } elseif (\is_string($value) && preg_match('/url|href|src|link|poster/i', (string) $name) === 1 && wp_kses_bad_protocol($value, ['http', 'https', 'mailto', 'tel']) !== $value) {
+                throw new \InvalidArgumentException("The setting {$name} of the block {$block} is not an address a page may have: use https://….");
+            }
+        }
     }
 
     /**

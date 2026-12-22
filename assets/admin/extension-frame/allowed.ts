@@ -37,6 +37,27 @@ const address =
 const link = address( [ 'http:', 'https:', 'mailto:', 'tel:' ] );
 /** A picture, a sound or a film: the frame's policy says from which hosts. */
 const media = address( [ 'http:', 'https:', 'data:', 'blob:' ] );
+/** One picture of a srcset as a browser reads it: an address without spaces, then its width or density. */
+const CANDIDATE = /[\s,]*(\S*[^\s,])(?:\s+(\d+w|\d*\.?\d+x))?\s*(?:,|$)/y;
+/**
+ * The pictures to choose from, each address checked and written anew; one that does not hold refuses them all.
+ *
+ * @param value The srcset.
+ */
+const pictures: Check = ( value ) => {
+	const written: string[] = [];
+	const rest = value.trim();
+	CANDIDATE.lastIndex = 0;
+	while ( CANDIDATE.lastIndex < rest.length ) {
+		const [ , from, size ] = CANDIDATE.exec( rest ) ?? [];
+		const url = from === undefined ? null : media( from );
+		if ( url === null ) {
+			return null;
+		}
+		written.push( size ? `${ url } ${ size }` : url );
+	}
+	return written.join( ', ' );
+};
 // Another part of the same drawing.
 const fragment: Check = ( value ) => ( value.startsWith( '#' ) ? value : null );
 
@@ -100,13 +121,18 @@ const HTML_ELEMENTS = new Map< string, Attributes >( [
 	[
 		'img',
 		{
-			...plain( 'alt srcset sizes width height loading decoding' ),
+			...plain( 'alt sizes width height loading decoding' ),
 			src: media,
+			srcset: pictures,
 		},
 	],
 	[
 		'source',
-		{ ...plain( 'srcset sizes media type width height' ), src: media },
+		{
+			...plain( 'sizes media type width height' ),
+			src: media,
+			srcset: pictures,
+		},
 	],
 	[ 'audio', PLAYER ],
 	[ 'video', PLAYER ],

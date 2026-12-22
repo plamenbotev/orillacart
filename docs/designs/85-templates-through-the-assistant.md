@@ -52,6 +52,7 @@ registered.
   Checking the result again must change nothing. Comments in a block's HTML are refused, and of data attributes only
   those WordPress's own blocks write are kept.
 - A bracket in the text is written so that no shortcode runs from it; in a block's settings it is refused.
+  So is a setting named as an address that holds anything but one of the web, of mail or of a telephone.
 - What was there before may stay exactly as it is, such as a block outside the list that the owner put there.
 - A page and a product's text may also hold text outside blocks. A page about to go live is told to the owner whole,
   also when its text was changed earlier, as a draft.

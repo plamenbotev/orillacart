@@ -103,7 +103,7 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 - The shop's script builds only what an allow-list of elements and attributes names. The list leaves out:
   - `<script>`, `<meta>`, `<base>`, `<object>` and `<embed>`; an `<iframe>` stays empty in the frame ("Other sites
     in a frame");
-  - `on…` attributes, `javascript:` addresses, and SVG's `<set>` and `<animate>` on addresses;
+  - `on…` attributes, `javascript:` addresses (each address of a `srcset` is checked and written anew too), and SVG's `<set>` and `<animate>` on addresses;
   - `action` and `formaction`.
 - **CSS is free** inside the frame: `<style>` elements, package stylesheets, animations and package fonts. The frame
   contains it, and the page policy stops it loading anything from elsewhere.

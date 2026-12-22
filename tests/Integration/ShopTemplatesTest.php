@@ -123,6 +123,8 @@ final class ShopTemplatesTest extends RestTestCase
         yield 'the checkout' => ['<!-- wp:orillacart/checkout /-->', 'orillacart/checkout'];
         yield 'HTML outside blocks' => ['<!-- wp:post-title /--><p>x</p>', 'outside any block'];
         yield 'PHP' => ['<?php phpinfo();', 'outside any block'];
+        yield 'an address that runs' => ['<!-- wp:image {"url":"javascript:alert(1)"} /-->', 'not an address a page may have'];
+        yield 'one further in, disguised' => ['<!-- wp:gallery {"images":[{"fullUrl":"java\u0009script:alert(1)"}]} /-->', 'not an address a page may have'];
         yield 'nothing' => ["  \n", 'no blocks'];
         yield 'another theme\'s part' => ['<!-- wp:template-part {"slug":"header","theme":"other"} /-->', 'no template part'];
         yield 'a part that is not there' => ['<!-- wp:template-part {"slug":"../../wp-config"} /-->', 'no template part'];
@@ -187,6 +189,14 @@ final class ShopTemplatesTest extends RestTestCase
         $told = WrittenBlocks::told($written);
         foreach (['Hi <3 CALL 555', 'https://a.example', 'title="T"'] as $said) {
             self::assertStringContainsString($said, $told);
+        }
+    }
+
+    public function testAnAddressOfTheWebIsKeptInASetting(): void
+    {
+        foreach (['https://a.example/?a=1', '/shop/', '#top', 'mailto:a@a.example', 'http://localhost:8889/a.jpg'] as $address) {
+            $block = serialize_block(['blockName' => 'core/image', 'attrs' => ['href' => $address, 'linkTarget' => '_blank', 'alt' => 'Note: a lamp'], 'innerBlocks' => [], 'innerHTML' => '', 'innerContent' => []]);
+            self::assertSame($block, WrittenBlocks::template($block, ''));
         }
     }
 

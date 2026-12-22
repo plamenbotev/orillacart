@@ -1850,6 +1850,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1318 | P2 | The assistant can read, try on one draft product, change and put back the templates of the product, category, brand and tag pages: allowed blocks alone, in the database, the owner asked before customers see it; only when an administrator connected it | |
 | ✅ | 1319 | P1 | One owner for the blocks the assistant writes, in templates, pages and product texts, and for how the owner is told of them: every block as it will be saved, also of a draft about to go live | |
 | ✅ | 1320 | P2 | An extension's page is in a frame inside its frame, whose one rule lets it load no other site, so the browser itself keeps it in place; links are clicked only in the page | |
+| ✅ | 1321 | P3 | The pictures an extension names to choose from (`srcset`) are checked and written anew one by one, as its other addresses are, and a block the assistant writes keeps only an address of the web, of mail or of a telephone in its settings | |
 
 ## Deliberately not carried over
 
