@@ -9,6 +9,7 @@ use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Packages\Application\CallerRights;
 use OrillaCart\Packages\Application\Host\RespondFunctions;
+use OrillaCart\Packages\Application\PackageRefusals;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
@@ -25,6 +26,7 @@ use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
@@ -137,6 +139,6 @@ final class ScriptedRouteAnswersTest extends TestCase
         };
         $handler = new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), $clock));
 
-        return new ScriptedRouteAnswers($handler, LimitsInMemory::with(static fn(): null => null), self::createStub(CallerRights::class), $kept);
+        return new ScriptedRouteAnswers($handler, LimitsInMemory::with(static fn(): null => null), self::createStub(CallerRights::class), new PackageRefusals(new FakeSiteWords()), $kept);
     }
 }

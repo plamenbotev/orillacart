@@ -11,10 +11,6 @@ use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Translations\Application\ContentTranslations;
-use OrillaCart\Translations\Application\Dto\ContentLanguageView;
-use OrillaCart\Translations\Application\TranslationPackages;
 
 /**
  * An extension's words and their translations, for the Extensions screen, the assistant and an export (design

@@ -17,13 +17,13 @@ use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Packages\Http\Answers;
 use OrillaCart\Packages\Http\PackageRoutes;
-use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Scripting\Application\Compiler;
 use OrillaCart\Scripting\Application\Host\Builtins;
 use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -110,7 +110,7 @@ final class PackageRoutesTest extends TestCase
         });
         $catalog = HostCatalog::of(new Builtins()->functions());
         $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
-        $words = new GettextTranslations();
+        $words = new FakeSiteWords();
 
         return new PackageRoutes($service, self::createStub(CallerRights::class), new Answers($words, new PackageRefusals($words)));
     }

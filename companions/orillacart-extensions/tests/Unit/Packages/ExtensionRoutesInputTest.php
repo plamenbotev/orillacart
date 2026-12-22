@@ -7,8 +7,7 @@ namespace OrillaCart\Tests\Unit\Packages;
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Packages\Http\Input;
-use OrillaCart\Platform\I18n\GettextTranslations;
-use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -87,6 +86,6 @@ final class ExtensionRoutesInputTest extends TestCase
     /** @param array<string, mixed> $body */
     private function input(array $body): Input
     {
-        return Input::of(new Request('POST', ['id' => 'greeter'], [], $body, '', [], 1, []), self::SCHEMA, new GettextTranslations(), ['function' => new Text('Letters only.')]);
+        return Input::of(new Request('POST', ['id' => 'greeter'], [], $body, '', [], 1, []), self::SCHEMA, new FakeSiteWords(), ['function' => 'Letters only.']);
     }
 }

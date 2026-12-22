@@ -4,24 +4,20 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
-use Nyholm\Psr7\ServerRequest;
+use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Packages\Application\PackageAlreadyInstalled;
+use OrillaCart\Packages\Application\PackageRefusals;
 use OrillaCart\Packages\Domain\PackageFileExists;
 use OrillaCart\Packages\Domain\PackageNotFound;
 use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Packages\Infrastructure\RefusalAnswers;
 use OrillaCart\Scripting\Domain\Refusal;
-use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 
 /** What the extensions refuse is answered with its status, its code, its words in the site's language and its details. */
-final class RefusalAnswersTest extends TestCase
+final class PackageRefusalsTest extends TestCase
 {
     /** @return iterable<string, array{Refusal, array{int, string, string, array<string, mixed>}}> */
     public static function refusals(): iterable
@@ -38,16 +34,9 @@ final class RefusalAnswersTest extends TestCase
     {
         $words = new FakeSiteWords(new FakeLanguages('de_DE'), ['de_DE' => ['There is no extension "%s".' => 'Keine Erweiterung „%s“.']]);
         try {
-            new RefusalAnswers($words)->process(new ServerRequest('GET', '/'), new class ($refusal) implements RequestHandlerInterface {
-                public function __construct(private readonly Refusal $refusal) {}
-
-                public function handle(ServerRequestInterface $request): ResponseInterface
-                {
-                    throw $this->refusal;
-                }
-            });
+            new PackageRefusals($words)->around(static fn(): int => $refusal->status > 0 ? throw $refusal : 0);
             self::fail('A refusal was let through.');
-        } catch (HttpException $e) {
+        } catch (Refused $e) {
             self::assertSame($answer, [$e->status, $e->errorCode, $e->getMessage(), $e->details]);
         }
     }

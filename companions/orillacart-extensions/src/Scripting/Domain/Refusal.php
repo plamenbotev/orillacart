@@ -6,7 +6,7 @@ namespace OrillaCart\Scripting\Domain;
 
 /**
  * What was asked for is not done, and the message says why to whoever asked: the base of every refusal of the
- * extensions' own. Where it leaves for a person it is translated, the values put in after (RefusalAnswers);
+ * extensions' own. Where it leaves for a person it is translated, the values put in after (PackageRefusals);
  * getMessage() is the English sentence, for logs and scripts.
  */
 class Refusal extends \DomainException

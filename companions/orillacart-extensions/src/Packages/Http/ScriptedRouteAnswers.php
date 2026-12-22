@@ -10,6 +10,7 @@ use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Packages\Application\CallerRights;
 use OrillaCart\Packages\Application\Dto\ScriptResponse;
+use OrillaCart\Packages\Application\PackageRefusals;
 use OrillaCart\Packages\Application\RouteAnswers;
 use OrillaCart\Packages\Application\ScriptedRouteHandler;
 use OrillaCart\Packages\Application\ScriptedRoutes;
@@ -39,6 +40,7 @@ final readonly class ScriptedRouteAnswers
         private ScriptedRouteHandler $handler,
         private Limits $limits,
         private CallerRights $rights,
+        private PackageRefusals $refusals,
         private ?RouteAnswers $answers = null,
     ) {}
 
@@ -55,7 +57,7 @@ final readonly class ScriptedRouteAnswers
         // A visitor's answer the route keeps (`cache: seconds`): a signed-in caller's may be theirs alone.
         $cached = $request->userId === null && $this->answers !== null ? $this->handler->cached($request->method, $path) : null;
         if ($cached === null) {
-            return $this->sent($this->handler->handle($request->method, $path, $map, $this->limits->visitor()), $request->userId !== null);
+            return $this->sent($this->handled($request->method, $path, $map), $request->userId !== null);
         }
         $known = $this->answers?->get($cached[1], $asked, $request->query);
         if ($known !== null) {
@@ -63,7 +65,7 @@ final readonly class ScriptedRouteAnswers
         }
         // The answer is kept for every visitor who asks the same: it is made from what it is kept by (the
         // parameters, the query, the language and the currency), not from what one visitor's browser sent.
-        $made = $this->handler->handle($request->method, $path, ['headers' => [], 'body' => null, 'raw' => ''] + $map, $this->limits->visitor());
+        $made = $this->handled($request->method, $path, ['headers' => [], 'body' => null, 'raw' => ''] + $map);
         $answer = $this->sent($made, false);
         $body = self::body($made);
         if ($body === null) {
@@ -75,6 +77,16 @@ final readonly class ScriptedRouteAnswers
         }
 
         return $answer->withHeader(self::CACHE_HEADER, 'miss');
+    }
+
+    /**
+     * @param array<string, mixed> $map the request, as the handler takes it
+     *
+     * @throws Refused
+     */
+    private function handled(string $method, string $path, array $map): ScriptResponse
+    {
+        return $this->refusals->around(fn(): ScriptResponse => $this->handler->handle($method, $path, $map, $this->limits->visitor()));
     }
 
     /** @throws Refused */

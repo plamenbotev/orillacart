@@ -8,8 +8,7 @@ use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Packages\Application\PackageRefusals;
-use OrillaCart\Shared\Domain\Text;
-use OrillaCart\Shared\I18n\Translations;
+use OrillaCart\Packages\Application\SiteWords;
 
 /**
  * How the extensions' own routes read what they are sent and answer: views as JSON with names in snake_case.
@@ -18,7 +17,7 @@ use OrillaCart\Shared\I18n\Translations;
  */
 final readonly class Answers
 {
-    public function __construct(private Translations $translations, private PackageRefusals $refusals) {}
+    public function __construct(private SiteWords $words, private PackageRefusals $refusals) {}
 
     /**
      * @param \Closure(): mixed $work what the route does; what it returns is sent
@@ -32,23 +31,26 @@ final readonly class Answers
 
     /**
      * @param Schema $schema the tool's input
-     * @param array<string, Text> $words what is said when a field does not match its pattern
+     * @param array<string, string> $words in English, what is said when a field does not match its pattern
      *
      * @throws Refused naming the fields at fault
      */
     public function input(Request $request, array $schema, array $words = []): Input
     {
-        return Input::of($request, $schema, $this->translations, $words);
+        return Input::of($request, $schema, $this->words, $words);
     }
 
     /**
      * What one field is refused for.
      *
+     * @param string $english with sprintf() placeholders for the values
+     * @param list<int|float|string> $values
+     *
      * @throws Refused
      */
-    public function refuse(string $field, Text $message): never
+    public function refuse(string $field, string $english, array $values = []): never
     {
-        throw Input::invalid([['field' => $field, 'message' => $this->translations->text($message)]], $this->translations);
+        throw Input::invalid([['field' => $field, 'message' => $this->words->text($english, $values)]], $this->words);
     }
 
     /**
@@ -60,7 +62,7 @@ final readonly class Answers
     {
         $number = filter_var($request->params[$part] ?? '', \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-        return \is_int($number) ? $number : throw new Refused($this->translations->text('Not found.'), 404, 'orillacart_not_found');
+        return \is_int($number) ? $number : throw new Refused($this->words->text('Not found.'), 404, 'orillacart_not_found');
     }
 
     /** A view as an array: its public properties, their names in snake_case. The keys of a map stay as they are. */

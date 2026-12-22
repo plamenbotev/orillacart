@@ -6,10 +6,7 @@ namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Setting;
 use OrillaCart\Packages\Application\Dto\ExtensionWord;
-use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Shared\I18n\Translations;
-use OrillaCart\Shared\Lifecycle\Languages;
-use OrillaCart\Translations\Application\ContentTranslations;
 
 /**
  * An extension's words in the language the shop shows (design 57): its own translation from the translations

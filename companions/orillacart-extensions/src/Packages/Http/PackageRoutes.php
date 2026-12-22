@@ -19,7 +19,6 @@ use OrillaCart\Packages\Application\PackageArchives;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\PackageTranslations;
 use OrillaCart\Scripting\Application\ExtensionDeclarations;
-use OrillaCart\Shared\Domain\Text;
 
 /**
  * The extensions themselves: listed, installed, replaced, switched on and off, set up, taken out and removed. An
@@ -95,7 +94,7 @@ final readonly class PackageRoutes
     #[Tool('extensions_install', 'Install package', 'Installs a new extension as a draft: its id, name and files, or no files to write them one by one. It runs nothing until enabled.', self::INSTALL, unasked: 'a new extension as a draft; nothing runs until enabled, which asks')]
     public function install(Request $request): Answer
     {
-        $input = $this->answers->input($request, self::INSTALL, ['id' => new Text('An id is up to 40 lowercase letters, digits and underscores, starting with a letter.')]);
+        $input = $this->answers->input($request, self::INSTALL, ['id' => 'An id is up to 40 lowercase letters, digits and underscores, starting with a letter.']);
 
         return $this->answers->ok(fn(): mixed => $this->packages->install(new InstallPackage($input->text('id'), $input->text('name'), $input->texts('files'))), 201);
     }
@@ -115,7 +114,7 @@ final readonly class PackageRoutes
     {
         $export = $this->exported($request, self::REPLACE);
         if ($export->id !== $request->params['extension']) {
-            $this->answers->refuse('id', Text::of('The file is the extension "%s": it replaces only the extension it names.', $export->id));
+            $this->answers->refuse('id', 'The file is the extension "%s": it replaces only the extension it names.', [$export->id]);
         }
 
         return $this->answers->ok(fn(): mixed => $this->packages->import($export, true, self::keepsSecrets($request)));
@@ -167,7 +166,7 @@ final readonly class PackageRoutes
         $grant = array_values(array_filter($this->answers->input($request, self::ENABLE)->list('grant'), \is_string(...)));
         foreach ($grant as $at => $permission) {
             if (preg_match('/^(?:[a-z_]+(?::[a-z_]+)?\z|embed:' . ExtensionDeclarations::HOST . ')/', $permission) !== 1) {
-                $this->answers->refuse("grant[{$at}]", new Text('This value is not valid.'));
+                $this->answers->refuse("grant[{$at}]", 'This value is not valid.');
             }
         }
 
@@ -240,10 +239,10 @@ final readonly class PackageRoutes
     {
         $file = $request->files['file'] ?? null;
         if ($file === null) {
-            $this->answers->refuse('file', new Text('Choose a zip of the extension; it may be larger than the server accepts.'));
+            $this->answers->refuse('file', 'Choose a zip of the extension; it may be larger than the server accepts.');
         }
         if ($file->size > PackageArchives::MAX_SIZE) {
-            $this->answers->refuse('file', Text::of('A zip is at most %d MB.', intdiv(PackageArchives::MAX_SIZE, 1024 * 1024)));
+            $this->answers->refuse('file', 'A zip is at most %d MB.', [intdiv(PackageArchives::MAX_SIZE, 1024 * 1024)]);
         }
 
         return $file->path;
