@@ -1760,10 +1760,10 @@ proved with an example companion in the tests, then the move.
 | ➖ | 1259 | P2 | Ask the review team whether the core's Twig template editor (emails, storefront; sandboxed) counts as code insertion; move it to the companion if it does | |
 | ➖ | 1260 | P2 | A check that what companions use of the core does not change within a minor series, as the add-on API's check does, so a fix release of the core never switches a companion off | |
 | ✅ | 1270 | P1 | A site with companions loads the container their release compiled with the core it came with, so it builds nothing; with other versions it builds one, with the memory raised first, and writes it to a private temporary folder when no cache folder is writable, instead of running on the builder, which breaks in the release. The release's check loads the companion's container | |
-| ⬜ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Choose: move the network file into a plugin folder of its own, or keep the header out and let the extensions plugin say on the plugins screen that it needs OrillaCart | |
+| ⬜ | 1271 | P2 | WordPress cannot tell that the extensions plugin needs the shop: its "Requires Plugins: orillacart" points at the network plugin file in the same folder, so it was left out. Decided 2026-12-22 (easiest to secure, nothing new runs): keep the header out, and let the extensions plugin say on the plugins screen that it needs OrillaCart | |
 | ⬜ | 1272 | P3 | The extensions plugin still uses the shop's words and translation files; give it its own text domain and translation files, so it can be translated and shipped apart | |
 | ⬜ | 1273 | P2 | Try the two release zips on a site with 128 MB of memory and a plugin folder it cannot write to, with the versions matched and with the core a version ahead | |
-| ⬜ | 1274 | P2 | Decide on design 83, a container for each plugin joined by a registry: then any number of companions run on containers built at release, never on the site, with a list of core services a companion may use kept like the add-on API | |
+| ➖ | 1274 | P2 | A container for each plugin joined by a registry: not done (2026-12-22, easiest to secure). It would make hundreds of core services public; one container per request, compiled at release, keeps them private and runs every check when it is built | |
 
 ## Scripts without generated code (design 82, 2026-12-22)
 
@@ -1781,6 +1781,27 @@ wrong value but never code on the site; no `eval`, no generated file included. P
 | ➖ | 1267 | P1 | Switch to the engine and remove the PHP writer, the gate on generated code, the store that includes and evals it, its signed files and cache folder | |
 | ➖ | 1268 | P1 | A PHPStan rule: no `eval`, no include of a file the plugin wrote, no call of a callable made from a value | |
 | ➖ | 1269 | P3 | Docs: the guide's and the architecture's pages on how scripts run, the security notes and AGENTS.md's rule on generated code | |
+
+## What extensions show (design 83, 2026-12-22)
+
+For security, without taking away an extension's freedom: no generated code on the server, and none of an extension's
+code in the shop's pages. Planned, after design 82.
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ➖ | 1275 | P2 | A logic-less template language for extensions: escaped values, sections that repeat over a list or show when a value is set or a list is empty, the current item, partials of the extension's own package; parsed once into a tree kept as signed data, rendered within the run's budget, nothing compiled | |
+| ➖ | 1276 | P2 | Scripts render templates through a host function with the values they prepared, formatted with the language's own filters; HTML enters a template only as a cleaned host value | |
+| ➖ | 1277 | P1 | Extension slots, blocks, route pages and emails (inside the shop's layout) use the new templates; Twig leaves the companion, held by a PHPStan rule | |
+| ➖ | 1278 | P2 | Extensions no longer replace the shop's templates; they add to pages through slots and blocks only | |
+| ➖ | 1279 | P1 | Remove extension scripts and stylesheets from the shop's pages and the "scripts" permission; plain extension HTML is styled by the theme, block classes and the style attributes the cleaning allows | |
+| ➖ | 1280 | P1 | The frame runtime: the extension's code runs in a worker inside the sandboxed frame and draws through the shop's script, which builds only allowed elements and attributes and sends events back; CSS free inside the frame; canvas drawn in the worker | |
+| ➖ | 1281 | P1 | Links and forms in frames: a link opens a page of the shop in the shop's window and nothing else; a form's fields go to the worker, which sends them only to the extension's own routes through the bridge | |
+| ➖ | 1282 | P1 | Admin screens and block editors move to the frame runtime, their document from a template; no extension code runs in a frame's window | |
+| ➖ | 1283 | P1 | Storefront frames: the bridge (own public routes with the shopper's nonce, add to cart, go to a page of the site, fit the height), loaded lazily, titled, never on the checkout, payment or account pages | |
+| ➖ | 1284 | P2 | The theme inside frames: its design values, its editor styles, WordPress's block classes and, for classic themes, its computed styles passed as variables; the extension may switch it off; the theme's outside fonts allowed only as exact files | |
+| ➖ | 1285 | P1 | Checks: tests that plain extension HTML holds no script, link or style; the template language fuzzed and its escaping tested; browser tests where the worker tries every way out (network, refused elements, script addresses, forms, refresh) and the frame never moves | |
+| ➖ | 1286 | P2 | Choose worker-dom or our own mirrored DOM, by size, licence and what it lets through; the allow-list of elements and attributes is ours either way, with one owner for the admin and the storefront | |
+| ➖ | 1287 | P3 | Docs and examples: the guide, the book's script course, the example extensions and the VS Code extension rewritten for templates and frames | |
 
 ## Deliberately not carried over
 
