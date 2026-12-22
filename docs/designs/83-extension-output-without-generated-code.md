@@ -2,8 +2,8 @@
 
 Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
 companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
-editors run on (PLAN 1280–1282, 1286), and frames on the storefront (PLAN 1283). Next: the theme inside them (PLAN 1284), maps
-and videos (PLAN 1289). The owner's rule for every choice
+editors run on (PLAN 1280–1282, 1286), and frames on the storefront that wear the theme (PLAN 1283, 1284). Next: what
+other sites show, inside them (PLAN 1289). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -130,21 +130,26 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 
 ## The theme inside frames
 
-WordPress loads the theme into its own iframed editor, and frames take the same, in layers:
+A frame on the shop's pages wears the theme (PLAN 1284). The page around it has the theme already, so the page's
+script (`extension-frame/theme.ts`) hands it on, in this order, each over the one before:
 
-1. **The theme's design values:** the global stylesheet from `theme.json` (`wp_get_global_stylesheet()`), with
-   its CSS variables (`--wp--preset--*`) and its element styles for body, headings, links, buttons and fields.
-2. **The theme's editor styles** (`add_editor_style`), written for content shown outside the page's structure.
-3. **WordPress's block classes on the frame's body**, such as `wp-site-blocks`, `is-layout-constrained` and
-   `wp-element-button`, so the theme's real buttons, colours and widths apply.
-4. **Classic themes without `theme.json`:** the parent reads the computed styles of body, links, headings and
-   buttons and passes them in as variables (`--oc-theme-*`). It sets each one with `setProperty`, never by writing
-   CSS text, and sends them again when the theme's colour scheme changes.
+1. **WordPress's block styles**, so its classes (`wp-block-button`, `has-text-align-center`) work.
+2. **The theme's design values:** the global stylesheet, copied from the page as WordPress printed it, with the
+   owner's own changes in it.
+3. **The theme's editor styles** (`add_editor_style`), written for content outside the page's structure; only those
+   of the site's own address.
+4. **What the browser makes of the place the frame is in:** the text, background, link, heading and button there are
+   read and given as variables, `--oc-theme-*`, which dress plain `a`, `h1`–`h6` and `button`. So a theme without a
+   `theme.json` is worn too, and a frame in a dark part of the page is dark. Each is set with `setProperty`, never
+   as CSS text, and all are sent again when the page's colour scheme changes.
+5. **The extension's own stylesheets**, which may change any of it.
 
-The extension's CSS goes on top and can override anything. An extension can switch inheritance off in its
-declaration. If the theme loads fonts from another host, the frame's policy allows only those exact font files,
-never the host. Styles that depend on where an element sits in the page do not carry over. The frame is sized to
-its slot, so container queries inside it see the real space.
+**Fonts** go as their bytes, those the page has loaded for its text and headings, at most 8 files of 500 KB: a
+browser loads no font of the site's for a frame without an origin. So the frame's policy names no font host. A font
+whose stylesheet or file another host does not let the page read is left out, and the next in the theme's list shows.
+
+`theme: false` beside `assets` leaves all of this out, for a frame with a look of its own. An admin screen's frame
+wears WordPress's admin styles, as before.
 
 ## What goes
 
@@ -215,26 +220,31 @@ the examples, the guide and the book's script course.
   frame on the checkout and account pages, a receipt, or a page holding the checkout, account or withdrawal block. The
   storefront's script also starts none beside a checkout or payment form.
 
-## Maps and videos (PLAN 1289)
+## Other sites in a frame (PLAN 1289)
 
-Decided 2026-12-22: extensions can show them, on the storefront and in the admin, as a frame of another site's. The
-shop keeps no list of providers.
+Decided 2026-12-22: the shop has no feature for maps or videos, and no list of providers. An extension's developer
+builds them, in a frame, with the HTML they know:
 
-- **The extension names the sites it shows** in its `needs`, by host, as it names those its server code calls:
-  `needs: { frames: ["www.youtube-nocookie.com"] }`. The manager sees them and grants them when enabling it. Any map,
-  video, calendar or booking page works so, with nothing to add to the shop.
-- **Why not any address at all, ungranted:** an address carries what is written in it. A frame that could open any
-  site could send what it knows there (`https://elsewhere.example/?email=…`), and the frames have no network for that
-  reason. A granted host may be sent such things too, which is what the manager agrees to.
-- **The shop's page places the other site's frame**, over the place the extension's frame keeps for it, not the
-  extension's frame itself: a frame inside a sandboxed one is held to the same sandbox, without an origin of its own,
-  and players and maps that need their cookies or storage would not run in it.
-- It is `https:` only, never the shop's own site, and sandboxed: it runs its scripts as its own site, and cannot move
-  the shop's page. The extension cannot read it or send to it.
-- The other site learns the visitor's address, so by default the visitor sees a plain box with the site's name and a
-  button, and the site is asked only after a click. The owner may switch that to load at once.
-- As every frame of an extension's, none shows on the checkout, the account or a receipt.
-- A video of the shop's own media library needs none of this: `<video>` already draws in a frame.
+- **`<iframe src="https://…">`** for another site's player, map, calendar or booking page;
+- **`<img>`, `<video>` and `<audio>`** from another site, such as a map's tiles.
+
+What makes them work is one thing, the same for all: **the extension names the sites in its `needs`**, by host, as it
+names those its server code calls (`needs: { embed: ["www.youtube-nocookie.com", "tile.example.org"] }`), and the
+manager grants them when enabling it. The frame's policy and the drawing's list allow those hosts, `https:` only,
+and no other.
+
+- **Why it must be granted:** an address carries what is written in it. A frame that could load from any site could
+  send what it knows there (`https://elsewhere.example/?email=…`). A granted host may be sent such things too, which
+  is what the manager agrees to.
+- **An `<iframe>` is drawn by the shop's page**, over the place the extension's frame keeps for it: a frame inside a
+  sandboxed one is held to the same sandbox, without an origin of its own, and a player that needs its storage may not
+  run. The developer writes a plain `<iframe>` and does not see this. To try first: whether players and maps run
+  inside the sandbox as they are; if they do, the shop's page has nothing to place.
+- It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
+- The other site learns the visitor's address. Whether it waits for a click is the owner's setting, on by default.
+- None of it shows on the checkout, the account or a receipt, as no frame does there.
+- A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
+  since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
 
 ## Put off
 

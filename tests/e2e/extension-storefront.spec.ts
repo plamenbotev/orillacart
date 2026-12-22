@@ -13,7 +13,7 @@ extension "gifts" {
 }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
-site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"]; fn render(settings) { return { id: 0 } } }
+site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
 `;
 
 const CODE = `
@@ -114,6 +114,39 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 		.poll( async () => ( await element.boundingBox() )?.height ?? 0 )
 		.toBeGreaterThan( 400 );
 
+	// It looks as the page around it does: its text, its buttons, and the theme's own font.
+	const look = ( node: Element ) => {
+		const style = getComputedStyle( node );
+		return [ style.fontFamily, style.fontSize, style.color ];
+	};
+	expect( await frame.locator( 'body' ).evaluate( look ) ).toEqual(
+		await page
+			.locator( '.orillacart-extension', { has: element } )
+			.evaluate( look )
+	);
+	const colour = ( node: Element ) =>
+		getComputedStyle( node ).backgroundColor;
+	expect(
+		await frame.getByRole( 'button', { name: 'Wrap' } ).evaluate( colour )
+	).toBe(
+		await page
+			.getByRole( 'button', { name: /Add to cart/ } )
+			.first()
+			.evaluate( colour )
+	);
+	const fonts = () =>
+		Array.from( document.fonts )
+			.filter( ( { status } ) => status === 'loaded' )
+			.map( ( { family } ) => family.replace( /"/g, '' ) );
+	const families = await frame
+		.locator( 'body' )
+		.evaluate( ( node ) => getComputedStyle( node ).fontFamily );
+	const worn = families.split( ',' )[ 0 ]?.replace( /"/g, '' ) ?? '';
+	expect( await page.evaluate( fonts ) ).toContain( worn );
+	await expect
+		.poll( () => frame.locator( 'body' ).evaluate( fonts ) )
+		.toContain( worn );
+
 	await frame.getByLabel( 'Paper' ).fill( 'Blue' );
 	await frame.getByRole( 'button', { name: 'Wrap' } ).click();
 	await expect( out ).toHaveText( 'Blue paper' );
@@ -134,6 +167,13 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await expect( page.frameLocator( FRAME ).locator( '#out' ) ).toHaveText(
 		'ready null refused'
 	);
+	// This one says theme: false.
+	expect(
+		await page
+			.frameLocator( FRAME )
+			.locator( 'html' )
+			.evaluate( ( root ) => root.getAttribute( 'style' ) )
+	).toBeNull();
 	await page.goto( `/?page_id=${ paying }` );
 	await expect( page.locator( 'body' ) ).toBeVisible();
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );

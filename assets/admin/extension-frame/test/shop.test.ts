@@ -12,6 +12,7 @@ jest.mock( '../channel', () => ( {
 } ) );
 
 const SITE = {
+	sheets: [],
 	home: 'http://localhost/shop/',
 	closed: [
 		'http://localhost/shop/wp-admin/',
@@ -64,7 +65,13 @@ describe( 'a frame of the shop', () => {
 		element = document.createElement( 'iframe' );
 		document.body.replaceChildren( element );
 		attachToShop(
-			{ element, extension: 'gifts', name: 'Gifts', page: '' },
+			{
+				element,
+				extension: 'gifts',
+				name: 'Gifts',
+				page: '',
+				themed: false,
+			},
 			shop,
 			SITE
 		);

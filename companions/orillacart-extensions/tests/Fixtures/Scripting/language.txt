@@ -1,4 +1,4 @@
-version 2
+version 3
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -79,6 +79,7 @@ declaration page = named
 declaration page handler = given 1
 declaration page option assets
 declaration page option template
+declaration page option theme
 declaration page option title
 declaration page requires handler
 declaration pattern = named
@@ -109,6 +110,7 @@ declaration product_block fn render = given 2
 declaration product_block option assets
 declaration product_block option description
 declaration product_block option template
+declaration product_block option theme
 declaration product_block option title
 declaration product_block requires fn render
 declaration product_column = named
@@ -152,12 +154,14 @@ declaration site_block option editor
 declaration site_block option inner
 declaration site_block option settings
 declaration site_block option template
+declaration site_block option theme
 declaration site_block option title
 declaration site_block requires fn render
 declaration slot = named
 declaration slot handler = given 1
 declaration slot option assets
 declaration slot option template
+declaration slot option theme
 declaration test = named
 declaration test handler = given 0
 declaration test option http

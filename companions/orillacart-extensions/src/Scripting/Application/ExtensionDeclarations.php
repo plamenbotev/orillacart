@@ -54,14 +54,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
         'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
-        'product_block' => ['name' => true, 'props' => ['title', 'description', 'template', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
-        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor', 'template', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'product_block' => ['name' => true, 'props' => ['title', 'description', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right'], 'handler' => 1, 'handler_required' => true],
-        'page' => ['name' => true, 'props' => ['template', 'title', 'assets'], 'handler' => 1, 'handler_required' => true],
+        'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme'], 'handler' => 1, 'handler_required' => true],
         'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right', 'assets'], 'handler' => 1, 'handler_required' => true],
-        'slot' => ['name' => true, 'props' => ['template', 'assets'], 'handler' => 1],
+        'slot' => ['name' => true, 'props' => ['template', 'assets', 'theme'], 'handler' => 1],
         'object' => ['name' => true, 'props' => ['fields', 'index']],
         'fields' => ['name' => false, 'props' => ['*']],
         'on' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
@@ -292,6 +292,15 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private static function framed(Declaration $declaration, string $label): array
     {
         $files = $declaration->props['assets'] ?? null;
+        $theme = $declaration->props['theme'] ?? null;
+        if ($theme !== null && \in_array('theme', self::KINDS[$declaration->kind]['props'] ?? [], true)) {
+            if (!$theme instanceof Literal || !\is_bool($theme->value)) {
+                return [self::finding($theme, \sprintf('%s: theme is true or false: false for a frame that does not look as the page around it', $label))];
+            }
+            if ($files === null) {
+                return [self::finding($theme, \sprintf('%s: theme is for a frame, which names assets: what shows in the page wears the theme always', $label))];
+            }
+        }
         if ($files === null || !\in_array('assets', self::KINDS[$declaration->kind]['props'] ?? [], true)) {
             return [];
         }

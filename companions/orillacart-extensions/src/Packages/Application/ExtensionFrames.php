@@ -31,8 +31,9 @@ interface ExtensionFrames
      *
      * @param string       $html  as render()'s
      * @param list<string> $files as render()'s
+     * @param bool         $themed whether it looks as the page around it does: the theme's styles, colours and fonts
      */
-    public function shown(string $extension, string $html, string $title, string $name, array $files): string;
+    public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string;
 
     /**
      * The document a frame of the admin holds: the admin's styles, the extension's stylesheets, the shop's script with the HTML and

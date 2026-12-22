@@ -44,6 +44,35 @@ export type CartAnswer =
 	| { ok: true; items: number }
 	| { ok: false; message: string; violations: Violation[] };
 
+/** What the theme makes of the place a frame is in: the frame has each as a variable, `--oc-theme-<name>`. */
+export const THEME_NAMES = [
+	'text',
+	'background',
+	'font',
+	'size',
+	'line',
+	'link',
+	'heading',
+	'heading-font',
+	'heading-weight',
+	'button',
+	'button-text',
+	'button-radius',
+] as const;
+export type ThemeValues = Record< ( typeof THEME_NAMES )[ number ], string >;
+
+/** A font the page has loaded, for the frame to use. */
+export type ThemeFont = {
+	family: string;
+	weight: string;
+	style: string;
+	range: string;
+	data: ArrayBuffer;
+};
+
+/** What the page tells a frame of itself: first when it says hello, and again when the theme changes. */
+export type FromPage = { theme?: ThemeValues; fonts?: ThemeFont[] };
+
 /** The page of the shop a frame is on: the product or the category it shows; null for neither. */
 export type ShopPage = { product: number | null; category: number | null };
 

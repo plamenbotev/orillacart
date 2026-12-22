@@ -225,7 +225,7 @@ PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:
 | `shared/`, `mount.tsx` | What every screen uses: the UI parts, money, dates, the API helpers | Itself and packages |
 | Domain folders: `catalog/`, `inventory/`, `balances/`, `discounts/` | The parts and requests several screens share about one subject (the coupon form, the balance card) | `shared/`, each other, any folder's data modules |
 | A screen's folder (every other one) | `index.tsx` that webpack builds, the screen's components (`.tsx`), its data modules (`.ts`: requests, types, labels) | Its own files, `shared/`, the domain folders, and other screens' data modules |
-| `extension-frame/` | An extension's sandboxed frame: `worker.ts` gives the extension's scripts a document (`dom.ts`), `runtime.ts` draws of it what `allowed.ts` lists; `host.ts` is the admin's end and `shop.ts` the storefront's, over one wire (`channel.ts`) | Itself only; the admin imports `host.ts` alone |
+| `extension-frame/` | An extension's sandboxed frame: `worker.ts` gives the extension's scripts a document (`dom.ts`), `runtime.ts` draws of it what `allowed.ts` lists; `host.ts` is the admin's end and `shop.ts` the storefront's, over one wire (`channel.ts`); `theme.ts` gives a storefront frame the theme | Itself only; the admin imports `host.ts` alone |
 
 - A screen never imports another screen's component: one that two screens show moves to a domain folder or to
   `shared/`. A new domain folder is named in the config's `DOMAIN_FOLDERS`.

@@ -51,6 +51,8 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a frame on the checkout' => ['slot "checkout_after_details" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout, the account, a receipt or in an email'];
         yield 'a frame in an email' => ['slot "email_after_order" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout'];
         yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
+        yield 'a theme for what is in the page' => ['page "/x" { template: "x.html", theme: false } fn(request) { return {} }', 'theme is for a frame, which names assets'];
+        yield 'a theme that is no yes or no' => ['page "/x" { template: "x.html", assets: ["x.js"], theme: "dark" } fn(request) { return {} }', 'theme is true or false'];
         yield 'a frame that holds blocks' => ['site_block "x" { title: "X", inner: true, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'a block in a frame holds no blocks of the page'];
         yield 'assets that are no list' => ['page "/x" { template: "x.html", assets: "x.js" } fn(request) { return {} }', 'assets is a list of files under assets/'];
         yield 'a template that is no text' => ['slot "product_after_details" { template: 5 }', 'template is a path in the extension\'s templates folder'];

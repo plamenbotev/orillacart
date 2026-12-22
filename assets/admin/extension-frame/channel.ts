@@ -10,6 +10,7 @@ import {
 	KEY_META,
 	type ApiResult,
 	type FrameMessage,
+	type FromPage,
 	type HostMessage,
 } from './protocol';
 
@@ -24,6 +25,10 @@ export type Framed = {
 	/** The frame's page, which it is given here with its key: the frame is printed empty (PLAN 972). */
 	page: string;
 	answer: ( message: FrameMessage ) => Promise< unknown >;
+	/** What the frame is told of the page it is in as it says hello. */
+	greet?: () => FromPage;
+	/** Called once the frame said hello. */
+	greeted?: () => void;
 };
 
 /** The frames answered, each with the key its page was given. */
@@ -201,7 +206,23 @@ function receive( event: MessageEvent ): void {
 	channels.set( frame, port );
 	port.onmessage = ( request: MessageEvent ) =>
 		handle( frame, port, request.data as FrameMessage | null );
-	port.postMessage( { source: FROM_HOST, id: -1, ok: true } );
+	tell( frame, frame.greet?.() );
+	frame.greeted?.();
+}
+
+/**
+ * Tells a frame of the page it is in, if it is there to hear.
+ *
+ * @param frame The frame.
+ * @param value What it is told; nothing for a hello alone.
+ */
+export function tell( frame: Framed, value?: FromPage ): void {
+	channels.get( frame )?.postMessage( {
+		source: FROM_HOST,
+		id: -1,
+		ok: true,
+		...( value ? { value } : {} ),
+	} );
 }
 
 function handle(

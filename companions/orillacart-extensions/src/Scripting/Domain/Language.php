@@ -24,6 +24,7 @@ final class Language
      * and no `assets: scripts`. The freeze of 2026-12-13 (versions 1 to 5) was started over from here.
      * 2: `assets` on a slot, a page and a block, which then shows in a frame of its own; `template` on a block, whose
      * render answers its data (design 83).
+     * 3: `theme: false` on what shows in a frame, which then does not wear the theme (design 83).
      */
-    public const int VERSION = 2;
+    public const int VERSION = 3;
 }

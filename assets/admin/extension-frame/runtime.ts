@@ -9,7 +9,9 @@ import {
 	FROM_FRAME,
 	FROM_HOST,
 	KEY_META,
+	THEME_NAMES,
 	type FrameMessage,
+	type FromPage,
 	type HostMessage,
 	type Request,
 	type ShopPage,
@@ -73,12 +75,35 @@ function post( message: FrameMessage ): void {
 	}
 }
 
+/**
+ * Takes what the page says of its theme: values as variables of the frame's, set one by one and never as CSS text,
+ * and fonts from their bytes.
+ *
+ * @param told
+ * @param told.theme
+ * @param told.fonts
+ */
+function wear( { theme, fonts }: FromPage ): void {
+	for ( const name of theme ? THEME_NAMES : [] ) {
+		document.documentElement.style.setProperty(
+			`--oc-theme-${ name }`,
+			String( theme?.[ name ] ?? '' )
+		);
+	}
+	for ( const { family, weight, style, range, data } of fonts ?? [] ) {
+		document.fonts.add(
+			new FontFace( family, data, { weight, style, unicodeRange: range } )
+		);
+	}
+}
+
 port.onmessage = ( event: MessageEvent ) => {
 	const message = event.data as HostMessage;
 	if ( message?.source !== FROM_HOST ) {
 		return;
 	}
 	if ( message.id === -1 ) {
+		wear( message.value ?? {} );
 		ready = true;
 		queued.splice( 0 ).forEach( post );
 		height();

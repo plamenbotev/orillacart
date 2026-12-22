@@ -73,7 +73,7 @@ final readonly class ShownViews
         $files = self::files($declaration);
         if ($files !== []) {
             $title = $declaration['props']['title'] ?? null;
-            $html = $this->frames->shown($loaded->slug, $html, \is_string($title) && trim($title) !== '' ? $loaded->word($title) : $loaded->name, $loaded->name, $files);
+            $html = $this->frames->shown($loaded->slug, $html, \is_string($title) && trim($title) !== '' ? $loaded->word($title) : $loaded->name, $loaded->name, $files, ($declaration['props']['theme'] ?? true) !== false);
         }
 
         return ExtensionBox::around($html, $loaded->slug);

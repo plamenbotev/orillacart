@@ -197,11 +197,12 @@ final class RichSiteBlocksTest extends RestTestCase
         $query = $GLOBALS['wp_query'];
         $GLOBALS['wp_query'] = new \WP_Query(['p' => $product, 'post_type' => ProductPostType::NAME]);
         $html = $counter->render(['start' => '</script><b>']);
-        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="blocks" data-extension-name="Blocks" sandbox="allow-scripts" ', $html);
+        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><iframe class="orillacart-extension-frame" data-orillacart-frame data-orillacart-theme data-extension="blocks" data-extension-name="Blocks" sandbox="allow-scripts" ', $html);
         self::assertStringContainsString(' title="Counter" ', $html);
         self::assertStringNotContainsString('<script', $html, 'nothing of it runs in the page');
         self::assertSame(1, preg_match('#data-document="([^"]*)"#', $html, $match));
         $document = html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5);
+        self::assertStringContainsString('<!--orillacart-theme-->', $document, 'the place the page\'s script puts the theme in (PLAN 1284)');
         self::assertSame(1, preg_match('#<body><script type="application/json" id="orillacart-frame">([^<]*)</script>#', $document, $match), 'not the admin\'s styles');
         $given = json_decode($match[1], true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($given);

@@ -33,6 +33,14 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     private const string SHOP = 'orillacart-extension-storefront';
     /** The shop's blocks that ask for an address, a payment or a password, wherever the owner put them. */
     private const array PRIVATE_BLOCKS = ['orillacart/checkout', 'orillacart/account', 'orillacart/withdrawal'];
+    /** Where the storefront's script puts the theme's styles (extension-frame/theme.ts). */
+    private const string THEME_PLACE = '<!--orillacart-theme-->';
+    /** The theme as the page around the frame shows it, from the variables that script gives; :where, so any rule wins. */
+    private const string THEMED = 'body{color:var(--oc-theme-text);font-family:var(--oc-theme-font);font-size:var(--oc-theme-size);line-height:var(--oc-theme-line)}'
+        . ':where(a){color:var(--oc-theme-link)}'
+        . ':where(h1,h2,h3,h4,h5,h6){color:var(--oc-theme-heading);font-family:var(--oc-theme-heading-font);font-weight:var(--oc-theme-heading-weight)}'
+        . ':where(button,.wp-element-button,.wp-block-button__link){background:var(--oc-theme-button);color:var(--oc-theme-button-text);border:0;border-radius:var(--oc-theme-button-radius);padding:.6em 1.2em;cursor:pointer}'
+        . ':where(button,input,select,textarea){font:inherit}';
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
@@ -56,7 +64,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px');
     }
 
-    public function shown(string $extension, string $html, string $title, string $name, array $files): string
+    public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string
     {
         if (\defined('REST_REQUEST') && REST_REQUEST) {
             /* translators: %s: the name of an extension's block */
@@ -68,14 +76,36 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $this->side(self::SHOP, 'build/admin/extension-storefront', [StorefrontScripts::HANDLE]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
-            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()]]) . ';', 'before');
+            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets()]) . ';', 'before');
         }
         $page = [
             'product' => is_singular(ProductPostType::NAME) ? $this->products->original(get_queried_object_id()) : null,
             'category' => is_tax(ProductCategoryTaxonomy::NAME) ? get_queried_object_id() : null,
         ];
 
-        return $this->frame($extension, $this->page($extension, $html, $files, '', '', ['page' => $page]), $title, $name, '');
+        // What the shop's blocks and classes look like, then the theme over it, whose styles the page's script puts in.
+        $blocks = $themed ? self::styleUrl('wp-block-library') : null;
+        $styles = $themed ? ($blocks === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($blocks))) . self::THEME_PLACE . '<style>' . self::THEMED . '</style>' : '';
+
+        return $this->frame($extension, $this->page($extension, $html, $files, $styles, '', ['page' => $page]), $title, $name, '', $themed);
+    }
+
+    /**
+     * The theme's stylesheets for content outside its own pages (add_editor_style), of the site's own address: the
+     * frame's policy loads no other.
+     *
+     * @return list<string>
+     */
+    private function themeSheets(): array
+    {
+        $sheets = [];
+        foreach (get_editor_stylesheets() as $url) {
+            if (\is_string($url) && self::origin($url) === self::origin(home_url('/'))) {
+                $sheets[] = $url;
+            }
+        }
+
+        return $sheets;
     }
 
     /** Whether the page asks for an address, a payment or a password: no frame of an extension's shows there. */
@@ -102,12 +132,13 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         wp_set_script_translations($handle, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
     }
 
-    private function frame(string $extension, string $document, string $title, string $name, string $style): string
+    private function frame(string $extension, string $document, string $title, string $name, string $style, bool $themed = false): string
     {
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
+            $themed ? ' data-orillacart-theme' : '',
             esc_attr($extension),
             esc_attr($name),
             esc_attr($title),
@@ -181,8 +212,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
             . '<meta http-equiv="Content-Security-Policy" content="' . esc_attr($policy) . '">'
-            . $styles . $sheets
+            . $styles
             . '<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{padding:1px 0}</style>'
+            // Last, so it may change any of it.
+            . $sheets
             . '</head><body' . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>'
             // No "<" in it: nothing of the extension's can end the element it is held in.
             . '<script type="application/json" id="orillacart-frame">' . json_encode($given, \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR) . '</script>'

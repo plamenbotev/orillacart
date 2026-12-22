@@ -4,8 +4,9 @@
  * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
-import { attach, notOwn, ownCall } from './channel';
+import { attach, notOwn, ownCall, tell, type Framed } from './channel';
 import type { CartAnswer, FrameMessage } from './protocol';
+import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
 /** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
 export const OPEN_MINI_CART = 'orillacart:open-mini-cart';
@@ -13,8 +14,11 @@ export const OPEN_MINI_CART = 'orillacart:open-mini-cart';
 /** The shop's client, as its storefront script leaves it (assets/storefront/index.ts). */
 export type Shop = NonNullable< Window[ 'orillacart' ] >;
 
-/** The site's address and the parts of it a frame does not open: the admin and the login page. */
-export type Site = { home: string; closed: string[] };
+/**
+ * The site's address, the parts of it a frame does not open (the admin and the login page), and the theme's
+ * stylesheets for content outside its own pages.
+ */
+export type Site = { home: string; closed: string[]; sheets: string[] };
 
 export type ShopFrame = {
 	element: HTMLIFrameElement;
@@ -22,6 +26,8 @@ export type ShopFrame = {
 	/** The extension's name, put before its notices. */
 	name: string;
 	page: string;
+	/** Whether it looks as the page around it does. */
+	themed: boolean;
 };
 
 /**
@@ -168,9 +174,21 @@ export function attachToShop(
 	shop: Shop,
 	site: Site
 ): () => void {
-	return attach( {
+	const framed: Framed = {
 		element: frame.element,
-		page: frame.page,
+		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
 		answer: ( message ) => answer( frame, message, shop, site ),
-	} );
+	};
+	if ( frame.themed ) {
+		framed.greet = () => ( { theme: themeValues( frame.element ) } );
+		// After the frame shows: a font comes when it comes, as in any page.
+		framed.greeted = () =>
+			void document.fonts.ready
+				.then( () => themeFonts( themeValues( frame.element ) ) )
+				.then( ( fonts ) => tell( framed, { fonts } ) );
+		onSchemeChange( () =>
+			tell( framed, { theme: themeValues( frame.element ) } )
+		);
+	}
+	return attach( framed );
 }

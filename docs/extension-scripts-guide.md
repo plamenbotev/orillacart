@@ -1090,6 +1090,11 @@ admin screen); past them the render fails.
   | `page` | `{ product, category }`: the id of the product or the category the page shows, else null |
   | `measure(element)`, `canvas(element)` | as in an admin screen |
 
+  - **It looks as the page around it does.** The theme's styles, colours and fonts are in the frame: a plain
+    `<button>`, link or heading is the theme's, and WordPress's block classes work. Your stylesheet comes last and
+    may use `--oc-theme-text`, `-background`, `-link`, `-heading`, `-button`, `-button-text`, `-button-radius`,
+    `-font`, `-heading-font`, `-heading-weight`, `-size` and `-line`; they follow the page when it turns dark.
+    `theme: false` beside `assets` leaves the theme out.
   - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
     does nothing to a shopper who only looks at the page.
   - **No frame shows where a shopper pays or signs in**: the checkout, the account, a receipt, a page the owner put
