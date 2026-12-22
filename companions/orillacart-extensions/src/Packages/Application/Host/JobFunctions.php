@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application\Host;
 
-use OrillaCart\Jobs\Application\Jobs;
-use OrillaCart\Packages\Application\ExtensionJobHandler;
+use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Packages\Application\Dto\LoadedPackage;
+use OrillaCart\Packages\Application\ExtensionWork;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Scripting\Application\Context;
 use OrillaCart\Scripting\Application\Dto\HostFunction;
@@ -34,12 +35,12 @@ final readonly class JobFunctions implements HostNamespace
         return [
             new HostFunction('jobs.push', function (Context $c, mixed $name, mixed $payload = null, mixed $options = null): string {
                 $name = Ops::text($name);
-                $declared = $this->declared($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
+                [$loaded, $declaration] = $this->declared($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s": add `job "%s" fn(payload) { … }`.', $name, $name));
                 [$at, $key] = HostRules::jobOptions(Ops::argument($options), $c->now($this->clock->now()));
                 $packed = HostRules::jobPayload($payload);
                 $this->quota->take($c, HourlyQuota::JOBS, 'jobs');
                 $id = $key ?? bin2hex(random_bytes(12));
-                $this->jobs->push(ExtensionJobHandler::TYPE, ['extension' => $c->grant->extension, ExtensionJobHandler::DECLARED => $declared, 'arguments' => [$packed], 'what' => 'job ' . $name], self::uniqueKey($c->grant->extension, $name, $id), $at);
+                $this->jobs->push(ExtensionWork::RUN, ExtensionWork::given($loaded, $declaration, 'job ' . $name, [$packed]), $at, ExtensionWork::keyOf($c->grant->extension, $name, $id));
 
                 return $name . ':' . $id;
             }, 1, 3, 'jobs.push(name, payload?, { at?, key? }): runs the extension\'s job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop\'s timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job\'s id, for jobs.cancel', writes: true, counts: HostFunction::JOB, takesValues: true),
@@ -50,21 +51,15 @@ final readonly class JobFunctions implements HostNamespace
                     throw new ScriptError(\sprintf('"%s" is not a job id jobs.push gave', $id));
                 }
 
-                return $this->jobs->cancel(ExtensionJobHandler::TYPE, self::uniqueKey($c->grant->extension, substr($id, 0, $at), substr($id, $at + 1)));
+                return $this->jobs->cancel(ExtensionWork::RUN, ExtensionWork::keyOf($c->grant->extension, substr($id, 0, $at), substr($id, $at + 1)));
             }, 1, 1, 'jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting', writes: true, counts: HostFunction::QUERY),
         ];
     }
 
-    /** The job's key in the queue: the extension's, so one extension can neither merge with nor cancel another's. */
-    private static function uniqueKey(string $extension, string $name, string $key): string
-    {
-        return 'ext:' . $extension . ':' . $name . ':' . $key;
-    }
-
     /**
-     * The job's handler as the payload keeps it; null when the extension declares no such job.
+     * The extension and its declaration of the job; null when it declares no such job.
      *
-     * @return array{string, string, int}|null
+     * @return array{LoadedPackage, array{kind: string, words: list<string>, name: ?string, handler: ?string}}|null
      */
     private function declared(string $extension, string $name): ?array
     {
@@ -74,7 +69,7 @@ final readonly class JobFunctions implements HostNamespace
             }
             foreach ($loaded->manifest->ofKind('job') as $declaration) {
                 if ($declaration['name'] === $name && $declaration['handler'] !== null) {
-                    return ExtensionJobHandler::declared($loaded->manifest, $declaration);
+                    return [$loaded, $declaration];
                 }
             }
         }

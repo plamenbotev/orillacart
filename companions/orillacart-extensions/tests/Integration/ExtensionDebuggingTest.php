@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Packages\Application\ExtensionWork;
+use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+
 /**
  * Design 71: an extension's test or console run debugged, and its live runs captured, each left as a recording to
  * step through; every failure says where it happened, recorded or not.
@@ -230,12 +234,14 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         $jobs = self::kernel()->container()->get(\OrillaCart\Jobs\Application\Jobs::class);
         self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
+        $shop = self::kernel()->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $shop);
         // The third address holds the erased one inside it, and is another person's.
         foreach (['Erased.Person@example.com', 'stays@example.com', 'xerased.person@example.com'] as $email) {
             self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
-            $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'dbg', 'job' => 'remind', 'payload' => ['email' => $email]], 'remind-' . $email, new \DateTimeImmutable('+1 day'));
+            $shop->jobs()->push(ExtensionWork::RUN, ['dbg', 'job remind', ['job', 'remind', 0], [['email' => $email]]], new \DateTimeImmutable('+1 day'), 'remind-' . $email);
         }
-        self::assertSame(3, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        self::assertSame(3, $jobs->pending(RunAddOnWork::TYPE));
         // A record that refers to nobody and holds the email as a text, and a value kept by a key with it.
         $container = self::kernel()->container();
         $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
@@ -281,12 +287,12 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
         self::saved($container, static fn(): bool => $store->delete(\OrillaCart\Records\Domain\RecordOwner::script('dbg'), 'lead', $others->id));
         $cache->forget('dbg', 'other-lead');
-        self::assertSame(2, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
+        self::assertSame(2, $jobs->pending(RunAddOnWork::TYPE));
         // An uninstall takes the extension's own jobs, not one of another's that names it in what it carries.
-        $jobs->push(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, ['extension' => 'other', 'job' => 'sync', 'payload' => ['extension' => 'dbg', 'note' => '"extension":"dbg"']], 'other-sync', new \DateTimeImmutable('+1 day'));
-        self::assertSame(2, $jobs->forgetWith(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'extension', 'dbg'));
-        self::assertSame(1, $jobs->pending(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE));
-        $jobs->cancel(\OrillaCart\Packages\Application\ExtensionJobHandler::TYPE, 'other-sync');
+        $shop->jobs()->push(ExtensionWork::RUN, ['other', 'dbg', ['job', 'sync', 0], [['extension' => 'dbg', 'note' => '"extension":"dbg"']]], new \DateTimeImmutable('+1 day'), 'other-sync');
+        self::assertSame(2, $shop->jobs()->forget(ExtensionWork::RUN, 'extension', 'dbg'));
+        self::assertSame(1, $jobs->pending(RunAddOnWork::TYPE));
+        $shop->jobs()->cancel(ExtensionWork::RUN, 'other-sync');
     }
 
     public function testALiveCaptureRecordsTheNextRunsAndEnds(): void

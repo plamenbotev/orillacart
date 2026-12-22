@@ -216,12 +216,4 @@ interface InstalledExtensions
      * @return list<StoreDeclaration>
      */
     public function stores(): array;
-
-    /**
-     * Has a method of a hook class (#[AsHook]) told of an add-on's event, with the event's values, as the shop of the
-     * site it happened on.
-     *
-     * @param class-string $class
-     */
-    public function hear(string $addOnEvent, string $class, string $method): void;
 }

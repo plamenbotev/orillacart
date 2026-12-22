@@ -13,10 +13,10 @@ use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\ProductItem;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCart\Packages\Application\ExtensionJobHandler;
+use OrillaCart\Packages\Application\ExtensionWork;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRegistrant;
-use OrillaCart\Packages\Infrastructure\WordPress\RunExtensionSchedules;
+use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Records\Application\RecordFields;
 use OrillaCart\Records\Application\RecordFieldsContext;
 use OrillaCart\Search\Application\DocumentBuilder;
@@ -230,15 +230,15 @@ final class ScriptedObjectsTest extends RestTestCase
     {
         $this->call('later', ['Ada']);
         do_action('orillacart_order_placed', 4242);
-        $hourly = RunExtensionSchedules::hook();
-        self::assertNotSame('', $hourly);
-        do_action($hourly);
-        do_action($hourly);
+        $work = self::kernel()->container()->get(ExtensionWork::class);
+        self::assertInstanceOf(ExtensionWork::class, $work);
+        $work->schedules();
+        $work->schedules();
         self::assertSame(0, $this->call('count_open'), 'nothing ran yet: the handlers wait for the queue');
 
         $runner = self::kernel()->container()->get(JobRunner::class);
         \assert($runner instanceof JobRunner);
-        while ($runner->work([ExtensionJobHandler::QUEUE], 100, 'test')->count() > 0);
+        while ($runner->work([RunAddOnWork::QUEUE], 100, 'test')->count() > 0);
 
         self::assertSame(['Follow up Ada', 'Order 4242'], array_map(static fn(array $t): string => self::text($t['subject']), $this->rows($this->call('urgent_all'))), 'the job and the event');
         self::assertSame(1, $this->call('hourly_count'), 'the schedule ran once in the hour');
@@ -259,7 +259,7 @@ final class ScriptedObjectsTest extends RestTestCase
 
         $runner = self::kernel()->container()->get(JobRunner::class);
         \assert($runner instanceof JobRunner);
-        while ($runner->work([ExtensionJobHandler::QUEUE], 100, 'test')->count() > 0);
+        while ($runner->work([RunAddOnWork::QUEUE], 100, 'test')->count() > 0);
 
         self::assertSame(['Follow up Ada'], array_map(static fn(array $t): string => self::text($t['subject']), $this->rows($this->call('urgent_all'))), 'the job ran its own handler, and the event whose handler went ran none');
     }

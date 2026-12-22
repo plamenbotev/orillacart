@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Packages\Application\ExtensionCache;
 use OrillaCart\Packages\Application\ExtensionLimits;
 use OrillaCart\Packages\Application\ExtensionTranslations;
@@ -49,7 +50,6 @@ use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
@@ -144,10 +144,11 @@ final class PackageHostMemoryTest extends TestCase
         $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
         $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
+        $jobs = self::createStub(Jobs::class);
         $namespaces = [
             new ObjectFunctions(self::store(), new ObjectDefinitions($packages), new InMemoryAccounts(), new ImmediateTransactions(), $clock),
             new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
-            new JobFunctions(new TestJobs()->jobs, $packages, $quota, $clock),
+            new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
             new ShippingFunctions(),
             new RespondFunctions(new class implements RedirectTargets {

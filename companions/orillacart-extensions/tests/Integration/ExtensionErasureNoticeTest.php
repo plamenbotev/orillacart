@@ -6,7 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\Jobs;
-use OrillaCart\Packages\Application\ExtensionJobHandler;
+use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
 
@@ -69,31 +69,31 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
         self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'the shop cannot find it: no reference, no email');
-        self::assertSame(1, $jobs->pending(ExtensionJobHandler::TYPE), 'the extension is told, in a job');
+        self::assertSame(1, $jobs->pending(RunAddOnWork::TYPE), 'the extension is told, in a job');
 
         $this->work();
         self::assertNull($store->find(RecordOwner::script('callers'), 'caller', $theirs->id), 'and forgets what it knows of them');
         self::assertNotNull($store->find(RecordOwner::script('callers'), 'caller', $others->id));
-        self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE));
+        self::assertSame(0, $jobs->pending(RunAddOnWork::TYPE));
     }
 
     public function testANoticeThatFailsForGoodIsNotKeptWithTheErasedEmail(): void
     {
-        $this->expectOutputRegex('/was not told that a person was erased/');
+        $this->expectOutputRegex('/extensions_tell_erased \(extension: callers, what: on person_erased\) failed and is not kept/');
         self::tool('wp_privacy_personal_data_erasers')('down@example.com', 1);
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
-        self::assertSame(1, $jobs->pending(ExtensionJobHandler::TYPE));
+        self::assertSame(1, $jobs->pending(RunAddOnWork::TYPE));
 
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);
         // Each attempt says the service is down; the wait between them is skipped here.
         for ($attempt = 0; $attempt < 6; ++$attempt) {
-            $wpdb->query((string) $wpdb->prepare('UPDATE %i SET available_at = %s WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', gmdate('Y-m-d H:i:s', time() - 60), ExtensionJobHandler::TYPE));
+            $wpdb->query((string) $wpdb->prepare('UPDATE %i SET available_at = %s WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', gmdate('Y-m-d H:i:s', time() - 60), RunAddOnWork::TYPE));
             $this->work();
         }
 
-        self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE), 'let go at its last attempt');
+        self::assertSame(0, $jobs->pending(RunAddOnWork::TYPE), 'let go at its last attempt');
         self::assertSame('0', (string) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE payload LIKE %s', $wpdb->prefix . 'orillacart_failed_jobs', '%down@example.com%')), 'and not kept as failed, where its payload would hold the email');
     }
 
@@ -103,12 +103,12 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);
         // Claimed more often than its attempts allow: the runner itself gives the job up, the handler never asked.
-        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET attempts = 9 WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', ExtensionJobHandler::TYPE));
+        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET attempts = 9 WHERE type = %s', $wpdb->prefix . 'orillacart_jobs', RunAddOnWork::TYPE));
         $this->work();
 
         $jobs = self::kernel()->container()->get(Jobs::class);
         self::assertInstanceOf(Jobs::class, $jobs);
-        self::assertSame(0, $jobs->pending(ExtensionJobHandler::TYPE));
+        self::assertSame(0, $jobs->pending(RunAddOnWork::TYPE));
         self::assertSame('0', (string) $wpdb->get_var((string) $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE payload LIKE %s', $wpdb->prefix . 'orillacart_failed_jobs', '%ann@example.com%')));
     }
 
@@ -116,7 +116,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
     {
         $runner = self::kernel()->container()->get(JobRunner::class);
         self::assertInstanceOf(JobRunner::class, $runner);
-        while ($runner->work([ExtensionJobHandler::QUEUE], 100, 'test')->count() > 0);
+        while ($runner->work([RunAddOnWork::QUEUE], 100, 'test')->count() > 0);
     }
 
     /**

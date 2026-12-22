@@ -96,6 +96,7 @@ final class AddOnEventsTest extends TestCase
         );
 
         self::assertSame([$first], $extensions->addOnEvents());
+        self::assertSame([$first], $extensions->events()->declared());
         self::assertCount(1, $this->logger->records);
     }
 

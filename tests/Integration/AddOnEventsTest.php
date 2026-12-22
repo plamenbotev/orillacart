@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Extension\Event\EventDeclaration;
+use OrillaCart\Extension\Event\OnAddOnEvent;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
@@ -92,6 +93,34 @@ final class AddOnEventsTest extends TestCase
 
         self::assertSame([[13, 1042]], $heard);
         self::assertSame([BookingsListener::class . '::booked'], array_map(static fn(array $record): mixed => $record['context']['callback'] ?? null, $this->logger->records));
+    }
+
+    public function testOneListenerHearsOfEveryAddOnsEventsByTheirNames(): void
+    {
+        $listener = new class {
+            /** @var list<array{string, array<string, mixed>}> */
+            public array $heard = [];
+
+            /** @param array<string, mixed> $values */
+            #[OnAddOnEvent(OnAddOnEvent::ANY)]
+            #[OnAddOnEvent(OnAddOnEvent::ANY, background: true)]
+            public function pass(string $event, array $values): void
+            {
+                $this->heard[] = [$event, $values];
+            }
+        };
+        // Given before the events are declared: which add-on registers first does not matter.
+        $registry = $this->registered(static fn(Registry $registry) => $registry->add($listener::class, static fn(): object => $listener), self::declaring(...), static fn(Registry $registry) => $registry->event(new EventDeclaration('stock_counted', 'The stock was counted.')));
+
+        $registry->events()->announce('bookings_made', ['appointment' => 13, 'order' => null]);
+        $registry->events()->announce('stock_counted');
+        do_action('orillacart_addon_unknown', 7);
+        $atOnce = $listener->heard;
+        $this->jobs->runAll();
+
+        self::assertSame([['bookings_made', ['appointment' => 13, 'order' => null]], ['stock_counted', []]], $atOnce);
+        self::assertSame([...$atOnce, ...$atOnce], $listener->heard, 'and once more by a worker');
+        self::assertSame([], $this->logger->records);
     }
 
     public function testAListenerWhoseEventNobodyDeclaresIsLeftAlone(): void

@@ -24,7 +24,7 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
     ];
 
     /** The methods HookRegistrar::hear() is given by their names, for actions named only at run time. */
-    private const array HEARD = ['OrillaCart\\Platform\\WordPress\\Extensions\\AddOnListeners' => 'heard'];
+    private const array HEARD = ['OrillaCart\\Platform\\WordPress\\Extensions\\AddOnListeners' => ['heard', 'heardAny']];
 
     /** @var array<string, true>|null */
     private ?array $twigNames = null;
@@ -55,7 +55,7 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
                 }
             }
         }
-        if ((self::HEARD[$class->getName()] ?? null) === $name) {
+        if (\in_array($name, self::HEARD[$class->getName()] ?? [], true)) {
             return VirtualUsageData::withNote('HookRegistrar::hear() calls it by its name');
         }
         if ($method->hasPrototype() && str_starts_with($method->getPrototype()->getDeclaringClass()->getName(), 'OrillaCart\\Extension\\')) {

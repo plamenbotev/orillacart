@@ -1406,7 +1406,7 @@ every "daily" fn() {
 }
 ```
 
-- `on <event> fn(event)` runs after one of the shop's events, as a job in the `extensions` lane, never in the
+- `on <event> fn(event)` runs after one of the shop's events, as a job in the shop's `addons` lane, never in the
   request that caused it. `event` has `event` (the name), `arguments` (the hook's arguments, in this order) and
   the first argument under a guessable name: `order` for `order_*`, `product` for `product_*` and `stock_*`,
   `cart` for `cart_*`, `customer` for `customer_*`, and `order` for the shipments', returns', invoices' and credit

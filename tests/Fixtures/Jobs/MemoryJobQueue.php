@@ -71,14 +71,14 @@ final class MemoryJobQueue implements JobQueue
         return true;
     }
 
-    public function forgetMentioning(string $type, string $email): int
+    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
     {
-        return $this->forgetWhich($type, static fn(array $payload): bool => HeldEmail::in((string) json_encode($payload), $email));
+        return $this->forgetWhich($type, static fn(array $payload): bool => HeldEmail::in((string) json_encode($payload), $email) && ($unless === null || ($payload[$unless] ?? null) !== true));
     }
 
-    public function forgetWith(string $type, string $key, string $value): int
+    public function forgetWith(string $type, array $having): int
     {
-        return $this->forgetWhich($type, static fn(array $payload): bool => ($payload[$key] ?? null) === $value);
+        return $this->forgetWhich($type, static fn(array $payload): bool => array_replace_recursive($payload, $having) === $payload);
     }
 
     /** @param \Closure(array<string, mixed>): bool $which */

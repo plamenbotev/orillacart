@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Event\OnAddOnEvent;
+use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\WordPress\AsHook;
 
 /**
@@ -19,6 +21,20 @@ final readonly class AddOnListeners
     public function connect(): void
     {
         $this->extensions->collected();
+    }
+
+    /** For a handler of every add-on's events (OnAddOnEvent::ANY): it is given the event's name, and the values by theirs. */
+    public function heardAny(string $event, string $handler, mixed ...$values): void
+    {
+        $declared = $this->extensions->addOnEvent($event);
+        if ($declared !== null) {
+            $values = array_values($values);
+            $named = [];
+            foreach (array_keys($declared->values) as $at => $name) {
+                $named[$name] = $values[$at] ?? null;
+            }
+            $this->extensions->handler(AddOnEvent::PREFIX . OnAddOnEvent::ANY, $handler)?->__invoke($event, $named);
+        }
     }
 
     public function heard(string $event, string $handler, mixed ...$values): void

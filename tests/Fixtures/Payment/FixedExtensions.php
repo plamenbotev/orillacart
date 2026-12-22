@@ -54,9 +54,6 @@ final class FixedExtensions implements InstalledExtensions
     /** @var list<StoreDeclaration> */
     public array $stores = [];
 
-    /** @var array<string, list<string>> the methods, by the add-on's event they hear */
-    public array $listeners = [];
-
     /** @var list<PriceAdjuster> */
     public array $adjusters = [];
     /** @var list<CartRule> */
@@ -251,11 +248,6 @@ final class FixedExtensions implements InstalledExtensions
     public function stores(): array
     {
         return self::registered($this->stores, static fn(StoreDeclaration $store): string => $store->name);
-    }
-
-    public function hear(string $addOnEvent, string $class, string $method): void
-    {
-        $this->listeners[$addOnEvent][] = "{$class}::{$method}";
     }
 
     /**

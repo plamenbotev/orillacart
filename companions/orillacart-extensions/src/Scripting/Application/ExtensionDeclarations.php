@@ -19,7 +19,6 @@ use OrillaCart\Scripting\Domain\Ast\Spec;
 use OrillaCart\Scripting\Domain\Ast\Str;
 use OrillaCart\Scripting\Domain\Language;
 use OrillaCart\Scripting\Domain\View\ViewParser;
-use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Security\Capability;
 
 /**
@@ -113,6 +112,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     {
         return self::NEEDS;
     }
+    /** Before the name of an add-on's event in `on`, so none is ever one of the shop's. */
+    public const string ADD_ON_EVENT = 'addon_';
     private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
     private const array OWNERS = ['product', 'order', 'customer'];
 
@@ -364,7 +365,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $findings[] = self::finding($declaration, \sprintf('Fields are written fields on %s { … }', implode('|', self::OWNERS)));
         }
         // An add-on's event is taken unknown: the add-on may be switched on later.
-        if ($declaration->kind === 'on' && !isset(ScriptReference::EVENTS[$words[0]]) && preg_match('/^' . AddOnEvent::PREFIX . '[a-z][a-z0-9_]{0,39}\z/', $words[0]) !== 1) {
+        if ($declaration->kind === 'on' && !isset(ScriptReference::EVENTS[$words[0]]) && preg_match('/^' . self::ADD_ON_EVENT . '[a-z][a-z0-9_]{0,39}\z/', $words[0]) !== 1) {
             $near = self::nearest($words[0], array_keys(ScriptReference::EVENTS));
             $findings[] = self::finding($declaration, \sprintf('The shop has no event "%s"%s', $words[0], $near === null ? '' : \sprintf(': did you mean "%s"?', $near)));
         }

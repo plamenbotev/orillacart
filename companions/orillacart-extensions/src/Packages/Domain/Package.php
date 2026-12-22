@@ -459,11 +459,14 @@ class Package
         $this->updatedAt = $at;
     }
 
-    /** Whether a schedule is due, and if so, counts this as its run. */
+    /**
+     * Whether a schedule is due, and if so, counts this as its run. Half an hour is let off its period: the shop looks
+     * hourly, by a job that may wait its turn, and a look a little early must not skip one.
+     */
     public function scheduleDue(string $key, int $seconds, \DateTimeImmutable $now): bool
     {
         $last = $this->scheduleRuns[$key] ?? null;
-        if ($last !== null && $now->getTimestamp() - (int) strtotime($last) < $seconds - 60) {
+        if ($last !== null && $now->getTimestamp() - (int) strtotime($last) < $seconds - 1800) {
             return false;
         }
         $this->scheduleRuns[$key] = $now->format(\DATE_ATOM);

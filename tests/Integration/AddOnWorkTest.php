@@ -106,7 +106,7 @@ final class AddOnWorkTest extends TestCase
 
     public function testAJobNobodyHasAndWhatTheQueueCannotKeepAreRefused(): void
     {
-        foreach ([fn() => $this->queue->push('acme_other'), fn() => $this->queue->push('acme_remind', [new \stdClass()]), fn() => $this->queue->push('acme_remind', [str_repeat('a', 70_000)])] as $push) {
+        foreach ([fn() => $this->queue->push('acme_other'), fn() => $this->queue->push('acme_remind', [new \stdClass()]), fn() => $this->queue->push('acme_remind', [str_repeat('a', 140_000)])] as $push) {
             try {
                 $push();
                 self::fail('It was taken.');

@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Unit\Packages;
+
+use OrillaCart\Extension\Background\GiveUp;
+use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Packages\Application\Dto\EnablePackage;
+use OrillaCart\Packages\Application\Dto\InstallPackage;
+use OrillaCart\Packages\Application\ExtensionWork;
+use OrillaCart\Packages\Application\PackageService;
+use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\StoppedExtensions;
+use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCart\Scripting\Application\Compiler;
+use OrillaCart\Scripting\Application\Host\Builtins;
+use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCart\Tests\Fixtures\Packages\PackagesInMemory;
+use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
+
+/** An extension's handlers as jobs of the plugin in the shop's queue. */
+final class ExtensionWorkTest extends TestCase
+{
+    private const string SCRIPT = <<<'OCS'
+        extension "notes" { name: "Notes", needs: { } }
+        job "down" fn(payload) { fail unavailable("the service is down") }
+        job "wrong" fn(payload) { return 1 / 0 }
+        job "fine" fn(payload) { return payload }
+        every "hourly" fn() { return 1 }
+        every "daily" fn() { return 1 }
+        OCS;
+
+    private PackageService $packages;
+    private MockClock $clock;
+    /** @var list<array{string, array<mixed>, ?string}> */
+    private array $pushed = [];
+
+    protected function setUp(): void
+    {
+        $this->clock = new MockClock('2026-12-19 12:00:00');
+        $transactions = new ImmediateTransactions();
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $this->packages = new PackageService(new PackagesInMemory($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
+        $this->packages->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
+        $this->packages->enable('notes', new EnablePackage([]));
+    }
+
+    public function testOnlyAServiceThatIsDownIsTriedAgain(): void
+    {
+        $work = $this->work();
+        $work->run('notes', 'job fine', ['job', 'fine', 0], [['a' => 1]]);
+        try {
+            $work->run('notes', 'job down', ['job', 'down', 0], [null]);
+            self::fail('It ran.');
+        } catch (HandlerFailed $e) {
+            self::assertSame(HandlerFailed::UNAVAILABLE, $e->kind, 'thrown on, so the shop tries again');
+        }
+        foreach ([['notes', ['job', 'wrong', 0]], ['notes', ['job', 'gone', 0]], ['notes', ['job', 'fine', 1]], ['notes', ['job']], ['absent', ['job', 'fine', 0]]] as [$extension, $declared]) {
+            try {
+                $work->run($extension, 'job', $declared, [null]);
+                self::fail('It ran.');
+            } catch (GiveUp $e) {
+                self::assertStringContainsString($declared === ['job', 'wrong', 0] ? 'zero' : $extension, strtolower($e->getMessage()));
+            }
+        }
+    }
+
+    public function testAScheduleIsPushedOnceInItsPeriodThoughTheLookComesEarly(): void
+    {
+        $work = $this->work();
+        $work->schedules();
+        $work->schedules();
+        self::assertSame(['every hourly', 'every daily'], array_map(static fn(array $job): mixed => $job[1][1] ?? null, $this->pushed));
+        self::assertSame(['every', 'hourly', 0], $this->pushed[0][1][2] ?? null, 'found again by what it declares');
+        self::assertNotSame($this->pushed[0][2], $this->pushed[1][2]);
+
+        // The shop's hourly look waited five minutes last time and none now.
+        $this->clock->modify('+55 minutes');
+        $work->schedules();
+        self::assertSame('every hourly', $this->pushed[2][1][1] ?? null);
+        self::assertCount(3, $this->pushed);
+    }
+
+    public function testHomeSaysHowManyWereStopped(): void
+    {
+        $home = new StoppedExtensions($this->packages, new FakeSiteWords());
+        self::assertSame([], $home->needsYou());
+
+        for ($failure = 0; $failure < 50; ++$failure) {
+            $this->packages->failed('notes', 'it broke');
+        }
+
+        self::assertSame(['1 extension stopped after failing'], array_column($home->needsYou(), 'text'));
+        $this->expectException(GiveUp::class);
+        $this->work()->run('notes', 'job fine', ['job', 'fine', 0], [null]);
+    }
+
+    private function work(): ExtensionWork
+    {
+        $jobs = self::createStub(Jobs::class);
+        $jobs->method('push')->willReturnCallback(function (string $job, array $arguments, ?\DateTimeImmutable $at, ?string $key): void {
+            $this->pushed[] = [$job, $arguments, $key];
+        });
+
+        return new ExtensionWork($this->packages, new ScriptRunner(new Scripts(new Compiler($catalog = HostCatalog::of(new Builtins()->functions())), $catalog, new InMemoryScriptStore()), $this->packages, new NullLogger(), new ImmediateTransactions(), $this->clock), $jobs, $this->clock);
+    }
+}

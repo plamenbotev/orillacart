@@ -42,6 +42,7 @@ use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Event\Events;
+use OrillaCart\Extension\Event\OnAddOnEvent;
 use OrillaCart\Extension\Event\Question;
 use OrillaCart\Extension\Event\ShopEvent;
 use OrillaCart\Extension\Home\HomeContributor;
@@ -573,16 +574,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return $events;
     }
 
+    /** @return list<EventDeclaration> the events the add-ons declare */
     public function addOnEvents(): array
     {
         $this->collect();
 
         return array_values($this->parts->events);
-    }
-
-    public function hear(string $addOnEvent, string $class, string $method): void
-    {
-        $this->registrar()->hear(WordPressActionBridge::PREFIX . AddOnEvent::PREFIX . $addOnEvent, $class, $method, "{$class}::{$method}");
     }
 
     /**
@@ -1151,6 +1148,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $registrar = $this->registrar();
         foreach ($this->parts->handlers as $handler) {
             $name = substr($handler->event, \strlen(AddOnEvent::PREFIX));
+            if ($handler->event === AddOnEvent::PREFIX . OnAddOnEvent::ANY) {
+                foreach ($this->parts->events as $event) {
+                    // Its own name there: the same method may hear of one of them by its name too.
+                    $registrar->hear(WordPressActionBridge::PREFIX . AddOnEvent::PREFIX . $event->name, AddOnListeners::class, 'heardAny', $handler->name() . ' (any)', [$event->name, $handler->name()]);
+                }
+
+                continue;
+            }
             if (str_starts_with($handler->event, AddOnEvent::PREFIX) && !isset($this->parts->events[$name]) && ShopEvent::tryFrom($name) !== null) {
                 // The add-on it waits for may be off; one that waits for the shop's own event is mistaken.
                 $this->logger->warning('{handler} waits for an add-on\'s event "{event}", which none declares; the shop\'s event of that name is heard with #[OnEvent] and ShopEvent.', ['handler' => $handler->name(), 'event' => $name]);

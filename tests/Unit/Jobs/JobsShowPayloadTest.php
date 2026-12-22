@@ -14,7 +14,6 @@ use OrillaCart\Newsletter\Application\SyncSubscriber;
 use OrillaCart\Notifications\Application\SendEmailConfirmation;
 use OrillaCart\Notifications\Application\SendNewsletterConfirmation;
 use OrillaCart\Ordering\Application\RecordTaxes;
-use OrillaCart\Packages\Application\ExtensionJobHandler;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Returns\Application\SendWithdrawalAcknowledgements;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
@@ -76,7 +75,6 @@ final class JobsShowPayloadTest extends TestCase
         self::assertNull(new \ReflectionClass(SendNewsletterConfirmation::class)->newInstanceWithoutConstructor()->shownKey('confirm:ada@example.com'));
         self::assertNull(new \ReflectionClass(SendEmailConfirmation::class)->newInstanceWithoutConstructor()->shownKey('email-confirmation:x'));
         self::assertNull(new \ReflectionClass(TellAgentOfOrder::class)->newInstanceWithoutConstructor()->shownKey('order:1001:agent-session-secret'));
-        self::assertSame('ext:crm:sync', new \ReflectionClass(ExtensionJobHandler::class)->newInstanceWithoutConstructor()->shownKey('ext:crm:sync:ada@example.com'), 'the extension and its job, not the key its script chose');
         self::assertSame('commit:1001', new \ReflectionClass(RecordTaxes::class)->newInstanceWithoutConstructor()->shownKey('commit:1001'));
     }
 

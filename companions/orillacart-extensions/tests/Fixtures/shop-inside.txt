@@ -1,12 +1,5 @@
 OrillaCart\Customers\Application\Accounts
 OrillaCart\Customers\Application\PersonalDataSource
-OrillaCart\Jobs\Application\Dto\JobOutcome
-OrillaCart\Jobs\Application\Dto\QueuedJob
-OrillaCart\Jobs\Application\JobHandler
-OrillaCart\Jobs\Application\JobProgress
-OrillaCart\Jobs\Application\Jobs
-OrillaCart\Jobs\Application\LeavesNoFailedJob
-OrillaCart\Jobs\Application\ShowsPayload
 OrillaCart\Notifications\Application\ExtensionEmails
 OrillaCart\Platform\Doctrine\Migration
 OrillaCart\Platform\PluginContext
@@ -20,8 +13,6 @@ OrillaCart\Records\Application\ObjectStore
 OrillaCart\Records\Domain\AddOnRecord
 OrillaCart\Records\Domain\RecordOwner
 OrillaCart\Records\Domain\RecordRefused
-OrillaCart\Reports\Application\StoppedExtensions
-OrillaCart\Shared\Domain\Event\AddOnEvent
 OrillaCart\Shared\Extension\InstalledExtensions
 OrillaCart\Shared\Extension\Registrant
 OrillaCart\Shared\Http\RedirectTargets
@@ -45,6 +36,5 @@ OrillaCart\Shared\WordPress\HealthCheck
 OrillaCart\Shared\WordPress\HealthStatus
 OrillaCart\Shared\WordPress\MenuGroup
 OrillaCart\Shared\WordPress\RolledBackObjectCache
-OrillaCart\Shared\WordPress\ScheduledTask
 OrillaCart\Shared\WordPress\ShopMenu
 OrillaCart\Shared\WordPress\SlotContent

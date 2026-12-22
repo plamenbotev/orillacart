@@ -18,4 +18,11 @@ interface Events
      * @throws \LogicException for an event no active add-on declares, or values that are not those declared
      */
     public function announce(string $event, array $values = []): void;
+
+    /**
+     * The events the active add-ons declare: to list them for whoever may choose one.
+     *
+     * @return list<EventDeclaration>
+     */
+    public function declared(): array;
 }

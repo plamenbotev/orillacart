@@ -23,7 +23,8 @@ final readonly class Job
      *                                 who may only look read them: ids and figures, never an address, a name or a key.
      *                                 None is shown unless it is named here. Since version 42
      * @param bool         $keepFailed false for a job that holds what the shop was asked to forget: failed for good, it
-     *                                 is dropped and only the log says so, without what it was given. Since version 42
+     *                                 is dropped and only the log says so, without what it was given. The erasure of a
+     *                                 person takes back waiting jobs that name them, but not such a one. Since version 42
      */
     public function __construct(
         public string $name,

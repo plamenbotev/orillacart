@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
-use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Extension\Background\Jobs;
 
 /**
  * `on person_erased fn(event)`: after the shop erased a person, each extension that listens is told in a job of
  * its own, with the email and the customer's id: what it keeps of them that the shop cannot find (a phone number
  * in a text), and what it sent to a service outside, is its to forget. The job holds the erased email until the
- * handler ran; one that fails for good is not kept as failed (ExtensionJobHandler).
+ * handler ran; one that fails for good is not kept as failed (ExtensionWork).
  */
 final readonly class ErasureNotices
 {
@@ -30,13 +30,7 @@ final readonly class ErasureNotices
                 if (($declaration['words'][0] ?? null) !== self::EVENT || $declaration['handler'] === null) {
                     continue;
                 }
-                $this->jobs->push(ExtensionJobHandler::TYPE, [
-                    'extension' => $loaded->slug,
-                    ExtensionJobHandler::DECLARED => ExtensionJobHandler::declared($loaded->manifest, $declaration),
-                    'arguments' => [['event' => self::EVENT, 'arguments' => [$email, $customerId], 'person' => $email]],
-                    'what' => 'on ' . self::EVENT,
-                    ExtensionJobHandler::ERASURE => true,
-                ]);
+                $this->jobs->push(ExtensionWork::ERASED, ExtensionWork::given($loaded, $declaration, 'on ' . self::EVENT, [['event' => self::EVENT, 'arguments' => [$email, $customerId], 'person' => $email]]));
             }
         }
     }

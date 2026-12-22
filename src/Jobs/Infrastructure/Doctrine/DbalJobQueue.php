@@ -190,26 +190,37 @@ final readonly class DbalJobQueue implements JobQueue
         ) > 0);
     }
 
-    public function forgetMentioning(string $type, string $email): int
+    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
     {
         if (trim($email) === '') {
             return 0;
         }
 
-        return $this->forgetWhich($type, HeldEmail::where("LOWER(CONCAT(payload, ' ', COALESCE(last_error, '')))", $email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email));
+        return $this->forgetWhich($type, HeldEmail::where("LOWER(CONCAT(payload, ' ', COALESCE(last_error, '')))", $email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email) && ($unless === null || !self::has($payload, [$unless => true])));
     }
 
-    public function forgetWith(string $type, string $key, string $value): int
+    public function forgetWith(string $type, array $having): int
     {
-        // The value as JSON writes it chooses the rows; the payload read decides, so a text that only quotes
+        // The values as JSON writes them choose the rows; the payload read decides, so a text that only quotes
         // `"extension":"loyalty"` and another job's own `extension` further in are not taken for it.
-        $like = '%' . addcslashes(mb_strtolower(trim((string) json_encode($value), '"')), '%_\\') . '%';
-
-        return $this->forgetWhich($type, ["LOWER(CONCAT(payload, ' ', COALESCE(last_error, ''))) LIKE ?", [$like]], static function (string $payload) use ($key, $value): bool {
-            $read = json_decode($payload, true);
-
-            return \is_array($read) && ($read[$key] ?? null) === $value;
+        $likes = [];
+        array_walk_recursive($having, static function (mixed $value) use (&$likes): void {
+            $likes[] = '%' . addcslashes(mb_strtolower(trim((string) json_encode($value), '"')), '%_\\') . '%';
         });
+
+        return $this->forgetWhich($type, [implode(' AND ', array_fill(0, \count($likes), 'LOWER(payload) LIKE ?')), $likes], static fn(string $payload): bool => self::has($payload, $having));
+    }
+
+    /**
+     * Whether the payload has these values where they are here.
+     *
+     * @param array<array-key, mixed> $having
+     */
+    private static function has(string $payload, array $having): bool
+    {
+        $read = json_decode($payload, true);
+
+        return \is_array($read) && array_replace_recursive($read, $having) === $read;
     }
 
     /**

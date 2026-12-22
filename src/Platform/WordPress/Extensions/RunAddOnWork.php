@@ -103,7 +103,15 @@ final readonly class RunAddOnWork implements JobHandler, LeavesNoFailedJob, Show
 
     public function describe(array $payload, ?string $uniqueKey): string
     {
-        return \sprintf('Add-on: %s', self::callIn($payload));
+        $shown = $this->shownPayload($payload)['arguments'] ?? [];
+        $said = [];
+        foreach (\is_array($shown) ? $shown : [] as $name => $value) {
+            if (\is_scalar($value)) {
+                $said[] = $name . ': ' . (\is_bool($value) ? json_encode($value) : $value);
+            }
+        }
+
+        return \sprintf('Add-on: %s%s', self::callIn($payload), $said === [] ? '' : ' (' . implode(', ', $said) . ')');
     }
 
     /** @param array<string, mixed> $payload */

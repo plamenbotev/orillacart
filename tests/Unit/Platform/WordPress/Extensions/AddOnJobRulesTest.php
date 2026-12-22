@@ -8,6 +8,7 @@ use OrillaCart\Extension\Background\GiveUp;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnJobs;
+use OrillaCart\Platform\WordPress\Extensions\ForgetErasedInAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Shared\Extension\Registrant;
@@ -48,6 +49,46 @@ final class AddOnJobRulesTest extends TestCase
         self::assertSame(['call' => 'job:acme_book', 'arguments' => ['booking' => 7]], $work->shownPayload(['call' => 'job:acme_book', 'arguments' => [7, 'ada@example.com']]));
         self::assertSame(['call' => 'job:acme_forget'], $work->shownPayload(['call' => 'job:acme_forget', 'arguments' => ['ada@example.com']]), 'nothing unless it is named');
         self::assertSame(['call' => 'job:gone'], $work->shownPayload(['call' => 'job:gone', 'arguments' => [7]]), 'nor of an add-on that is off');
+    }
+
+    public function testTheJobsScreenSaysWhatAJobIsForByWhatItShows(): void
+    {
+        $work = new RunAddOnWork($this->extensions($this->addOn()));
+
+        self::assertSame('Add-on: job:acme_book (booking: 7)', $work->describe(['call' => 'job:acme_book', 'arguments' => [7, 'ada@example.com']], null));
+        self::assertSame('Add-on: job:acme_forget', $work->describe(['call' => 'job:acme_forget', 'arguments' => ['ada@example.com']], null));
+    }
+
+    public function testJobsAreTakenBackByWhatTheyWereGiven(): void
+    {
+        $queue = $this->queue($this->addOn());
+        $queue->push('acme_book', [7, 'ada@example.com']);
+        $queue->push('acme_book', [70, '7']);
+        $queue->push('acme_forget', ['7']);
+
+        self::assertSame(1, $queue->forget('acme_book', 'booking', 7));
+        self::assertSame(2, $this->jobs->jobs->pending(RunAddOnWork::TYPE));
+        foreach ([['acme_gone', 'booking'], ['acme_book', 'bookng']] as [$job, $parameter]) {
+            try {
+                $queue->forget($job, $parameter, 7);
+                self::fail('It was taken.');
+            } catch (\LogicException $e) {
+                self::assertStringContainsString($job, $e->getMessage());
+            }
+        }
+    }
+
+    public function testAnErasureLeavesTheJobThatTellsOfIt(): void
+    {
+        $queue = $this->queue($this->addOn());
+        $queue->push('acme_book', [7, 'ada@example.com']);
+        $queue->push('acme_forget', ['ada@example.com']);
+
+        new ForgetErasedInAddOnWork($this->jobs->jobs)->erasedPerson('ada@example.com');
+        new ForgetErasedInAddOnWork($this->jobs->jobs)->erasedFromOrder(3, 'ada@example.com');
+
+        self::assertSame(1, $this->jobs->jobs->pending(RunAddOnWork::TYPE));
+        self::assertSame(0, $queue->forget('acme_book', 'booking', 7), 'that one is gone');
     }
 
     public function testAJobNotKeptLeavesNoFailedOneEvenWithItsAddOnOff(): void

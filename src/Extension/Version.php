@@ -92,6 +92,8 @@ final class Version
      * 42: routes: a refusal with a code and details (Rest\Refused), a path of the add-on's name alone or with dots, one
      * that counts its callers itself (Rest\Route::$countsItself), a redirect to hosts the add-on names (Rest\Answer); a
      * tool that takes a file (Assistant\Tool::$file) or runs code (Assistant\AssistantTool::CODE).
+     * 42: taking back jobs by what they were given (Background\Jobs::forget), the events the add-ons declare
+     * (Event\Events::declared) and hearing of them all (Event\OnAddOnEvent::ANY).
      */
     public const int CURRENT = 42;
 }

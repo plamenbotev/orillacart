@@ -131,7 +131,7 @@ Every function is a PHP class method with a signature the static check knows, gr
 | `fields` | read and write the extension's fields on products, orders and customers | the field declared |
 | `http` | `get`, `post`, `put`, `delete` to declared hosts only; JSON or form bodies; 5 s timeout, 1 MB answers | `http: [hosts]` |
 | `respond` | `json`, `html(template, data)`, `redirect`, `error(status, message)` from a route | a route |
-| `jobs` | `push(name, payload, at?)` to the extension's own handlers, run in the `extensions` lane | always |
+| `jobs` | `push(name, payload, at?)` to the extension's own handlers, run in the `addons` lane | always |
 | `log` | `info`, `warning`, `error` → debug.log and Shop → Status → Problems, under the extension's name | always |
 | (none) | `__`, `_x`, `_n`, `_nx` and `language()`: the extension's words in the language shown (design 57) | always |
 | `time` | `now`, `today`, `parse`, `add`, `format` in the shop's timezone | always |
@@ -276,7 +276,7 @@ network each site has its own set, so design 54's sharding needs nothing more.
 
 Handlers run inside the request or job that needs them, through the interpreter, with these budgets a manager can
 tighten and not loosen beyond the shop's ceiling: 100 000 steps, 2 s of CPU, 16 MB of values held at once, 5 HTTP
-calls, 20 object queries. Event handlers (`on order_placed`) run in a job in the `extensions` lane, never in the
+calls, 20 object queries. Event handlers (`on order_placed`) run in a job in the `addons` lane, never in the
 request that placed the order; providers, routes, fees, rules and template data run inline because their answer is
 needed, with the same budgets. Ten failures in a row switch the extension to "stopped", keep its routes answering
 503 with a plain message, and put a line on Home; a manager starts it again after reading the problem.
@@ -352,7 +352,7 @@ files (PLAN 333) came after the build, from a review of the compile-to-PHP decis
    and blocks, the sandboxed database loader with per-source policy, overrides as a permission, template data.
 5. **Objects and fields** (328–329): the two tables, references with cascades, indexed queries, the generic admin
    sections, REST views, templates, exports and imports, personal data, search facets.
-6. **Events, jobs, schedules, docs** (330): `on`, `every`, `jobs.push` in the `extensions` lane, the generated
+6. **Events, jobs, schedules, docs** (330): `on`, `every`, `jobs.push` in the `addons` lane, the generated
    reference and `docs/extension-scripts.md`, and an end-to-end proof: a scripted gateway and carrier, a ticket
    object with a page and an override, written through MCP by an agent, enabled by a manager, run on `oc-ms`
    per tenant.

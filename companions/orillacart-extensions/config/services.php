@@ -55,7 +55,6 @@ use OrillaCart\Platform\Scripting\PluginScriptGuide;
 use OrillaCart\Platform\Scripting\ShopTimeClock;
 use OrillaCart\Platform\Views\ViewTemplateWords;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensionFrames;
-use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Scripting\Application\Host\HostNamespace;
 use OrillaCart\Scripting\Application\Host\TimeFunctions;
@@ -132,7 +131,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
     // What the core answers alone, the extensions answer once they are here.
-    $services->alias(StoppedExtensions::class, PackageService::class);
 
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
     // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).

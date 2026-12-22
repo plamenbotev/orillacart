@@ -683,7 +683,7 @@ final class McpServerTest extends TestCase
                 return "# REST API\n";
             }
         };
-        $guides = new \OrillaCart\Packages\Application\AssistantGuides(new \OrillaCart\Packages\Application\AddOnEventReference(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([])), new \OrillaCart\Tests\Fixtures\Payment\FixedExtensions()), $guide);
+        $guides = new \OrillaCart\Packages\Application\AssistantGuides(new \OrillaCart\Packages\Application\AddOnEventReference(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([])), self::createStub(\OrillaCart\Extension\Event\Events::class)), $guide);
 
         return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, LoneRegistry::with(new MemoryLogger(), [$guides]))->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
     }

@@ -12,7 +12,7 @@ interface Jobs
      *
      * @param string $job the name its method gives (Job)
      * @param list<mixed> $arguments what the method takes, in order: numbers, texts, true or false, null, and lists
-     *                               of them, at most 64 KB as JSON. Give ids and look the rest up when it runs
+     *                               of them, at most 128 KB as JSON. Give ids and look the rest up when it runs
      * @param \DateTimeImmutable|null $at not before then
      * @param string|null $key one waiting job for each key, up to 100 characters: pushed again it takes the newer
      *                         arguments and the sooner time
@@ -23,4 +23,15 @@ interface Jobs
 
     /** Takes back the waiting job of this key, unless it runs now; whether there was one. */
     public function cancel(string $job, string $key): bool;
+
+    /**
+     * Takes back every waiting job of this name that was given this value for this parameter of its method, as when
+     * what they are about is deleted; how many. One that runs now is not tried again.
+     * Since version 42.
+     *
+     *     $registry->jobs()->forget('bookings_remind', 'booking', 12);
+     *
+     * @throws \LogicException for a job no add-on has, or a parameter its method does not take
+     */
+    public function forget(string $job, string $parameter, int|string $value): int;
 }

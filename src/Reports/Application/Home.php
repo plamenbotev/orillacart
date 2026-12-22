@@ -45,7 +45,6 @@ final readonly class Home
         private LoggerInterface $logger,
         private ClockInterface $clock,
         private ?HomeCache $cache = null,
-        private ?StoppedExtensions $packages = null,
         private ?RedirectTargets $site = null,
     ) {}
 
@@ -139,7 +138,6 @@ final readonly class Home
         $line('ship', $ship, 'orders to ship', 'orders?status=processing', HomeLine::INFO);
         $line('low_stock', \count($this->lowStock->items()), 'items low in stock', 'stock');
         $line('failed_jobs', $this->jobs->failedCount(), 'background jobs failed', 'jobs');
-        $line('stopped_extensions', $this->packages?->stopped() ?? 0, 'extensions stopped after failing', 'extensions', HomeLine::ATTENTION);
         $checks = array_filter($this->status->checks(), static fn(array $check): bool => $check['status'] !== 'good');
         $critical = array_filter($checks, static fn(array $check): bool => $check['status'] === 'critical');
         $line('status', \count($checks), 'status checks worth a look', 'status', $critical === [] ? HomeLine::WARNING : HomeLine::ATTENTION);

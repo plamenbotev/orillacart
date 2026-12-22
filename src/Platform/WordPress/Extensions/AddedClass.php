@@ -90,7 +90,7 @@ final class AddedClass
             return;
         }
         if ($says instanceof OnEvent || $says instanceof OnAddOnEvent) {
-            if ($says instanceof OnAddOnEvent && !WordPressExtensions::isId($says->event)) {
+            if ($says instanceof OnAddOnEvent && $says->event !== OnAddOnEvent::ANY && !WordPressExtensions::isId($says->event)) {
                 throw new \LogicException(\sprintf('%s() hears of the event "%s", a name no add-on\'s event can have.', $method->name(), $says->event));
             }
             $event = $says instanceof OnEvent ? $says->event->value : AddOnEvent::PREFIX . $says->event;

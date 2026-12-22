@@ -10,7 +10,7 @@ use OrillaCart\Jobs\Application\Jobs as ShopJobs;
 /** The add-ons' work in the shop's queue: their jobs, their events' handlers in the background, their schedules. */
 final readonly class AddOnJobs implements Jobs
 {
-    private const int MOST_BYTES = 65_536;
+    private const int MOST_BYTES = 131_072;
     private const int LONGEST_KEY = 100;
 
     public function __construct(
@@ -34,6 +34,17 @@ final readonly class AddOnJobs implements Jobs
     public function cancel(string $job, string $key): bool
     {
         return $this->jobs->cancel(RunAddOnWork::TYPE, self::uniqueKey($job, $key));
+    }
+
+    public function forget(string $job, string $parameter, int|string $value): int
+    {
+        $call = self::callOf($job);
+        $at = array_search($parameter, $this->extensions->call($call)?->parameters() ?? throw new \LogicException(\sprintf('No add-on has the job "%s".', $job)), true);
+        if ($at === false) {
+            throw new \LogicException(\sprintf('The job "%s" takes no "%s".', $job, $parameter));
+        }
+
+        return $this->jobs->forgetWith(RunAddOnWork::TYPE, ['call' => $call, 'arguments' => [$at => $value]]);
     }
 
     /**

@@ -107,6 +107,23 @@ abstract class JobQueueContract extends TestCase
         self::assertSame(['3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
     }
 
+    public function testJobsAreTakenBackByWhatTheyWereGivenAndOneAboutTheErasureItselfStays(): void
+    {
+        $queue = $this->queue();
+        $queue->push([
+            $this->job('1', ['call' => 'run', 'given' => ['loyalty', 'on order_paid']]),
+            $this->job('2', ['call' => 'run', 'given' => ['other', '"loyalty"', 'loyalty']]),
+            $this->job('3', ['call' => 'tell', 'given' => ['loyalty', 'ada@example.com'], 'about_erasure' => true]),
+            $this->job('4', ['call' => 'tell', 'given' => [7, 'ada@example.com'], 'about_erasure' => false]),
+        ], $this->now);
+
+        self::assertSame(0, $queue->forgetWith('test.job', ['call' => 'run', 'given' => ['loy']]), 'the value whole');
+        self::assertSame(0, $queue->forgetWith('test.job', ['given' => [0 => '7']]), 'a number is no text');
+        self::assertSame(1, $queue->forgetWith('test.job', ['call' => 'run', 'given' => ['loyalty']]), 'where it is, not elsewhere');
+        self::assertSame(1, $queue->forgetMentioning('test.job', 'ada@example.com', 'about_erasure'));
+        self::assertSame(['2', '3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
+    }
+
     /**
      * PLAN 1199: a job is pushed with the work that asks for it, in its transaction; when that work is rolled back,
      * the job goes with it. The tests' queue kept it, so a test could pass on a job that would never have run.

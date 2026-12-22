@@ -75,6 +75,7 @@ OrillaCart\Extension\Background\Job::$shows: array readonly
 OrillaCart\Extension\Background\Job::__construct(string $name, array $shows = optional, bool $keepFailed = optional): mixed
 OrillaCart\Extension\Background\Jobs is interface
 OrillaCart\Extension\Background\Jobs::cancel(string $job, string $key): bool
+OrillaCart\Extension\Background\Jobs::forget(string $job, string $parameter, string|int $value): int
 OrillaCart\Extension\Background\Jobs::push(string $job, array $arguments = optional, ?DateTimeImmutable $at = optional, ?string $key = optional): void
 OrillaCart\Extension\Cart\CartLineType is interface
 OrillaCart\Extension\Cart\CartLineType::id(): string
@@ -508,9 +509,11 @@ OrillaCart\Extension\Event\EventDeclaration::$webhook: bool readonly
 OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional, bool $webhook = optional, ?string $order = optional): mixed
 OrillaCart\Extension\Event\Events is interface
 OrillaCart\Extension\Event\Events::announce(string $event, array $values = optional): void
+OrillaCart\Extension\Event\Events::declared(): array
 OrillaCart\Extension\Event\OnAddOnEvent is final readonly class
 OrillaCart\Extension\Event\OnAddOnEvent::$background: bool readonly
 OrillaCart\Extension\Event\OnAddOnEvent::$event: string readonly
+OrillaCart\Extension\Event\OnAddOnEvent::ANY const = "*"
 OrillaCart\Extension\Event\OnAddOnEvent::__construct(string $event, bool $background = optional): mixed
 OrillaCart\Extension\Event\OnEvent is final readonly class
 OrillaCart\Extension\Event\OnEvent::$background: bool readonly

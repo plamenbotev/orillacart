@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Application;
 
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
 use OrillaCart\Extension\Settings;
-use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Packages\Application\Dto\ArchiveFile;
 use OrillaCart\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCart\Packages\Application\Dto\EnablePackage;
@@ -35,7 +35,6 @@ use OrillaCart\Packages\Domain\PackageVersion;
 use OrillaCart\Packages\Domain\PackageVersions;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
-use OrillaCart\Reports\Application\StoppedExtensions;
 use OrillaCart\Scripting\Application\CompiledScript;
 use OrillaCart\Scripting\Application\Dto\Compiled;
 use OrillaCart\Scripting\Application\Dto\Finding;
@@ -61,7 +60,7 @@ use Psr\Log\LoggerInterface;
  * Each change is saved in one transaction. What follows it outside the database (the files served on the web, the
  * translation plugin told) waits until it is saved, and a script's run is never inside one: it may call other sites.
  */
-final readonly class PackageService implements StoppedExtensions
+final readonly class PackageService
 {
     public function __construct(
         private PackageRepository $packages,
@@ -262,7 +261,9 @@ final readonly class PackageService implements StoppedExtensions
             $this->translations?->forget($package);
             $this->cache?->forgetExtension($slug);
             // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
-            $this->jobs?->forgetWith(ExtensionJobHandler::TYPE, 'extension', $slug);
+            foreach ([ExtensionWork::RUN, ExtensionWork::ERASED] as $job) {
+                $this->jobs?->forget($job, 'extension', $slug);
+            }
             $this->packages->remove($package);
         });
         // Gone from the database first: its files then go, whatever request publishes after.

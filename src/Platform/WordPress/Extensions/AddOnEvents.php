@@ -39,6 +39,11 @@ final readonly class AddOnEvents implements Events
         }
     }
 
+    public function declared(): array
+    {
+        return $this->extensions->addOnEvents();
+    }
+
     public function announce(string $event, array $values = []): void
     {
         $declared = $this->extensions->addOnEvent($event) ?? throw new \LogicException(\sprintf('No active add-on declares the event "%s": give it to Registry::event().', $event));

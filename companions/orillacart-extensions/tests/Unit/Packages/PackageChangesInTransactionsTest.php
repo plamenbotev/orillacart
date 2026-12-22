@@ -14,7 +14,6 @@ use OrillaCart\Packages\Application\RolledBackTests;
 use OrillaCart\Packages\Application\RunLog;
 use OrillaCart\Packages\Application\ScriptRunner;
 use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Packages\Domain\PackageRepository;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\Compiler;
@@ -24,6 +23,7 @@ use OrillaCart\Scripting\Application\HostCatalog;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Packages\PackagesInMemory;
 use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use PHPUnit\Framework\TestCase;
@@ -191,39 +191,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
         $transactions = $this->transactions;
-        $packages = new class ($transactions) implements PackageRepository {
-            use WrittenInTransactions;
-
-            /** @var array<string, Package> */
-            private array $packages = [];
-
-            public function __construct(ImmediateTransactions $transactions)
-            {
-                $this->transactions = $transactions;
-            }
-
-            public function all(): array
-            {
-                return array_values($this->packages);
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $this->packages[$slug] ?? null;
-            }
-
-            public function save(Package $package): void
-            {
-                $this->written('An extension');
-                $this->packages[$package->slug()] = $package;
-            }
-
-            public function remove(Package $package): void
-            {
-                $this->written('An extension');
-                unset($this->packages[$package->slug()]);
-            }
-        };
+        $packages = new PackagesInMemory($transactions);
         $runs = new class ($transactions, $this->recorded) implements RunLog {
             use WrittenInTransactions;
 

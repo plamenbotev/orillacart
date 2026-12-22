@@ -74,6 +74,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since the parts of the shop by their types, for a container of the add-on's own (`Parts`).
   42 since fields of the add-on's own on products, orders and customers, and objects of its own in the shop's store
   (`store()`).
+  42 since `Background\Jobs::forget()`, `Event\Events::declared()` and `Event\OnAddOnEvent::ANY`.
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1388,6 +1389,9 @@ use OrillaCart\Extension\Event\OnAddOnEvent;
 public function note(int $appointment, ?int $order): void { … }
 ```
 
+- `#[OnAddOnEvent(OnAddOnEvent::ANY)]` hears of every add-on's events, for what passes them on: the method takes the
+  event's name and its values by name, `(string $event, array $values)`. `$registry->events()->declared()` lists what the
+  active add-ons declare, for a list to choose from.
 - Which add-on registers first does not matter. While the add-on that declares an event is switched off, its listeners
   are never called, and work as before otherwise.
 - A name is unique in the shop, so begin it with your add-on's: an add-on that declares another's is left out, whole.
@@ -1422,20 +1426,23 @@ public function tidy(): void { … }
 - **A job** runs when the add-on pushes it: `$registry->jobs()->push('bookings_remind', [$booking], $at, $key)`. `$at` is
   the moment it waits for, and may be left out. With a `$key` only one job of it waits: pushed again, it takes the newer
   arguments and the sooner time, and `cancel('bookings_remind', $key)` takes it back. A job's name is unique in the shop;
-  an add-on that takes another's is left out, since it would run the other's work.
+  an add-on that takes another's is left out, since it would run the other's work. When what jobs are about is deleted,
+  `forget('bookings_remind', 'booking', $booking)` takes back every waiting one given that value for that parameter
+  (version 42).
 - **A schedule** runs once in each period: hourly, twice a day, daily or weekly. The shop looks once an hour.
-- Arguments are numbers, texts, true or false, null and lists of them, up to 64 KB. Give ids, and read the rest when it
+- Arguments are numbers, texts, true or false, null and lists of them, up to 128 KB. Give ids, and read the rest when it
   runs: it may have changed.
 - One that throws is tried again after 1, 4, 16 and 60 minutes, then waits among the failed jobs (Shop → Background
   jobs), where the shop manager retries it. So work may run twice: ask the other service with the same reference, or note
   what is done.
 - `throw new GiveUp('Booking 7 is gone.')` (version 42) when trying again cannot help: it fails at once, with those words.
-- The jobs screen shows which class and method it is, and of the arguments only those the job names (version 42):
+- The jobs screen says which job it is, with those of its arguments the job names (version 42):
   `#[Job('bookings_remind', shows: ['booking'])]`. Staff who may only look read them, so name ids and figures, never an
   address or a key. A job that holds what the shop was asked to forget says `keepFailed: false`: failed for good, it is
   dropped and only the log says so. The log and the failed jobs hold what you throw: put no address in it either.
 - A job of an add-on that is switched off fails,
-  and says so. Waiting jobs given the email of a person the shop erases are removed.
+  and says so. Waiting jobs given the email of a person the shop erases are removed, but not one that says
+  `keepFailed: false`: that is how a plugin tells another service to forget them too.
 
 | filter | value | arguments |
 |---|---|---|

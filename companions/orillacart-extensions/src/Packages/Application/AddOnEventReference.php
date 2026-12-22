@@ -5,21 +5,24 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 use OrillaCart\Extension\Event\EventDeclaration;
+use OrillaCart\Extension\Event\Events;
+use OrillaCart\Scripting\Application\ExtensionDeclarations;
 use OrillaCart\Scripting\Application\ScriptReference;
-use OrillaCart\Shared\Domain\Event\AddOnEvent;
-use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /** The script language's reference with the events this shop's add-ons declare, which an extension may hear too. */
 final readonly class AddOnEventReference
 {
-    public function __construct(private ScriptReference $reference, private InstalledExtensions $extensions) {}
+    /** Before the name of an add-on's event in `on`, so none is ever one of the shop's. */
+    public const string PREFIX = ExtensionDeclarations::ADD_ON_EVENT;
+
+    public function __construct(private ScriptReference $reference, private Events $events) {}
 
     /** @return array<string, mixed> */
     public function reference(): array
     {
         $events = [];
-        foreach ($this->extensions->addOnEvents() as $event) {
-            $events[AddOnEvent::PREFIX . $event->name] = self::said($event);
+        foreach ($this->events->declared() as $event) {
+            $events[self::PREFIX . $event->name] = self::said($event);
         }
 
         return $this->reference->reference() + ['addon_events' => $events];

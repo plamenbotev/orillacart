@@ -28,7 +28,6 @@ use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCart\Packages\Application\Dto\LoadedPackage;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Scripting\Application\ExtensionMarkup;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Log\LoggerInterface;
 
@@ -39,7 +38,7 @@ use Psr\Log\LoggerInterface;
  * blocks, site blocks, block patterns and mailing lists; and the fields it declares on products and orders as columns of the exports. One
  * extension that cannot be read does not keep the others out.
  */
-final readonly class ScriptedRegistrant implements Registrant
+final readonly class ScriptedRegistrant
 {
     public function __construct(
         private PackageService $packages,

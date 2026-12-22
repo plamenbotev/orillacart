@@ -40,11 +40,17 @@ interface JobQueue
      * Removes the jobs of the type whose payload or last error holds the email of a person erased: the address
      * whole, in any case and form (Shared\Privacy\HeldEmail); how many. One that runs now goes too: its run ends,
      * and it is neither tried again nor kept as failed.
+     *
+     * @param string|null $unless a job whose payload has `true` under this key stays: it is about the erasure itself
      */
-    public function forgetMentioning(string $type, string $email): int;
+    public function forgetMentioning(string $type, string $email, ?string $unless = null): int;
 
-    /** Removes the jobs of the type whose payload has that text under the key (an uninstalled extension's); how many. */
-    public function forgetWith(string $type, string $key, string $value): int;
+    /**
+     * Removes the jobs of the type whose payload has these values where they are here, however deep; how many.
+     *
+     * @param non-empty-array<array-key, mixed> $having
+     */
+    public function forgetWith(string $type, array $having): int;
 
     /**
      * Takes due jobs of the lanes (all lanes when none are named), oldest due first, for a while.
